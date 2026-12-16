@@ -8,11 +8,14 @@
  * panel has it), from the call's input (`item.input`, the JSON view-model.js keeps) and the file as it is now:
  *   - an edit whose new text is in the file once per piece: the whole file before and after it (`whole`);
  *   - else the changed parts alone: the old pieces against the new ones, one piece after another;
- *   - a write: nothing against what it wrote;
+ *   - a write: the file as it was against what it wrote (writeSides());
  *   - an input cut short or not JSON: the parts its change rows (`item.change`) show.
  * Null for a row that changed nothing that can be shown.
  */
 const PIECE_GAP = '\n…\n';
+const WRITES = /write|create/i;
+/* How long a row's text is at most before it is cut and ends with an ellipsis (view-model.js DIFF_LINE). */
+const CUT_AT = 400;
 
 function piecesOf(input) {
   const pick = (o, keys) => { for (const k of keys) if (typeof o[k] === 'string') return o[k]; return undefined; };
@@ -39,6 +42,71 @@ function wholeBefore(now, pieces) {
   return text;
 }
 
+/*
+ * The file before a write that left it as `after`, from the rows of the write's change numbered as in the file: the
+ * hunks of Claude Code's account of the call (`display.patch`), or the whole texts of the request that asked for it.
+ * The lines between the rows are those of `after`. Null unless the rows account for the whole change: none left out
+ * (`more`), none cut short, each numbered, and those of `after` the same as its lines there. The file is taken to end
+ * in a line end where `after` does, and to have CRLF line ends where all of `after`'s are.
+ */
+function beforeWrite(after, change) {
+  const rows = change && Array.isArray(change.rows) ? change.rows : [];
+  if (!rows.length || change.more > 0 || !rows.some((r) => r.k === '-' || r.k === '+')) return null;
+  const ends = after.endsWith('\n');
+  const lines = after ? after.split('\n') : [];
+  if (ends) lines.pop();
+  const ended = ends ? lines : lines.slice(0, -1);
+  const crlf = ended.length > 0 && ended.every((l) => l.endsWith('\r'));
+  const bare = (t) => String(t).replace(/\r$/, '');
+  const cut = (t) => typeof t !== 'string' || (t.length > CUT_AT && t.endsWith('…'));
+  const num = (v) => Number.isInteger(v) && v > 0;
+  const out = [];
+  let n = 1;
+  let o = 1;
+  const keep = (upTo) => {
+    if (upTo > lines.length + 1) return false;
+    while (n < upTo) { out.push(lines[n - 1]); n++; o++; }
+    return true;
+  };
+  for (const r of rows) {
+    if (r.k === '@' || r.k === '~') continue;
+    if (r.k === ' ' || r.k === '+') {
+      if (!num(r.n) || r.n < n || !keep(r.n) || n > lines.length || bare(lines[n - 1]) !== bare(r.t)) return null;
+      if (r.k === ' ') {
+        if (num(r.o) && r.o !== o) return null;
+        out.push(lines[n - 1]);
+        o++;
+      }
+      n++;
+    } else if (r.k === '-') {
+      if (!num(r.o) || r.o < o || cut(r.t) || !keep(n + (r.o - o))) return null;
+      out.push(crlf && !r.t.endsWith('\r') ? `${r.t}\r` : r.t);
+      o++;
+    } else return null;
+  }
+  keep(lines.length + 1);
+  if (!out.length) return '';
+  if (!ends && crlf) out[out.length - 1] = bare(out[out.length - 1]);
+  return out.join('\n') + (ends ? '\n' : '');
+}
+
+/* The rows of a change that are on one side of it, `keep` being '-' or '+', what was left out written as an ellipsis. */
+const sideOf = (rows, keep) => rows.filter((r) => r.k === ' ' || r.k === keep || r.k === '~' || r.k === '@')
+  .map((r) => (r.k === '~' || r.k === '@' ? '…' : String(r.t || ''))).join('\n');
+
+/*
+ * A write that left the file as `after`: the whole file before it against `after` where the rows of its change say
+ * what it was (beforeWrite()), as Claude Code's panel opens a write that replaced a file; else the changed parts its
+ * rows show; else, for a write that made the file or one whose earlier text is not known, nothing against `after`.
+ */
+function writeSides(change, after) {
+  const before = beforeWrite(after, change);
+  if (before !== null) return { before, after, whole: true };
+  const rows = change && change.kind === 'edit' && Array.isArray(change.rows) ? change.rows : [];
+  if (rows.some((r) => r.k === '-')) return { before: sideOf(rows, '-'), after: sideOf(rows, '+'), whole: false };
+  return { before: '', after, whole: true };
+}
+
 function toolDiffSides(item, now) {
   if (!item || item.kind !== 'tool') return null;
   let input = null;
@@ -50,7 +118,12 @@ function toolDiffSides(item, now) {
       if (before !== null) return { before, after: now, whole: true };
       return { before: pieces.map((p) => p.before).join(PIECE_GAP), after: pieces.map((p) => p.after).join(PIECE_GAP), whole: false };
     }
-    if (typeof input.content === 'string' && /write|create/i.test(String(item.name || ''))) return { before: '', after: input.content, whole: true };
+    if (typeof input.content === 'string' && WRITES.test(String(item.name || ''))) return writeSides(item.change, input.content);
+  }
+  /* A write whose input was cut short: what it wrote is the file as it is now, when the rows agree with it. */
+  if (WRITES.test(String(item.name || '')) && typeof now === 'string') {
+    const before = beforeWrite(now, item.change);
+    if (before !== null) return { before, after: now, whole: true };
   }
   const rows = item.change && Array.isArray(item.change.rows) ? item.change.rows : [];
   if (!rows.length || (item.change.kind !== 'edit' && item.change.kind !== 'write')) return null;
