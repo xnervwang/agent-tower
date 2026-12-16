@@ -179,8 +179,13 @@ async function run(t) {
       `${tag}: the row's edge is the box edge's colour at its sides and foot, ${v && v.hc ? 'the contrast border' : 'clear'} at its top, on the card's ground`, r && { side: r.side, top: r.top, bg: r.bg, inks: v.inks });
     check(!!r && r.more.color === v.inks.read && near(r.more.size, v.chat * 0.85) && r.more.weight === '500' && r.more.decoration === (v.hc ? 'underline' : 'none'),
       `${tag}: the button in the read ink, the meta size and a medium weight${v && v.hc ? ', underlined' : ''}`, r && { more: r.more, inks: v.inks });
-    check(!!r && near(r.rect.height, v.chat * 1.1 * 1.5 + 2) && near(r.more.rect.left - r.rect.left, 3),
-      `${tag}: the row one line of 1.1 of the chat's size high inside its edges, the button 2px in`, r && { row: r.rect, more: r.more.rect });
+    /* One line of 1.1 of the chat's size at its line height inside the edges. The button is on the font's own line
+       height on that line; with some systems' fonts (Segoe UI on Windows) its baseline sits low enough to make the
+       line up to a pixel and a half taller. */
+    const line = v ? v.chat * 1.1 * 1.5 : 0;
+    const inside = r ? r.rect.height - 2 : 0;
+    check(!!r && inside >= line - 0.5 && inside <= line + 1.5 && near(r.more.rect.left - r.rect.left, 3),
+      `${tag}: the row one line of 1.1 of the chat's size high inside its edges, the button 2px in`, r && { row: r.rect, more: r.more.rect, line });
   };
 
   try {
