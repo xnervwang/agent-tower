@@ -285,4 +285,6 @@ test('the contract, the draft helpers and the window features say what the comma
   assert.match(what('editor-menus-more'), /^Claude Code's other ways in from the editor: Add Cell to Chat in a notebook cell's title bar and Fix with Agent Tower on a failed test, each putting a reference in the message box and the cell or the failure in a card above it/);
   assert.match(what('fix-with'), /puts "Fix this problem in" the place after what the message box holds, and the problem in a card above the box/);
   assert.ok(!JSON.stringify(FEATURES).includes('Add Cell to Conversation'));
+  const WINDOW = fs.readFileSync(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'lib', 'gap-host.js'), 'utf8');
+  assert.match(WINDOW, /return \/Fix this problem in @broken\\\.json#L\\d\/\.test\(v\) \? v : null;/, 'the window step looks for the place written with #L');
 });

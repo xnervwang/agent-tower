@@ -482,11 +482,11 @@ async function run(ctx) {
         if (a) await vscode.commands.executeCommand(a.command.command, ...a.command.arguments); return !!a;`, { file: broken, line: d0.line, ch: d0.ch }));
     }
     f = await chatPage();
-    const draft = f ? await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /Fix this problem in @broken\.json#\d/.test(v) ? v : null; }), 15000) : null;
+    const draft = f ? await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /Fix this problem in @broken\.json#L\d/.test(v) ? v : null; }), 15000) : null;
     const card = f ? await until(() => f.evaluate(() => { const n = document.querySelector('.att-chip.att-document .att-name'); return n && /^Problem: /.test(n.textContent) ? n.textContent : null; }), 15000) : null;
     check(!!draft && draft.startsWith('Keep this.\n\n') && !/Error at/.test(draft) && !!card, 'picking it puts "Fix this problem in" the place after the text already in the box of the chat tab in front, and the problem as a card above the box', { inWidget, draft, card });
     if (draft) await shot('host-09-fix-draft', { features: ['fix with opencode'], part: '#workbench\\.parts\\.editor',
-      expect: 'The chat tab is in front; above its message box is a card "Problem: …" with a ×, and the box holds "Keep this.", a blank line, then "Fix this problem in @broken.json#3". Nothing was sent.' });
+      expect: 'The chat tab is in front; above its message box is a card "Problem: …" with a ×, and the box holds "Keep this.", a blank line, then "Fix this problem in @broken.json#L3". Nothing was sent.' });
     if (card) await f.click('.att-chip.att-document .att-remove');
     await setting('agentTower.chat.showFixActions', false);
     const none = await call(`const r = new vscode.Range(arg.line, arg.ch, arg.line, arg.ch + 1);
