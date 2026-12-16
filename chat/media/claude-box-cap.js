@@ -9,8 +9,8 @@
  * claude-command-cap.js has held its command; the look is media/claude-box-cap.css). The tests require this file; the
  * page loads it as window.ClaudeBoxCap after claude-command-cap.js and before chat.js.
  *
- * - A card with no command is given its view (`--view`) as claude-command-cap.js gives one with a command, so that the
- *   card's room and the caps of its boxes are worked out from it.
+ * - A card with no command is given its view (`--view`) by the function claude-command-cap.js gives one with a command
+ *   its view by (viewFor), so that the card's room and the caps of its boxes are worked out from it.
  * - The change's box is at most 40% of the view, or 13.5 of the chat's lines when that is less (11 for a change of more
  *   than LONG lines, `data-long`), and 1.85 lines more while its lines fit; once they do not (`data-full`), the box
  *   scrolls without the 1.85 lines, and a row under it says how many lines are below or above it, its button paging the
@@ -83,12 +83,7 @@
     const [into, whole] = st.above > 0 && top === box.top && bottom - top > 1.5 * line ? offsetIn(lines, top + s.box.clientTop, winOf(s)) : [0, 0];
     return { ...st, left: Math.round(whole - into), fade: clamp(Math.round((into / (whole || 1) - 0.2) * 100) / 10, 0, 1) };
   }
-  function viewNow(s) {
-    const log = s.doc.getElementById('log');
-    const bar = s.doc.getElementById('bottom');
-    const win = winOf(s);
-    return C.viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, bar ? bar.offsetHeight : 0);
-  }
+  const viewNow = (s) => C.viewFor(s.doc);
   const hasCommand = (s) => !!s.card.querySelector(':scope > .perm-what.mono:not([hidden])');
   /* The card's other words: each held to the 40% once its words are over the 40% and 1.85 lines. */
   function holdWords(s) {
