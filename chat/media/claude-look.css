@@ -604,6 +604,37 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(> input:not(.q-other):focus-visible) {
   outline-color: var(--at-accent);
 }
+/* Other's box for the words of an answer of one's own, once Other is picked: 4px under Other's name and 3px over the
+   foot of its row, its words 6px from its top and 8px in on lines 1.4 high, in the strong ink; inside the control's
+   edge with corners of 6px, on the raised surface, the card's dark well in a dark theme. With the focus its edge and a
+   1px ring inside it are the page's accent and, but in a dark theme, it is on the input's own background. The
+   placeholder is in the quiet ink, lying as the panel lays it on the answers' lines 1.5 high: half the difference
+   between those lines and the box's lower than the words. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other {
+  margin: 4px 0 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--cc-control-border);
+  border-radius: 6px;
+  background: var(--at-raised);
+  color: var(--cc-ink-strong);
+  line-height: 1.4;
+}
+body.vscode-dark:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other {
+  background: var(--cc-card-well);
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+  border-color: var(--at-accent);
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+body:not(.vscode-dark):not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+  background: var(--vscode-input-background, transparent);
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other::placeholder {
+  color: var(--cc-quiet);
+  opacity: 1;
+  transform: translateY(calc((1.5em - 1.4em) / 2));
+}
 /* How many are answered, as the panel's new look writes it beside the main button's words: a layer over the button
    inside its padding, a hidden copy of the button's words first (chat.js puts them in data-beside-label) and the count
    at the far end of the same line, on the words' baseline; when the two do not fit on one line the count goes to a
@@ -1001,6 +1032,14 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not
 }
 body.vscode-high-contrast-light:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
   background: var(--vscode-list-hoverBackground);
+}
+/* Other's box: its placeholder in the text colour at .7, its ring 2px with the focus. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other::placeholder {
+  color: var(--cc-primary);
+  opacity: .7;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+  outline-width: 2px;
 }
 /* Status and Sandbox: no fade at the foot, and a hairline in place of the fade at the top once scrolled. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before,

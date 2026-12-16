@@ -212,6 +212,7 @@ const NEEDS = {
   'claude-place-tip': [],
   'claude-card-above': [],
   'claude-sandbox-scroll': [],
+  'claude-other-box': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
