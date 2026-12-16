@@ -2919,15 +2919,22 @@ async function main() {
             await chat.fill('#input', '/');
             const listedCmds = await until(async () => { const l = await menuItems(); return l.length ? l : null; }, 15000);
             check(!!listedCmds && listedCmds.includes('/compact'), 'typing / lists the slash commands OpenCode offers', listedCmds || []);
+            /* The list stands over the conversation with its foot on the box's top, as the Claude Code panel's new look
+               stands its menus over its box (lib/menu-float.js): the plan bar stays where it is, under the list, rather
+               than between the list and the box. */
             const order = await chat.evaluate(() => {
               const r = (el) => (el ? el.getBoundingClientRect() : null);
-              const bar = r(document.querySelector('[data-agent-tower-plan-bar]')), menu = r(document.getElementById('menu')), box = r(document.getElementById('composer'));
-              return bar && menu && box ? { barBottom: Math.round(bar.bottom), menuTop: Math.round(menu.top), menuBottom: Math.round(menu.bottom), boxTop: Math.round(box.top) } : null;
+              const barEl = document.querySelector('[data-agent-tower-plan-bar]'), menuEl = document.getElementById('menu');
+              const bar = r(barEl), menu = r(menuEl), box = r(document.getElementById('composer'));
+              if (!bar || !menu || !box) return null;
+              const mid = (bar.top + bar.bottom) / 2, hit = document.elementFromPoint(menu.left + 10, mid);
+              return { barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom), menuTop: Math.round(menu.top), menuBottom: Math.round(menu.bottom), boxTop: Math.round(box.top),
+                overBar: !!hit && menuEl.contains(hit) };
             });
-            check(!!order && order.barBottom <= order.menuTop && order.boxTop - order.menuBottom >= 0 && order.boxTop - order.menuBottom <= 12,
-              'the / list sits right above the input box, and the plan bar above the list', order);
+            check(!!order && order.boxTop - order.menuBottom >= 0 && order.boxTop - order.menuBottom <= 12 && order.barTop < order.menuBottom && order.overBar,
+              'the / list sits right above the input box, over the plan bar rather than above it, so that the plan bar is not between the list and the box', order);
             await shot('09-slash-menu', { features: ['slash command list'],
-              expect: 'Right above the message box, which holds "/", and from its left end, a list laid out as the Claude Code panel\'s command menu: section names such as Context, Session, Model and Settings in small grey type with a line between sections, each row a name on the left (Attach file, Switch model with the model\'s name at the right; under Settings, which may be cut off at the list\'s bottom edge, Focus view with a switch at the right) and no icons; further down, out of view until the list scrolls, a Slash commands section lists commands such as /compact or /init with their descriptions. No row is highlighted before words are typed after the slash. The plan bar is above the list, not between the list and the box.',
+              expect: 'Right above the message box, which holds "/", and from its left end, a list laid out as the Claude Code panel\'s command menu: section names such as Context, Session, Model and Settings in small grey type with a line between sections, each row a name on the left (Attach file, Switch model with the model\'s name at the right; under Settings, which may be cut off at the list\'s bottom edge, Focus view with a switch at the right) and no icons; further down, out of view until the list scrolls, a Slash commands section lists commands such as /compact or /init with their descriptions. No row is highlighted before words are typed after the slash. The plan bar is not between the list and the box: the list stands over it, so the bar shows at most beside the list\'s right end where the box is wider than the list.',
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);
