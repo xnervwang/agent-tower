@@ -420,7 +420,8 @@ test('the page gets the commands and what a message may carry; files and selecti
   assert.deepEqual(posted(panel, 'commands')[0].commands.map((c) => c.name), ['compact', 'review']);
   assert.deepEqual(posted(panel, 'caps').pop(), { type: 'caps', images: true, files: false, selection: false, pdf: false, text: false, rewind: false, info: false, replyImages: false,
     connect: false, forkFrom: false, rewindModes: [], codeRewind: '', detached: false, denyMessage: false, earlier: false, compact: false, implementPlan: false, savePlan: true, branch: false,
-    cwd: false, queue: false, editMessage: false, goal: false, reviewBranches: false, contextUsage: false, sideQuestion: false, sendBlock: null, now: posted(panel, 'caps').pop().now });
+    cwd: false, queue: false, editMessage: false, goal: false, reviewBranches: false, contextUsage: false, sideQuestion: false, sendBlock: null, hostOs: process.platform,
+    now: posted(panel, 'caps').pop().now });
   conv.fire({ type: 'commands', commands: [{ name: 'init', description: '' }] });
   assert.deepEqual(posted(panel, 'commands').pop().commands, [{ name: 'init', description: '' }]);
   assert.equal(chat.state.items.length, 0, 'a commands event draws nothing in the log');
