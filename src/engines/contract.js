@@ -603,6 +603,8 @@
  * )} ProviderError
  * Codex's error of a turn that failed in a way its panel offers to resume carries `resumable: true`, live and replayed.
  * Codex's error of a turn that failed because the server was overloaded or out of capacity carries `busy: true`.
+ * Codex's error of a turn stopped for biology, for cybersecurity or for a misaligned agent carries `banner: true`: its
+ * page tells of the stop by a banner over the message box, and the turn's end gets no notice in the log.
  * 'usageLimit' is a turn stopped at the account's usage limit: its message is the whole line the page shows, with no
  * label in front, and the page's notice of it is information (level 'info'), as Codex's page tells of it, carrying
  * `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).

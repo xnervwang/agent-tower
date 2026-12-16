@@ -64,11 +64,15 @@ function errorCode(info) {
 function errorOf(err) {
   if (!err) return { kind: 'unavailable', message: 'Codex reported an error' };
   /* Codex's panel tells a refusal for biology by its message (approvals.js isBio), whatever codexErrorInfo says. */
-  const kind = isBio(err.message) ? 'refused' : ERROR_KIND[errorCode(err.codexErrorInfo)] || 'unavailable';
+  const bio = isBio(err.message);
+  const code = errorCode(err.codexErrorInfo);
+  const kind = bio ? 'refused' : ERROR_KIND[code] || 'unavailable';
   if (kind === 'usageLimit') return { kind, message: USAGE_LIMIT_TEXT };
   const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
-  /* An overloaded server, or one out of capacity, is busy: Codex's page offers to retry the turn it failed. */
-  return { kind, message, ...(BUSY.has(errorCode(err.codexErrorInfo)) ? { busy: true } : {}) };
+  /* An overloaded server, or one out of capacity, is busy: Codex's page offers to retry the turn it failed. A stop for
+     biology, for cybersecurity or for an agent Codex could not confirm was following your instructions is told by the
+     banner over the message box (approvals.js stopOf), and Codex's page draws no error row for it. */
+  return { kind, message, ...(BUSY.has(code) ? { busy: true } : {}), ...(bio || BANNERED.has(code) ? { banner: true } : {}) };
 }
 
 /*
@@ -78,6 +82,8 @@ function errorOf(err) {
  */
 const RECONNECTING = /^Reconnecting(?:\.\.\.)?\s+(\d+)\/(\d+)$/;
 const BUSY = new Set(['serverOverloaded', 'policyCapacityUnavailable']);
+/* The error kinds of a stop Codex's page tells by its banner alone (with a refusal for biology, told by its message). */
+const BANNERED = new Set(['cyberPolicy', 'misalignmentPolicyViolation']);
 function retryOf(err, at) {
   const e = err && typeof err === 'object' ? err : { message: String(err || '') };
   const message = String(e.message == null ? '' : e.message);
