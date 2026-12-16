@@ -786,23 +786,31 @@ body:not([data-agent="Codex"]) .cl-cover .cl-rows {
 body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
   row-gap: 6px;
 }
-/* Status scrolls inside, as the panel's new look has that dialog: the box keeps 16px on each side and does not scroll;
-   what is in it reaches 13px into the box's right padding and 16px into its foot and scrolls there, on the raised
-   surface, with 5px and the 8px lane of its scroll bar at its right (8px more where a scroll bar takes no room, as the
-   panel's --bar-room) and 16px under its last line. A fade 16px high at its foot covers the lines still under it, and
-   one at its top the lines scrolled past it; in a high contrast theme there is no fade at the foot and a hairline at
-   the top. The head reaches 4px into the right padding and × 4px more, so that × stays 8px from the box's edge. The
-   MCP servers page scrolls as the other dialogs do, as the panel's MCP servers dialog. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-status-box:not(.cl-mcp-box) {
+/* Status and Sandbox scroll inside, as the panel's new look has those dialogs: the box keeps 16px on each side and does
+   not scroll; what is in it reaches 13px into the box's right padding and 16px into its foot and scrolls there, on the
+   raised surface, with 5px and the 8px lane of its scroll bar at its right (8px more where a scroll bar takes no room,
+   as the panel's --bar-room) and 16px under its last line. A fade 16px high at its foot covers the lines still under
+   it, and one at its top the lines scrolled past it; in a high contrast theme there is no fade at the foot and a
+   hairline at the top. The head reaches 4px into the right padding and × 4px more, so that × stays 8px from the box's
+   edge. Status's MCP servers page scrolls as the other dialogs do, as the panel's MCP servers dialog. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-status-box:not(.cl-mcp-box),
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box {
   padding-right: 16px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-head {
+/* Sandbox as wide as the panel's new look sizes that dialog: 600px, or the view less 32px where that is narrower. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box {
+  width: min(600px, calc(100vw - 32px));
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-head,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-head {
   margin-right: -4px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-head > .cl-icon-btn:last-child {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-head > .cl-icon-btn:last-child,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-head > .cl-icon-btn:last-child {
   margin-right: -4px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content {
   margin: 3px -13px -16px -8px;
   padding: 0 calc(5px + max(0px, 8px - var(--sb, 8px))) 16px 8px;
   scrollbar-gutter: stable;
@@ -811,26 +819,32 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl
   background: var(--at-raised) local;
 }
 /* What takes the focus inside stops 16px under the top as it is scrolled to, clear of the fade there. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content :is(a, button, input, select, textarea, [tabindex="0"]) {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content :is(a, button, input, select, textarea, [tabindex="0"]),
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content :is(a, button, input, select, textarea, [tabindex="0"]) {
   scroll-margin-top: 16px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-track {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-track,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::-webkit-scrollbar-track {
   margin: 6px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-thumb {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-thumb,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
   border-radius: 4px;
   background-clip: padding-box;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-corner {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-corner,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::-webkit-scrollbar-corner {
   background: transparent;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::before {
   content: "";
   position: sticky;
   top: 0;
@@ -849,7 +863,8 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl
   animation-timeline: scroll();
   animation-range: 1px calc(100% + 1px);
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after {
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after,
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::after {
   content: "";
   position: sticky;
   bottom: -16px;
@@ -987,13 +1002,15 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not
 body.vscode-high-contrast-light:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
   background: var(--vscode-list-hoverBackground);
 }
-/* Status: no fade at its foot, and a hairline in place of the fade at its top once it is scrolled. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before {
+/* Status and Sandbox: no fade at the foot, and a hairline in place of the fade at the top once scrolled. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before,
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::before {
   box-sizing: border-box;
   border-top: 1px solid var(--at-hairline);
   background: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after {
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after,
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::after {
   background: none;
 }
 /* A dialog's answers: the ring round the one with the focus 2px wide, the edge of the one under the pointer in the
