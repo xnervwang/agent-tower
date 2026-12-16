@@ -376,7 +376,7 @@ test('package.json: the commands, menus, keys and settings of the message box an
   assert.ok(keys('agentTower.chat.blurInput').length >= 1 && keys('agentTower.chat.blurInput').every((k) => [k.key, k.mac, k.linux, k.win].join() === 'cmd+escape,cmd+escape,ctrl+escape,alt+y'));
   /* In a chat tab the new conversation is one with the agent of the tab in front, as Claude Code's panel opens one of its own. */
   const fresh = keys('agentTower.chat.newConversationFromPage').filter((k) => k.key === 'cmd+shift+escape');
-  assert.deepEqual(fresh.map((k) => [k.key, k.mac, k.linux, k.win, k.args]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', { where: 'tab' }]]);
+  assert.deepEqual(fresh.map((k) => [k.key, k.mac, k.linux, k.win, k.args]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', { where: 'tab', setsPreferredLocation: true }]]);
   assert.match(fresh[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' \|\| !agentTower\.chat\.otherChatLast/);
   assert.deepEqual(keys('agentTower.chat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
   assert.match(keys('agentTower.chat.focusInput')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);
