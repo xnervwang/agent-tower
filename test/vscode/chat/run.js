@@ -2859,8 +2859,8 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);
-            /* Enter sends the text as typed unless the highlight was moved to a command (chat.js slashEnter), as in
-               Claude Code's panel: Down and Up bring it back to /compact, moved. */
+            /* Enter takes the row lit (chat.js slashEnter), as in Claude Code's panel: /compact, lit for "comp", and
+               lit again after Down and Up. */
             await chat.press('#input', 'ArrowDown');
             await chat.press('#input', 'ArrowUp');
             await chat.press('#input', 'Enter');

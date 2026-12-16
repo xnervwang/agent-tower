@@ -206,11 +206,10 @@
     }
     for (const c of theirs) entries.push({ c, page: false, a: null });
     const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
-    /* Each row `litEnter`: Enter takes the row lit, as Codex's composer takes it (slashEnter). */
     const item = (x) => {
-      if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION, litEnter: true };
+      if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION };
       const note = Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name].note : x.a.note;
-      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label: x.a.label, ...(note ? { note } : {}), litEnter: true };
+      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label: x.a.label, ...(note ? { note } : {}) };
     };
     if (!words) {
       return sections.flatMap((s) => {
@@ -267,17 +266,19 @@
     })));
   }
 
-  /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
-     moved the highlight to it (`moved`) or typed the whole name, or one of the other names (`aliases`: /undo for
-     /rewind, /continue for Resume session), of one of the page's own commands (`page`), which run here; else
-     `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu only
-     matches by part, or by its description, does not run another command. A Codex conversation's menu, whose rows
-     are `litEnter` (codexPanel), is Codex's composer's: Enter takes the row lit, words typed in part included. */
-  function slashEnter({ items, index, query, moved }) {
+  /* What Enter does with the slash menu open, as in Claude Code's panel and Codex's composer: `{ pick }`, the row lit
+     (`index`: the one the user moved the highlight to, else the first when slashLit lights it), or with none lit a
+     page command (`page`) whose whole name or one of its other names (`aliases`: /undo for /rewind, /continue for
+     Resume session) was typed, which runs here; else `{ send: true }`, the text goes as typed. So a command the menu
+     matches only by its description, which it does not light, does not run in place of the words. With `fills`, on a
+     page where taking an agent's command only puts it in the box, the agent's command lit and typed in full goes as
+     typed instead, so that the agent runs it. */
+  function slashEnter({ items, index, query, fills = false }) {
     const list = Array.isArray(items) ? items : [];
-    if (list[index] && (moved || list[index].litEnter === true)) return { pick: index };
     const q = String(query || '').toLowerCase();
     const named = (c) => c.name.toLowerCase() === q || (Array.isArray(c.aliases) && c.aliases.some((a) => typeof a === 'string' && a.toLowerCase() === q));
+    const lit = list[index];
+    if (lit) return fills && !lit.page && typeof lit.name === 'string' && named(lit) ? { send: true } : { pick: index };
     const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && named(c)) : -1;
     return exact >= 0 ? { pick: exact } : { send: true };
   }
