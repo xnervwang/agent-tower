@@ -83,7 +83,9 @@ body.vscode-high-contrast {
   --at-quiet-button-text: var(--vscode-button-secondaryForeground, var(--at-fg));
   --at-quiet-button-hover: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
   --at-quiet-button-border: var(--at-hairline-strong);
-  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha));
+  /* The accent lets nothing through whatever the alpha of the theme's focus colour, as the Claude Code panel's does. */
+  --at-accent-alpha: 1;
   --at-slider-fill: oklab(from var(--vscode-button-background) max(l, 0.5) a b);
   /* An added line on the theme's inserted text, turned from yellow towards green when its hue is in between, at .6 of
      its alpha; a removed line on the theme's removed text, at .45 of its alpha or more where that would be faint. */
@@ -102,7 +104,7 @@ body.vscode-light {
   --at-float-shadow: 0 1px 3px rgb(0 0 0 / 0.07), 0 12px 32px rgb(0 0 0 / 0.14);
   --at-ink-strong: oklab(from var(--at-fg) min(l, max(calc(l - 0.08), 0.17)) a b);
   --at-ink-read: oklab(from var(--at-fg) min(l, max(calc(l - 0.04), 0.24)) a b);
-  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b / var(--at-accent-alpha));
   --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
   --at-well: var(--vscode-textCodeBlock-background, var(--at-fill));
   /* A light theme's lines take its inserted and removed lines' fills, the added one at .7 of its alpha. */
@@ -145,6 +147,10 @@ body[data-agent="Codex"] {
   --at-quiet-button-border: var(--vscode-button-border, transparent);
   --at-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
   --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+}
+/* A Codex page's accent keeps the alpha of the theme's focus colour, which Codex's panel uses as it is. */
+:root:has(> body[data-agent="Codex"]) {
+  --at-accent-alpha: alpha;
 }
 
 html, body {
