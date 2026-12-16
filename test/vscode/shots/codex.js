@@ -851,6 +851,11 @@ const shots = [
        conversation keeps, is not in the others. */
     name: 'codex-permissions',
     async arrange(t) {
+      /* In a tab as wide as the others, not in the chat sidebar the picture before this one used. */
+      await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
+      await t.exec('workbench.action.closeAuxiliaryBar').catch(() => {});
+      await closeTabs(t);
+      await t.sleep(1000);
       const f = await page(t);
       await toEnd(t, f);
       await f.click('.cx-mode', { timeout: 8000 });
