@@ -24,6 +24,8 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
   const { startOf } = require(path.join(C, 'processes.js'));
   const { pidDomain } = require(path.join(C, 'machine.js'));
   const PS = require(path.join(root, 'src', 'supervisors', 'process-stop.js'));
+  const { offerClaudeStop } = require(path.join(root, 'chat', 'src', 'host', 'claude-process-stop.js'));
+  const { fakePid } = require('../lib/fake-pids');
   const { fakeProgram } = require('./96b-engine-claude.js');
   const ID = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';
   const line = (o) => JSON.stringify(o) + '\n';
@@ -78,12 +80,14 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     kids.push(k);
     const startedAt = Date.now() - 60000;
     fs.writeFileSync(path.join(sdir, `${k.pid}.json`), JSON.stringify({ pid: k.pid, sessionId: ID, cwd, kind: 'interactive', entrypoint: 'cli', status: 'idle', startedAt,
-      procStart: startOf(k.pid), pidDomain: pidDomain(), ...record }));
+      procStart: startOf(k.pid), pidDomain: pidDomain(), statusUpdatedAt: Date.now() - 10 * 60000, ...record }));
     return { pid: k.pid, startedAt };
   };
 
   const logged = [];
-  const e = createEngine({ env, storageDir: tmp('stopproc-store'), channels: () => [chan], log: (l) => logged.push(l) });
+  /* The engine's clock for idle times, moved on to tell an idle process from one that has just done something. */
+  let shift = 0;
+  const e = createEngine({ env, storageDir: tmp('stopproc-store'), channels: () => [chan], log: (l) => logged.push(l), now: () => Date.now() + shift });
   let offered = null;
   try {
     const c = await e.session(ID, { cwd });
@@ -92,8 +96,24 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     eq([typeof e.stopProcess, e.remoteCalls.includes('stopProcess'), own > 0 && alive(own)], ['function', true, true],
       'the engine has stopProcess(), which a window calls through the conversation host, and its own program runs');
 
-    /* As chat/index.js offers it, passing the engine's answer on. */
-    offered = PS.offer((id, p) => e.stopProcess(id, p), { can: () => typeof e.stopProcess === 'function' });
+    /* The window offers the stop as chat/index.js does, the engine's answer passed on as it is. */
+    {
+      const glue = fs.readFileSync(path.join(root, 'chat', 'index.js'), 'utf8');
+      const stand = { work: [{ id: 'b9', type: 'command', description: 'Tail the log', command: 'tail -f x.log' }] };
+      const sub = offerClaudeStop({ engine: () => ({ stopProcess: async (id, p) => ({ stopped: p.pid === 4242, work: stand.work }) }) });
+      const yes = await PS.stop(ID, { pid: 4242 }), no = await PS.stop(ID, { pid: 4343 });
+      sub.dispose();
+      const none = offerClaudeStop({ engine: () => null });
+      const without = PS.available();
+      none.dispose();
+      const bare = offerClaudeStop({ engine: () => ({}) });
+      const noMethod = PS.available();
+      bare.dispose();
+      eq([/offerClaudeStop\(\{ engine: \(\) => backend\.engine\('claude'\) \}\)/.test(glue), /stopProcess\(id, p\)\) === true/.test(glue), yes, no.stopped, without, noMethod],
+        [true, false, { stopped: true, reason: '', work: stand.work }, false, false, false],
+        'chat/index.js offers the stop through offerClaudeStop(), which passes on the engine\'s { stopped, work }, and offers none without an engine that has stopProcess()');
+    }
+    offered = offerClaudeStop({ engine: () => e });
     eq(PS.available(), true, 'with the engine\'s stopProcess() offered, the Supervisor panel can stop a process (its Stop the old process button shows)');
 
     const old = standIn({ shell: true });
@@ -105,8 +125,53 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     const procs = row.procs || [];
     const windows = [{ pid: process.pid }];
     const pick = PS.oldOne(procs, windows);
-    eq([procs.map((p) => [p.pid, p.kind]), pick && pick.pid, !!shell && !!sleeper], [[[old.pid, 'terminal'], [own, 'here']], old.pid, true],
-      'the row lists the old process and the engine\'s own, and the button stops the old one, which runs a Bash tool shell');
+    eq([procs.map((p) => [p.pid, p.kind, p.idle === true]), pick && pick.pid, !!shell && !!sleeper], [[[old.pid, 'terminal', false], [own, 'here', false]], old.pid, true],
+      'the row lists the old process and the engine\'s own, neither idle yet, and the button stops the old one, which runs a Bash tool shell');
+
+    /* Idle, as Claude Code Plus tells it: two minutes on, the record that has said idle for ten and the transcript no
+       one has written since are idle, and so is the engine's own program, which ran its last turn then; a record busy,
+       or one whose status changed a minute ago, is not. */
+    {
+      const busy = standIn({ record: { status: 'busy' } });
+      const recent = standIn({ record: { statusUpdatedAt: Date.now() + 2 * 60000 } });
+      const idleOf = async () => {
+        const list = ((await e.listSessions({ folders: [cwd] })).find((x) => x.id === ID) || {}).procs || [];
+        return [old.pid, own, busy.pid, recent.pid].map((pid) => (list.find((x) => x.pid === pid) || {}).idle === true);
+      };
+      const now = await idleOf();
+      shift = 3 * 60000;
+      const later = await idleOf();
+      shift = 0;
+      eq([now, later], [[false, false, false, false], [true, true, false, false]],
+        'a process is idle once its record has said idle and its transcript has not changed for two minutes, the engine\'s own once no turn has run in it for as long; a busy one, or one whose status just changed, is not');
+      for (const k of kids.filter((x) => x.pid === busy.pid || x.pid === recent.pid)) { try { k.kill('SIGKILL'); } catch (_) { /* gone */ } }
+      await until(() => !alive(busy.pid) && !alive(recent.pid));
+    }
+
+    /* Where the conversation host runs the engine, the window that shows the conversation: its own process is in the
+       window that took it up last, in none while no window shows it. The button then stops the old process in the
+       terminal while the conversation's tab is open, and the engine's own only once its window is gone. */
+    {
+      const SHOWN = fakePid(31), EARLIER = fakePid(32), GONE = fakePid(33);
+      const ownRow = async () => {
+        const list = ((await e.listSessions({ folders: [cwd] })).find((x) => x.id === ID) || {}).procs || [];
+        return { list, own: list.find((x) => x.kind === 'here') || {} };
+      };
+      c.setShownIn([EARLIER, SHOWN]);
+      const two = await ownRow();
+      c.setShownIn([]);
+      const nowhere = await ownRow();
+      const shownWindows = [{ pid: SHOWN }];
+      c.setShownIn([SHOWN]);
+      const open = await ownRow();
+      c.setShownIn([GONE]);
+      const gone = await ownRow();
+      eq([two.own.host, 'host' in nowhere.own, PS.oldOne(nowhere.list, shownWindows).pid, open.own.host, PS.oldOne(open.list, shownWindows).pid,
+        PS.windowless(open.own, shownWindows), PS.oldOne(gone.list, shownWindows).pid],
+      [SHOWN, false, old.pid, SHOWN, old.pid, false, own],
+      'the engine\'s own process is in the window that took the conversation up last and in none without one; with its tab open the button stops the old process in the terminal, and only once that window is gone the engine\'s own');
+      c.setShownIn([process.pid]);
+    }
 
     /* The same pid with another start, as when the process has ended and a later one was given its pid. */
     const later = await PS.stop(ID, { ...pick, startedAt: pick.startedAt + 1000 });

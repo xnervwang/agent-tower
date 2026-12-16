@@ -244,7 +244,7 @@ async function waitWhile(cond, ms, { pollMs, wait }) {
  * use), conversations (the conversations open here), transcript(sessionId) (its transcript file, or ''), log; `proc`,
  * `platform`, `self`, `kill`, `alive`, `start` and the waits are for the checks.
  */
-async function stopProcess(sessionId, p, deps = {}) {
+async function stopOne(sessionId, p, deps = {}) {
   const { homes = [], conversations = [], transcript, log = () => {}, proc = '/proc', platform = process.platform, self = process.pid,
     kill = (pid, sig) => process.kill(pid, sig), alive = isAlive, start = (pid) => startOf(pid, { platform, proc }),
     graceMs = GRACE_MS, waitMs = STOP_WAIT_MS, pollMs = POLL_MS, wait = sleep } = deps;
@@ -289,6 +289,15 @@ async function stopProcess(sessionId, p, deps = {}) {
   }
   try { log(`stopped process ${t.pid} of ${id}${work.length ? `, with ${work.length} piece(s) of background work` : ''}`); } catch (_) { /* not logged */ }
   return { stopped: true, work };
+}
+
+/* stopOne(), which never rejects: an error it did not expect is a process not stopped. */
+async function stopProcess(sessionId, p, deps = {}) {
+  try { return await stopOne(sessionId, p, deps); } catch (e) {
+    const reason = `It could not be stopped: ${String((e && e.message) || e).split('\n')[0].slice(0, 200)}`;
+    try { if (typeof deps.log === 'function') deps.log(`not stopping process ${p && p.pid} of ${sessionId}: ${reason}`); } catch (_) { /* not logged */ }
+    return { stopped: false, reason, work: [] };
+  }
 }
 
 module.exports = { stopProcess, identify, workOf, shellsUnder, shellCommand, fromTranscript, GRACE_MS, STOP_WAIT_MS, MAX_WORK };
