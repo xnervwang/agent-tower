@@ -250,6 +250,7 @@ const NEEDS = {
   'composer-sides': [],
   'claude-diff-cap': [],
   'claude-stopped-request': [],
+  'claude-switch-default': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -8,8 +8,8 @@
  * Modern, Light Modern and High Contrast: each menu floats over the conversation as the Claude Code panel's new look
  * stands its menus over its message box (lib/menu-float.js), the bottom bar as high as before and the log keeping its
  * room under its last row; the / list's foot 7px over the box's panel and its left end on the box's; the model menu's
- * foot 8px over it on a Claude Code or OpenCode page and 4px on a Codex page, whose panel has Work locally joined to the
- * top of the box. The pages: a Claude Code conversation on the
+ * foot 8px over the inside of the box's edge on a Claude Code or OpenCode page and 4px over the panel on a Codex page,
+ * whose panel has Work locally joined to the top of the box. The pages: a Claude Code conversation on the
  * stand-in claude program after one turn (the claude-look-sizes profile and turn), an OpenCode conversation on the fake
  * backend after one turn, and a Codex conversation with an earlier turn on the stand-in app-server
  * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. The theme, the layout, the channels
@@ -115,7 +115,7 @@ async function run(t) {
       const shown = await until(() => p.f.evaluate(() => { const m = document.getElementById('modelMenu'); return m && !m.hidden && m.getClientRects().length ? true : null; }), 10000);
       const openModels = await p.f.evaluate(readFloat, 'modelMenu');
       if (check(!!shown, `the model button opens the ${p.name} page's model menu in ${th.name}`, openModels)) {
-        checkFloat(check, shutModels, openModels, { name: `the ${p.name} page's model menu in ${th.name}`, gap: p.modelGap });
+        checkFloat(check, shutModels, openModels, { name: `the ${p.name} page's model menu in ${th.name}`, gap: p.modelGap, inside: p.key !== 'codex' });
         if (openModels.menu) {
           console.log(`  note  ${p.name}, ${th.name}, page ${p.width}px: the model menu ${Math.round(openModels.menu.right - openModels.menu.left)}px wide, its foot ${(openModels.box.top - openModels.menu.bottom).toFixed(1)}px over the box's panel${openModels.box.joined ? ` (from ${openModels.box.joined})` : ''}, the bottom bar ${shutModels.bar.height.toFixed(1)}px shut and ${openModels.bar.height.toFixed(1)}px open`);
         }

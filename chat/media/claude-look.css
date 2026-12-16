@@ -738,12 +738,12 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-s
 
 /* ---------- the model menu ---------- */
 
-/* 8px over the message box with its left edge on the model button's (chat.js openModels), under the menu's shadow, its
-   rows in the menu's ink: each row 5px in from the menu's sides, 7px round its words, corners of 4px; the lit one on
-   the faint fill, its name in the strong ink and its line a step over the quiet one; "Model", the lines under the
-   names and the level in use after Effort in the menu's quiet ink. The list fades out over its last 16px (1.75em on a
-   wide page) while there is more under it, and over its first 16px once it is scrolled. Its switches are drawn as the
-   command menu's are (below); Effort's slider is drawn by effort-slider.css. */
+/* 8px over the inside of the message box's edge (chat.js floatH) with its left edge on the model button's (chat.js
+   openModels), under the menu's shadow, its rows in the menu's ink: each row 5px in from the menu's sides, 7px round
+   its words, corners of 4px; the lit one on the faint fill, its name in the strong ink and its line a step over the
+   quiet one; "Model", the lines under the names and the level in use after Effort in the menu's quiet ink. The list
+   fades out over its last 16px (1.75em on a wide page) while there is more under it, and over its first 16px once it is
+   scrolled. Its switches are drawn as the command menu's are (below); Effort's slider is drawn by effort-slider.css. */
 /* The menu is 29em wide over a message box 35em wide or more inside its edges, and as wide as the box under that: the
    panel's own formula, with the box's width inside its 1px edges for the panel's 100% (here 100% is the box's whole
    width). */
