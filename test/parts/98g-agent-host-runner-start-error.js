@@ -65,6 +65,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   {
+    /* Its start fails once: the host does not go on looking for it as started and fail it again when the wait is over. */
+    const quick = createRunners({ d: dirs(tmp('runner-start-error-once')), node: path.join(base, 'no-node'), log: () => {}, startMs: 300 });
+    const child = quick.spawn(process.execPath, ['-e', '0'], { cwd: base, env: process.env });
+    const got = [];
+    child.on('error', () => got.push('error'));
+    child.on('exit', () => got.push('exit'));
+    child.on('close', () => got.push('close'));
+    await new Promise((r) => setTimeout(r, 1500));
+    eq(got, ['error', 'exit', 'close'], 'a runner that cannot be started fails its program once: one error, one exit and one close, none again once the wait for it is over');
+  }
+
+  {
     const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
     const engine = createEngine({ channels: () => [{ name: 'Bad', program: noInterp, args: [], env: {} }], env: { PATH: path.join(base, 'empty-path') },
       home: tmp('runner-start-error-home'), storageDir: tmp('runner-start-error-store'), spawn: runners.spawn, log: () => {} });

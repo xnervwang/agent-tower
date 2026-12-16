@@ -208,9 +208,9 @@ function wire(child, conn, { log, onGone, name }) {
 
 /*
  * deps: d (dirs.js dirs()), node (the Node to run runners with), nodeEnv (variables the runner itself needs, such as
- * ELECTRON_RUN_AS_NODE), log, spawnProcess (test seam).
+ * ELECTRON_RUN_AS_NODE), log, spawnProcess and startMs (test seams: in place of child_process.spawn and START_MS).
  */
-function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {}, spawnProcess = childProcess.spawn }) {
+function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {}, spawnProcess = childProcess.spawn, startMs = START_MS }) {
   const live = new Map();
   /* Called each time one of this host's runners is gone (onGone()). */
   const goneListeners = new Set();
@@ -270,7 +270,11 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     const key = crypto.randomBytes(32).toString('hex');
     const name = path.basename(String(command));
     const asked = Date.now();
+    /* A start fails once: the runner process that could not be started, say, is not looked for as started after. */
+    let failed = false;
     const fail = (e) => {
+      if (failed) return;
+      failed = true;
       log(`${name} (runner ${id}) did not start after ${Date.now() - asked} ms: ${(e && e.message) || e}`);
       const h = child.hub;
       if (h && h.settle && !h.members.size) h.settle(false);
@@ -292,6 +296,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
 
     let until = 0;
     const attempt = () => {
+      if (failed) return;
       const meta = readJson(rd.meta);
       const exitNow = readJson(rd.exit);
       if (exitNow && !meta) { fail(new Error(`${path.basename(String(command))} did not start: ${String(exitNow.stderr || '').trim().split('\n').pop() || 'no reason given'}`)); return; }
@@ -313,7 +318,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
         child.emit('spawn');
       }, (e) => { if (Date.now() > until) fail(e); else setTimeout(attempt, 100); });
     };
-    const begin = () => { until = Date.now() + START_MS; setTimeout(attempt, 30); };
+    const begin = () => { until = Date.now() + startMs; setTimeout(attempt, 30); };
     /* A runner process of its own, which later programs may be started in. Its folder is the host's, so that it holds
        no conversation's folder for longer than that conversation's program runs. */
     const own = () => {
