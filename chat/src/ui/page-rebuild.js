@@ -4,23 +4,37 @@
 
 'use strict';
 /*
- * Builds a chat page again when one of its scripts did not arrive.
+ * Builds a chat page again when one of its scripts or style sheets did not arrive.
  *
  * A webview's page and every file it loads normally go through the editor's webview service worker, and all webviews
  * of every window share one of those workers. The address a worker is registered under includes the remote the window
  * is connected to, so when windows on two different remotes are open, each one that builds a webview registers the
  * worker under its own address and the browser installs it again. A page made while that happens is not served by any
- * worker: its requests for its scripts go out to the network and fail at once. The answer to a request already in
+ * worker: its requests for its files go out to the network and fail at once. The answer to a request already in
  * flight when the worker changes goes to the new worker, and the old one, which still holds the request, gives up on
- * it after 30 seconds. Either way the page never gets its scripts.
+ * it after 30 seconds. Either way the page never gets its files.
+ *
+ * The worker also serves only so many file requests at once (32 since VS Code 1.130), and gives each one 30 seconds to
+ * be answered once it has its place. A page closed while it is loading leaves each of its requests in its place for
+ * those 30 seconds, and the requests behind them wait. A request that waited so fails no sooner than 30 seconds after
+ * it got its place. Building the page again at once then only adds its requests behind the same ones and leaves those
+ * of the page it replaces in the line.
  *
  * Setting the panel's HTML again makes the editor build a new page, served by whichever worker is in place by then, as
- * the editor's Developer: Reload Webviews command does. The page itself reports a script that did not arrive
- * (pageWatch, below, runs inline before the page's other scripts); a script that arrived and threw would throw again,
- * and is not reported. Twice at most for one panel, 2 and 10 seconds after the reports, so that a page whose file
- * really is missing stops being rebuilt, with a line in the log.
+ * the editor's Developer: Reload Webviews command does. The page itself reports a script or style sheet that did not
+ * arrive, and how long the page had been loading by then (pageWatch, below, runs inline before the page's other
+ * scripts); a script that arrived and threw would throw again, and is not reported. Twice at most for one panel, so
+ * that a page whose file really is missing stops being rebuilt, with a line in the log: a file that failed within
+ * SLOW_MS was not waited for, and the page is built again 2 and 10 seconds after the reports; one that failed later
+ * waited for the worker, and the page is built again QUEUED_MS after the report, by when every request that held a
+ * place when it failed has been answered or given up on.
  */
 const DELAYS_MS = [2000, 10000];
+/* A failure later than this came from a request the worker held: one with no worker to go to fails within moments,
+   and one the worker held fails only after the 30 seconds it gives an answer. */
+const SLOW_MS = 20000;
+/* The worker's 30 seconds for an answer. */
+const QUEUED_MS = 30000;
 const MARK = /\n?<!-- built again \d+ -->$/;
 
 /* The editor sends a new page only when the HTML changes. */
@@ -30,9 +44,10 @@ function marked(html, n) {
 
 /*
  * Runs in the page, inline and before the page's other scripts, as `(${pageWatch})(window, acquireVsCodeApi)`. Reports
- * the first of the page's <script src> elements that fails to load ('scriptNotDelivered' { file }). A page may take its
- * VS Code API object only once, so this shares it with media/chat.js as window.ChatVsCodeApi(), taken when either first
- * needs it. Its source text is what the page runs, so it uses nothing from this module.
+ * the first of the page's <script src> and style sheet <link> elements that fails to load ('scriptNotDelivered'
+ * { file, waited }, `waited` the milliseconds since the page started loading). A page may take its VS Code API object
+ * only once, so this shares it with media/chat.js as window.ChatVsCodeApi(), taken when either first needs it. Its
+ * source text is what the page runs, so it uses nothing from this module.
  */
 function pageWatch(win, acquire) {
   if (!win || typeof acquire !== 'function') return;
@@ -42,10 +57,14 @@ function pageWatch(win, acquire) {
   let told = false;
   win.addEventListener('error', (e) => {
     const el = e && e.target;
-    if (told || !el || el.tagName !== 'SCRIPT' || !el.src) return;
+    if (told || !el) return;
+    const src = el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' && /(^|\s)stylesheet(\s|$)/i.test(String(el.rel || '')) ? el.href : '';
+    if (!src) return;
     told = true;
-    const file = String(el.src).split(/[?#]/)[0].split('/').pop();
-    try { get().postMessage({ type: 'scriptNotDelivered', file }); } catch (_) { /* no API to tell with */ }
+    const file = String(src).split(/[?#]/)[0].split('/').pop();
+    const clock = win.performance;
+    const waited = clock && typeof clock.now === 'function' ? Math.round(clock.now()) : 0;
+    try { get().postMessage({ type: 'scriptNotDelivered', file, waited }); } catch (_) { /* no API to tell with */ }
   }, true);
 }
 
@@ -55,17 +74,18 @@ function watchScript(nonce) {
 }
 
 /*
- * One panel's rebuilds. create({ webview, build, onBuild, log, setTimer, clearTimer, delays }):
+ * One panel's rebuilds. create({ webview, build, onBuild, log, setTimer, clearTimer, delays, slow, queued }):
  *   webview     the panel's webview, whose html is set again
  *   build()     the page's HTML, made afresh (its nonce too)
  *   onBuild(n)  called just before the n-th new page is set, so that the caller waits for that page's 'ready'
  *   log(line)   writes a line to the extension's log
  *   gaveUp(file)  optional: called once, when the page still did not get `file` after the last build, so that the user
  *               is told the page will not work, as Claude Code's panel tells it couldn't load
- * notDelivered(file) is called with each report and returns the delay of the build it scheduled, or 0: none while one
- * is waiting, and none after the last delay. dispose() stops a build not yet made, for a panel that was closed.
+ * notDelivered(file, waited) is called with each report and returns the delay of the build it scheduled, or 0: none
+ * while one is waiting, and none after the last delay. dispose() stops a build not yet made, for a panel that was closed.
  */
-function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, delays = DELAYS_MS } = {}) {
+function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
+  delays = DELAYS_MS, slow = SLOW_MS, queued = QUEUED_MS } = {}) {
   let reports = 0;
   let built = 0;
   let timer = null;
@@ -75,7 +95,7 @@ function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = (
     return /^[\w.-]+$/.test(f) ? f : 'a script';
   };
   return {
-    notDelivered(file) {
+    notDelivered(file, waited = 0) {
       if (gone || timer) return 0;
       reports += 1;
       if (reports > delays.length) {
@@ -86,7 +106,8 @@ function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = (
         return 0;
       }
       const n = reports;
-      const ms = delays[n - 1];
+      const held = Number.isFinite(waited) && waited >= slow;
+      const ms = held ? Math.max(delays[n - 1], queued) : delays[n - 1];
       timer = setTimer(() => {
         timer = null;
         if (gone) return;
@@ -96,7 +117,8 @@ function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = (
           onBuild(n);
           webview.html = marked(html, n);
           built = n;
-          log(`did not get ${name(file)}; built again (${n} of ${delays.length})`);
+          log(held ? `did not get ${name(file)} after waiting ${Math.round(waited / 1000)} s for it; built again ${Math.round(ms / 1000)} s later (${n} of ${delays.length})`
+            : `did not get ${name(file)}; built again (${n} of ${delays.length})`);
         } catch (_) { /* the panel was closed meanwhile */ }
       }, ms);
       return ms;
@@ -110,4 +132,4 @@ function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = (
   };
 }
 
-module.exports = { create, marked, pageWatch, watchScript, DELAYS_MS };
+module.exports = { create, marked, pageWatch, watchScript, DELAYS_MS, SLOW_MS, QUEUED_MS };

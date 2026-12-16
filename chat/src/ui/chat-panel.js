@@ -149,9 +149,9 @@
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
  * 'deny', { message }) is called with them, and without the third argument for a denial with none.
  *
- * The page's inline script, allowed by its nonce, reports any of the page's scripts that did not arrive
- * ('scriptNotDelivered' { file }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js), and
- * holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
+ * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
+ * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
+ * and holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
  */
 const path = require('path');
 const fs = require('fs');
@@ -2454,7 +2454,7 @@ ${files.scripts}
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
         break;
       case 'scriptNotDelivered':
-        this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '');
+        this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
         break;
       /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
          error and where in the page's script it was thrown, on one line of the log. */
