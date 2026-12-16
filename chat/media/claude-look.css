@@ -90,7 +90,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) {
 /* A raised card laid out in a column, 10px over and under what is in it and 8px at its sides, 12px once the page is
    400px wide; its edge the strong hairline, Claude's orange while the focus is in it, its corners 12px, a soft shadow
    under it; 4px over and under its title once folded. Inside it the page's quiet ink is the panel's, and a command's
-   box and the box for other words are its dark well. */
+   box, a file's change and the box for other words are its dark well. */
 body:not([data-agent="Codex"]) .permission:not(.settled) {
   --at-ink-quiet: var(--cc-quiet);
   display: flex;
@@ -234,6 +234,32 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-desc {
   margin: 0 0 4px;
   line-height: 1.45;
   color: var(--cc-quiet);
+}
+/* The change of an edit or a write in the same dark well, 2px under what is over it and 6px over what follows,
+   corners of 8px; its 1px edge is clear, the well showing through it, and in a high contrast theme the contrast
+   border. Its lines are 6px in from its top and bottom, and a line added or removed first or last takes those 6px
+   into its own fill, which so reaches the box's edge. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff {
+  box-sizing: border-box;
+  margin: 2px 0 6px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--cc-card-well) border-box;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff {
+  border-color: var(--at-box-border);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-rows {
+  padding: 6px 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-del):first-child {
+  margin-top: -6px;
+  padding-top: 6px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-del):last-child {
+  margin-bottom: -6px;
+  padding-bottom: 6px;
 }
 /* The answers 4px apart, 8px under what the card asks: each 28px high, 30px in to its words after its number in the
    first 16px past 8px, its words in a medium weight and the read ink, corners of 6px; the lit one in the main button's
