@@ -34,8 +34,9 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
- *               savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes }.
+ *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
+ *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
+ *               openPasted { text }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -9858,6 +9859,14 @@
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
       chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      /* A Pasted text card opens its words (openPasted), named for a screen reader as Claude Code's panel names it. */
+      if (doc.pasted) {
+        chip.classList.add('att-pasted', 'opens');
+        chip.setAttribute('role', 'button');
+        chip.setAttribute('aria-label', doc.name);
+        chip.tabIndex = 0;
+        chip.dataset.pasted = String(doc.id);
+      }
       chips.push(chip);
     }
     for (const sel of selections) {
@@ -9996,9 +10005,21 @@
     const [kind, id] = x.dataset.remove.split(':');
     const list = kind === 'img' ? images : kind === 'doc' ? documents : selections;
     const i = list.findIndex((a) => String(a.id) === id);
+    if (i >= 0 && list[i].pasted) sayToReader(`Removed ${list[i].name}`);
     if (i >= 0) list.splice(i, 1);
     renderAttachments();
     input.focus();
+  });
+  /* A Pasted text card, clicked anywhere but on its ×, or Enter or Space on it, opens its words (openPasted). */
+  attachEl.addEventListener('click', (e) => {
+    const pasted = !e.target.closest('button[data-remove]') && e.target.closest('.att-pasted');
+    if (pasted) openPasted(pasted.dataset.pasted);
+  });
+  attachEl.addEventListener('keydown', (e) => {
+    const pasted = e.target && e.target.classList && e.target.classList.contains('att-pasted') ? e.target : null;
+    if (!pasted || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    openPasted(pasted.dataset.pasted);
   });
   /* On a Codex page "+" opens its menu, as Codex's own page does: images, then the plugins to mention; on the others
      Claude Code's panel's: Attach file and Mention file (C.addMenu). */
@@ -10061,6 +10082,45 @@
     renderAttachments();
     showLeftOut(C.attachRefusal(refused, takes()));
   }
+  /* A paste of words that goes with the message as a Pasted text attachment, as on Claude Code's panel (C.pasteAttaches),
+     on a page other than Codex's, whose box takes every paste as Codex's own does, for an agent that takes text files:
+     the words, their line breaks as \n, become a card of the box (a document named Pasted text, pasted: true, which
+     goes as the agent takes a text file), in place of the selection, and a screen reader hears it. One that would take
+     the message past its limit (C.pasteTooLarge), or one the message has no room for, adds nothing and says why in the
+     banner. True when the page took the paste. */
+  function pasteText(e) {
+    if (AGENT === 'Codex' || !caps.text) return false;
+    const words = (e && e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    const from = input.selectionStart;
+    const to = input.selectionEnd;
+    if (!words || !C.pasteAttaches({ box: input.value.length, selected: to - from, text: words })) return false;
+    const enc = new TextEncoder();
+    const held = documents.filter((d) => d.pasted).reduce((n, d) => n + d.size, 0);
+    const bytes = enc.encode(input.value).length + held + enc.encode(words).length - enc.encode(input.value.slice(from, to)).length;
+    const over = C.pasteTooLarge(bytes, head && head.contextWindow);
+    if (over) { showLeftOut(over); return true; }
+    const text = words.replace(/\r\n?/g, '\n');
+    const utf8 = enc.encode(text);
+    const fits = C.documentFits(utf8.length, heldDocuments());
+    if (fits) { showLeftOut(C.attachRefusal({ [fits]: [C.PASTE_NAME] }, takes())); return true; }
+    if (to > from) { input.setRangeText('', from, to, 'end'); input.dispatchEvent(new Event('input')); }
+    documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
+    renderAttachments();
+    sayToReader(`Attached ${C.PASTE_NAME}`);
+    return true;
+  }
+  /* The base64 of `bytes`, a Uint8Array, a run at a time. */
+  function base64Of(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  /* A Pasted text card opens its words in an editor tab, as on Claude Code's panel: a click on it, or Enter or Space
+     while it has the focus. */
+  function openPasted(id) {
+    const doc = documents.find((d) => d.pasted && String(d.id) === String(id));
+    if (doc) api.postMessage({ type: 'openPasted', text: doc.text });
+  }
   attachFile.addEventListener('change', () => {
     addFiles([...(attachFile.files || [])]);
     attachFile.value = '';
@@ -10070,12 +10130,13 @@
   input.addEventListener('paste', (e) => {
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
-    if (!files.length) return;
+    if (!files.length) { if (pasteText(e)) e.preventDefault(); return; }
     /* Pictures pasted with words (an office program gives a picture of what it copied) go with the words, and of them
        only the images the page sends; any other file goes as a dropped one does, in place of the words. */
     const withWords = files.every((f) => /^image\//.test(f.type)) && !!e.clipboardData.getData('text/plain');
     if (!withWords) e.preventDefault();
     addFiles(withWords ? files.filter((f) => C.attachKind(f.type, f.name) === 'image') : files);
+    if (withWords && pasteText(e)) e.preventDefault();
   });
   /* A drop anywhere on the page goes with the message, as on the Claude Code panel: files VS Code drags (from the
      Explorer or an editor tab) as @ references, which the extension makes, and image files from the system as attachments.
@@ -10742,7 +10803,7 @@
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
-    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data }));
+    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data, ...(d.pasted ? { pasted: true } : {}) }));
     if (images.length && !CM) keepSentPictures(msg.text, images.map((i) => i.url));
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;

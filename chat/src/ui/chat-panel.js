@@ -514,7 +514,8 @@ const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\
 
 /* The PDF and text files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from the
    page's: of the kinds the agent takes (`takes`, its attachments()), each a file's name without a folder and the
-   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here. */
+   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here.
+   A Pasted text the page made of a long paste keeps its `pasted: true`. */
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const base64Bytes = (b64) => Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
 const documentName = (name) => String(name || '').split(/[\\/]/).pop().slice(0, 200) || 'Document';
@@ -527,7 +528,8 @@ function documentsOf(list, takes) {
     const size = base64Bytes(d.data);
     if (!size || pageLogic.documentFits(size, sizes)) continue;
     sizes.push(size);
-    out.push({ kind: d.kind, name: documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data });
+    out.push({ kind: d.kind, name: documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data,
+      ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
 }
@@ -2607,6 +2609,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
         if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, command: part === 'input' && /^\s*\{\s*"command"/.test(text) }).catch((err) => this.showError(err));
+        break;
+      }
+      /* A Pasted text card in the message box, clicked: its words in an editor, named Attachment as Claude Code's panel
+         names them (src/host/open-content.js). */
+      case 'openPasted': {
+        const text = typeof msg.text === 'string' ? msg.text : '';
+        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text }).catch((err) => this.showError(err));
         break;
       }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */

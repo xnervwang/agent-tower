@@ -4976,6 +4976,17 @@ body.vscode-high-contrast .menu-item.active {
   height: 22px;
   padding: 0;
 }
+/* A Pasted text chip opens its words, as Claude Code's panel's does, with a focus ring of VS Code's colour. */
+.att-chip.att-pasted {
+  cursor: pointer;
+}
+.att-chip.att-pasted:focus {
+  outline: none;
+}
+.att-chip.att-pasted:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
 
 /* Claude Code Plus's box: 400px of 11px text, 6px above the ℹ button (the page sets its bottom and left as it opens). */
 #infoBox {
