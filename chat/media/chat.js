@@ -9190,7 +9190,7 @@
       modelSel.dataset.current = h.model.id;
       paintModelBtn(false);
       if (!modelMenu.hidden) renderModelMenu();
-    }
+    } else if (MN && MN.servedKey(h.served) !== (modelSel.dataset.served || '')) paintModelBtn(!lastModels);
 
     paintQueued(h);
 
@@ -10820,7 +10820,12 @@
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
-    const named = MN ? MN.pillName(known || MN.defaultFor(models.list, current)) : '';
+    const row = MN ? known || MN.defaultFor(models.list, current) : null;
+    /* After a reply from another model, the model it came from, as the Claude Code panel's pill names it then, unless a
+       model was picked since (activateModelRow). */
+    if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
+    const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
+    const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
     const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
@@ -11111,6 +11116,9 @@
     if (!row) return;
     if (row.dataset.family) { toggleFamily(row.dataset.family); return; }
     closeModels(true);
+    /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
+       the next reply, as the Claude Code panel's pick does (paintModelBtn). */
+    if (MN && row.dataset.modelId) { modelSel.dataset.servedOff = MN.servedKey(head && head.served); paintModelBtn(!lastModels); }
     if (row.dataset.action === 'reload') {
       paintModelBtn(true);
       api.postMessage({ type: 'reloadModels' });

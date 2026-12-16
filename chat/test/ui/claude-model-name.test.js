@@ -93,7 +93,9 @@ test('the page loads it before chat.js, after the request card diff, and the pil
   const page = read('media', 'chat.js');
   assert.match(page, /const MN = AGENT === 'Claude Code' && window\.ClaudeModelName \? window\.ClaudeModelName : null;/);
   const paint = page.slice(page.indexOf('function paintModelBtn(loading) {'), page.indexOf('modelSel.replaceChildren(', page.indexOf('function paintModelBtn(loading) {')));
-  assert.match(paint, /const named = MN \? MN\.pillName\(known \|\| MN\.defaultFor\(models\.list, current\)\) : '';/);
+  assert.match(paint, /const row = MN \? known \|\| MN\.defaultFor\(models\.list, current\) : null;/);
+  assert.match(paint, /const named = MN \? MN\.servedName\(row, models\.list, served, current\) \|\| MN\.pillName\(row\) : '';/,
+    'the name of the model a reply came from first (claude-served-name.test.js), else the row\'s');
   assert.match(paint, /: current \? named \|\| \(known && listedName\(known\)\) \|\| /, "the pill's name is the panel's, else the list's own name, else the id's");
 });
 
