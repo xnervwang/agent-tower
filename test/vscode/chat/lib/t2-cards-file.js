@@ -27,7 +27,10 @@
  * middle to "…" at its slashes, wraps it after its slashes only, over two lines or more, and keeps "+1 −1" at the
  * right end of the folder's first line; the folder's box is four lines and three quarters high at most, fading out at
  * its top. Cut, the box takes the focus: with it, it shows the whole folder in the height it had and Down scrolls it;
- * without it, the folder is cut again; a click on it does not focus it. Once the turn has ended,
+ * without it, the folder is cut again; a click on it does not focus it. A third Edit, of a file in a folder whose name
+ * holds characters that turn the direction of the text and one that draws nothing, shows them as <U+202E>, <U+2066>,
+ * <U+2069> and <U+200F> in the folder and in its hover, the whole path, and names the file in its question as it is.
+ * Once the turn has ended,
  * Open diff on the second Write's row opens a diff whose left side is the file as it was before the write, not an
  * empty one, so that only the changed lines are marked; on the first Write's row, whose change was partly rejected,
  * it shows what was written, as Claude Code's panel shows the change a call made.
@@ -73,8 +76,8 @@ function readFolderLine(request) {
 async function run(t) {
   const { page, call, check, shot, until, sleep, folder } = t;
   const { viaUi } = require('./window').helpers(call);
-  const { WRITE, LIST, EDIT, DEEP, DONE } = C.turnOf('t2-cards-file');
-  C.putFiles(folder, { [WRITE.file]: WRITE.before, [LIST.file]: LIST.before, [EDIT.file]: EDIT.before, [DEEP.file]: DEEP.before });
+  const { WRITE, LIST, EDIT, DEEP, BIDI, DONE } = C.turnOf('t2-cards-file');
+  C.putFiles(folder, { [WRITE.file]: WRITE.before, [LIST.file]: LIST.before, [EDIT.file]: EDIT.before, [DEEP.file]: DEEP.before, [BIDI.file]: BIDI.before });
   const conv = await C.open(t, { channel: 'Stand-in cards' });
   if (!conv) return;
   const { f } = conv;
@@ -218,9 +221,22 @@ async function run(t) {
     const boxClicked = boxShut ? await until(async () => { const r = await f.evaluate(readFolderLine, deep.request); return r && r.box.tabIndex === '0' ? r : null; }, 5000, 100) : null;
     check(!!boxClicked && !boxClicked.box.focused && !boxClicked.box.open && boxClicked.folder === CUT, 'a click on the folder does not focus it, so that its words can be selected, and it still takes the focus from the keyboard', boxClicked && boxClicked.box);
     if (deep) await yes(deep.request);
+
+    // TF6c. An edit of a file in a folder named with characters that turn the direction of the text: shown by their code.
+    const bidi = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'bidi.md?');
+    check(!!bidi && bidi.folder === BIDI.shown && bidi.effect === '+1 −1',
+      `an Edit of a file in a folder named with a right-to-left override, an isolate and a mark shows them by their code: "${BIDI.shown}"`, bidi || await f.evaluate(C.readCards));
+    const bLine = bidi ? await f.evaluate(readFolderLine, bidi.request) : null;
+    const RAW = /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069]/;
+    check(!!bLine && !RAW.test(bLine.folder) && bLine.box.title.endsWith(`/${BIDI.shown}/bidi.md`) && !RAW.test(bLine.box.title) && !bLine.box.cut,
+      'none of those characters is left in the folder or in its hover, which is the whole path with them by their code; short, the folder is not cut', bLine && { folder: bLine.folder, title: bLine.box.title, cut: bLine.box.cut });
+    await shot('cards-file-09-bidi-folder', { features: ['claude-file-card-folder-codes'],
+      expect: 'The card over the message box is headed "Make this edit to bidi.md?"; under it the grey folder reads, left to right in this order, "cards/abc<U+202E>def<U+2066>ghi<U+2069><U+200F>jkl", the codes written out as text, and "+1 −1" at the right end of the line. Not: the letters "def", "ghi" or "jkl" drawn backwards or moved before "abc". Its box has "− side = left" on red and "side = right" on green.' });
+    if (bidi) await yes(bidi.request);
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 300);
-    check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new) && C.fileText(folder, DEEP.file) === DEEP.before.replace(DEEP.old, DEEP.new),
-      'Yes runs the two edits, and the turn ends', { file: C.fileText(folder, EDIT.file), deep: C.fileText(folder, DEEP.file), page: !!ended });
+    check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new) && C.fileText(folder, DEEP.file) === DEEP.before.replace(DEEP.old, DEEP.new)
+      && C.fileText(folder, BIDI.file) === BIDI.before.replace(BIDI.old, BIDI.new),
+    'Yes runs the three edits, and the turn ends', { file: C.fileText(folder, EDIT.file), deep: C.fileText(folder, DEEP.file), bidi: C.fileText(folder, BIDI.file), page: !!ended });
 
     // TF7. Open diff on a write's row: the file before the write against the file as written. With notes.md in front of
     // a second group, the active one, the diff opens there as a preview tab, as Claude Code's panel picks its group

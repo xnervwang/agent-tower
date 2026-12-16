@@ -556,4 +556,6 @@
   "commands": ["agentTower.chat.newClaudeConversation", "agentTower.chat.acceptProposedDiff"], "views": [] }
 ,{ "id": "claude-file-card-folder-open", "what": "A folder too long for Claude Code's request card for a file, as its panel's new look draws it: cut in its middle to \"…\" at its slashes when it is longer than 130 letters, its box four lines and three quarters high at most with its top fading out; cut, the box takes the focus from the keyboard and then shows the whole folder in the height it had, Down and Up scrolling it by a line, and is cut again once the focus leaves; a click on it does not focus it",
   "steps": ["cards-file"], "looks": ["cards-file-08-folder-open"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-file-card-folder-codes", "what": "A folder named with characters that would make it read as another path on Claude Code's request card for a file, as its panel's new look shows it: those that turn the direction of the text, those that draw nothing and the other format characters, controls and separators shown by their code (<U+202E>), controls below space as their control pictures, in the folder, cut or open, and in its hover, the whole path; the file's name in the question as it is",
+  "steps": ["cards-file"], "looks": ["cards-file-09-bidi-folder"], "settings": [], "commands": [], "views": [] }
 ]
