@@ -1,0 +1,109 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A reply's Mermaid block drawn as its diagram (mermaid-view.js): the picture in the code block's fill, with Show
+   source and Open diagram in editor left of the copy button. Showing its source, the block is the code block it was. */
+.code[data-diagram="picture"] > pre,
+.code[data-diagram="waiting"] > pre,
+.code[data-diagram="picture"] > .code-lang,
+.code[data-diagram="waiting"] > .code-lang,
+.code[data-diagram="picture"] > .wrap-code,
+.code[data-diagram="waiting"] > .wrap-code,
+.code[data-diagram="source"] > .diagram-picture {
+  display: none;
+}
+.code > .diagram-picture {
+  padding: 32px 12px 12px;
+  background: var(--vscode-textCodeBlock-background);
+  border: 0.5px solid transparent;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+body.vscode-light .code > .diagram-picture {
+  background: var(--vscode-editor-background);
+  border-color: var(--box-edge);
+}
+body.vscode-high-contrast .code > .diagram-picture {
+  border-color: var(--rule);
+}
+.diagram-picture > .diagram-img {
+  display: block;
+  margin: 0 auto;
+  max-width: none;
+}
+.diagram-picture > .diagram-waiting {
+  padding: 8px 0 12px;
+  text-align: center;
+  color: var(--faint);
+  font-size: var(--small);
+}
+.code > .diagram-note {
+  margin-top: 4px;
+  color: var(--faint);
+  font-size: var(--small);
+}
+.code > .diagram-note[hidden],
+.code > .diagram-tools[hidden] {
+  display: none;
+}
+/* Left of the copy button, as a Wrap button sits; left of both on a Codex page showing the source. */
+.code > .diagram-tools {
+  position: absolute;
+  top: 4px;
+  right: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.code[data-diagram="source"]:has(> .wrap-code) > .diagram-tools {
+  right: 60px;
+}
+.diagram-tools > .diagram-toggle {
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: var(--small);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.diagram-tools > .diagram-toggle:hover,
+.diagram-tools > .diagram-toggle:focus-visible {
+  color: var(--vscode-foreground);
+}
+.diagram-tools > .diagram-open {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--rule);
+  color: inherit;
+  opacity: .55;
+  cursor: pointer;
+}
+.diagram-tools > .diagram-open .codicon {
+  font-size: 14px;
+}
+.code:hover .diagram-open,
+.diagram-tools > .diagram-open:focus-visible {
+  opacity: 1;
+}
+.diagram-tools > .diagram-open[aria-disabled="true"] {
+  opacity: .3;
+  cursor: default;
+}
+/* Where mermaid lays a diagram out: on the page, so that its text can be measured, but out of sight. */
+#diagramStage {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
