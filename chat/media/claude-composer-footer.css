@@ -205,3 +205,11 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="clock"] .cl-c
 body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .cl-cache[data-cache-window="warm"] {
   display: none;
 }
+
+/* On the narrow box's lines (chat.css, @container composer), the pill stands 6px further from the model's name than the
+   row's gap, as the panel's chip does at its footer's fit stage 2, where it shares a line with the model's name. */
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
+  body:not([data-agent="Codex"]) #ctxPill {
+    margin-left: 6px;
+  }
+}
