@@ -6,7 +6,7 @@
 /*
  * The host's side of the history list (media/history-list.js), the list of conversations a chat page opens over itself
  * from the history button under its message box, from /history, and in the sidebar from the history button in the view's
- * title bar or the Show Conversation History command. The sidebar's page without a conversation has the list too.
+ * title bar or the Session History command. The sidebar's page without a conversation has the list too.
  *
  * The rows are the session list's, from Agent Tower's core (sessionHistory in src/host.js, src/session-history.js), so
  * the list holds what the Conversations view holds in this window, of every agent. A page gets them while its list is

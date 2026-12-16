@@ -7,7 +7,7 @@
  * The history list: the conversations of this window's session list, of every agent, in a box the page opens over
  * itself, as Codex's Recent chats and Claude Code's session history open in their panels. The chat page opens it from
  * the history button under its message box and from /history, above the message box; the sidebar's page also from the
- * history button in the view's title bar and from Show Conversation History, at its top. The sidebar's page without a
+ * history button in the view's title bar and from Session History, at its top. The sidebar's page without a
  * conversation has it too. The rows come from the host (src/host/history-list.js) while the box is open.
  *
  * The box has a search field at its top, which has the focus while the box is open and narrows the rows to those whose

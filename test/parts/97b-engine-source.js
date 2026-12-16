@@ -459,6 +459,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       [CX, null, CC, null, null], 'each source claims the chat tabs of its own conversations only');
     const seen = [];
     codex.onDidFocus((e) => seen.push(e.sessionId));
+    let screened = 0;
+    codex.onDidChangeScreen(() => { screened += 1; });
     vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CX);
     for (const fn of tabListeners) fn();
     for (const fn of tabListeners) fn();
@@ -469,12 +471,14 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     sideFront = CX;
     for (const fn of sideFired) fn();
     eq([codex.isFocused(CX), seen], [false, [CX]], 'the sidebar showing it while another tab is in front leaves it behind');
+    eq([codex.features.includes('onScreen'), codex.onScreen(CX), claude.onScreen(CX), codex.onScreen(CX_OTHER), screened],
+      [true, true, false, false, 1], 'but has it on the screen, for the session list to count it seen, and the source says that changed');
     vscode.window.tabGroups.activeTabGroup.activeTab = null;
     for (const fn of sideFired) fn();
     eq([codex.isFocused(CX), claude.isFocused(CX), seen], [true, false, [CX, CX]], 'with no tab in front the conversation the sidebar shows is the one in front, and that is reported');
     sideFront = '';
     for (const fn of sideFired) fn();
-    eq(codex.isFocused(CX), false, 'and a hidden sidebar shows none');
+    eq([codex.isFocused(CX), codex.onScreen(CX), screened], [false, false, 3], 'and a hidden sidebar shows none, on the screen or in front');
     panels.set(CX, { viewColumn: 1, reveal: () => calls.push(['reveal', CX]) });
     eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'reveal brings up a conversation shown in this window');
     eq([codex.features.includes('shownIn'), codex.shownIn(CX), codex.shownIn(CX_OTHER)], [true, 'tab', ''], 'shownIn says a tab for a conversation shown here, nothing for one that is not');
