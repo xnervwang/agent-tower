@@ -652,4 +652,7 @@
 ,{ "id": "claude-default-label", "what": "The model button under a Claude Code page's message box names the program's Default as the Claude Code panel's button does, by the model it resolves to: \"Opus 5.5 Medium\" with no model picked, and again once Default is picked from the model list after another model, never \"Default Medium\"; the model list still names that row Default and checks it, in a dark and a light theme",
   "steps": ["claude-default-label"], "looks": ["claude-default-label-01-dark", "claude-default-label-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-effort-auto", "what": "The effort in a Claude Code conversation's model popup as Claude Code's panel shows it while the program has not said the level it applies: \"Effort (Auto)\" beside a slider of the five levels alone, five dots and none for Auto, the knob on the first dot and the fill round it, no dot passed, read as level 1 of 5, Low, in Dark Modern and Light Modern; Left on it taking Low; and for a model whose entry leaves supportsEffort out no level on the model button and no Effort row in the popup, Default picked again having its row back",
+  "steps": ["claude-effort-auto"], "looks": ["effort-auto-01-dark", "effort-auto-02-light", "effort-auto-03-no-effort"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
