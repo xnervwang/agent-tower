@@ -4177,6 +4177,10 @@ async function main() {
        green and red dots of the others, in Dark 2026, Light 2026 and the two high contrast themes, on the stand-in
        claude program (lib/claude-row-dot.js). */
     if (!real && step('claude-row-dot')) await require('./lib/claude-row-dot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row of a Claude Code Edit while its own permission request waits with its card open, its head no button that
+       opens nothing, and given back once the card is folded or answered, in a dark and a light theme, on the stand-in
+       claude program (lib/claude-row-waits.js). */
+    if (!real && step('claude-row-waits')) await require('./lib/claude-row-waits').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
