@@ -285,6 +285,7 @@ const NEEDS = {
   'claude-suggestion-key': [],
   'claude-shell-ink': [],
   'claude-switch-reload': [],
+  'claude-answer-arrow': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
