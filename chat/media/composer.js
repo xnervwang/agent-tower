@@ -161,7 +161,7 @@
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
     /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
-    'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
+    'extension-settings': { id: 'general-config', label: 'General config', aliases: ['Extension settings'], description: 'Open extension settings', note: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
     usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
@@ -174,7 +174,9 @@
   const AGENT_WORDS = Object.freeze({
     [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
-      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
+      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
+      /* The row a Codex page takes from Codex Plus's panel, which names it so and puts nothing beside it. */
+      'extension-settings': Object.freeze({ label: 'Extension settings', note: '' }) }),
   });
 
   /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
@@ -209,7 +211,8 @@
     const item = (x) => {
       if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION };
       const note = Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name].note : x.a.note;
-      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label: x.a.label, ...(note ? { note } : {}) };
+      const label = (Object.prototype.hasOwnProperty.call(agentWords, x.c.name) && agentWords[x.c.name].label) || x.a.label;
+      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label, ...(note ? { note } : {}) };
     };
     if (!words) {
       return sections.flatMap((s) => {
