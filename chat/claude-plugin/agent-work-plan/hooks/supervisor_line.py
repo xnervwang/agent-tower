@@ -78,17 +78,23 @@ def first_line(title, key):
     return "%s%s(%s)%s" % (HEAD, '"%s" ' % t if t and t != k else "", k, TAIL)
 
 
+def _opens(s, word):
+    """Whether `s` begins with the words of the first line before the title, for `word`, in any case."""
+    head = "sent by the %s " % word
+    return _fold(s[:len(head)]) == head
+
+
 def parse_line(line):
     """{"key", "title", "sourceId", "sessionId"} when `line` is the whole first line, else None. Spaces and tabs at its
-    end, then one carriage return, are allowed."""
-    if not isinstance(line, str):
+    end, then one carriage return, are allowed. Only the words before the title and after the key match in any case,
+    so only those are folded, and a line that does not begin with those words is read no further."""
+    if not isinstance(line, str) or not any(_opens(line, w) for w in WORDS):
         return None
     s = line[:-1] if line.endswith("\r") else line
     s = s.rstrip(" \t")
-    low = _fold(s)
-    word = next((w for w in WORDS if low.startswith("sent by the %s " % w)), None)
+    word = next((w for w in WORDS if _opens(s, w)), None)
     tail = ")" + _fold(TAIL)
-    if word is None or not low.endswith(tail):
+    if word is None or _fold(s[-len(tail):]) != tail:
         return None
     start = len("sent by the %s " % word)
     if len(s) < start + len(tail):
