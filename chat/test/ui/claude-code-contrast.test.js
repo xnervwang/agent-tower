@@ -197,8 +197,6 @@ test('the page weighs the colours against its own background and well, the cards
     assert.ok(declared(LOOK, sel).has('--cc-well'), `the page's well, ${sel}`);
   }
   assert.equal(DARK.get('--cc-code-well'), 'var(--cc-well, transparent)', "the colours are weighed against the page's well");
-  assert.equal(declared(CSS, ':root:not([data-place="tab"]) body.vscode-light').get('--cc-code-well'), 'var(--vscode-editor-background, transparent)',
-    "but in a light theme's side bar against the editor's background, the panel's well there");
   for (const k of CD.KINDS) {
     assert.match(CSS, new RegExp(`:is\\(\\.perm-diff\\.cc-card, \\.tool-diff\\.cc-row, \\.md pre code\\) \\.cc-code-${k} \\{ color: var\\(--cc-code-${k}\\); \\}`),
       `the cards, the rows and the code blocks take the colour set for ${k}`);

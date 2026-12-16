@@ -22,7 +22,7 @@ const ROW = Object.freeze({
   new: 'def totals(rows):  # reviewed',
   done: 'Read the report, listed its folder and marked it reviewed.',
 });
-const ASK = Object.freeze({ file: 'expenses/sample_rates.py', before: 'RATES = {}\n', old: 'RATES = {}', new: 'RATES = {}  # reviewed' });
+const ASK = Object.freeze({ file: 'expenses/sample_rate.py', before: 'RATES = {}\n', old: 'RATES = {}', new: 'RATES = {}  # reviewed' });
 
 async function play(ctx) {
   const file = path.join(ctx.cwd, ROW.file);
