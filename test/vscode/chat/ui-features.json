@@ -652,4 +652,7 @@
 ,{ "id": "claude-default-label", "what": "The model button under a Claude Code page's message box names the program's Default as the Claude Code panel's button does, by the model it resolves to: \"Opus 5.5 Medium\" with no model picked, and again once Default is picked from the model list after another model, never \"Default Medium\"; the model list still names that row Default and checks it, in a dark and a light theme",
   "steps": ["claude-default-label"], "looks": ["claude-default-label-01-dark", "claude-default-label-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-model-menu-tab", "what": "The stops of Tab in the model menu of a Claude Code or OpenCode page as in the Claude Code panel's model menu: opened with a click or with Enter on the model button, one Tab puts the keys on the effort slider, passing over the list of models, which scrolls, and the Effort label, which still takes a click; the slider ringed 1px outside it in the theme's accent and nothing else in the menu ringed, in a dark and a light theme; on an OpenCode page one Tab from the filter box reaches the slider too",
+  "steps": ["claude-model-menu-tab"], "looks": ["claude-model-menu-tab-01-dark", "claude-model-menu-tab-02-light", "claude-model-menu-tab-03-opencode"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation", "agentTower.chat.newConversation"], "views": [] }
 ]
