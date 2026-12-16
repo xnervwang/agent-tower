@@ -10066,6 +10066,12 @@
   let hostCommands = [];
   /* The / list stays open for the options a switch flipped in it brings. */
   let keepSlashOpen = false;
+  /* Claude Code's Slash commands dialog (claude-slash-dialog.js), which /help and the command menu's Customize > Slash
+     commands open: the commands of the menu's Slash Commands section (slashSection), one picked taken as the menu takes
+     it (pickSlash). */
+  const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
+    commands: (typed) => slashSection(typed), pick: (it) => pickSlash(it), after: () => input.focus(),
+    before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } }) : null;
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
       ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}),
@@ -10092,13 +10098,15 @@
           run: () => api.postMessage({ type: 'setOption', id: o.id, value: on ? 'off' : 'on' }) });
       }
     }
-    /* Claude Code's /help, which lists every slash command, and /workflows, which the program answers; both show once
-       words are typed, as in Claude Code's command menu. */
+    /* Claude Code's /help, which opens its Slash commands dialog (the whole list where the page has none), and
+       /workflows, which opens the agent map as /tasks does, in place of the program's; both show once words are typed,
+       as in Claude Code's command menu. Its Customize > Slash commands opens the dialog too. */
     if (AGENT === 'Claude Code') {
       list.push({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,
-        run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
-      list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true,
-        run: () => api.postMessage({ type: 'send', text: '/workflows' }) });
+        run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+      list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,
+        run: () => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; } });
+      if (SD) list.push({ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: () => SD.open() });
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     /* Claude Code's Mention file from this project: an @ at the start of the box, which opens the project's files. */
@@ -10132,6 +10140,10 @@
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
+  /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
+     words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
+  const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })
+    .filter((c) => c.section === 'Slash Commands' && !(c.page && c.name === 'help'));
 
   /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches: where they stand
      together in it; on a Claude Code or OpenCode page as its panel marks them (C.matchIn), for a file (`apart`) letter
@@ -10183,7 +10195,8 @@
       track.append(el('span', 'switch-thumb'));
       row.classList.add('menu-switch');
       row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
-      row.append(matchName('', it.label || it.name, q), track);
+      /* A switch with words beside it (Ultracode's Run workflows) has them between its name and its switch. */
+      row.append(matchName('', it.label || it.name, q), ...(it.note ? [matchDesc(it.label || it.name, it.note, q)] : []), track);
     } else if (it.action) {
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
     } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
@@ -10364,6 +10377,20 @@
       return;
     }
     sendReview(it.kind === 'branch' ? `/review ${it.label}` : it.text);
+  }
+
+  /* A command picked in the Slash commands dialog, as the command menu takes it with nothing typed after the slash: one
+     of the page's that takes no words runs here (a switch flips), any other goes at the start of the box, before what is
+     there, for its words to follow. */
+  function pickSlash(it) {
+    if (!it || typeof it.name !== 'string') return;
+    if (it.page && typeof it.run === 'function' && (typeof it.toggle === 'boolean' || !X.takesWords(it.name, hostCommands))) { it.run(); return; }
+    const lead = `/${it.name} `;
+    input.value = `${lead}${input.value.replace(/^\s+/, '')}`;
+    input.setSelectionRange(lead.length, lead.length);
+    saveDraft();
+    paintSend();
+    input.focus();
   }
 
   function accept(i) {
