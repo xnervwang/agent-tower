@@ -4862,6 +4862,20 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   box-sizing: border-box;
   max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
 }
+/* A Claude Code page's command menu is as high as the panel's new look draws its own: half the view, at least 24em and
+   at most 32em, within the room above the message box. */
+body[data-agent="Claude Code"] #menu[data-kind="slash"] {
+  max-height: min(max(24em, 50vh), 32em, max(3em, 100vh - 180px));
+}
+/* Its Effort row (chat.js panelRow): the level in use after the name, the levels as a slider at the right. */
+.menu-effort-now {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.menu-item.menu-effort .model-effort-steps {
+  flex: none;
+  margin-left: auto;
+}
 /* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
    staying quiet. */
 #menu .menu-item.at.active {
@@ -4937,6 +4951,14 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
 }
 .menu-item.current .menu-name {
   font-weight: 600;
+}
+/* A Claude Code page's model list as the panel's: the model in use named in the weight of the others, each line under a
+   name at .85em. */
+body[data-agent="Claude Code"] #modelMenu .menu-item.current .menu-name {
+  font-weight: 400;
+}
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-row .menu-desc {
+  font-size: .85em;
 }
 .menu-item {
   display: flex;

@@ -148,6 +148,9 @@
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
     history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
     model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
+    /* The page's /effort, listed while the model takes an effort: the level in use after its name and the levels as a
+       slider at the right of its row (chat.js panelRow). */
+    effort: { id: 'effort-level', label: 'Effort', description: 'Set how hard the model tries', section: 'Model', place: 1, only: CLAUDE },
     ultracode: { id: 'ultracode', label: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)', note: 'Run workflows', section: 'Model', place: 3 },
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged', description: '', section: 'Model', place: 6 },
@@ -163,7 +166,8 @@
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
     /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
-    'extension-settings': { id: 'general-config', label: 'General config', aliases: ['Extension settings'], description: 'Open extension settings', note: 'Open extension settings', section: 'Settings', place: 0 },
+    /* Named in the menu as the panel's new look names it, and found by the name the panel registers it by. */
+    'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
     /* Listed while the host offers its 'chrome' command, which it does while the program offers Claude in Chrome to the
        account (src/host/claude-chrome.js); it opens the Claude in Chrome dialog. */
@@ -179,9 +183,7 @@
   const AGENT_WORDS = Object.freeze({
     [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
-      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
-      /* The row a Codex page takes from Codex Plus's panel, which names it so and puts nothing beside it. */
-      'extension-settings': Object.freeze({ label: 'Extension settings', note: '' }) }),
+      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
   });
 
   /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
