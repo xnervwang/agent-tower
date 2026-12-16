@@ -715,8 +715,9 @@ class ChatPanel {
     this.lastKey = '';
     this.options = this.readOptions();
     this.commands = this.read('commands', []);
-    /* Before its program lists them (Claude Code does once it runs), the commands its agent listed last, so that the
-       slash menu has them from the start, as Claude Code's panel: `commandsStore` { get(engine), set(engine, list) }. */
+    /* Before its program lists them (Claude Code does once it runs), the commands its agent listed last in this folder on
+       this channel, so that the slash menu has them from the start, as Claude Code's panel: `commandsStore`
+       { get(engine, where), set(engine, list, where) }, `where` as commandsPlace gives it (src/host/known-commands.js). */
     this.commandsStore = opts.commandsStore && typeof opts.commandsStore.get === 'function' ? opts.commandsStore : null;
     if (!(Array.isArray(this.commands) && this.commands.length)) this.commands = this.knownCommands();
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
@@ -1317,7 +1318,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     if (ev && ev.type === 'commands') {
       this.commands = Array.isArray(ev.commands) ? ev.commands : [];
-      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS)); } catch (_) { /* not kept */ } }
+      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
       if (this.ready) this.postCommands();
       return;
     }
@@ -2064,10 +2065,17 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
-  /* The commands the store keeps for this conversation's agent, [] for none. */
+  /* Where this conversation's program lists its commands, as the store keeps them: its folder, and its channel where it
+     offers a choice of channels ('' with one). */
+  commandsPlace() {
+    const o = (Array.isArray(this.options) ? this.options : []).find((x) => x && x.id === 'channel');
+    return { folder: typeof this.conversation.cwd === 'string' ? this.conversation.cwd : '', channel: o ? String(o.value || '') : '' };
+  }
+
+  /* The commands the store keeps for this conversation's agent in its folder on its channel, [] for none. */
   knownCommands() {
     let list = [];
-    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode') : []; } catch (_) { list = []; }
+    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode', this.commandsPlace()) : []; } catch (_) { list = []; }
     return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name).slice(0, KNOWN_COMMANDS)
       .map((c) => ({ name: c.name, description: String(c.description || '') }));
   }
