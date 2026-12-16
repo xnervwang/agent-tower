@@ -7,8 +7,7 @@
  * Agent Tower: Open Walkthrough (src/host/walkthrough.js). It opens Get started with Agent Tower as Claude Code's Open
  * Walkthrough opens its own, in the active group. When that group is locked, as the chat tabs' group is
  * (agentTower.chat.lockEditorGroups), VS Code puts the walkthrough in another group, half the editor area or less, where
- * it leaves out the step's picture: that group then takes the room the others can give, as a double click on its tab
- * does by default.
+ * it leaves out the step's picture: that group is then maximized, which VS Code undoes as another group becomes active.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,16 +38,16 @@ function windowWith({ to = 1, lateMs = 0 } = {}) {
   return { vscode, calls };
 }
 
-test('beside the locked group of the chat tabs, the walkthrough\'s group takes the room the others can give', async () => {
+test('beside the locked group of the chat tabs, the walkthrough\'s group is maximized', async () => {
   const w = windowWith({ to: 2 });
   await openWalkthrough(w.vscode, ID);
-  assert.deepEqual(w.calls, [['workbench.action.openWalkthrough', ID, false], ['workbench.action.toggleEditorWidths']]);
+  assert.deepEqual(w.calls, [['workbench.action.openWalkthrough', ID, false], ['workbench.action.toggleMaximizeEditorGroup']]);
 });
 
 test('also when VS Code reports the group it went into a moment after the command ends', async () => {
   const w = windowWith({ to: 2, lateMs: 120 });
   await openWalkthrough(w.vscode, ID, { waitMs: 1000 });
-  assert.deepEqual(w.calls.map((c) => c[0]), ['workbench.action.openWalkthrough', 'workbench.action.toggleEditorWidths']);
+  assert.deepEqual(w.calls.map((c) => c[0]), ['workbench.action.openWalkthrough', 'workbench.action.toggleMaximizeEditorGroup']);
 });
 
 test('in a group that is not locked it opens there, as Claude Code\'s does, and no group changes size', async () => {

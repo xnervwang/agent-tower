@@ -8,10 +8,11 @@
  * Open Walkthrough opens its own: VS Code's Open Walkthrough, in the active group. VS Code puts no editor in a locked
  * group, so in front of the chat tabs' group, which is locked (agentTower.chat.lockEditorGroups), the walkthrough goes
  * into another group, a new one beside it when there is none, and so half the editor area or less. At 950 pixels or less
- * VS Code leaves out the step's picture there. The walkthrough's group then takes the room the others can give, as
- * VS Code's Toggle Editor Group Sizes does and as a double click on its tab does by default
- * (workbench.editor.doubleClickTabToToggleEditorGroupSizes); the others stay on the screen, and closing the walkthrough
- * gives them back their width.
+ * VS Code leaves out the step's picture there, and giving that group the room the others can give (Toggle Editor Group
+ * Sizes) still leaves it under that in a window 1440 pixels wide. The walkthrough's group is then maximized, as VS Code's
+ * Toggle Maximize Editor Group does and as a double click on its tab does with
+ * workbench.editor.doubleClickTabToToggleEditorGroupSizes set to maximize. VS Code puts the other groups back as soon as
+ * one of them becomes the active group, as when the user opens a conversation, and when the walkthrough's group closes.
  *
  * The group the walkthrough went into reaches the extension host a moment after VS Code's command ends, at most
  * `waitMs` later; one still in the column that was in front is the group it was opened from, left as it is.
@@ -33,7 +34,7 @@ async function openWalkthrough(vscode, id, { waitMs = WAIT_MS } = {}) {
     await new Promise((r) => setTimeout(r, STEP_MS));
     to = frontColumn(vscode);
   }
-  if (to && to !== from) await vscode.commands.executeCommand('workbench.action.toggleEditorWidths');
+  if (to && to !== from) await vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
 }
 
 module.exports = { openWalkthrough, WAIT_MS };
