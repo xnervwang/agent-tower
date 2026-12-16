@@ -929,6 +929,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
+<link rel="stylesheet" href="${media('claude-permission-mode.css')}">
 <link rel="stylesheet" href="${media('claude-tool-notes.css')}">
 <link rel="stylesheet" href="${media('claude-cloud.css')}">
 <link rel="stylesheet" href="${media('claude-chrome.css')}">
@@ -1000,6 +1001,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
+<script src="${media('claude-permission-mode.js')}"></script>
 <script src="${media('claude-tool-notes.js')}"></script>
 <script src="${media('claude-cloud.js')}"></script>
 <script src="${media('claude-slash-dialog.js')}"></script>

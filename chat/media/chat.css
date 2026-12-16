@@ -4279,10 +4279,6 @@ button.pill:hover, .pill:hover {
   flex: 1 1 auto;
   min-width: 0;
 }
-.model-switch-desc {
-  font-size: var(--small);
-  color: var(--muted);
-}
 .switch-track {
   position: relative;
   flex: none;
