@@ -10506,8 +10506,8 @@
   /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
      …" for its line is Sonnet 5.5 (C.modelWords). */
   const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
-  /* A Claude Code page's pill names its Default, picked or run with no model picked, by the model the program resolves
-     it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
+  /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
+     alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
