@@ -4389,6 +4389,11 @@ async function main() {
     /* How an edit's or a write's call ended and the caret after it as one button that folds the row's change, "Declined,
        diff", in a dark, a light and both high contrast themes, on the stand-in claude program (lib/claude-ended-fold.js). */
     if (!real && step('claude-ended-fold')) await require('./lib/claude-ended-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The lines across a Claude Code page's log on a switch of model to a model listed by its alias and back to Default,
+       which read the same after the window reloads and after the page alone reloads, "Switched to Sonnet 5.5" and not
+       "Switched to sonnet", in a dark and a light theme, on the stand-in claude program in the conversation host
+       (lib/claude-switch-reload.js). */
+    if (!real && step('claude-switch-reload')) await require('./lib/claude-switch-reload').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
