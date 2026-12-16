@@ -4469,14 +4469,61 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
   width: calc(24px + 4.5em);
 }
 
+/* The message box as the Claude Code panel's new look draws its own, on every agent's page: the page's raised surface
+   (the page's ground .05 lighter and at least .195 in a dark theme, white 40% into it in a light one, the page's own in
+   high contrast), edged with the strong hairline, with 12px corners and no shadow. While the focus is in it the edge is
+   the colour of the mode (--box-mode): by default the page's own edge, Claude's orange on a Claude Code page (its clay
+   in a light theme) and the theme's accent on the others and in high contrast. On a Claude Code or OpenCode page it is
+   the text colour while edits are accepted, the theme's accent in plan mode, whose edge at rest takes 30% of it too,
+   and the panel's error red, one that leans to orange pulled back to red, while permissions are bypassed. High contrast
+   rings the focused box 2px in that colour, its edge at rest the contrast border. */
 #composer {
+  --box-raised: oklab(from var(--page-bg) max(calc(l + .05), .195) a b);
+  --box-mode: var(--cc-edge, var(--at-accent));
   margin: 0;
-  border: 1px solid var(--vscode-input-border, var(--rule));
-  border-radius: 8px;
-  background: var(--vscode-input-background);
+  border: 1px solid var(--box-at-rest, var(--at-hairline-strong));
+  border-radius: 12px;
+  background: var(--box-raised);
 }
 #composer:focus-within {
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--box-mode);
+}
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
+  --box-mode: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked) {
+  --box-mode: var(--at-accent);
+  --box-at-rest: color-mix(in srgb, var(--box-mode) 30%, var(--box-raised));
+}
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) {
+  --box-mode: oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
+}
+/* The panel's error mark, from the theme's error colour: held to a lightness between .65 and .68 and a chroma of at least
+   .19 in a dark theme, at most .55 light in a light one; in a high contrast theme between .7 and .78 (the dark one) or
+   at most .47 (the light one). A grey or faint error colour first becomes a red. */
+body.vscode-dark #composer {
+  --box-error: oklch(from oklch(from var(--vscode-errorForeground) l max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1) clamp(.65, l, .68) max(c, .19) h / 1);
+}
+body.vscode-light #composer {
+  --box-raised: color-mix(in srgb, white 40%, var(--page-bg));
+  --box-error: oklab(from oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1))) min(l, .55) a b / 1);
+}
+body.vscode-high-contrast #composer {
+  --box-raised: var(--page-bg);
+  --box-error: oklch(from oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1) clamp(.7, l, .78) max(c, .14) h / 1);
+}
+body.vscode-high-contrast-light #composer {
+  --box-error: oklab(from oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1))) min(l, .47) a b / 1);
+}
+body.vscode-high-contrast #composer:focus-within {
+  outline: 2px solid var(--box-mode);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
+  --box-mode: var(--at-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked) {
+  --box-at-rest: var(--at-hairline-strong);
 }
 #input {
   display: block;
@@ -5076,13 +5123,6 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
   opacity: 1;
   background: var(--cc-tint);
   color: color-mix(in srgb, var(--cc-orange) 64%, transparent);
-}
-body[data-agent="Claude Code"]:not(.vscode-high-contrast) #composer:focus-within {
-  border-color: var(--cc-edge);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
-}
-body.vscode-light[data-agent="Claude Code"] #composer:focus-within {
-  box-shadow: 0 3px 14px rgba(0, 0, 0, .08);
 }
 .stop-mark {
   width: 10px;
@@ -7075,21 +7115,6 @@ button.fork.msg-actions.open {
   min-width: 0;
 }
 
-/* Rounder than Claude Code's panel. */
-#composer {
-  border-radius: 12px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
-  transition: box-shadow .15s ease, border-color .15s ease;
-}
-body.vscode-light #composer {
-  box-shadow: 0 3px 14px rgba(0, 0, 0, .08);
-}
-#composer:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vscode-focusBorder) 28%, transparent), 0 4px 18px rgba(0, 0, 0, .22);
-}
-body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-within {
-  box-shadow: none;
-}
 .msg.user .user-box {
   padding: 6px 10px 6px 12px;
   border-radius: 10px;

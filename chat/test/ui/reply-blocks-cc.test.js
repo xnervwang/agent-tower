@@ -96,7 +96,8 @@ test("a Claude Code page's send and stop buttons and its focused message box are
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-clay: #c6613f;\n\s*--cc-ivory: #faf9f5;/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--cc-clay\);\n\s*color: var\(--cc-ivory\);\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
-  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #composer:focus-within \{\n\s*border-color: var\(--cc-edge\);/);
+  assert.match(CSS, /\n#composer \{\n(\s*--[\w-]+: [^\n]+;\n)*\s*--box-mode: var\(--cc-edge, var\(--at-accent\)\);/, 'the focused box\'s edge is the page\'s Claude edge, else the theme\'s accent');
+  assert.match(CSS, /\n#composer:focus-within \{\n\s*border-color: var\(--box-mode\);\n\}/);
   assert.doesNotMatch(CSS, /body\[data-agent="OpenCode"\][^{]*\.send-btn \{/, 'an OpenCode page keeps the theme\'s button');
 });
 
