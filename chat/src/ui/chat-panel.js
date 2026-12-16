@@ -965,7 +965,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
         <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
-        <button id="send" class="send-btn empty" type="submit" title="Send (Enter)" aria-label="Send">${icon('arrow-up')}</button></span>
+        <button id="send" class="send-btn empty" type="submit" title="Send message" aria-label="Send message">${icon('arrow-up')}</button></span>
       </div>
     </form>
   </div>

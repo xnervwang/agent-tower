@@ -9717,7 +9717,12 @@
     const mac = /Mac/.test(navigator.platform || '');
     const sendKey = composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter to send, Enter for a new line` : 'Enter to send, Shift+Enter for a new line';
     input.title = [sendKey, ...more].join('; ');
-    sendBtn.title = `Send (${composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter` : 'Enter'})`;
+    /* The send button is named and hovered as the Claude Code panel's new look names it, whichever key sends; the
+       box's own hover says the key. A Codex page names its button as Codex's own does (codex-cmds.js). */
+    if (AGENT !== 'Codex') {
+      sendBtn.title = 'Send message';
+      sendBtn.setAttribute('aria-label', 'Send message');
+    }
     if (CC) CC.placeholder(input, sendBtn, mac);
     /* The / button opens the list, as on the Claude Code panel's message box, on every agent's page. */
     slashBtn.hidden = !anyCommand;
