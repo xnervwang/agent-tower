@@ -96,6 +96,13 @@
   /* What Codex's page writes under the card of a command still running once its turn was stopped, until Codex says the
      command ended: Stopped, the words it ends an interrupted command's card with. */
   const STOPPED_END = 'Stopped';
+  /* What the Claude Code panel's new look writes under the card of a command that runs on in the background, and at the
+     end of its row, while it runs: a command Codex runs on once its turn has ended. Show output, at the right of the
+     words, shows what it printed so far (Hide output folds it away again). */
+  const LEFT_END = 'Started in the background';
+  const LEFT_STATE = 'Running';
+  const LEFT_SHOW = 'Show output';
+  const LEFT_HIDE = 'Hide output';
 
   /*
    * How much of a turn's detail the log shows, as Codex's page has it by its conversation detail mode (its setting
@@ -402,14 +409,17 @@
    * A Codex request's question as the Claude Code panel's new look asks it (chat.js puts these over its own request
    * lines): { label, tool, desc } for a command's, "Allow this command?" with the reason Codex gave under the command
    * (none for the engine's own question); { label, tool } for a file change's, "Make this edit to <file>?" for one file
-   * and "Make these edits?" for several; { label, tool } for any other headed by Codex's question, that question
-   * itself. Null for a request with neither a command nor a question.
+   * and "Make these edits?" for several; for Codex asking for permissions (request_permissions), its question, with
+   * nothing under it that says the question again (what) and the reason Codex gave on the grey line under it (desc), as
+   * Codex's page asks it, not in a box (detail); { label, tool } for any other headed by Codex's question, that
+   * question itself. Null for a request with neither a command nor a question.
    */
   function askWords(req) {
     const r = req && typeof req === 'object' ? req : {};
     const heading = String(r.heading || '').trim();
     const title = String(r.title || '').trim();
     if (String(r.command || '').trim()) return { label: 'Allow this command?', tool: '', desc: title && !OWN_QUESTION.test(title) ? title : '' };
+    if (asksPermissions(r) && title) return { label: title, tool: '', what: '', mono: false, desc: String(r.detail || '').trim(), detail: '' };
     if (heading === 'Edit files' || r.kind === 'edit') {
       const files = Array.isArray(r.files) ? r.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
       const many = files.length > 1 || /\bthe following files\?$/.test(title);
@@ -429,6 +439,9 @@
   /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
      model gives it errorKind usageLimit): centred words after an ⓘ, a rule on either side. */
   const usageLimitNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'usageLimit';
+  /* Whether a request is Codex asking for permissions to reach the network or write outside its sandbox (its
+     request_permissions tool), which Codex's page leaves nothing of in the log once answered. */
+  const asksPermissions = (req) => !!req && req.tool === 'request_permissions';
   /* Whether a request is Codex asking to approve an MCP tool's call (src/engines/codex/approvals.js names its tool as
      Codex's hooks do, mcp__<server>__<tool>). */
   const mcpApproval = (req) => !!req && /^mcp__/.test(String(req.tool || ''));
@@ -671,6 +684,7 @@
     /* The turns the user stopped, as the last drawing of the log found them (stoppedTurns); the turns that have ended;
        and those that ended in error. */
     let stoppedNow = new Set();
+    let endedNow = new Set();
     let failedNow = new Set();
     /* How many images the gallery a row of an image heads holds, as the last drawing of the log found them. */
     let galleryCounts = new Map();
@@ -803,10 +817,43 @@
       pre.scrollTop = entry.cxPinned ? scrollEnd(pre) : Math.min(entry.cxTop || 0, scrollEnd(pre));
       liveFade(entry);
     }
+    /* A command Codex runs on once its turn has ended (`left`), as the Claude Code panel's new look draws a background
+       command: Started in the background under its command, Show output at the right of those words, which shows what it
+       printed so far and then reads Hide output, its output put away until then, and Running at the end of its row
+       (chat.js writes no word there for a call that runs). Once it ends the card is chat.js's again. */
+    function paintLeft(entry, item, left) {
+      entry.endLine.classList.toggle('cx-left', left);
+      if (!left) {
+        if (entry.cxLeftShow) entry.cxLeftShow.hidden = true;
+        /* An output box put away here while the command ran on shows again where chat.js has not drawn the row anew. */
+        if (entry.cxLeftHid) {
+          entry.cxLeftHid = false;
+          if (item.state === 'running' && entry.outBox) entry.outBox.hidden = !String(item.result || '');
+        }
+        return;
+      }
+      put(entry.endWords, LEFT_END);
+      if (entry.state) put(entry.state, LEFT_STATE);
+      if (!entry.cxLeftShow) {
+        const b = el('button', 'cx-left-show');
+        b.type = 'button';
+        b.addEventListener('click', (e) => { e.stopPropagation(); entry.cxLeftOpen = !entry.cxLeftOpen; paintTool(entry, entry.item || item); });
+        entry.cxLeftShow = b;
+      }
+      if (entry.cxLeftShow.parentNode !== entry.endLine) entry.endLine.append(entry.cxLeftShow);
+      /* Nothing to show while it has printed nothing yet. */
+      const printed = !!String(item.result || '');
+      const open = !!entry.cxLeftOpen && printed;
+      entry.cxLeftShow.hidden = !printed;
+      put(entry.cxLeftShow, open ? LEFT_HIDE : LEFT_SHOW);
+      entry.cxLeftShow.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (entry.outBox) { entry.outBox.hidden = !open; entry.cxLeftHid = !open; }
+    }
     /* What only Codex's page has on a call's row chat.js has just drawn from `item` as the Claude Code panel's new look
        draws a call: in the everyday detail mode a command's card and a file change's diff do not open; an MCP call's
        result in the parts Codex gives it, with its raw output; why a file change shows no lines (paintEmptyDiff); the images a turn looked at as one gallery; a command
-       whose turn was stopped before its end was known ending "Stopped"; Copy output over a command's output; what a
+       whose turn was stopped before its end was known ending "Stopped", and one that runs on once its turn ended saying
+       it was started in the background (paintLeft); Copy output over a command's output; what a
        command still running has printed so far (paintLiveOutput); and the command it ran without the shell's wrapper
        round it, on its card and its row. */
     function paintTool(entry, item) {
@@ -838,16 +885,25 @@
       }
       if (mcp) paintMcpResult(entry, item);
       if (item.name === 'apply_patch') paintEmptyDiff(entry, item);
-      if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { paintCount(entry, galleryCounts.get(item.id) || 1); put(entry.summary, ''); }
+      /* A gallery's row says how many images it holds and nothing after that: not the file's name, nor its folder. */
+      if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) {
+        paintCount(entry, galleryCounts.get(item.id) || 1);
+        put(entry.summary, '');
+        if (entry.dir) { put(entry.dir, ''); entry.dir.hidden = true; }
+      }
       /* A command still running once the user stopped its turn ends its card with Stopped, as Codex's page ends the
          card of a command it interrupted. Its output box shows what it printed so far (paintLiveOutput), and none
          while it has printed nothing yet: it may still print, so the card does not say No output. Once Codex says it
          ended, the card ends as chat.js ends it. */
       if (shell && entry.endLine && entry.endWords) {
         const stopped = item.state === 'running' && stoppedNow.has(item.turn);
+        /* One still running once its turn ended otherwise runs on in the background, which its card and its row say
+           as the Claude Code panel's new look says it of a background command (paintLeft). */
+        const left = item.state === 'running' && !stopped && endedNow.has(item.turn);
         entry.endLine.classList.toggle('cx-stopped', stopped);
-        entry.endLine.hidden = !stopped;
+        entry.endLine.hidden = !stopped && !left;
         if (stopped) put(entry.endWords, STOPPED_END);
+        paintLeft(entry, item, left);
       }
       /* Copy output over a command's output while the pointer is over it, as Codex's Shell card has it. */
       if (shell && entry.outBox) copyOutput(entry, item);
@@ -1302,10 +1358,11 @@
       }
       return null;
     }
-    /* An MCP tool's parameters on its approval, as Codex's page lists them (paramList): each one's name over its value,
-       the first four shown and Show N more items under them (Show fewer items once open), a long value folded with
-       Expand under it (Collapse once open), a list of words a bulleted list. They stand in the place of the lines
-       chat.js writes from the request's detail. */
+    /* An MCP tool's parameters on its approval, in one box as the Claude Code panel's new look lists a tool's details,
+       each one's name and its value on a line (codex-timeline.css), as Codex's page shapes them (paramList): the first
+       four shown and Show N more items under them (Show fewer items once open), a long value folded with Expand under
+       it (Collapse once open), a list of words a bulleted list. They stand in the place of the lines chat.js writes
+       from the request's detail. */
     function paintParams(entry, req, open) {
       const list = open ? paramList(req) : [];
       if (entry.detail) {
@@ -1352,8 +1409,10 @@
     }
     /* An MCP tool's approval once answered, as Codex's page leaves it in the log: one folded row, Requested permission;
        opened, its question in grey and how it was answered (permissionAnswer). chat.js's card is put away under it, and
-       the row stays whether the call was allowed or not. */
+       the row stays whether the call was allowed or not. A request for permissions leaves none. */
     function paintAnswered(entry, item, req) {
+      /* A request for permissions leaves no row once answered, as on Codex's page, whatever the answer. */
+      if (item.decision && asksPermissions(req)) entry.el.hidden = true;
       const done = !!item.decision && mcpApproval(req);
       entry.el.classList.toggle('cx-perm-done', done);
       if (!done) { if (entry.cxPermRow) { entry.cxPermRow.hidden = true; entry.cxPermQa.hidden = true; } return; }
@@ -1979,6 +2038,8 @@
         entry.cxHover.append(el('span', null, 'View changes'), icon('link-external'));
         entry.counts.after(entry.cxHover);
       }
+      /* chat.js lists the files again on Show N more files and Collapse files, after which their rows are painted again. */
+      if (entry.moreBtn) entry.moreBtn.addEventListener('click', () => paintChanges(entry));
     }
     function paintChanges(entry) {
       if (!entry.viewBtn) return;
@@ -1990,7 +2051,9 @@
         return part && part !== c ? part : diffFiles(c).length === 1 ? c : null;
       };
       const rows = entry.files && !entry.files.hidden ? [...(entry.files.children || [])] : [];
-      for (const row of rows) if (row && row.dataset && row.dataset.path) previewOn(row, () => ofFile(row.dataset.path));
+      /* A file's row has no tip of its own, as on Codex's page, where a click on it opens the turn's changes and
+         Ctrl or Cmd and a click the file itself: chat.js's "Open <file>" names only the second. */
+      for (const row of rows) if (row && row.dataset && row.dataset.path) { row.removeAttribute('title'); previewOn(row, () => ofFile(row.dataset.path)); }
       previewOn(entry.el, () => (rows.length || diffFiles(change()).length !== 1 ? null : change()));
     }
 
@@ -2211,6 +2274,8 @@
       stoppedNow = stoppedTurns(items);
       failedNow = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null && it.reason === 'error').map((it) => it.turn));
       const endedTurns = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
+      const endedBefore = endedNow;
+      endedNow = endedTurns;
       /* The turn still running: its rows after your last message. */
       const h = head();
       let lastUser = -1;
@@ -2218,10 +2283,11 @@
       const tail = items.slice(lastUser + 1);
       const working = !!h && h.status === 'working' && !tail.some((it) => it.kind === 'figures');
       const liveTurn = working ? ([...tail].reverse().find((it) => it.turn != null) || {}).turn : null;
-      /* A call still running whose turn the user has just stopped is drawn again at once, to end its card (paintTool). */
+      /* A call still running whose turn the user has just stopped, or whose turn has just ended, is drawn again at once,
+         to end its card or to say it runs on in the background (paintTool). */
       for (const e of entries) {
         const it = e.item;
-        if (it.kind === 'tool' && it.state === 'running' && stoppedNow.has(it.turn) !== stoppedBefore.has(it.turn)) paintTool(e, it);
+        if (it.kind === 'tool' && it.state === 'running' && (stoppedNow.has(it.turn) !== stoppedBefore.has(it.turn) || endedNow.has(it.turn) !== endedBefore.has(it.turn))) paintTool(e, it);
       }
       /* The images a turn looked at are one gallery where the first of them is (imageGalleries), as on Codex's page:
          the first image's row says how many there are, and under it, open until a click on it folds it, the images side
@@ -2323,7 +2389,7 @@
     return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail };
   }
 
-  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, clockName, DETAIL_MODES,
+  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES,
     detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
