@@ -69,6 +69,11 @@ async function run(t) {
   };
   const where = await state();
   const part = PARTS[(where || {}).viewId] || null;
+  /* The step before may have just reloaded the window: a moment after it starts, Agent Tower opens again the chat tabs
+     VS Code did not restore, which would undo the closing below and leave a page of another conversation open beside
+     the ones this step opens. The step begins once that is done. */
+  const settled = await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
+  check(settled === true, "the window's chat tabs are done with what Agent Tower does to them at the start", settled);
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 
   // K1. The list of the user's messages left open in the sidebar's conversation stays with it.
@@ -103,9 +108,14 @@ async function run(t) {
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 
   // K2. Words not sent in a tab and in the sidebar, then the extension host alone restarts.
+  /* The tab New Conversation opens is the one in front that was not open before, and its page is that conversation's. */
+  const tabIds = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom)
+    .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((x) => x || [], () => []);
+  const before = (await tabIds()).map((x) => x.id);
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  const tabPage = await until(async () => { for (const f of page.frames()) { try { const l = await f.evaluate(look); if (l.conversation && l.status && l.conversation !== a && l.conversation !== b) return { f, id: l.conversation }; } catch (_) { /* not ready */ } } return null; }, 30000);
-  check(!!tabPage, 'a new conversation opens in a tab');
+  const newId = await until(async () => { const x = (await tabIds()).find((y) => y.active && !before.includes(y.id)); return x ? x.id : null; }, 30000);
+  const tabPage = newId ? await until(async () => { const f = await pageOf(newId); return f ? { f, id: newId } : null; }, 30000) : null;
+  check(!!tabPage, 'a new conversation opens in a tab', { newId, before });
   if (!tabPage) return;
   await sendIn(tabPage.f, 'restart');
   await tabPage.f.fill('#input', TAB_WORDS);
@@ -119,10 +129,12 @@ async function run(t) {
      drafts in the extension's global state (chat/src/host/kept-drafts.js); the pages after the restart take theirs
      from there. The extension host hands a change of its global state to the window at once, ahead of the restart
      asked for below. The pages from before the restart are marked. */
-  await until(async () => {
+  const kept = await until(async () => {
     const d = await ext('return [api.test.keptDraft(arg[0]), api.test.keptDraft(arg[1])];', [tabPage.id, s]).catch(() => null);
     return d && d[0] === TAB_WORDS && d[1] === SIDE_WORDS ? d : null;
   }, 10000);
+  check(!!kept, "before the restart the window's record of drafts holds the words in the tab and in the sidebar",
+    kept || await ext('return [api.test.keptDraft(arg[0]), api.test.keptDraft(arg[1])];', [tabPage.id, s]).catch(() => null));
   for (const f of [tabPage.f, fside]) await f.evaluate(() => { window.__keptMark = true; }).catch(() => {});
   const t0 = Date.now();
   await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.restartExtensionHost"), 200); return true;').catch(() => {});
