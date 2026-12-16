@@ -4151,6 +4151,11 @@ async function main() {
        before the program has listed its models: the message reaches the program in auto mode and the page says Auto, on
        the stand-in claude program (lib/claude-fresh-first-send.js). */
     if (!real && step('claude-fresh-first-send')) await require('./lib/claude-fresh-first-send').run({ page, call, check, shot, until, frameWith, root });
+    /* The number of a request card's answer level with the answer's first line when its words wrap, as the Claude Code
+       panel's new look places it, on a long command's card and an MCP tool's card 393 to 188 pixels wide in a dark and
+       a light theme on the stand-in claude program, and on the OpenCode page's card on the fake backend
+       (lib/claude-answer-number-top.js). */
+    if (!real && step('claude-answer-number-top')) await require('./lib/claude-answer-number-top').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -230,6 +230,7 @@ const NEEDS = {
   'claude-open-diff': [],
   'claude-hairline': [],
   'claude-fresh-first-send': [],
+  'claude-answer-number-top': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
