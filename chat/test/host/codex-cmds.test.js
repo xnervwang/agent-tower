@@ -188,7 +188,7 @@ test('Implement with Codex in a workspace of several folders starts in the folde
   assert.equal(await none, false);
   assert.deepEqual(logged.filter((l) => /no project root found/.test(l)), ['Implement with Codex: no project root found for /elsewhere/notes.py'], 'the output channel says why');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',\s+threadSource = '', channel = '', standby = false, title: givenTitle = '' \} = \{\}\) \{/);
+  assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',\s+threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '' \} = \{\}\) \{/);
   assert.match(index, /if \(threadSource\) opts\.threadSource = String\(threadSource\);/, 'a threadSource asked for goes to the engine with the new conversation');
   assert.match(index, /backend\.createSession\(inFolder \|\| newFolder\(engine, vscode\.workspace\.workspaceFolders, os\.homedir\(\)\), opts\)/, 'index.js starts the conversation there');
   c.dispose();
@@ -198,11 +198,11 @@ test('New Chat in ChatGPT Sidebar, Open Codex by the tab bar setting, and Open C
   const { c, st, made, shown, inSidebar, sidebar, engines } = make();
   /* New Conversation starts another agent: a Codex conversation that waits for its first message, with no thread, is
      made for the sidebar and shown there. */
-  const waiting = { engine: 'codex', where: 'none', standby: true };
+  const waiting = { engine: 'codex', where: 'none', waits: true };
   assert.equal(await st.commands['agentTower.chat.newCodexConversationInSidebar'](), true);
   assert.deepEqual([made.pop(), inSidebar.pop()], [waiting, 'new-1']);
   assert.equal(await st.commands['agentTower.chat.openCodex'](), true);
-  assert.deepEqual(made.pop(), { engine: 'codex', where: 'tab' }, 'tab bar button tab: a tab');
+  assert.deepEqual(made.pop(), { engine: 'codex', where: 'tab', waits: true }, 'tab bar button tab: a tab, with one that waits for its first message');
   st.config.tabBarButton = 'sidebar';
   await st.commands['agentTower.chat.openCodex']();
   assert.deepEqual([made.pop(), inSidebar.pop()], [waiting, 'new-3'], 'sidebar: the sidebar');
