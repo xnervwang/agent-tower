@@ -63,3 +63,11 @@ chat/syntaxes/codex-rules.tmLanguage.json is the Starlark grammar from vscode-ba
 is derived from MagicPython by MagicStack Inc. (https://github.com/MagicStack/MagicPython). VS Code uses it to colour
 Codex's command rule files (.rules). MagicPython is licensed under the MIT license and vscode-bazel under the Apache
 License 2.0. Both license texts are packed as chat/licenses/starlark-grammar.txt.
+
+SchemaStore's Claude Code settings schema
+
+schemas/claude-code-settings.json is the schema for Claude Code's settings files from JSON Schema Store
+(https://github.com/SchemaStore/schemastore), unchanged; schemas/claude-code-settings.source.json records the commit it
+was taken at. VS Code checks .claude/settings.json and Claude Code's other settings files against it. It is licensed
+under the Apache License 2.0, whose text and the project's NOTICE are packed as schemas/LICENSE.txt and
+schemas/NOTICE.txt.
