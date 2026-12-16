@@ -41,7 +41,8 @@
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
- *                                         one loads the engines
+ *                                         one loads the engines, and one whose environment differs from OpenCode's in
+ *                                         what OpenCode reads from it starts OpenCode again (envForOpenCode)
  *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders. The
  *                                         listings run one at a time, shared by a connection's asks with the same
  *                                         options, and wait while a message handed to a conversation lately has not
@@ -661,14 +662,27 @@ function createHost(deps) {
     return backend;
   }
 
+  /* A window that connects with other values of the variables OpenCode reads from its environment than OpenCode's
+     program started with, as after VS Code started again with another AWS_PROFILE, has OpenCode start again with them
+     once no OpenCode conversation runs a turn (chat/src/opencode restartForEnv). */
+  function envForOpenCode(env) {
+    const e = env && backend && typeof backend.engine === 'function' ? backend.engine('opencode') : null;
+    if (!e || typeof e.restartForEnv !== 'function') return;
+    try { e.restartForEnv(env); } catch (err) { log(`OpenCode: comparing a window's environment: ${(err && err.message) || err}`); }
+  }
+
   function configure(params, c) {
     if (deps.onConfigure) deps.onConfigure(params || {});
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
-    if (backend) return;
+    if (backend) { envForOpenCode(c && c.env); return; }
     backend = deps.makeBackend((params && params.engines) || {});
     if (adopted && !adopted.started) {
       adopted.started = true;
-      adopted.inventory.then(() => adoptLeft()).catch((e) => log(`taking on what an earlier host left: ${(e && e.stack) || e}`)).then(() => adoptedDone());
+      adopted.inventory.then(() => adoptLeft()).catch((e) => log(`taking on what an earlier host left: ${(e && e.stack) || e}`)).then(() => {
+        /* The OpenCode taken on started from the environment of a window of the earlier host. */
+        envForOpenCode(typeof deps.currentEnv === 'function' ? deps.currentEnv() : null);
+        adoptedDone();
+      });
     }
     /* The events an engine lets windows hear (its remoteEvents). */
     for (const x of backend && typeof backend.engines === 'function' ? backend.engines() : []) {

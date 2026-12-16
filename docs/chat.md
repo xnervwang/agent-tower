@@ -366,7 +366,11 @@ OpenCode 1:
 
 You can also set variables in the environment VS Code starts with. Use `AWS_PROFILE` and `AWS_REGION` for your profile and Region, `AWS_BEARER_TOKEN_BEDROCK` for a Bedrock API key, or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for access keys.
 
-OpenCode reads that environment only when it starts. If `agentTower.chat.runInBackground` is off, reload the window. With the default setting on, OpenCode runs in Agent Tower's background process, so reloading the window does not restart it. Run **Stop Background Conversations**, then open the conversation again to start OpenCode with the new environment.
+OpenCode reads its environment only when it starts. If `agentTower.chat.runInBackground` is off, OpenCode runs in the VS Code window. Reload the window to restart OpenCode. With the setting on (the default), OpenCode runs in Agent Tower's background process, which all VS Code windows on the machine share. Reloading a window does not restart the background process.
+
+Each time a window opens or reloads and connects to the background process, Agent Tower compares values in the window's environment with the values OpenCode started with. It checks variables whose names start with `AWS_` or end in `_API_KEY`, as well as `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` and `OPENCODE_CONFIG_CONTENT`. Values you set with `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the Bedrock API key command override the corresponding environment variables.
+
+If a value differs, for example because you started VS Code again with a different `AWS_PROFILE`, Agent Tower lets any running OpenCode turns finish and stops OpenCode when no turn is running. The next message in an OpenCode conversation starts OpenCode with that window's environment. Run **Stop Background Conversations** to stop the background process and all its conversations immediately, including OpenCode conversations. Reopen the conversation to start OpenCode with the new environment.
 
 ### Other providers
 
