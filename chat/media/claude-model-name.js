@@ -13,8 +13,9 @@
  *   pillName(model)        model is a row of the page's list ({ id: 'claude/<value>', name, resolvedModel }): the
  *                          button's name for it, or '' to leave the row's own name
  *   servedName(model, list, served, current)
- *                          the button's name for row `model` of `list` once a reply came from another model, as the
- *                          Claude Code panel's button names it then: `served` is { model, on }, the model the newest
+ *                          the button's name for row `model` of `list` (null for a model the list has no row of)
+ *                          once a reply came from another model, as the Claude Code panel's button names it then:
+ *                          `served` is { model, on }, the model the newest
  *                          reply came from (its message's model) and the one the conversation was on then (view-model
  *                          head().served), `current` the one it is on now; '' where the reply leaves the name
  *                          pillName() gives, and once the conversation is on another model than `on`
@@ -193,15 +194,22 @@
   const rowOf = (m) => ({ value: valueOf(m), displayName: String((m && m.name) || ''), resolvedModel: resolvedOf(m) || undefined });
 
   function servedName(model, list, served, current) {
-    const reply = served && typeof served.model === 'string' ? served.model.trim() : '';
+    /* The page gets the model with the provider's prefix, as a turn names its model. */
+    const reply = served && typeof served.model === 'string' ? served.model.trim().replace(/^claude\//, '') : '';
     const now = String(current || '').replace(/^claude\//, '');
     const bare = (id) => String(id || '').replace(/^claude\//, '').replace(/\[[^\]]*\]$/, '');
     /* A reply counts while the conversation is on the model it was on then: a pick since leaves it out. */
-    if (!model || !reply || !now || bare(served.on) !== bare(now)) return '';
+    if (!reply || !now || bare(served.on) !== bare(now)) return '';
     const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
     /* The model the program runs: the one the conversation is on, the one its Default resolves to for the Default. */
     const def = rows.find((r) => r.value === 'default');
     const run = now === 'default' ? (def && def.resolvedModel) || '' : now;
+    /* A model the list has no row of is looked up by its id. */
+    if (!model) {
+      const looked = pickedName(now, reply, rows);
+      const by = looked === undefined ? undefined : rows.find((r) => r.displayName === looked);
+      return by ? rowName(by, reply, run) : looked || '';
+    }
     const row = rowOf(model);
     const family = familyIn(row.resolvedModel) || familyIn(row.value);
     /* A row of a name of its own keeps it, whatever model replied. */

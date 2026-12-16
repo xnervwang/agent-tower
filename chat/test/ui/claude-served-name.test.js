@@ -77,7 +77,21 @@ test('a reply counts while the conversation is on the model it was on then', () 
   assert.equal(N.servedName(def, LIST, null, 'claude/default'), '', 'no reply yet');
   assert.equal(N.servedName(def, LIST, { model: '', on: 'claude/default' }, 'claude/default'), '');
   assert.equal(N.servedName(def, LIST, { model: 'claude-opus-4-8', on: '' }, 'claude/default'), '', 'a reply that came on no known model');
-  assert.equal(N.servedName(null, LIST, { model: 'claude-opus-4-8', on: 'claude/default' }, 'claude/default'), '');
+  assert.equal(N.servedName(def, LIST, { model: 'claude/claude-opus-4-8', on: 'claude/default' }, 'claude/default'), 'Opus 4.8',
+    'the model as the page gets it, with the provider prefix');
+});
+
+test('a model the list has no row of is named by the model the reply came from, as the panel names an unlisted model', () => {
+  const on = (id, served, list = LIST) => N.servedName(null, list, { model: served, on: id }, id);
+  assert.equal(on('claude/us.anthropic.claude-opus-4-7', 'claude-opus-4-8'), 'Opus 4.8');
+  /* The rows a page has before any program ran: aliases, with no resolved model. */
+  const aliases = [{ id: 'claude/default', name: 'Default' }, { id: 'claude/opus', name: 'Opus' }, { id: 'claude/sonnet', name: 'Sonnet' }, { id: 'claude/haiku', name: 'Haiku' }];
+  assert.equal(on('claude/us.anthropic.claude-opus-5-5', 'claude-opus-4-8', aliases), 'Opus 4.8');
+  assert.equal(on('claude/us.anthropic.claude-opus-5-5', 'claude-opus-5-5', aliases), 'Opus 5.5');
+  assert.equal(on('claude/global.anthropic.claude-opus-5-5[1m]', 'claude-opus-5-5', aliases), 'Opus 5.5 (1M)', 'its own model, its [1m] mark kept');
+  assert.equal(on('claude/us.anthropic.claude-opus-5-5', 'gpt-5.5', aliases), '', 'a reply from no Claude model leaves the name the page gives');
+  assert.equal(N.servedName(aliases[0], aliases, { model: 'claude-opus-4-8', on: 'claude/default' }, 'claude/default'), 'Opus 4.8',
+    'the Default of those rows, which pillName() cannot name');
 });
 
 test("an id of the reply's model the panel cannot read is the previous model", () => {
