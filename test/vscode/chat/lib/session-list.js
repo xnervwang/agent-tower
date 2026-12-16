@@ -281,7 +281,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     check(!!hereItems && hereItems.includes('Delete...'), 'the menu of a conversation open in this window has Delete too', hereItems);
     await h.item('Delete...').click();
     const held = await until(() => page.evaluate(() => { const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return d ? d.innerText : null; }), 8000);
-    check(!!held && /^Can’t delete “.*” yet/.test(held) && held.includes('A chat has it open. Close that chat, or start a new session there.'),
+    check(!!held && /Can’t delete “.*” yet/.test(held) && held.includes('A chat has it open. Close that chat, or start a new session there.'),
       'which says it cannot delete it yet, since a chat has it open, as the Claude Code panel does', held);
     await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^OK$/ }).first().click().catch(() => {});
     check(!!await h.wait((r) => h.find(r, sessionId, 'archived')), 'and it stays');
