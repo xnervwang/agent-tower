@@ -4918,6 +4918,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
         'it lists the other two open conversations in their agent\'s group, none ticked', before);
+      /* The conversation in front is a Codex one: the panel is its own list, with no word of choosing it in the box first,
+         as Claude Code Plus's panel has it for a conversation of another agent. */
+      const ownList = await f.evaluate(() => ({ boxes: document.querySelectorAll('li.row input[data-key]').length, text: document.body.innerText }));
+      check(ownList.boxes === 2 && !/choose it under Supervisor/i.test(ownList.text),
+        'with a Codex conversation in front, the panel gives it its own list to tick, and does not send the user to the Supervisor box first', ownList);
       const heads = await f.evaluate(() => [...document.querySelectorAll('.ghead .gname')].map((g) => g.textContent));
       check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it, as in Claude Code Plus\'s panel', heads);
       const box = await f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
@@ -4956,6 +4961,25 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await f.selectOption('select[data-subject]', '');
       const back = await until(async () => (await heading()) === 'Release supervisor', 15000, 300);
       check(!!back, 'choosing The conversation in front again shows the list of the conversation in front', await heading());
+      /* With the other two closed, nothing is left to tick: the panel says no other conversation is open in a window
+         or runs in the background, Agent Tower counting both as open. */
+      const panelText = () => f.evaluate(() => (document.querySelector('#body') || document.body).innerText);
+      await src('return src.close(arg);', 'svp-a');
+      await src('return src.close(arg);', 'svp-b');
+      await frontIs('Release supervisor');
+      const alone = await until(async () => { const r = await rows(); const x = await panelText(); return !r.length && /No other conversation/.test(x) && x; }, 15000, 300);
+      const boxLeft = await f.evaluate(() => !!document.querySelector('select[data-subject]'));
+      check(!!alone && alone.includes('No other conversation is open in a VS Code window or running in the background.') && !boxLeft,
+        'with the other conversations closed, the panel says no other conversation is open in a VS Code window or running in the background, with no Supervisor box', alone || await panelText());
+      await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0 (where narrow, the title cut short and the count kept), then the two switches and the buttons Select all and Clear; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row and no checkbox.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      /* Its agent no longer offers it as a supervisor: the panel says so of it by its title, as Claude Code Plus's does. */
+      await src('return src.configure({ supervise: false });');
+      const cannot = await until(async () => { const x = await panelText(); return /cannot be a supervisor/.test(x) && x; }, 15000, 300);
+      check(!!cannot && cannot.includes('"Release supervisor" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.'),
+        'once its agent does not offer it as a supervisor, the panel says that "Release supervisor" is a Codex conversation, which cannot be a supervisor, and how to have it managed', cannot || await panelText());
+      await look('supervisor-panel-cannot', { expect: 'The Supervisor view holds only one paragraph: "Release supervisor" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there. No drop-down box, no switches, no buttons and no rows.' },
+        page.locator('#workbench\\.parts\\.panel'));
     } finally {
       if (!roomy) await exec('workbench.action.toggleMaximizedPanel');
       await src('return src.configure({ supervise: false });');
