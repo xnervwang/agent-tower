@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Load earlier messages, for a long transcript whose replay holds its latest turns and begins with an earlierHistory
+ * Show older messages, for a long transcript whose replay holds its latest turns and begins with an earlierHistory
  * event: the view model's `earlier`, withEarlier()'s merge, the panel reading the turns before the earliest one with
  * history({ before }) and building the view again with them in front, the page's helpers and source, the model-choice
  * facade and the conversation host passing `before` on.
@@ -115,7 +115,7 @@ test('withEarlier puts the older turns first, with their own earlierHistory even
   assert.deepEqual(users(vm.reduceAll(keepEarlier(saved, BEFORE_300(), 300).events, vm.initialState()).items), ['first', 'second', 'third', 'fourth']);
 });
 
-test('the page is offered Load earlier messages only for a transcript with earlier turns and a conversation that can read them', () => {
+test('the page is offered Show older messages only for a transcript with earlier turns and a conversation that can read them', () => {
   const long = setup();
   try {
     assert.equal(resets(long.panel).pop().head.earlier, true);
@@ -132,7 +132,7 @@ test('the page is offered Load earlier messages only for a transcript with earli
   } finally { none.chat.dispose(); }
 });
 
-test('Load earlier messages reads the turns before the earliest one and the page gets them in front, with shift, until the start is reached', async () => {
+test('Show older messages reads the turns before the earliest one and the page gets them in front, with shift, until the start is reached', async () => {
   const t = setup();
   try {
     const had = t.chat.state.items.length;
@@ -211,8 +211,10 @@ test('a failure leaves the view as it was and tells the page in a short line; on
   } finally { t.chat.dispose(); }
   const empty = setup({ pages: {} });
   try {
+    const had = empty.chat.state.items.length;
     await load(empty);
-    assert.equal(empty.panel.posted.find((m) => m.type === 'earlier').error, 'No earlier messages could be read.');
+    assert.deepEqual(empty.panel.posted.filter((m) => m.type === 'earlier').map((m) => [m.ok, m.none, m.error]), [[false, true, undefined]], 'none read is not a failure');
+    assert.deepEqual([resets(empty.panel).length, empty.chat.state.items.length], [0, had], 'and leaves the view as it was');
   } finally { empty.chat.dispose(); }
   let release;
   const gate = new Promise((r) => { release = r; });
@@ -224,9 +226,24 @@ test('a failure leaves the view as it was and tells the page in a short line; on
     await once.chat.loadingEarlier;
     assert.equal(once.asked.length, 1);
   } finally { once.chat.dispose(); }
-  assert.deepEqual(P.earlierView({ busy: true, error: '' }), { text: 'Loading…', disabled: true, note: '', reason: '' });
-  assert.deepEqual(P.earlierView({ busy: false, error: 'gone' }), { text: 'Load earlier messages', disabled: false, note: "Couldn't load earlier messages.", reason: 'gone' });
-  assert.deepEqual(P.earlierView({ busy: false, error: '' }), { text: 'Load earlier messages', disabled: false, note: '', reason: '' });
+});
+
+test('the button and its line say what Claude Code\'s panel says: Show older messages, then loading, a failure to try again, or none saved', () => {
+  const view = (text, more = {}) => ({ text, disabled: false, hidden: false, note: '', reason: '', quiet: false, ...more });
+  assert.deepEqual(P.earlierView({ busy: false, error: '' }), view('Show older messages'));
+  assert.deepEqual(P.earlierView({ busy: true, error: '' }), view('Loading older messages…', { disabled: true }));
+  assert.deepEqual(P.earlierView({ busy: false, error: 'gone' }), view('Show older messages', { note: 'Couldn’t load older messages. Try again.', reason: 'gone' }), 'the button stays, to try again');
+  assert.deepEqual(P.earlierView({ busy: false, error: '', none: true }), view('Show older messages', { hidden: true, note: 'Older messages aren’t saved in this session', quiet: true }), 'none: the line alone');
+  const paint = /function paintEarlier\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(paint, /earlierBtn\.hidden = v\.hidden;/);
+  assert.match(paint, /earlierNote\.classList\.toggle\('earlier-none', v\.quiet\);/);
+  assert.match(PAGE, /earlierAsk = m\.ok === false && m\.none === true \? \{ busy: false, error: '', none: true \}/, 'the page takes none from the extension');
+  assert.match(PAGE, /if \(shift && earlierAsk\.busy\) sayToReader\('Older messages shown'\);\n\s*earlierAsk = \{ busy: false, error: '' \};/, 'a screen reader hears that they came');
+  assert.match(CSS, /\.earlier-note\.earlier-none \{\n  color: var\(--muted\);\n  font-style: italic;\n\}/, 'none is no error');
+});
+
+test('a subagent\'s box whose first steps fell off says Older steps are not shown, as Claude Code\'s panel does; Codex\'s page keeps the count', () => {
+  assert.match(PAGE, /c\.more\.textContent = AGENT === 'Codex' \? `\$\{child\.dropped\} earlier step\$\{child\.dropped === 1 \? '' : 's'\} not shown` : 'Older steps are not shown';/);
 });
 
 test('a page built again, a second tab and a tab opened later keep the turns loaded; a view drawn anew offers the button again', async () => {
@@ -280,7 +297,7 @@ test('the page keeps the row being read in place and moves the bookmarks with th
 
 test('the button is drawn as the page\'s other quiet controls, in the theme\'s colours', () => {
   const rules = [...CSS.matchAll(/(\.earlier[\w-]*[^{]*|#log\.holding\s*)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
-  assert.deepEqual(rules.map((r) => r[0]), ['.earlier', '.earlier-btn', '.earlier-btn:not(:disabled):hover', '.earlier-btn:not(:disabled):hover', '.earlier-btn .codicon', '.earlier-note', '#log.holding'],
+  assert.deepEqual(rules.map((r) => r[0]), ['.earlier', '.earlier-btn', '.earlier-btn:not(:disabled):hover', '.earlier-btn:not(:disabled):hover', '.earlier-btn .codicon', '.earlier-note', '.earlier-note.earlier-none', '#log.holding'],
     'the second hover rule is the high-contrast themes\' outline');
   assert.match(CSS, /body\.vscode-high-contrast \.earlier-btn:not\(:disabled\):hover \{\n\s*outline: 1px dashed var\(--vscode-contrastActiveBorder/);
   const body = rules.map((r) => r[1]).join('\n');

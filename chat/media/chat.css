@@ -276,7 +276,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 
-/* Load earlier messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
+/* Show older messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
 .earlier {
   display: flex;
   flex-direction: column;
@@ -307,6 +307,11 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
 .earlier-note {
   font-size: var(--small);
   color: var(--vscode-errorForeground);
+}
+/* That there are no older messages is no error: a quiet line, as Claude Code's panel says it. */
+.earlier-note.earlier-none {
+  color: var(--muted);
+  font-style: italic;
 }
 /* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
 #log.holding {

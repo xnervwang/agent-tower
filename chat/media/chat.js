@@ -79,7 +79,7 @@
  * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
  * log.
  *
- * A long conversation shows its latest turns first; Load earlier messages at the top of the log brings the turns
+ * A long conversation shows its latest turns first; Show older messages at the top of the log brings the turns
  * before them, which go in above while the row being read stays where it is on the screen.
  *
  * A tab whose conversation another program has open shows its history only: 'readOnly' { text, retry, busy } puts a
@@ -1449,12 +1449,16 @@
     return null;
   }
 
-  /* What Load earlier messages shows for { busy, error }: its words, whether it is disabled, and the line under it
-     after a failure, whose tooltip names the reason. */
+  /* What the button at the top of a long conversation's log shows for { busy, error, none }, in the words of Claude
+     Code's panel: its words, whether it is disabled, whether it is left out (`hidden`, once the older messages turned out
+     not to be there), and the line under it: after a failure, whose tooltip names the reason, or the quiet one (`quiet`)
+     that says there are none. */
   function earlierView(s) {
     const busy = !!(s && s.busy);
-    const error = !busy && s && typeof s.error === 'string' ? s.error : '';
-    return { text: busy ? 'Loading…' : 'Load earlier messages', disabled: busy, note: error ? "Couldn't load earlier messages." : '', reason: error };
+    const none = !busy && !!(s && s.none);
+    const error = !busy && !none && s && typeof s.error === 'string' ? s.error : '';
+    return { text: busy ? 'Loading older messages\u2026' : 'Show older messages', disabled: busy, hidden: none,
+      note: none ? 'Older messages aren\u2019t saved in this session' : error ? 'Couldn\u2019t load older messages. Try again.' : '', reason: error, quiet: none };
   }
 
   /* The callbacks Agent Tower's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
@@ -1909,9 +1913,9 @@
   const staged = document.createElement('div');
   const SLICE_MS = 25;
   /* A long conversation's transcript is read from its end. While there are turns before the first one shown
-     (head.earlier) and the extension can read them (caps.earlier), the log starts with Load earlier messages, which
-     asks for them ('loadEarlier'). They come back in a reset with `shift`, and a failure as 'earlier' { ok: false,
-     error }. Staged rows go in after it. */
+     (head.earlier) and the extension can read them (caps.earlier), the log starts with Show older messages, which
+     asks for them ('loadEarlier'). They come back in a reset with `shift`, a failure as 'earlier' { ok: false,
+     error }, and none read as 'earlier' { ok: false, none: true }. Staged rows go in after it. */
   const earlierEl = el('div', 'earlier');
   const earlierBtn = el('button', 'earlier-btn');
   earlierBtn.type = 'button';
@@ -2628,6 +2632,8 @@
     earlierShown = key;
     earlierBtn.replaceChildren(...(v.disabled ? [] : [icon('chevron-up')]), el('span', 'earlier-words', v.text));
     earlierBtn.disabled = v.disabled;
+    earlierBtn.hidden = v.hidden;
+    earlierNote.classList.toggle('earlier-none', v.quiet);
     earlierNote.textContent = v.note;
     earlierNote.title = v.reason;
     earlierNote.hidden = !v.note;
@@ -2759,7 +2765,8 @@
     c.drawn = { dropped: child.dropped || 0, entries: child.entries || [], rows };
     if (child.dropped) {
       if (!c.more) c.more = el('div', 'child-more');
-      c.more.textContent = `${child.dropped} earlier step${child.dropped === 1 ? '' : 's'} not shown`;
+      /* Claude Code's panel says it in these words, with no count; Codex's page keeps the count. */
+      c.more.textContent = AGENT === 'Codex' ? `${child.dropped} earlier step${child.dropped === 1 ? '' : 's'} not shown` : 'Older steps are not shown';
     }
     const all = child.dropped ? [c.more, ...rows] : rows;
     const shown = c.list.children;
@@ -11349,6 +11356,8 @@
       const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
       const reading = shift && !stick ? readingAt() : null;
       if (held) letGo();
+      /* The older messages asked for came in: a screen reader says so, as Claude Code's panel does. */
+      if (shift && earlierAsk.busy) sayToReader('Older messages shown');
       earlierAsk = { busy: false, error: '' };
       if (shift && marked.size) {
         marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
@@ -11412,7 +11421,8 @@
       try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
       api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked] });
     } else if (m.type === 'earlier') {
-      earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
+      earlierAsk = m.ok === false && m.none === true ? { busy: false, error: '', none: true }
+        : { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
       paintEarlier();
     } else if (m.type === 'models') {
       lastModels = m;
