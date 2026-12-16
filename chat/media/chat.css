@@ -8194,6 +8194,9 @@ body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
   font-family: var(--mono);
   font-size: var(--small);
   color: var(--faint);
+  /* On the words' line height its smaller font would make the first line taller than the others where the two fonts
+     sit differently on the baseline, as Consolas beside Segoe UI does. */
+  line-height: 1;
 }
 /* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
    thinking rows have their times, as Claude Code Plus writes them, the other rows none. */

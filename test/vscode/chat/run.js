@@ -2728,10 +2728,13 @@ async function main() {
               const r = [...document.querySelectorAll('#log .msg.reply')].pop();
               const box = r && r.querySelector('.image-missing.image-off');
               const meta = r && r.querySelector(':scope > .meta');
-              const lines = (p) => { const g = document.createRange(); g.selectNodeContents(p); const tops = []; for (const q of g.getClientRects()) { const t = Math.round(q.top); const x = tops.find((y) => Math.abs(y.top - t) < 3); if (x) x.left = Math.min(x.left, q.left); else tops.push({ top: t, left: q.left }); } return tops; };
+              /* A paragraph's lines from its text's boxes: two boxes are on one line when they overlap by more than half
+                 the lower one's height. A run in another font, as 「」 drawn in a CJK font beside Latin words, has a box
+                 whose top lies a few pixels off the words' on the same line, while two lines overlap by a pixel or two. */
+              const lines = (p) => { const g = document.createRange(); g.selectNodeContents(p); const out = []; for (const q of g.getClientRects()) { if (!q.height) continue; const x = out.find((y) => Math.min(y.bottom, q.bottom) - Math.max(y.top, q.top) > Math.min(y.bottom - y.top, q.height) / 2); if (x) { x.left = Math.min(x.left, q.left); x.top = Math.min(x.top, q.top); x.bottom = Math.max(x.bottom, q.bottom); } else out.push({ top: q.top, bottom: q.bottom, left: q.left }); } return out.sort((a, b) => a.top - b.top); };
               const wrapped = [...document.querySelectorAll('#log .msg.reply > .md > p:first-child')].filter((p) => !p.querySelector('img, .image-missing')).map((p) => ({ p, l: lines(p) })).filter((x) => x.l.length > 1);
               return box && meta ? { boxTop: Math.round(at(box).top), metaBottom: Math.round(at(meta).bottom), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
-                seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)) } : null;
+                seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)), wrapped: wrapped.map((x) => x.p.textContent.slice(0, 40)) } : null;
             });
             check(!!placed && placed.boxTop >= placed.metaBottom - 1 && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
               "the box in the image's place starts under the reply's time line, its two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);

@@ -23,6 +23,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const url = require('url');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CHAT_ROOT = path.join(ROOT, 'chat');
@@ -341,11 +342,12 @@ async function run(t) {
       const i = r.querySelector('.custom-view-tree-node-item-icon');
       return { label: ((r.querySelector('.label-name') || {}).textContent || '').trim(), image: i ? getComputedStyle(i).backgroundImage : '' };
     }));
-    /* The file a tree icon's background-image names, read: its drawing. */
+    /* The file a tree icon's background-image names, read: its drawing. The URL's path is a file URL's, which on
+       Windows starts with a slash before the drive ("/c:/Users/..."), so it is read back as a path of this system. */
     const drawingOf = (image) => {
       const m = /url\("?vscode-file:\/\/vscode-app([^")]+)"?\)/.exec(image || '') || /url\("?file:\/\/([^")]+)"?\)/.exec(image || '');
       if (!m) return '';
-      try { return fs.readFileSync(decodeURIComponent(m[1].split('?')[0]), 'utf8'); } catch (_) { return ''; }
+      try { return fs.readFileSync(url.fileURLToPath(`file://${m[1].split('?')[0]}`), 'utf8'); } catch (_) { return ''; }
     };
     for (const which of ['light', 'dark']) {
       await theme(which);

@@ -54,9 +54,9 @@ const HOLD_FRONT = `const cp = require("child_process"), p = require("path");
   if (!g.orig) {
     g.orig = cp.execFile;
     cp.execFile = function (file, ...rest) {
-      const base = p.basename(String(file));
+      const named = String(file).replace(/^"(.*)"$/, "$1"), base = p.basename(named);
       if (base !== "code" && base !== "code.cmd") return g.orig.call(this, file, ...rest);
-      g.calls.push({ file: String(file), args: Array.isArray(rest[0]) ? rest[0] : [] });
+      g.calls.push({ file: named, args: Array.isArray(rest[0]) ? rest[0] : [] });
       const done = rest.find((x) => typeof x === "function");
       if (done) setImmediate(() => done(null, "", ""));
       return null;

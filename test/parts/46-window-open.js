@@ -64,5 +64,19 @@ module.exports = async ({ eq, tmp, root }) => {
       eq([shown, runs.map((r) => [r[0], r[1]])], [true, [[at.cli, [folder.uri.fsPath]]]],
         `for the ${label} layout, the command line in that install brings the window to the front`);
     }
+    /* The Windows desktop build of VS Code 1.147, from its archive and its installer alike, keeps its app in a folder
+       named for its commit, beside Code.exe and bin\code.cmd. */
+    const win = layout('windows', 'Microsoft VS Code/8a14f0cc1b/resources/app', 'Microsoft VS Code/bin/code.cmd');
+    runs.length = 0;
+    const folder = { uri: { scheme: 'file', fsPath: path.join(win.appRoot, 'my project') } };
+    /* The shell a .cmd runs through takes the command as one line, so a space in either path, as in the folder
+       Microsoft VS Code is installed in, would split it. */
+    eq([wo.bringToFront({ env: { appRoot: win.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, 'win32'), runs.map((r) => [r[0], r[1]])],
+      [true, [[`"${win.cli}"`, [`"${folder.uri.fsPath}"`]]]],
+      'for the Windows layout, the command line beside Code.exe, above the folder named for the commit, both paths quoted');
+    const linux = layout('linux-not-three-up', 'code/resources/app', 'bin/code');
+    runs.length = 0;
+    eq(wo.bringToFront({ env: { appRoot: linux.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, 'linux'), false,
+      'elsewhere a command line three levels up is not taken for the install\'s');
   } finally { cp.execFile = real; }
 };
