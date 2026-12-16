@@ -354,8 +354,10 @@ async function run(t) {
     const context = await f.evaluate(() => document.body.dataset.vscodeContext || '');
     const onWords = await menuWith('Quote Reply Text');
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
-    /* The item is taken as a keyboard user takes it: the pointer over it gives it the menu's focus, and Enter runs it. */
-    if (await onWords.hit.count()) await viaUi('agentTower.chat.quoteSelection', async () => { await onWords.hit.hover(); await sleep(300); await page.keyboard.press('Enter'); });
+    /* The item is clicked as a person clicks it, once the menu has been up a moment: VS Code's menu takes a press on one
+       of its items only from 100ms after it is drawn, so that letting go of the right button that opened it picks
+       nothing. */
+    if (await onWords.hit.count()) await viaUi('agentTower.chat.quoteSelection', async () => { await sleep(300); await onWords.hit.click(); });
     else await page.keyboard.press('Escape');
     const quoted = await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /^> describes the project/.test(v) ? v : null; }), 10000);
     let straight = null;
