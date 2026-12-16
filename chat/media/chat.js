@@ -6797,6 +6797,8 @@
     /* A row that grows can still move where a turn ends under the pinned prompt. */
     if (side) scheduleSide();
     else if (view.pin) schedulePin();
+    /* A subagent's request asked or answered draws again the call that started the subagent (refillChildCalls()). */
+    refillChildCalls(item);
   }
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
@@ -9157,6 +9159,18 @@
   function childWaits(childId) {
     return !!childId && [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
       && n.item.subagent && n.item.subagent.childId === childId);
+  }
+  /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
+     drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
+     row before the request's, which is shown below it. */
+  function refillChildCalls(item) {
+    const childId = AGENT === 'Claude Code' && item && (item.kind === 'permission' || item.kind === 'question') && item.subagent ? item.subagent.childId : '';
+    if (!childId) return;
+    for (const entry of nodes.values()) {
+      const it = entry.item;
+      if (!it || it.kind !== 'tool' || !it.child || it.child.childId !== childId) continue;
+      try { fill(entry, it); } catch (err) { turnBroke(it, err); }
+    }
   }
   /* Whether subagent `e` waits on a request of its own that is not answered yet (a request's `subagent`). */
   const subWaiting = (e) => [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision

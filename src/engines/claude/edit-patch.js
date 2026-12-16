@@ -16,11 +16,13 @@
  * the lines left out; a line longer than MAX_LINE characters is cut. null for any other tool's call, and for an account
  * with no hunks: a declined edit, a Write that made a new file, or a transcript written by a program that kept none.
  * Those of a Write that replaced a file are the lines it changed, as Claude Code's panel shows them on its row and opens
- * them in its diff.
+ * them in its diff. A Write's also gives `written`, the text the account says it wrote (`content`), which leaves out a
+ * change rejected in its diff that the call's input still has; not given for one longer than MAX_WRITTEN characters.
  */
 const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 const MAX_ROWS = 2000;
 const MAX_LINE = 1000;
+const MAX_WRITTEN = 20000;
 
 /* A hunk's rows, or [] for one without both of its starting lines. */
 function hunkRows(h) {
@@ -56,7 +58,8 @@ function patchOf(tool, meta) {
   const out = { path: typeof meta.filePath === 'string' ? meta.filePath : '', rows: all.slice(0, MAX_ROWS), added, removed };
   const left = all.slice(MAX_ROWS).filter((r) => r.k !== '@').length;
   if (left) out.more = left;
+  if (tool === 'Write' && typeof meta.content === 'string' && meta.content.length <= MAX_WRITTEN) out.written = meta.content;
   return out;
 }
 
-module.exports = { patchOf, EDIT_TOOLS, MAX_ROWS };
+module.exports = { patchOf, EDIT_TOOLS, MAX_ROWS, MAX_WRITTEN };
