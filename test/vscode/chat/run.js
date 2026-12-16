@@ -4266,6 +4266,10 @@ async function main() {
        its purple in the model menu and the command menu, in a dark, a light and two high contrast themes, on the
        stand-in claude program (lib/claude-switch-on.js). */
     if (!real && step('claude-switch-on')) await require('./lib/claude-switch-on').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The rows of a Read and an Edit of files whose paths are longer than 200 characters, in the workspace and outside
+       it, with the system's own separators: the file's name and then its folder, as the Claude Code panel takes them
+       from the call's path, on the stand-in claude program (lib/claude-file-row-long-path.js). */
+    if (!real && step('claude-file-row-long-path')) await require('./lib/claude-file-row-long-path').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

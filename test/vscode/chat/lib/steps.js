@@ -256,6 +256,7 @@ const NEEDS = {
   'claude-menu-hover': [],
   'claude-bypass-ring': [],
   'claude-switch-on': [],
+  'claude-file-row-long-path': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
