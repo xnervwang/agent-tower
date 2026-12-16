@@ -181,6 +181,8 @@ test('the dialog says when the breakdown is being read or could not be, and an a
   assert.equal(failed.failed, 'Couldn’t load context usage: the agent gave no breakdown');
   assert.equal(failed.message, '');
   assert.equal(failed.figures, '19.9k / 1M tokens (2%)', 'the total still shows');
+  assert.ok(h.contextBreakdown, 'the head has the last call\'s counts by kind of token');
+  assert.deepEqual(failed.kinds, [], 'which an agent that gives an account does not show: after a compaction they are of the context before it');
   assert.equal(U.usageView(h, { breakdown: true, ask: { state: 'failed', reason: '' } }).failed, 'Couldn’t load context usage: no answer came');
   /* OpenCode: no account to ask for, so no word of one being read; the total, its bar and the counts by kind of token. */
   const oc = vm.head(vm.reduceAll([{ type: 'ui.agent', engine: 'opencode' }, { type: 'ui.model', model: { id: 'bedrock/model-x', name: 'Model X', contextWindow: 200000 } },
@@ -372,7 +374,8 @@ test('Show N more shows the rest, keeps the focus on its button and can show few
 test('chat.js gives the ring one share and the panel\'s name, and opens the dialog from the ring, /context and the Claude Code part', () => {
   assert.match(PAGE, /if \(heldAccount\) heldAccount\.see\(h\);\n\s*const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(accountHead\(h\)\) : typeof h\.contextPct === 'number'/,
     "a Codex ring keeps Codex Plus's share of the window");
-  assert.match(PAGE, /const heldAccount = AGENT !== 'Codex' && CU \? CU\.keeper\(\) : null;\n\s*const accountHead = \(h\) => \(heldAccount \? heldAccount\.head\(h\) : h\);/);
+  assert.match(PAGE, /const heldAccount = AGENT !== 'Codex' && CU \? CU\.keeper\(\) : null;/);
+  assert.match(PAGE, /const accountHead = \(h\) => \{\n\s*const k = heldAccount \? heldAccount\.head\(h\) : h;/);
   assert.match(PAGE, /el, icon, head: \(\) => accountHead\(head\), ask: \(\) => ctxAsk,/, 'the dialog has the kept window too');
   assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);
   assert.match(PAGE, /const usageCompacts = \(\) => agentHas\('compact'\) \|\| caps\.compact === true;/);
@@ -395,6 +398,22 @@ test("the box over the ring has the panel's two lines and neither Compact now no
   assert.match(fill, /CU\.hintLine\(!ring\.matches\(':hover'\) && ring\.matches\(':focus-visible'\), usageCompacts\(\)\)/);
   assert.doesNotMatch(fill, /Compact now|ctx-compact|m\.cost|ctx-cost/);
   assert.doesNotMatch(PAGE, /ctxKeepUntil/, 'nothing opens the box from the slash menu any more');
+});
+
+test('right after a compaction the ring, its box and the dialog count what the compaction left, until a message or a reply counts again', () => {
+  const left = /function leftByCompaction\(\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(left, /const last = lastEntry\(\(e\) => e\.item && \(\(e\.item\.kind === 'compaction' && e\.item\.status === 'completed'\) \|\| e\.item\.kind === 'figures' \|\| e\.item\.kind === 'user'\)\);/);
+  assert.match(left, /return last && last\.item\.kind === 'compaction' && last\.item\.postTokens > 0 \? last\.item\.postTokens : 0;/);
+  assert.match(PAGE, /const left = k && heldAccount \? leftByCompaction\(\) : 0;\n\s*return left \? \{ \.\.\.k, contextUsed: left \} : k;/);
+  /* The view keeps what the compaction left on its row. */
+  const s = vm.reduceAll([MODEL, USED, ACCOUNT, { type: 'compaction', status: 'running' }, { type: 'compaction', status: 'completed', summary: 's', trigger: 'manual', preTokens: 19900, postTokens: 3100 }], vm.initialState(), 1);
+  assert.equal(s.items.filter((it) => it.kind === 'compaction').pop().postTokens, 3100);
+  const k = U.keeper();
+  k.see(headOf(USED, ACCOUNT));
+  const after = { ...k.head(vm.head(s)), contextUsed: 3100 };
+  assert.deepEqual([U.ringShare(after), U.usageView(after, { breakdown: true }).figures], [1, '3.1k / 400k tokens (1%)']);
+  const fill = /function fillCtxBox\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(fill, /if \(m\.kinds\.length && !\(usage && caps\.contextUsage\)\) \{/, 'the box leaves out the last call\'s counts by kind of token where the agent gives an account');
 });
 
 test('the page asks for the account in a running turn that has none with a window, its own or kept, once for each model', () => {

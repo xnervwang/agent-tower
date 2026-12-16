@@ -180,7 +180,9 @@
     const parts = (Array.isArray(d.parts) ? d.parts : []).filter((p) => p && typeof p.label === 'string' && p.label && num(p.tokens))
       .map((p) => ({ label: p.label, since: typeof p.since === 'string' ? p.since : '', line: num(p.count) ? `Injected ${p.count} time${p.count === 1 ? '' : 's'}` : '',
         tokens: kfmt(p.tokens), pct: of ? share(p.tokens, of) : '' }));
-    const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
+    /* The counts by kind of token are the last call's: an agent that gives an account has its categories in their
+       place, and before they come nothing, since after a compaction those counts are of the context before it. */
+    const kinds = !cats.length && o.breakdown !== true && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
     const more = (n) => (n > SHOWN + 1 ? n - SHOWN : 0);
     const failed = ask && ask.state === 'failed' ? `Couldn’t load context usage: ${ask.reason || 'no answer came'}` : '';
     let message = '';
