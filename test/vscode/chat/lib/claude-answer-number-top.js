@@ -116,22 +116,25 @@ function cut(img, x0, y0, w, h) {
   return { width: w, height: h, data };
 }
 
-/* A picture of answer `n` of page `f`'s open card, and its pixels to a page pixel. In a zoomed-out window a picture of
-   the answer alone is taken from the answer's place in page pixels read as screen pixels, which is somewhere else;
-   there the answer is cut out of the picture of the whole window, which has the window's screen pixels from its top
-   left, once the answer is scrolled into view as the picture of the answer alone would scroll it. */
+/* A picture of answer `n` of page `f`'s open card, its pixels to a page pixel, and how far, in page pixels, the picture
+   starts left of and over the answer's top left corner. In a zoomed-out window a picture of the answer alone is taken
+   from the answer's place in page pixels read as screen pixels, which is somewhere else; there the answer is cut out of
+   the picture of the whole window, which has the window's screen pixels from its top left, once the answer is scrolled
+   into view as the picture of the answer alone would scroll it. The cut starts at the screen pixel the corner is in,
+   up to one screen pixel before the corner, and that part is taken off what is read in it, so that answers whose tops
+   fall at different places in their screen pixels are read from their own tops. */
 async function pictureOf(page, f, n, width) {
   const one = f.locator(ANSWER).nth(n);
   if (PX <= 1) {
     const img = pixels.decode(await one.screenshot());
-    return { img, scale: img.width / width };
+    return { img, scale: img.width / width, shift: { x: 0, y: 0 } };
   }
   await one.scrollIntoViewIfNeeded();
   const bb = await one.boundingBox();
   const all = pixels.decode(await page.screenshot());
-  const x0 = Math.max(0, Math.round(bb.x / PX)), y0 = Math.max(0, Math.round(bb.y / PX));
-  const w = Math.min(all.width - x0, Math.round(bb.width / PX)), h = Math.min(all.height - y0, Math.round(bb.height / PX));
-  return { img: cut(all, x0, y0, w, h), scale: 1 / PX };
+  const x0 = Math.max(0, Math.floor(bb.x / PX)), y0 = Math.max(0, Math.floor(bb.y / PX));
+  const w = Math.min(all.width - x0, Math.ceil((bb.x + bb.width) / PX) - x0), h = Math.min(all.height - y0, Math.ceil((bb.y + bb.height) / PX) - y0);
+  return { img: cut(all, x0, y0, w, h), scale: 1 / PX, shift: { x: bb.x - x0 * PX, y: bb.y - y0 * PX } };
 }
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -178,11 +181,16 @@ async function run(t) {
     if (!check(!!x && x.answers.length >= 3, `${at}: the card shows its three answers`, x)) return null;
     const out = [];
     for (const a of x.answers) {
-      const { img, scale } = await pictureOf(page, f, a.index, a.width);
+      const { img, scale, shift } = await pictureOf(page, f, a.index, a.width);
+      /* inkRows on the answer's own coordinates, the part of the picture before its corner taken off. */
+      const rows = (x0, x1, y0, y1) => {
+        const r = inkRows(img, scale, x0 + shift.x, x1 + shift.x, y0 + shift.y, y1 + shift.y);
+        return r && { top: r.top - shift.y, bottom: r.bottom - shift.y };
+      };
       const lineTop = a.borderTop + a.padTop;
       /* The number's column, inside the 1px ring a lit answer has round it and clear of its rounded corners. */
-      const number = inkRows(img, scale, a.padLeft, a.padLeft + a.number.width, 2, a.height - 2);
-      const letter = a.first ? inkRows(img, scale, a.first.left, a.first.right, a.first.top, a.first.bottom) : null;
+      const number = rows(a.padLeft, a.padLeft + a.number.width, 2, a.height - 2);
+      const letter = a.first ? rows(a.first.left, a.first.right, a.first.top, a.first.bottom) : null;
       out.push({ ...a, lineTop, ink: { number, letter } });
       seen[x.agent].add(Math.min(a.lines, 3));
       const what = `${at}, answer ${a.key} (${a.lines} line${a.lines === 1 ? '' : 's'}, "${a.words.slice(0, 24)}")`;
