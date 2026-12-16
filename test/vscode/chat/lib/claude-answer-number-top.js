@@ -16,7 +16,8 @@
  *   the drawing  in a picture of each answer, the rows the number's figure is drawn in lie inside that first line and
  *                are the rows of the first letter of the words, and the same in each answer of the card, within one
  *                pixel (a row of the picture is a whole pixel, and a round figure can light one row more than a flat
- *                letter)
+ *                letter); in a zoomed-out window, as the macOS runners' is, within one screen pixel in an answer and two
+ *                from one answer to another
  * Answers of one, two and three or more lines are all among those measured. The theme, the layout, the place the grant
  * is kept in, the channel setting and the tabs are put back as they were.
  */
@@ -208,7 +209,12 @@ async function run(t) {
       { number: number && [r2(number.top), r2(number.bottom)], letter: letter && [r2(letter.top), r2(letter.bottom)], line: [r2(lineTop), r2(lineTop + a.lineHeight)], height: r2(a.height) });
     }
     const one = out.find((a) => a.lines === 1 && a.ink.number);
-    check(!!one && out.every((a) => a.ink.number && near(a.ink.number.top, one.ink.number.top, 1)),
+    /* Within one pixel; within two screen pixels where the window is zoomed out, where each answer's figure falls on
+       whole screen pixels and its top row is lit past the half of the strongest or not as the screen draws its edge,
+       so that each of the two readings can be a screen pixel off. A number in the middle of an answer of two lines or
+       more is half a line and more lower. */
+    const across = PX > 1 ? 2 * PX : 1;
+    check(!!one && out.every((a) => a.ink.number && Math.abs(a.ink.number.top - one.ink.number.top) <= across + 1e-6),
       `${at}: each answer's number is drawn as far under the answer's top as that of a one-line answer`,
       out.map((a) => [a.key, a.lines, a.ink.number && r2(a.ink.number.top), r2(a.height)]));
     return out;
