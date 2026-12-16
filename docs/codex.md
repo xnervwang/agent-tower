@@ -8,7 +8,7 @@ Open an existing Codex conversation from the [Conversations sidebar](conversatio
 
 ## The Codex program
 
-Agent Tower runs a `codex` program already on your machine. It does not install Codex. A channel is one way of starting Codex (see [Channels](#channels)). When your channel names no program, Agent Tower runs the first `codex` it finds in this order:
+Agent Tower runs a `codex` program already on your machine. It does not install Codex. A channel is one way of starting Codex (see [Channels](#channels)). When your channel does not name a program, Agent Tower runs the first `codex` it finds in this order:
 
 1. The `codex` in the Codex extension that VS Code reports for this window.
 2. The `codex` in the newest Codex extension installed in your home folder for VS Code, VS Code Server, VS Code Insiders or Cursor. Agent Tower checks the `extensions` folders under `.vscode`, `.vscode-server`, `.vscode-insiders`, `.vscode-server-insiders`, `.cursor` and `.cursor-server`.
@@ -48,7 +48,7 @@ This entry adds a channel named `Work` that starts its own program with the argu
 
 ## Sign in
 
-Use **New Chat in ChatGPT Sidebar** to open a new Codex conversation in the Agent Tower Chat view in the sidebar (see [Start a Codex conversation](#start-a-codex-conversation)). If Codex has no credentials and its model provider requires an OpenAI sign-in, the sidebar (but not a chat tab) shows Codex's sign-in page in place of the new conversation's page.
+Use **New Chat in ChatGPT Sidebar** to open a new Codex conversation in the Agent Tower Chat view in the sidebar (see [Start a Codex conversation](#start-a-codex-conversation)). If Codex has no credentials and its model provider requires an OpenAI sign-in, the sidebar (but not a chat tab) shows Codex's sign-in page instead.
 
 ![The sign-in page in the Agent Tower Chat sidebar: Sign in with ChatGPT, Use API Key and Use device code.](../images/shots/codex-signin.png)
 
@@ -105,23 +105,23 @@ Codex lets one program at a time continue a conversation. If the conversation is
 
 ### The header and reply menu
 
-Click the conversation's title in the header to open **Recent chats**, or choose **New chat** to start another Codex conversation. The **Recent chats** icon turns while any Codex conversation is running a turn. You have the same header in the Agent Tower Chat view in the sidebar.
+Click the conversation's title in the header to open **Recent chats**, or choose **New chat** to start another Codex conversation. The **Recent chats** icon spins while any Codex conversation is running a turn. You have the same header in the Agent Tower Chat view in the sidebar.
 
 ![The Settings menu in a Codex conversation's header: the signed-in email, Personal account, Codex settings, Keyboard shortcuts and Log out.](../images/shots/codex-header-menus.png)
 
 ![The More actions menu under a Codex reply, with Branch in new chat and Auto-review stats.](../images/shots/codex-reply-more.png)
 
-Use **Chat actions** to rename or archive the conversation, or its **Copy** submenu to copy a deeplink to the conversation, the conversation as Markdown, or its working directory. Open **Settings** in the header to [check the account and log out](#check-the-account-and-log-out).
+Use **Chat actions** to rename or archive the conversation, or its **Copy** submenu to copy a deeplink, the conversation as Markdown, or its working directory. Open **Settings** in the header to [check the account and log out](#check-the-account-and-log-out).
 
 On a sub-agent's page, click the back arrow, the sub-agent's dot or its name in the header to open the conversation that started it.
 
 Under each reply are **Copy** and **Bookmark**. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
 
-Open **More** to see which Codex memories the reply cited or choose **Auto-review stats** to see which actions Codex's [automatic review](#automatic-review) approved or denied in that turn. If the turn ran hooks, **Hook stats** in the same menu lists them.
+Open **More** to see which Codex memories the reply cited, or choose **Auto-review stats** for the actions Codex's [automatic review](#automatic-review) approved or denied in that turn. If the turn ran hooks, **Hook stats** in the same menu lists them.
 
 ### The message box
 
-Under the message box, use the approval mode menu (its hover says `Change permissions`) to set [what Codex may do before it asks you](#permissions-and-approvals), or the model button to [choose a model and effort](#choose-a-model-and-effort). The model button shows the model and effort as Codex writes them, for example `5.5 Medium`.
+Under the message box, use the approval mode menu (its hover says `Change permissions`) to set [what Codex may do before it asks you](#permissions-and-approvals), or the model button to [choose a model and effort](#choose-a-model-and-effort).
 
 ![The Work locally menu over the message box, with Local checked and its hover, Work on csv-import.](../images/shots/codex-work-locally.png)
 
@@ -147,7 +147,7 @@ Use `agentTower.chat.codex.conversationDetailMode` to choose how much of each tu
 
 With `STEPS_COMMANDS` (the default), each command's name tells you what ran. You can open its card and the diff for each changed file. The turn's change card lists the files it changed (see [Undo a turn's changes](#undo-a-turns-changes)). `STEPS_EXECUTION` shows the same detail.
 
-For a shorter everyday log, choose `STEPS_PROSE`. Commands show only as `Ran command`, with no card to open, and changed files by name, with no diff. The chat page omits the change card and the **Work locally** row. Long code lines in replies wrap. A command's approval request is headed `Ask permission`.
+For a shorter everyday log, choose `STEPS_PROSE`. Commands show only as `Ran command`, with no card to open, and changed files by name, with no diff. Long code lines in replies wrap. A command's approval request is headed `Ask permission`.
 
 ### What a Codex conversation shows
 
@@ -239,7 +239,7 @@ If your version of Codex is too old to report its sandbox, you see no banner and
 
 ## Safety stops
 
-When Codex stops, ends or holds back a turn for a safety reason, the page shows a banner over the message box or a row in the log, as Codex's own page does.
+When Codex stops a turn, holds back a reply or ends the conversation for a safety reason, the page shows a banner over the message box or a row in the log, as the Codex extension's page does.
 
 ![A request Codex stopped for safety: safer suggestions under the message, and the banner This content can't be shown above the message box.](../images/shots/codex-safety.png)
 
@@ -277,13 +277,13 @@ The goal bar shows the objective, its status and the time spent on it. For a goa
 
 From the bar, you can pause a goal marked `Pursuing goal`, and resume one marked `Paused goal`, `Goal stalled` or `Goal usage limited`. A goal marked `Goal limited` has spent its token budget, and you cannot resume it.
 
-You can also edit the objective or clear the goal from the bar. When you edit, the current objective is already filled in. When Codex achieves the goal, the bar disappears and the turn that achieved it says `Goal achieved in <time>`.
+You can also edit the objective or clear the goal from the bar. When you edit, the current objective is already filled in. When Codex achieves the goal, the bar disappears and `Goal achieved in <time>` appears under the reply.
 
 Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the active chat tab, or choose one of these commands on a row in the Conversations sidebar to act on that conversation's goal. The conversation's [Agent map](chat.md#agent-map) also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
 
 ### Wake-ups
 
-The model sets a wake-up with the work plan's `set_wakeup` tool by giving it a prompt and an interval in minutes. Each time the wake-up is due, Agent Tower sends the prompt as a message marked `Scheduled wake-up` once the conversation is idle and open in a VS Code window, either in a tab or in the Agent Tower Chat view in the sidebar.
+The model sets a wake-up with the work plan's `set_wakeup` tool by giving it a prompt and an interval in minutes. Each time the wake-up is due, Agent Tower sends the prompt as a message marked `Scheduled wake-up` once the conversation is idle and open in a VS Code window, in a tab or in the sidebar.
 
 ![A message sent by a wake-up, marked Scheduled wake-up, with Codex's reply and a 1 timer pill under the message box.](../images/shots/codex-wakeup.png)
 
@@ -403,13 +403,13 @@ With a ChatGPT sign-in or a model provider that reports its own usage, you can o
 
 For a shorter view, open [Account & usage](conversations.md#account--usage) in the Conversations sidebar. The Codex block shows your sign-in and how many tokens you've used today and in total. A ChatGPT sign-in adds a bar for each limit window and the time it resets.
 
-Use **Sign in** when the block offers it, or select **Log out** to end a ChatGPT or API key session.
+Select **Log out** to end a ChatGPT or API key session.
 
 ## The work plan in Codex
 
 Agent Tower's [work plan](work-plan.md) needs a plugin in Codex. Agent Tower installs the plugin in `CODEX_HOME` as `agent-work-plan@agent-tower` and trusts its hooks only after you agree.
 
-If the plugin is missing or its hooks are not trusted, use the warning row above the plan in the Work plan view to install the plugin or run **Trust the Work Plan Hooks in Codex**. This command shows you the hooks before you decide whether to trust them. Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it.
+If the plugin is missing or its hooks are not trusted, use the warning row above the plan in the Work plan view to install the plugin or run **Trust the Work Plan Hooks in Codex**. It shows you the hooks first. Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it.
 
 When Codex loads the same plugin from another extension, Agent Tower skips its own copy. The Work plan view shows `Another work plan plugin is loaded in Codex`.
 
@@ -419,12 +419,10 @@ The work plan needs Python. On Windows, **Download Python for Work Plans** gets 
 
 ## On Windows
 
-These parts of a Codex conversation work differently on Windows:
-
-- Codex sets up its sandbox before a conversation can create files, edit code or take actions: [The Windows sandbox](#the-windows-sandbox).
-- Agent Tower starts the `codex.exe` behind npm's `codex.cmd`: [The Codex program](#the-codex-program).
-- **Download Python for Work Plans** gets Python for the work plan: [The work plan in Codex](#the-work-plan-in-codex).
-- Commands that left Codex are not looked for: [Limits](#limits).
+- [The Windows sandbox](#the-windows-sandbox).
+- Agent Tower runs the `codex.exe` that npm's `codex.cmd` starts: [The Codex program](#the-codex-program).
+- **Download Python for Work Plans**: [The work plan in Codex](#the-work-plan-in-codex).
+- Agent Tower does not look for commands that left Codex: [Limits](#limits).
 
 ## Coming from the Codex extension and Codex Plus
 
@@ -434,7 +432,7 @@ On its first start, Agent Tower copies your [settings from Codex Plus](#settings
 
 Before copying, Agent Tower backs up every file it is about to change to `~/.agent-tower-migration/<time>/`. It then copies Codex's work plans from each `CODEX_HOME` into Agent Tower's plugin data folder in that same `CODEX_HOME`. This includes the `agent-work-plan-plans-<time>` folder that Codex Plus leaves when you uninstall it.
 
-If VS Code reopens conversations in Codex's own page, you choose whether to move them to the chat page. See [Conversations open in Codex's page](#conversations-open-in-codexs-page). Agent Tower shows the same `Open these conversations in Agent Tower?` prompt once per workspace when VS Code reopens conversations in Codex's own page or in the Claude Code extension's panel, as described in [Coming from the Claude Code and Codex extensions](migrate.md#coming-from-the-claude-code-and-codex-extensions).
+If VS Code reopens conversations in Codex's own page, you choose whether to move them to the chat page. See [Conversations open in Codex's page](#conversations-open-in-codexs-page). The prompt, `Open these conversations in Agent Tower?`, is described in [Coming from the Claude Code and Codex extensions](migrate.md#coming-from-the-claude-code-and-codex-extensions).
 
 See [Coming from another extension](migrate.md) for what Agent Tower copies from the old extensions on its first start and how to uninstall them.
 
@@ -464,7 +462,7 @@ Choose **Move to Agent Tower** to close those tabs and open the same conversatio
 
 ### Settings from Codex Plus
 
-The first time Agent Tower starts, it copies the Codex Plus settings you changed into your Agent Tower settings. It reads and writes only your VS Code user settings. For each setting, it uses `codexPlus.*` if set, or the older `codexExtras.*` otherwise. It copies each setting once and does not sync later changes.
+Agent Tower copies the Codex Plus settings you changed into your Agent Tower settings. It reads and writes only your VS Code user settings. For each setting, it uses `codexPlus.*` if set, or the older `codexExtras.*` otherwise. It copies each setting once and does not sync later changes.
 
 | Codex Plus | Agent Tower |
 | --- | --- |
@@ -477,13 +475,13 @@ The first time Agent Tower starts, it copies the Codex Plus settings you changed
 | `codexPlus.deleteArchivedAfterDays` | `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays`, as described below |
 | `codexPlus.workPlan`, `conversationBrief`, `workPlanOfferMinTurns`, `workPlanOfferMinToolCalls`, `workPlanQuietWhenReplyMatches`, `reopenDroppedTabs`, `replyImages`, `timestamps`, `replyDuration`, `turnFigures`, `conversationNavigation`, `userMessageColor`, `userMessageEdge`, `foldedMessageLines`, `supervisorBadgeLanguage`, `lowContextOutline`, `conversationLinks`, `planBar`, `chime`, `chimeButton`, `infoButton` | The setting of the same name under `agentTower.chat`, such as `agentTower.chat.timestamps` |
 
-Agent Tower copies a value only if you have not set the Agent Tower setting and the value fits its type and range. If you later reset the Agent Tower setting to its default, Agent Tower does not copy the Codex Plus value again. The copy leaves your Codex Plus values unchanged. When more than one Plus extension sets the same page setting, Agent Tower uses the first value it finds in this order: Claude Code Plus, Codex Plus, OpenCode Agent Plus.
+Values are copied only into Agent Tower settings you have not set, and only when they fit the setting's type and range. If you later reset the Agent Tower setting to its default, Agent Tower does not copy the Codex Plus value again. Your Codex Plus settings stay as they are. When more than one Plus extension sets the same page setting, Agent Tower uses the first value it finds in this order: Claude Code Plus, Codex Plus, OpenCode Agent Plus.
 
 A `codexPlus.deleteArchivedAfterDays` value of `0` turns off `agentTower.sessions.deleteArchived`. A value above `90` sets `agentTower.sessions.deleteAfterDays` to the number of days, capped at `3650`. Agent Tower skips values from `1` to `90` because its two settings govern archived conversations for every agent. See [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own).
 
 After copying `skillsListBudget` and `disabledSkills`, Agent Tower writes their values to the same entries in `config.toml` that Codex Plus used. Agent Tower now manages those entries: if you reset either setting to its default in Agent Tower, it removes that setting's entry from `config.toml`. See [Skills, plugins and AGENTS.md](#skills-plugins-and-agentsmd).
 
-Agent Tower copies `contextWindow` without writing it to `config.toml`. If Codex Plus wrote `model_context_window` there, the entry stays and the context ring shows it as a source of the window's size. See [Context window](#context-window).
+Agent Tower copies [`contextWindow`](#context-window) without writing it to `config.toml`. If Codex Plus wrote `model_context_window` there, the entry stays and the context ring shows it as a source of the window's size.
 
 Agent Tower skips `codexPlus.enabled`, `loadRestoredTabs` and `manageCodexUpdates` because they have no corresponding Agent Tower setting. It also skips `contextMeter`, which showed Codex's own meter when you turned the setting off. Agent Tower does not copy the older settings `sessionList`, `sessionsInWorkspaceOnly`, `hideBackgroundSessions`, `recentClosedSessions`, `openButtonTarget`, `newConversationGroup`, `waitingInStatusBar`, `sendAnswers`, `patchCodex`, `installWorkPlanPlugin` and `codexHome`.
 
@@ -499,7 +497,7 @@ Later Codex Plus releases passed your title colours to the session list they sha
 
 ## Settings
 
-These are Agent Tower's own settings for Codex conversations, in VS Code's Settings editor. Settings that every agent's page shares are in [Chat pages](chat.md#settings).
+These are Agent Tower's settings for Codex conversations; the ones all three agents share are in [Chat pages](chat.md#settings).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -518,7 +516,7 @@ These are Agent Tower's own settings for Codex conversations, in VS Code's Setti
 
 ## Commands
 
-In the Command Palette each title has `Agent Tower: ` before it. The commands that every agent's page shares are in [Chat pages](chat.md#commands).
+In the Command Palette, each title starts with `Agent Tower: `. Commands all three agents share are in [Chat pages](chat.md#commands).
 
 | Command | What it does |
 | --- | --- |
@@ -539,7 +537,7 @@ In the Command Palette each title has `Agent Tower: ` before it. The commands th
 
 - On macOS and Windows, Agent Tower does not look for commands that left Codex (`nohup`, `setsid`, `codex exec`); you cannot see or stop them on the chat page, and no notification appears in the conversation when they end. **Agent Tower: Show Status** reports `Commands that left Codex: not looked for on this system (it has no /proc)`; see [Only on Linux](known-limits.md#only-on-linux).
 - [Wake-ups](#wake-ups) go only to conversations you have open in a VS Code window.
-- You cannot continue a conversation with `codex` in a terminal while Agent Tower has it open, because Codex lets one process at a time load a conversation.
+- You cannot continue a conversation with `codex` in a terminal while Agent Tower has it open.
 - Agent Tower does not import title colours from earlier Codex Plus releases in a remote window. See [What the conversation list brings over](#what-the-conversation-list-brings-over).
 
 ## See also
