@@ -2240,6 +2240,14 @@
   const asksAside = () => !!SQ && caps.sideQuestion === true;
   /* A Claude Code page's cards for the calls that reach claude.ai, such as SendToProject (media/claude-cloud.js). */
   const CLOUD = AGENT === 'Claude Code' && window.ClaudeCloud ? window.ClaudeCloud.create({ el, doc: document, win: window }) : null;
+  /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). */
+  const PM = AGENT === 'Claude Code' && window.ClaudePermissionMode ? window.ClaudePermissionMode.create({ el, icon, form,
+    mode: () => (optionSels.mode ? optionSels.mode.value : ''), focus: () => input.focus(),
+    empty: () => drawnOnce && !!welcomeEl && !welcomeEl.classList.contains('log-has-rows'),
+    openLink: (href) => api.postMessage({ type: 'openLink', href }),
+    store: (() => { try { return window.localStorage; } catch (_) { return null; } })(),
+    media: (q) => (typeof window.matchMedia === 'function' ? window.matchMedia(q) : null),
+    observe: (fn) => { if (welcomeEl && typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] }); } }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -9594,8 +9602,10 @@
       row.dataset.option = o.id;
       row.setAttribute('role', 'switch');
       row.setAttribute('aria-checked', on ? 'true' : 'false');
+      /* Only the name, as the Claude Code panel's model menu has it; what the switch does is its tooltip. */
       const words = el('span', 'model-switch-words');
-      words.append(el('span', 'model-switch-name', o.name || o.id), ...(o.description ? [el('span', 'model-switch-desc', o.description)] : []));
+      words.append(el('span', 'model-switch-name', o.name || o.id));
+      if (o.description) row.title = o.description;
       const track = el('span', `switch-track${on ? ' on' : ''}${o.id === 'ultracode' ? ' ultracode' : ''}`);
       track.append(el('span', 'switch-thumb'));
       row.append(words, track);
@@ -9624,6 +9634,9 @@
     row.setAttribute('role', 'option');
     Object.assign(row.dataset, data);
     row.append(el('span', 'menu-name', name), el('span', 'menu-desc', desc || ''));
+    /* A Claude Code page checks a model with its line under its name at the right end of the row, as the Claude Code
+       panel does: the line wraps below, and the gap takes the room between. */
+    if (current && AGENT === 'Claude Code' && cls.includes('described')) row.append(el('span', 'cl-grow'));
     if (current) row.append(icon('check'));
     return row;
   }
@@ -10232,7 +10245,8 @@
       chip.title = img.name;
       chips.push(chip);
     }
-    /* A PDF or a text file is a card of its name, as Claude Code's panel draws one. */
+    /* A PDF or a text file is a card of its name, as Claude Code's panel draws one; a text an editor command attached
+       opens in an editor on a click, as there. */
     for (const doc of documents) {
       const chip = el('span', 'att-chip att-document');
       const x = el('button', 'att-remove', '×');
@@ -10242,6 +10256,7 @@
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
       chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      if (doc.editor) chip.dataset.open = String(doc.id);
       chips.push(chip);
     }
     for (const sel of selections) {
@@ -10373,6 +10388,10 @@
 
   attachEl.addEventListener('click', (e) => {
     const x = e.target.closest('button[data-remove]');
+    /* A text an editor command attached opens in an editor, as Claude Code's panel opens its card. */
+    const opens = !x && e.target.closest('.att-document[data-open]');
+    const shown = opens ? documents.find((d) => String(d.id) === opens.dataset.open) : null;
+    if (shown) { api.postMessage({ type: 'openAttachment', text: shown.text }); return; }
     /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
     const pic = !x && AGENT === 'Codex' && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
     if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
@@ -10444,6 +10463,24 @@
     }
     renderAttachments();
     showLeftOut(C.attachRefusal(refused, takes()));
+  }
+  /* What an editor command attached ('attachText' { attachments: [{ name, text }] }: a notebook cell, the problems at
+     a place, a failed test): each a card of a text file above the box, as on Claude Code's panel, which a screen reader
+     is told of; one whose text the message has already is not added again. */
+  function addEditorTexts(list) {
+    const refused = { tooMany: [], tooLarge: [], overTotal: [] };
+    let added = 0;
+    for (const a of Array.isArray(list) ? list.slice(0, 8) : []) {
+      const doc = caps.text ? C.editorDocument(a, documents) : null;
+      if (!doc) continue;
+      const over = C.documentFits(doc.size, heldDocuments());
+      if (over) { refused[over].push(doc.name); continue; }
+      documents.push({ id: ++attSeq, ...doc });
+      sayToReader(`Attached ${doc.name}`);
+      added++;
+    }
+    if (added) renderAttachments();
+    if (refused.tooMany.length || refused.tooLarge.length || refused.overTotal.length) showLeftOut(C.attachRefusal(refused, takes()));
   }
   attachFile.addEventListener('change', () => {
     addFiles([...(attachFile.files || [])]);
@@ -11191,7 +11228,7 @@
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
-    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data }));
+    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data, ...(d.editor ? { context: 'editor' } : {}) }));
     if (images.length && !CM) keepSentPictures(msg.text, images.map((i) => i.url));
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;
@@ -11887,6 +11924,7 @@
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
+    if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (m.type === 'reset') {
@@ -11924,6 +11962,7 @@
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
       drawnOnce = true;
       paintHookWarning();
+      if (PM) PM.refresh();
       if (m.head) applyHead(m.head);
       noteAsks();
       const at = reading && nodes.get(P.shiftedId(reading.id, shift));
@@ -11985,6 +12024,7 @@
       applyOptions(CX ? CX.namedOptions(m.options) : m.options);
       if (CH) CH.channelMoving(m.moving);
       if (CL) CL.modeChanged();
+      if (PM) PM.refresh();
       /* A switch flipped in the open / list shows its new state there. */
       if (keepSlashOpen && menu && menu.kind === 'slash') updateMenu();
       keepSlashOpen = false;
@@ -12064,6 +12104,8 @@
       paintSend();
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
+    } else if (m.type === 'attachText') {
+      addEditorTexts(m.attachments);
     } else if (m.type === 'ask') {
       showAsk(m);
     } else if (m.type === 'planNotes') {

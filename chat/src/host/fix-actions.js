@@ -16,11 +16,18 @@ function worthFixing(diagnostics) {
   return (Array.isArray(diagnostics) ? diagnostics : []).filter((d) => d && typeof d.message === 'string' && (d.severity === 0 || d.severity === 1));
 }
 
-/* A plain copy of a vscode.Diagnostic for the command's arguments: { severity, message, line, endLine, source, code }. */
+/* The last line of `range` (0-based), without a last line it ends at the start of. */
+const lastLine = (range) => (range.end.character === 0 && range.end.line > range.start.line ? range.end.line - 1 : range.end.line);
+
+/* A plain copy of a vscode.Diagnostic for the command's arguments: { severity, message, line, col, endLine, source,
+   code, related }, `line`, `col` and `endLine` 1-based, `related` the places its relatedInformation names, each
+   { file, line, col, message }. */
 function plain(d) {
   const code = d.code && typeof d.code === 'object' ? d.code.value : d.code;
-  return { severity: d.severity, message: d.message, line: d.range ? d.range.start.line + 1 : 0, endLine: d.range ? d.range.end.line + 1 : 0,
-    source: typeof d.source === 'string' ? d.source : '', code: code === undefined || code === null ? '' : String(code) };
+  const related = (Array.isArray(d.relatedInformation) ? d.relatedInformation : []).filter((r) => r && r.location && r.location.uri && r.location.range && typeof r.message === 'string')
+    .map((r) => ({ file: r.location.uri.fsPath, line: r.location.range.start.line + 1, col: r.location.range.start.character + 1, message: r.message }));
+  return { severity: d.severity, message: d.message, line: d.range ? d.range.start.line + 1 : 0, col: d.range ? d.range.start.character + 1 : 0,
+    endLine: d.range ? lastLine(d.range) + 1 : 0, source: typeof d.source === 'string' ? d.source : '', code: code === undefined || code === null ? '' : String(code), related };
 }
 
 /* `enabled()` reads the setting each time, so turning it off hides the action at once. */

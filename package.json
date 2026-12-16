@@ -549,9 +549,7 @@
       },
       {
         "command": "agentTower.chat.addCellToConversation",
-        "title": "Add Cell to Conversation",
-        "category": "Agent Tower",
-        "icon": "$(comment-discussion)"
+        "title": "Agent Tower: Add Cell to Chat"
       },
       {
         "command": "agentTower.chat.fixTestFailure",
@@ -584,6 +582,18 @@
         "title": "Deny",
         "category": "Agent Tower",
         "icon": "$(close)"
+      },
+      {
+        "command": "agentTower.chat.acceptProposedDiff",
+        "title": "Accept Proposed Changes",
+        "category": "Agent Tower",
+        "icon": "$(check)"
+      },
+      {
+        "command": "agentTower.chat.rejectProposedDiff",
+        "title": "Reject Proposed Changes",
+        "category": "Agent Tower",
+        "icon": "$(discard)"
       },
       {
         "command": "agentTower.chat.reviewSessionChanges",
@@ -843,7 +853,7 @@
         },
         {
           "command": "agentTower.chat.addCellToConversation",
-          "when": "notebookEditorFocused && isWorkspaceTrusted"
+          "when": "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.resolveMergeConflicts",
@@ -947,7 +957,7 @@
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
@@ -955,7 +965,15 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.acceptProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.rejectProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.reviewSessionChanges",
@@ -1234,8 +1252,18 @@
           "group": "navigation@0"
         },
         {
+          "command": "agentTower.chat.acceptProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentTower.chat.rejectProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
+          "group": "navigation@2"
+        },
+        {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
           "group": "navigation@1"
         },
         {
@@ -1245,7 +1273,7 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
           "group": "navigation@3"
         },
         {

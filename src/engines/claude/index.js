@@ -123,7 +123,7 @@ const path = require('path');
 const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
-const { createConversation, modelName, LIVE_FORMAT } = require('./conversation');
+const { createConversation, modelName, settingsMode, LIVE_FORMAT } = require('./conversation');
 const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
   processWrapperOf, withProcessWrapper } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
@@ -607,7 +607,8 @@ function createEngine(ctx = {}) {
   /*
    * The permission mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode names it
    * (ctx.claudeSettings().initialPermissionMode): 'manual' is the default mode, and Bypass permissions is the default
-   * mode too unless allowDangerouslySkipPermissions is on; '' leaves it to the program's settings (defaultMode).
+   * mode too unless allowDangerouslySkipPermissions is on; '' when none is named, which leaves it to Claude Code's
+   * settings (defaultMode) or else to auto mode (autoByDefault()).
    */
   const initialMode = () => {
     let s = null;
@@ -616,6 +617,58 @@ function createEngine(ctx = {}) {
     const m = asked === 'manual' ? 'default' : asked;
     if (!MODES.includes(m)) return '';
     return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
+  };
+  /*
+   * Auto mode is the mode a new conversation starts in while nothing names another, as in Claude Code's panel: the
+   * window's settings give an initial mode of '' (neither the setting nor a mode picked in an earlier conversation), and
+   * no permissions.defaultMode of Claude Code's settings applies to the folder. The panel's program falls back to auto
+   * mode by itself then; one started by an engine does not, so the engine asks for it, and the program stays in manual
+   * mode where auto mode cannot run (the settings turn it off, or the model or the account cannot run it). A program
+   * that never listed a model that runs auto mode (supportsAutoMode) is not asked: one that does not know the mode
+   * would not start with it.
+   */
+  const autoByDefault = (cwd, channelName) => {
+    let s = null;
+    try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
+    if (!s || s.initialPermissionMode !== '') return false;
+    const ch = pick(channels(), channelName || '');
+    const home = sessions.homeOf({ ...env, ...((ch && ch.env) || {}) });
+    let trusted = false;
+    try { trusted = folders.trustedNow(cwd, ch ? ch.name : '') === true; } catch (_) { trusted = false; }
+    return !settingsMode(trusted ? cwd : '', home);
+  };
+  /* Whether the models channel `channelName`'s program listed last run auto mode: true when one does, false when none
+     does, null before it listed any. */
+  const autoListed = (channelName) => {
+    const list = readModels()[channelName];
+    if (!Array.isArray(list) || !list.length) return null;
+    return list.some((m) => m && m.supportsAutoMode === true);
+  };
+  /*
+   * Conversation `c` is in auto mode as the default (autoByDefault()): its autoMode() says so (fromDefaultFallback), as
+   * the program does in Claude Code's panel, while it is in auto mode. With `launched` false its program was started in
+   * its own mode, as it had listed no models yet: once it lists one that runs auto mode, while it is in manual mode, no
+   * message was sent and auto mode is not ruled out (autoMode().available), it is asked for auto mode, once; a refusal
+   * leaves it as it is.
+   */
+  const startInAuto = (c, launched) => {
+    const own = c.autoMode;
+    if (typeof own === 'function') {
+      c.autoMode = () => {
+        const a = own();
+        return a && typeof a === 'object' && c.permissionMode() === 'auto' ? { ...a, fromDefaultFallback: true } : a;
+      };
+    }
+    if (launched) return;
+    let off = null;
+    off = c.on((ev) => {
+      if (!ev || ev.type !== 'options' || !c.permissionMode()) return;
+      if (off) off();
+      const a = typeof own === 'function' ? own() : null;
+      if (firstSentAt.has(c) || c.permissionMode() !== 'default' || autoListed(c.channel()) !== true) return;
+      if (a && (a.available === 'settings' || a.available === 'model')) return;
+      Promise.resolve().then(() => c.setOption('mode', 'auto')).catch((e) => log(`auto mode as the default was refused for ${c.id}: ${e.message}`));
+    });
   };
   /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s (what an
      unsent conversation was made with). A model or effort kept for it is not taken while picks of it are not kept per
@@ -987,9 +1040,14 @@ function createEngine(ctx = {}) {
     },
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
     createSession: async (cwd, o = {}) => {
-      const first = MODES.includes(o.permissionMode) ? o.permissionMode : initialMode();
+      const asked = MODES.includes(o.permissionMode) ? o.permissionMode : initialMode();
+      const auto = !asked && autoByDefault(cwd, o.channel);
+      const ch = auto ? pick(channels(), o.channel || '') : null;
+      const listed = ch ? autoListed(ch.name) : null;
+      const first = asked || (listed === true ? 'auto' : '');
       const c = make(cwd, { model: o.model, effort: o.effort, channel: o.channel, permissionMode: first || undefined });
       if (first) choices.set(c.id, { mode: first });
+      if (auto && listed !== false) startInAuto(c, listed === true);
       unsent.add(c.id, { cwd, channel: c.channel(), model: o.model, effort: o.effort });
       if (o.model || o.effort) choices.set(c.id, { model: o.model ? keptModel(o.model) : undefined, effort: EFFORTS.includes(o.effort) ? o.effort : undefined });
       return c;
