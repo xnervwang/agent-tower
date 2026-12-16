@@ -7,8 +7,8 @@
    claude-row-look.css, whose pill it keeps and whose arrows of the row it replaces there.
    The arrow is the panel's small icon, 1px less than the chat's text rounded down to an even size, 3px after the pill
    and its right edge 2px past the words' column, in the row's quiet ink, pointing down while the change shows; the
-   pill stands that much further in. Held by the keyboard, the button has the panel's focus edge round the pill and the
-   arrow, 4px past them at either side, at least 24px high. */
+   pill stands that much further in. Held by the keyboard, the button has the page's focus ring (--at-focus-outline,
+   chat.css: the panel's accent) round the pill and the arrow, 4px past them at either side, at least 24px high. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold {
   --cc-fold-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   --cc-fold-gap: 3px;
@@ -43,7 +43,7 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible
   translate: 0 -50%;
   padding: 0;
   border-radius: 6px;
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
   background: none;
   box-shadow: none;

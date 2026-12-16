@@ -16,7 +16,8 @@
  *   the Edit that went through, the declined command
  *              no such button: the counts with the row's arrow, the pill alone
  * A click on the declined Edit's button folds its change and turns the caret right; Enter on it opens it again, Space
- * folds it; held by the keyboard it has the focus edge round the pill and the caret, 4px past them, 24px high.
+ * folds it; held by the keyboard it has the page's focus ring round the pill and the caret, 4px past them, 24px high, 1px
+ * of the panel's accent and 2px in a high contrast theme.
  * Each colour is compared with what the theme's variables give on the page. The theme and the tab are put back as they
  * were.
  */
@@ -58,7 +59,8 @@ function readRows() {
   });
   const cls = document.body.classList;
   return { theme: cls.contains('vscode-high-contrast-light') ? 'high-contrast-light' : cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark',
-    chat, quiet: colour('var(--cc-quiet)'), focus: colour('var(--vscode-focusBorder)'), rows };
+    chat, quiet: colour('var(--cc-quiet)'), ring: (() => { const p = document.createElement('span'); p.style.outline = 'var(--at-focus-outline)'; document.body.append(p);
+      const s = getComputedStyle(p); const v = `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`; p.remove(); return v; })(), rows };
 }
 
 /* The focus edge of the button of the row of file `name`: its outline and box, and whether the button holds the focus. */
@@ -163,8 +165,8 @@ async function run(t) {
         const back = await until(async () => { const v = await c.f.evaluate(readRows); const r = v.rows.find((x) => x.summary === name(DECLINED)); return r && r.open ? r : null; }, 5000, 100);
         check(!!back && back.expanded === 'true' && back.body && back.turn === '90deg', 'Enter on it shows the change again, the caret pointing down', back);
         const ring = await c.f.evaluate(readRing, name(DECLINED));
-        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === `solid 1px ${got.focus}` && ring.offset === '-1px' && ring.radius === '6px',
-          "held by the keyboard, it has the panel's focus edge, 1px of the focus colour inside a box with 6px corners", { ring, focus: got.focus });
+        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === got.ring && /^solid 1px /.test(ring.outline) && ring.offset === '-1px' && ring.radius === '6px',
+          `Dark 2026: held by the keyboard, it has the page's focus ring, 1px of the panel's accent (${got.ring}), inside a box with 6px corners`, { ring, page: got.ring });
         check(!!ring && near(ring.left, ring.pill.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24) && near(ring.top, ring.pill.top + ring.pill.height / 2 - 12),
           'that edge round the pill and the caret, 4px past their ends, 24px high on their middle', ring);
         await shot('claude-ended-fold-03-focus-dark', { features: ['claude-ended-fold'], part: common.EDITOR,
@@ -174,6 +176,22 @@ async function run(t) {
         check(!!folded && folded.expanded === 'false', 'Space on it folds the change again', folded);
         await page.keyboard.press(' ');
         await until(async () => { const v = await c.f.evaluate(readRows); const r = v.rows.find((x) => x.summary === name(DECLINED)); return r && r.open ? r : null; }, 5000, 100);
+        await blur();
+        await away();
+      } else {
+        /* Held by the keyboard in this theme: folded and shown again with Enter, then its ring read. */
+        const button = c.f.getByRole('button', { name: 'Declined, diff', exact: true });
+        const openIs = (want) => until(async () => { const v = await c.f.evaluate(readRows); const r = v.rows.find((x) => x.summary === name(DECLINED)); return r && r.open === want ? r : null; }, 5000, 100);
+        await button.focus();
+        await page.keyboard.press('Enter');
+        await openIs(false);
+        await page.keyboard.press('Enter');
+        await openIs(true);
+        const ring = await c.f.evaluate(readRing, name(DECLINED));
+        const width = tag.startsWith('high-contrast') ? '2px' : '1px';
+        check(!!ring && ring.visible && ring.outline === got.ring && ring.outline.startsWith(`solid ${width} `) && ring.offset === '-1px' && ring.radius === '6px'
+          && near(ring.left, ring.pill.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24),
+          `${themeName}: held by the keyboard, the page's focus ring, ${width} of the panel's accent (${got.ring}), round the pill and the caret`, { ring, page: got.ring });
         await blur();
         await away();
       }

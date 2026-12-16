@@ -144,12 +144,14 @@ test("the caret is the panel's small icon 3px after the pill, its right edge 2px
   assert.deepEqual(of(SHEET, `${PG} .tool.open > .tool-head > .tool-state.ended-fold > .ended-caret`), { rotate: '90deg' }, 'down while the change shows');
 });
 
-test("held by the keyboard, the button has the panel's focus edge round the pill and the caret", () => {
+test("held by the keyboard, the button has the page's focus ring round the pill and the caret", () => {
   const ring = of(SHEET, `${FOLD}:focus-visible::before`);
   assert.deepEqual(ring, {
     content: "''", position: 'absolute', top: '50%', right: 'calc(-4px - var(--cc-fold-room))', left: '-4px', height: 'max(24px, 1lh + 4px)', translate: '0 -50%',
-    padding: '0', 'border-radius': '6px', outline: '1px solid var(--vscode-focusBorder)', 'outline-offset': '-1px', background: 'none', 'box-shadow': 'none',
+    padding: '0', 'border-radius': '6px', outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '-1px', background: 'none', 'box-shadow': 'none',
   });
+  assert.equal(of(CHAT, PG)['--at-focus-outline'], '1px solid var(--at-accent)', "the page's focus ring: 1px of the panel's accent");
+  assert.equal(of(CHAT, `body.vscode-high-contrast${PG.slice(4)}`)['--at-focus-outline'], '2px solid var(--at-accent)', '2px in a high contrast theme');
   const base = `${PG} .tool-head > .tool-state::before`;
   assert.ok(Object.keys(of(LOOK, base)).length > 0, "claude-row-look.css's arrow before a state's words");
   assert.ok(compare(specificity(`${FOLD}:focus-visible::before`), specificity(base)) > 0, 'the edge over that arrow, whose place it takes here');
