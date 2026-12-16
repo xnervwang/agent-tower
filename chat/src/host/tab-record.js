@@ -14,7 +14,9 @@
  * missing the next time the window opens.
  *
  * The record is written as the chat tabs change, a moment after the last change, as a temporary file renamed into
- * place. At start it is read before anything writes it: a conversation in it that has no chat tab now, is not the one
+ * place; when the extension goes before that moment (the window reloads or closes right after a tab closed), it is
+ * written as the tabs were at that last change, so that a tab closed just before is not taken for one VS Code dropped
+ * and opened again by the next start. At start it is read before anything writes it: a conversation in it that has no chat tab now, is not the one
  * the sidebar shows, is not held by another window and is not left out by the caller gets its tab again, in the column
  * it had, without taking the focus. The tabs that were in front of their groups open last, so that each is in front
  * again. Only then does this window's record start to be written. Each tab's agent goes with it, for the words that
@@ -84,16 +86,19 @@ function createTabRecord(deps) {
   const atStart = read(file);
   let writing = false;
   let timer = null;
+  /* The chat tabs as they were at the last change the record has not been written for yet. */
+  let pending = null;
   let last = '';
   let sub = null;
   let disposed = false;
 
   const now = () => { try { return (deps.tabs() || []).filter((t) => t && ID.test(t.sessionId)); } catch (_) { return []; } };
   const recorded = new Map(atStart.filter((t) => t.engine).map((t) => [t.sessionId, t.engine]));
-  function write() {
+  function write(open = null) {
     timer = null;
+    pending = null;
     if (!file || disposed) return;
-    const tabs = now().map((t) => {
+    const tabs = (open || now()).map((t) => {
       const engine = engineOf(t) || recorded.get(t.sessionId) || '';
       return { sessionId: t.sessionId, title: String(t.title || '').slice(0, 200), ...(t.viewColumn > 0 ? { viewColumn: t.viewColumn } : {}),
         ...(t.active === true ? { active: true } : {}), ...(engine ? { engine } : {}) };
@@ -108,7 +113,11 @@ function createTabRecord(deps) {
       last = key;
     } catch (e) { log(`writing the record of the chat tabs failed: ${(e && e.message) || e}`); }
   }
-  const soon = () => { if (writing && !disposed && !timer) { timer = setTimeout(write, WRITE_MS); if (timer.unref) timer.unref(); } };
+  const soon = () => {
+    if (!writing || disposed) return;
+    pending = now();
+    if (!timer) { timer = setTimeout(() => write(), WRITE_MS); if (timer.unref) timer.unref(); }
+  };
 
   return {
     atStart,
@@ -132,8 +141,9 @@ function createTabRecord(deps) {
     /* Writes the record now, as when the window is going. */
     flush() { if (timer) { clearTimeout(timer); timer = null; } if (writing) write(); },
     dispose() {
-      disposed = true;
       if (timer) { clearTimeout(timer); timer = null; }
+      if (writing && pending) write(pending);
+      disposed = true;
       try { if (sub) sub.dispose(); } catch (_) { /* gone */ }
     },
   };

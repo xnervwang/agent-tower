@@ -15,6 +15,7 @@
  * earlier ones in its own activity bar container ('agentTower.chat.sidebar').
  */
 const sessionList = require('./session-list');
+const { settle } = require('./trust-ahead');
 
 const SCHEME = 'agenttowerchat-session:';
 const VIEWS = ['agentTower.chat.sidebar', 'agentTower.chat.sidebarSecondary'];
@@ -23,7 +24,7 @@ const WORDS = 'Reply with only the word sidebar.';
 
 /* t: { page, call, ext, check, shot, until, sleep, chatUris } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, sleep, chatUris } = t;
+  const { page, call, ext, check, shot, until, sleep, chatUris, folder } = t;
   const state = () => ext('return api.test.sidebar();');
   const snapshot = (id) => ext('return api.test.snapshot(arg);', id);
   const where = await state();
@@ -218,6 +219,10 @@ async function run(t) {
     const closeButtons = await page.locator(`${part} .title-actions .action-label[aria-label="Close the Sidebar's Conversation"]`).count();
     check(closeButtons === 0, 'the view has no Close button for it', closeButtons);
     if (sf) {
+      /* The page asks about the folder once it is up, in VS Code's modal box, which takes the clicks below while it
+         is up: Cancel, so that nothing starts. */
+      const trust = await settle(t, sf, folder);
+      check(trust !== '' && trust !== 'box still up', "Claude Code's question about the folder is settled before the page is used", trust);
       /* No program is signed in here, so the page is Claude Code's sign-in page over the conversation (the step
          claude-sidebar-signin looks at it): its Cancel shows the conversation's page. */
       const signInCancel = sf.locator('#clSignIn:not([hidden]) .signin-button', { hasText: 'Cancel' });
@@ -228,7 +233,7 @@ async function run(t) {
         await sf.hover('body', { position: { x: 4, y: 4 } }).catch(() => {});
       }
       await shot('sidebar-03-standby', { features: ['sidebar chat'], part,
-        expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box, and no sign-in page over the page (the step put it away with its Cancel). The title bar has a plus button and no close button.' });
+        expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box, and no sign-in page over the page (the step put it away with its Cancel). On top of the message box, joined to it, an amber line may say the folder is not trusted, with a Review trust button and a close button: the step answered Cancel to Claude Code\'s question about the folder, or an earlier step did. No modal box over the window. The title bar has a plus button and no close button.' });
     }
   }
   await setEngine('opencode');

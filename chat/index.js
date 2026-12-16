@@ -220,6 +220,9 @@ const UNSHOWN_KEEP_MS = 12 * 60 * 60 * 1000;
 const UNSHOWN_KEEP_MAX = 50000;
 /* The name of this window in the locks it takes (src/host/locks.js windowToken). */
 const WINDOW_KEY = `${brand.prefix}.window`;
+/* The window session (vscode.env.sessionId) the extension host before this one ran in: the same one after the extension
+   host started again while the window stayed, another after a reload. */
+const SESSION_KEY = `${brand.prefix}.windowSession`;
 const REWIND = 'Rewind';
 const TAKE_OVER = 'Take over here';
 const TAKE_ANYWAY = 'Take over anyway';
@@ -2553,12 +2556,19 @@ function start(context, log, gate, channel, core) {
   });
   subs.push(tabRecord);
   /* A chat tab in front that no extension host of this window answers, after the extension host started again while
-     the window stayed, is opened again so that this one resolves it (src/host/orphan-tabs.js). */
-  subs.push(require('./src/host/orphan-tabs').createOrphanTabs({ vscode, isChatTab: (t) => ap.isChatTab(t),
-    resolved: (uri) => editor.resolved(uri),
-    reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
-      { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
-    log }));
+     the window stayed, is opened again so that this one resolves it (src/host/orphan-tabs.js). Only then: VS Code
+     resolves the tabs of a window that reloaded or opened itself, however long a loaded machine takes, and a tab in
+     front closed and opened again there would put the tab behind it in front meanwhile. A restart of the extension host
+     keeps the window's session id, a reload changes it; where the editor gives none, or always the same one, the tabs
+     are looked at as before. */
+  const orphanTabs = require('./src/host/orphan-tabs');
+  if (orphanTabs.windowStayed(context.workspaceState, SESSION_KEY, vscode.env && vscode.env.sessionId)) {
+    subs.push(orphanTabs.createOrphanTabs({ vscode, isChatTab: (t) => ap.isChatTab(t),
+      resolved: (uri) => editor.resolved(uri),
+      reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
+        { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
+      log }));
+  }
   /* The chat tabs VS Code restored behind others are named by their conversations' titles (src/host/restored-names.js):
      once the dropped tabs were opened again, and after that when a list teaches a title one of them still waits for.
      The title is the one this window knows, else the one the record of its chat tabs kept. */

@@ -127,7 +127,16 @@ async function run(t) {
     const lined = idle.calls.filter((x) => x.figures);
     check(lined.length >= 2 && lined.every((x) => x.right <= idle.right + 1 && x.whole && /cost /.test(x.figures)),
       'each command\'s time line, the cost among its figures, stays inside the log\'s column, each of its parts whole', { right: idle.right, calls: idle.calls });
-    check(lined.some((x) => x.lines >= 2), 'a time line too long for the column wraps between its parts', idle.calls);
+    /* Whether a time line is too long for a column 393 pixels wide depends on the system's monospace font (on Windows
+       the lines here fit on one line), so the column is narrowed to 240px for this reading, which no time line here
+       fits on one line in any of those fonts, and given back its width after it. */
+    await f.evaluate(() => document.body.style.setProperty('--dock', '240px'));
+    const narrowed = await until(async () => { const x = await f.evaluate(readLog); return x.calls.filter((c) => c.figures).some((c) => c.lines >= 2) ? x : null; }, 5000, 200)
+      || await f.evaluate(readLog);
+    await f.evaluate(() => document.body.style.removeProperty('--dock'));
+    const wrapped = narrowed.calls.filter((x) => x.figures);
+    check(wrapped.some((x) => x.lines >= 2) && wrapped.every((x) => x.right <= narrowed.right + 1 && x.whole),
+      'a time line too long for the column wraps between its parts, each part whole and inside the column', { right: narrowed.right, calls: narrowed.calls });
 
     for (const [name, idOf, kind, look] of THEMES) {
       await theme(idOf);
@@ -139,7 +148,7 @@ async function run(t) {
       await page.mouse.move(2, 450);
       const words = name === 'dark' ? 'Dark Modern' : name === 'light' ? 'Light Modern' : 'Default High Contrast';
       const opts = { features: ['claude-log-height'], part: EDITOR,
-        expect: `A Claude Code chat tab about ${WIDTH} pixels wide in ${words}, an empty editor group beside it, scrolled to the end of the conversation. Near the top your message "${TURN} tall=3000 many"; under it the Bash row "Write numbered lines", its small grey time line (its times, 1s, "ctx 0%", "cost $0.010" and "stand-in-1") on two lines, "stand-in-1" alone on the second, over a box of the heredoc's lines ("line 01 of the notes file" and on) with a thin scrollbar at its right and "The user refused this call." under it; then the reply's time line and "${CAP.done}", and the message box at the bottom. Nothing runs past the conversation's right edge or under the rail of buttons at its right, and there is no horizontal scrollbar at the foot of the conversation.` };
+        expect: `A Claude Code chat tab about ${WIDTH} pixels wide in ${words}, an empty editor group beside it, scrolled to the end of the conversation. Near the top your message "${TURN} tall=3000 many"; under it the Bash row "Write numbered lines", its small grey time line (its times, 1s, "ctx 0%", "cost $0.010" and "stand-in-1") on one line, or, where the system's monospace font makes it too long for the column, on two lines with "stand-in-1" alone on the second, over a box of the heredoc's lines ("line 01 of the notes file" and on) with a thin scrollbar at its right and "The user refused this call." under it; then the reply's time line and "${CAP.done}", and the message box at the bottom. Nothing runs past the conversation's right edge or under the rail of buttons at its right, and there is no horizontal scrollbar at the foot of the conversation.` };
       if (look === 'claude-log-height-01-dark') await shot('claude-log-height-01-dark', opts);
       else if (look === 'claude-log-height-02-light') await shot('claude-log-height-02-light', opts);
       else await shot('claude-log-height-03-high-contrast', opts);

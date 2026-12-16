@@ -44,6 +44,26 @@ test('the tabs VS Code did not bring back open again, in their columns, and the 
   s.r.dispose();
 });
 
+test('a tab closed just before the extension goes leaves the record all the same, as the tabs were at that change', async () => {
+  const s = setup(null, { tabs: [{ sessionId: A, title: 'a', viewColumn: 1 }, { sessionId: B, title: 'b', viewColumn: 1 }] });
+  await s.r.restore();
+  assert.deepEqual(read(s.file).map((t) => t.sessionId), [A, B]);
+  s.open.splice(0, 1);
+  s.fire();
+  /* The window goes before the moment after the change, and its tabs are no longer read then. */
+  s.open.length = 0;
+  s.r.dispose();
+  assert.deepEqual(read(s.file).map((t) => t.sessionId), [B], 'the closed tab left the record when the extension went');
+  await wait(700);
+  assert.deepEqual(read(s.file).map((t) => t.sessionId), [B], 'and nothing is written after it went');
+  const t = setup(null, { tabs: [{ sessionId: A, title: 'a', viewColumn: 1 }] });
+  await t.r.restore();
+  const before = fs.readFileSync(t.file, 'utf8');
+  t.open.length = 0;
+  t.r.dispose();
+  assert.equal(fs.readFileSync(t.file, 'utf8'), before, 'with no change since the last write the record is left as it is');
+});
+
 test('the tab that was in front of its group opens last, so it is in front again, and the record says which it is', async () => {
   const s = setup(rec([{ sessionId: A, title: 'a', viewColumn: 1, active: true }, { sessionId: B, title: 'b', viewColumn: 1 }, { sessionId: C, title: 'c', viewColumn: 2, active: true }]));
   assert.deepEqual(await s.r.restore(), [B, A, C], 'the one behind first, then each group\'s front tab');
