@@ -2192,16 +2192,20 @@ function createOpenCode(opts = {}) {
     },
 
     /* OpenCode's folders as `opencode debug paths` names them. When it leaves out `db`, the session database, and
-       <data>/opencode.db exists, `db` is that file. */
+       <data>/opencode.db exists, `db` is that file. Asks made while one runs share it. */
     async dataPaths() {
       const found = foundNow();
       const key = `${found.path}\0${(found.version && found.version.text) || ''}`;
-      if (pathsCache && pathsCache.key === key) return { ...pathsCache.value };
-      const r = await runSub(found, ['debug', 'paths'], 'pathsFailed');
-      const value = parsePaths(r.stdout);
-      if (!value.db && value.data && fs.existsSync(path.join(value.data, 'opencode.db'))) value.db = path.join(value.data, 'opencode.db');
-      pathsCache = { key, value };
-      return { ...value };
+      if (pathsCache && pathsCache.key === key) return { ...(await pathsCache.value) };
+      const reading = runSub(found, ['debug', 'paths'], 'pathsFailed').then((r) => {
+        const value = parsePaths(r.stdout);
+        if (!value.db && value.data && fs.existsSync(path.join(value.data, 'opencode.db'))) value.db = path.join(value.data, 'opencode.db');
+        return value;
+      });
+      const entry = { key, value: reading };
+      pathsCache = entry;
+      reading.catch(() => { if (pathsCache === entry) pathsCache = null; });
+      return { ...(await reading) };
     },
 
     async deleteSession(id) {
