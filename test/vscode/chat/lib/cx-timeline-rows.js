@@ -364,12 +364,13 @@ async function cards(t) {
     const img = row.querySelector('.tool-image img');
     return { name: name.textContent.trim(), summary: (row.querySelector('.tool-summary') || {}).textContent || '', dir: dir ? { text: dir.textContent, shown: !dir.hidden && dir.getBoundingClientRect().width > 0 } : null,
       icon: !!icon && icon.nextElementSibling === name && !!icon.querySelector('svg'), iconBox: icon ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)] : null,
+      gap: icon ? Math.round(name.getBoundingClientRect().left - icon.getBoundingClientRect().right) : null,
       loaded: !!img && img.complete && img.naturalWidth > 0 };
   }), 8000);
   check(!!viewed && viewed.name === 'Viewed an image' && !viewed.summary && (!viewed.dir || (!viewed.dir.text && !viewed.dir.shown)),
     'the row of an image looked at says Viewed an image and nothing after it, no file and no folder', viewed);
-  check(!!viewed && viewed.icon && viewed.iconBox && viewed.iconBox[0] === 14 && viewed.iconBox[1] === 14,
-    'its words come after the 14px icon of a photo over a tilted card', viewed);
+  check(!!viewed && viewed.icon && viewed.iconBox && viewed.iconBox[0] === 16 && viewed.iconBox[1] === 16 && viewed.gap === 8,
+    'its words come 8px after the 16px icon of a photo over a tilted card, as on Codex\'s page', viewed);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-cards', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
