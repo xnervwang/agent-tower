@@ -12,7 +12,9 @@
  *                                     that its last folders show, its words ending at the box's right edge
  *   a file's name longer than the row the name whole, wrapping under the tool's name, and the folder on the line under it
  *   a folder with a dot and a bracket the dot first and the bracket last, as the path has them
- *   a file outside the workspace      its folder whole from the root, on lines under the name, breaking after slashes
+ *   a file outside the workspace      its folder from the root, on lines under the name, breaking after slashes; at
+ *                                     most four lines show, one longer cut at the end of the fourth, as the panel
+ *                                     clamps it (how many it takes depends on how long the run's temporary folder is)
  * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -82,7 +84,7 @@ function readFileRows() {
         name: { box: box(name), lines: lines(name) },
         fileName: { lines: lines(file), natural: natural(file, file.textContent) },
         dir: { box: box(dir), colour: ds.color, size: ds.fontSize, lineHeight: ds.lineHeight, height: r1(dir.getBoundingClientRect().height) },
-        cut: cut ? { box: box(cut), direction: getComputedStyle(cut).direction, overflow: getComputedStyle(cut).textOverflow } : null,
+        cut: cut ? { box: box(cut), direction: getComputedStyle(cut).direction, overflow: getComputedStyle(cut).textOverflow, clamp: getComputedStyle(cut).webkitLineClamp } : null,
         words: words ? { lines: lines(words), direction: getComputedStyle(words).direction, natural: natural(words, text), breaks: words.querySelectorAll('wbr').length,
           first: charLeft(words, 0), last: charLeft(words, text.length - 1) } : null };
     }).filter(Boolean) };
@@ -162,13 +164,18 @@ async function run(t) {
       check(!!odd && norm(odd.folder) === dirOf(ODD.file) && odd.words.lines.length === 1 && odd.words.natural <= odd.cut.box.width && odd.words.first < odd.words.last
         && Math.abs(odd.words.first - odd.cut.box.left) <= 1,
       `${tag}: a folder that starts with a dot and ends with a bracket is whole, the dot first at its left and the bracket last`, odd && { words: odd.words, cut: odd.cut.box });
-      check(!!far && far.folder === outsideDir && far.title === outsideDir && far.words.lines.length >= 2 && far.words.lines.length <= 4
-        && far.words.lines.every((l) => l.left >= far.cut.box.left - 0.5 && l.right <= far.cut.box.right + 0.5) && far.dir.box.top >= far.name.box.bottom - 2
+      /* The lines of the folder that show: the words' boxes past the clamped fourth line are still laid out under it. */
+      const shown = far && far.words ? far.words.lines.filter((l) => l.top < far.cut.box.bottom - 1) : [];
+      check(!!far && far.folder === outsideDir && far.title === outsideDir && shown.length >= 2 && shown.length <= 4
+        && (far.words.lines.length === shown.length || shown.length === 4) && far.cut.clamp === '4'
+        && Math.abs(far.cut.box.height - shown.length * parseFloat(far.dir.lineHeight)) <= 1 && Math.abs(far.words.first - far.cut.box.left) <= 1
+        && shown.every((l) => l.left >= far.cut.box.left - 0.5 && l.right <= far.cut.box.right + 0.5) && far.dir.box.top >= far.name.box.bottom - 2
         && far.words.breaks === outsideDir.split(/[\\/]/).filter(Boolean).length - 1,
-      `${tag}: a file outside the workspace has its whole folder from the root on lines of their own under its name, breaking after its slashes`, far && { folder: far.folder, words: far.words, cut: far.cut, dir: far.dir.box, name: far.name.box });
+      `${tag}: a file outside the workspace has its folder from the root on up to four lines of their own under its name, breaking after its slashes, one longer cut at the end of the fourth`,
+      far && { folder: far.folder, shown: shown.length, words: far.words, cut: far.cut, dir: far.dir, name: far.name.box });
       await page.mouse.move(2, 450);
       const opts = { features: ['claude-file-row-folder'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read notes.toml" with notes.toml in the link colour and whole, then after it in smaller grey words the folder cut at its start, "…-groceries-and-household/final" or a little more of it, ending near the row's right end; "Read summary-of-every-household-expense-recorded-during-the-whole-fiscal-year-twenty-twenty-six.toml" with the name in the link colour wrapping over three lines that start under "Read", and "docs" in grey on the line under it; "Read todo.md .drafts/notes (old)" with the dot first and the brackets the right way round; "Read notes.toml" with, on lines of their own under it, the whole folder from "/" to "final" in grey, broken after slashes; "Edit notes.toml" with its folder cut at its start as the first Read's, and the reply "${DONE}". No file name cut to "n..", no folder cut at its end with "…" at the right.` };
+        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read notes.toml" with notes.toml in the link colour and whole, then after it in smaller grey words the folder cut at its start, "…-groceries-and-household/final" or a little more of it, ending near the row's right end; "Read summary-of-every-household-expense-recorded-during-the-whole-fiscal-year-twenty-twenty-six.toml" with the name in the link colour wrapping over three lines that start under "Read", and "docs" in grey on the line under it; "Read todo.md .drafts/notes (old)" with the dot first and the brackets the right way round; "Read notes.toml" with, on up to four lines of their own under it, its folder from "/" in grey, broken after slashes, ending at "final", or with "…" at the end of the fourth line when it needs more; "Edit notes.toml" with its folder cut at its start as the first Read's, and the reply "${DONE}". No file name cut to "n..", no folder cut at its end with "…" at the right.` };
       if (which === DARK) await shot('tool-file-row-01-dark', opts);
       else await shot('tool-file-row-02-light', opts);
     }
