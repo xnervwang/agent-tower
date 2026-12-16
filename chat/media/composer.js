@@ -170,8 +170,9 @@
 
   /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
      command's name: a new conversation and the folder's others (the host runs both for every agent's page), the export
-     and the help, the folder's instructions file and the conversation's status. Every other command is Codex's own. */
-  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'status', 'docs']);
+     and the help, the folder's instructions file, this extension's settings and the conversation's status. Every other
+     command is Codex's own. */
+  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs']);
   /* The section of a Codex conversation's menu with Codex's own commands, where the panel has its slash commands. */
   const CODEX_SECTION = 'Codex';
   /*

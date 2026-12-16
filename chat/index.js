@@ -989,8 +989,8 @@ function start(context, log, gate, channel, core) {
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
         const codex = engine === 'codex';
-        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename, /archive or
-           /extension-settings, which Codex's own page does not have either: Codex's Rename is in its header. The
+        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename or /archive,
+           which Codex's own page does not have either: Codex's Rename is in its header. The
            sidebar's Codex conversation that waits for its first message has /rename, as Claude Code's new conversation
            page has, for its page draws no header (nameStandby). */
         const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
@@ -1012,7 +1012,8 @@ function start(context, log, gate, channel, core) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
-        if (!codex) list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
+        /* Every agent's page opens this extension's settings, as the Claude Code panel's Settings section does. */
+        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
         list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
