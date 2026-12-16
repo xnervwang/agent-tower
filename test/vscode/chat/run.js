@@ -3852,6 +3852,9 @@ async function main() {
        one not applied, and a reply's code block in the same colours, in a dark and a light theme, on the stand-in claude
        program (lib/claude-row-diff.js). */
     if (!real && step('claude-row-diff')) await require('./lib/claude-row-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Where the menu of places of a Claude Code request opens, from the arrow at the second answer's end and from the
+       place, on a wide and a narrow page, as the Claude Code panel puts it (lib/claude-place-menu.js). */
+    if (!real && step('claude-place-menu')) await require('./lib/claude-place-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
