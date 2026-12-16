@@ -183,7 +183,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line .trust-h
   outline-offset: -1px;
 }
 
-/* The empty page under it keeps its mark; its line of words and its recent conversations keep their place unseen. */
-body:not([data-agent="Codex"]):has(#dock > .trust-line:not([hidden])) #welcome > :is(p, #recent) {
+/* The empty page under it keeps its mark; its line of words and its recent conversations keep their place unseen
+   (chat.js paintTrust marks the page while the line shows). */
+body:not([data-agent="Codex"]) #welcome[data-stop-notice] > :is(p, #recent) {
   visibility: hidden;
 }

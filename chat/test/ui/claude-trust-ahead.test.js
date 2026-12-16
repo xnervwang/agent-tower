@@ -176,6 +176,9 @@ test('the line is docked on top of the message box, not in the log, and its shee
   const paint = /function paintTrust\(trusted\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(paint, /dock\.insertBefore\(trustLine, form\)/);
   assert.doesNotMatch(paint, /\$\('queued'\)\.before\(trustLine\)/, 'the queue is in the log now: the line would be a row of it');
+  assert.match(PAGE, /const showTrust = \(on\) => \{\s*trustLine\.hidden = !on;\s*if \(welcomeEl\) welcomeEl\.toggleAttribute\('data-stop-notice', on\);/,
+    'the empty page is marked while the line shows, and no longer once it is hidden');
+  assert.match(paint, /hide\.addEventListener\('click', \(\) => \{ showTrust\(false\); \}\)/);
   assert.ok(STYLES.some((e) => e[1] === 'claude-trust-line.css'));
   assert.ok(at('claude-trust-line.css') > at('claude-look.css') && at('claude-look.css') > at('chat.css'));
 });
@@ -197,6 +200,6 @@ test("the line's sheet: the box's edge without a bottom one, the amber tray, 12/
   assert.match(SHEET, /--cc-amber-tray: oklch\(from rgb\(from var\(--at-bg\) r g b \/ 1\) calc\(l \+ \.07\) \.028 80\);/);
   assert.match(SHEET, /--cc-amber-tray: oklch\(from var\(--at-raised\) calc\(l - \.03\) \.03 80\);/);
   assert.match(rule('body:not([data-agent="Codex"]) #dock > .trust-line .trust-review'), /float: inline-end;[\s\S]*border: 1px solid var\(--at-hairline-strong\);[\s\S]*border-radius: 4px;/);
-  assert.match(rule('body:not([data-agent="Codex"]):has(#dock > .trust-line:not([hidden])) #welcome > :is(p, #recent)'), /visibility: hidden;/);
+  assert.match(rule('body:not([data-agent="Codex"]) #welcome[data-stop-notice] > :is(p, #recent)'), /visibility: hidden;/);
   assert.doesNotMatch(SHEET, /body\[data-agent="Codex"\]/, 'a Codex page keeps its own');
 });
