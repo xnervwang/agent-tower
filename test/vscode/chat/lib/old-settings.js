@@ -18,8 +18,8 @@ const OLD = Object.freeze({ 'opencodeAgentPlus.useCtrlEnterToSend': true, 'openc
   'opencodeAgentPlus.loadRestoredTabs': true });
 const READ = ['agentTower.chat.useCtrlEnterToSend', 'agentTower.chat.foldedMessageLines', ...Object.keys(OLD)];
 
-/* t: { check, shot, until, sleep, frameWith, own } where own() opens the window with OLD in its user settings and
-   resolves { page, call, ext, close() }. */
+/* t: { check, shot, until, sleep, frameWith, own, settingsFile } where own() opens the window with OLD in its user
+   settings and resolves { page, call, ext, close() }, and settingsFile is that window's user settings.json. */
 async function run(t) {
   const { check, shot, until, sleep, frameWith } = t;
   let w = null;
@@ -31,14 +31,15 @@ async function run(t) {
     check(got['agentTower.chat.useCtrlEnterToSend'] === true, "on its first start Agent Tower takes OpenCode Agent Plus's useCtrlEnterToSend as its own agentTower.chat.useCtrlEnterToSend", got);
     check(got['agentTower.chat.foldedMessageLines'] === 4, 'foldedMessageLines, which Codex Plus and OpenCode Agent Plus both had, comes from Codex Plus, looked at first', got);
     check(Object.entries(OLD).every(([k, v]) => got[k] === v), "the old extensions' own settings stay as they were, loadRestoredTabs among them", got);
-    await w.call('await vscode.commands.executeCommand("workbench.action.openSettingsJson"); return true;').catch(() => {});
+    /* The user settings.json in an editor tab of its own. */
+    await w.call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { preview: false }); return true;', t.settingsFile).catch(() => {});
     await until(() => w.page.evaluate(() => /agentTower\.chat\.useCtrlEnterToSend/.test((document.getElementById('workbench.parts.editor') || {}).innerText || '')).catch(() => false), 15000);
     /* The first start's own notices (the token mode, VS Code's Agent Host) would sit over the pictures. */
     const quiet = () => w.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     await quiet();
     await w.page.mouse.move(2, 450);
     await shot('os1-carried-settings', { on: w.page, part: EDITOR, features: ['replaced extensions\' settings'],
-      expect: 'The user settings.json of a window that started with settings of the extensions Agent Tower replaces. Among its lines: "opencodeAgentPlus.useCtrlEnterToSend": true, "opencodeAgentPlus.foldedMessageLines": 9, "codexPlus.foldedMessageLines": 4 and "opencodeAgentPlus.loadRestoredTabs": true, which may be drawn faded as settings no installed extension knows, and Agent Tower\'s own "agentTower.chat.useCtrlEnterToSend": true and "agentTower.chat.foldedMessageLines": 4. No "agentTower.chat.loadRestoredTabs" line. No error.' });
+      expect: 'An editor tab with the user settings.json of a window that started with settings of the extensions Agent Tower replaces. Among its lines: "opencodeAgentPlus.useCtrlEnterToSend": true, "opencodeAgentPlus.foldedMessageLines": 9, "codexPlus.foldedMessageLines": 4 and "opencodeAgentPlus.loadRestoredTabs": true, which may be drawn faded as settings no installed extension knows, and Agent Tower\'s own "agentTower.chat.useCtrlEnterToSend": true and "agentTower.chat.foldedMessageLines": 4. No "agentTower.chat.loadRestoredTabs" line. No error.' });
     await w.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
 
     /* A chat page: the hover names the key, Enter starts a new line, the key sends. */
@@ -52,13 +53,14 @@ async function run(t) {
     await f.fill('#input', 'Say: carried');
     await f.press('#input', 'End');
     await f.press('#input', 'Enter');
+    await f.type('#input', 'a second line');
     await sleep(800);
     const line = await f.evaluate(() => ({ value: document.getElementById('input').value, sent: document.querySelectorAll('#log .msg.user').length }));
-    check(line.value === 'Say: carried\n' && line.sent === 0, 'Enter starts a new line in the box and sends nothing', line);
+    check(line.value === 'Say: carried\na second line' && line.sent === 0, 'Enter starts a new line in the box and sends nothing', line);
     await quiet();
     await shot('os2-enter-new-line', { on: w.page, part: EDITOR, features: ['replaced extensions\' settings', 'Ctrl+Enter to send'],
-      expect: 'A new chat page with nothing sent yet: the message box holds "Say: carried" with the cursor on an empty second line under it, the box grown to two lines; no message in the log above. No error.' });
-    await f.press('#input', 'Backspace');
+      expect: 'A new chat page with nothing sent yet: the message box holds two lines, "Say: carried" and under it "a second line"; no message in the log above. No error.' });
+    await f.fill('#input', 'Say: carried');
     await f.press('#input', `${mac ? 'Meta' : 'Control'}+Enter`);
     const sent = await until(() => f.evaluate(() => {
       const u = [...document.querySelectorAll('#log .msg.user .bubble')].map((b) => b.textContent);

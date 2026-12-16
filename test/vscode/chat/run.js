@@ -3648,13 +3648,14 @@ async function main() {
         for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
         const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
-        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...oldSettings.OLD });
+        /* Breadcrumbs would put this run's temporary folders in the picture of the settings file. */
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, 'breadcrumbs.enabled': false, ...oldSettings.OLD });
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-old-settings.log') });
         const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await oldSettings.run({ check, shot, until, sleep, frameWith, own });
+      await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
     }
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
