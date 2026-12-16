@@ -72,7 +72,8 @@ test('Sign in with ChatGPT starts Codex\'s own sign-in and opens its page; Codex
   const e = signInEngine();
   const h = cmdsWith(e);
   await h.c.home();
-  assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'chatgpt' }), { type: 'homeSignInState', state: 'pending', loginId: 'l1' });
+  assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'chatgpt' }),
+    { type: 'homeSignInState', state: 'pending', loginId: 'l1', url: 'https://auth.openai.com/oauth/authorize?x=1' }, 'with the URL the page shows to copy');
   assert.deepEqual([e.asked.find((a) => a[0] === 'start'), h.opened], [['start', { how: 'chatgpt' }], ['https://auth.openai.com/oauth/authorize?x=1']]);
   e.ends.fire({ channel: 'Codex', loginId: 'l1', success: true, error: '' });
   assert.deepEqual(h.told.pop(), { type: 'homeSignInState', state: 'done', kind: 'chatgpt', accepted: [] });
@@ -83,7 +84,8 @@ test('Sign in with ChatGPT starts Codex\'s own sign-in and opens its page; Codex
   /* A sign-in that does not end well. */
   await h.c.homeAsk({ type: 'homeSignIn', how: 'chatgpt' });
   e.ends.fire({ channel: 'Codex', loginId: 'l1', success: false, error: 'access_denied' });
-  assert.deepEqual(h.told.slice(-2), [{ type: 'homeSignInState', state: 'idle' }, { type: 'homeToast', text: 'Sign-in failed: access_denied' }], 'Codex\'s page\'s words');
+  assert.deepEqual(h.told.pop(), { type: 'homeSignInState', state: 'idle', error: 'Sign-in failed: access_denied' }, 'the reason in the state, which the page shows over its question');
+  assert.equal(h.told.some((m) => m.type === 'homeToast'), false, 'and no note besides');
   /* Cancel Sign-in. */
   await h.c.homeAsk({ type: 'homeSignIn', how: 'chatgpt' });
   assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'cancel', loginId: 'l1' }), { type: 'homeSignInState', state: 'idle' });
@@ -108,7 +110,7 @@ test('Use device code shows Codex\'s code and opens its page; Copy copies it; Us
   finally { if (was === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = was; }
   assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'apiKey', apiKey: 'sk-good' }), { type: 'homeSignInState', state: 'done', kind: 'apiKey', accepted: [] });
   assert.deepEqual(e.asked.filter((a) => a[0] === 'apiKey'), [['apiKey', { apiKey: 'sk-good' }]]);
-  assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'apiKey', apiKey: 'sk-bad' }), { type: 'homeToast', text: 'Sign-in failed: invalid key' });
+  assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'apiKey', apiKey: 'sk-bad' }), { type: 'homeSignInState', state: 'idle', error: 'Sign-in failed: invalid key' });
   h.c.dispose();
 });
 
