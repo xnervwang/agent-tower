@@ -1,0 +1,48 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rows of a Claude Code or OpenCode page's command menu across the list, as the Claude Code panel's new look lays
+   out its own: each row 5px in from the list's left edge (--inset) with 7px of padding at each end, so what a row shows
+   at its right (Effort's slider, a switch, the model in use) ends 7px from the row's edge; beside the rows a thin bar
+   8px wide and 6px more (--bar-reach) whose room is kept whether or not it shows, the rows running on up to it. Once
+   words follow the slash the panel shows no version row under the list and its bar is 9px wide and only takes room
+   while the list overflows, and each row ends 5px from the list's right edge or the bar (--row-end). The thumb is
+   inset 2px from the bar's ends and right edge, 2px and the reach from its left, with corners of 4px. The page's
+   list scrolls in the menu itself (chat.js renderMenu), whose data-words holds the words after the slash. VS Code's
+   standard scrollbar-color on the page would draw its own bar in place of this one. The sheet comes after chat.css,
+   whose rules for a row's ends it replaces. A Codex page keeps Codex's. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+  --inset: 5px;
+  --bar-reach: 6px;
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"]:not([data-words=""]) {
+  --row-end: var(--inset);
+  --bar-reach: 1px;
+  scrollbar-gutter: auto;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item {
+  margin-inline: var(--inset) var(--row-end, 0px);
+  padding-inline: 7px;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar {
+  width: calc(8px + var(--bar-reach, 0px));
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar-track {
+  margin-block: 8px;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-left-width: calc(2px + var(--bar-reach, 0px));
+  border-radius: calc(4px + var(--bar-reach, 0px)) 4px 4px calc(4px + var(--bar-reach, 0px)) / 4px;
+  background-clip: padding-box;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar-thumb {
+    background-color: CanvasText;
+    border-color: Canvas;
+  }
+}

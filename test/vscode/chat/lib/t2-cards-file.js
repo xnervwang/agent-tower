@@ -40,6 +40,10 @@ const C = require('./t2-cards');
 const MESSAGE = '[turn:t2-cards-file] Update the settings, the list and the notes.';
 const MINUS = '−';
 const near = (a, b, d) => Math.abs(a - b) <= d;
+/* The stand-in names each file by its whole path in this system's form (path.join), and the card writes the folder as
+   it is given, as Claude Code's panel does: with backslashes on Windows. `sys` writes a path of the turn's so. */
+const SEP = process.platform === 'win32' ? '\\' : '/';
+const sys = (p) => p.split('/').join(SEP);
 
 /* How the open request `request` draws its folder line: the line's and the folder's font size and line height, the
    chat's text size, the folder's lines (from where each of its letters is drawn) with the letter each ends in, the
@@ -152,7 +156,7 @@ async function run(t) {
     check(canAccept, "its diff opens by itself and its first change has Accept this change", { listTab, canAccept });
     if (canAccept) {
       await viaUi('agentTower.chat.acceptChange', () => accept.click());
-      const one = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && (a.borders.length || a.icons.length) ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);
+      const one = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && a.borders.length && a.icons.length ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);
       const lineOf = (top) => ((one && one.lines) || []).find((x) => Math.abs(x.top - top) <= 3) || null;
       const marked = one ? one.borders.map((b) => (lineOf(b) || {}).text) : [];
       check(JSON.stringify(marked) === JSON.stringify(['TWO']), 'once the first change is accepted, its line on the right has a green border 2px wide down its left', one && { marked, borders: one.borders });
@@ -189,21 +193,21 @@ async function run(t) {
 
     // TF6b. An edit of a file in a folder longer than the card is wide: the folder wraps after its slashes, the counts stay.
     const deep = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'deep.md?');
-    const folderOf = DEEP.file.slice(0, DEEP.file.lastIndexOf('/'));
-    const CUT = 'cards/deep/the_first_level_of_a_long_folder/…/the_seventh_level_of_it/the_eighth_level_of_it/the_ninth_level_of_it';
+    const folderOf = sys(DEEP.file.slice(0, DEEP.file.lastIndexOf('/')));
+    const CUT = sys('cards/deep/the_first_level_of_a_long_folder/…/the_seventh_level_of_it/the_eighth_level_of_it/the_ninth_level_of_it');
     check(!!deep && deep.folder === CUT && deep.effect === '+1 −1',
       `an Edit of a file in a folder of ${folderOf.length} letters shows it cut in its middle at its slashes, "${CUT}", and "+1 −1" on its line`, deep || await f.evaluate(C.readCards));
     const dLine = deep ? await f.evaluate(readFolderLine, deep.request) : null;
-    check(!!dLine && dLine.breaks === CUT.split('/').length - 1 && dLine.folder === CUT,
+    check(!!dLine && dLine.breaks === CUT.split(SEP).length - 1 && dLine.folder === CUT,
       'the folder is drawn with a place to wrap after each of its slashes, its words as they are', dLine && { breaks: dLine.breaks, folder: shortCut(dLine.folder) });
-    check(!!dLine && dLine.box.maxHeight === '81px' && /linear-gradient/.test(dLine.box.mask) && dLine.box.cut && dLine.box.tabIndex === '0' && dLine.box.role === 'note' && dLine.box.title.endsWith(`/${DEEP.file}`),
+    check(!!dLine && dLine.box.maxHeight === '81px' && /linear-gradient/.test(dLine.box.mask) && dLine.box.cut && dLine.box.tabIndex === '0' && dLine.box.role === 'note' && dLine.box.title.endsWith(`${SEP}${sys(DEEP.file)}`),
       "its box is 81px high at most, four lines 18px high and three quarters of one, faded at its top; cut, it takes the focus, and its hover is the file's whole path", dLine && dLine.box);
-    check(!!dLine && dLine.lines >= 2 && !dLine.splitPiece.length && dLine.lineEnds.slice(0, -1).every((c) => c === '/'),
+    check(!!dLine && dLine.lines >= 2 && !dLine.splitPiece.length && dLine.lineEnds.slice(0, -1).every((c) => c === SEP),
       'too long for one line, the folder wraps over two lines or more, each line but the last ending in a slash: no name between two slashes is cut in two', dLine && { lines: dLine.lines, ends: dLine.lineEnds, split: dLine.splitPiece });
     check(!!dLine && dLine.effectTop < dLine.lineHeight && dLine.effectRight <= 1 && dLine.effectLeft >= dLine.dirRight,
       '"+1 −1" stays at the right end of the folder\'s first line, beside it, not moved under it', dLine && { effectTop: dLine.effectTop, lineHeight: dLine.lineHeight, effectRight: dLine.effectRight, effectLeft: dLine.effectLeft, dirRight: dLine.dirRight });
     await shot('cards-file-07-long-folder', { features: ['claude-file-card-folder-line'],
-      expect: 'The card over the message box is headed "Make this edit to deep.md?"; under it the grey folder "cards/deep/the_first_level_of_a_long_folder/the_second_level_of_it/…/the_ninth_level_of_it" in smaller text than the question, over two or three lines, each line but the last ending in "/" and no name between two slashes cut in two; "+1 −1" (+1 green, −1 red) at the right end of the folder\'s first line, level with it. Not: "+1 −1" alone on a line under the folder. Its box has "− depth = 9" on red and "depth = 10" on green.' });
+      expect: `The card over the message box is headed "Make this edit to deep.md?"; under it the grey folder "${sys('cards/deep/the_first_level_of_a_long_folder/the_second_level_of_it/…/the_ninth_level_of_it')}" in smaller text than the question, over two or three lines, each line but the last ending in "${SEP}" and no name between two slashes cut in two; "+1 −1" (+1 green, −1 red) at the right end of the folder\'s first line, level with it. Not: "+1 −1" alone on a line under the folder. Its box has "− depth = 9" on red and "depth = 10" on green.` });
     const DIR = '#log .permission:not(.settled) .cc-file-line .cc-file-dir';
     if (deep) await f.locator(DIR).first().focus().catch(() => {});
     const boxOpen = deep ? await until(async () => { const r = await f.evaluate(readFolderLine, deep.request); return r && r.box.open ? r : null; }, 5000, 100) : null;
@@ -224,14 +228,14 @@ async function run(t) {
 
     // TF6c. An edit of a file in a folder named with characters that turn the direction of the text: shown by their code.
     const bidi = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'bidi.md?');
-    check(!!bidi && bidi.folder === BIDI.shown && bidi.effect === '+1 −1',
-      `an Edit of a file in a folder named with a right-to-left override, an isolate and a mark shows them by their code: "${BIDI.shown}"`, bidi || await f.evaluate(C.readCards));
+    check(!!bidi && bidi.folder === sys(BIDI.shown) && bidi.effect === '+1 −1',
+      `an Edit of a file in a folder named with a right-to-left override, an isolate and a mark shows them by their code: "${sys(BIDI.shown)}"`, bidi || await f.evaluate(C.readCards));
     const bLine = bidi ? await f.evaluate(readFolderLine, bidi.request) : null;
     const RAW = /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069]/;
-    check(!!bLine && !RAW.test(bLine.folder) && bLine.box.title.endsWith(`/${BIDI.shown}/bidi.md`) && !RAW.test(bLine.box.title) && !bLine.box.cut,
+    check(!!bLine && !RAW.test(bLine.folder) && bLine.box.title.endsWith(`${SEP}${sys(BIDI.shown)}${SEP}bidi.md`) && !RAW.test(bLine.box.title) && !bLine.box.cut,
       'none of those characters is left in the folder or in its hover, which is the whole path with them by their code; short, the folder is not cut', bLine && { folder: bLine.folder, title: bLine.box.title, cut: bLine.box.cut });
     await shot('cards-file-09-bidi-folder', { features: ['claude-file-card-folder-codes'],
-      expect: 'The card over the message box is headed "Make this edit to bidi.md?"; under it the grey folder reads, left to right in this order, "cards/abc<U+202E>def<U+2066>ghi<U+2069><U+200F>jkl", the codes written out as text, and "+1 −1" at the right end of the line. Not: the letters "def", "ghi" or "jkl" drawn backwards or moved before "abc". Its box has "− side = left" on red and "side = right" on green.' });
+      expect: `The card over the message box is headed "Make this edit to bidi.md?"; under it the grey folder reads, left to right in this order, "${sys('cards/abc<U+202E>def<U+2066>ghi<U+2069><U+200F>jkl')}", the codes written out as text, and "+1 −1" at the right end of the line. Not: the letters "def", "ghi" or "jkl" drawn backwards or moved before "abc". Its box has "− side = left" on red and "side = right" on green.` });
     if (bidi) await yes(bidi.request);
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 300);
     check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new) && C.fileText(folder, DEEP.file) === DEEP.before.replace(DEEP.old, DEEP.new)

@@ -28,9 +28,10 @@ test("a Codex page's toolbar is the other pages' row, the model going over its b
   assert.match(css, /\nbody\[data-agent\] #composer \{\n\s*container: composer \/ inline-size;\n\}/);
   const narrow = css.slice(css.indexOf('@container composer (max-width: 400px) {'));
   assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
-  for (const [w, sel] of [[290, '\\.cl-review'], [240, '#historyBtn'], [200, '#ring']]) {
+  for (const [w, sel] of [[290, '\\.cl-review'], [250, '#historyBtn']]) {
     assert.match(css, new RegExp(`@container tools \\(max-width: ${w}px\\) \\{\\n\\s*body\\[data-agent\\] #tools ${sel} \\{\\n\\s*display: none;`), `${w}`);
   }
+  assert.doesNotMatch(css, /#tools #ring \{\n\s*display: none;/, 'the context ring kept at every width, as in the panel\'s narrow footer');
   assert.doesNotMatch(css, /#tools :is\(#infoBtn, #focusBtn, #sound\) \{\n\s*display: none;/, 'those three stay on every page');
   assert.doesNotMatch(css, /data-agent="Codex"\]\)? #tools \{\n\s*flex-wrap: nowrap;/, 'no row of Codex\'s own');
   const own = read('media', 'codex-chrome.css');

@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The room at the right of a command on a Claude Code or OpenCode request card (media/claude-look.css). The Claude Code
- * panel's command box sets no right padding but keeps a stable 8px gutter for its own scrollbar, so the words of a long
- * command stop 8px short of the box's inner right side whether or not the scrollbar shows. The card's command box here
- * never scrolls, so it keeps those 8px as padding: the lane at its right, padding and gutter together, is 8px as on the
- * panel, and as wide as the 8px at its left. A Codex page keeps its own command box.
+ * The room at the right of a command on a Claude Code or OpenCode request card (media/claude-look.css and
+ * media/claude-command-cap.css). As on the Claude Code panel, the command's box scrolls and keeps a stable gutter for
+ * its 8px scrollbar with no right padding, so the words of a long command stop 8px short of the box's inner right side
+ * whether or not the scrollbar shows: the lane at its right, padding and gutter together, is the panel's 8px, as wide as
+ * the 8px at its left. A Codex page keeps its own command box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,26 +74,30 @@ const sides = (v) => {
   return [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]];
 };
 
-test('a command on a Claude Code or OpenCode request card keeps 8px of padding at each side of its words, inside a 1px edge', () => {
+test('a command on a Claude Code or OpenCode request card has 8px of padding at the left of its words and none at the right, inside a 1px edge', () => {
   const own = SHEETS.find((s) => s.file === 'claude-look.css').rules.filter((r) => r.selector === BOX && !r.at.length);
   assert.ok(own.length, 'claude-look.css has the rule for the command box');
   const d = Object.assign({}, ...own.map((r) => r.decl));
   const [, right, , left] = sides(d.padding);
-  assert.equal(right, 8, 'right of the words');
+  assert.equal(right, 0, 'right of the words: the scrollbar\'s gutter is the room there');
   assert.equal(left, 8, 'left of the words');
   assert.equal(d['padding-right'], undefined, 'no longhand changes the right side');
   assert.equal(d.border, '1px solid transparent');
 });
 
-test('no rule gives the command box a scrollbar gutter or makes it scroll, so the lane at its right is the panel\'s 8px', () => {
-  const scroll = boxRules().filter((r) => ['overflow', 'overflow-x', 'overflow-y', 'scrollbar-gutter', 'max-height'].some((k) => k in r.decl));
-  assert.deepEqual(scroll.map((r) => `${r.file}: ${r.selector}`), [], 'a rule that lets the box scroll would add its scrollbar\'s gutter to the padding');
-  const right = boxRules().filter((r) => r.file === 'claude-look.css' && r.selector === BOX);
-  const lane = Object.assign({}, ...right.map((r) => r.decl));
-  assert.equal(sides(lane.padding)[1], PANEL_LANE, 'padding plus no gutter is the panel\'s gutter plus no padding');
-  /* No other rule of the sheets after chat.css changes the box's padding on a Claude Code or OpenCode page. */
+test('the command box scrolls with a stable gutter for its 8px scrollbar, so the lane at its right is the panel\'s 8px', () => {
+  const own = Object.assign({}, ...boxRules().filter((r) => r.file === 'claude-look.css' && r.selector === BOX).map((r) => r.decl));
+  assert.equal(own['overflow-y'], 'auto');
+  assert.equal(own['scrollbar-gutter'], 'stable', 'the gutter is kept whether or not the bar shows');
+  const bar = SHEETS.find((s) => s.file === 'claude-command-cap.css').rules.filter((r) => r.selector === `${P} .permission:not(.settled) > .perm-what.mono::-webkit-scrollbar`);
+  const width = parseFloat(Object.assign({}, ...bar.map((r) => r.decl)).width);
+  assert.equal(sides(own.padding)[1] + width, PANEL_LANE, 'no padding plus the 8px gutter, as on the panel');
+  /* No rule of the sheets after chat.css puts padding back at the box's right on a Claude Code or OpenCode page, and none
+     takes its scrolling or its gutter away. */
   const later = boxRules().filter((r) => r.file !== 'chat.css' && r.selector !== BOX && ('padding' in r.decl || 'padding-right' in r.decl || 'padding-inline-end' in r.decl));
   assert.deepEqual(later.map((r) => `${r.file}: ${r.selector}`), []);
+  const unscrolled = boxRules().filter((r) => r.file !== 'chat.css' && r.selector !== BOX && (/^(visible|hidden|clip)$/.test(r.decl['overflow-y'] || r.decl.overflow || '') || (r.decl['scrollbar-gutter'] && r.decl['scrollbar-gutter'] !== 'stable')));
+  assert.deepEqual(unscrolled.map((r) => `${r.file}: ${r.selector}`), []);
 });
 
 test('the rule reaches every page but a Codex one, and a Codex page keeps its own command box', () => {

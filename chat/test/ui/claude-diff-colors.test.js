@@ -11,7 +11,7 @@
  * the marks of the lines and the counts in the panel's green and red, a removed line's mark lifted in a dark theme and
  * every mark held dark in a light one, a change not applied marked in the quiet ink, on a request card held to a
  * lightness that reads on the card and, not applied, in the text colour, semibold in a high contrast theme; and the
- * counts written "+1 −1" with a minus sign and the thousands grouped, at 12/13 of the text. A Codex page keeps its own.
+ * counts written "+1 −1" with a minus sign and the thousands grouped. A Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -170,12 +170,9 @@ test("on a request card the marks are held to a lightness that reads on the card
   }
 });
 
-test('in a high contrast theme the marks are semibold, and a row writes its counts at 12/13 of the text with figures of one width', () => {
+test('in a high contrast theme the marks are semibold; the size of a row\'s counts is that of its other words', () => {
   assert.equal(setBy(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign`)['font-weight'], '600');
-  const counts = `${P} .tool-state:has(> .n-add, > .n-del)`;
-  assert.deepEqual(setBy(RULES, counts), { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', 'font-variant-numeric': 'tabular-nums' });
-  assert.ok(beats(counts, 'body .tool-head .tool-state') && beats(counts, '.tool-state'), "over the page's size for a row's state");
-  assert.equal(setBy(rulesOf(CHAT_CSS), '.tool-state')['font-size'], 'var(--small)', 'a row\'s other words keep the page\'s small size');
+  assert.ok(RULES.every((r) => !r.decl['font-size'] && !r.decl['font-variant-numeric']), 'the sheet sizes no words of a row (claude-row-look.css does)');
 });
 
 test("the sheet's rules win over the page's and the card's rules for the same marks", () => {
@@ -190,13 +187,14 @@ test("the sheet's rules win over the page's and the card's rules for the same ma
   assert.ok(at('claude-diff-colors.css') > at('chat.css') && at('claude-diff-colors.css') > at('claude-card-diff.css') && at('chat.css') >= 0, 'the page loads it after chat.css and claude-card-diff.css');
 });
 
-/* chat.js's changeLabel on a page of `agent`, with the request card's helpers on a Claude Code page as the page has them. */
+/* chat.js's changeLabel on a page of `agent`, with the request card's helpers on a Claude Code or OpenCode page as the
+   page has them (MARKS). */
 function labelOf(agent, change) {
   const from = PAGE.indexOf('  function changeLabel(');
   const to = PAGE.indexOf('\n  }\n', from) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
-  const changeLabel = new Function('document', 'el', 'AGENT', 'RC', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent === 'Claude Code' ? RC : null);
+  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null);
   const target = el('span', 'tool-state');
   changeLabel(target, change);
   return { text: target.textContent, parts: target.children.filter((c) => c.tagName !== '#TEXT').map((c) => [c.className, c.textContent]) };
@@ -210,11 +208,9 @@ test('on a Claude Code page a row counts its lines as the panel\'s new look does
   assert.deepEqual(labelOf('Claude Code', { kind: 'edit', added: 0, removed: 0 }), { text: '', parts: [] });
 });
 
-test('an OpenCode and a Codex page count a row as they did', () => {
-  for (const agent of ['OpenCode', 'Codex']) {
-    assert.deepEqual(labelOf(agent, { kind: 'edit', added: 1, removed: 1 }), { text: '+1 -1', parts: [['n-add', '+1'], ['n-del', '-1']] }, agent);
-    assert.equal(labelOf(agent, { kind: 'edit', added: 1204, removed: 0 }).text, '+1204', agent);
-    assert.equal(labelOf(agent, { kind: 'edit', added: 0, removed: 0 }).text, '+0', agent);
-    assert.equal(labelOf(agent, { kind: 'write', added: 3, removed: 0 }).text, '3 lines', agent);
-  }
+test('a Codex page counts a row as it did', () => {
+  assert.deepEqual(labelOf('Codex', { kind: 'edit', added: 1, removed: 1 }), { text: '+1 -1', parts: [['n-add', '+1'], ['n-del', '-1']] });
+  assert.equal(labelOf('Codex', { kind: 'edit', added: 1204, removed: 0 }).text, '+1204');
+  assert.equal(labelOf('Codex', { kind: 'edit', added: 0, removed: 0 }).text, '+0');
+  assert.equal(labelOf('Codex', { kind: 'write', added: 3, removed: 0 }).text, '3 lines');
 });

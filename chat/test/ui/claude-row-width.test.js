@@ -174,5 +174,6 @@ test('a Codex page keeps chat.css\'s right padding: every rule of the margin is 
   const margin = SHEET_RULES.filter((r) => 'padding-right' in r.decls && r.selectors.some((s) => s.endsWith(' #log')));
   assert.equal(margin.length, 2);
   for (const r of margin) for (const s of r.selectors) assert.ok(s.startsWith(PAGE), s);
-  assert.match(CHAT_CSS, /\n#log \{[^}]*\n\s*padding: 12px 35px var\(--float-h, var\(--fade\)\) 20px;/);
+  /* chat.css's own right padding, whatever its left one is. */
+  assert.match(CHAT_CSS, /\n#log \{[^}]*\n\s*padding: 12px 35px var\(--float-h, var\(--fade\)\) [^;]+;/);
 });

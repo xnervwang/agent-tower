@@ -206,3 +206,28 @@ test('the row is drawn as the panel draws it: a line taking clicks, the button c
   for (const d of ['padding: 4px 14px;', 'border-radius: 2px;', 'font-weight: 500;', 'background: var(--vscode-input-background);']) assert.ok(press.includes(d), d);
   assert.ok(rule('.cl-review-offer[hidden]').includes('display: none;'));
 });
+
+test("an offer that comes in after the page showed takes its height and the gap before it off the room over the empty page's words, as the panel's does, and gives it back once it goes", () => {
+  const props = {};
+  const saved = globalThis.getComputedStyle;
+  Node.prototype.getBoundingClientRect = function rect() { return { height: this.classList.contains('cl-review-offer') ? 28 : 0 }; };
+  try {
+    const p = page();
+    p.box.style = { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } };
+    globalThis.getComputedStyle = (e) => ({ rowGap: e === p.box ? '12px' : 'normal' });
+    p.offer.check();
+    assert.deepEqual(props, {}, 'nothing while there is no offer');
+    p.host({ type: 'claudeReviewOffer', number: 7 });
+    assert.deepEqual(props, { '--late-offer': '40px' }, "the row's 28px and the empty page's 12px gap before it");
+    p.input.value = 'fix the';
+    p.input.fire('input');
+    assert.deepEqual(props, { '--late-offer': '40px' }, 'kept while the row keeps its place unseen');
+    p.input.value = '';
+    p.input.fire('input');
+    p.row().kids[1].fire('click');
+    assert.deepEqual(props, {}, 'given back once the offer is closed');
+  } finally {
+    delete Node.prototype.getBoundingClientRect;
+    globalThis.getComputedStyle = saved;
+  }
+});

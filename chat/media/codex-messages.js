@@ -311,6 +311,44 @@
   const commentLabel = (c, path) => `View ${c.title} in ${commentWhere(c, path)}`;
   const commentsMore = (n) => `Show ${n} more comment${n === 1 ? '' : 's'}`;
   const COMMENTS_LESS = 'Collapse comments';
+  /* A path with forward slashes, a \\?\ prefix left out, and no / before a drive letter ("/C:/x" is C:/x). */
+  const forward = (p) => {
+    const s = String(p || '').replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\[?.]\\(?=[A-Za-z]:[\\/])/, '').replace(/\\/g, '/');
+    return /^\/[A-Za-z]:\//.test(s) ? s.slice(1) : s;
+  };
+  /* Whether a path (with forward slashes) is a Windows one, on a drive or a share, whose case does not count. */
+  const windowsPath = (p) => /^[A-Za-z]:\//.test(p) || /^\/\/[^/]+\/[^/]+/.test(p);
+  const comparable = (p) => { const s = forward(p); const t = s.replace(/\/+$/, '') || s; return windowsPath(t) ? t.toLowerCase() : t; };
+  const absolute = (p) => (p.startsWith('/') && !p.startsWith('//')) || windowsPath(p);
+  /*
+   * Where a review comment's card says its file is, as Codex's page writes it: relative to the one of the
+   * conversation's folders (`roots`, the conversation's own first) that the file is in, the longest where it is in
+   * more than one, with forward slashes. A Windows path is matched without regard to case, as VS Code names a folder
+   * with a lower-case drive letter and a program prints an upper-case one. A file in no folder is shown in full with
+   * forward slashes; one given relative, as given but for the folder's own name at its start. With no folder it is
+   * shown as it was written.
+   */
+  function commentPath(file, roots) {
+    const p = String(file || '');
+    const folders = (Array.isArray(roots) ? roots : []).map((r) => String(r || '')).filter(Boolean);
+    if (!p || !folders.length) return p;
+    const f = forward(p);
+    const whole = comparable(absolute(f) ? f : `${forward(folders[0]).replace(/\/+$/, '')}/${f}`);
+    let root = folders[0];
+    let longest = -1;
+    for (const r of folders) {
+      const k = comparable(r);
+      if ((whole === k || whole.startsWith(k === '/' ? '/' : `${k}/`)) && k.length > longest) { root = r; longest = k.length; }
+    }
+    const base = forward(root).replace(/\/+$/, '');
+    const fold = windowsPath(base) ? (s) => s.toLowerCase() : (s) => s;
+    const at = fold(f);
+    if (at.startsWith(`${fold(base)}/`)) return f.slice(base.length + 1);
+    if (absolute(f)) return f;
+    const name = `${fold(base).split('/').pop()}/`;
+    const i = at.indexOf(name);
+    return i === 0 || (i > 0 && at[i - 1] === '/') ? f.slice(i + name.length) : f;
+  }
 
   /* A file or selection that went with a message or waits in the message box, as Codex's panel labels it: `name` the
      file's name, `lines` "2-3" (or "2") for a selection, and `type` its extension in capitals (PY). `a` is a message's
@@ -591,9 +629,18 @@
         p.replaceWith(commentsCard(group));
       }
     }
-    /* The path a comment's card shows: relative to the conversation's folder where it is in it. */
+    /* The conversation's folders, as the page's body names them, one a line: its own folder, then its real path. */
+    const pageFolders = () => {
+      const body = typeof document !== 'undefined' && document.body;
+      return String((body && body.dataset && body.dataset.cwd) || '').split('\n').filter(Boolean);
+    };
+    /* The path a comment's card shows: where it is in the conversation's folder, as Codex's page writes it
+       (commentPath); with no folder, as inFolder leaves it. */
     const shownPath = (file) => {
       const p = String(file || '');
+      let roots = [];
+      try { roots = pageFolders() || []; } catch (_) { roots = []; }
+      if (roots.length) return commentPath(p, roots) || p;
       if (typeof inFolder !== 'function') return p;
       try { return String(inFolder(p) || p); } catch (_) { return p; }
     };
@@ -746,6 +793,6 @@
   }
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
-    viewerArrows, viewerZoomKey, resourceParts, mentionParts, codeCommentOf, takeCodeComments, create,
+    viewerArrows, viewerZoomKey, resourceParts, mentionParts, codeCommentOf, takeCodeComments, commentPath, create,
     CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_NAME };
 }));

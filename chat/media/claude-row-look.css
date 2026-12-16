@@ -76,6 +76,23 @@ body:not([data-agent="Codex"]) .tool.mcp-row > .tool-head .tool-summary {
 body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--cc-primary, var(--at-ink-read));
 }
+/* A search's words (a Grep's or a Glob's, Claude Code's or OpenCode's) are in the text's weight and the quiet ink, as
+   the panel writes the folder searched, and only its pattern (claude-search-row.js) is in weight 500 and the text's
+   colour, in the editor's monospaced font at 0.9 of the words' size, as the panel's pattern is. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary {
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:not(.file-link) > .tool-pattern {
+  color: var(--cc-primary, var(--at-ink-read));
+}
 
 /* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,
    Command while the request waits, a plan's +N), 3px after them and always; a row with no such words has none and
@@ -153,6 +170,47 @@ body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head > .chev::b
 }
 body:not([data-agent="Codex"]) .tool.open > .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev::before {
   content: '\eab4';
+}
+
+/* The words at the end of a row (No output, Fetched, Entered, a change's counts, Command while the request waits) at
+   the panel's secondary size, 12/13 of the chat's text, with figures of one width, in its quiet ink. Those that open
+   something are in the text colour while pointed at or holding the focus, and always in a high contrast theme. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-variant-numeric: tabular-nums;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):is(:hover, :focus-visible),
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+  color: var(--cc-primary, var(--vscode-foreground));
+}
+/* How a call ended, where it did not end done (Declined, Stopped, Interrupted, Stayed in plan mode), is a pill, as the
+   panel marks it: the reading ink on 17% of itself (the strong ink on 15% in a light theme), its ends round, half its
+   size wide, its weight 500; in a high contrast theme the theme's contrast border instead of the fill. An approved
+   plan's row is done: its Approved stays in the quiet ink, as there. */
+body:not([data-agent="Codex"]) .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty),
+body:not([data-agent="Codex"]) .tool.state-aborted > .tool-head > .tool-state:not(:empty) {
+  --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
+  --cc-outcome-share: 17%;
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-outcome-ink) var(--cc-outcome-share), transparent);
+  color: var(--cc-outcome-ink);
+  font-weight: 500;
+  line-height: normal;
+}
+body:not([data-agent="Codex"]).vscode-light .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty),
+body:not([data-agent="Codex"]).vscode-light .tool.state-aborted > .tool-head > .tool-state:not(:empty) {
+  --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
+  --cc-outcome-share: 15%;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty),
+body:not([data-agent="Codex"]).vscode-high-contrast .tool.state-aborted > .tool-head > .tool-state:not(:empty) {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
 }
 
 /* Open diff on an edit's row, as the panel's new look has it, and Copy command on a command's row the same way (the

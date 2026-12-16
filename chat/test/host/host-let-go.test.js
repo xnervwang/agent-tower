@@ -93,6 +93,64 @@ test('watch tells of each change of the process\'s account with the words for it
   assert.deepEqual(seen, [{ state: 'waiting', words: WORDS.waiting }, 'gone']);
 });
 
+/* A clock the checks move by hand, which a sleep moves too. */
+const clock = () => { const c = { t: 0, now: () => c.t, sleep: async (ms) => { c.t += ms; } }; return c; };
+const WHERE = 'the Agent Tower background process';
+const busyRow = () => ({ sessionId: A, engine: 'claude', state: 'background', attached: 0, lastActiveAt: 1 });
+
+test('one the background process lets go of long after the tab asked opens once its program lets go of it, its wait counted from when the process let go', async () => {
+  const c = clock();
+  const h = hostOf({ answer: { outcome: 'later', state: 'background' }, row: busyRow() });
+  const letGo = createHostLetGo({ ...h.deps, now: c.now, sleep: c.sleep, waitMs: 15000, stepMs: 500, leaveMs: 90000 });
+  const first = await letGo.open(A, async () => 'opened').then(() => null, (e) => e);
+  assert.equal(first && first.background, 'background');
+  c.t += 150000;
+  h.row = null;
+  let tries = 0;
+  const opened = await letGo.open(A, async () => { if (++tries < 6) throw refusal(WHERE); return 'opened'; }).then((x) => x, (e) => e);
+  assert.deepEqual([opened, tries], ['opened', 6], 'its program letting go after the process did, as Claude Code exits once its input closes');
+});
+
+test('a conversation whose program the background process still runs after it let go of it is tried again, saying so, until it opens, however long it ran there', async () => {
+  const c = clock();
+  const h = hostOf({ answer: { outcome: 'later', state: 'background' }, row: busyRow() });
+  const letGo = createHostLetGo({ ...h.deps, now: c.now, sleep: c.sleep, waitMs: 15000, stepMs: 500, leaveMs: 90000, leaveRetryMs: 20000, everyMs: 5 });
+  await letGo.open(A, async () => 'opened').catch(() => {});
+  const gone = [];
+  const w = letGo.watch(A, { gone: () => gone.push(c.t) });
+  c.t += 150000;
+  h.row = null;
+  for (let i = 0; i < 100 && !gone.length; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(gone.length, 1, 'the tab is told once the process no longer has it');
+  let holds = true;
+  for (let round = 0; round < 8; round++) {
+    const err = await letGo.open(A, async () => { if (holds) throw refusal(WHERE); return 'opened'; }).then(() => null, (e) => e);
+    assert.deepEqual([err && err.code, err && err.background, err && err.message], ['elsewhere', 'leaving', WORDS.leaving],
+      `round ${round}: the banner says the process is letting go of it, not that it is open there`);
+    const before = gone.length;
+    c.t += 20001;
+    for (let i = 0; i < 100 && gone.length === before; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(gone.length, before + 1, `round ${round}: and the tab is tried again`);
+  }
+  holds = false;
+  assert.equal(await letGo.open(A, async () => (holds ? Promise.reject(refusal(WHERE)) : 'opened')), 'opened', 'and opens once the program has let go of it');
+  w.dispose();
+});
+
+test('after the process let go, a refusal that names somewhere else than the background process is the engine\'s once the program had time to let go', async () => {
+  const c = clock();
+  const h = hostOf({ answer: { outcome: 'later', state: 'background' }, row: busyRow() });
+  const letGo = createHostLetGo({ ...h.deps, now: c.now, sleep: c.sleep, waitMs: 15000, stepMs: 500, leaveMs: 90000 });
+  await letGo.open(A, async () => 'opened').catch(() => {});
+  c.t += 150000;
+  h.row = null;
+  const first = await letGo.open(A, async () => { throw refusal(); }).then(() => null, (e) => e);
+  assert.equal(first && first.background, 'leaving', 'within the time a program takes to let go, it is taken for that');
+  c.t += 90001;
+  const later = await letGo.open(A, async () => { throw refusal(); }).then(() => null, (e) => e);
+  assert.deepEqual([later && later.background, later && later.where], [undefined, 'another VS Code window'], 'past it, the engine\'s own refusal');
+});
+
 /* A chat tab of A in a window whose conversations open through `letGo` (createHostLetGo with `h`). */
 function tabSetup(h, { page = true } = {}) {
   const letGo = createHostLetGo(h.deps);
