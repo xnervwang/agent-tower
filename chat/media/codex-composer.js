@@ -10,7 +10,8 @@
  * account's usage, and the card of a connector or plugin Codex suggests; and around
  * approvals, the Open link of a server's Action required card, which opens its page first, the suggestion of Approve
  * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
- * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, the list of /approve, the rows of
+ * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, and of Codex's report that the
+ * account's conversations were flagged for cybersecurity risk again and again, the list of /approve, the rows of
  * automatic review folded into each turn's Worked for, and the agent map's Background processes with Stop all
  * background terminals. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
@@ -557,19 +558,39 @@
       links: { 'blog post': 'https://openai.com/index/preparing-for-future-ai-capabilities-in-biology/', 'Model Spec': 'https://openai.com/index/introducing-the-model-spec/' },
       learn: 'https://help.openai.com/en/articles/20001326', buttons: ['feedback', 'learn'], dismiss: true },
     misalignmentPolicyViolation: { icon: 'comment-discussion', learn: 'https://help.openai.com/articles/20001509', inline: true, buttons: ['new'], closes: true },
+    /* Codex's report that the account's conversations were flagged for cybersecurity risk again and again
+       (src/engines/codex/approvals.js flaggedOf): Continue with GPT-5.6 Terra, which switches the conversation to that
+       model while the model list has it, and × (Dismiss cybersecurity banner). It is no row of the log, and it stays
+       past the user's next messages until it is dismissed or a later stop takes its place. */
+    repeatedBlocks: { icon: 'shield', links: { 'Trusted Access for Cyber': 'https://chatgpt.com/cyber' }, buttons: ['terra'], dismiss: true,
+      dismissLabel: 'Dismiss cybersecurity banner', lasting: true, owned: true },
   });
+  /* The model Continue with GPT-5.6 Terra switches to, as Codex's panel names it. */
+  const TERRA_MODEL = 'gpt-5.6-terra';
+  const TERRA_WORDS = 'Continue with GPT-5.6 Terra';
+  /* A Markdown link to a web page, as a stop's words from Codex may carry one. */
+  const MD_LINK = /\[[^\]\n]+\]\(https:\/\/[^)\s]+\)/;
 
-  /* The banner the conversation shows now: the latest of those stops when no message of the user's came after it, as
-     { kind, item }; else null. `items` are the log's items in order; a stop whose banner was dismissed (its id in
-     `dismissed`) still ends the one before it. */
+  /* The banner the conversation shows now, as { kind, item }, or null: the latest of those stops and reports, a stop
+     only while no message of the user's came after it. `items` are the log's items in order; one whose banner was
+     dismissed (its id in `dismissed`) still ends a stop before it, though a dismissed report gives way to the stop it
+     came after. */
   function stopBanner(items, dismissed) {
+    const gone = (it) => !!dismissed && dismissed.has(it.id);
     let out = null;
+    let stop = null;
     for (const it of Array.isArray(items) ? items : []) {
       if (!it) continue;
-      if (it.kind === 'user') out = null;
-      else if (it.kind === 'other' && STOP_BANNERS[it.otherKind]) out = dismissed && dismissed.has(it.id) ? null : { kind: it.otherKind, item: it };
+      if (it.kind === 'user') {
+        stop = null;
+        if (out && !STOP_BANNERS[out.otherKind].lasting) out = null;
+      } else if (it.kind === 'other' && STOP_BANNERS[it.otherKind]) {
+        out = it;
+        if (!STOP_BANNERS[it.otherKind].lasting) stop = it;
+      }
     }
-    return out;
+    if (out && gone(out)) out = STOP_BANNERS[out.otherKind].lasting && stop && stop !== out && !gone(stop) ? stop : null;
+    return out ? { kind: out.otherKind, item: out } : null;
   }
 
   /* Automatic review's rows of a turn (src/engines/codex/approvals.js reviewOf), folded into a line in front of the
@@ -1120,7 +1141,8 @@
     const nudges = new Set();
     /* The suggestion whose card is in the dock, or null. */
     let nudgeShown = null;
-    const ownsOther = (item) => !!item && item.kind === 'other' && (item.otherKind === NUDGE_KIND || item.otherKind === BUFFERING_KIND);
+    const ownsOther = (item) => !!item && item.kind === 'other' && (item.otherKind === NUDGE_KIND || item.otherKind === BUFFERING_KIND
+      || !!(STOP_BANNERS[item.otherKind] && STOP_BANNERS[item.otherKind].owned));
     /* A card that appears now, rather than one drawn again from the log, takes the focus. */
     const fresh = (item) => typeof deps.now === 'function' && Number(item && item.at) > 0 && Math.abs(deps.now() - Number(item.at)) < FRESH_MS;
     /* What a banner over the message box goes before: the suggestion's card while it takes the message box's place. */
@@ -1129,6 +1151,15 @@
     const paintForm = () => { deps.form.hidden = !!(stopBox && stopBox.closes) || !!nudgeShown; };
     function createOther(entry, item) {
       if (item.otherKind === BUFFERING_KIND) { createBuffering(entry, item); return; }
+      /* A report told only in its banner (paintTimeline) holds a place in the log that shows nothing. */
+      if (STOP_BANNERS[item.otherKind] && STOP_BANNERS[item.otherKind].owned) {
+        entry.cxOwn = true;
+        entry.bannerOnly = true;
+        entry.el = el('div', 'cx-banner-slot');
+        entry.el.hidden = true;
+        entry.item = item;
+        return;
+      }
       entry.cxOwn = true;
       entry.el = el('div', 'cx-nudge-slot');
       entry.el.hidden = true;
@@ -1163,6 +1194,7 @@
     }
     function fillOther(entry, item) {
       if (entry.buffering) { fillBuffering(entry, item); return; }
+      if (entry.bannerOnly) { entry.item = item; return; }
       entry.item = item;
       const title = item.title || 'Want fewer approval prompts?';
       entry.title.textContent = title;
@@ -1258,8 +1290,9 @@
     /* ---- the banner of a turn stopped for a safety reason ---- */
 
     /* Over the message box, as Codex's panel draws it: the stop's title and words, with their links; Give feedback and
-       Learn more for a cybersecurity request; Start new chat, in place of the message box, after a precaution. The
-       stop's own row stays in the log, folded away while the banner tells of it. */
+       Learn more for a cybersecurity request; Start new chat, in place of the message box, after a precaution;
+       Continue with GPT-5.6 Terra for Codex's report of repeated cybersecurity flags. The stop's own row stays in the
+       log, folded away while the banner tells of it; the report has no row there. */
     let stopBox = null;
     let stopRow = null;
     /* The stops whose banner the user dismissed, by their row's id: for that turn, as Codex's × puts it away. */
@@ -1284,9 +1317,16 @@
     }
     /* Give feedback shows while the page has /feedback, which may come after the banner. */
     const paintFeedback = () => { if (stopBox && stopBox.feedback) stopBox.feedback.hidden = typeof deps.hasCommand === 'function' && !deps.hasCommand('feedback'); };
+    /* The id the model list has for the model Continue with GPT-5.6 Terra switches to, or '' while it has none. */
+    function terraId() {
+      const ids = typeof deps.models === 'function' ? deps.models() : [];
+      return (Array.isArray(ids) ? ids : []).map(String).find((id) => id === TERRA_MODEL || id.endsWith(`/${TERRA_MODEL}`)) || '';
+    }
+    /* Continue with GPT-5.6 Terra can be pressed while the model list has the model, which may come after the banner. */
+    const paintTerra = () => { if (stopBox && stopBox.terra) stopBox.terra.disabled = !terraId(); };
     function showStop(b) {
       const key = b ? `${b.kind}:${b.item.id}` : '';
-      if (stopBox && stopBox.dataset.key === key) { paintFeedback(); return; }
+      if (stopBox && stopBox.dataset.key === key) { paintFeedback(); paintTerra(); return; }
       if (stopBox) stopBox.remove();
       stopBox = null;
       if (!b) { paintForm(); return; }
@@ -1296,26 +1336,41 @@
       box.setAttribute('role', 'status');
       const text = el('div', 'cx-stop-words');
       const desc = el('div', 'cx-stop-desc');
-      desc.append(wordsWithLinks(b.item.text, how.links));
+      /* Codex's own message, when it is the stop's words, with its Markdown links drawn as links. */
+      const said = String(b.item.text || '');
+      if (MD_LINK.test(said)) {
+        const span = el('span', 'cx-stop-text');
+        span.append(...withLinks(said));
+        desc.append(span);
+      } else desc.append(wordsWithLinks(said, how.links));
       if (how.inline) desc.append(' ', link('Learn more', how.learn));
       text.append(el('div', 'cx-stop-title', how.title || b.item.title || ''), desc);
       const acts = el('div', 'cx-stop-acts');
       let feedback = null;
+      let terra = null;
       for (const k of how.buttons) {
-        const btn = el('button', k === 'new' ? 'primary' : 'secondary', k === 'feedback' ? 'Give feedback' : k === 'new' ? 'Start new chat' : 'Learn more');
+        const words = k === 'feedback' ? 'Give feedback' : k === 'new' ? 'Start new chat' : k === 'terra' ? TERRA_WORDS : 'Learn more';
+        const btn = el('button', k === 'new' || k === 'terra' ? 'primary' : 'secondary', words);
         btn.type = 'button';
         btn.addEventListener('click', () => {
           if (k === 'learn') api.postMessage({ type: 'openLink', href: how.learn });
-          else api.postMessage({ type: 'pageCommand', name: k });
+          else if (k === 'terra') {
+            const id = terraId();
+            if (!id) return;
+            api.postMessage({ type: 'setModel', id });
+            stopsDismissed.add(b.item.id);
+            repaint();
+          } else api.postMessage({ type: 'pageCommand', name: k });
         });
         if (k === 'feedback') feedback = btn;
+        if (k === 'terra') terra = btn;
         acts.append(btn);
       }
       if (how.dismiss) {
         const x = el('button', 'cx-icon-btn cx-stop-x');
         x.type = 'button';
         x.title = 'Dismiss';
-        x.setAttribute('aria-label', 'Dismiss safety banner');
+        x.setAttribute('aria-label', how.dismissLabel || 'Dismiss safety banner');
         x.append(icon('close'));
         x.addEventListener('click', () => { stopsDismissed.add(b.item.id); repaint(); deps.input.focus(); });
         acts.append(x);
@@ -1325,8 +1380,10 @@
       stopBox = box;
       stopBox.closes = !!how.closes;
       stopBox.feedback = feedback;
+      stopBox.terra = terra;
       paintForm();
       paintFeedback();
+      paintTerra();
     }
 
     /* ---- automatic review's rows, folded into Worked for ---- */

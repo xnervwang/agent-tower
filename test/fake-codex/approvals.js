@@ -7,7 +7,9 @@
  * The stand-in app-server's answers for test/parts/96w-codex-approvals.js, loaded through FAKE_CODEX_EXTRA.
  *
  *   turn/start "mcp-persist"   Codex asking, through an elicitation, to approve the ledger server's delete_rows tool,
- *                              offering to keep the answer for the conversation and always; the reply names the answer
+ *                              offering to keep the answer for the conversation and always, while that call runs; the
+ *                              reply names the answer
+ *   turn/start "mcp-ended"     the same, with only an earlier call of the tool, which has ended
  *   turn/start "mcp-form"      the ledger server's own form elicitation, with a field to fill in
  *   turn/start "mcp-url"       the ledger server asking the user to open its sign-in page
  *   turn/start "three"         three command approvals, one after the other
@@ -24,11 +26,16 @@ async function run(threadId, turnId, text, fake) {
   const n = (method, params) => fake.send({ method, params: { threadId, turnId, ...params } });
   const reply = (t) => n('item/completed', { item: { type: 'agentMessage', id: `m-${turnId}`, text: t }, completedAtMs: Date.now() });
   n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
-  if (text === 'mcp-persist') {
+  if (text === 'mcp-persist' || text === 'mcp-ended') {
+    /* The call Codex asks about runs as it asks; "mcp-ended" has only an earlier call of the same tool, already done. */
+    const call = { type: 'mcpToolCall', id: text === 'mcp-ended' ? 'mcp-0' : 'mcp-1', server: 'ledger', tool: 'delete_rows', arguments: { count: 2 }, status: 'inProgress' };
+    n('item/started', { item: call });
+    if (text === 'mcp-ended') n('item/completed', { item: { ...call, status: 'completed', result: { content: [] } } });
     const r = await fake.ask('mcpServer/elicitation/request', { threadId, turnId, serverName: 'ledger', mode: 'form',
       message: 'Allow the ledger MCP server to run tool "delete_rows"?', requestedSchema: { type: 'object', properties: {} },
       _meta: { codex_approval_kind: 'mcp_tool_call', persist: ['session', 'always'], tool_name: 'delete_rows', tool_title: 'Delete ledger rows',
         tool_annotations: { destructiveHint: true }, tool_params: { count: 2 }, tool_params_display: [{ name: 'count', value: 2, display_name: 'Rows' }] } });
+    if (text === 'mcp-persist') n('item/completed', { item: { ...call, status: r && r.action === 'accept' ? 'completed' : 'failed', result: { content: [] } } });
     reply(`The tool call was ${JSON.stringify(r)}.`);
   } else if (text === 'mcp-form') {
     const r = await fake.ask('mcpServer/elicitation/request', { threadId, turnId, serverName: 'ledger', mode: 'form', message: 'Which currency?',
@@ -79,7 +86,7 @@ async function run(threadId, turnId, text, fake) {
   n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
 }
 
-const TEXTS = new Set(['mcp-persist', 'mcp-form', 'mcp-url', 'three', 'denied', 'countdown', 'cyber', 'rerouted', 'limit']);
+const TEXTS = new Set(['mcp-persist', 'mcp-ended', 'mcp-form', 'mcp-url', 'three', 'denied', 'countdown', 'cyber', 'rerouted', 'limit']);
 
 function handle(method, params, fake) {
   if (method === 'turn/start' && TEXTS.has(textOf(params))) {

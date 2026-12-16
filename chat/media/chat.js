@@ -2241,6 +2241,9 @@
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
     adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
     pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
+    /* The ids of the models the model list has, for a banner's button that switches to one; none while the page is
+       still being set up, before the list exists. */
+    models: () => { try { return models.list.map((x) => x && x.id).filter(Boolean); } catch (_) { return []; } },
     pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); }, lines: () => markLines() }) : null;
   /* As Codex's own + button, whose key is @. */
   if (CX) { attachBtn.title = 'Add files and more (@)'; attachBtn.setAttribute('aria-label', 'Add files and more'); }
