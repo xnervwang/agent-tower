@@ -154,6 +154,7 @@ const { createElsewhere } = require('./src/opencode/elsewhere');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
+const { createRestoredNames } = require('./src/host/restored-names');
 const windowEntries = require('./src/shared/window-entries');
 const windowSessions = require('./src/host/window-sessions');
 const { ownDomain } = require('./src/claude-workplan/pythons');
@@ -2106,6 +2107,8 @@ function start(context, log, gate, channel, core) {
   /* Where another program has a Claude Code or Codex conversation open, as its list last said: for refusing its
      rename requests (src/host/retitle.js). */
   const openedElsewhere = new Map();
+  /* Set further down: names the chat tabs restored behind others by the titles just learned. */
+  let titlesLearned = () => {};
   /* Claude Code's and Codex's rows as their list read them (src/host/engine-source.js noted). */
   const noteRows = (rows) => {
     const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
@@ -2116,6 +2119,7 @@ function start(context, log, gate, channel, core) {
     }
     manager.update(list.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
     editor.retitleFailed();
+    titlesLearned();
   };
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
@@ -2444,16 +2448,33 @@ function start(context, log, gate, channel, core) {
     reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
       { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
     log }));
-  /* Settles once the dropped tabs were opened again, or were not to be, for the window tests (startTabs below). */
+  /* The chat tabs VS Code restored behind others are named by their conversations' titles (src/host/restored-names.js):
+     once the dropped tabs were opened again, and after that when a list teaches a title one of them still waits for.
+     The title is the one this window knows, else the one the record of its chat tabs kept. */
+  const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
+  const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.nameOfUri(u),
+    resolved: (u) => editor.resolved(u), titleOf: (id) => titleOf(id) || recordedTabTitle(id), tabName: (t) => ap.tabName(t),
+    uriOf: (id, t) => ap.uriOf(id, t), viewType: ap.VIEW_TYPE, log });
+  let namesStarted = false;
+  let namesSoon = null;
+  const nameRestoredSoon = () => {
+    if (!namesStarted || namesSoon || !restoredNames.pending()) return;
+    namesSoon = setTimeout(() => { namesSoon = null; restoredNames.run().catch(() => {}); }, 300);
+  };
+  subs.push({ dispose: () => clearTimeout(namesSoon) });
+  titlesLearned = nameRestoredSoon;
+  const nameRestored = () => { namesStarted = true; return restoredNames.run().catch((e) => log(`naming the restored chat tabs failed: ${(e && e.message) || e}`)); };
+  /* Settles once the dropped tabs were opened again, or were not to be, and the restored ones named, for the window
+     tests (startTabs below). */
   let droppedReopened = null;
   const reopenedAtStart = new Promise((r) => { droppedReopened = r; });
   const recordTimer = setTimeout(() => {
-    if (vscode.workspace.isTrusted === false) { droppedReopened(); return; }
+    if (vscode.workspace.isTrusted === false) { nameRestored().finally(droppedReopened); return; }
     tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
       /* The words name the tabs by their agent, as the record has it for each (src/host/tab-record.js). */
       const engines = opened.map((id) => (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || engineKnown(id));
       if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length, engines), 10000);
-    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).finally(droppedReopened);
+    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).then(nameRestored).finally(droppedReopened);
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
   /* The messages a window that closed kept for a conversation (src/host/unsent.js) go a moment after the start, once the
@@ -3130,6 +3151,7 @@ function start(context, log, gate, channel, core) {
       }
       manager.update(records.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
       editor.retitleFailed();
+      titlesLearned();
     },
     log,
   });
