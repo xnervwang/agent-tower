@@ -80,6 +80,8 @@ const STYLES = Object.freeze([
   /* The count of a write's lines at its row's right before its result, after chat.css, whose colour for a running row's
      words it replaces. */
   ['media', 'claude-write-lines.css'],
+  /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
+  ['media', 'claude-card-fill.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for
