@@ -5,15 +5,16 @@
 'use strict';
 /*
  * A chat page whose script does not arrive (chat/src/ui/page-rebuild.js), for test/vscode/chat/run.js after its other
- * steps. The installed extension's chat/media/chat.js is moved away while a new conversation opens, so the page's
- * request for it fails. With the file put back as soon as the page reports it, the page built 2 s later works: it shows
- * the model and answers a message.
+ * steps. The installed extension's page script, chat/bundle/page.js (or chat/media/chat.js in a package without the
+ * bundle), is moved away while a new conversation opens, so the page's request for it fails. With the file put back as
+ * soon as the page reports it, the page built 2 s later works: it shows the model and answers a message.
  */
 const fs = require('fs');
 const path = require('path');
 
 const PREFIX = 'xnervwang.agent-tower-';
-const GAVE_UP = /the chat page of (ses_\w+) still did not get chat\.js after being built again 2 times; left as it is/;
+/* The log's line once the page is left as it is, without `file`. */
+const leftLine = (file) => new RegExp(`the chat page of (ses_\\w+) still did not get ${file.replace(/\./g, '\\.')} after being built again 2 times; left as it is`);
 
 /* The text of every .log file under `dir`. */
 function logText(dir) {
@@ -36,7 +37,10 @@ async function run(t) {
   const { page, call, ext, check, shot, until, sleep, exts, logs } = t;
   const dir = fs.readdirSync(exts).find((n) => n.startsWith(PREFIX));
   if (!check(!!dir, "the run finds this extension's installed folder", fs.readdirSync(exts))) return;
-  const file = path.join(exts, dir, 'chat', 'media', 'chat.js');
+  /* The page's script: the package's bundle, which holds chat/media/chat.js, where there is one. */
+  const bundled = path.join(exts, dir, 'chat', 'bundle', 'page.js');
+  const file = fs.existsSync(bundled) ? bundled : path.join(exts, dir, 'chat', 'media', 'chat.js');
+  const GAVE_UP = leftLine(path.basename(file));
   const away = `${file}.away`;
   let isAway = false;
   const takeAway = () => { fs.renameSync(file, away); isAway = true; };
@@ -79,7 +83,7 @@ async function run(t) {
     const bare = await pageNow();
     /* Put back before the first build, 2 s after the report, so that build finds the file. */
     putBack();
-    check(!!bare && !bare.ran, 'the page has its HTML but chat/media/chat.js did not run in it', bare && { ran: bare.ran, model: bare.model });
+    check(!!bare && !bare.ran, `the page has its HTML but chat/media/chat.js did not run in it (${path.basename(file)} missing)`, bare && { ran: bare.ran, model: bare.model });
     if (bare) {
       await shot('rb1-script-missing', { features: ['page whose script did not arrive'],
         expect: 'A chat tab whose page has its layout but no working script: the empty page\'s mark and hint in the middle, the message box at the bottom, and the model pill still reading "Loading models…".',

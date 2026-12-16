@@ -114,6 +114,7 @@ const NEEDS = {
   'old-settings': [],
   'shared-page': [],
   'timeline-rows': [],
+  'page-files': [],
   'kept-state': [],
   'cx-winsandbox': [],
   'cx-safety': [],

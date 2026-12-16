@@ -1048,9 +1048,9 @@ async function main() {
             lastHeight: Math.round(last.getBoundingClientRect().height),
             replyLines: rows.filter((r) => r.matches('.msg.reply')).map((r) => ({ remark: r.classList.contains('remark'), line: getComputedStyle(r, '::after').display })) };
         });
-        check(!!replyLine && Math.abs(replyLine.firstStart - replyLine.firstDot) <= 1 && Math.abs(replyLine.lastEnd - replyLine.lastDot) <= 1 && replyLine.lastHeight > replyLine.lastEnd + 10
+        check(!!replyLine && Math.abs(replyLine.firstStart - (replyLine.firstDot + 7)) <= 1 && Math.abs(replyLine.lastEnd - (replyLine.lastDot - 7)) <= 1 && replyLine.lastHeight > replyLine.lastEnd + 10
           && replyLine.replyLines.some((d) => d.remark) && replyLine.replyLines.every((d) => d.line === (d.remark ? 'block' : 'none')),
-          "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and of its words only the remark before a call is on it, as in the Claude Code panel's new look", replyLine);
+          "the line down the reply's steps runs from 7px under the first one's dot to 7px over the last one's, not to the bottom of the last row, and of its words only the remark before a call is on it, as in the Claude Code panel's new look", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
           expect: 'Below your message\'s box a thinking row with a dot that reads "Thought" (the page was reloaded while the request waited, and the reloaded page has no number of seconds for it), the reply "I\'ll look at the test first." with a grey dot of its own and its time, delay and the model in small grey type before its words, then the read_file and edit_file rows, each with a dot, the four dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
           part: '#workbench\\.parts\\.editor' });
@@ -1625,12 +1625,12 @@ async function main() {
                 const a = getComputedStyle(r[0], '::after'), z = getComputedStyle(r[r.length - 1], '::after');
                 const dot = (e) => { const b = getComputedStyle(e, '::before'); return px(b.top) + px(b.height) / 2; };
                 if (r.length === 1) { if (a.display !== 'none') bad.push({ id: r[0].dataset.id, one: a.display }); continue; }
-                if (Math.abs(px(a.top) - dot(r[0])) > 1) bad.push({ id: r[0].dataset.id, start: px(a.top), dot: dot(r[0]) });
-                if (Math.abs(px(z.top) + px(z.height) - dot(r[r.length - 1])) > 1) bad.push({ id: r[r.length - 1].dataset.id, end: px(z.top) + px(z.height), dot: dot(r[r.length - 1]) });
+                if (Math.abs(px(a.top) - (dot(r[0]) + 7)) > 1) bad.push({ id: r[0].dataset.id, start: px(a.top), dot: dot(r[0]) });
+                if (Math.abs(px(z.top) + px(z.height) - (dot(r[r.length - 1]) - 7)) > 1) bad.push({ id: r[r.length - 1].dataset.id, end: px(z.top) + px(z.height), dot: dot(r[r.length - 1]) });
               }
               return { runs: runs.length, bad };
             });
-            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each run of steps still has its line from its first shown dot to its last, a remark before a call among them, and any other reply none", hiddenLines);
+            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each run of steps still has its line from 7px under its first shown dot to 7px over its last, a remark before a call among them, and any other reply none", hiddenLines);
             /* With the subagents hidden, a folded call's row ends with its box. */
             const foldGaps = await chat.evaluate(() => [...document.querySelectorAll('#log .tool.sub-fold')].filter((t) => t.getClientRects().length).map((t) => {
               let n = t.nextElementSibling;
@@ -3724,6 +3724,7 @@ async function main() {
     }
     if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('page-files')) await require('./lib/page-files').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
     /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */

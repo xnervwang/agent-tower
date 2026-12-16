@@ -20,6 +20,8 @@ const ES = require('../../media/early-send.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -266,6 +268,5 @@ test('chat.js makes its keeping after its own message listener, takes the inline
   const told = PAGE.indexOf("window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));");
   const ready = PAGE.lastIndexOf("api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });");
   assert.ok(main > 0 && made > main && told > made && ready > told, { main, made, told, ready });
-  const own = PANEL.indexOf("<script src=\"${media('early-send.js')}\"></script>");
-  assert.ok(own > 0 && own < PANEL.indexOf("<script src=\"${media('chat.js')}\"></script>"), 'loaded before the page script');
+  assert.ok(pageAt('early-send.js') > 0 && pageAt('early-send.js') < pageAt('chat.js'), 'loaded before the page script');
 });

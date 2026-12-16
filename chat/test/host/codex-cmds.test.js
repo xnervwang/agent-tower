@@ -21,6 +21,8 @@ const { followUpModeOf, codexSettings } = require('../../src/host/codex-settings
 const { createTabRecord } = require('../../src/host/tab-record');
 const { createHistoryList } = require('../../src/host/history-list');
 const sidebarMod = require('../../src/host/chat-sidebar');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('../ui/page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
@@ -483,8 +485,7 @@ test('chat.js uses the page\'s part only on a Codex page: Enter, the reverse key
   assert.match(src, /ctrlEnter: CC \? CC\.sendCtrl\(composerSet\.ctrlEnter, input\.value\) : composerSet\.ctrlEnter/);
   assert.match(src, /if \(CC\) CC\.placeholder\(input, sendBtn, mac\);/);
   assert.match(src, /const asleep = CC \? CC\.status\(\) : '';/);
-  const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.ok(panel.indexOf("media('codex-cmds.js')") > panel.indexOf("media('codex-composer.js')") && panel.indexOf("media('codex-cmds.js')") < panel.indexOf("media('composer.js')"), 'loaded before chat.js');
+  assert.ok(pageAt('codex-cmds.js') > pageAt('codex-composer.js') && pageAt('codex-cmds.js') < pageAt('composer.js'), 'loaded before chat.js');
 });
 
 test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the settings and the .rules language', () => {

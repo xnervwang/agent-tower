@@ -17,6 +17,8 @@ const HK = require('../../media/codex-hooks.js');
 const CX = require('../../media/codex-composer.js');
 const { createCodexAgents, agentsForPage } = require('../../src/host/codex-agents');
 const { createCodexHooks, hooksForPage } = require('../../src/host/codex-hooks');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = () => new Promise((r) => setTimeout(r, 10));
@@ -260,10 +262,8 @@ test('the host lists the folder\'s hooks waiting for trust and trusts the ones p
 });
 
 test('a Codex page loads both parts before codex-composer.js, which makes them and hands them their messages', () => {
-  const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-  const at = (f) => panel.indexOf(`media('${f}')`);
-  assert.ok(at('codex-agents.js') > 0 && at('codex-agents.js') < at('codex-composer.js'));
-  assert.ok(at('codex-hooks.js') > 0 && at('codex-hooks.js') < at('codex-composer.js'));
+  assert.ok(pageAt('codex-agents.js') > 0 && pageAt('codex-agents.js') < pageAt('codex-composer.js'));
+  assert.ok(pageAt('codex-hooks.js') > 0 && pageAt('codex-hooks.js') < pageAt('codex-composer.js'));
   const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.js'), 'utf8');
   assert.match(page, /self\.CodexAgents \? self\.CodexAgents\.create\(deps\) : null/);
   assert.match(page, /self\.CodexHooks \? self\.CodexHooks\.create\(deps\) : null/);

@@ -16,10 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
 const vm = require('../../src/ui/view-model');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.css'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
@@ -677,8 +678,8 @@ test('chat.js makes the part for a Claude Code page only and hands it its messag
   assert.match(PAGE, /if \(CL\) \{ modelSel\.dataset\.tip = loading \? modelSel\.title : 'Switch model or effort'; CL\.paintModel\(\); \}/,
     'the pill says what it does, as the Claude Code panel\'s does');
   assert.match(PAGE, /e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+/, 'a card waiting counts as a request waiting');
-  assert.ok(PANEL.indexOf("media('claude-extras.js')") > 0 && PANEL.indexOf("media('claude-extras.js')") < PANEL.indexOf("media('chat.js')"), 'loaded before chat.js');
-  assert.match(PANEL, /media\('claude-extras\.css'\)/);
+  assert.ok(pageAt('claude-extras.js') > 0 && pageAt('claude-extras.js') < pageAt('chat.js'), 'loaded before chat.js');
+  assert.ok(pageAt('claude-extras.css') > 0);
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'only theme colours');
   assert.match(CSS, /\.cl-cache-tip \{[^}]*pointer-events: none;/, 'the cache\'s words over the message box take no pointer, so they neither stay open nor block a click');
 });

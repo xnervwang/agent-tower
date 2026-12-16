@@ -15,12 +15,13 @@ const path = require('path');
 const CH = require('../../media/codex-chrome.js');
 const L = require('../../media/history-list');
 const host = require('../../src/host/codex-chrome');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const COMPOSER_HOST = fs.readFileSync(path.join(ROOT, 'src', 'host', 'codex-composer.js'), 'utf8');
 
 const HEAD = {
@@ -147,10 +148,9 @@ test('the slash menu says how full the context is under Compact, and Branch chat
 });
 
 test('the chat page loads the file before chat.js, with its stylesheet', () => {
-  const at = (s) => PANEL.indexOf(s);
-  assert.ok(at("media('codex-chrome.js')") > 0 && at("media('chat.js')") > at("media('codex-chrome.js')"));
+  assert.ok(pageAt('codex-chrome.js') > 0 && pageAt('chat.js') > pageAt('codex-chrome.js'));
   assert.match(OWN, /it reads them when\s+it first needs them/, 'loaded before the kit and the ring\'s file, it reads them once they have loaded');
-  assert.ok(at("media('codex-chrome.css')") > 0);
+  assert.ok(pageAt('codex-chrome.css') > 0);
   assert.match(COMPOSER_HOST, /return chrome\.onMessage\(msg\);/, 'the host hands it the page\'s messages its other parts do not take');
 });
 

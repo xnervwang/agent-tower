@@ -16,10 +16,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const F = require('../../media/claude-find.js');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const CODEX = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.css'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
@@ -572,9 +573,8 @@ test('every agent\'s page turns the bar on; the page loads it before chat.js, wi
     assert.deepEqual([made[0].log, made[0].item('r-1'), made[0].item('gone')], [{ id: 'log' }, { id: 'r-1', kind: 'tool' }, null], `${agent}: over the log, with the items of its rows`);
   }
   assert.equal((PAGE.match(/ClaudeFind\.create\(/g) || []).length, 1);
-  const at = (f) => PANEL.indexOf(`media('${f}')`);
-  assert.ok(at('claude-find.js') > 0 && at('claude-find.js') < at('chat.js'));
-  assert.ok(at('claude-find.css') > 0 && at('claude-find.css') < at('chat.js'));
+  assert.ok(pageAt('claude-find.js') > 0 && pageAt('claude-find.js') < pageAt('chat.js'));
+  assert.ok(pageAt('claude-find.css') > 0 && pageAt('claude-find.css') < pageAt('chat.js'));
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'only theme colours');
   assert.match(CSS, /::highlight\(claude-found\) \{\n  background-color: var\(--vscode-editor-findMatchHighlightBackground\);/);
   assert.match(CSS, /::highlight\(claude-found-now\) \{\n  background-color: var\(--vscode-button-background\);\n  color: var\(--vscode-button-foreground\);/);
