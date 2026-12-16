@@ -9,8 +9,8 @@
  * (lib/t2-cards.js, helper/stand-in-turns/claude-row-folds.js; chat/media/claude-row-waits.js, claude-row-waits.css,
  * chat/media/chat.js). Folding the card opens the row by itself on its change: its head a button in the tab order,
  * aria-expanded true, the change's count at its right ("+1 −1" read out as "1 line added, 1 removed"; a new file's
- * "2 lines") and 3px after it the row's arrow, pointing down, its right edge 2px before the row's column ends, in the
- * ink of the arrow of a row whose change went through. Enter on the head shuts the row and Space opens it, the request
+ * "2 lines") and 3px after it the row's arrow, pointing down, its right edge 2px past the row's column, in the ink of
+ * the arrow of a row whose change went through. Enter on the head shuts the row and Space opens it, the request
  * still waiting; the card unfolded holds the row again, its change not drawn; a row the user shut stays shut once the
  * card is folded again. The Edit in a dark theme, the Write, its lines numbered from 1, in a light one, which is put
  * back.
@@ -71,8 +71,8 @@ const freed = (x) => !!x && x.freed && !x.held && x.running && x.waits && x.role
 /* Open or shut as a freed row: aria-expanded, the arrow's turn, the change drawn or not. */
 const opened = (x) => freed(x) && x.open && x.expanded === 'true' && x.glyph === DOWN && x.body !== 'none' && x.rows.length > 0;
 const shut = (x) => freed(x) && !x.open && x.expanded === 'false' && x.glyph === RIGHT && x.body === 'none';
-/* The arrow 3px after the words, its right edge 2px before the column's end. */
-const placed = (x) => !!x && !!x.state && !!x.chev && Math.abs(x.chev.left - x.state.right - 3) <= NEAR && Math.abs(x.column - x.chev.right - 2) <= NEAR && Math.abs(x.chev.width - 12) <= NEAR;
+/* The arrow 3px after the words, its right edge 2px past the column's end, as the panel's. */
+const placed = (x) => !!x && !!x.state && !!x.chev && Math.abs(x.chev.left - x.state.right - 3) <= NEAR && Math.abs(x.chev.right - x.column - 2) <= NEAR && Math.abs(x.chev.width - 12) <= NEAR;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
@@ -105,7 +105,7 @@ async function run(t) {
     const open1 = await rowWhen('Edit', opened) || await row('Edit');
     check(opened(open1) && open1.title === 'Hide the input and result', 'with the card folded the row opens by itself: a button in the tab order, aria-expanded true, its arrow down', open1);
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'img' && open1.spoken === '1 line added, 1 removed', 'its count "+1 −1" at its right, read out as "1 line added, 1 removed"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken });
-    check(placed(open1), 'the arrow 3px after the count, 12px wide, its right edge 2px before the column ends', open1 && { state: open1.state, chev: open1.chev, column: open1.column });
+    check(placed(open1), 'the arrow 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });
     check(!!open1 && open1.rows.length === 2 && /^− LEVEL = 3$/.test(open1.rows[0]) && /^\+ LEVEL = 4$/.test(open1.rows[1]), 'its change under it: LEVEL = 3 removed, LEVEL = 4 added', open1 && open1.rows);
     await f.evaluate(bringIn, 'Edit');
     await away();
@@ -157,7 +157,7 @@ async function run(t) {
     await fold();
     const wOpen = await rowWhen('Write', opened) || await row('Write');
     check(opened(wOpen) && wOpen.words === '2 lines', 'with the card folded the Write\'s row opens by itself, "2 lines" at its right and the arrow down', wOpen);
-    check(placed(wOpen), 'the arrow 3px after "2 lines", 12px wide, its right edge 2px before the column ends', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column });
+    check(placed(wOpen), 'the arrow 3px after "2 lines", 12px wide, its right edge 2px past the column', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column });
     check(!!wOpen && wOpen.rows.length === 2 && wOpen.rows[0] === '1 LEVEL_A = 1' && wOpen.rows[1] === '2 LEVEL_B = 2', 'its lines under it, numbered 1 and 2', wOpen && wOpen.rows);
     const done = await row('Edit');
     check(!!wOpen && !!done && !done.running && wOpen.ink === done.ink, "the arrow in the ink of the arrow of the Edit's row, whose change went through", { write: wOpen && wOpen.ink, edit: done && done.ink });
