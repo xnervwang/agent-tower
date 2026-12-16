@@ -6,7 +6,7 @@ Agent Tower brings over your data and settings from the extensions it replaces: 
 
 Agent Tower checks only extensions running on the same machine as it does. In a Remote - SSH window, this happens on the remote machine, where the old extensions and their data are.
 
-The first time Agent Tower starts on a machine where the old extensions left data, it backs up every folder it will read from or write to under `~/.agent-tower-migration/<time>/`. It then copies these items into its own folders:
+The first time Agent Tower starts on a machine where the old extensions left data, it backs up every file and folder the migration writes to or removes. The backup is in `~/.agent-tower-migration/<time>/` and includes Agent Tower's own folders, the Claude Code and Codex settings and plugin files, and VS Code's settings files and extension storage folders. Agent Tower then copies these items into its own folders:
 
 - Work plans for Claude Code, Codex and OpenCode conversations
 - Records kept by the [supervisors](supervisor.md)

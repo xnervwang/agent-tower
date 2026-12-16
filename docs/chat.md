@@ -198,7 +198,27 @@ In Claude Code, a turn the agent starts on its own begins with a line naming wha
 
 Hover over the context ring under the message box or move focus to it to see how much of the context window is in use and how much is left before the agent automatically compacts the conversation. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. Select **Compact** to compact the conversation, or, in Codex, click the ring to compact it directly.
 
-The background pill under the message box counts the subagents and background work still running for the conversation. Its dot turns red while the conversation waits for you. Click the pill to open **Agent map**, or use `/tasks` in Claude Code. The map shows the conversation's card first, followed by its subagents and the work it left running, with a **Stop** button on each item you can stop from the page.
+The background pill under the message box counts the subagents and background work the conversation started that are still running. The count includes commands the current turn is running.
+
+The pill's dot is red while the conversation waits for you and green while work it started is running. It is orange when only a pending Codex wake-up or a Claude Code scheduled prompt due to be sent remains. It is grey when only a paused wake-up, a goal or ended work remains.
+
+#### Agent map
+
+Click the pill to open **Agent map**. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work even when nothing is running in the background, in which case you see only the conversation's own card.
+
+The map covers the chat page. It shows the conversation's own card first, then a section for its subagents and a section for work it left running after its turn. On macOS and Windows, the map leaves out commands the conversation left running detached; see [macOS and Windows](#macos-and-windows).
+
+Each card has a dot, a title and a line showing the item's kind, process ID and start time. Each running item has a **Stop** button on its card. If the page can't stop the item, the button is greyed out and tells you why.
+
+In Claude Code and OpenCode conversations, the conversation's own card says `Main agent` and names the model. Click a subagent's card to see its details in place of the list. Press Esc or use the back button to return to the list.
+
+In a Codex conversation, click a subagent in **Sub-agents** to open it in a tab. An envelope marks a subagent with a reply you haven't read.
+
+| Agent | Besides subagents, the map lists | More |
+| --- | --- | --- |
+| Claude Code | Background commands and Monitors, background subagents, `claude -p` workers, `claude --bg` sessions, scheduled prompts, and commands that left Claude Code | [Background work](claude.md#background-work) |
+| Codex | Background terminals, commands it detached, `codex exec` runs, `claude -p` workers, `claude --bg` sessions, its wake-up and its goal | [Wake-ups](codex.md#wake-ups), [Goals](codex.md#goals) |
+| OpenCode | Commands OpenCode moved to the background, commands that left OpenCode, and `opencode run`s | [OpenCode](opencode.md) |
 
 #### Selections, links, images and the page menu
 
@@ -350,7 +370,7 @@ Each command works in conversations for at least two agents and appears in the *
 
 ### macOS and Windows
 
-Agent Tower reads `/proc` to find processes a conversation left running. macOS and Windows don't have `/proc`, so the **Agent map** leaves out these processes unless it can identify a `claude -p` worker as described below:
+Agent Tower reads `/proc` to find processes a conversation left running. macOS and Windows don't have `/proc`, so the [Agent map](#agent-map) leaves out these processes unless it can identify a `claude -p` worker as described below:
 
 - Commands a conversation left running detached with `nohup` or `setsid`
 - `codex exec` runs from a Codex conversation

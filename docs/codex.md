@@ -172,7 +172,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
 | `Diff too large to preview`, `Contents deleted` or `No changes` under a file change's row | Why the change shows no lines: Codex sent no diff, deleted the file, or left it as it was |
 | A button with the sub-agent's dot at the right of its row | Opens the sub-agent's own conversation in a tab of its own |
-| A command whose row still has its running dot after the turn | A command Codex left running; its row gets the output when the command ends. The stop button and Esc stop only a turn: stop the command with **Stop** on its card under **Background processes** in the Agent map, or **Stop all background terminals** there |
+| A command whose row still has its running dot after the turn | A command Codex left running; its row gets the output when the command ends. The stop button and Esc stop only a turn: stop the command with **Stop** on its card under **Background processes** in the [Agent map](chat.md#agent-map), or **Stop all background terminals** there |
 | `Action required` | An MCP server asks you to open a page. **Open link** opens it in your browser, https pages only, and becomes **Continue**, which tells Codex you are done; **Not now** declines |
 | A suggestion card | A connector or plugin Codex suggests, with why. **Connect** opens the page where you connect or install it, and **Enable** the one where you turn it on; **Continue** tells Codex you did, **Not now** that you did not |
 | `Reconnect MCP server "<name>"` | An MCP server's sign-in has expired, while `mcp_startup_authentication` is on in `config.toml`: [Codex Settings](#codex-settings) |
@@ -279,7 +279,7 @@ From the bar, you can pause a goal marked `Pursuing goal`, and resume one marked
 
 You can also edit the objective or clear the goal from the bar. When you edit, the current objective is already filled in. When Codex achieves the goal, the bar disappears and the turn that achieved it says `Goal achieved in <time>`.
 
-Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the active chat tab, or choose one of these commands on a row in the Conversations sidebar to act on that conversation's goal. The conversation's Agent map also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
+Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the active chat tab, or choose one of these commands on a row in the Conversations sidebar to act on that conversation's goal. The conversation's [Agent map](chat.md#agent-map) also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
 
 ### Wake-ups
 
@@ -293,7 +293,7 @@ When you close every tab and window that shows the conversation, its wake-ups pa
 
 Run **Agent Tower: Show Status** to see each wake-up and whether a window shows its conversation. A wake-up expires seven days after the model sets it. Agent Tower stores it in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` as `<thread>.wakeup`, where `<thread>` is the conversation's ID.
 
-To cancel a wake-up, click **Remove** on the wake-up in the conversation's Agent map. If you archive a conversation with a wake-up, Agent Tower first asks `Archive chat and remove scheduled task?` **Archive and remove** does both.
+To cancel a wake-up, click **Remove** on the wake-up in the conversation's [Agent map](chat.md#agent-map). If you archive a conversation with a wake-up, Agent Tower first asks `Archive chat and remove scheduled task?` **Archive and remove** does both.
 
 In the `Custom` [token mode](token-costs.md#choose-a-token-mode), you can turn wake-ups on or off with `agentTower.chat.codex.wakeUps`. Agent Tower reads this setting only in that mode.
 
@@ -434,7 +434,7 @@ On its first start, Agent Tower copies your [settings from Codex Plus](#settings
 
 Before copying, Agent Tower backs up every file it is about to change to `~/.agent-tower-migration/<time>/`. It then copies Codex's work plans from each `CODEX_HOME` into Agent Tower's plugin data folder in that same `CODEX_HOME`. This includes the `agent-work-plan-plans-<time>` folder that Codex Plus leaves when you uninstall it.
 
-If VS Code reopens conversations in Codex's own page, you choose whether to move them to the chat page. See [Conversations open in Codex's page](#conversations-open-in-codexs-page).
+If VS Code reopens conversations in Codex's own page, you choose whether to move them to the chat page. See [Conversations open in Codex's page](#conversations-open-in-codexs-page). Agent Tower shows the same `Open these conversations in Agent Tower?` prompt once per workspace when VS Code reopens conversations in Codex's own page or in the Claude Code extension's panel, as described in [Coming from the Claude Code and Codex extensions](migrate.md#coming-from-the-claude-code-and-codex-extensions).
 
 See [Coming from another extension](migrate.md) for what Agent Tower copies from the old extensions on its first start and how to uninstall them.
 

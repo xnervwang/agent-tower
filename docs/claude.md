@@ -195,7 +195,7 @@ A write request asks `Allow write to <file>?` with the file name in bold. Below 
 
 For an edit, you see `Make this edit to <file>?`, the folder and a diff that shows only added and removed lines, without line numbers.
 
-The request's diff opens beside the conversation in a tab named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically. The next diff opens when you answer the first request, but diffs open automatically only while the conversation's tab is in front. Select **View diff** on a card to open that request's diff or bring it to the front.
+If the request's diff has no tab yet, it opens in the editor group that Claude Code's own panel would use (see [Where a request's diff opens](chat.md#where-a-requests-diff-opens)). The tab is named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically. The next diff opens after you answer the previous request. A diff opens automatically only while the conversation's page is visible. If you can see the page but another tab is active, the diff opens behind the front tab in its editor group without taking focus. It comes to the front when you bring the conversation to the front. Select **View diff** on a card to open that request's diff or bring it to the front.
 
 Opening a conversation's history in a tab leaves its requests' diffs closed. On a request you have already answered, **View diff** shows the change without the answer buttons.
 
@@ -318,7 +318,7 @@ The call's row shows the file after the tool name. The result says `No problems 
 
 ## Background work
 
-Open the Agent map from the background pill under the message box, or type `/tasks` or `/workflows`. The map groups your conversation's background work by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, `/tasks` and `/workflows` show only the conversation's own card.
+Open the [Agent map](chat.md#agent-map) from the background pill under the message box, or type `/tasks` or `/workflows`. The map groups your conversation's background work by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, `/tasks` and `/workflows` show only the conversation's own card.
 
 ### Run in background
 

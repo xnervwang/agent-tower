@@ -24,7 +24,7 @@ Your conversation can list up to 100 other conversations on this machine that ar
 
 To receive a message, a conversation must be running in a VS Code window or in Agent Tower's background process. With `agentTower.chat.runInBackground` on (the default), you can close a conversation's tab and it keeps running in the background and receiving messages. For a conversation that no window shows and that isn't running in the background, Agent Tower neither opens it nor saves the message for later.
 
-Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
+Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. For each conversation running in Agent Tower's chat pages or background process, the list tells the sending agent to use Agent Tower. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
 
 ### When a conversation can't receive a message
 
@@ -68,7 +68,7 @@ When the background process delivers a message to a Claude Code conversation tha
 
 You can set how many messages two conversations can send each other in a row with `agentTower.messages.maxInARow`. The default is 5. Both directions count toward the same limit, and the count starts again when you write in either conversation.
 
-The count includes messages left in the receiving conversation's message box and messages whose delivery is unclear. It excludes messages Agent Tower couldn't deliver. When one Claude Code conversation uses Claude Code's own `SendMessage` tool to message another, the message counts as soon as the tool is called.
+The count includes messages left in the receiving conversation's message box and messages whose delivery is unclear. It excludes messages Agent Tower couldn't deliver. If a Claude Code conversation calls Claude Code's own `SendMessage` tool anyway to message another Claude Code session, the call counts toward the same limit as soon as the agent makes it.
 
 Once the pair reaches the limit, Agent Tower refuses the next message between them, including a `SendMessage` call. The sender sees `this conversation and "<title>" have sent each other <n> messages in a row since the user last wrote in either of them. The limit is the agentTower.messages.maxInARow setting, now <max>`.
 
