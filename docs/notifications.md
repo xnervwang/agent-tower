@@ -12,7 +12,7 @@ A conversation needs you while it waits for you to approve a tool call, answer a
 
 In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot, or a red ring while its agent is still running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
 
-The badge on the panel's **Conversations** tab shows the same number as the status bar. The badge on the **Conversations** sidebar icon and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows).
+The badge on the panel's **Conversations** tab shows the same number as the status bar. The **Conversations** sidebar icon's badge and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows).
 
 ### Which conversations count
 
@@ -49,7 +49,7 @@ Each group lists up to 10 conversations, then a line such as `and 3 more` for th
 
 ### With the Conversations panel views turned off
 
-When `agentTower.conversationsView` is off, the status bar entry appears only while a conversation needs you. Click it to open a list with the placeholder `Conversations waiting for you or with an unread reply`. Conversations that need you come first, followed by those that stopped with a reply you haven't read.
+When `agentTower.conversationsView` is off, the status bar entry appears only while a conversation needs you. Click it to open a list with the placeholder `Conversations waiting for you or with an unread reply`. Conversations that need you come first, followed by finished conversations whose reply you haven't read.
 
 Beside each title, you see what the conversation is waiting for, such as `waiting for you to approve Bash: npm test` or `2 questions`. An unread reply shows `finished`. The same line shows the agent, and the project if it's another one; the folder appears below it.
 
@@ -98,7 +98,7 @@ The notification shows up to 120 characters of a plan question or the descriptio
 
 ## Which window shows a notification
 
-You see notifications only in the VS Code window that has focus. It doesn't notify you about the conversation in front of you, or about any conversation open in one of its tabs or in its **Agent Tower Chat** sidebar. Such a conversation still counts in the status bar, and its chat tab icon shows what it's doing.
+You see notifications only in the VS Code window that has focus. It doesn't notify you about the conversation in front of you or any conversation open in one of its tabs or in its **Agent Tower Chat** sidebar. Such a conversation still counts in the status bar, and its chat tab icon shows what it's doing.
 
 Close the tab while the conversation is waiting for you, and you'll get a notification a few seconds later if its agent keeps running in the background.
 
@@ -108,7 +108,7 @@ There's no system notification outside VS Code.
 
 ## Open the conversation from a notification
 
-Select **Open** to bring the conversation and the VS Code window that shows it to the front.
+Select **Open** to bring the conversation, and its VS Code window, to the front.
 
 If you closed the tab and its agent is still running in Agent Tower's background process, **Open** reopens the tab in your current window right away. Otherwise, Agent Tower asks the other windows where the conversation is open and waits up to 5 seconds for a reply.
 

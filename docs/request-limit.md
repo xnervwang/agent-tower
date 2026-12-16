@@ -4,7 +4,7 @@ You can raise VS Code's limit from 32 to 1000000 concurrent webview requests by 
 
 ## When Agent Tower asks
 
-About 8 seconds after Agent Tower starts in a trusted window, it checks the limit. VS Code 1.130 and later set the limit to 32 in their files, and Agent Tower asks only when it finds that value. Agent Tower skips this in Restricted Mode.
+About 8 seconds after Agent Tower starts in a trusted window, it checks the limit. VS Code 1.130 and later set the limit to 32 in their files, and Agent Tower asks only when it finds that value. It skips this in Restricted Mode.
 
 With `agentTower.webviewRequestLimit` set to its default, `ask`, you see the notice once per VS Code build on your computer. If several windows start at once, only one asks:
 
@@ -64,7 +64,7 @@ Agent Tower runs on the remote side when you use Remote-SSH, WSL or a dev contai
 
 If Agent Tower doesn't find a matching copy, it leaves the limit alone without asking. You'll see `webview request limit: no installation found` in the **Agent Tower** channel of the **Output** panel.
 
-To raise the limit yourself, make the `service-worker.js` text change described above on your computer, then quit and reopen VS Code.
+To raise the limit yourself, make the `service-worker.js` text change described above, then quit and reopen VS Code.
 
 ## Settings
 

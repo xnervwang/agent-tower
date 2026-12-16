@@ -20,7 +20,7 @@ In the **Interface features** [token mode](token-costs.md#choose-a-token-mode), 
 
 ## Who can be messaged
 
-Your conversation can list up to 100 other conversations on this machine that are running or shown in a VS Code window. Conversations shown in a window come first, and each group lists the most recently active conversations first. Each entry shows the conversation's title, agent and key, and whether it's open in a window. It also says how to send it a message or why it can't receive one.
+Your conversation can list up to 100 other conversations on this machine that are running or shown in a VS Code window. Conversations shown in a window are listed before the others, and each group starts with the most recently active. Each entry shows the conversation's title, agent and key, and whether it's open in a window. It also says how to send it a message or why it can't receive one.
 
 To receive a message, a conversation must be running in a VS Code window or in Agent Tower's background process. With `agentTower.chat.runInBackground` on (the default), you can close a conversation's tab and it keeps running in the background and receiving messages. If the conversation isn't open in a window or running in the background, Agent Tower doesn't open it or keep the message for later.
 
@@ -42,7 +42,7 @@ If it finds no such call within 10 seconds, Agent Tower refuses the message with
 
 ## Messages held for you to review
 
-You'll see the message waiting in the receiving conversation's message box if that conversation runs tools without permission prompts. It also waits there while Agent Tower doesn't yet know whether the conversation prompts before running tools. For a Claude Code conversation, Agent Tower applies Claude Code's `crossSessionInbound` setting before it checks for permission prompts. Until Claude Code trusts the conversation's folder, any message it accepts waits in the box, whatever the setting; `"refuse"` still turns messages away.
+You'll see the message waiting in the receiving conversation's message box if that conversation runs tools without permission prompts. It also waits there while Agent Tower doesn't yet know whether the conversation prompts before running tools. For a Claude Code conversation, Agent Tower applies Claude Code's `crossSessionInbound` setting before it checks for permission prompts. Until Claude Code trusts the conversation's folder, any message it accepts waits in the box, even with `"accept"`. `"refuse"` still turns messages away.
 
 If the conversation has no tab in that window, Agent Tower opens one. A Codex tab comes to the front without taking focus. If you've already got text in the message box, Agent Tower doesn't deliver the message and tells the sender `its message box already has text in it`.
 

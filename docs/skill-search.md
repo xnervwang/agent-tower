@@ -10,9 +10,9 @@ While search is on, the model gets a note with the full search command. The comm
 
 ### Which skills it searches
 
-The command searches the skill list Agent Tower keeps for your conversation. For each skill Claude Code shows the model, Agent Tower checks for a `SKILL.md`. Skills with that file appear in the list with the full description from the file. Claude Code's built-in skills and old-style commands in `.claude/commands/` have no `SKILL.md`, so search doesn't find them.
+The command searches the skill list Agent Tower keeps for your conversation. For each skill Claude Code shows the model, Agent Tower checks for a `SKILL.md`. Those that have one appear in the list with the full description it gives. Claude Code's built-in skills and old-style commands in `.claude/commands/` have no `SKILL.md`, so search doesn't find them.
 
-In Codex, the model can search every skill that's on for your conversation's folder and has a `SKILL.md` on disk. Skills you turn off with `agentTower.chat.codex.disabledSkills` don't appear in search.
+In Codex, the model can search every skill enabled for your conversation's folder and has a `SKILL.md` on disk. Skills you turn off with `agentTower.chat.codex.disabledSkills` don't appear in search.
 
 OpenCode conversations search every skill in OpenCode's list that has a `SKILL.md` on disk. For Claude Code and Codex conversations, Agent Tower writes the list only while the work plan is on. See [Token costs](token-costs.md#choose-a-token-mode).
 

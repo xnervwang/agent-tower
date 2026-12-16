@@ -30,7 +30,7 @@ A crown follows the title when the conversation manages at least one other conve
 
 The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
 
-For ticked conversations that aren't open, you'll see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list, or **Untick it** for one conversation.
+You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list, or **Untick it** for one conversation.
 
 You may also see `, K observed`. This counts conversations on the list that this supervisor doesn't lead.
 
@@ -54,7 +54,7 @@ Click a title to open the conversation. An envelope after the title matches the 
 
 When more than one process has a Claude Code conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
-At the right of the row, you'll see how long it's been since the conversation was active: `just now`, then minutes such as `5m ago`, hours such as `3h ago` up to 48 hours, and then days such as `2d ago`.
+At the right of the row, you'll see how long it's been since the conversation was active: `just now`, then minutes (`5m ago`), hours up to 48 (`3h ago`), and then days (`2d ago`).
 
 ### Ticked rows
 
@@ -70,7 +70,7 @@ The heading names the conversation; tick the rows you want it to manage. The fir
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
-You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, so an OpenCode supervisor has no supervisor tools. For Claude Code or Codex, choose a token mode other than **Interface features**.
+You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code or Codex, choose a token mode other than **Interface features**.
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
@@ -84,7 +84,7 @@ Each greyed-out control explains why when you hover over it: `Another supervisor
 
 ## Choose which conversations to manage
 
-Turn on **All, including new ones** to tick the listed conversations and any you open later, except supervisors. Hover over the switch to see `Ticks every conversation listed and every one opened later. Supervisors are never ticked.` While it's on, the row boxes, group boxes, **Select all** and **Clear** are greyed out.
+Turn on **All, including new ones** to tick the listed conversations and any you open later, except supervisors. While it's on, the row boxes, group boxes, **Select all** and **Clear** are greyed out.
 
 With **All, including new ones** on, Agent Tower removes a conversation from the list once it has gone 10 minutes with no VS Code window showing it and its agent not running in Agent Tower's background process. This includes conversations you ticked before turning on the switch.
 
@@ -130,7 +130,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and the request must be one you typed there in the last 30 minutes. One request moves up to 100 conversations: those the supervisor leads and those on its list that have no lead.
 
-The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives and gets one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones it unticked.
+The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives and gets one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
 
 Agent Tower gives a reason for each conversation it doesn't move:
 
@@ -141,7 +141,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It's being handed over to another supervisor.
 - The receiving list is full, and nothing on it can be unticked to make room.
 
-Without your request, a Claude Code supervisor can move exactly one conversation brought to it by **New conversations**. The receiving conversation must already be a supervisor, and the supervisor making the move must give its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
+Without your request, a Claude Code supervisor can move exactly one conversation brought to it by **New conversations**. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 
 ## Stop the old process
 
@@ -202,7 +202,7 @@ Each VS Code window checks whether to ask the background process to take over ev
 
 Once the background process takes over, it keeps handling requests, notices and messages after you close the last window. If the process stops, the windows take over again.
 
-You can still use the **Supervisor** panel while the background process handles requests. The windows pass your ticks and switches to the process. It acts for every supervisor it runs, so a timer can wake a supervisor with all windows closed and the supervisor can still send messages to conversations it leads.
+You can still use the **Supervisor** panel while the background process handles requests. The windows pass on to the process what you tick and switch in the panel. It acts for every supervisor it runs, so a timer can wake a supervisor with all windows closed and the supervisor can still send messages to conversations it leads.
 
 ### What needs an open window
 
@@ -224,7 +224,7 @@ Only the lead gets notices about questions for you in the conversation's plan. A
 
 ### When a turn ends
 
-A supervisor gets a notice when a turn it started with a message ends. If you type in the conversation after that message, the turn no longer counts as the supervisor's. A supervisor whose own work plan waits on the conversation hears when any turn ends there, whether it leads or observes the conversation.
+A supervisor gets a notice when a turn it started with a message ends. If you type in the conversation after that message, the turn no longer counts as the supervisor's. If a supervisor's own work plan waits on the conversation, it hears when any turn there ends, whether it leads or only observes the conversation.
 
 A notice that a turn ended gives the conversation's brief status or the first lines of its reply. When you start a turn by typing directly in the conversation, the lead hears about it only if its own plan waits on the conversation or the conversation has a current or past question for you. That notice quotes the first line you typed, up to 200 characters.
 
@@ -242,7 +242,7 @@ The lead also gets a notice when Agent Tower stops one of the conversation's pro
 
 A conversation's plan row can wait on a build, another person or something else outside the conversation. After 30 minutes idle, the lead gets a notice if the conversation has nothing of its own running or set to wake it. The notice repeats 1, 2 and 4 hours after the first notice, then stops.
 
-The notice suggests starting one background command that exits when the wait is over, so its exit wakes the conversation. If no command can tell, it suggests checking now. For a row waiting on a person, it says to leave the row alone.
+The notice suggests starting one background command that exits when the wait is over, so its exit wakes the conversation. If no command can tell when the wait is over, it suggests checking now. For a row waiting on a person, it says to leave the row alone.
 
 For a conversation that isn't on any chat page, Agent Tower sends the idle notice only when the agent's program reports the conversation's background work.
 
