@@ -15,7 +15,8 @@
 function offerClaudeStop({ engine, offer = require('../../../src/supervisors/process-stop').offer } = {}) {
   const claude = () => { try { return typeof engine === 'function' ? engine() : null; } catch (_) { return null; } };
   const can = () => { const e = claude(); return !!e && typeof e.stopProcess === 'function'; };
-  return offer(async (id, p) => { const e = claude(); return e && typeof e.stopProcess === 'function' ? e.stopProcess(id, p) : false; }, { can });
+  /* Only a Claude Code conversation's processes, so that no other agent's row offers the button. */
+  return offer(async (id, p) => { const e = claude(); return e && typeof e.stopProcess === 'function' ? e.stopProcess(id, p) : false; }, { can, sourceId: 'claude-code' });
 }
 
 module.exports = { offerClaudeStop };

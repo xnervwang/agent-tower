@@ -10,10 +10,14 @@
  * window use it (src/supervisors/view.js, window.js). The conversation host stops one with its engines' own
  * stopProcess() (src/agent-host/host-supervisors.js). Nothing outside this extension reaches this module.
  *
- *   offer(fn, { can })     fn(sessionId, proc) -> Promise<boolean>, proc a row's process ({ pid, startedAt, ... }); `can()`
- *                          says whether it can stop one now (the engine that has the process is loaded); { dispose }
- *   available()            whether a way to stop one is offered and can stop one now
- *   stop(sessionId, proc)  -> Promise<{ stopped, reason, work }>; the offered fn returns true, or { stopped, work } with
+ *   offer(fn, { can, sourceId })
+ *                          fn(sessionId, proc) -> Promise<boolean>, proc a row's process ({ pid, startedAt, ... }); `can()`
+ *                          says whether it can stop one now (the engine that has the process is loaded), `sourceId` the
+ *                          source whose conversations' processes it stops (any when not given); { dispose }
+ *   available(sourceId?)   whether a way to stop one is offered and can stop one now, of a conversation of `sourceId`
+ *                          when that is given
+ *   stop(sessionId, proc, sourceId?)
+ *                          -> Promise<{ stopped, reason, work }>; the offered fn returns true, or { stopped, work } with
  *                          `work` the background work [{ id, type, description, command }] that ran in the process
  *   describe(p, windows)   "pid 4242, started 2026-03-01 09:12 UTC, in an extension host whose window is gone"
  *   tellAbout(how, ctx)    after a stop: tells the lead of the conversation and, when background work stopped with the
@@ -33,16 +37,19 @@ const { withEnd } = require('../../chat/src/notices');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
-let offered = null, can = null;
+let offered = null, can = null, only = '';
 
 function offer(fn, opts = {}) {
   if (typeof fn !== 'function') return { dispose() {} };
   offered = fn;
   can = typeof opts.can === 'function' ? opts.can : null;
-  return { dispose: () => { if (offered === fn) { offered = null; can = null; } } };
+  only = typeof opts.sourceId === 'string' ? opts.sourceId : '';
+  return { dispose: () => { if (offered === fn) { offered = null; can = null; only = ''; } } };
 }
 
-const available = () => { try { return typeof offered === 'function' && (!can || can() === true); } catch (_) { return false; } };
+const available = (sourceId) => {
+  try { return typeof offered === 'function' && (!sourceId || !only || sourceId === only) && (!can || can() === true); } catch (_) { return false; }
+};
 
 const MAX_WORK = 20, WORK_TEXT = 200;
 const clip = (s, n = WORK_TEXT) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 3) + '...' : t; };
@@ -57,8 +64,8 @@ async function outcomeOf(answer) {
   } catch (e) { return { stopped: false, reason: String((e && e.message) || e).slice(0, 200), work: [] }; }
 }
 
-async function stop(sessionId, proc) {
-  if (!available()) return { stopped: false, reason: 'this window cannot stop a process of the conversation', work: [] };
+async function stop(sessionId, proc, sourceId) {
+  if (!available(sourceId)) return { stopped: false, reason: 'this window cannot stop a process of the conversation', work: [] };
   return outcomeOf(Promise.resolve().then(() => offered(String(sessionId || ''), proc)));
 }
 

@@ -121,7 +121,7 @@ function tipLines(mode, on, off) {
     `Token mode: ${tokenMode.labelOf(mode)}`,
     `Adds to the agent's context: ${on.length ? on.join(', ') : 'nothing'}`,
     ...(off.length ? [`Left out: ${off.join(', ')}`] : []),
-    'What the extensions show in VS Code costs no tokens.',
+    'Text shown only in VS Code costs no tokens.',
     'Click to choose another mode.',
   ];
 }

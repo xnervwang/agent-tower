@@ -263,8 +263,8 @@ function create(host, opts = {}) {
       await context.globalState.update(ASKED_KEY, asked);
       const always = 'Raise it, now and after updates', once = 'Raise it this time', no = 'Leave it';
       const pick = await noticeTime.info(vscode, 
-        'Across all windows, VS Code lets webview tabs such as Claude Code\'s and Codex\'s have 32 requests in flight '
-        + 'at once, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code\'s own files?'
+        'Webview tabs across all VS Code windows share a limit of 32 requests in flight, so a tab such as an Agent Tower '
+        + 'chat page can stay blank while it waits for a request slot. Raise the limit to 1000000 in VS Code\'s own files?'
         + (linux ? ' VS Code added the limit for Linux, where too many open files can crash a window.' : ''),
         ...(linux ? [once, no] : [always, once, no]));
       if (pick === no) { cancelRaise(); await cfg().update(SETTING, 'leave', vscode.ConfigurationTarget.Global); return; }

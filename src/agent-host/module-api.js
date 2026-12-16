@@ -37,7 +37,11 @@
  *                          message box in a window that shows it, for the user to send (`drafted`); with no window
  *                          showing it, a window whose first folder is its folder opens its tab for that first. Anything
  *                          for a Claude Code conversation a window shows goes through that window, which keeps it in the
- *                          message box (`drafted`) while Claude Code does not trust the folder there
+ *                          message box (`drafted`) while Claude Code does not trust the folder there. For another
+ *                          conversation's message to a Claude Code conversation, Claude Code's crossSessionInbound
+ *                          decides first, as in a window (chat/src/host/engine-source.js deliver): 'refuse' refuses it,
+ *                          'hold' keeps it in a window's message box as for one that runs tools without asking, and
+ *                          'accept' hands it on even where the conversation runs tools without asking
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
@@ -118,8 +122,9 @@ function waitingWhy(conv) {
  * listSessions(opts) (optional: the backend's listing, in turn with the host's other listings, listings.js),
  * stateOf(rec), recordOut(rec), send(key, text, extra) (the host's send request), hand(key, text, extra) (the message
  * handed to the conversation with its receipt, src/delivery-receipt.js; null when the host does not have it open),
- * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line). A record's
- * `handed` lists the latest messages handed to it with their receipts.
+ * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line), inbound({ config,
+ * cwd }) (optional, for the checks: Claude Code's crossSessionInbound in place of chat/src/host/peer-inbound.js's
+ * reading). A record's `handed` lists the latest messages handed to it with their receipts.
  */
 function createModuleApi(inner) {
   const log = (line) => { try { inner.log(line); } catch (_) { /* not logged */ } };
@@ -243,17 +248,33 @@ function createModuleApi(inner) {
     } catch (_) { return ''; }
   }
 
+  /* Claude Code's crossSessionInbound for Claude Code conversation `rec`, read as a window reads it
+     (chat/src/host/engine-source.js inboundOf): in Claude Code's configuration folder and the conversation's folder.
+     '' for another agent's conversation, or when none applies. inner.inbound stands in for the reading in the checks. */
+  function inboundOf(rec) {
+    if (rec.engine !== 'claude') return '';
+    try {
+      const agent = require('../../chat/src/host/engine-source').AGENTS.find((a) => a.engine === 'claude');
+      const read = typeof inner.inbound === 'function' ? inner.inbound : require('../../chat/src/host/peer-inbound').crossSessionInbound;
+      return String(read({ config: agent.home(process.env, require('os').homedir()), cwd: String(rec.conv.cwd || '') }) || '');
+    } catch (_) { return ''; }
+  }
+
   /* deliver()'s answer for a receipt's result, with a reason always. */
   const answered = (r) => { const o = outcomeOf(r); return { outcome: o.outcome, reason: o.reason || '' }; };
 
   async function deliver(hostKey, text) {
     const rec = inner.records.get(String(hostKey || ''));
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
-    const why = codexDeliver.waiting(rec.engine, rec.conv) || waitingWhy(rec.conv);
-    if (why) return { outcome: 'notReceived', reason: why, waiting: true };
     const body = String(text || '');
     let message = false;
     try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
+    /* For another conversation's message, Claude Code's crossSessionInbound decides first, as in a window: 'refuse'
+       takes none, even while the conversation waits for the user. */
+    const inbound = message ? inboundOf(rec) : '';
+    if (inbound === 'refuse') return { outcome: 'notReceived', reason: require('../../chat/src/host/engine-source').REFUSED };
+    const why = codexDeliver.waiting(rec.engine, rec.conv) || waitingWhy(rec.conv);
+    if (why) return { outcome: 'notReceived', reason: why, waiting: true };
     if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
     /* A read-only sub-agent takes nothing from elsewhere; its page shows no message box. */
     let ro = '';
@@ -268,12 +289,15 @@ function createModuleApi(inner) {
       const asks = planAsks(rec);
       if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     }
-    if (message && unasked(rec)) {
+    /* Another conversation's message waits in a window's message box for the user where the conversation runs tools
+       without asking, unless crossSessionInbound is 'accept', and wherever it is 'hold', as in a window. */
+    if (message && (inbound === 'hold' || (inbound !== 'accept' && unasked(rec)))) {
       /* With no window showing it, a window whose first folder is its folder opens its tab first, as for a
          supervisor's message (host-supervisors.js). */
       if (!rec.clients.size) await windowAction('openHere', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, folder: String(rec.conv.cwd || '') }, { key: rec.key });
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it or has its folder as its first folder to open it' };
+      const held = inbound === 'hold' ? 'its user set Claude Code\'s "crossSessionInbound" to "hold"' : 'it runs tools without asking';
+      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: `${held}, so a message from another conversation waits in its message box for the user, and no VS Code window shows it or has its folder as its first folder to open it` };
       return r;
     }
     /* A Claude Code conversation a window shows is handed what comes through that window, which keeps it in the

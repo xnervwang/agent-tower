@@ -196,7 +196,7 @@ test('each of the bar\'s clicks posts a message', () => {
     { type: 'planBarOpen', part: 'plan' },
     { type: 'planBarOpen', part: 'plan', row: '2.1' },
     { type: 'planBarOpen', part: 'answer' },
-    { type: 'openSupervisor', sourceId: 'claude-code', sessionId: 'a1b2c3d4', title: 'Lead' },
+    { type: 'openSupervisor', sourceId: 'claude-code', sessionId: 'a1b2c3d4', title: 'Lead', from: 'planBar' },
     { type: 'planBarConversation', sourceId: 'codex', sessionId: 'thr_1', title: 'Keeps a brief' },
   ]);
   assert.match(page, /paintSupervisors\(\);\n\s*if \(planBar && typeof planBar\.language === 'function'\) planBar\.language\(planLang\(\)\);/,

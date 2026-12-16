@@ -40,7 +40,7 @@ const THEMES = { dark: 'Default Dark Modern', light: 'Default Light Modern', hcD
 const SW = 'out/vs/workbench/contrib/webview/browser/pre/service-worker.js';
 const HOUR = 3600e3;
 const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
-const ASK_LIMIT = 'VS Code lets webview tabs';
+const ASK_LIMIT = 'Webview tabs across all VS Code windows';
 const ALONE = 'Agent Tower does nothing on its own';
 const LONG = 'A long title that is cut short in a narrow panel, while the envelope at the end of the row stays in view';
 const Q1 = 'Release from main or from the hotfix branch?';
@@ -493,7 +493,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
     check(!!lim && /^\[[^\]]+\] /.test(lim.text) && !/^\[[^\]]+\] Agent Tower:/.test(lim.text),
       'its text starts with the time and then the question, with no Agent Tower: before it, as VS Code names the source below', lim && lim.text);
-    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}The text starts with the time and this machine's zone in brackets, such as [14:05 UTC], then Across all windows, with no Agent Tower: in front. Source: Agent Tower is written at the bottom left. No text cut off.` },
+    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}The text starts with the time and this machine's zone in brackets, such as [14:05 UTC], then Webview tabs across all VS Code windows, with no Agent Tower: in front. Source: Agent Tower is written at the bottom left. No text cut off.` },
       toastLoc(ASK_LIMIT));
     await press(ASK_LIMIT, 'Raise it this time');
     check(!!await until(() => swLimit() === 1000000, 20000, 250), 'Raise it this time raises the limit to 1000000 in VS Code\'s service-worker.js', swLimit());
@@ -2429,7 +2429,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* ── the token mode ── */
   const tip = async () => { await clearToasts(); return hoverText(entryLoc('tokenMode')); };
   const tipFor = (mode, on, off) => [`Token mode: ${mode}`, `Adds to the agent's context: ${on.length ? on.join(', ') : 'nothing'}`,
-    ...(off.length ? [`Left out: ${off.join(', ')}`] : []), 'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.'].join('\n');
+    ...(off.length ? [`Left out: ${off.join(', ')}`] : []), 'Text shown only in VS Code costs no tokens.', 'Click to choose another mode.'].join('\n');
   const tipIs = async (want) => until(async () => { const t = await tip(); await unhover(); return t.replace(/\r/g, '') === want && t; }, 10000, 500);
 
   await step('token-mode-entry', async () => {
@@ -2438,7 +2438,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const want = tipFor('All features', [...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO], []);
     const t = await tip();
     check(t.replace(/\r/g, '') === want, 'its hover says what the mode adds to the agent\'s context', { got: t, want });
-    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto), then What the extensions show in VS Code costs no tokens. and Click to choose another mode.' },
+    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto), then Text shown only in VS Code costs no tokens. and Click to choose another mode.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
   });

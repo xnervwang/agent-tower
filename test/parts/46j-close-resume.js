@@ -234,7 +234,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     r.close();
     const n = boot(root, tmp, { views: false });
     eq([await n.api.closeConversation({ sourceId: 'codex', sessionId: 'a' }), await n.api.resumeConversation({ sourceId: 'codex', sessionId: 'a' })],
-      [{ outcome: 'refused', reason: 'nothing in this window uses Agent Tower' }, { outcome: 'refused', reason: 'nothing in this window uses Agent Tower', opened: false }],
+      [{ outcome: 'refused', reason: 'Agent Tower\'s views are not running in this window' }, { outcome: 'refused', reason: 'Agent Tower\'s views are not running in this window', opened: false }],
       'without the views both are refused');
     n.close();
   }

@@ -160,7 +160,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const u = boot(root, tmp, { trusted: false });
     const n = boot(root, tmp, { views: false });
     eq([await u.api.setModel({ sourceId: 'opencode-plus', sessionId: 'a', model: 'm' }), await n.api.setModel({ sourceId: 'opencode-plus', sessionId: 'a', model: 'm' })].map((x) => [x.outcome, x.reason, Object.isFrozen(x)]),
-      [['refused', 'Agent Tower changes nothing in Restricted Mode', true], ['refused', 'nothing in this window uses Agent Tower', true]],
+      [['refused', 'Agent Tower changes nothing in Restricted Mode', true], ['refused', 'Agent Tower\'s views are not running in this window', true]],
       'in Restricted Mode, and without the views, it is refused');
     u.close(); n.close();
     eq(views !== null, true, 'the views were built');

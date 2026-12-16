@@ -320,7 +320,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the status bar entry shows the mode\'s short name and opens the list');
     eq(item.tooltip.split('\n'), ['Token mode: All features',
       'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)',
-      'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.'],
+      'Text shown only in VS Code costs no tokens.', 'Click to choose another mode.'],
     'its hover says what the mode adds to the agent\'s context, and that the rest costs nothing');
     const texts = {};
     for (const mode of MODES) {
@@ -331,8 +331,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(texts, {
       interface: ['$(dashboard) Interface', 'Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search'],
       essential: ['$(dashboard) Essential', 'Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)', 'Left out: conversation brief, wake-ups, notices when a detached command stops'],
-      all: ['$(dashboard) All', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)', 'What the extensions show in VS Code costs no tokens.'],
-      custom: ['$(dashboard) Custom', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)', 'What the extensions show in VS Code costs no tokens.'],
+      all: ['$(dashboard) All', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)', 'Text shown only in VS Code costs no tokens.'],
+      custom: ['$(dashboard) Custom', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)', 'Text shown only in VS Code costs no tokens.'],
     }, 'each mode is drawn as soon as it is chosen');
     a.control.state.config['agentTower.chat.conversationBrief'] = false;
     a.control.state.config['agentTower.chat.codex.wakeUps'] = false;
@@ -429,7 +429,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(20);
     const item = a.control.state.status.find((s) => s.id === 'agentTower.tokenMode');
     eq([item.shown, item.tooltip.split('\n')], [true, ['Token mode: All features', CHAT_ON,
-      'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.']],
+      'Text shown only in VS Code costs no tokens.', 'Click to choose another mode.']],
     'with the chat pages alone, the hover lists their features, wake-ups and detached-command notices among them');
     const lines = {};
     for (const mode of MODES) {
