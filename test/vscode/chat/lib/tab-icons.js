@@ -7,8 +7,8 @@
  * The icons of Claude Code's, Codex's and OpenCode's chat tabs, for test/vscode/chat/run.js on the fake backend, in two
  * windows of their own on one home of their own: the first with Agent Tower alone, the next with stand-ins of Claude
  * Code's and Codex's official extensions beside it, whose folders hold logos of their own, drawn here and unlike the
- * official ones. In both, Claude Code's and Codex's tabs carry the official logos packed with Agent Tower
- * (chat/src/host/logo.js), the very same icon files in the one window as in the other. In each, one conversation of each
+ * official ones. In both, the tabs carry the agents' official logos packed with Agent Tower (chat/src/host/logo.js), the
+ * very same icon files in the one window as in the other. In each, one conversation of each
  * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
  * stopped, so that the row shows a green dot, a red dot and none, in a light and a dark theme. The fake backend's
  * conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs (api.test.drawTabAs); which
@@ -202,7 +202,7 @@ async function run(t) {
   const words = {
     claude: (state) => `The first tab's icon is Claude Code's logo, an orange starburst of rays, the same in both themes, with ${dot(state)}${state === 'working' ? ', the logo cut away round it' : ''}.`,
     codex: "The second's is Codex's logo, a knot of six interlaced loops, black in the light theme and white in the dark one, with a red dot at its top right and the logo cut away round it.",
-    opencode: "The third's is the OpenCode mark, an upright rectangular frame fainter in its lower half inside, in the theme's icon grey, with no dot.",
+    opencode: "The third's is OpenCode's logo, an upright rectangular frame with the lower two thirds of its inside filled faintly, near black in the light theme and near white in the dark one, with no dot.",
   };
   const alone = await look('none', [], true, words, '',
     [(o) => shot('tab-icons-none-01-light', o), (o) => shot('tab-icons-none-02-dark-working', o), (o) => shot('tab-icons-none-03-light-working', o)]);
