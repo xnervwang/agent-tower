@@ -269,9 +269,9 @@ test("the approval mode's button is drawn as the mode's pill: its icon and name,
 test("a new Codex conversation's empty page has Codex's wordmark, a line under it and the folder's latest conversations", async () => {
   const welcome = (engine) => (/<div id="welcome">[\s\S]*?<template id="agentMarks">[\s\S]*?<\/template><\/div>/.exec(htmlOf(engine)) || [''])[0];
   const codex = welcome('codex');
-  assert.match(codex, /^<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">/, 'the wordmark, its mark first');
+  assert.match(codex, /^<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">/, 'the wordmark, its mark first');
   assert.match(codex, /d="M13\.795 23\.856/, "Codex's packed logo, as beside its conversations (src/host/logo.js logoFiles)");
-  assert.match(codex, /<\/svg><span class="wordmark-name">Codex<\/span><\/div><p>Ask Codex about this project, or tell it what to change\.<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><template id="agentMarks">/);
+  assert.match(codex, /<\/svg><span class="wordmark-name">Codex<\/span><\/div><p>Ask Codex about this project, or tell it what to change\.<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">/);
   const own = (html) => html.replace(/<div class="wordmark">[\s\S]*?<\/div><p>[^<]*<\/p>/, '');
   assert.equal(own(codex), own(welcome('claude')), 'laid out as on the other pages');
   assert.doesNotMatch(CSS, /#welcome \{/, 'nothing hides it on a Codex page');

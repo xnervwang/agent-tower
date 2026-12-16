@@ -7,8 +7,12 @@
  * The row under the message box with lines selected in an editor beside the chat, for test/vscode/chat/run.js. With the
  * chat about 360 pixels wide, as the Claude Code panel's new look lays out a narrow box (chat/media/chat.css, @container
  * composer): the model's name and the pill for the selection on one line, the pill whole after the name, and the
- * buttons under them with the mode and the send button at their end, two lines in all. With the chat wide the model,
- * the pill and the buttons stay on one line.
+ * buttons under them with the mode and the send button at their end, two lines in all. Wider, as the panel fits its
+ * footer (chat/media/composer-fit.js wide()): one line where the row fits on it, squeezed where it fits only so, the
+ * pill then "3 lines" with no mark and nothing cut short, and the narrow box's two lines where it does not fit even so;
+ * at no width one line with the pill's words cut short. With the chat wide the model, the pill and the buttons stay on
+ * one line, the pill drawn as the panel's selection chip: a fill with corners of 6px 20px high, its lines mark 12px
+ * and a 24px ×.
  */
 
 const fs = require('fs');
@@ -17,6 +21,23 @@ const path = require('path');
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The chat's group about this wide, as when an editor is opened beside the chat in a window of common size. */
 const NARROW_GROUP = 395;
+
+/* How the selection's pill is drawn, read in the page: its fill's corners and inset, its mark, the ×'s box and the cross in
+   it. */
+function pillLookNow() {
+  const pill = document.getElementById('ctxPill'), btn = document.getElementById('addSelection'), x = document.getElementById('ctxDrop');
+  if (!pill || pill.hidden || !btn || !x) return null;
+  const fill = getComputedStyle(pill, '::before'), m = getComputedStyle(btn, '::before'), xs = getComputedStyle(x), cross = getComputedStyle(x, '::before');
+  const pb = pill.getBoundingClientRect(), xb = x.getBoundingClientRect();
+  return { height: Math.round(pb.height), radius: fill.borderTopLeftRadius, inset: [fill.top, fill.bottom], fill: fill.backgroundColor,
+    mark: { shown: m.display !== 'none', width: m.width, height: m.height, mask: m.maskImage !== 'none' || m.webkitMaskImage !== 'none', left: m.marginLeft, right: m.marginRight },
+    x: { width: Math.round(xb.width), height: Math.round(xb.height), radius: xs.borderTopLeftRadius, padding: xs.padding, crossWidth: cross.width, crossMask: cross.maskImage !== 'none' || cross.webkitMaskImage !== 'none' } };
+}
+/* Whether pillLookNow()'s `look` is the panel's selection chip with its mark: a fill 20px high with corners of 6px on the
+   row's 26px, the mark 12px 7px in and 4px before the words, a 24px × with corners of 7px by 8px holding a 12px cross. */
+const chipLook = (look) => !!look && look.height === 26 && look.radius === '6px' && look.inset[0] === '3px' && look.inset[1] === '3px' && look.mark.shown
+  && look.mark.width === '12px' && look.mark.mask && look.mark.left === '7px' && look.mark.right === '4px' && look.x.width === 24 && look.x.height === 24
+  && look.x.radius === '7px 8px' && look.x.padding === '4px 3px' && look.x.crossWidth === '12px' && look.x.crossMask;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
 async function run(t) {
@@ -51,8 +72,12 @@ async function run(t) {
     for (let i = 0; i < mids.length; i++) if (i === 0 || mids[i] - mids[i - 1] > 8) lines++;
     return { composer: document.getElementById('composer').clientWidth, lines, label: btn && !btn.hidden ? btn.textContent : '',
       whole: !!btn && btn.scrollWidth <= btn.clientWidth + 1, model: box(document.querySelector('#tools .model-pill')), pill: box(document.getElementById('ctxPill')),
-      send: box(document.getElementById('send')), first: box(shown.find((e) => !e.matches('.model-pill, .ctx-pill')) || null) };
+      send: box(document.getElementById('send')), first: box(shown.find((e) => !e.matches('.model-pill, .ctx-pill')) || null),
+      fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', rows: document.getElementById('composer').dataset.fit || '',
+      modelCut: (() => { const m = document.getElementById('model'); return !!m && m.scrollWidth > m.clientWidth + 1; })(),
+      words: btn && !btn.hidden ? btn.innerText.trim() : '' };
   });
+  const pillLook = () => chat.evaluate(pillLookNow);
   const same = (a, b) => !!a && !!b && Math.abs(a.mid - b.mid) <= 4;
 
   // N1. About 360 pixels wide: the model's name and the selection on one line, the buttons and the send button under them.
@@ -68,20 +93,50 @@ async function run(t) {
       expect: 'The chat on the left, about 400 pixels wide, a little over a third of the editor area, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box: on one line the model\'s name and, after it, a pill "3 lines selected" with its lines icon and a ×, the words whole; on the line under it the buttons (+, /, the context ring, information, Focus view, sound) and, at the right end, the mode and the send button. No third line, and nothing cut short with an ellipsis.' });
   }
 
+  // N3. From just over 400 pixels to wide: one line with every part whole, squeezed where only that fits (the pill
+  // "3 lines" with no mark), or the narrow box's two lines; never one line with the pill cut short.
+  const seenAt = {};
+  /* The chat's group this wide: its box just over 400 pixels at the first, 541 as with an editor beside the chat in a
+     window of common size. */
+  for (const px of [440, 450, 480, 541, 600, 800]) {
+    await layout(await share(px));
+    chat = await frameWith(page, '#input', 20000);
+    const settled = chat ? await until(async () => {
+      const r = await rowNow();
+      if (!(r.pill && r.model)) return null;
+      const one = r.lines === 1 && same(r.pill, r.model) && same(r.model, r.send) && !r.modelCut;
+      const squeezed = one && r.fit === '1' && r.words === '3 lines' && r.whole;
+      const whole = one && !r.fit && r.words === '3 lines selected' && r.whole;
+      const two = r.lines === 2 && (r.rows === 'lines' || r.composer <= 400) && !r.fit && same(r.pill, r.model) && r.pill.bottom <= r.first.top && same(r.send, r.first) && r.whole;
+      return squeezed || whole || two ? { ...r, kind: squeezed ? 'squeezed' : whole ? 'whole' : 'two lines' } : null;
+    }, 15000) : null;
+    const r = settled || (chat ? await rowNow() : null);
+    seenAt[px] = r && (settled ? settled.kind : 'none');
+    check(!!settled, `with the chat about ${px} pixels wide (its box ${r ? r.composer : '?'}) and 3 lines selected beside it, the row is one line with every part whole (squeezed to "3 lines" with no mark where only that fits) or the narrow box's two lines, never one line with the pill cut short`, r);
+    if (px === 541 && settled) {
+      await picture('n03-beside-541-selection', { features: ['narrow message box with a selection'], part: EDITOR,
+        expect: `The chat on the left, a little over 500 pixels wide, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat's message box ${settled.kind === 'two lines' ? "two lines: the model's name and a pill \"3 lines selected\" with its lines mark and a × on the upper one, the buttons, the mode and the send button on the lower one" : `one line: +, /, the context ring, the model's name whole, a pill "${settled.words}"${settled.kind === 'squeezed' ? ' without a mark, with a × right after its words' : ' with its lines mark and a ×'}, then the information, Focus view and sound buttons, the mode and the send button`}. Nothing is cut short with an ellipsis.` });
+    }
+  }
+  console.log(`  note  narrow composer: the row by width: ${JSON.stringify(seenAt)}`);
+
   // N2. Wide: the model, the pill and the buttons on one line.
   await layout(0.7);
   chat = await frameWith(page, '#input', 20000);
   const wide = chat ? await until(async () => { const r = await rowNow(); return r.composer > 400 && r.pill && r.lines === 1 ? r : null; }, 15000) : null;
   const w = wide || (chat ? await rowNow() : null);
-  check(!!wide && !!w.first && same(w.model, w.send) && same(w.pill, w.first) && w.whole,
-    'with the chat wide the model, the selection\'s pill and the buttons with the send button stay on one line', w);
+  check(!!wide && !!w.first && same(w.model, w.send) && same(w.pill, w.first) && w.whole && !w.fit && w.words === '3 lines selected',
+    'with the chat wide the model, the selection\'s pill and the buttons with the send button stay on one line, the pill saying "3 lines selected"', w);
+  const look = wide ? await pillLook() : null;
+  check(chipLook(look),
+  "the pill is drawn as the panel's selection chip: a fill 20px high with corners of 6px on the row's 26px, its lines mark 12px 7px in and 4px before the words, and a 24px × with corners of 7px by 8px holding a 12px cross", look);
   if (wide) {
     await picture('n02-wide-selection', { features: ['wide message box with a selection'], part: EDITOR,
-      expect: 'The chat on the left, most of the editor area wide, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box one line: +, /, the context ring, the model\'s name, a pill "3 lines selected" with its lines icon and a ×, then the information, Focus view and sound buttons, the mode and the send button at the right end.' });
+      expect: 'The chat on the left, most of the editor area wide, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box one line: +, /, the context ring, the model\'s name, a pill "3 lines selected", then the information, Focus view and sound buttons, the mode and the send button at the right end. The pill is a grey box with slightly rounded corners (not a round-ended capsule), a small mark of lines in a box before its words and a thin × after them.' });
   }
 
   await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg);
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, file).catch(() => {});
 }
 
-module.exports = { run };
+module.exports = { run, pillLookNow, chipLook };

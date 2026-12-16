@@ -1,0 +1,112 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A command on a Claude Code request card that the user can change before allowing it (media/claude-command-edit.js),
+   as the Claude Code panel's new look draws its box. Only a box the script made a text box carries the attributes these
+   rules ask for, so a page whose agent takes no changed command keeps its box as it was. */
+
+/* Under the pointer, the box the user can type in has the strong hairline for its edge, and so has the row under it at
+   its sides and foot. With the focus in it, the box, or one that only takes the focus, is ringed in the page's accent
+   1px inside its edge (2px in a high contrast theme), the row under it ringed at its sides and foot, the row's fade 1px
+   in from its sides. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[contenteditable]:hover {
+  border-color: var(--at-hairline-strong);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[contenteditable]:hover + .cmd-row {
+  border-right-color: var(--at-hairline-strong);
+  border-bottom-color: var(--at-hairline-strong);
+  border-left-color: var(--at-hairline-strong);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[role="textbox"]:focus {
+  border-color: var(--at-accent);
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[role="textbox"]:focus {
+  outline-width: 2px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[role="textbox"]:focus + .cmd-row {
+  border-right-color: color-mix(in srgb, var(--at-accent) 99%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--at-accent) 99%, transparent);
+  border-left-color: color-mix(in srgb, var(--at-accent) 99%, transparent);
+  box-shadow: inset 1px -1px var(--at-accent), inset -1px -1px var(--at-accent);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[role="textbox"]:focus + .cmd-row[data-below]::before {
+  left: 1px;
+  right: 1px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[role="textbox"]:focus + .cmd-row > .cmd-top-fade {
+  inset: auto 1px calc(100% + var(--in-view) - 2px - var(--height));
+  border-radius: 6px 6px 0 0;
+}
+
+/* Once changed, the box lays its lines out as they were typed: spaces kept and wrapping where they fall, every row of a
+   line 2ch past the "$", no hooked arrow, no word or step kept whole. With the focus in it, the last line stays half a
+   line clear of the row under the box, the fade over that row is a 2px edge and the one at the box's top goes. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-edited] {
+  padding-left: calc(8px + 2ch);
+  white-space: break-spaces;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-edited] > .cmd-line {
+  position: static;
+  padding-left: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-edited] > .cmd-line::after {
+  content: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-edited] > .cmd-chain {
+  container-type: normal;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-edited] .cmd-word,
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-edited] > .cmd-chain > .cmd-step[data-up-to] {
+  white-space: inherit;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-edited]:focus {
+  scroll-padding-bottom: .5em;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[data-edited]:focus + .cmd-row[data-below]::before {
+  height: 2px;
+  mask-image: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[data-edited]:focus + .cmd-row > .cmd-top-fade {
+  display: none;
+}
+/* Under a changed command the row's button starts at the row's own padding, with no hooked arrow before it. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[data-edited] + .cmd-row > .cmd-more {
+  margin-left: 2px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[data-edited] + .cmd-row[data-goes-on] > .cmd-more::before {
+  content: none;
+}
+
+/* While the focus is in the box, the key at the right of No says how to leave it. */
+body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-what.mono[contenteditable]:focus) .perm-actions > button[data-esc="Esc"]::after {
+  content: "Tab to leave the command";
+}
+
+/* Under a command that cannot be changed, the line that says why, in the read ink at the chat's size on lines 1.45
+   high, 6px over what follows. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-cmd-note {
+  margin: 0 0 6px;
+  color: var(--at-ink-read);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* Over the box of a call that ran a command the user changed on its card, while the row is open, right under the call's
+   name: "Claude’s request, before it was changed" in the quiet ink at 12/13 of the chat's size, on a line of the chat's
+   size 1.5 high. */
+.tool > .tool-changed {
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+.tool > .tool-changed > .tool-changed-words {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  color: var(--cc-quiet, var(--muted));
+}
+.tool:not(.open) > .tool-changed, .tool > .tool-changed[hidden] {
+  display: none;
+}

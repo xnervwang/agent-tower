@@ -99,6 +99,6 @@ test("the pinned copy's time leaves its first line as high as the others, as you
   const at = CSS.indexOf('\nbody:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {');
   assert.ok(at >= 0, "chat.css has the rule of the pinned copy's time");
   const body = CSS.slice(at, CSS.indexOf('}', at));
-  assert.match(body, /\n\s*font-size: var\(--small\);/, 'in the smaller font');
+  assert.match(body, /\n\s*font-size: var\(--at-stamp-size\);/, "in the times' smaller font");
   assert.match(body, /\n\s*line-height: 1;/, 'on a line of its own font size, inside the line of the words');
 });

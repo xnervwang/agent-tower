@@ -2595,6 +2595,10 @@ function createConversation(opts) {
     conv.stop(RELAUNCH);
     return true;
   };
+  /* The window's channels changed (index.js): the options say again which channels there are and the one the
+     conversation runs on now (channel-pin.js current), so that a page that shows it draws its channel button as the
+     list now stands: there with two channels or more, gone with one. */
+  conv.channelsChanged = () => { emit({ type: 'options', options: conv.options() }); };
 
   /* Closes the process's input; `reason`, what stops it, goes to the log with the process id, as does its exit (onExit).
      With `kill`, a process that has not exited after the exit wait is killed. */
@@ -2889,6 +2893,10 @@ function createConversation(opts) {
   };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
+  /* The version that answer gives (contract.js programVersion), '' before it; read in the conversation host after each
+     event for the windows' copies (remoteFields). */
+  conv.programVersion = () => (info && typeof info.claude_code_version === 'string' ? info.claude_code_version : '');
+  conv.remoteFields = [...new Set([...(Array.isArray(conv.remoteFields) ? conv.remoteFields : []), 'programVersion'])];
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
      turn that showed its context with no window has it now, in a usage event outside any turn; and the newest reply
      kept without a window, shown with none or with a million for the [1m] mark, is kept with the one its model now has,

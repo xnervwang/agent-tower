@@ -142,9 +142,12 @@ async function run(t) {
     ids.push(idle.id, busy.id, notice.id, long.id, asker.id);
     if (!check(!!idle.f && !!busy.f && !!notice.f && !!long.f && !!asker.f && new Set([idle.id, busy.id, notice.id, long.id, asker.id]).size === 5,
       'five conversations open in the host, Held idle, Held busy, Held notice, Held long and Held ask', { idle: idle.id, busy: busy.id, notice: notice.id, long: long.id, ask: asker.id })) return;
+    /* Each sent from its tab in front, as the user sends one: a page whose tab is behind another draws a reply's words
+       only once it is shown again (chat/media/chat.js scheduleRender), so its reply cannot be waited for there. */
     const inBackground = async (c, text) => {
-      await say(c.f, text);
-      await answered(c.f, 'started');
+      const g = (await pageOf(c.id)) || c.f;
+      await say(g, text);
+      await answered(g, 'started');
       return until(async () => { const h = await held(c.id); return h.length === 1 && h[0].state === 'background' ? h : null; }, 15000);
     };
     const longStarted = Date.now();

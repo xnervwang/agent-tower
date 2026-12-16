@@ -91,6 +91,23 @@ test('the card\'s view is the log\'s height and the 35px over it, at most the pa
   assert.equal(C.OVER_TOP, 35);
 });
 
+test("the bar under the log takes the blocks it shows from the view, not the room around them, as the panel takes its message box's stack", () => {
+  const styles = new Map();
+  const win = { getComputedStyle: (e) => styles.get(e) || { display: 'block', position: 'static' } };
+  const status = { clientHeight: 20, hidden: true };
+  const banner = { clientHeight: 57 };
+  const dock = { clientHeight: 106 };
+  const menu = { clientHeight: 300 };
+  styles.set(menu, { display: 'block', position: 'absolute' });
+  const gone = { clientHeight: 30 };
+  styles.set(gone, { display: 'none', position: 'static' });
+  /* The bar 24px of fade over the log and 16px under the message box: 146px high, the blocks in it 106px. */
+  assert.equal(C.underOf({ offsetHeight: 146, children: [status, dock, menu, gone] }, win), 106, 'the message box, not the bar\'s own room, nor what is hidden or floats over it');
+  assert.equal(C.underOf({ offsetHeight: 203, children: [banner, dock] }, win), 163, 'a notice over the message box is one of its blocks');
+  assert.equal(C.underOf(null, win), 0);
+  assert.equal(C.viewOf(864, 899, C.underOf({ offsetHeight: 146, children: [dock] }, win)), 793, 'the page 899px high: 899 less the message box');
+});
+
 test('a command up to half the view and 39px (at 13px) is given more room before it scrolls', () => {
   assert.equal(C.wantsRoom(379, 767), true, 'the panel shows a command 379px high whole on a view of 767px');
   assert.equal(C.wantsRoom(422.5, 767), true);
@@ -202,13 +219,11 @@ test('the command\'s box scrolls with an 8px gutter at its right and no padding 
 });
 
 test('the box is held to 40% of the view and 1.85 lines more, 40% once it scrolls, and gives way first on the card', () => {
-  const card = declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`);
-  assert.equal(card['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
-  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win. */
-  const base = declOf(CAP, CARD);
-  assert.deepEqual([base['--view'], base['--rows'], base['--around']], ['100vh', '36', '118px']);
-  assert.equal(card['--rows'], undefined);
-  assert.equal(card['--around'], undefined);
+  assert.equal(declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`)['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
+  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win; the room is
+     every open card's, whatever it asks. */
+  const card = declOf(CAP, CARD);
+  assert.deepEqual([card['--view'], card['--rows'], card['--around']], ['100vh', '36', '118px']);
   assert.equal(card['--room'], 'max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)))');
   assert.equal(card['max-height'], 'calc(var(--room) + 2 * 10px + 2 * 1px)', 'the room inside the card\'s 10px padding and 1px edge');
   assert.equal(card['overflow-y'], 'auto');
@@ -302,7 +317,7 @@ function page({ innerHeight = 899, log = 864, bar = 135 } = {}) {
     activeElement: null,
     createElement: (tag) => node(tag),
     createTreeWalker: () => ({ nextNode: () => null }),
-    getElementById: (id) => (id === 'log' ? { clientHeight: log } : id === 'bottom' ? { offsetHeight: bar } : null),
+    getElementById: (id) => (id === 'log' ? { clientHeight: log } : id === 'bottom' ? { offsetHeight: bar + 40, children: [{ clientHeight: bar }] } : null),
   };
   doc.defaultView = {
     innerHeight,

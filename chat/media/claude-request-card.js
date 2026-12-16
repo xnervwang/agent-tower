@@ -286,7 +286,8 @@
   /*
    * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
-   * has them; `counts` { added, removed } or null; `note` what it says of a review (`review`, reviewOf's), with
+   * has them; `counts` { added, removed, rough? } or null, `rough` when the change's lines were too many to compare in
+   * full; `note` what it says of a review (`review`, reviewOf's), with
    * `version` the words of its button ('' for none). After a review, Claude's change is not what Yes makes
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
@@ -306,7 +307,8 @@
     const rows = base ? cardRows(base.rows) : [];
     const shown = base ? { ...base, rows: edit ? rows.map(unnumbered) : rows } : null;
     const whole = !base || (tool === 'Write' && base.kind === 'write');
-    const counts = !whole && (!note || !theirs) && (base.added || base.removed) ? { added: base.added || 0, removed: base.removed || 0 } : null;
+    const counts = !whole && (!note || !theirs) && (base.added || base.removed)
+      ? { added: base.added || 0, removed: base.removed || 0, ...(base.rough === true ? { rough: true } : {}) } : null;
     return {
       change: shown,
       folder: folderOf(r.path, inFolder),
@@ -427,19 +429,31 @@
     if (key === 'End') return count - 1;
     return -1;
   }
-  /* As the panel's menu does, `menu` is marked data-roving from the first move of the pointer over it until the pointer
-     leaves it or a key moves the focus among `items`; while it is marked the row under the pointer is the one lit
-     (claude-look.css), and a key moves the focus on from that row. */
+  /*
+   * As the panel's menu does, `menu` is marked data-roving="pointer" as the pointer moves over it, and "keys" once a key
+   * moves the focus among `items` or picks one (keys()), or the focus comes into it shown as the keys put it
+   * (:focus-visible). The pointer leaving it marks it "keys" while the focus in it is shown so, else unmarks it. While it
+   * is marked "pointer" the row under the pointer is the one lit, a key moves the focus on from that row (from()), and
+   * Enter or Space picks it (pressed()); while it is marked "keys" the row with the focus is lit and framed
+   * (claude-look.css).
+   */
   function rovePlaceMenu(menu, items) {
-    const roving = () => menu.getAttribute('data-roving') === 'pointer';
-    menu.addEventListener('pointermove', () => { if (!roving()) menu.setAttribute('data-roving', 'pointer'); });
-    menu.addEventListener('pointerleave', () => { menu.removeAttribute('data-roving'); });
-    menu.addEventListener('keydown', (e) => {
-      if (!roving() || menuStep(0, e.key, items.length) < 0) return;
-      const under = items.find((b) => typeof b.matches === 'function' && b.matches(':hover'));
-      if (under) under.focus();
-      menu.removeAttribute('data-roving');
-    }, true);
+    const mark = () => menu.getAttribute('data-roving');
+    const shown = () => items.some((b) => typeof b.matches === 'function' && b.matches(':focus-visible'));
+    const keys = () => { if (mark() !== 'keys') menu.setAttribute('data-roving', 'keys'); };
+    const under = () => (mark() === 'pointer' && items.find((b) => typeof b.matches === 'function' && b.matches(':hover'))) || null;
+    menu.addEventListener('pointermove', () => { if (mark() !== 'pointer') menu.setAttribute('data-roving', 'pointer'); });
+    menu.addEventListener('pointerleave', () => { if (shown()) keys(); else menu.removeAttribute('data-roving'); });
+    menu.addEventListener('focusin', () => { if (shown()) keys(); });
+    return {
+      keys,
+      /* The place among `items` a key moves the focus on from: the row under the pointer while the menu is marked
+         "pointer", else `active`'s. */
+      from: (active) => items.indexOf(under() || active),
+      /* While the menu is marked "pointer", the row under the pointer, or null between rows, the mark then "keys";
+         undefined otherwise. */
+      pressed: () => { if (mark() !== 'pointer') return undefined; const b = under(); keys(); return b; },
+    };
   }
 
   /* How long the pointer rests on a place, or the keys stay on it, before its tip shows; how long a tip the keys showed
@@ -556,8 +570,8 @@
    * Opens the menu of `places` under `anchor`, the element it is opened from, `place` checked, in document `doc`, and
    * puts it again whenever it or `card`, the request's card, changes size (menuSpot). The anchor is marked data-open
    * while it is open. Each place is described by its tip, `tips[place]`, which shows beside the menu while there is room
-   * for it (placeTips). A click on an item, Enter or Space on it, calls onPick(place) for a place other than the one
-   * checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
+   * for it (placeTips). A click on an item, Enter or Space on it, or on the row under the pointer while the pointer roves
+   * the menu (rovePlaceMenu), calls onPick(place) for a place other than the one checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
    * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
    * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
    * focus left where it went. A mouse button pressed anywhere on the menu or beside it moves no focus, so the focus
@@ -585,7 +599,7 @@
     });
     const items = rows.map((r) => r.button);
     menu.append(...items);
-    rovePlaceMenu(menu, items);
+    const rove = rovePlaceMenu(menu, items);
     cover.append(menu);
     const tip = placeTips({ doc, el, view, menu, host: cover, rows });
     let done = false;
@@ -621,13 +635,19 @@
        without a modifier, which move in the menu and go no further. Esc and Tab close it, and they and any other key
        without Ctrl, Meta or Alt are marked taken (default prevented), so that the page's own keys, the numbers that
        answer the request and Esc that declines it, skip them; Enter and Space are left to press the item with the
-       focus. */
+       focus, except that with no modifier, while the pointer roves the menu, they click the row under it in place of
+       that item, and are taken too. */
     menu.addEventListener('keydown', (e) => {
       tip.hide();
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(''); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const to = e.shiftKey ? -1 : menuStep(items.indexOf(doc.activeElement), e.key, items.length);
-      if (to >= 0) { e.preventDefault(); e.stopPropagation(); items[to].focus(); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && !e.shiftKey) {
+        const b = rove.pressed();
+        if (b) { e.preventDefault(); b.click(); }
+        return;
+      }
+      const to = e.shiftKey ? -1 : menuStep(rove.from(doc.activeElement), e.key, items.length);
+      if (to >= 0) { e.preventDefault(); e.stopPropagation(); items[to].focus(); rove.keys(); return; }
       if (e.key !== 'Enter' && e.key !== ' ') e.preventDefault();
     });
     doc.body.append(cover);

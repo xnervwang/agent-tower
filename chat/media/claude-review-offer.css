@@ -44,6 +44,6 @@
   filter: brightness(1.1);
 }
 .cl-review-offer button:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }

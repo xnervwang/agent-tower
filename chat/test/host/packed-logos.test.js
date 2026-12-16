@@ -128,7 +128,7 @@ function pageHtml(engine) {
   return ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
 }
-const wordmarkOf = (html) => /<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
+const wordmarkOf = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
 const rowMarkOf = (html, agent) => new RegExp(`<svg data-agent="${agent}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">([\\s\\S]*?)</svg>(?=<svg data-agent=|</template>)`).exec(html)[1];
 /* A packed file's drawing as the page holds it: inside an <svg> of the 24-unit box, on one line (the page's empty view
    is one line of its HTML), without its title. */

@@ -6,22 +6,23 @@
    (claude-command-cap.js gives the card its view and the takes, the box data-full, and fills the row). After
    claude-look.css, whose rules for the card and the command's box these add to. A Codex page keeps its own. */
 
-/* The card with a command is at most its room: 70% of its view, or 36 of the chat's lines when that is more, up to the
-   view less 118px. The panel counts that room inside the card's 10px padding and 1px edge above and below, which this
-   card's height takes in. A command given more room has the card's room grow to the view less 118px and its own share
-   to half the view, then the room to the view less 90px. A card still over its room scrolls. Of what is on the card
-   only the command's box gives way. The lines and the margin the room is worked out from are set on any open card, so
-   that the takes, which change them, come after them. */
+/* A card is at most its room, whatever it asks: 70% of its view, or 36 of the chat's lines when that is more, up to the
+   view less 118px (claude-box-cap.js gives a card without a command its view). The panel counts that room inside the
+   card's 10px padding and 1px edge above and below, which this card's height takes in. A command given more room has
+   the card's room grow to the view less 118px and its own share to half the view, then the room to the view less 90px.
+   A card still over its room scrolls. Of what is on a card with a command only the command's box gives way. The lines
+   and the margin the room is worked out from are set on this rule, so that the takes, which change them, come after
+   it. */
 body:not([data-agent="Codex"]) .permission:not(.settled) {
   --view: 100vh;
   --rows: 36;
   --around: 118px;
-}
-body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-what.mono:not([hidden])) {
   --room: max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)));
-  --command-height: calc(var(--view) * var(--command-share, .4));
   max-height: calc(var(--room) + 2 * 10px + 2 * 1px);
   overflow-y: auto;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-what.mono:not([hidden])) {
+  --command-height: calc(var(--view) * var(--command-share, .4));
 }
 body:not([data-agent="Codex"]) .permission:not(.settled)[data-command-takes~="room"] {
   --rows: 999;

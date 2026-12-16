@@ -334,5 +334,16 @@ test('the page loads the style after the new look\'s and the script before chat.
   assert.ok(fill > 0, 'chat.js fills the box with the command');
   assert.match(lines[fill], /if \(lines\.mono && AGENT !== 'Codex' && window\.CommandLines\) window\.CommandLines\.fill/);
   assert.match(lines[fill + 1], /else entry\.what\.textContent = inFolder\(lines\.what\);/);
-  assert.match(lines[fill - 1], /entry\.what\.classList\.toggle\('mono', lines\.mono\);/, 'as a command box, before it is measured');
+  /* A Claude Code page's command, which the user can change on the card (claude-command-edit.js), is filled in the line
+     before: with the command as the call has it, and not while the user is typing in the box. */
+  assert.match(lines[fill - 1], /if \(typed !== null\) \{ if \(!CE\.typing\(entry\.what, item\.requestId\)\) window\.CommandLines\.fill\(entry\.what, typed\); \}/);
+  assert.match(lines[fill - 2], /entry\.what\.classList\.toggle\('mono', lines\.mono\);/, 'as a command box, before it is measured');
+});
+
+test('an empty line of the command holds a break, for a caret to be put in once the box can be typed in', () => {
+  const M = fresh();
+  const p = page();
+  const b = p.box();
+  M.fill(b, 'echo a\n\necho b');
+  assert.deepEqual(b.children.map((d) => d.childNodes.map((n) => n.tagName || n.textContent)), [['echo a'], ['BR'], ['echo b']]);
 });
