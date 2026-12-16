@@ -259,3 +259,11 @@ test('a high contrast theme: answers framed by the contrast border, the lit one 
   const title = of(`${HC} #modelMenu .model-menu-title`);
   assert.deepEqual([title.color, title['font-weight']], ['var(--cc-quiet)', '600']);
 });
+
+test('a high contrast theme: the question card\'s main button in the text colour once it can be pressed, the header shown underlined twice', () => {
+  const HC = 'body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"])';
+  const b = of(`${HC} .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled)`);
+  assert.deepEqual([b.background, b.color, b['box-shadow']], ['var(--cc-main-fill)', 'var(--cc-main-text)', 'inset 0 0 0 1px var(--vscode-contrastBorder)']);
+  assert.equal(of('body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active')['box-shadow'], 'inset 0 -1px');
+  assert.equal(RULES.filter((r) => /vscode-high-contrast/.test(r.selector) && /\.perm-fold/.test(r.selector)).length, 0, 'the fold button keeps the quiet ink there, as the panel\'s');
+});
