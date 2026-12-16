@@ -207,14 +207,16 @@ module.exports = async ({ eq, ok, note, tmp, root, wait }) => {
     const { createRunners } = require(path.join(root, 'src', 'agent-host', 'runners.js'));
     const d = dirs(tmp('adopt-runner'));
     const first = createRunners({ d });
-    /* Six megabytes of numbered lines, then a line for each line it reads. */
+    /* Six megabytes of numbered lines, `whole`, then a line for each line it reads. */
     const script = "let s='';for(let i=0;i<60000;i++)s+=String(i).padStart(8,'0')+' '+'z'.repeat(91)+'\\n';process.stdout.write(s);"
       + "process.stdin.setEncoding('utf8');process.stdin.on('data',(t)=>process.stdout.write('got '+t));";
+    let whole = '';
+    for (let i = 0; i < 60000; i++) whole += `${String(i).padStart(8, '0')} ${'z'.repeat(91)}\n`;
     const prog = first.spawn(process.execPath, ['-e', script], { cwd: d.base, env: process.env });
     const chunks = [];
     prog.stdout.on('data', (b) => chunks.push(b));
-    const SIZE = 60000 * 100;
-    await until(() => chunks.reduce((n, b) => n + b.length, 0) >= SIZE, 'the program\'s output');
+    /* The first host has all of it before it hands the program over. */
+    await until(() => chunks.reduce((n, b) => n + b.length, 0) >= whole.length, 'the program\'s output');
     const before = Buffer.concat(chunks).toString('utf8');
     prog.checkpoint({ engine: 'test' });
     prog.detach();
@@ -237,10 +239,10 @@ module.exports = async ({ eq, ok, note, tmp, root, wait }) => {
     c.conn.sock.write([...sent, { t: 'status' }, { t: 'write', data: Buffer.from('more\n').toString('base64') }].map((m) => `${JSON.stringify(m)}\n`).join(''));
     await until(() => Buffer.concat(back).toString('utf8').endsWith('got more\n'), 'the output read again and what came after');
     /* The last chunk of the output read again, before what the program said after the follow. */
-    const caughtUp = kinds.reduce((last, k, i) => (/^out \d+$/.test(k) && Number(k.slice(4)) < SIZE ? i : last), -1);
+    const caughtUp = kinds.reduce((last, k, i) => (/^out \d+$/.test(k) && Number(k.slice(4)) < whole.length ? i : last), -1);
     const status = kinds.indexOf('status');
-    eq([status > 0, status < caughtUp, Buffer.concat(back).toString('utf8') === `${before}got more\n`, gaps],
-      [true, true, true, 0], 'the runner answers while it sends the output again, and the output comes whole, what the program said meanwhile after it');
+    eq([before === whole, status > 0, status < caughtUp, Buffer.concat(back).toString('utf8') === `${whole}got more\n`, gaps],
+      [true, true, true, true, 0], 'the runner answers while it sends the output again, and the output comes whole, what the program said meanwhile after it');
     await later.stopAll({ waitMs: 5000 });
   }
 
