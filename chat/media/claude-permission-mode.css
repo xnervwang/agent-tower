@@ -22,6 +22,9 @@
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   line-height: 1.65;
   overflow-wrap: anywhere;
+  /* At most 45% of the room over the message box, as the panel's; past that the words scroll under a × that stays. */
+  max-height: calc((100vh - 60px) * .45);
+  overflow-y: auto;
 }
 body.vscode-light .cl-mode-line, body.vscode-high-contrast-light .cl-mode-line {
   --cl-info-mark: #4a63af;
@@ -113,6 +116,8 @@ body.vscode-high-contrast .cl-mode-line-more:hover {
   flex: none;
   display: flex;
   align-items: center;
+  position: sticky;
+  top: -4px;
   margin-block: calc(.5lh - 10px);
   margin-left: auto;
   padding: 2px 4px;

@@ -97,6 +97,7 @@ test('the line sits 8px under its top and 11px in, in the panel\'s notice size o
   assert.equal(r['line-height'], '1.65');
   assert.equal(r['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', 'the panel\'s secondary size: 12px at the chat\'s 13px');
   assert.equal(r['--cl-info-mark'], 'oklab(from #4a63af .72 a b)', 'the banner tint at a lightness of .72 in a dark theme');
+  assert.deepEqual([r['max-height'], r['overflow-y']], ['calc((100vh - 60px) * .45)', 'auto'], 'at most 45% of the room over the message box, then it scrolls');
   assert.equal(rule('body.vscode-light .cl-mode-line, body.vscode-high-contrast-light .cl-mode-line')['--cl-info-mark'], '#4a63af', 'the tint itself in a light one');
   const sign = rule('.cl-mode-line > .codicon-info');
   assert.deepEqual([sign['font-size'], sign.color, sign['margin-top']], ['16px', 'var(--cl-info-mark)', '2px']);
@@ -126,11 +127,12 @@ test('Learn more is a bordered button floated to the right end of the words\' la
   assert.match(link['text-decoration'], /^underline /);
 });
 
-test('the × is in the quiet ink, centred on the first line', () => {
+test('the × is in the quiet ink, centred on the first line, and stays while the words scroll', () => {
   const x = rule('.cl-mode-line-close');
   assert.match(x.color, /^var\(--cc-quiet\b/);
   assert.equal(x['margin-block'], 'calc(.5lh - 10px)');
   assert.equal(x.padding, '2px 4px');
+  assert.deepEqual([x.position, x.top], ['sticky', '-4px'], 'and stays in sight while long words scroll');
 });
 
 test('in a high contrast theme the line is a box of its own over the message box\'s edge, the box\'s own edge under it', () => {
