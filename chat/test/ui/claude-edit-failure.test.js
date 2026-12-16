@@ -243,7 +243,7 @@ test('the style sheets draw the pill, the arrow, the box and the line as the pan
   for (const d of ['background: none;', 'outline-color: var(--cc-error-text);', 'color: var(--cc-error-text);']) assert.ok(hc.includes(d), d);
   assert.match(CSS, /--ef-error-mark: oklch\(from var\(--cc-error\) clamp\(\.65, l, \.68\) max\(c, \.19\) h \/ 1\);/);
   assert.match(CSS, /--ef-error-label: oklch\(from var\(--cc-error-text\) \.85 min\(c, \.11\) h\);/);
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before').includes("content: '\\eab6';"));
+  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.shut-row:not(.open)):has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before').includes("content: '\\eab6';"));
   assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
   assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   const line = rule(NOTES_CSS, '.tool > .cn-why');

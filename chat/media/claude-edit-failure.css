@@ -51,7 +51,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state.ef-
 }
 
 /* After Failed, while the row shows the change's lines that it folds, the arrow is in the row's flow 3px after the word,
-   always shown, as after a change's counts (claude-row-look.css); no other arrow shows before the word. */
+   always shown, as after a change's counts (claude-row-look.css), also while the head shows a button of its own (Open in
+   editor, claude-write-open.js), as the panel's head has both; no other arrow shows before the word. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before {
   display: none;
 }
@@ -60,14 +61,14 @@ body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])
   margin: 0 -2px 0 -3px;
   direction: ltr;
 }
-body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before {
+body:not([data-agent="Codex"]) .tool.ef-failed:not(.shut-row:not(.open)):has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before {
   content: '\eab6';
   padding: 0;
   background: none;
   box-shadow: none;
   opacity: 1;
 }
-body:not([data-agent="Codex"]) .tool.open:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before {
+body:not([data-agent="Codex"]) .tool.open.ef-failed:not(.shut-row:not(.open)):has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before {
   content: '\eab4';
 }
 
@@ -91,7 +92,7 @@ body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .out-wrap > pre {
   padding: 2px 4px 2px 6px;
   color: var(--cc-primary, var(--vscode-foreground));
 }
-body:not([data-agent="Codex"]) .tool.ef-failed .tool-out:has(~ .tool-diff:not([hidden])) > .out-wrap > pre {
+body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:has(> .tool-diff:not([hidden])) > .tool-out > .out-wrap > pre {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 body:not([data-agent="Codex"]) .tool.ef-failed .tool-out:not([hidden]) ~ .tool-diff:not([hidden]) {
