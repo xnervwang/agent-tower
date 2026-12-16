@@ -5,8 +5,11 @@
 'use strict';
 /*
  * The lines of the change in Claude Code's request card for a file, as the Claude Code panel's new look draws them, for
- * the chat page (media/chat.js drawChange, for the card media/claude-request-card.js fileCard gives). The tests require
- * this file; the page loads it as window.ClaudeCardDiff before chat.js.
+ * the chat page (media/chat.js drawChange, for the card media/claude-request-card.js fileCard gives). The panel draws
+ * the change on an edit's or a write's row the same way, and so does the page on a Claude Code or an OpenCode page
+ * (changePainter), once the change is in view (whenSeen), with the change of a call that ended in an error drawn not
+ * applied (rowNotApplied); and a Claude Code reply's code blocks take the same kinds and colours (blockHtml). The
+ * tests require this file; the page loads it as window.ClaudeCardDiff before chat.js.
  *
  * - The characters a changed line changed (changedIn): a removed line and an added line of the same run are paired
  *   when they look alike (partners), the two are cut into words, runs of spaces and single other characters, and the
@@ -399,6 +402,101 @@
     };
   }
 
+  /* The file a row naming one of the files of a change names ({ k: 'f', t }: "Update a/b.js", "Move to c.js", or the
+     path alone). */
+  const FILE_HEAD = /^(?:(?:Add|Update|Delete) |Move to )/;
+  const headPath = (r) => textOf(r).replace(FILE_HEAD, '').trim();
+
+  /* What draws the rows of change `change` ({ path, rows }) on a call's row (media/chat.js drawChange), as painter
+     does those of one file: the rows are taken in stretches, a row naming a file or starting a hunk ending one, and
+     each stretch is coloured and marked by itself, in the language of the file the change names or, after a row naming
+     another, of that one. */
+  function changePainter(hl, change, doc) {
+    const path = change && typeof change.path === 'string' ? change.path : '';
+    return (rows) => {
+      const list = Array.isArray(rows) ? rows : [];
+      const at = new Map();
+      let file = path;
+      let start = 0;
+      const close = (end) => {
+        if (end > start) {
+          const paint = painter(hl, file, doc)(list.slice(start, end));
+          for (let i = start; i < end; i++) at.set(i, [paint, i - start]);
+        }
+        start = end + 1;
+      };
+      list.forEach((r, i) => {
+        if (!r || (r.k !== 'f' && r.k !== '@')) return;
+        close(i);
+        if (r.k === 'f' && headPath(r)) file = headPath(r);
+      });
+      close(list.length);
+      return (i, span) => { const x = at.get(i); if (x) x[0](x[1], span); };
+    };
+  }
+
+  /* Runs `draw` once box `box` is in view, as the Claude Code panel colours a change only once it is scrolled into view:
+     watched by one IntersectionObserver (`Observer`) for all boxes, a box hidden (a closed row) never in view until it
+     shows. Called again for the same box before that, the later `draw` takes the place of the earlier. Without an
+     Observer, `draw` runs at once. */
+  let seen = null;
+  const waiting = new WeakMap();
+  function whenSeen(box, draw, Observer) {
+    if (typeof Observer !== 'function' || !box) { draw(); return; }
+    if (!seen) {
+      seen = new Observer((entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const d = waiting.get(e.target);
+          waiting.delete(e.target);
+          seen.unobserve(e.target);
+          if (d) d();
+        }
+      });
+    }
+    waiting.set(box, draw);
+    seen.unobserve(box);
+    seen.observe(box);
+  }
+
+  /* Whether a call's row draws its change not applied, as the Claude Code panel's new look draws the change of a call
+     that ended in an error (declined, failed, blocked, stopped): nothing in it coloured or filled. `item` is the call
+     ({ state, outcome }). */
+  function rowNotApplied(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    return it.state === 'error' || it.state === 'aborted' || it.outcome === 'declined' || it.outcome === 'interrupted';
+  }
+
+  /* ---------- a reply's code block ---------- */
+
+  /* A code block longer than these, in characters or lines, or with a line over LINE_CHARS, stays plain, as on the
+     Claude Code panel. */
+  const BLOCK_CHARS = 15000;
+  const BLOCK_LINES = 1000;
+  const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => HTML_ESCAPES[c]);
+
+  /* The HTML of code block `code` of a reply in language `lang` (the first word after its fence), coloured by
+     highlight.js `hl` in the kinds the change's lines are (span.cc-code-<kind>, media/claude-card-diff.css); '' to
+     leave it plain: no language highlight.js knows, or a block over the bounds. */
+  function blockHtml(hl, code, lang) {
+    const text = typeof code === 'string' ? code : '';
+    const name = String(lang || '').trim().split(/\s+/)[0].toLowerCase();
+    if (!hl || !name || !text || typeof hl.highlight !== 'function' || typeof hl.getLanguage !== 'function' || text.length > BLOCK_CHARS) return '';
+    const lines = text.replace(/(?:\r\n|\r|\n)$/, '').split(/\r\n|\r|\n/);
+    if (lines.length > BLOCK_LINES || lines.some((l) => l.length > LINE_CHARS)) return '';
+    let html;
+    let language;
+    try {
+      language = hl.getLanguage(name);
+      if (!language) return '';
+      html = hl.highlight(text, { language: name, ignoreIllegals: true }).value;
+    } catch (_) { return ''; }
+    return linesOf(treeOf(html), language.name || '')
+      .map((line) => line.map((p) => (p.kind ? `<span class="cc-code-${p.kind}">${escapeHtml(p.text)}</span>` : escapeHtml(p.text))).join(''))
+      .join('\n');
+  }
+
   /* ---------- the theme's colours ---------- */
 
   const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -445,5 +543,5 @@
   }
 
   return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, codeOf, pieces, paintText,
-    painter, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS, DIFF_CELLS };
+    painter, changePainter, whenSeen, rowNotApplied, blockHtml, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS, DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES };
 }));

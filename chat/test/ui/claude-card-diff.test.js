@@ -224,7 +224,7 @@ test("the page asks for the theme's colours, takes its last answer and asks agai
 
 test('every kind has its colour on the card, the kinds and the marks in the colours the panel takes them from', () => {
   for (const k of CD.KINDS) {
-    assert.match(CSS, new RegExp(`\\.perm-diff\\.cc-card \\.cc-code-${k} \\{ color: var\\(--cc-code-${k}\\); \\}`), `the kind ${k} has its colour`);
+    assert.match(CSS, new RegExp(`:is\\(\\.perm-diff\\.cc-card, \\.tool-diff\\.cc-row, \\.md pre code\\) \\.cc-code-${k} \\{ color: var\\(--cc-code-${k}\\); \\}`), `the kind ${k} has its colour`);
     assert.match(CSS, new RegExp(`--cc-code-${k}:`), `and a colour of its own on the page`);
   }
   const block = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
@@ -233,17 +233,17 @@ test('every kind has its colour on the card, the kinds and the marks in the colo
   assert.match(block('body.vscode-high-contrast-light'), /--cc-code-control: #b5200d;/);
   assert.match(block('body'), /--cc-word-add: oklch\(from var\(--vscode-diffEditor-insertedTextBackground/, "a changed word on the theme's inserted text fill");
   assert.match(block('body'), /--cc-word-del: rgb\(from var\(--vscode-diffEditor-removedTextBackground/, "and on its removed text fill");
-  assert.match(block('.perm-diff.cc-card .cc-word'), /color: var\(--at-ink-strong\);/, 'a changed word in the strong ink');
-  assert.match(CSS, /\.perm-diff\.cc-card\.not-applied \[class\^="cc-code-"\], \.perm-diff\.cc-card\.not-applied \.cc-word \{\n {2}color: inherit;\n {2}background: none;/,
+  assert.match(block(':is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word'), /color: var\(--at-ink-strong\);/, 'a changed word in the strong ink');
+  assert.match(CSS, /:is\(\.perm-diff\.cc-card, \.tool-diff\.cc-row\)\.not-applied \[class\^="cc-code-"\], :is\(\.perm-diff\.cc-card, \.tool-diff\.cc-row\)\.not-applied \.cc-word \{\n {2}color: inherit;\n {2}background: none;/,
     'a change Yes does not make has nothing coloured or filled');
-  assert.match(CSS, /body\[data-cc-bold-keywords\] \.perm-diff\.cc-card :is\(\.cc-code-declaration, \.cc-code-modifier\)/);
+  assert.match(CSS, /body\[data-cc-bold-keywords\] :is\(\.perm-diff\.cc-card, \.tool-diff\.cc-row, \.md pre code\) :is\(\.cc-code-declaration, \.cc-code-modifier\)/);
 });
 
 test("the page draws a file card's lines with the painter, and loads the painter and its style", () => {
-  assert.match(PAGE, /const CD = RC && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
+  assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null\)/,
     "only a Claude Code card for a file is drawn with it");
-  assert.match(PAGE, /const paint = !split && painter \? painter\(change\.rows\) : null;/);
+  assert.match(PAGE, /const paint = painter \? painter\(change\.rows\) : null;/);
   assert.match(PAGE, /if \(paint\) paint\(i, text\);/);
   assert.ok(at('claude-request-card.js') >= 0 && at('claude-request-card.js') < at('claude-card-diff.js') && at('claude-card-diff.js') < at('chat.js'),
     'the painter loads after the card and before the page script');

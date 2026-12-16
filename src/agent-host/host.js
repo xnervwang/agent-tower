@@ -90,11 +90,14 @@
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   letGo { id }                          { outcome, state? }, from a window that runs its conversations itself
  *                                         (agentTower.chat.runInBackground off) and opens one this host has open
- *                                         (chat/src/host/host-let-go.js): 'released' when it did nothing and no window
- *                                         showed it, and is closed now; 'later' when it runs a turn, waits for an
- *                                         answer or runs work in the background (`state`, stateOf()), and is closed
- *                                         once that is over, stopping nothing it does, unless a window attaches to it
- *                                         first; 'shown' when a window shows it; 'notOpen'
+ *                                         (chat/src/host/host-let-go.js): 'released' when no window showed it and it
+ *                                         did nothing, or ran only a turn its engine's conversation leaves to its
+ *                                         program (leavesTurn(), Claude Code's: the program finishes the turn and the
+ *                                         window follows it there), and is closed now; 'later' when it runs any other
+ *                                         turn, waits for an answer or runs work in the background (`state`,
+ *                                         stateOf()), and is closed once that is over, stopping nothing it does,
+ *                                         unless a window attaches to it first; 'shown' when a window shows it;
+ *                                         'notOpen'
  *   peek { id }                           { events, state } of a conversation open here, its events as attach gives
  *                                         them whole, for the window that waits for it to be let go; null otherwise
  *   yield { build, loadedAt, installed, version } or { now }
@@ -447,9 +450,14 @@ function createHost(deps) {
   function mayClose(rec) {
     return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
   }
-  /* Whether `rec` can be let go of now (letGo): no window shows it, it does nothing, and it has taken every message
-     handed to it. */
-  const letGoNow = (rec) => !rec.clients.size && !rec.receipts.size && stateOf(rec) === 'stopped';
+  /* Whether `rec` can be let go of now (letGo): no window shows it, it has taken every message handed to it, and it
+     does nothing, or only runs a turn it leaves to its program (leavesTurn()). */
+  const letGoNow = (rec) => !rec.clients.size && !rec.receipts.size && (stateOf(rec) === 'stopped' || leavesTurn(rec));
+  /* It runs a turn and nothing else (no background work or timer), and its engine's conversation leaves that turn to
+     its program when it is closed (leavesTurn()), the program finishing it with nothing here, and a window that opens
+     the conversation following it there and able to stop it (Claude Code's: src/engines/claude/left-turn.js). */
+  const leavesTurn = (rec) => stateOf(rec) === 'working' && !(rec.pending ? rec.pending.length : rec.background.size)
+    && typeof rec.conv.leavesTurn === 'function' && rec.conv.leavesTurn() === true;
   /* A conversation a window waits to have let go of (letGo 'later') is closed once it can be, and kept when a window
      attaches to it meanwhile. */
   function reviewLetGo(rec) {

@@ -80,4 +80,4 @@ async function play(ctx) {
   ctx.end(DONE);
 }
 
-module.exports = { play, EDIT, WRITE, DONE };
+module.exports = { play, EDIT, WRITE, DONE, patchOf };
