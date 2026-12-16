@@ -310,7 +310,7 @@
       },
       {
         "command": "agentTower.chat.showHistory",
-        "title": "Show Conversation History",
+        "title": "Session History",
         "category": "Agent Tower",
         "icon": "$(history)"
       },

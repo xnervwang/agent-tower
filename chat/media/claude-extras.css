@@ -1614,3 +1614,158 @@ textarea.cl-memory-text {
   gap: 6px;
   margin: 0 0 10px;
 }
+
+/* The MCP servers dialog: its servers under a heading for each scope, each row its name and state, and a server's
+   page with its facts, its buttons, the sign-in that waits for the browser and its tools. */
+.cl-mcp-box {
+  max-width: 574px;
+}
+.cl-mcp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cl-mcp-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cl-mcp-scope {
+  margin: 0 0 2px;
+  font-size: var(--small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.cl-mcp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cl-mcp-row:hover, .cl-mcp-row:focus-visible {
+  background: var(--pill-hover);
+}
+.cl-mcp-row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.cl-mcp-row.off .cl-mcp-name {
+  opacity: 0.6;
+}
+.cl-mcp-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-mcp-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-mcp-badge[data-state="connected"] {
+  color: var(--ok);
+}
+.cl-mcp-badge[data-state="failed"] {
+  color: var(--vscode-errorForeground);
+}
+.cl-mcp-badge[data-state="needs-auth"], .cl-mcp-badge[data-state="pending"] {
+  color: var(--vscode-editorWarning-foreground);
+}
+.cl-text-btn.cl-mcp-unused, .cl-text-btn.cl-mcp-tools-toggle {
+  align-self: flex-start;
+  margin: 2px 0 4px;
+  color: var(--vscode-textLink-foreground);
+}
+.cl-mcp-detail-head {
+  margin: 0 0 8px;
+}
+.cl-mcp-facts {
+  margin-bottom: 10px;
+}
+.cl-mcp-code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.cl-mcp-error {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.cl-mcp-note {
+  margin-bottom: 8px;
+}
+.cl-mcp-actions.cl-mcp-detail-actions {
+  display: flex;
+  margin: 0 0 12px;
+}
+.cl-mcp-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.cl-mcp-step.working::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border: 1.5px solid var(--muted);
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: spin 1s linear infinite;
+}
+.cl-mcp-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.cl-mcp-paste-row {
+  display: flex;
+  gap: 6px;
+}
+.cl-mcp-paste-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+}
+.cl-text-btn.cl-mcp-reopen {
+  margin: 0;
+  color: var(--vscode-textLink-foreground);
+}
+.cl-mcp-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.cl-mcp-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 0;
+}
+.cl-mcp-tool-name {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.cl-mcp-tool-note {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: var(--small);
+  color: var(--muted);
+  background: var(--at-fill);
+}
+.cl-mcp-tool-note.destructive {
+  color: var(--vscode-errorForeground);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+}

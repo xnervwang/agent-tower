@@ -47,8 +47,15 @@
  *                             card that is `closable` (Session paused, an MCP form) is closed with no choice ('');
  *                             false when it is no longer open. While a dialog is open the conversation waits for the
  *                             user to choose (status 'waiting', waitingKind 'choice').
- *   mcpToggle(name, enabled), mcpReconnect(name)   turn an MCP server of the running program on or off, or connect it
- *                             again; Promise of mcpStatus()'s answer after it
+ *   mcpToggle(name, enabled), mcpReconnect(name)   turn an MCP server of the program, started first, on or off, or
+ *                             connect it again; Promise of mcpStatus()'s answer after it
+ *   mcpServers()              Promise of { mcpServers, connectorsPending } as the MCP servers dialog lists them
+ *                             (mcp-servers.js serversOf()), from mcp_status of the program, started first; or { error }
+ *   mcpAuthenticate(name), mcpClearAuth(name), mcpSubmitCallback(name, url), mcpRemove(name, scope)
+ *                             the dialog's Sign in (mcp_authenticate: { authUrl, requiresUserAction }), Sign out
+ *                             (mcp_clear_auth), the sign-in's callback address pasted (mcp_oauth_callback_url; with none,
+ *                             { lastSignInFailed }) and Remove (`claude mcp remove`, which the program that runs does not
+ *                             see until it starts again)
  *   heldMessages(), answerHeldMessage(holdId, choice, { confirmed }), stopAlwaysDeliver(), alwaysDeliver()
  *                             the messages from other sessions the program holds for the user's review, while a page
  *                             shows them (the engine's showHeldMessages(true)): the open cards, answering one (deliver,
@@ -102,8 +109,15 @@ const ops = require('./plugin-ops');
 const cfg = require('./config-dialogs');
 const { createFeedback, SUBMIT_MS: FEEDBACK_MS } = require('./feedback');
 const { createChrome } = require('./chrome');
+const mcp = require('./mcp-servers');
+/* The servers the engine gives the program itself, which no list the user sees shows, so none of them is turned off
+   from one: the editor's tools (ide-tools.js), as Claude Code's panel lists none of its own. */
+const OWN_SERVERS = Object.freeze([require('./ide-tools').SERVER]);
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
+/* How long `claude mcp remove` may take, and the most of what it says that a refusal carries. */
+const REMOVE_MS = 60000;
+const MCP_SAID_MAX = 2000;
 const AUTO_FILE = 'claude-auto-mode.json';
 const ANSWER_READ_MS = 30000;
 /* How a call's result begins when auto mode's classifier refused it, and what follows its reason. */
@@ -113,6 +127,7 @@ const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwa
 const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
   'setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpToggle', 'mcpReconnect', 'heldMessages', 'answerHeldMessage', 'stopAlwaysDeliver', 'answerBypassSwitch',
   'readPlan', 'spendTags', 'setSpendTags', 'outputStyles', 'setOutputStyle', 'reloadOutputStyles',
+  'mcpServers', 'mcpAuthenticate', 'mcpClearAuth', 'mcpSubmitCallback', 'mcpRemove',
   ...cfg.CALLS]);
 const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace',
   'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages', 'updatePlugin', 'pluginOptions', 'savePluginOptions']);
@@ -405,13 +420,13 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       c.promptCache = () => s.cache.record();
       c.statusInfo = async () => {
         try {
-          const [st, mcp, set] = await Promise.all([ask(c, 'get_status'), ask(c, 'mcp_status').catch(() => null), ask(c, 'get_settings').catch(() => null)]);
-          return { ...dialogs.statusOf(st), mcpServers: dialogs.mcpOf(mcp), settingsErrors: dialogs.settingsErrorsOf(set) };
+          const [st, servers, set] = await Promise.all([ask(c, 'get_status'), ask(c, 'mcp_status').catch(() => null), ask(c, 'get_settings').catch(() => null)]);
+          return { ...dialogs.statusOf(st), mcpServers: dialogs.mcpOf(mcp.withoutOwn(servers, OWN_SERVERS)), settingsErrors: dialogs.settingsErrorsOf(set) };
         } catch (e) { return errorOf(e); }
       };
       c.mcpStatus = async () => {
         if (!s.proto || s.proto.closed) return { mcpServers: [] };
-        try { return { mcpServers: dialogs.mcpOf(await s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS })) }; } catch (e) { return errorOf(e); }
+        try { return { mcpServers: dialogs.mcpOf(mcp.withoutOwn(await s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS }), OWN_SERVERS)) }; } catch (e) { return errorOf(e); }
       };
       c.sandboxInfo = async () => { try { return dialogs.sandboxDialogOf(await ask(c, 'get_sandbox_dialog')) || errorOf(); } catch (e) { return errorOf(e); } };
       c.skillsInfo = async (o) => {
@@ -477,19 +492,75 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         d.done(choice || '', content);
         return true;
       };
-      /* Turns MCP server `name` of the running program on or off (mcp_toggle), or connects it again (mcp_reconnect), as
-         Claude Code's MCP servers dialog does; Promise of mcpStatus()'s answer after it. Rejects when no program runs, for
-         a name the program does not list, or with what the program said. */
+      /* Turns MCP server `name` of the program on or off (mcp_toggle), or connects it again (mcp_reconnect), as Claude
+         Code's MCP servers dialog does, starting the program first as the dialog does; Promise of mcpStatus()'s answer
+         after it. Rejects for a name the program does not list, or with what the program said. */
       const mcpCall = async (name, subtype, fields) => {
         const n = typeof name === 'string' ? name : '';
-        if (!s.proto || s.proto.closed) throw new Error('Claude Code is not running.');
-        const listed = dialogs.mcpOf(await s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS }));
+        const listed = dialogs.mcpOf(mcp.withoutOwn(await ask(c, 'mcp_status'), OWN_SERVERS));
         if (!listed.some((x) => x.name === n)) throw new Error(`This session has no MCP server named ${n || '(none)'}.`);
-        await s.proto.request(subtype, { serverName: n, ...fields }, { timeout: dialogs.ASK_MS });
+        await ask(c, subtype, { serverName: n, ...fields });
         return c.mcpStatus();
       };
       c.mcpToggle = (name, enabled) => (typeof enabled === 'boolean' ? mcpCall(name, 'mcp_toggle', { enabled }) : Promise.reject(new Error('enabled is true or false.')));
       c.mcpReconnect = (name) => mcpCall(name, 'mcp_reconnect', {});
+      /* The MCP servers dialog's list, its sign-in and Remove, as Claude Code's panel does them: each starts the program
+         first, as the panel's dialog does. */
+      c.mcpServers = async () => {
+        try {
+          const r = await ask(c, 'mcp_status');
+          return { mcpServers: mcp.serversOf(r, { own: OWN_SERVERS }), connectorsPending: !!(r && r.connectorsPending === true) };
+        } catch (e) { return errorOf(e); }
+      };
+      const signInConfig = async (name) => {
+        const n = typeof name === 'string' ? name : '';
+        const cfg = mcp.configOf(await ask(c, 'mcp_status'), n);
+        if (!n || !cfg) throw new Error(`Server "${n}" not found`);
+        return { n, cfg };
+      };
+      c.mcpAuthenticate = async (name) => {
+        const { n, cfg } = await signInConfig(name);
+        if (cfg.type === 'claudeai-proxy') return { authUrl: mcp.CONNECTORS_URL, requiresUserAction: true };
+        if (!mcp.SIGNS_IN.includes(cfg.type)) throw new Error(`Server type "${cfg.type}" does not support authentication`);
+        const r = await ask(c, 'mcp_authenticate', { serverName: n });
+        if (r && r.error) throw new Error(String(r.error));
+        return { authUrl: r && typeof r.authUrl === 'string' ? r.authUrl : '', requiresUserAction: !!(r && r.requiresUserAction === true) };
+      };
+      c.mcpClearAuth = async (name) => {
+        const { n, cfg } = await signInConfig(name);
+        if (cfg.type === 'claudeai-proxy') throw new Error('Cannot clear authentication for claudeai-proxy servers (uses session cookies)');
+        if (!mcp.SIGNS_IN.includes(cfg.type)) throw new Error(`Server type "${cfg.type}" does not support authentication`);
+        const r = await ask(c, 'mcp_clear_auth', { serverName: n });
+        if (r && r.error) throw new Error(String(r.error));
+        return true;
+      };
+      /* The address the browser was sent back to after signing in, pasted where the program could not be reached on
+         it; with none, whether the last sign-in failed ({ lastSignInFailed: true }), as the panel asks before it opens
+         the sign-in page again. */
+      c.mcpSubmitCallback = async (name, callbackUrl) => {
+        const n = typeof name === 'string' ? name : '';
+        const u = typeof callbackUrl === 'string' ? callbackUrl.trim().slice(0, 8000) : '';
+        try {
+          const r = await ask(c, 'mcp_oauth_callback_url', { serverName: n, callbackUrl: u });
+          if (r && r.error) throw new Error(String(r.error));
+        } catch (e) {
+          if (u || !e || e.code !== 'mcp_sign_in_failed') throw e;
+          return { lastSignInFailed: true };
+        }
+        return {};
+      };
+      /* Removes server `name` from Claude Code's settings for `scope` with `claude mcp remove`, in the conversation's
+         folder and channel; the program that runs keeps it until it starts again. */
+      c.mcpRemove = async (name, scope) => {
+        const args = mcp.removeArgs(name, scope);
+        if (!args) throw ops.refused('Not a server Claude Code removes here.', 'invalid');
+        const l = (await launcher(c.channel(), c.cwd))(args);
+        if (!l) throw ops.refused('Claude Code was not found. Set the program of the channel in the settings.', 'unavailable');
+        const out = await run(l.command, l.args, { cwd: c.cwd || undefined, env: l.env, timeout: REMOVE_MS });
+        if (out.code === 0) return { name, scope };
+        const said = String(out.stderr || '').trim().replace(/^Error:\s*/, '').split('\n')[0].slice(0, MCP_SAID_MAX);
+        throw ops.refused(said || (out.timedOut ? `Claude Code timed out after ${REMOVE_MS / 1000}s` : `Claude Code exited with code ${out.code}`), 'failed');
+      };
       /* The messages from other sessions the program holds for the user's review now, as their heldMessage events
          (mapper.js heldMessageOf()), oldest first: what a page opened later draws. */
       c.heldMessages = () => [...s.cards.values()];
