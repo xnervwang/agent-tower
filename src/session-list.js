@@ -139,6 +139,9 @@ function sessionOf(raw) {
     /* Its agent still runs it, though maybe nothing shows it, as the conversation host does after its tab closed; kept
        only when true. */
     ...(g('live') === true ? { live: true } : {}),
+    /* Open with no message yet, as a new conversation's page before its first one: Next and Previous Conversation pass
+       over it unless it is in front. Kept only when true. */
+    ...(g('blank') === true ? { blank: true } : {}),
     actions: (Array.isArray(g('actions')) ? g('actions') : []).filter((a) => typeof a === 'string').slice(0, 20),
     hover: lines(g('hover'), 6, 200),
   });
@@ -240,10 +243,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* ── what this window shows ── */
   /*
-   * The conversation in front is the active tab's, unless the source of that tab says another of its conversations is
-   * (isFocused) and that one is not in a tab, as Codex Plus does for its sidebar shown after the tab: another tab cannot
-   * be in front while this one is the active tab, whatever a source still says. With no conversation tab active, the
-   * one a source says is focused.
+   * The conversation in front is the active tab's, unless the source of that tab says it is not (isFocused) and a
+   * source says another conversation that is not in a tab is, that source first: as Codex Plus does for its sidebar
+   * shown after the tab, and the chat pages for their sidebar, which shows a conversation of any of their agents. Another
+   * tab cannot be in front while this one is the active tab, whatever a source still says. With no conversation tab
+   * active, the one a source says is focused.
    */
   /* shows() alone does not tell a sidebar from a tab that sessionForTab could not match, such as one behind
      another tab. */
@@ -273,10 +277,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
     }
     if (tabFront && sources.call(tabFront.e.source, 'isFocused', [tabFront.id], true) === false) {
-      const list = lists.get(tabFront.e.id);
-      const other = ((list && list.sessions) || []).find((s) => s.sessionId !== tabFront.id && where.get(keyOf(tabFront.e.id, s.sessionId)) !== 'tab'
-        && sources.call(tabFront.e.source, 'isFocused', [s.sessionId], false) === true);
-      if (other) front = keyOf(tabFront.e.id, other.sessionId);
+      for (const e of [tabFront.e, ...entries().filter((x) => x !== tabFront.e)]) {
+        const list = lists.get(e.id);
+        const other = ((list && list.sessions) || []).find((s) => !(e === tabFront.e && s.sessionId === tabFront.id) && where.get(keyOf(e.id, s.sessionId)) !== 'tab'
+          && sources.call(e.source, 'isFocused', [s.sessionId], false) === true);
+        if (other) { front = keyOf(e.id, other.sessionId); break; }
+      }
     }
     return { here, front, where };
   }
@@ -1483,6 +1489,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* `ms`, when it is a finite number, is how long to wait before the refresh; otherwise the usual debounce. */
     schedule: (ms) => { attach(); schedule(Number.isFinite(ms) ? ms : undefined); },
     model: () => modelValue || (modelValue = buildModel()),
+    /* The key of the conversation in front as the tabs and the sources say now, which the model has from its last
+       refresh. */
+    frontNow: () => (closed ? '' : lookNow().front),
     /* The model's counts, without building the model. */
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },

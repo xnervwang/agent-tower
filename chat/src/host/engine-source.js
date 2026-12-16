@@ -102,7 +102,11 @@
  *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's panel in this window hold
  *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
  *                           with no tab in front it is the one in front, as for the OpenCode source
- *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
+ *   sidebarAhead()          optional: while the sidebar is on the screen and was brought forward after every chat tab,
+ *                           the conversation it shows, or '' when it shows none; otherwise null. Then that one is in
+ *                           front, also while a chat tab is the active tab, as for the OpenCode source
+ *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() or sidebarAhead() may have changed
+ *   bringForward(panel)     optional: brings a page of the conversation forward, for reveal(); else panel.reveal()
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
  *   mark(engine)            optional: { light, dark } Uris of the mark Agent Tower draws for the agent (src/host/logo.js)
@@ -374,6 +378,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0, (!here && host && Number(host.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
   if (lastReply) out.lastReplyAt = lastReply;
+  /* Open here with no message yet, as a new conversation's page before its first one, the sidebar's empty view among
+     them: the list's Next and Previous Conversation pass over it unless it is the one in front. */
+  if (here && !lastUser && !lastReply && !(Number(row.lastActiveAt) > 0)) out.blank = true;
   if (here) {
     const c = toConversation(here);
     out.activity = c.activity;
@@ -503,9 +510,15 @@ function createEngineSource(agent, deps) {
   const inTab = (id) => {
     try { return vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => tabSession(t) === id)); } catch (_) { return false; }
   };
-  /* The conversation in front: the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
+  /* The conversation in front: the sidebar's while it is in front of the chat tabs (deps.sidebarAhead), unless a tab not
+     ours is the active tab; else the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
   const frontSession = () => {
     const tab = activeTab();
+    if (typeof deps.sidebarAhead === 'function' && (!tab || tabSession(tab) !== null)) {
+      let ahead = null;
+      try { ahead = deps.sidebarAhead(); } catch (_) { ahead = null; }
+      if (typeof ahead === 'string') return ahead;
+    }
     if (tab) return tabSession(tab) || '';
     try { return typeof deps.sidebarFront === 'function' ? String(deps.sidebarFront() || '') : ''; } catch (_) { return ''; }
   };
@@ -969,7 +982,9 @@ function createEngineSource(agent, deps) {
     reveal(sessionId) {
       if (!mine(sessionId)) return Promise.resolve(false);
       const p = deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null;
-      if (p) { try { p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); } }
+      if (p) {
+        try { if (typeof deps.bringForward === 'function') deps.bringForward(p); else p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); }
+      }
       if (restored(sessionId) || inTab(sessionId)) return Promise.resolve().then(() => deps.open(sessionId, 'tab')).then((r) => r === true, () => false);
       if (typeof deps.official !== 'function') return Promise.resolve(false);
       return Promise.resolve().then(() => deps.official(sessionId)).then((r) => r === true, () => false);

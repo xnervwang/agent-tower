@@ -453,6 +453,7 @@ window.addEventListener('message', (ev) => {
   chatList = m.list;
   drawChats();
 });
+window.addEventListener('focus', () => vscode.postMessage({ type: 'pageFocused' }));
 box.focus();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
 }
 
@@ -535,8 +536,18 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   let flagged = null;
   /* Waiting for VS Code to build the view, which it does after the command that shows it has returned. */
   const builtWaiters = new Set();
-  /* Fired when the view is shown or hidden, or takes or lets go of a conversation. */
+  /* Fired when the view is shown or hidden, takes or lets go of a conversation, or comes in front of the chat tabs or
+     goes behind them. */
   const lookChanged = new vscode.EventEmitter();
+  /* Whether the view is the chat page brought forward after every chat tab, as the Claude Code panel's Next and Previous
+     Session step from the chat page focused last: set when the view shows a conversation, is brought forward or its page
+     takes the focus; cleared when a chat tab comes forward or its page takes the focus (tabInFront(), pageFocused()). */
+  let ahead = false;
+  const setAhead = (on) => {
+    if (ahead === on) return;
+    ahead = on;
+    lookChanged.fire();
+  };
 
   /* Whether the view holds the conversation made for its empty view (standby) before its first message; `standAnew`
      while that one's first message starts another in its place; `heir` { from, text } while one is being started for
@@ -661,6 +672,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       }
       /* Retry loading models: the page is told again, Codex asked for its models again. */
       else if (m.type === 'homeRetryModels') tellHome();
+      /* The home page took the focus; a conversation's chat page tells pageFocused(). */
+      else if (m.type === 'pageFocused') setAhead(true);
       else if (m.type === 'homeSettings') {
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));
@@ -734,7 +747,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
      sends (src/ui/chat-panel.js adoptsPage). */
   function attach(id, asStandby = false, anew = false, adopt = null) {
     offBlank();
-    const p = viewPanel(vscode, view, (keep) => { showView(keep); });
+    const p = viewPanel(vscode, view, (keep) => { if (!keep) setAhead(true); showView(keep); });
     if (adopt) p.adoptsPage = { text: String(adopt.text || '') };
     holder = p;
     standing = asStandby === true;
@@ -801,8 +814,16 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     },
     /* The conversation the view holds while the view is on the screen, or ''. */
     visibleOne: () => (holder && holder.visible ? shown : ''),
-    /* fn() when visibleOne() may have changed. */
+    /* fn() when visibleOne() or aheadOne() may have changed. */
     onDidChangeLook: lookChanged.event,
+    /* While the view is on the screen and is the chat page brought forward after every chat tab: the conversation it
+       holds, or '' when it holds none; otherwise null. */
+    aheadOne: () => (ahead && view && view.visible === true ? (holder ? shown : '') : null),
+    /* A chat tab came forward: the view is behind it now. */
+    tabInFront: () => setAhead(false),
+    /* The chat page of `panel` took the focus: the view is in front of the chat tabs when that is its own page, else
+       behind them. */
+    pageFocused: (panel) => setAhead(!!panel && panel === holder),
     /* Whether `panel` is the view's. */
     isSidebar: (panel) => !!panel && panel === holder,
     /*
@@ -812,7 +833,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     async open(id) {
       if (typeof id !== 'string' || !id) return false;
       const tab = tabOf(id);
-      if (tab && tab !== holder) { tab.reveal(tab.viewColumn); return true; }
+      if (tab && tab !== holder) { setAhead(false); tab.reveal(tab.viewColumn); return true; }
+      setAhead(true);
       if (holder && shown === id) { await showView(); return true; }
       /* The one started for the first message of the empty view's conversation that starts another (inPlaceOf()):
          it takes over that one's page, which is not kept for the empty view any more. */
