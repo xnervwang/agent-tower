@@ -2687,10 +2687,11 @@
         Observer: window.MutationObserver }) || {};
     }
   }
+  /* A card's lines are coloured in stretches between its counts of lines left out, as a call's row is. */
   function cardPainter(path) {
     if (!CD) return null;
     themeColors();
-    return CD.painter(HL, path, document);
+    return CD.changePainter(HL, { path }, document);
   }
   function rowPainter(change) {
     if (!CD || !change) return null;
@@ -6463,6 +6464,10 @@
      goes to the next place. */
   function openPlaces(entry, anchor) {
     if (!entry || !entry.item || entry.item.decision || entry.sent) return;
+    /* From here on the second answer is at least as high as it is now, as the panel's is once opened, so that a
+       shorter place picked from the menu does not move what is under it. */
+    const second = entry.decide[1];
+    second.style.minHeight = `${second.offsetHeight}px`;
     if (!RC) { turnPlace(entry, 1); return; }
     entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, card: entry.el, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
       onPick: (to) => turnPlace(entry, 0, to),

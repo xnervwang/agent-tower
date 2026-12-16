@@ -4064,6 +4064,25 @@ async function main() {
        the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-powershell-prompt.js). */
     if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* How wide the column of a Claude Code page is and so an edit's row and its box, as the panel lays its column out:
+       centred and 1280px at most, its right edge the panel's with the rail turned off and 35px beside the scrollbar
+       while it is on, an open request as wide as the message box, at three widths and in a light theme, on the
+       stand-in claude program (lib/claude-row-width.js). */
+    if (!real && step('claude-row-width')) await require('./lib/claude-row-width').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The height Claude Code's second answer keeps once its menu of places has been opened, as the panel keeps it: on a
+       page made wider and with a shorter place picked, on the stand-in claude program (lib/claude-place-hold.js). */
+    if (!real && step('claude-place-hold')) await require('./lib/claude-place-hold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The tips of the places in the menu of places of Claude Code's request card beside the menu, from the pointer and
+       from the keys, wide and narrow, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-place-tip.js). */
+    if (!real && step('claude-place-tip')) await require('./lib/claude-place-tip').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colours of a stretch of Claude Code's request card for an Edit that begins, after a count of lines left out,
+       inside a string running over several lines, coloured from the line above it as a call's row is, in a dark and a
+       light theme, on the stand-in claude program (lib/claude-card-above.js). */
+    if (!real && step('claude-card-above')) await require('./lib/claude-card-above').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's Sandbox dialog scrolling inside as the Status dialog does, 600px wide, and the keys that scroll both,
+       in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-sandbox-scroll.js). */
+    if (!real && step('claude-sandbox-scroll')) await require('./lib/claude-sandbox-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The box for an answer of one's own on Claude Code's question card, once Other is picked, as the Claude Code panel
        draws it: its place and size, its placeholder, words, edge, ring and fill with the focus in it and elsewhere, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-other-box.js). */
