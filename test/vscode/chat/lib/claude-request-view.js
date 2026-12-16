@@ -119,7 +119,7 @@ async function run(t) {
     check(near(y.address.max, capOf(y, y.address)) && y.address.height <= y.address.max + 0.5,
       `its address's box is at most 40% of that view${y.address.full ? '' : ' and 1.85 lines'}, ${round(capOf(y, y.address))}px`, y.address);
     await shot('claude-request-view-01-dark', { features: ['claude-request-view'], part: EDITOR,
-      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern with a card over the message box asking to fetch a page. Its box holds the long address, "https://example.com/" and a run of the letters klmnopqrst over many lines, cut off at the box's foot and scrolling in it, the box about two fifths of the tab's height; under it the answers, all inside the card; the message box under the card, its bottom about 16 pixels over the tab's foot. Above the card, the first call's row, a Bash that was declined. Not: the card running under the message box, or the address shown whole.` });
+      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern with a card over the message box asking to fetch a page. Its box holds the long address, "https://example.com/" and a run of the letters klmnopqrst over many lines, cut off at the box's foot and scrolling in it, the box about two fifths of the tab's height; under it the answers, all inside the card; the message box under the card, its bottom about 16 pixels over the tab's foot. Above the card, the end of the declined Bash's box of letters abcdefghij and the row "Web fetch" with the address. Not: the card running under the message box, or the address shown whole.` });
 
     /* A lower page: the view less by what the page is less. */
     await layout(share, LOWER);
