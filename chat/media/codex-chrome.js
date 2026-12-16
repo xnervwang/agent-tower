@@ -282,7 +282,7 @@
     return out;
   }
 
-  /* The header's Chat actions: Rename and Archive where the page has those commands, and the copies; Copy working
+  /* The header's Chat actions: Rename and Archive where the conversation can be, and the copies; Copy working
      directory greyed while the conversation has no folder, as on Codex's page. */
   function chatActions({ rename = false, archive = false, cwd = false, link = true } = {}) {
     const copy = [
@@ -296,17 +296,19 @@
       ...(archive ? [{ id: 'archive', label: 'Archive', icon: 'archive' }] : []),
     ];
   }
+  /* The Chat actions menu as Codex's page draws it: a line between each two of its rows. */
+  const chatMenu = (opts) => chatActions(opts).flatMap((r, i) => (i ? [{ kind: 'sep', id: `sep${i}` }, r] : [r]));
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
   /* What a sub-agent's page with no message box turns away (create's noBox): text for its box and the focus. */
   const NO_BOX_TAKES = Object.freeze(['draftMessage', 'prefill', 'compose', 'focus']);
 
   /*
-   * The header's buttons as Codex's page words them: each one's hover (`tip`) and the name a screen reader reads
-   * (`label`). Recent chats reads out how many of Codex's conversations are in progress (recentLabel) and says it again in
-   * a live region inside the button as the count changes (recentLive).
+   * The header's buttons as Codex's page words them: each one's hover (`tip`, none for Chat actions, which has none on
+   * Codex's page) and the name a screen reader reads (`label`). Recent chats reads out how many of Codex's conversations
+   * are in progress (recentLabel) and says it again in a live region inside the button as the count changes (recentLive).
    */
   const HEAD_WORDS = Object.freeze({
-    more: Object.freeze({ tip: 'More', label: 'Chat actions' }),
+    more: Object.freeze({ tip: '', label: 'Chat actions' }),
     recent: Object.freeze({ tip: 'Chat history', label: 'Recent chats' }),
     settings: Object.freeze({ tip: 'Settings', label: 'Settings' }),
     new: Object.freeze({ tip: 'New chat', label: 'New chat' }),
@@ -1836,9 +1838,8 @@
       b.dataset.act = act;
       b.setAttribute('aria-label', words.label);
       b.append(icon(name));
-      /* In the shared header each button has the hover its neighbours have there. */
-      if (shared) b.title = words.tip;
-      else tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]), { around: true });
+      /* In the shared header each button has the hover its neighbours have there; one with no tip has none. */
+      if (shared) { if (words.tip) b.title = words.tip; } else if (words.tip) tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]), { around: true });
       return b;
     };
     const moreBtn = headBtn('ellipsis', HEAD_WORDS.more, 'actions');
@@ -1982,9 +1983,15 @@
       if (child && child.open) api.postMessage({ type: 'openParent' });
     });
     recentBtn.addEventListener('click', openRecent);
+    /* Whether the conversation has begun: it has a title, or a message of the user's. */
+    const begun = () => !!String((deps.head() && deps.head().title) || '').trim() || (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     moreBtn.addEventListener('click', () => {
       const caps = deps.caps();
-      openPop(moreBtn, chatActions({ rename: has('rename'), archive: has('archive'), cwd: caps.cwd === true }), (r) => {
+      /* Rename and Archive on the page of a conversation that has begun, as Codex's page has them in its header: the
+         host runs them as the tab's Rename Conversation and Archive Conversation (its page commands of those names),
+         which say why where the conversation cannot be. A sub-agent's page has the copies alone. */
+      const own = !child && begun();
+      openPop(moreBtn, chatMenu({ rename: own, archive: own, cwd: caps.cwd === true }), (r) => {
         if (r.id === 'rename') page('rename');
         else if (r.id === 'archive') page('archive');
         else if (r.id === 'deeplink') api.postMessage({ type: 'cxChromeCopyLink' });
