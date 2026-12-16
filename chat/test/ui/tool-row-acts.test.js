@@ -64,6 +64,7 @@ test('the row has Copy command on a command and Run in background while it can b
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: command \}\);/);
   assert.match(PAGE, /if \(entry\.copyCmd\) entry\.copyCmd\.hidden = !\(P\.isShell\(item\.name\) && P\.commandOf\(item\.input\)\);/);
   assert.match(PAGE, /const can = it\.movable === true && it\.state === 'running' && !!it\.toolId;/);
-  assert.match(PAGE, /entry\.bgBtn\.hidden = !can \|\| /);
+  assert.match(PAGE, /const gone = !can \|\| /);
+  assert.match(PAGE, /entry\.bgBtn\.hidden = gone;/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'runInBackground', toolId: it\.toolId, from: 'card' \}\);/);
 });

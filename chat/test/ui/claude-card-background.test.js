@@ -7,8 +7,10 @@
  * Tests for Run in background on a call's card, as Claude Code's panel has it on the card's own line: the button asks
  * with `from: 'card'`, the host answers each call with the engine's outcome (src/ui/chat-panel.js), and the card says
  * why a call did not move under its head in the words Focus view says beside its own button (media/focus-view.js
- * NOT_MOVED), keeping the button only after 'failed'. Once a call is answered 'disabled', a card with no answer of its
- * own shows no button (media/chat.js paintCardBg). The ids are made up.
+ * NOT_MOVED), keeping the button only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
+ * no answer of its own shows no button (media/chat.js paintCardBg, media/focus-view.js rows). A button that goes while
+ * it holds the keyboard's focus hands it to its card's head or its Focus view row, as the panel moves it on once its
+ * button goes (media/focus-view.js handFocus). The ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,6 +20,7 @@ const FV = require('../../media/focus-view.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const { fakeEl, fakeDocument } = require('./codex-fake-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -25,8 +28,9 @@ const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'ut
 /* Lets the host's answer come: the fake conversation answers within the same round of promise callbacks. */
 const drain = () => new Promise((r) => setImmediate(r));
 
-/* The card's part of the page, run with made-up cards: the page's rows by id (`nodes`), what it posted, and the host's
-   messages played to it (hear). */
+/* The card's part of the page, run with made-up cards: the page's rows by id (`nodes`), what it posted, the host's
+   messages played to it (hear), the document whose focus it reads (`doc`, `doc.at` the element holding the focus) and
+   how often it painted Focus view's rows again (`painted`). */
 const FROM = PAGE.indexOf("  /* ---------- Run in background on a call's card ---------- */");
 const TO = PAGE.indexOf("\n  /* The reply's last row of text in the same turn", FROM);
 function stand() {
@@ -35,22 +39,31 @@ function stand() {
   const listeners = [];
   const window = { FocusView: FV, addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); } };
   const nodes = new Map();
-  const el = (tag, cls) => ({ tag, className: cls, textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } });
-  const pg = new Function('nodes', 'api', 'window', 'el', `${PAGE.slice(FROM, TO)}\nreturn { paintCardBg, askCardBg };`)(nodes, { postMessage: (m) => posted.push(m) }, window, el);
+  const el = (tag, cls) => { const e = fakeEl(tag); e.className = cls; return e; };
+  const doc = { at: null, windowFocused: true, get activeElement() { return this.at; }, hasFocus() { return this.windowFocused; } };
+  const focusLineOf = { painted: 0, paintAll() { this.painted += 1; } };
+  const pg = new Function('nodes', 'api', 'window', 'el', 'document', 'focusLineOf', `${PAGE.slice(FROM, TO)}\nreturn { paintCardBg, askCardBg };`)(
+    nodes, { postMessage: (m) => posted.push(m) }, window, el, doc, focusLineOf);
   const hear = (m) => { for (const fn of listeners) fn({ data: m }); };
   const card = (id, toolId, more = {}) => {
-    const head = { next: null, after(k) { this.next = k; } };
-    const entry = { item: { id, kind: 'tool', name: 'Bash', toolId, state: 'running', movable: true, ...more }, head, bgBtn: { hidden: true, disabled: false } };
+    const box = fakeEl('div');
+    const head = fakeEl('div');
+    head.focused = [];
+    head.focus = (opts) => { head.focused.push(opts); doc.at = head; };
+    box.append(head);
+    const bgBtn = fakeEl('button');
+    bgBtn.hidden = true;
+    const entry = { item: { id, kind: 'tool', name: 'Bash', toolId, state: 'running', movable: true, ...more }, el: box, head, bgBtn };
     nodes.set(id, entry);
     pg.paintCardBg(entry);
     return entry;
   };
   /* The row drawn again with a newer item, as the page's fill() does. */
   const update = (entry, more) => { entry.item = { ...entry.item, ...more }; pg.paintCardBg(entry, entry.item); };
-  return { posted, listeners, nodes, hear, card, update, click: (entry) => pg.askCardBg(entry) };
+  return { posted, listeners, nodes, doc, focusLineOf, hear, card, update, click: (entry) => pg.askCardBg(entry) };
 }
-/* What a card shows: the words under its head, whether its button is hidden, whether it is disabled. */
-const look = (e) => [e.bgNote ? e.bgNote.textContent : '', e.bgBtn.hidden, e.bgBtn.disabled];
+/* What a card shows: the words under its head, whether its button is hidden, whether it is marked busy. */
+const look = (e) => [e.bgNote ? e.bgNote.textContent : '', e.bgBtn.hidden, e.bgBtn.getAttribute('aria-disabled') === 'true'];
 const answer = (toolId, outcome) => ({ type: 'runInBackground', toolId, outcome });
 
 test("the card's words are Focus view's, the three the Claude Code panel says", () => {
@@ -65,11 +78,12 @@ test('a click asks for its call from the card and waits; the answer for its call
   const s = stand();
   const a = s.card('row-a', 'toolu_card_a1');
   assert.deepEqual(look(a), ['', false, false], 'a call that can move offers the button and says nothing');
-  assert.equal(a.head.next, a.bgNote, 'its line for the words comes right after the head');
-  assert.deepEqual([a.bgNote.tag, a.bgNote.className, a.bgNote.attrs.role], ['div', 'tool-bg-note focus-bg-note', 'status'], "in Focus view's grey, read out when words come");
+  assert.equal(a.head.nextElementSibling, a.bgNote, 'its line for the words comes right after the head');
+  assert.deepEqual([a.bgNote.tagName, a.bgNote.className, a.bgNote.getAttribute('role')], ['DIV', 'tool-bg-note focus-bg-note', 'status'], "in Focus view's grey, read out when words come");
   s.click(a);
   assert.deepEqual(s.posted, [{ type: 'runInBackground', toolId: 'toolu_card_a1', from: 'card' }]);
   assert.deepEqual(look(a), ['', false, true], 'the button waits for the answer');
+  assert.equal(a.bgBtn.disabled, false, 'marked busy, not disabled, so that it keeps the focus while it waits');
   s.click(a);
   assert.equal(s.posted.length, 1, 'a click while it waits asks nothing');
   s.update(a, { output: 'line 1' });
@@ -111,7 +125,7 @@ test('a row whose call never can move gets no line for the words, as on a Codex 
   const s = stand();
   const a = s.card('row-a', 'call_card_x1', { movable: undefined });
   s.update(a, { state: 'done' });
-  assert.deepEqual([a.bgNote, a.head.next, a.bgBtn.hidden], [undefined, null, true]);
+  assert.deepEqual([a.bgNote, a.head.nextElementSibling, a.bgBtn.hidden], [undefined, null, true]);
   s.hear(answer('call_card_x1', 'disabled'));
   assert.deepEqual([a.bgNote, a.bgBtn.hidden], [undefined, true]);
 });
@@ -210,4 +224,176 @@ test("a conversation that cannot move calls answers 'notFound', so the button do
     await drain();
     assert.deepEqual(panel.posted.slice(before).filter((m) => m.type === 'runInBackground').map((m) => [m.toolId, m.outcome]), [['toolu_card_n1', 'notFound']]);
   } finally { chat.dispose(); }
+});
+
+/* ---------- the keyboard's focus once a card's button goes ---------- */
+
+test("a card's button that goes on its answer while it holds the focus hands it to the row's head, without scrolling; after 'failed' it keeps it", () => {
+  const s = stand();
+  const a = s.card('row-a', 'toolu_card_f1');
+  s.doc.at = a.bgBtn;
+  s.click(a);
+  assert.equal(s.doc.activeElement, a.bgBtn, 'it holds the focus while it waits');
+  s.hear(answer('toolu_card_f1', 'failed'));
+  assert.deepEqual([a.head.focused, s.doc.activeElement], [[], a.bgBtn], 'the button stays, and so does the focus');
+  s.click(a);
+  s.hear(answer('toolu_card_f1', 'notFound'));
+  assert.deepEqual([a.head.focused, s.doc.activeElement, a.bgBtn.hidden], [[{ preventScroll: true }], a.head, true]);
+
+  const b = s.card('row-b', 'toolu_card_f2');
+  s.doc.at = b.bgBtn;
+  s.click(b);
+  s.hear(answer('toolu_card_f2', 'moved'));
+  assert.deepEqual([b.head.focused, b.bgBtn.hidden], [[{ preventScroll: true }], true], 'a call that moved hands it on too');
+});
+
+test('the focus stays where it is when the button does not hold it, or when the window does not have it', () => {
+  const s = stand();
+  const a = s.card('row-a', 'toolu_card_f3');
+  const elsewhere = fakeEl('textarea');
+  s.doc.at = elsewhere;
+  s.click(a);
+  s.hear(answer('toolu_card_f3', 'notFound'));
+  assert.deepEqual([a.head.focused, s.doc.activeElement], [[], elsewhere]);
+  const b = s.card('row-b', 'toolu_card_f4');
+  s.doc.at = b.bgBtn;
+  s.doc.windowFocused = false;
+  s.click(b);
+  s.hear(answer('toolu_card_f4', 'notFound'));
+  assert.deepEqual(b.head.focused, [], 'a window in the background is left as it is');
+});
+
+test("a card's button that goes because its call ended, or because another call's answer refused moving, hands the focus on as well", () => {
+  const s = stand();
+  const a = s.card('row-a', 'toolu_card_f5');
+  s.doc.at = a.bgBtn;
+  s.update(a, { state: 'done' });
+  assert.deepEqual(a.head.focused, [{ preventScroll: true }]);
+  const b = s.card('row-b', 'toolu_card_f6');
+  const c = s.card('row-c', 'toolu_card_f7');
+  s.doc.at = c.bgBtn;
+  s.click(b);
+  s.hear(answer('toolu_card_f6', 'disabled'));
+  assert.deepEqual([c.bgBtn.hidden, c.head.focused, b.head.focused], [true, [{ preventScroll: true }], []]);
+});
+
+/* ---------- Focus view's row and the session that refuses to move calls ---------- */
+
+test("the first 'disabled' paints Focus view's rows again, so that they leave out their button too", () => {
+  const s = stand();
+  s.card('row-a', 'toolu_card_p1');
+  s.card('row-b', 'toolu_card_p2');
+  s.hear(answer('toolu_card_p1', 'notFound'));
+  assert.equal(s.focusLineOf.painted, 0);
+  s.hear(answer('toolu_card_p1', 'disabled'));
+  assert.equal(s.focusLineOf.painted, 1);
+  s.hear(answer('toolu_card_p2', 'disabled'));
+  assert.equal(s.focusLineOf.painted, 1, 'once: the session refuses already');
+  assert.match(PAGE, /refused: \(\) => bgRefused\(\),\n\s*\}\) : \{ place\(\) \{\}/, "the page hands Focus view the session's refusal");
+});
+
+let fvN = 0;
+const fvCall = (more = {}) => { fvN += 1; return { id: `fv${fvN}`, kind: 'tool', turn: 't1', toolId: `toolu_fv_${fvN}`, name: 'Bash', state: 'running', movable: true, at: 1000 + fvN, ...more }; };
+/* A turn's calls in Focus view, folded under its row, with a document whose focus the test sets (`doc.at`), whether
+   the window has it (`doc.windowFocused`) and whether the session refuses to move calls (`live.refused`). */
+function focusRows(items) {
+  const doc = fakeDocument();
+  doc.createElement = (tag) => fakeEl(tag);
+  doc.at = null;
+  doc.windowFocused = true;
+  Object.defineProperty(doc, 'activeElement', { get() { return doc.at; } });
+  doc.hasFocus = () => doc.windowFocused;
+  const log = fakeEl('div');
+  doc.body.append(log);
+  const rows = {};
+  for (const it of items) { rows[it.id] = { el: fakeEl('div'), item: it }; log.append(rows[it.id].el); }
+  const posted = [];
+  const live = { refused: false };
+  const lines = FV.rows({ doc, entry: (id) => rows[id] || null, isOpen: () => false, toggle() {}, post: (m) => posted.push(m), refused: () => live.refused });
+  lines.place(new Map([['t1', { before: items[0].id, last: items[items.length - 1].id, ids: items.map((c) => c.id) }]]));
+  const line = log.children.find((c) => /^focus-line /.test(c.className));
+  const bg = log.children.find((c) => /^focus-bg /.test(c.className));
+  line.focused = [];
+  line.focus = (opts) => { line.focused.push(opts); doc.at = line; };
+  return { doc, rows, posted, live, lines, line, bg, btn: bg.children.find((c) => c.className === 'focus-bg-btn'), note: bg.children.find((c) => c.className === 'focus-bg-note') };
+}
+/* What Focus view's Run in background row shows: whether it is hidden, its words, whether its button is hidden, whether
+   the button is marked busy. */
+const fvLook = (s) => [s.bg.hidden, s.note.textContent, s.btn.hidden, s.btn.getAttribute('aria-disabled') === 'true'];
+
+test("Focus view's row stays away while the session refuses to move calls, unless it has an answer of its own", () => {
+  const s = focusRows([fvCall()]);
+  assert.deepEqual(fvLook(s), [false, '', false, false]);
+  s.live.refused = true;
+  s.lines.paintAll();
+  assert.deepEqual(fvLook(s), [true, '', false, false], 'no row for a call nobody asked about');
+  s.live.refused = false;
+  s.lines.paintAll();
+  s.btn.click();
+  assert.deepEqual(fvLook(s), [false, '', false, true], 'busy while it waits, and not disabled');
+  assert.equal(s.btn.disabled, false);
+  s.btn.click();
+  assert.equal(s.posted.length, 1, 'a click while it waits asks nothing');
+  s.live.refused = true;
+  s.lines.paintAll();
+  assert.deepEqual(fvLook(s), [true, '', false, true], 'nor while its answer is still to come');
+  s.lines.answer(s.posted[0].toolId, 'disabled');
+  assert.deepEqual(fvLook(s), [false, FV.NOT_MOVED.disabled, true, false], 'its own answer it says, with no button');
+
+  const t = focusRows([fvCall()]);
+  t.btn.click();
+  t.lines.answer(t.posted[0].toolId, 'failed');
+  t.live.refused = true;
+  t.lines.paintAll();
+  assert.deepEqual(fvLook(t), [false, FV.NOT_MOVED.failed, false, false], 'a row that failed keeps its words and its button');
+});
+
+test("Focus view's row goes once a call moved, and comes back for the calls that run on", () => {
+  const a = fvCall();
+  const b = fvCall();
+  const s = focusRows([a, b]);
+  s.btn.click();
+  s.lines.answer(a.toolId, 'moved');
+  assert.deepEqual(fvLook(s), [false, '', false, true], 'one answer of two: it still waits');
+  s.lines.answer(b.toolId, 'notFound');
+  assert.deepEqual(fvLook(s), [true, '', false, false], 'one moved: no row, as the panel draws none');
+  s.rows[a.id].item = { ...a, state: 'done', movable: undefined };
+  s.lines.paint('t1');
+  assert.deepEqual(fvLook(s), [false, '', false, false], 'the call that runs on can be asked about afresh');
+});
+
+test("Focus view's button that goes while it holds the focus hands it to the turn's row, without scrolling", () => {
+  const s = focusRows([fvCall()]);
+  s.doc.at = s.btn;
+  s.btn.click();
+  s.lines.answer(s.posted[0].toolId, 'failed');
+  assert.deepEqual([s.line.focused, s.doc.activeElement], [[], s.btn], 'after a failure the button stays, and so does the focus');
+  s.btn.click();
+  s.lines.answer(s.posted[1].toolId, 'notFound');
+  assert.deepEqual([s.line.focused, s.doc.activeElement, s.btn.hidden], [[{ preventScroll: true }], s.line, true]);
+
+  const m = focusRows([fvCall()]);
+  m.doc.at = m.btn;
+  m.btn.click();
+  m.lines.answer(m.posted[0].toolId, 'moved');
+  assert.deepEqual([m.line.focused, m.bg.hidden], [[{ preventScroll: true }], true], 'a row that goes once its call moved hands it on too');
+
+  const e = focusRows([fvCall()]);
+  e.doc.at = e.btn;
+  e.rows[Object.keys(e.rows)[0]].item = { ...e.rows[Object.keys(e.rows)[0]].item, state: 'done', movable: undefined };
+  e.lines.paint('t1');
+  assert.deepEqual([e.line.focused, e.bg.hidden], [[{ preventScroll: true }], true], 'and so does a row that goes because its call ended');
+
+  const w = focusRows([fvCall()]);
+  w.doc.at = w.btn;
+  w.doc.windowFocused = false;
+  w.btn.click();
+  w.lines.answer(w.posted[0].toolId, 'notFound');
+  assert.deepEqual(w.line.focused, [], 'a window in the background is left as it is');
+  const o = focusRows([fvCall()]);
+  const elsewhere = fakeEl('textarea');
+  o.doc.at = elsewhere;
+  o.btn.click();
+  o.lines.answer(o.posted[0].toolId, 'notFound');
+  assert.deepEqual([o.line.focused, o.doc.activeElement], [[], elsewhere], 'nor is a focus the button did not hold');
 });

@@ -293,7 +293,7 @@ test("Run in background says beside its button why the calls did not move, in th
   const t = focusStand([c]);
   t.btn.click();
   t.lines.answer(c.toolId, 'moved');
-  assert.deepEqual([t.note.textContent, t.btn.disabled], ['', true], 'a call that moved says nothing and waits for its row to change');
+  assert.deepEqual([t.note.textContent, t.bg.hidden], ['', true], 'a call that moved says nothing, and the row goes, as the panel draws none');
 });
 
 test('two calls moved at once say why only once both answered, and nothing if either moved', () => {

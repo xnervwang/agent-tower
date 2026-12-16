@@ -5046,8 +5046,10 @@
      the button; one that did not says why under the row's head, and keeps the button only after 'failed'. Once the
      engine answers 'disabled' for a call still on the page, a card with no answer of its own shows no button, as the
      panel shows none for the rest of the session. `entry.bgAsk` is the call last asked about, { toolId, outcome },
-     `outcome` '' until the host answers; `entry.bgNote`, the line with the words, is made once the call can move, so
-     that a row whose call never can (every row on a Codex or OpenCode page) stays as it was. */
+     `outcome` '' until the host answers, while the button is marked busy and not pressed again; `entry.bgNote`, the line
+     with the words, is made once the call can move, so that a row whose call never can (every row on a Codex or
+     OpenCode page) stays as it was. A button that goes while it holds the keyboard's focus hands it to the row's head
+     (media/focus-view.js handFocus). */
   let bgRefusedBy = null;
   const bgRefused = () => !!bgRefusedBy && !!bgRefusedBy.item && nodes.get(bgRefusedBy.item.id) === bgRefusedBy;
   function paintCardBg(entry, it = entry.item || {}) {
@@ -5066,18 +5068,21 @@
     /* Written only when it changes: the row is drawn again with each piece of a command's output. */
     const note = (why && words[why]) || '';
     if (entry.bgNote && entry.bgNote.textContent !== note) entry.bgNote.textContent = note;
-    entry.bgBtn.hidden = !can || said === 'moved' || (!!why && why !== 'failed') || (!said && bgRefused());
-    entry.bgBtn.disabled = !!entry.bgAsk && !said;
+    const gone = !can || said === 'moved' || (!!why && why !== 'failed') || (!said && bgRefused());
+    if (gone && window.FocusView) window.FocusView.handFocus(document, entry.bgBtn, entry.head);
+    entry.bgBtn.hidden = gone;
+    if (entry.bgAsk && !said) entry.bgBtn.setAttribute('aria-disabled', 'true');
+    else entry.bgBtn.removeAttribute('aria-disabled');
   }
   function askCardBg(entry) {
     const it = entry.item;
-    if (!it || !it.toolId || entry.bgBtn.disabled) return;
+    if (!it || !it.toolId || (entry.bgAsk && !entry.bgAsk.outcome)) return;
     entry.bgAsk = { toolId: it.toolId, outcome: '' };
     paintCardBg(entry);
     api.postMessage({ type: 'runInBackground', toolId: it.toolId, from: 'card' });
   }
   /* The host's answer for a call, asked by its card or by Focus view: the card that asked says it, and a 'disabled'
-     from either takes the button off the cards that have no answer of their own. */
+     from either takes the button off the cards and Focus view's rows that have no answer of their own. */
   window.addEventListener('message', (e) => {
     const m = e && e.data;
     if (!m || m.type !== 'runInBackground' || !m.toolId) return;
@@ -5089,6 +5094,7 @@
     if (said === 'disabled' && !bgRefused()) {
       bgRefusedBy = card;
       for (const x of nodes.values()) if (x.bgBtn) paintCardBg(x);
+      focusLineOf.paintAll();
     } else paintCardBg(card);
   });
 
@@ -6882,6 +6888,7 @@
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
     thinking: (turn) => focusThinkingTurn() === turn,
     goOn: () => focusGoOn(),
+    refused: () => bgRefused(),
   }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
   /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
      row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
