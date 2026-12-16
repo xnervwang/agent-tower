@@ -129,6 +129,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await h.b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode', sessionId: OC, title: 'Alive', cwd: '/w' });
     for (let i = 0; i < 50 && !here.length; i++) await wait(20);
     eq(asked().length > 0, true, 'one another window shows is asked of that window first');
+    /* The log says why a link went the slow way, for a window that took seconds to open one. */
+    const why = (id) => h.b.control.state.log.filter((l) => l.includes(`open opencode/${id}: not opened here at once, as `)).map((l) => l.replace(/^.*, as /, ''));
+    eq(why(OC), ['another VS Code window shows it'], 'and the log says that is why it did not open here at once');
+    here.length = 0;
+    await h.b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode', sessionId: 'ses_0000aaaa0004NotHeld', title: 'Gone', cwd: '/w' });
+    for (let i = 0; i < 50 && !here.length; i++) await wait(20);
+    eq(why('ses_0000aaaa0004NotHeld'), ['the conversation host does not hold it'], 'for one the host does not hold, the log says so');
+    eq(why(OC).length, 1, 'a link that opens its conversation here at once logs nothing of the kind');
     h.close();
   }
   /* ── A supervisor's model change to one whose agent goes on in the host goes to this window's source at once ── */
