@@ -18,7 +18,7 @@
  *                        /goal <objective> is the row over Work locally, one panel with it, its Edit opens Edit goal
  *                        with the goal's objective, its mark and a close button, and its Clear clears it; messages that
  *                        could not be read are a warning line at the top of the log with Retry, which stays there when
- *                        the log is drawn again
+ *                        the log is drawn again and goes once Retry has had them read again
  *   cx-messages-edit     only the latest message offers Edit message, "Please implement the plan." included and drawn
  *                        as it was sent, while a message that carries out a changed plan is drawn "Yes, implement this
  *                        plan" with no Edit; none does during a turn
@@ -331,12 +331,29 @@ async function chatStep(t) {
     await page.mouse.move(2, 450);
     await shot('cxm7b-history-failed-redrawn', { features: ['codex history not read'], part: EDITOR,
       expect: 'The same conversation after its log was drawn again: the line with the warning sign, "Couldn’t load this session’s earlier messages." and "Retry" is still the very first row of the log, above the message "Show the totals" and its reply with the table, not under them.' });
-    await chat.evaluate(() => { const r = document.querySelector('#loadBar .load-retry'); if (r) r.click(); });
+    /* Retry has the extension read the conversation from the stand-in again (each way of reading it ends with a
+       thread/read), draw it anew and take the line away. The line goes either hidden or, when the log is drawn anew
+       after it was hidden, out of the log. What the page hears from the click on is kept for the record. */
+    const reads = () => requestsOf(log).filter((q) => q.method === 'thread/read').length;
+    const readsBefore = reads();
+    await chat.evaluate(() => {
+      const heard = window.cxmHeard = [];
+      window.addEventListener('message', (e) => {
+        const m = e.data || {};
+        if (m.type === 'reset') heard.push('reset');
+        else if (m.type === 'historyFailed') heard.push(m.failed !== true ? 'read' : m.busy === true ? 'busy' : 'failed');
+      });
+      const r = document.querySelector('#loadBar .load-retry');
+      if (r) r.click();
+    });
     const asked = await readLine();
     check(!!asked && (asked.retry.off || !asked.shown), 'Retry asks to read them again and waits', asked);
-    await post(chat, { type: 'historyFailed', failed: false });
-    const gone = await until(() => readLine().then((x) => (x && !x.shown ? x : null)), 5000);
-    check(!!gone, 'once they are read the line goes', gone || await readLine());
+    const gone = await until(async () => {
+      const x = await readLine();
+      return (!x || !x.shown) && reads() > readsBefore ? { line: x || 'out of the log', reads: reads() - readsBefore } : null;
+    }, 10000);
+    check(!!gone, 'once they are read the line goes',
+      gone || { line: await readLine(), reads: reads() - readsBefore, heard: await chat.evaluate(() => window.cxmHeard || null).catch(() => null) });
   });
 }
 
