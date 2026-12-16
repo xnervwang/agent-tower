@@ -227,6 +227,9 @@ function createEngine(ctx = {}) {
   /* Where the conversation host runs the engine: the extension hosts of the windows that show each conversation open
      here, in the order they took it up, by conversation (setShownIn). */
   const shownIn = new WeakMap();
+  /* And the last of them to show each one while its program ran: { pid, host }, the program's pid and that window's
+     extension host, which stays its process's window once no window shows it (ownProcess). */
+  const lastShown = new WeakMap();
   /* The clock of the processes' idle times (idleProcess, ownIdle); ctx.now for the checks. */
   const clock = typeof ctx.now === 'function' ? ctx.now : Date.now;
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
@@ -459,8 +462,14 @@ function createEngine(ctx = {}) {
     });
     open.set(c.id, c);
     /* The conversation host says which windows show the conversation, each by its extension host's pid, in the order
-       they took it up (src/agent-host/host.js noteState); its row's own process is then in the last of them. */
-    c.setShownIn = (pids) => { shownIn.set(c, (Array.isArray(pids) ? pids : []).map(Number).filter((n) => Number.isInteger(n) && n > 1)); };
+       they took it up (src/agent-host/host.js noteState); its row's own process is then in the last of them, and once
+       none shows it, in the last that showed it while the same program ran. */
+    c.setShownIn = (pids) => {
+      const list = (Array.isArray(pids) ? pids : []).map(Number).filter((n) => Number.isInteger(n) && n > 1);
+      shownIn.set(c, list);
+      const pid = list.length && c.running() ? Number(c.pid()) || 0 : 0;
+      if (pid) lastShown.set(c, { pid, host: list[list.length - 1] });
+    };
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
     /* When the conversation last had a message: its transcript's last one (`o.since`), or a later one sent or answered
        here, a quiet reply too (conversation.js lastSaidAt). A host that opens the conversation without sending takes
@@ -650,16 +659,18 @@ function createEngine(ctx = {}) {
   const ownIdle = (c, startedAt) => c.status === 'idle'
     && clock() - Math.max(Number(c.lastActiveAt) || 0, Number(c.lastReplyAt) || 0, Number(startedAt) || 0) > PROC_IDLE_MS;
   /* The `procs` entry of the process conversation `c` runs in here, or null when none runs. Its `host` is the extension
-     host of the window it is shown in where the conversation host runs the engine (setShownIn), the last to take it up,
-     and none while no window shows it: the conversation host's own pid names no window. In a window it is the
-     extension host that started the process, this one when the processes file does not say. */
+     host of the window it is shown in where the conversation host runs the engine (setShownIn), the last to take it up.
+     While no window shows it, it is the window that showed this program last, so that the supervisors find the process
+     of a window that has gone (src/supervisors/process-stop.js windowless); a program no window showed has none, the
+     conversation host's own pid naming no window. In a window it is the extension host that started the process, this
+     one when the processes file does not say. */
   const ownProcess = (c, snap = processes) => {
     const pid = c && c.running() ? c.pid() : 0;
     if (!pid) return null;
     let e = null;
     try { e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; } catch (_) { e = null; }
-    const shown = shownIn.get(c);
-    const host = shown ? shown[shown.length - 1] || 0 : (e && e.host) || process.pid;
+    const shown = shownIn.get(c), was = lastShown.get(c);
+    const host = shown ? shown[shown.length - 1] || (was && was.pid === Number(pid) ? was.host : 0) : (e && e.host) || process.pid;
     const startedAt = e ? e.at : 0;
     return sessions.processRow({ pid, startedAt }, sessions.HERE, { hostOf: () => host, idle: ownIdle(c, startedAt) });
   };
