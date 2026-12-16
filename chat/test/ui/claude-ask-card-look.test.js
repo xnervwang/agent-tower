@@ -217,6 +217,10 @@ test('Enter on the card does what its main button does; over the message box the
   assert.ok(at > 0, 'the docked card has a width of its own');
   assert.match(CSS.slice(at, CSS.indexOf('}', at)), /width: 100%;/);
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs:not\(\.settled\) \.q-field legend \{[^}]*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \+ 1px\);\n\s*line-height: 1\.4;\n\s*font-weight: 600;/);
+  /* The rule that frames a request's first answer until one is picked is the same selector with two classes fewer, so
+     on the new look's card no answer is framed. */
+  assert.match(CSS, /\n\.question:not\(\.settled\) \.q-field:not\(:has\(input:checked\)\) \.q-option:first-of-type \{\n\s*border-color: var\(--vscode-focusBorder\);/);
+  assert.match(CSS, /\n\.question\.cc-ask\.cc-tabs:not\(\.settled\) \.q-field:not\(:has\(input:checked\)\) \.q-option:first-of-type \{\n\s*border-color: transparent;\n\}/);
   const held = CSS.indexOf('\n.question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {\n');
   assert.ok(held > 0, 'a main button that cannot be pressed has a look of its own');
   const rule = CSS.slice(held, CSS.indexOf('}', held));

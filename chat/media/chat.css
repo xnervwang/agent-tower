@@ -1992,6 +1992,11 @@ body .permission.settled {
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) {
   background: var(--at-fill, var(--pill));
 }
+/* Nor is the first answer framed before one is picked: that frame marks what Enter would pick, and Enter picks nothing
+   on this card. */
+.question.cc-ask.cc-tabs:not(.settled) .q-field:not(:has(input:checked)) .q-option:first-of-type {
+  border-color: transparent;
+}
 .question.cc-ask.cc-tabs .q-other-row .q-other-name {
   grid-column: 3;
 }
