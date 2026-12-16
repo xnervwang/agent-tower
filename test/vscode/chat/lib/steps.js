@@ -96,6 +96,9 @@ const NEEDS = {
   'claude-switch-account': [],
   'claude-transcripts': [],
   'claude-export': [],
+  'claude-questions': [],
+  'claude-editor-cards': [],
+  'claude-peer-message': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
