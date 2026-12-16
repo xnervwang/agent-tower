@@ -267,3 +267,10 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool
     position-visibility: no-overflow;
   }
 }
+/* A shell call's command after its "$ " in the panel's reading ink (claude-look.css --cc-ink-read), as the Claude Code
+   panel draws a Bash row's command: in a dark theme the text colour at a lightness of at least .79, then .07 lighter up
+   to .9; in a light one .04 darker down to .24; in a high contrast one the text colour itself. The "$ " before it has
+   its own quiet colour (chat.css). */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in pre {
+  color: var(--cc-ink-read, var(--vscode-foreground));
+}
