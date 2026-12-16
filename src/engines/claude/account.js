@@ -41,6 +41,8 @@
  * key a Console account sign-in keeps, saying what the program would still sign in with once it has logged out
  * (stillSet: a provider's switch, an API key or token variable, or an apiKeyHelper), as Claude Code's own Sign out warns
  * of the variables. `details` also says whether a chat page shows Learn Claude Code for the conversation (onboardingOf).
+ * `forcedLogin` is the way in a forceLoginMethod of the managed tier leaves the program, 'claudeai' or 'console', for
+ * the chat page's sign-in page, which then offers only that one as Claude Code's panel does; it is left out otherwise.
  */
 const fs = require('fs');
 const os = require('os');
@@ -267,6 +269,12 @@ function signInFromFiles({ env = process.env, channel = { name: '', program: '',
   if (wrapper) parts.push(`${channel.wrapper === true ? startedThrough(channel, wrapper) : `The channel starts Claude Code through ${wrapper}`}, which can change this.`);
   return { label, value: m.label, tooltip: parts.join(' '), method: m.method, ...(m.console ? { console: true } : {}), ...(m.stored ? { stored: true } : {}) };
 }
+
+/* The ways in a forceLoginMethod can leave, as Claude Code's panel takes the setting: a claude.ai account, or an
+   Anthropic Console one. */
+const FORCED_LOGINS = Object.freeze(['claudeai', 'console']);
+/* The way in that the `login` of signInTier()'s answer leaves, or '' for none or a value the panel does not take. */
+const forcedLoginOf = (tier) => (tier && tier.login && FORCED_LOGINS.includes(tier.login.value) ? tier.login.value : '');
 
 /*
  * What the program still signs in with once `claude auth logout` has removed the claude.ai account and the Console key
@@ -688,6 +696,13 @@ function createAccount(deps = {}) {
 
   const row = ({ label, value, tooltip }) => (tooltip ? { label, value, tooltip } : { label, value });
 
+  /* The way in a forceLoginMethod of the managed tier leaves the program of `of` (signIn()'s), as forcedLogin, or
+     nothing. */
+  const forcedOf = (of) => {
+    const f = safe(() => forcedLoginOf(programLayers({ env, channel: pick(channelsOf(), of.channel), cwd: of.cwd, home, platform, managed, documents: documents() }).tier), '');
+    return f ? { forcedLogin: f } : {};
+  };
+
   function accountInfo(sessionId) {
     try {
       const e = typeof sessionId === 'string' && sessionId ? entries.get(sessionId) : null;
@@ -695,16 +710,17 @@ function createAccount(deps = {}) {
       const login = signIn(shown);
       const top = login.method === 'claudeAi' ? [] : [row(login)];
       const links = linksOf(login, shown);
-      if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links };
-      const changed = shown.launchAt ? { launchChangedAt: shown.launchAt } : {};
+      const forced = forcedOf(login.of);
+      if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links, ...forced };
+      const more = { ...(shown.launchAt ? { launchChangedAt: shown.launchAt } : {}), ...forced };
       const said = current(shown) && shown.infoChannel === login.of.channel ? current(shown) : null;
       const onboarding = onboardingOf(login, said, (name) => variable(name, { channel: login.of.channel, cwd: login.of.cwd }));
       const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report, onboarding });
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
       const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
       const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
-      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links, details, ...changed };
-      return { rows: top, bars: [], links, details, conversation: { title: String(shown.conv.title || ''), rows: all }, ...changed };
+      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links, details, ...more };
+      return { rows: top, bars: [], links, details, conversation: { title: String(shown.conv.title || ''), rows: all }, ...more };
     } catch (_) {
       return null;
     }
@@ -761,5 +777,5 @@ function createAccount(deps = {}) {
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
-  detailsOf, modelUsage, limitsOf, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF,
+  detailsOf, modelUsage, limitsOf, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
 };

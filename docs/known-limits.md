@@ -51,7 +51,7 @@ You can view conversations in Agent Tower only in editor chat tabs or in the **A
 
 Agent Tower finds the processes a conversation left running by reading `/proc`, which only Linux has. On macOS and Windows:
 
-- The Agent map does not list commands a conversation left running detached, or the `claude -p` workers a Claude Code conversation started, and the background pill does not count them. Stop them from a terminal.
+- The Agent map does not list commands a conversation left running detached, and the background pill does not count them. It lists a `claude -p` worker a Claude Code conversation started only when the Bash command that started it shows the worker's session ID. Stop the others from a terminal.
 - A Codex conversation is not told when one of its detached commands ends.
 
 Work the agent itself keeps running in the background is listed on every system: [Chat pages](chat.md#macos-and-windows).

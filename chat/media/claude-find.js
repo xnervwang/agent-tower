@@ -17,7 +17,9 @@
  * or any other closed box, a long message folded to its first lines, and a plan card folded to its title or cut short
  * at its height. What the page never shows is not looked in: the box of a call drawn as a line with nothing to open
  * (its head or the arrow on it put out of sight, as for a command in Codex's everyday detail mode), and a closed box
- * that is out of sight itself.
+ * that is out of sight itself. An MCP call's input that its row shows only under Request is not looked in while Request
+ * is folded, open box or not, as the panel draws no input there then: what the bar finds in a box is what opening the
+ * box shows.
  *
  * A page turns the bar on with create(); one that does not keeps VS Code's find box. The tests require the parts that
  * need no page.
@@ -141,10 +143,11 @@
     return '';
   }
 
-  /* The words a call's box shows once it opens, block by block: its input as the page writes it, then its output. */
-  function bodyOf(it, inputText) {
+  /* The words a call's box shows once it opens, block by block: its input as the page writes it, then its output; no
+     input when `withInput` is false, for a box whose input stays folded (inputFolded). */
+  function bodyOf(it, inputText, withInput = true) {
     if (!it || it.kind !== 'tool') return [];
-    const input = typeof inputText === 'function' ? inputText(it.input) : String(it.input || '');
+    const input = withInput === false ? '' : typeof inputText === 'function' ? inputText(it.input) : String(it.input || '');
     return [String(input || ''), String(it.result || '')];
   }
 
@@ -249,6 +252,15 @@
   const has = (el, cls) => !!(el && el.classList && el.classList.contains(cls));
   const kid = (el, test) => { for (let c = el && el.firstElementChild; c; c = c.nextElementSibling) if (test(c)) return c; return null; };
 
+  /* Whether call row `tool` keeps its input out of its box: an MCP call's row, whose input a Claude Code page shows
+     only under an open Request (chat.js paintRequest), with the input's row hidden, as the page has it while Request
+     is folded or not offered yet. */
+  function inputFolded(tool) {
+    if (!has(tool, 'mcp-row')) return false;
+    const inBox = kid(kid(tool, (c) => has(c, 'tool-body')), (c) => has(c, 'tool-in'));
+    return !!inBox && inBox.hidden === true;
+  }
+
   /*
    * The bar on a page whose conversation is `log`.
    *   item(id)   the item a row draws (its data-id), for the words of a call's box the page has not drawn
@@ -339,7 +351,7 @@
     function undrawn(el, k) {
       const tool = up(el, (a) => has(a, 'tool'), log);
       const it = tool && tool.dataset && tool.dataset.id ? item(tool.dataset.id) : null;
-      if (k === 'body') return tool && opens(tool) ? bodyOf(it, inputText) : [];
+      if (k === 'body') return tool && opens(tool) ? bodyOf(it, inputText, !inputFolded(tool)) : [];
       /* The output's first lines are what the box above the button shows. */
       const foot = el.parentElement;
       const pre = foot && foot.previousElementSibling;
@@ -663,5 +675,5 @@
     };
   }
 
-  return { WORDS, MOST, LIT, fold, isFindKey, chords, countWords, places, step, nearest, partKind, bodyOf, restOf, readRow, readAll, matchesIn, inRow, create };
+  return { WORDS, MOST, LIT, fold, isFindKey, chords, countWords, places, step, nearest, partKind, bodyOf, inputFolded, restOf, readRow, readAll, matchesIn, inRow, create };
 }));
