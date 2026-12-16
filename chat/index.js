@@ -158,6 +158,7 @@ const { createOutside } = require('./src/opencode/outside');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
+const { recentRows } = require('./src/host/recent-rows');
 const { createRestoredNames } = require('./src/host/restored-names');
 const windowEntries = require('./src/shared/window-entries');
 const windowSessions = require('./src/host/window-sessions');
@@ -2124,14 +2125,19 @@ function start(context, log, gate, channel, core) {
     const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
-      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
-        ...(r.status === 'waiting' ? { waiting: true } : {}) }));
+      .map((r) => {
+        const title = marks.withoutMarks(r.title || '');
+        return { id: r.id, title: title || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
+          ...(title ? {} : { untitled: true, engine: r.engine || 'opencode' }), ...(Number(r.lastUserAt) > 0 ? { sent: true } : {}),
+          ...(r.status === 'waiting' ? { waiting: true } : {}) };
+      });
   }
   /* The recent conversations of the empty page, each marked while it waits for the user, as Claude Code's panel marks it
-     Needs input: a question or permission in this window, or one the engine lists as waiting. */
+     Needs input: a question or permission in this window, or one the engine lists as waiting. A conversation with no
+     title that the user has not written in is not among them (recent-rows.js). */
   const recentConversations = (except) => folderConversations().then((l) => {
     const here = new Map(manager.list().map((s) => [s.sessionId, s]));
-    return l.filter((r) => r.id !== except).slice(0, 5).map((r) => {
+    return recentRows(l, { except, max: 5, sent: (r) => { const s = here.get(r.id); return !!s && Number(s.lastUserAt) > 0; } }).map((r) => {
       const s = here.get(r.id);
       return (s ? asking(s) : r.waiting) ? { ...r, waiting: true } : { ...r, waiting: undefined };
     });
