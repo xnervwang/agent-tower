@@ -2660,6 +2660,9 @@
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
   /* What a screen reader calls a change's lines on a Claude Code or OpenCode page (claude-diff-name.js). */
   const DN = AGENT !== 'Codex' && window.ClaudeDiffName ? window.ClaudeDiffName : null;
+  /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
+     lays them out (claude-diff-columns.js, drawChange). */
+  const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
   /* The unchanged lines an edit's or a write's row shows around its change on a Claude Code or OpenCode page, as the
      Claude Code panel's new look keeps them (claude-row-context.js). */
   const RX = AGENT !== 'Codex' && window.ClaudeRowContext ? window.ClaudeRowContext : null;
@@ -4130,7 +4133,10 @@
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
     const list = el('div', whole ? 'diff-rows whole-file' : 'diff-rows');
-    if (whole) list.style.setProperty('--digits', String(whole.digits));
+    /* The columns the widest number takes, for the number column (chat.css); DC is undeclared where a check runs
+       drawChange on its own. */
+    const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
+    if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
@@ -6680,6 +6686,8 @@
         }
         entry.diffBox.classList.toggle('cc-row', !!CD);
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
+        /* An edit's lines without numbers keep the room of their numbers while the call has no result or failed. */
+        entry.diffBox.classList.toggle('keeps-room', !!DC && !!change && DC.keepsNumberRoom(item, !!CD && CD.rowNotApplied(item)));
         entry.diffBox.hidden = !change;
         /* A group named for its file, as the Claude Code panel's new look names a call's change (claude-diff-name.js). */
         if (DN) DN.nameRow(entry.diffBox, change, item, { wf: WF, claude: AGENT === 'Claude Code' });

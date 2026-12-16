@@ -194,6 +194,7 @@ const NEEDS = {
   'claude-diff-name': [],
   'claude-export-marks': [],
   'claude-diff-edge': [],
+  'claude-diff-columns': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
