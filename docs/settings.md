@@ -141,14 +141,14 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Agent Tower: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **New Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Chat pages](chat.md#on-the-chat-page) |
-| **Agent Tower: Open** | no | The button with the OpenCode mark in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
+| **Agent Tower: Open** | no | The button with Agent Tower's icon in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **New Codex Conversation in a Tab** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
+| **New Codex Conversation in a Tab** | yes | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
 | **New Chat in ChatGPT Sidebar** | yes | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes | | [Chat pages](chat.md#commands) |
-| **Open Codex Sidebar** | yes, once Codex's program has been found | The button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
+| **Open Codex Sidebar** | yes, once Codex's program has been found | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Session History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
