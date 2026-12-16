@@ -2094,6 +2094,10 @@
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
+  /* The rows of the calls whose commands run on in the background (head().background, renderBackground), whose dot
+     is a hollow ring, as the Claude Code panel draws a background command's row; its subagents are drawn otherwise. */
+  let bgRows = new Set();
+  const backgroundRows = (list) => new Set((Array.isArray(list) ? list : []).filter((b) => b && typeof b === 'object' && b.kind === 'shell' && typeof b.itemId === 'string' && b.itemId).map((b) => b.itemId));
   /* The parts of the page a setting turns off, as the last 'parts' message named them. */
   const partsOff = () => String(document.body.dataset.off || '').split(' ').filter(Boolean);
   /* The entries of `nodes` in the log's order, for walking it from the end. */
@@ -5775,7 +5779,7 @@
         const waiting = item.state === 'running' && !!item.permissionItem;
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
-        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
+        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
         entry.el.classList.toggle('quiet', item.quietTurn === true);
@@ -8828,6 +8832,13 @@
   window.addEventListener('resize', snapMap);
   function renderBackground(list) {
     bgItems = listOf(list);
+    /* A background command's row has its ring while the command runs (bgRows). */
+    const rows = backgroundRows(bgItems);
+    for (const id of new Set([...bgRows, ...rows])) {
+      const n = nodes.get(id);
+      if (n && n.el && n.item && n.item.kind === 'tool') n.el.classList.toggle('bg-runs', rows.has(id));
+    }
+    bgRows = rows;
     const key = bgItems.map((b) => `${b.kind}:${b.id}:${b.itemId || ''}`).join('\n');
     if (key === bgKey) return;
     bgKey = key;

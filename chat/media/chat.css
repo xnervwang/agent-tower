@@ -718,6 +718,25 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
 @keyframes pulse {
   50% { opacity: 0.35; }
 }
+/* A call whose command runs on in the background (chat.js bgRows) starts with a hollow ring in the colour of a running
+   call's dot, as the Claude Code panel's new look draws a background command's row; the other running calls keep
+   their dot. */
+body #log .tool.tl.bg-runs::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--bg-ring, var(--vscode-progressBar-background));
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--cc-orange);
+}
+body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--cc-clay);
+}
+body.vscode-high-contrast #log .tool.tl.bg-runs::before {
+  border-width: 2px;
+}
 /* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
    panel. */
 body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tl.state-running.waiting::before, body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool.asking::before {
