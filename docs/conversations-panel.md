@@ -10,29 +10,31 @@ The tab's badge counts conversations that need you. It matches [the status bar c
 
 ### Which conversations it lists
 
-The view includes conversations from each agent whose extension runs in this window if the conversation's folder is inside a workspace folder. Running conversations stay in the list. Stopped conversations appear under the collapsed `N not running, with open rows` group only while their plan, written in the last 7 days, still has open rows (rows that are neither done nor dropped). An empty view says `No conversation of this workspace is running or has open rows.`
+The view lists conversations whose folders are inside a workspace folder. These include Agent Tower's Claude Code, Codex and OpenCode conversations and any conversations that other extensions add to the list. Running conversations stay in the list. Stopped conversations appear under the collapsed `N not running, with open rows` group only while their plan, written in the last 7 days, still has open rows (rows that are neither done nor dropped). An empty view says `No conversation of this workspace is running or has open rows.`
 
 The conversation in front comes first even if it's stopped. The other running conversations appear in this order: `at a permission prompt`, `needs you`, `working`, `replied, not read`, then `idle`. Within each state, the conversation with the most recent activity comes first.
 
 ### What a row shows
 
-Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. If agents of more than one extension run in this window, the dot sits on the agent's logo. Beside the title come `N questions`, `N open` for its open rows and `N in a state this version does not know` for rows whose state this version of Agent Tower does not know, then the conversation's state. A conversation without a plan shows `no work plan` at the end instead of `N open`. An envelope at the end of the row means you have an unread reply.
+Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. The dot sits on the agent's logo. In Restricted Mode or when the agent provides no logo, you see only the dot. Beside the title come `N questions`, `N open` for its open rows and `N in a state this version does not know` for rows whose state this version of Agent Tower does not know, then the conversation's state. A conversation without a plan shows `no work plan` at the end instead of `N open`. An envelope at the end of the row means you have an unread reply.
 
 Hover over a conversation to see its agent, its folder and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`.
 
 ### Questions and rows being worked on
 
-A conversation starts expanded when it needs you, is at a permission prompt or is working. Each question shows its age, for example `asked 5m ago`. A row the conversation is working on has a blue triangle and `doing for <age>` while the turn is running. Otherwise it has a grey pause icon and `doing (conversation idle <age>)`. Click that row to go to the conversation.
+A conversation starts expanded when it needs you, is at a permission prompt or is working. Each question shows its age, for example `asked 5m ago`. A row the conversation is working on has a blue triangle and `doing for <age>` while a turn is running and the conversation is not at a permission prompt. Otherwise, including while the conversation waits at a permission prompt, the row has a grey pause icon and `doing (conversation idle <age>)`. The idle time starts at the conversation's last activity. Click that row to go to the conversation.
 
-Click a conversation's title to see [its brief](#see-where-a-conversation-stands) in **Answer** if its agent keeps one. Otherwise, the title takes you to the conversation, as the arrow at the end of the row always does.
+Click a conversation's title to see [its brief](#see-where-a-conversation-stands) in **Answer** if the conversation keeps one. Otherwise, the title takes you to the conversation, as the arrow at the end of the row always does.
 
 ### When an agent can't list its conversations
 
-The view's first row says `Could not list the running conversations`. Hover over it for the agent's reason, for example `it has not listed its conversations for 20 seconds; still waiting`.
+The view's first row says `Could not list the running conversations`. Hover over it to see each agent that could not list its conversations and its reason, one agent per line, for example `Codex: it has not listed its conversations for 20 seconds; still waiting`.
 
 ## Answer a question
 
 Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
+
+![The Answer view with a question from a conversation's work plan and an answer typed in the box](../images/shots/answer.png)
 
 You can also click a row with an amber question mark in the **Work plan** view. Click `to decide` on a [plan bar](plan-bar.md) to open that plan's first question.
 
@@ -87,7 +89,7 @@ Click **Send** to send the text in the box as your own answer.
 
 ## See where a conversation stands
 
-Click a conversation to read its brief in the **Answer** view, if its agent keeps one. The view's title becomes **Brief**.
+Click a conversation to read its brief in the **Answer** view, if the conversation keeps one. The view's title becomes **Brief**.
 
 At the top, you see the conversation's title and **Go to the conversation**. While a turn is running or the conversation is at a permission prompt, a blue `Now:` line gives that state and the rows it's working on, each with `doing for <age>`.
 
@@ -110,7 +112,7 @@ A Chinese, Japanese or Korean character takes two columns; any other character t
 
 Text drawn from the plan is marked `Put together from the work plan, not written by the conversation.` If the conversation leaves the list, its last brief stays visible with `This conversation is no longer in the list. This is how it stood when it last was.`
 
-The conversation brief is on in the **All features** [token mode](token-costs.md#choose-a-token-mode). Writing the summary and status [uses tokens](token-costs.md).
+The conversation brief is on in the **All features** [token mode](token-costs.md#choose-a-token-mode), and in **Custom** while `agentTower.chat.conversationBrief` is on. Writing the summary and status [uses tokens](token-costs.md).
 
 ![A conversation's brief in the Answer view, with its summary and where it stands](../images/shots/brief.png)
 
@@ -130,7 +132,7 @@ The answer box and **Send** are disabled, and the view refuses suggested answers
 
 - The envelope in the Conversations view is drawn like a file decoration badge, so it is hidden while `explorer.decorations.badges` is off.
 - The two views are in Simplified Chinese if that is VS Code's display language, and in English otherwise.
-- Briefs and suggested answers are there only for agents whose extension supports them.
+- Briefs are available in **All features** and in **Custom** when `agentTower.chat.conversationBrief` is on. If another extension adds the conversation, that extension must also support briefs. A Claude Code [supervisor](supervisor.md) can suggest an answer regardless of which agent runs the conversation with the question.
 
 ## See also
 

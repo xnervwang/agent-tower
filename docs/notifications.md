@@ -8,7 +8,7 @@ Agent Tower counts conversations that need you across all VS Code windows on thi
 
 The status bar reads `N conversations need you` when at least one conversation is waiting for you. Otherwise, it reads `Conversations M`, where `M` is the number of running conversations in your workspace.
 
-A conversation needs you when it asks for permission to run a tool, asks you to make a choice, or waits for your answer on a question form. It also needs you when it asks you to review its plan, when its extension leaves a message from another conversation in the input box for you to review, or when its plan asks a question after your last message. Look for a red dot or red ring in the **Conversations** sidebar.
+A conversation needs you when it asks for permission to run a tool, asks you to make a choice, or waits for your answer on a question form. It also needs you when it asks you to review its plan, when a message from another conversation waits in its message box for you to review, or when its plan asks a question after your last message. Look for a red dot or red ring in the **Conversations** sidebar.
 
 `N` counts each waiting conversation once, whatever its project, including the conversation in front of you. An unread reply alone does not count toward `N`; you can get a notification for it instead (see [When a notification is shown](#when-a-notification-is-shown)).
 
@@ -18,7 +18,7 @@ The panel's **Conversations** tab has a badge with the same `N`. The badge on th
 
 [Temporary conversations](temporary-conversations.md) don't count. When [`agentTower.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on, the count also excludes background runs, sub-agents and empty conversations.
 
-A plan question still counts after the turn ends and after the conversation stops. If the stopped conversation isn't open in any window, it stops counting 14 days after it was last active. Plan questions count only if the agent's extension reports the time of your last message.
+A plan question still counts after the turn ends and after the conversation stops. If the stopped conversation isn't open in any window, it stops counting 14 days after it was last active. Agent Tower's Claude Code, Codex and OpenCode pages always report the time of your last message. For a conversation added by another extension, plan questions count only if that extension reports the time of your last message.
 
 For projects that aren't open in any VS Code window on this machine, the count includes only running conversations that a window reports as waiting for you.
 
@@ -38,7 +38,9 @@ You get a notification when a conversation starts waiting for you, or when it st
 
 A plan question triggers one notification with the question's wording. If later turns leave the same question unanswered, you don't get another notification for it, even if a timer runs the conversation again after each turn. You only get that notification if the question was asked less than an hour ago.
 
-No notification comes when another turn starts as soon as one ends, as with a queued message, or when only the unread envelope appears on its row. You don't get one for a reply to a turn you didn't start, such as one started by a timer or by a message from another conversation. When a background command or sub-agent finishes and starts a turn, that turn counts as yours, since it carries on work you asked for. Background work that ends more than 10 minutes after the reply doesn't trigger a notification either.
+No notification comes when another turn starts as soon as one ends, as with a queued message, or when only the unread envelope appears on its row. You don't get one for a reply to a turn you didn't start, such as one started by a timer or by a message from another conversation. When Claude Code's notice that a background command finished starts a turn, the turn counts as yours because it carries on work you asked for. If a sub-agent's report or message starts a turn, its reply counts as unread but doesn't trigger a notification. Background work that ends more than 10 minutes after the reply doesn't trigger a notification either.
+
+![A notification that a conversation is waiting for you, with its Open and Dismiss buttons](../images/shots/notification.png)
 
 A window shows no notifications during its first 10 seconds. Changes within 2 seconds arrive together, with one notification per conversation.
 
@@ -57,7 +59,7 @@ A window shows no notifications during its first 10 seconds. Changes within 2 se
 | Waits for you without saying why | `"<title>" is waiting for you.` |
 | Stopped with a reply you have not read | `"<title>" finished.` |
 
-Each notification starts with the time in your time zone, such as `[14:05]` (see [Limits](#limits) for the time before Agent Tower knows your time zone). For a notification from another day, the timestamp includes the date: `[Nov 25 20:05]`. If you have more than one agent installed, the text after the timestamp starts with the agent's name: `Codex: "<title>" finished.`
+Each notification starts with the time in your time zone, such as `[14:05]` (see [Limits](#limits) for the time before Agent Tower knows your time zone). For a notification from another day, the timestamp includes the date: `[Nov 25 20:05]`. The text after the timestamp starts with the agent's name, as in `Codex: "<title>" finished.`
 
 ## Which window shows a notification
 
@@ -67,9 +69,9 @@ If no VS Code window has focus when a notification arrives, you see it once when
 
 ## Open the conversation from a notification
 
-Click **Open** to bring the conversation and the window that shows it to the front.
+Click **Open** to bring the conversation and the window that shows it to the front. Click **Dismiss** to close the notification.
 
-If you closed the tab and the agent is still running in Agent Tower's background process, the tab reopens in your current window without checking other windows first. If the conversation is not open, it opens in your current window when the agent's extension can open it there. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
+If you closed the tab and the agent is still running in Agent Tower's background process, the tab reopens in your current window without checking other windows first. If the conversation isn't open, Agent Tower opens its Claude Code, Codex and OpenCode conversations in your current window. If another extension added the conversation, it opens in your current window only if that extension can open it there. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 
 ## Turn notifications off
 
@@ -94,8 +96,8 @@ Agent Tower discards the notifications that come while they're turned off.
 
 - VS Code windows share these counts and notifications through `~/.agent-work-plan` on the machine the extension runs on, so a Remote-SSH window hears only from the windows on that machine (see [Known limits](known-limits.md#windows-of-one-machine)).
 - **Open** brings the other window to the front with VS Code's `code` command, which needs that window to have a local folder or a saved workspace open, and does not reach a VS Code started with its own `--user-data-dir` (see [Known limits](known-limits.md#bringing-another-window-to-the-front)).
-- The notifications are in English.
-- Until Agent Tower learns your time zone from the [**Answer** view](conversations-panel.md#answer-a-question) or from the agent's extension, a notification shows the time on the machine the extension runs on, with the zone's name after it, such as `[14:05 UTC]`.
+- The notifications are in English. When VS Code's display language is Simplified Chinese, the status bar entry's text, hover and badge are in Simplified Chinese.
+- Until Agent Tower learns your time zone from the [**Answer** view](conversations-panel.md#answer-a-question) or an Agent Tower chat page, a notification shows the time on the machine the extension runs on, with the zone's name after it, such as `[14:05 UTC]`.
 
 ## See also
 
