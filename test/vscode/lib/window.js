@@ -34,6 +34,22 @@ async function until(test, ms, every = 250) {
   }
 }
 
+/* Calls `fn` every `ms` milliseconds until stop(), which resolves once the loop is out. The wait between two calls does
+   not keep Node running, so a run that fails before it stops the loop still exits; stop() ends that wait at once, so a
+   caller that awaits it after its last window closed, with nothing else left to wait on, is not ended by Node in the
+   middle of its wait. A call that throws (the window is reloading or closed) is the same as one that found nothing. */
+function every(fn, ms) {
+  let on = true, wake = () => {};
+  const loop = (async () => {
+    while (on) {
+      try { await fn(); } catch (_) { /* the window is reloading or closed */ }
+      if (!on) break;
+      await new Promise((resolve) => { wake = resolve; setTimeout(resolve, ms).unref(); });
+    }
+  })();
+  return { stop: () => { on = false; wake(); return loop; } };
+}
+
 /* `profile` comes from run.js as { exts, user, folder, control }; with `trust` the window's settings decide workspace
    trust. An `env` that leaves the home folder, or Claude Code's or Codex's folder, in the real home folder is refused
    before anything starts (test/lib/real-home.js). */
@@ -102,4 +118,4 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   return { browser, page, call, hostUp, close, proc };
 }
 
-module.exports = { open, until, sleep, SECRETS };
+module.exports = { open, until, sleep, every, SECRETS };
