@@ -576,6 +576,12 @@
   /* The signal before a line of reconnects, as Codex's page draws it, which this page draws itself (no codicon is one):
      a dot under three arcs widening upwards, in lines, on a 16px grid. */
   const SIGNAL = 'cx-signal';
+  /* The icon Codex's page puts before the words of a row of images looked at, one or several alike: a photo, with a sun
+     and a hill in it, over a card tilted the other way, in a 16px frame drawn at 14px as the codicons beside it are. */
+  const PHOTOS_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path transform="translate(10.75 6.45) rotate(8)" d="M-4.1-1.06V-2A2.1 2.1 0 0 1-2-4.1H2A2.1 2.1 0 0 1 4.1-2V2A2.1 2.1 0 0 1 2 4.1H1.25"/>'
+    + '<g transform="translate(6.2 10.05) rotate(-8)"><rect x="-4.1" y="-4.1" width="8.2" height="8.2" rx="2.1"/><path d="M-4.1 1.9-2.6 0.25A1.4 1.4 0 0 1-0.6 0.15L3.35 3.61"/>'
+    + '<circle cx="1.35" cy="-2" r="1.1" fill="currentColor" stroke="none"/></g></g></svg>';
   const SIGNAL_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">'
     + '<path d="M6.16 11.66A2.6 2.6 0 0 1 9.84 11.66M4.32 9.82A5.2 5.2 0 0 1 11.68 9.82M2.48 7.98A7.8 7.8 0 0 1 13.52 7.98"/>'
     + '<circle cx="8" cy="13.5" r="0.9" fill="currentColor" stroke="none"/></g></svg>';
@@ -1028,12 +1034,19 @@
       }
       if (mcp) paintMcpResult(entry, item);
       if (item.name === 'apply_patch') paintEmptyDiff(entry, item);
-      /* A gallery's row says how many images it holds and nothing after that: not the file's name, nor its folder. */
+      /* A gallery's row says how many images it holds and nothing after that: not the file's name, nor its folder. Its
+         words come after Codex's icon of a photo over a tilted card (PHOTOS_SVG), the gallery being Codex's own. */
       if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) {
         paintCount(entry, galleryCounts.get(item.id) || 1);
         put(entry.summary, '');
         if (entry.dir) { put(entry.dir, ''); entry.dir.hidden = true; }
-      }
+        if (!entry.cxPhotos) {
+          entry.cxPhotos = el('span', 'cx-photos');
+          entry.cxPhotos.setAttribute('aria-hidden', 'true');
+          entry.cxPhotos.innerHTML = PHOTOS_SVG;
+        }
+        if (entry.name && entry.cxPhotos.nextElementSibling !== entry.name) entry.name.before(entry.cxPhotos);
+      } else if (entry.cxPhotos && entry.cxPhotos.parentNode) entry.cxPhotos.remove();
       /* A command still running once the user stopped its turn ends its card with Stopped, as Codex's page ends the
          card of a command it interrupted. Its output box shows what it printed so far (paintLiveOutput), and none
          while it has printed nothing yet: it may still print, so the card does not say No output. Once Codex says it
