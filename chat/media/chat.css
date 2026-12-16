@@ -1962,21 +1962,32 @@ body .permission.settled {
   min-width: 0;
   margin: 0;
 }
+/* A header is at 12/13 of the chat's text in a medium weight, 28px high with its line; the one shown is in the strong
+   ink, under the line of the theme's active panel title, one answered quiet, and one under the pointer strong over a
+   faint line. */
 .question.cc-ask.cc-tabs .q-tab {
   min-width: 0;
-  padding: 4px 2px;
+  padding: 7px 2px 5px;
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   color: var(--vscode-foreground);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.2;
   font-weight: 500;
 }
 .question.cc-ask.cc-tabs .q-tab.active {
-  border-bottom-color: var(--vscode-focusBorder);
+  border-bottom-color: var(--vscode-panelTitle-activeBorder, var(--at-ink-strong));
 }
 .question.cc-ask.cc-tabs .q-tab.answered {
   color: var(--at-ink-quiet, var(--muted));
-  font-weight: 400;
+}
+.question.cc-ask.cc-tabs .q-tab.active,
+.question.cc-ask.cc-tabs .q-tab:not(.q-tab-one):hover {
+  color: var(--at-ink-strong);
+}
+.question.cc-ask.cc-tabs .q-tab:not(.active):not(.q-tab-one):hover {
+  border-bottom-color: color-mix(in srgb, var(--at-ink-quiet) 75%, transparent);
 }
 .question.cc-ask.cc-tabs .q-tab:not(.answered)::before {
   content: '';
@@ -1988,11 +1999,15 @@ body .permission.settled {
   border: 1px solid var(--at-ink-quiet, var(--muted));
   border-radius: 50%;
 }
+/* Its name is cut with an ellipsis; .3em more above and below it, given back by its margins, keeps the low strokes of
+   its letters from being cut on that short line. */
 .question.cc-ask.cc-tabs .q-tab-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 16em;
+  margin-block: -.3em;
+  padding-block: .3em;
 }
 .question.cc-ask.cc-tabs .q-tab.q-tab-one {
   color: var(--at-ink-quiet, var(--muted));
@@ -2014,9 +2029,56 @@ body .permission.settled {
 .question.cc-ask.cc-tabs.docked.q-one .q-field legend {
   display: block;
 }
+/* An answer is a row with no frame, its words at the chat's size on lines 1.5 high: its number centred in the first 16px,
+   its round button (--q-mark, 16px at the usual size, 1.1 of the text above it) and its name each 6px on, the number
+   and the button on its name's line; the name in a medium weight in the read ink (the strong ink once picked), the
+   description under it at .93 of it in the quiet ink, a step brighter on the row under the pointer or picked. */
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option {
+  --q-mark: max(16px, round(calc(var(--vscode-chat-font-size, 13px) * 1.1), 2px));
+  grid-template-columns: max(16px, .7em) var(--q-mark) minmax(0, 1fr);
+  column-gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-width: 0;
   border-color: transparent;
-  border-radius: 4px;
+  border-radius: 6px;
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > .q-num {
+  grid-row: 1;
+  align-self: start;
+  text-align: center;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other) {
+  grid-row: 1;
+  align-self: start;
+  box-sizing: border-box;
+  width: var(--q-mark);
+  height: var(--q-mark);
+  margin: calc(var(--vscode-chat-font-size, 13px) * .75 - var(--q-mark) / 2) 0 0;
+  border-color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input[type="radio"]:checked {
+  border-color: var(--vscode-button-border, var(--at-main-button-fill));
+  background: radial-gradient(circle closest-side, var(--at-main-button-text) 0 40%, var(--at-main-button-fill) calc(40% + 0.5px));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other) + span {
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-weight: 500;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:checked + span {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option .q-hint {
+  font-size: .93em;
+  line-height: 1.4;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover .q-hint,
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) .q-hint {
+  color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)), var(--at-fg, var(--vscode-foreground)));
 }
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
   background: var(--at-fill-hover, var(--pill-hover));
@@ -2057,15 +2119,41 @@ body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
 body .question.cc-ask.cc-tabs.docked {
   width: 100%;
 }
-/* The main button while it cannot be pressed, as the panel's new look draws it: no fill, a dashed edge, quiet words. */
+/* The card keeps 8px at its sides, 12px once the page is 400px wide, as the panel's new look sizes its cards. */
+.question.cc-ask.cc-tabs.docked {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+@media (min-width: 400px) {
+  .question.cc-ask.cc-tabs.docked {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+/* The main button is 28px high, its words in a medium weight: the panel's has 5px above and below a line 5px taller
+   than its words, its 1px edge drawn inside those 5px; here that edge is the button's border, so 4px are left. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  border-radius: 6px;
+  line-height: calc(1em + 5px);
+  font-weight: 500;
+}
+/* While it cannot be pressed: a faint fill with no edge and quiet words, as the panel's new look draws it; in a high
+   contrast theme no fill and a dashed edge. */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
-  background: none;
+  background: color-mix(in srgb, var(--at-fill-control) 55%, transparent);
   border-color: transparent;
+  outline: none;
+  color: color-mix(in srgb, var(--at-ink-quiet) 80%, transparent);
+  opacity: 1;
+  cursor: default;
+}
+body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
+  background: none;
   outline: 1px dashed var(--at-box-border);
   outline-offset: -1px;
   color: var(--at-ink-quiet);
-  opacity: 1;
-  font-weight: 400;
 }
 /* How many are answered, at the right end of Next question, in the button's own colour. */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
@@ -8560,24 +8648,32 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 /* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey, what a write does to
    the file under it and the lines added and removed after that, or at the right of the folder for an edit; then what a
-   review in the diff tab rejected, with Show Claude's version. */
+   review in the diff tab rejected, with Show Claude's version. The line is at 12/13 of the chat's text, as the panel's
+   new look sets it. The folder takes the room the counts leave it and wraps after a slash (chat.js puts a break after
+   each), balanced over its lines, so that an edit's counts stay at the right end of the folder's first line. */
 .cc-file-line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 12px;
   margin-top: 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 .cc-file-line[hidden], .cc-file-note[hidden], .cc-file-version[hidden] {
   display: none;
 }
 .cc-file-dir {
+  flex: 1 1 9em;
   min-width: 0;
   color: var(--at-ink-quiet, var(--muted));
   overflow-wrap: anywhere;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 .cc-file-effect {
+  max-width: 100%;
   margin-left: auto;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 .cc-file-line.has-words .cc-file-effect {

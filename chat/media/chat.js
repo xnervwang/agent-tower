@@ -6181,7 +6181,8 @@
     }
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
-    put(entry.fileDir, file.folder);
+    /* The folder may wrap after each of its slashes (chat.css .cc-file-dir). */
+    if (entry.fileDir.textContent !== file.folder) entry.fileDir.replaceChildren(...RC.folderParts(file.folder).flatMap((t, i) => [...(i ? [el('wbr')] : []), document.createTextNode(t)]));
     entry.fileDir.title = (entry.item && entry.item.request && entry.item.request.path) || '';
     const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
