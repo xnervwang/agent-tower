@@ -3948,6 +3948,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^OK$/ }).first().click();
     check(!(await calls('codex')).some((c) => c[0] === 'delete' && c[1].includes('sl-other')) && !!slFind(await slRows(), SLT.other),
       'nothing is deleted and the row stays', await calls('codex'));
+    /* The steps after this one find the list as it was: sessions-search narrows it to the conversation deleted above. */
+    const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
+    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);
+    await slWait((r) => !!slFind(r, SLT.ccStop));
   });
 
   await step('sessions-closed', async () => {
