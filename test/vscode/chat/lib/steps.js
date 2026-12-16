@@ -295,6 +295,7 @@ const NEEDS = {
   'claude-ask-fold-header': [],
   'claude-ask-turn-focus': [],
   'claude-ask-switch-scroll': [],
+  'claude-ask-tab-enter': [],
   'claude-ask-picked-fill': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
