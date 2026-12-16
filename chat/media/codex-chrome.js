@@ -16,7 +16,8 @@
  *                  over the log for it then stays hidden
  *   a reply's …    Branch in new chat, Auto-review stats, Hook stats and the turn's memory citations; the copies are the
  *                  header's
- *   the foot       first, a heading only a screen reader sees, "Latest response", whose focus goes to the latest reply
+ *   the foot       first, a heading only a screen reader sees, "Latest response", whose focus goes to the latest reply,
+ *                  once the log has a row
  *   the meter      a click compacts the conversation; the box it opens on hover is Codex's: the model and the share in
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
@@ -41,8 +42,8 @@
  *                  Branch chat, MCP, and where Codex's composer lists them Model (Recent models) and Reasoning open
  *                  their own lists
  *   the meter's click  what came of it said over the meter for a while
- *   Work locally   its hover, Work in or Continue in over Local, whose hover names the branch; not drawn over a
- *                  conversation that has not started outside a git repository
+ *   Work locally   its hover, Work in or Continue in over Local, whose hover at its right names the branch; not drawn
+ *                  over a conversation that has not started outside a git repository
  *
  * The host's side is chat/src/host/codex-chrome.js. The page loads this file as window.CodexChrome; chat.js creates it
  * for a Codex page only and calls it where it draws these. The logic that needs no DOM is exported for the tests.
@@ -1569,9 +1570,8 @@
     const { api, el, icon } = deps;
     if (typeof document !== 'object' || !document || !document.body) return null;
     document.body.classList.add('cx-chrome');
-    /* The page answers Ctrl+F itself ('find', which it lets go by, as Codex's page opens nothing for it), so the host
-       keeps VS Code's find box off this tab. */
-    api.postMessage({ type: 'ownFind' });
+    /* Ctrl+F is VS Code's find box here, as on the other agents' pages: the page sends no 'ownFind', which would have
+       the host take the key for a find bar of the page's own. */
     const $ = (id) => document.getElementById(id);
     const has = (name) => (deps.hostCommands() || []).some((c) => c && c.name === name);
 
@@ -1581,6 +1581,8 @@
       if (!pop) return;
       const was = pop;
       pop = null;
+      /* A row's hover goes with its menu. */
+      if (tipFor && was.boxes.some((b) => b.contains(tipFor))) hideTip();
       for (const box of was.boxes) box.remove();
       if (was.anchor) was.anchor.setAttribute('aria-expanded', 'false');
       if (refocus && was.anchor && was.anchor.isConnected) was.anchor.focus({ preventScroll: true });
@@ -1607,6 +1609,8 @@
         b.setAttribute('role', 'menuitem');
         if (r.disabled) b.disabled = true;
         if (r.title) b.title = r.title;
+        /* A row's `hover` is Codex's tooltip for a menu item, at the row's side (showTip `beside`). */
+        if (r.hover) tip(b, [r.hover], { beside: true });
         if (r.aria || r.ariaLabel) b.setAttribute('aria-label', r.aria || r.ariaLabel);
         const words = el('span', 'cx-pop-words');
         if (r.side) {
@@ -1741,6 +1745,19 @@
       box.dataset.side = below ? 'bottom' : 'top';
       box.style.top = `${Math.max(8, below ? under : over)}px`;
     }
+    /* Puts a hover box `gap` pixels from `target` at its right, its middle level with the target's, at its left where
+       the window has no room for it at the right, inside the window: Codex's tooltip for a menu item, whose side Radix
+       flips. */
+    function placeBeside(box, target, gap) {
+      document.body.append(box);
+      const a = target.getBoundingClientRect();
+      const w = box.offsetWidth, hgt = box.offsetHeight;
+      const right = a.right + gap, left = a.left - gap - w;
+      const atRight = right + w <= window.innerWidth - 8 || left < 8;
+      box.dataset.side = atRight ? 'right' : 'left';
+      box.style.left = `${Math.max(8, Math.min(atRight ? right : left, window.innerWidth - w - 8))}px`;
+      box.style.top = `${Math.max(8, Math.min(a.top + a.height / 2 - hgt / 2, window.innerHeight - hgt - 8))}px`;
+    }
     /* A line of a hover: its words, or, given as a list, its words with a key after them drawn as Codex's keyboard badge
        ({ kbd }), in a row. */
     function tipLine(w, i) {
@@ -1753,7 +1770,7 @@
        `plus` for the words drawn after a click on the meter, in the look of the meter's own box. `lines` are its lines,
        the first its main one (tipLine); IDE_TIP's shape ({ lines, key, after }) is drawn as Codex's IDE context hover,
        centred 4px over it (`centre`). `around` puts it as Codex's tooltip, centred `gap` px under the control or over
-       it (placeAround), else it goes over the control at its left. */
+       it (placeAround), `beside` at a menu row's side (placeBeside), else it goes over the control at its left. */
     function showTip(target, lines, opts = {}) {
       hideTip();
       /* A control drawn again meanwhile, as the effort box is after a pick, has no tip. */
@@ -1773,6 +1790,7 @@
       }
       if (opts.centre) placeCentred(tipBox, target, 4);
       else if (opts.around) placeAround(tipBox, target, opts.gap == null ? TIP_GAP_MENU : opts.gap, opts.side || 'bottom');
+      else if (opts.beside) placeBeside(tipBox, target, TIP_GAP_MENU);
       else place(tipBox, target, { right: false, above: true });
       if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
       tipFor = target;
@@ -2009,6 +2027,12 @@
     const latestSaid = el('span', 'cx-sr-only');
     latestSaid.setAttribute('aria-live', 'polite');
     if (bottom) { bottom.insertBefore(latest, bottom.firstChild); latest.after(latestSaid); }
+    /* Codex's page has it in a conversation's thread, not on the page of a new chat before its first message: here it
+       is hidden while the empty page shows, which gives way once the log has a row (chat.js paintWelcome). */
+    const welcome = $('welcome');
+    const paintLatest = () => { latest.hidden = !!welcome && !welcome.classList.contains('log-has-rows'); };
+    paintLatest();
+    if (welcome && typeof MutationObserver === 'function') new MutationObserver(paintLatest).observe(welcome, { attributes: true, attributeFilter: ['class'] });
     latest.addEventListener('focus', () => {
       latest.tabIndex = -1;
       const replies = [...document.querySelectorAll('#log .msg.reply')].filter((r) => r.getClientRects().length);
@@ -2051,7 +2075,7 @@
     whereBtn.addEventListener('click', () => {
       hideTip();
       const head = el('div', 'cx-pop-title', whereTitle(started()));
-      openPop(whereBtn, [{ kind: 'title', el: head }, { id: 'local', label: 'Local', icon: 'device-desktop', current: true, title: localHover(whereNow.branch) }], () => {}, { right: false, above: true });
+      openPop(whereBtn, [{ kind: 'title', el: head }, { id: 'local', label: 'Local', icon: 'device-desktop', current: true, hover: localHover(whereNow.branch) }], () => {}, { right: false, above: true });
     });
 
     /* ---- the approval mode's menu, in place of the select ---- */
@@ -2518,8 +2542,6 @@
 
     /* ---- what the host sends ---- */
     function onMessage(m) {
-      /* Ctrl+F in the tab: Codex's page opens nothing, no find bar of its own and not VS Code's (ownFind). */
-      if (m.type === 'find') return;
       /* A page with no message box takes no text for it: the host says why to whoever sent it. */
       if (m.type === 'draftMessage') { api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, noBox: true }); return; }
       if (m.type === 'prefill') { api.postMessage({ type: 'prefilled', id: m.id, ok: false, noBox: true }); return; }
@@ -2729,7 +2751,7 @@
       placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
       /* 'copied' too: the host's word on each copy, which only this page says anything of (copiedNote). */
-      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || type === 'find' || type === 'copied' || (noBox && NO_BOX_TAKES.includes(type)),
+      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || type === 'copied' || (noBox && NO_BOX_TAKES.includes(type)),
       onMessage,
       closePopups: () => closePop(false),
       channelMoving: (moving) => channelMoving($('channel'), moving),
