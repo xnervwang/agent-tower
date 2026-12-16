@@ -82,7 +82,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 | Its agent's own items | When its agent's extension adds them |
 | `Make Temporary...` | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | `Archive`, `Unarchive` | Whichever applies |
-| `Delete...` | It is archived and [may be deleted](archive-and-delete.md#delete-an-archived-conversation) |
+| `Delete...` | It is not pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |
 
 ## Show background runs, sub-agents and empty conversations
 

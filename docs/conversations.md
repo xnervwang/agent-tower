@@ -153,7 +153,7 @@ Run **Agent Tower: Reopen Closed Conversation** from the view's `...` menu or th
 
 ## Organize, archive and delete conversations
 
-You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand or have the list archive it when it goes idle, and delete it once it is archived.
+You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand or have the list archive it when it goes idle, and you can delete it whether it is archived or not.
 
 ## Account & usage
 
