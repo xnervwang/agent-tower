@@ -68,12 +68,14 @@ function bringIn() {
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const said = (rows) => rows.map((r) => `${r.k}:${r.t}`);
+/* Whether a border read as "<width> <style>" is a solid edge of 1px as the screen draws it (screen-px.js). */
+const hairline = (border) => { const [w, style] = String(border).split(' '); return SP.isEdge(w, 1, PX) && style === 'solid'; };
 /* The row of lines left out drawn as the panel's: not slanted, on one line, at 0.85 of the chat's size in the chat's
    font, between a hairline of at most 12px and one that runs on, 8px from each, 10px in, its words at 30px on a card
    this wide (10px, the short hairline's full 12px, 8px), as measured on the panel. */
 const looks = (x) => !!x && x.display === 'flex' && x.padding === '0px 10px' && x.gap === '8px' && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && x.userSelect === 'none'
   && near(x.fontSize, x.small) && x.fontFamily === x.chatFont
-  && x.before.content === '""' && x.after.content === '""' && x.before.border === '1px solid' && x.after.border === '1px solid' && x.before.basis === '12px' && x.before.grow === '0'
+  && x.before.content === '""' && x.after.content === '""' && hairline(x.before.border) && hairline(x.after.border) && x.before.basis === '12px' && x.before.grow === '0'
   && x.after.grow === '1' && near(x.wordsAt, 30);
 /* Its words in the quiet ink and its hairlines in the hairline colour of the theme (in a dark and a light theme not
    chat.css's muted grey, which is other than the quiet ink there). */

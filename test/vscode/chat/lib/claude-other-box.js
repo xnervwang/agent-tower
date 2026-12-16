@@ -115,7 +115,7 @@ async function run(t) {
       if (!check(!!e, `${name}: the box is open, empty, with the focus in it`, e)) continue;
       check(near(e.box.x, e.name.x) && near(e.box.right, e.name.right) && near(e.box.y, e.name.bottom + 4) && near(e.row.bottom - e.box.bottom, 3 + e.row.padBottom),
         `${name}: the box under Other's name and as wide as it, 4px under it and 3px over the foot of the row`, { box: e.box, name: e.name, row: e.row });
-      check(e.pad.join(' ') === '6 8 6 8' && e.edgeW === 1 && e.edgeStyle === 'solid' && e.radius === '6px' && near(e.line, e.em * 1.4, 0.05) && near(e.size, e.em, 0.05)
+      check(e.pad.join(' ') === '6 8 6 8' && SP.isEdge(e.edgeW, 1, PX) && e.edgeStyle === 'solid' && e.radius === '6px' && near(e.line, e.em * 1.4, 0.05) && near(e.size, e.em, 0.05)
         && near(e.box.h, e.line + 12 + 2 * e.edgeW), `${name}: the words 6px from its top and 8px in inside a 1px edge, on lines 1.4 high at the chat's size, corners of 6px`,
         { pad: e.pad, edge: [e.edgeW, e.edgeStyle], radius: e.radius, line: e.line, size: e.size, h: e.box.h });
       check(same(e.hint.ink, want.hint) && near(e.hint.opacity, HINT_OPACITY[name], 0.01),
