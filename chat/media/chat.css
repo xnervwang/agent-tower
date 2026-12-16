@@ -131,6 +131,11 @@ body.vscode-high-contrast {
   --at-diff-del-bg: transparent;
   --at-well: transparent;
 }
+/* A light high contrast theme fills what is under the pointer with the list's hover fill, as the Claude Code panel does;
+   a Codex page keeps its own (codex-*.css). */
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --at-fill-hover: var(--vscode-list-hoverBackground);
+}
 /* The lines and fills the page's rules already use, from the tokens. */
 body:not([data-agent="Codex"]) {
   --line: var(--at-hairline);

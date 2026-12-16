@@ -58,3 +58,8 @@ test("a Codex page's accent keeps the alpha of the theme's focus colour, as Code
   assert.equal(value(only(':root:has(> body[data-agent="Codex"])'), '--at-accent-alpha'), 'alpha');
   assert.equal(CHAT.filter(([, d]) => /--at-accent-alpha\s*:/.test(d)).length, 2, 'set at the root and for a Codex page only');
 });
+
+test("in a light high contrast theme the hover fill is the list's hover fill, on a Claude Code or OpenCode page", () => {
+  assert.equal(value(declsOf('body.vscode-high-contrast'), '--at-fill-hover'), 'transparent', 'nothing in the dark one, as the panel');
+  assert.equal(value(only('body.vscode-high-contrast-light:not([data-agent="Codex"])'), '--at-fill-hover'), 'var(--vscode-list-hoverBackground)');
+});
