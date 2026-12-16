@@ -3945,6 +3945,10 @@ async function main() {
        from the theme's error colour, in dark, light and high contrast themes, on the stand-in claude program
        (lib/claude-error-ink.js). */
     if (!real && step('claude-error-ink')) await require('./lib/claude-error-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Where "Creates the file." sits on a Write's request card for a new file, beside the folder or under it as the Claude
+       Code panel's new look lays out the folder line, at several widths and in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-creates-file.js). */
+    if (!real && step('claude-creates-file')) await require('./lib/claude-creates-file').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
