@@ -6416,15 +6416,16 @@
   }
   /* The menu of the places open request `entry` may keep its grant in, under `anchor`, the place or the arrow it is
      opened from, and kept there as the card changes size (RC.openPlaceMenu); once closed, the second answer has the
-     focus again. Without the menu's file, a click goes to the next place. */
+     focus again while the page has it, unless the menu closed as the focus left it. Without the menu's file, a click
+     goes to the next place. */
   function openPlaces(entry, anchor) {
     if (!entry || !entry.item || entry.item.decision || entry.sent) return;
     if (!RC) { turnPlace(entry, 1); return; }
     entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, card: entry.el, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
       onPick: (to) => turnPlace(entry, 0, to),
-      onClose: () => {
+      onClose: (left) => {
         entry.placeMenu = null;
-        if (entry.item && !entry.item.decision && entry.decide[1] && !entry.decide[1].hidden) entry.decide[1].focus();
+        if (!left && document.hasFocus() && entry.item && !entry.item.decision && entry.decide[1] && !entry.decide[1].hidden) entry.decide[1].focus();
       } });
   }
   function paintGrant(entry) {
