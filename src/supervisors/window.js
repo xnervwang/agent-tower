@@ -262,7 +262,7 @@ function create(deps) {
     /* As Claude Code Plus does, an idle process whose window is gone is stopped by itself (process-stop.js autoStop),
        here while this window carries the requests out, by the way a chat page offers; while the host does, the host
        stops it. */
-    const oldStop = processStop.autoStop({ dir, log: say, can: () => processStop.available(), stop: (c, p) => processStop.stop(c.sessionId, p) });
+    const oldStop = processStop.autoStop({ dir, log: say, can: (c) => processStop.available(c.sourceId), stop: (c, p) => processStop.stop(c.sessionId, p, c.sourceId) });
     const stopOld = () => (hostKeeps ? Promise.resolve() : oldStop.run(svc.sessions(), svc));
     const tick = async () => {
       if (!svc || closed) return;

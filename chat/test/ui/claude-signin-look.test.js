@@ -101,8 +101,7 @@ test('the quiet ink under the other ways is the panel\'s, from the foreground an
 
 test('a Claude Code page loads these colours after the shared page\'s; the sidebar\'s Codex page does not', () => {
   const PANEL = read('src', 'ui', 'chat-panel.js');
-  const at = (s) => { const i = PANEL.indexOf(s); assert.ok(i >= 0, s); return i; };
-  assert.ok(at("<link rel=\"stylesheet\" href=\"${media('signin-page.css')}\">") < at("<link rel=\"stylesheet\" href=\"${media('claude-signin.css')}\">"));
+  assert.ok(pageAt('signin-page.css') > 0 && pageAt('signin-page.css') < pageAt('claude-signin.css'));
   assert.doesNotMatch(SHARED, /cl-signin/);
   const sidebar = require('../../src/host/chat-sidebar');
   const html = sidebar.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
@@ -236,6 +235,8 @@ const H = require('../../src/host/claude-extras');
 const { findBarTab } = require('../../src/host/find-bar-tab');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 /* A conversation's page with its Find in session bar and its Claude Code sign-in page, on the stand-in DOM, whose
    window's keys are heard on the document first, as a listener on the window in the capture phase hears them. */
@@ -243,12 +244,20 @@ function findPage() {
   if (typeof HomeDom.El.prototype.select !== 'function') HomeDom.El.prototype.select = function select() {};
   const doc = new HomeDom.Doc();
   const said = [];
+  /* Each MutationObserver made, with what it observes; deliver(node) has those that observe `node` hear a change of it,
+     as the browser has them hear it after the script that made it. */
+  const observers = [];
   const win = {
     navigator: { platform: 'Linux x86_64' },
     CSS: { highlights: new Map() },
     Highlight: class { constructor(...r) { this.ranges = r; } },
     StaticRange: class { constructor(o) { Object.assign(this, o); } },
-    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    MutationObserver: class {
+      constructor(fn) { this.fn = fn; this.targets = []; observers.push(this); }
+      observe(t) { if (!this.targets.includes(t)) this.targets.push(t); }
+      disconnect() { this.targets = []; }
+      takeRecords() { return []; }
+    },
     getComputedStyle: () => ({ display: 'block', visibility: 'visible', clipPath: 'none' }),
     getSelection: () => ({ isCollapsed: true, rangeCount: 0 }),
     setTimeout: () => 0,
@@ -270,7 +279,8 @@ function findPage() {
   input.focus();
   const ctrlF = (target = doc.activeElement) => target.dispatchEvent(doc.event('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, keyCode: 70, timeStamp: 0 }));
   const hostFind = () => { for (const fn of said) fn({ data: { type: 'find' } }); };
-  return { doc, find, signIn, sent, input, ctrlF, hostFind, bar: () => doc.getElementById('claudeFind') };
+  const deliver = (node) => { for (const o of observers.slice()) if (o.targets.includes(node)) o.fn([{ type: 'attributes', target: node, attributeName: 'hidden' }]); };
+  return { doc, find, signIn, sent, input, ctrlF, hostFind, deliver, bar: () => doc.getElementById('claudeFind'), root: () => doc.getElementById('clSignIn') };
 }
 
 test('while the sign-in page covers the conversation, Ctrl+F is left to VS Code and opens no Find in session bar; before and after, the page takes it', () => {
@@ -338,4 +348,45 @@ test('the host says while the sign-in page covers the conversation and tells eac
   t.x.dispose();
   const INDEX = read('index.js');
   assert.match(INDEX, /onSignIn: \(\) => noteRename\(\),/, 'the extension reads the context key again on each change');
+});
+
+test('a Find in session bar open when the sign-in page comes over the conversation closes, leaving the keyboard on the sign-in page, and stays closed after its Cancel', () => {
+  const p = findPage();
+  p.ctrlF();
+  assert.equal(p.find.isOpen, true, 'the bar is open over the conversation');
+  p.deliver(p.root());
+  assert.equal(p.find.isOpen, true, 'a change of the sign-in page that leaves it hidden leaves the bar');
+  p.signIn.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  const heading = p.root().querySelector('.signin-logo');
+  assert.equal(p.doc.activeElement, heading, 'the sign-in page has the keyboard');
+  p.deliver(p.root());
+  assert.equal(p.find.isOpen, false, 'the bar closes once the sign-in page shows');
+  assert.equal(p.bar().hidden, true);
+  assert.equal(p.doc.activeElement, heading, 'and the keyboard stays on the sign-in page, not back in the message box under it');
+  p.find.open();
+  assert.equal(p.find.isOpen, false, 'nothing opens the bar under the sign-in page');
+  p.root().querySelector('.signin-button').click();
+  assert.equal(p.signIn.state().view, 'none', 'Cancel shows the conversation');
+  p.deliver(p.root());
+  assert.equal(p.find.isOpen, false, 'with the bar still closed');
+  assert.equal(p.bar().hidden, true);
+  assert.equal(p.ctrlF(), false, 'and Ctrl+F opens it again');
+  assert.equal(p.find.isOpen, true);
+});
+
+test('the ring before "Signing in…" on a Claude Code page is the panel\'s working mark: the page\'s Claude edge mixed half and half with the faint light, Claude\'s orange or clay in a high contrast theme', () => {
+  assert.equal(value(OWN, '.signin-root.cl-signin', '--signin-working-mark'), 'rgb(from color-mix(in srgb, var(--cc-edge, #d97757), var(--signin-lift)) r g b / 1)');
+  const hc = 'body.vscode-high-contrast .signin-root.cl-signin, body.vscode-high-contrast-light .signin-root.cl-signin';
+  assert.equal(value(OWN, hc, '--signin-working-mark'), 'var(--cc-orange, #d97757)');
+  assert.equal(value(OWN, 'body.vscode-high-contrast-light .signin-root.cl-signin', '--signin-working-mark'), 'var(--cc-clay, #c6613f)');
+  assert.ok(OWN.indexOf('body.vscode-high-contrast-light .signin-root.cl-signin {') > OWN.indexOf(hc), 'a high contrast light theme\'s after the high contrast one');
+  assert.equal(value(OWN, '.cl-signin .signin-signing .signin-busy::before', 'border-color'), 'var(--signin-working-mark)');
+  assert.equal(value(OWN, '.cl-signin .signin-signing .signin-busy::before', 'border-top-color'), 'transparent', 'the gap that turns');
+  /* The edge: Claude's orange, its clay in a light theme, as the panel's brand edge. */
+  const cc = 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)';
+  assert.equal(value(PAGE, cc, '--cc-orange'), '#d97757');
+  assert.equal(value(PAGE, cc, '--cc-edge'), 'var(--cc-orange)');
+  assert.equal(value(PAGE, 'body.vscode-light[data-agent="Claude Code"]', '--cc-edge'), 'var(--cc-clay)');
+  /* The shared ring keeps the quiet ink, for Codex's page. */
+  assert.match(rule(SHARED, '.signin-busy::before'), /border:\s*1\.5px solid var\(--signin-quiet\)/);
 });

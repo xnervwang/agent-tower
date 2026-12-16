@@ -10,7 +10,9 @@
    - to Write LIST.file, held as LIST.before, with LIST.after: a line changed, then two lines removed;
    - to Edit EDIT.file, held as EDIT.before, replacing EDIT.old with EDIT.new;
    - to Edit DEEP.file, held as DEEP.before, replacing DEEP.old with DEEP.new: a file in a folder whose path is longer
-     than a card is wide, its names joined with underscores, where a line does not break by itself.
+     than a card is wide, its names joined with underscores, where a line does not break by itself;
+   - to Edit BIDI.file, held as BIDI.before, replacing BIDI.old with BIDI.new: a file in a folder whose name holds
+     characters that turn the direction of the text and one that draws nothing.
    An allow writes the file with the input the answer gives, as the program would run the call; the model then says
    what was written. */
 const fs = require('fs');
@@ -41,7 +43,16 @@ const DEEP = Object.freeze({
   old: 'depth = 9\n',
   new: 'depth = 10\n',
 });
-const DONE = 'The four files are written.';
+/* A folder named with a right-to-left override (U+202E), a left-to-right isolate (U+2066) closed by its pop (U+2069)
+   and a right-to-left mark (U+200F), which would draw its name in another order than its letters'. */
+const BIDI = Object.freeze({
+  file: 'cards/abc\u202Edef\u2066ghi\u2069\u200Fjkl/bidi.md',
+  shown: 'cards/abc<U+202E>def<U+2066>ghi<U+2069><U+200F>jkl',
+  before: 'side = left\n',
+  old: 'side = left\n',
+  new: 'side = right\n',
+});
+const DONE = 'The five files are written.';
 
 /* The changes from text `a` to text `b` as the program's structuredPatch gives them: hunks { oldStart, oldLines,
    newStart, newLines, lines }, each line marked ' ', '-' or '+', with three unchanged lines of context and hunks that
@@ -112,8 +123,10 @@ async function play(ctx) {
     (i) => fs.writeFileSync(i.file_path, fs.readFileSync(i.file_path, 'utf8').replace(i.old_string, i.new_string)), session);
   await call(ctx, 'Edit', { file_path: at(DEEP.file), old_string: DEEP.old, new_string: DEEP.new, replace_all: false },
     (i) => fs.writeFileSync(i.file_path, fs.readFileSync(i.file_path, 'utf8').replace(i.old_string, i.new_string)), session);
+  await call(ctx, 'Edit', { file_path: at(BIDI.file), old_string: BIDI.old, new_string: BIDI.new, replace_all: false },
+    (i) => fs.writeFileSync(i.file_path, fs.readFileSync(i.file_path, 'utf8').replace(i.old_string, i.new_string)), session);
   ctx.answer([{ type: 'text', text: DONE }], 'end_turn');
   ctx.end(DONE);
 }
 
-module.exports = { play, WRITE, LIST, EDIT, DEEP, DONE };
+module.exports = { play, WRITE, LIST, EDIT, DEEP, BIDI, DONE };

@@ -3,3 +3,7 @@ node_modules/
 
 # Python byte code the plugins' scripts leave beside them when run.
 __pycache__/
+
+# The demo pack test/vscode/readme-shots.js reads, copied in to run it elsewhere: its records hold the paths of the
+# machine they were recorded on.
+/.shots-pack/

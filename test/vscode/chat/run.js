@@ -50,7 +50,11 @@
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
  * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
  * Codex's with their official logos packed with Agent Tower, the same icons in a window with stand-ins of their
- * official extensions installed as in one without (lib/tab-icons.js). On the fake backend too, one of the
+ * official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
+ * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
+ * drawn: the session list and its New bar's menu, the Conversations view, a chat page's history list, the empty pages
+ * of a new Claude Code and a new Codex conversation, and the editor title bar's Codex button, beside the Agent Tower
+ * button with Agent Tower's own icon (lib/agent-logos.js). On the fake backend too, one of the
  * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
@@ -3234,19 +3238,19 @@ async function main() {
     }
 
     if (step('title-mark')) {
-      // 7. Every editor's title bar has the OpenCode mark, which brings back the chat tab used last, as the Claude Code
+      // 7. Every editor's title bar has Agent Tower's button, which brings back the chat tab used last, as the Claude Code
       //    panel's Open does.
       const markAt = '.editor-actions [aria-label="Agent Tower: Open"]';
       const mark = await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
-      check(!!mark, 'the editor title bar has the OpenCode mark that opens the chat tab used last');
+      check(!!mark, "the editor title bar has Agent Tower's button that opens the chat tab used last");
       await page.mouse.move(800, 600);
       await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
-        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly), the same size and tone as the buttons next to it.',
+        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon (three small circles one above another on the left joined by short lines, each with a long line to its right, like a list), the same size and tone as the buttons next to it.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);
       await shot('07c-editor-title-mark-light', { features: ['the last conversation from the editor title bar'],
-        expect: 'The same title bar in the light theme: the OpenCode mark is dark grey like the buttons beside it and readable on the light bar.',
+        expect: 'The same title bar in the light theme: the Agent Tower icon is dark grey like the buttons beside it and readable on the light bar.',
         unchanged: 'The buttons and their order, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
@@ -3619,6 +3623,27 @@ async function main() {
       };
       await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, dir: path.join(root, 'stand-ins-icons') });
     }
+    if (!real && step('agent-logos')) {
+      /* A window of its own for lib/agent-logos.js, on a home, a chat home and a Codex home of its own, so that its
+         conversations of each agent stay out of this window's; the stand-ins are its agents' channels from the start. */
+      const logos = require('./lib/agent-logos');
+      const homes = cleanEnv(path.join(root, 'home-logos'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-logos'), CODEX_HOME: path.join(root, 'codex-home-logos'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const q = { exts: path.join(root, 'exts-logos'), user: path.join(root, 'user-logos'), folder: p.folder, control: path.join(root, 'ctl-logos') };
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+      if (r.status !== 0) throw new Error(`installing ${vsix} for the logos' window failed: ${r.out}`);
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+        'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'], ...logos.settings(root) });
+      const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-logos.log') });
+      const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+      await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+      try { await logos.run({ check, shot, until, sleep, window: { ...two, ext: ext2 }, folder: p.folder }); } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-logos'), { recursive: true }); } catch (e) { console.log(`  note  the logos window's logs were not copied: ${e.message}`); }
+      }
+    }
     if (!real && step('restored-reveal')) {
       /* A window of its own for lib/restored-reveal.js, which quits it and opens it again on the same folders: a home,
          a chat home and a Codex home of its own as well, so that its conversations stay out of this window's. */
@@ -3724,6 +3749,7 @@ async function main() {
     }
     if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('page-files')) await require('./lib/page-files').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
     /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */
@@ -3774,13 +3800,42 @@ async function main() {
         return { ...two, ext: ext2 };
       };
       await require('./lib/host-autostop').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeA, folder: p.folder, env: qEnv, log: standInLog,
-        termLog: path.join(root, 'autostop-terminal.jsonl') });
+        termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
     /* A message the window sends a Codex conversation while the trust dialog of the work plan hooks is open: its page says what
        it waits for over the message box, on the stand-in app-server (lib/cx-trustwait.js). */
     if (!real && step('cx-trustwait')) await require('./lib/cx-trustwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
     if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('host-autostop-reload')) {
+      /* A window of its own for lib/host-autostop-reload.js, which reloads it: a home, a chat home and a Codex home of its
+         own, as for host-autostop, its Claude Code channel the stand-in claude program, and the processes idle sooner
+         (AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS). */
+      const q = { exts: path.join(root, 'exts-autostop-reload'), user: path.join(root, 'user-autostop-reload'), folder: p.folder, control: path.join(root, 'ctl-autostop-reload') };
+      const homeR = path.join(root, 'home-autostop-reload');
+      const homes = cleanEnv(homeR, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-autostop-reload'), CODEX_HOME: path.join(root, 'codex-home-autostop-reload'), AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS: '15000',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'autostop-reload-stand-in.jsonl');
+      let installed = false;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the host-autostop-reload window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-autostop-reload-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await require('./lib/host-autostop-reload').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeR, folder: p.folder, env: qEnv, log: standInLog,
+        termLog: path.join(root, 'autostop-reload-terminal.jsonl'), out: OUT });
+    }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

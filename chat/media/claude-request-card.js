@@ -14,7 +14,9 @@
  *   numbers; a write the change it makes to the file, numbered. A line removed is marked with a minus sign (signOf).
  *   Under the question go the file's folder and, for a write, what it does to the file: it creates the file,
  *   overwrites it or empties it, or, when the file could not be read, one of two (fileEffect); then the lines it adds
- *   and removes, unless the change is a whole new file.
+ *   and removes, unless the change is a whole new file. A long folder is cut in its middle to "…" (folderShown) and
+ *   its box shows a few lines at most; cut, its box takes the focus and then shows the whole folder, scrolling
+ *   (paintFolder).
  * - Changes of it rejected one at a time in its diff tab: the host says how many of Claude's changes there are
  *   (`total`) and how many were rejected, with the change that is left (a 'diffReview' message, reviewOf). The card
  *   then says so (reviewNote) and shows what is left, its own lines counted; Show Claude's version shows the change
@@ -107,6 +109,148 @@
      panel's new look wraps a path: "/a/b" is "/", "a/" and "b". */
   function folderParts(folder) {
     return String(folder || '').split(/(?<=[\\/])/).filter(Boolean);
+  }
+
+  /* The characters a path shows by their code rather than as themselves, so that it does not read as another path:
+     controls, format characters (those that turn the direction of the text among them), characters that draw nothing,
+     and the line and paragraph separators. */
+  const UNSEEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u;
+  /* Within one grapheme, the parts of an emoji that keep such characters: the flag of England, Scotland or Wales spelled
+     with tag characters; a pictograph with its text or emoji presentation selector or its skin tone, and a joiner to a
+     pictograph after it; a keycap's digit, # or * with its selector. Anything else of them is shown by its code. */
+  const UNSEEN_OR_EMOJI = new RegExp(`(^\\u{1F3F4}\\u{E0067}\\u{E0062}(?:\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F}$`
+    + '|\\p{Extended_Pictographic}(?:\\uFE0E|[\\uFE0F\\u{1F3FB}-\\u{1F3FF}]?(?:\\u200D(?=\\p{Extended_Pictographic}))?)|^[#*0-9]\\uFE0F(?=\\u20E3$))'
+    + `|${UNSEEN.source}`, 'gu');
+  /* How character `c` of a path is shown: a control below space, delete, a line break or a tab as its control picture
+     (␀ to ␟, ␡, ␤, ␉), any other as <U+XXXX>, its code in at least four hex digits. */
+  function codeOf(c) {
+    const n = c.codePointAt(0);
+    if (n === 10) return '␤';
+    if (n === 9) return '␉';
+    if (n < 32) return String.fromCodePoint(0x2400 + n);
+    if (n === 127) return '␡';
+    return `<U+${n.toString(16).toUpperCase().padStart(4, '0')}>`;
+  }
+  /* Path `text` as the card shows it, its unseen characters by their code (codeOf), emoji whole, as the panel's new look
+     shows a path. */
+  function pathShown(text) {
+    const s = String(text == null ? '' : text);
+    if (!UNSEEN.test(s)) return s;
+    const graphemes = typeof Intl === 'object' && typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment) : [s];
+    return graphemes.map((g) => g.replace(UNSEEN_OR_EMOJI, (m, emoji) => (emoji !== undefined ? m : codeOf(m)))).join('');
+  }
+
+  /* The UTF-16 units of a folder the card keeps before and after the "…" it cuts a longer one to. */
+  const FOLDER_HEAD = 50;
+  const FOLDER_TAIL = 80;
+  /* `s` with its first `head` and last `tail` units and "…" between them when it is longer than the two, a character
+     of two units never split. */
+  function cutMiddle(s, head, tail) {
+    if (s.length <= head + tail) return s;
+    let a = s.slice(0, head);
+    let b = s.slice(-tail);
+    if (/[\uD800-\uDBFF]$/.test(a)) a = a.slice(0, -1);
+    if (/^[\uDC00-\uDFFF]/.test(b)) b = b.slice(1);
+    return `${a}…${b}`;
+  }
+  /* Folder `folder` in full as the card writes it: an ellipsis of its own written <U+2026>, so that it is not taken for
+     the one the card cuts with, and its unseen characters by their code (pathShown). */
+  function folderWhole(folder) {
+    return pathShown(String(folder || '').replaceAll('…', '<U+2026>'));
+  }
+  /* Folder `folder` as the card shows it while its box is not open, as the panel's new look shortens a path: one longer
+     than FOLDER_HEAD and FOLDER_TAIL units together keeps the first and the last of them with "…" between, cut again
+     once its unseen characters are written by their code; the "…" then takes the names it cuts into up to the slashes
+     on either side. */
+  function folderShown(folder) {
+    const once = pathShown(cutMiddle(String(folder || '').replaceAll('…', '<U+2026>'), FOLDER_HEAD, FOLDER_TAIL));
+    return cutMiddle(once, FOLDER_HEAD, FOLDER_TAIL + 1).replace(/([\\/])[^\\/]*…[^\\/]*([\\/])/, '$1…$2');
+  }
+
+  /* The folder boxes drawn (paintFolder), each with { doc, words, full, shown, open }, and the observer that tells when
+     one's words outgrow it. */
+  const folders = new WeakMap();
+  const folderOwner = new WeakMap();
+  let folderWatch = null;
+  /* Marks box `box` as cut, so that it takes the focus, when its folder is shortened or its words are taller than it,
+     or while it is open. */
+  function markFolder(box) {
+    const s = folders.get(box);
+    if (!s) return;
+    const taller = s.words.offsetHeight > box.clientHeight + 1;
+    if (s.open || s.shown !== s.full || taller) {
+      box.tabIndex = 0;
+      box.setAttribute('data-cut', '');
+    } else {
+      box.removeAttribute('tabindex');
+      box.removeAttribute('data-cut');
+    }
+  }
+  function drawFolder(s) {
+    const text = s.open ? s.full : s.shown;
+    s.words.replaceChildren(...folderParts(text).flatMap((t, i) => [...(i ? [s.doc.createElement('wbr')] : []), s.doc.createTextNode(t)]));
+  }
+  /*
+   * Draws folder `folder` into the card's folder box `box` (chat.css .cc-file-dir), with document `doc`: its words in a
+   * span of their own (.cc-file-words), with a place to wrap after each slash, cut short by folderShown. Cut short or
+   * too tall for the box, the box takes the focus; while it has it, it shows the whole folder in the height it had, and
+   * scrolls, Up and Down by a line, as the panel's new look opens a cut path. A press of the mouse does not focus it, so
+   * that a drag selects its words. An empty `folder` stops watching the box.
+   */
+  function paintFolder(box, folder, doc) {
+    let s = folders.get(box);
+    if (!folder) {
+      if (s && folderWatch) { folderWatch.unobserve(box); folderWatch.unobserve(s.words); }
+      return;
+    }
+    if (!s) {
+      s = { doc, words: doc.createElement('span'), full: null, shown: '', open: false };
+      s.words.className = 'cc-file-words';
+      box.replaceChildren(s.words);
+      box.setAttribute('role', 'note');
+      folders.set(box, s);
+      folderOwner.set(s.words, box);
+      box.addEventListener('focus', () => {
+        s.open = true;
+        box.style.height = `${box.getBoundingClientRect().height}px`;
+        box.setAttribute('data-open', '');
+        drawFolder(s);
+        markFolder(box);
+      });
+      box.addEventListener('blur', () => {
+        s.open = false;
+        box.style.height = '';
+        box.removeAttribute('data-open');
+        box.scrollTop = 0;
+        drawFolder(s);
+        markFolder(box);
+      });
+      box.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const view = doc.defaultView;
+        const line = (view && parseFloat(view.getComputedStyle(box).lineHeight)) || 18;
+        box.scrollBy(0, e.key === 'ArrowDown' ? line : -line);
+      });
+      box.addEventListener('mousedown', () => {
+        if (s.open || box.getAttribute('tabindex') == null) return;
+        box.removeAttribute('tabindex');
+        setTimeout(() => markFolder(box), 0);
+      });
+    }
+    const view = doc.defaultView;
+    if (!folderWatch && view && typeof view.ResizeObserver === 'function') {
+      folderWatch = new view.ResizeObserver((list) => { for (const e of list) markFolder(folders.has(e.target) ? e.target : folderOwner.get(e.target)); });
+    }
+    if (folderWatch) { folderWatch.observe(box); folderWatch.observe(s.words); }
+    const full = folderWhole(folder);
+    if (s.full !== full) {
+      s.full = full;
+      s.shown = folderShown(folder);
+      drawFolder(s);
+    }
+    markFolder(box);
   }
 
   /* A row of a change without its line numbers. */
@@ -304,6 +448,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS };
 }));

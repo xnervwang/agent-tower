@@ -3,8 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* The chat page built again when one of its scripts did not arrive: src/ui/page-rebuild.js, its inline script in the
-   page, and src/ui/chat-panel.js around them. */
+/* The chat page built again when one of its scripts or style sheets did not arrive: src/ui/page-rebuild.js, its inline
+   script in the page, and src/ui/chat-panel.js around them. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -177,11 +177,54 @@ test('the inline script reports only the first script that failed to load, and s
   assert.equal(typeof w.win.ChatVsCodeApi, 'function');
   assert.equal(w.win.ChatVsCodeApi(), w.api);
   assert.equal(w.win.ChatVsCodeApi(), w.api, 'media/chat.js and the inline script get the same object');
-  w.fire({ tagName: 'LINK', href: 'https://x/media/chat.css' });
+  w.fire({ tagName: 'LINK', rel: 'icon', href: 'https://x/media/icon.png' });
   w.fire({ tagName: 'SCRIPT', src: 'https://x/ext/media/chat.js?v=1#a' });
   w.fire({ tagName: 'SCRIPT', src: 'https://x/ext/media/kit.js' });
-  assert.deepEqual(w.posted, [{ type: 'scriptNotDelivered', file: 'chat.js' }]);
+  assert.deepEqual(w.posted, [{ type: 'scriptNotDelivered', file: 'chat.js', waited: 0 }], 'a link that is not a style sheet is none of the page\'s files');
   assert.equal(w.acquired(), 1);
+});
+
+test('a style sheet that failed to load is reported as a script is, with how long the page had been loading', () => {
+  const w = fakeWindow();
+  w.win.performance = { now: () => 34567.8 };
+  rebuild.pageWatch(w.win, w.acquire);
+  w.fire({ tagName: 'LINK', rel: 'stylesheet', href: 'https://x/ext/bundle/page.css?x' });
+  w.fire({ tagName: 'SCRIPT', src: 'https://x/ext/bundle/page.js' });
+  assert.deepEqual(w.posted, [{ type: 'scriptNotDelivered', file: 'page.css', waited: 34568 }], 'the first file only, named without its query');
+});
+
+test('a file that failed only after the worker held it waits 30 s for each build, twice at most as any', (t) => {
+  const { panel, chat, lines, vscode } = setup(t);
+  const first = panel.webview.html;
+  panel.fromPage({ type: 'scriptNotDelivered', file: 'page.js', waited: 31200 });
+  t.mock.timers.tick(rebuild.QUEUED_MS - 1);
+  assert.equal(panel.webview.html, first, 'not 2 s later: the requests holding the worker\'s places are not given up on yet');
+  t.mock.timers.tick(1);
+  const second = panel.webview.html;
+  assert.equal(markOf(second), '1');
+  panel.fromPage({ type: 'scriptNotDelivered', file: 'page.js', waited: 30500 });
+  t.mock.timers.tick(rebuild.QUEUED_MS - 1);
+  assert.equal(panel.webview.html, second, 'nor 10 s later for the second');
+  t.mock.timers.tick(1);
+  assert.equal(markOf(panel.webview.html), '2');
+  panel.fromPage({ type: 'scriptNotDelivered', file: 'page.js', waited: 45000 });
+  t.mock.timers.tick(120000);
+  assert.equal(markOf(panel.webview.html), '2', 'no third build');
+  assert.deepEqual(chat.rebuilds(), { reports: 3, built: 2, waiting: false, gaveUp: true });
+  assert.deepEqual(lines, [
+    'the chat page of ses_rebuild did not get page.js after waiting 31 s for it; built again 30 s later (1 of 2)',
+    'the chat page of ses_rebuild did not get page.js after waiting 31 s for it; built again 30 s later (2 of 2)',
+    'the chat page of ses_rebuild still did not get page.js after being built again 2 times; left as it is',
+  ]);
+  assert.equal(vscode.rec.warnings.length, 1, 'and the user is told once');
+});
+
+test('how long a file failed after decides the wait: a page with no worker fails within moments, one the worker held after its 30 s', () => {
+  assert.equal(rebuild.SLOW_MS, 20000);
+  assert.equal(rebuild.QUEUED_MS, 30000);
+  const first = (waited) => rebuild.create({ webview: { set html(_) {} }, build: () => '', setTimer: () => ({}) }).notDelivered('page.js', waited);
+  assert.deepEqual([undefined, 0, 150, 19999, 20000, 300000, NaN, -1, '40000', Infinity].map(first), [2000, 2000, 2000, 2000, 30000, 30000, 2000, 2000, 2000, 2000],
+    'and a wait that is not a number counts as none');
 });
 
 test('a script that loaded and then threw is not reported', (t) => {
@@ -218,7 +261,7 @@ test('the inline script runs as the page\'s own source text', () => {
   vmod.runInContext(m[1], ctx);
   w.fire({ tagName: 'SCRIPT', src: 'https://x/media/composer.js' });
   /* Made in the other context, the message has that context's Object as its prototype. */
-  assert.deepEqual(JSON.parse(JSON.stringify(w.posted)), [{ type: 'scriptNotDelivered', file: 'composer.js' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.posted)), [{ type: 'scriptNotDelivered', file: 'composer.js', waited: 0 }]);
   const bare = fakeWindow();
   vmod.runInContext(m[1], vmod.createContext({ window: bare.win }));
   assert.deepEqual(bare.listeners, [], 'a page without acquireVsCodeApi is left alone');

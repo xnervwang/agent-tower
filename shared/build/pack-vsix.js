@@ -57,7 +57,8 @@ const ignored = (rules, rel) => !ALWAYS.has(rel) && rules.ignore.some((r) => r.t
 /*
  * Copies the paths into <dir>/extension. Python's __pycache__ folders are skipped; running the plugin's hooks locally
  * leaves them in the tree. LICENSE goes in as LICENSE.txt, because the marketplace finds a package part by its file
- * extension.
+ * extension. A repository whose build/pack-stage.js exists has its stage(root, <dir>/extension) called last, to add
+ * what it makes of the copied files.
  */
 function stage(root, dir, paths) {
   const rules = ignoreRules(root);
@@ -80,6 +81,8 @@ function stage(root, dir, paths) {
     copy(rel);
   }
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(into, 'LICENSE.txt'));
+  const made = path.join(root, 'build', 'pack-stage.js');
+  if (fs.existsSync(made)) require(made).stage(root, into);
 }
 
 /** The paths a repository's build/pack.sh hands to this script, read from the line that runs it. */

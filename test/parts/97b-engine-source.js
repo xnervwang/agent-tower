@@ -309,22 +309,27 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq([!!codex, !!claude, codex && codex.label, claude && claude.label, codex && codex.features.includes('sessions')], [true, true, 'Codex', 'Claude Code', true],
     'both register, as Codex and Claude Code, with a session list');
 
-  /* ── logos, from the agents' official extensions ── */
+  /* ── logos: the agents' official logos packed with Agent Tower, whether or not their extensions are installed ── */
   {
     const fs = require('fs');
-    eq([codex.logo, claude.logo], [null, null], 'without Codex\'s or Claude Code\'s extension neither source has a logo');
+    eq([codex.logo, claude.logo], [null, null], 'with no logo given (deps.logo) neither source has one');
+    const given = [];
+    deps.logo = (engine) => { given.push(engine); return { light: { fsPath: `/packed/${engine}-light.svg` }, dark: { fsPath: `/packed/${engine}-dark.svg` } }; };
+    const packed = (e) => ({ light: { fsPath: `/packed/${e}-light.svg` }, dark: { fsPath: `/packed/${e}-dark.svg` } });
+    eq([codex.logo, claude.logo], [packed('codex'), packed('claude')], 'each source has the logo given for its engine');
     const cxDir = tmp('engine-source-openai'), ccDir = tmp('engine-source-anthropic');
     fs.mkdirSync(path.join(cxDir, 'resources'), { recursive: true });
     fs.mkdirSync(path.join(ccDir, 'resources'), { recursive: true });
-    fs.writeFileSync(path.join(cxDir, 'resources', 'blossom-black.svg'), '<svg/>');
+    for (const f of ['blossom-black.svg', 'blossom-white.svg']) fs.writeFileSync(path.join(cxDir, 'resources', f), '<svg/>');
     fs.writeFileSync(path.join(ccDir, 'resources', 'claude-logo.svg'), '<svg/>');
     installedExt.set('openai.chatgpt', cxDir).set('anthropic.claude-code', ccDir);
-    eq(codex.logo, null, 'Codex has no logo while one of its two files is missing');
-    fs.writeFileSync(path.join(cxDir, 'resources', 'blossom-white.svg'), '<svg/>');
-    eq([codex.logo, claude.logo], [
-      { light: { fsPath: path.join(cxDir, 'resources', 'blossom-black.svg') }, dark: { fsPath: path.join(cxDir, 'resources', 'blossom-white.svg') } },
-      { light: { fsPath: path.join(ccDir, 'resources', 'claude-logo.svg') }, dark: { fsPath: path.join(ccDir, 'resources', 'claude-logo.svg') } },
-    ], 'with both extensions installed, Codex has its black and white blossom and Claude Code its one logo for both themes');
+    const asked = [];
+    const getExtension = vscode.extensions.getExtension;
+    vscode.extensions.getExtension = (id) => { asked.push(id); return getExtension(id); };
+    eq([codex.logo, claude.logo, asked], [packed('codex'), packed('claude'), []], 'the same with both official extensions installed, which no source asks VS Code for');
+    vscode.extensions.getExtension = getExtension;
+    eq(given, ['codex', 'claude', 'codex', 'claude'], 'asked for by engine');
+    delete deps.logo;
     installedExt.clear();
   }
 
@@ -409,30 +414,23 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       'plans are in Agent Tower\'s plugin folder in each agent\'s home, there or not');
   }
 
-  /* ── logos: the official extension's, else Agent Tower's own mark ── */
+  /* ── logos: the packed official logos, read from the chat pages' own folder ── */
   {
     const { logoOf } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
     const { logoFiles, tabIcons } = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
     const uri = { file: (p) => ({ fsPath: p }) };
-    const none = { extensions: { getExtension: () => undefined }, Uri: uri };
     const claudeAgent = AGENTS.find((a) => a.engine === 'claude');
-    const store = tmp('marks');
+    const store = tmp('tab-icons');
     /* The chat pages' extension folder is chat/ (extension.js startChat), where their images are. */
     const chatRoot = path.join(root, 'chat');
-    const mark = (engine) => { const f = logoFiles(chatRoot, store, engine); return f ? { light: uri.file(f.light), dark: uri.file(f.dark) } : null; };
-    const drawn = logoOf(claudeAgent, none, (p) => fs.existsSync(p), mark);
-    eq(drawn && [path.basename(drawn.light.fsPath), path.basename(drawn.dark.fsPath), fs.readFileSync(drawn.dark.fsPath, 'utf8').includes('#c5c5c5')],
-      ['claude-logo-light.svg', 'claude-logo-dark.svg', true], 'without the official extension the logo is Agent Tower\'s own mark, drawn in each theme\'s colour');
-    const ext = tmp('official');
-    fs.mkdirSync(path.join(ext, 'resources'), { recursive: true });
-    fs.writeFileSync(path.join(ext, 'resources', 'claude-logo.svg'), '<svg/>');
-    const official = logoOf(claudeAgent, { extensions: { getExtension: () => ({ extensionPath: ext }) }, Uri: uri }, (p) => fs.existsSync(p), mark);
-    eq(official && official.light.fsPath, path.join(ext, 'resources', 'claude-logo.svg'), 'with it installed, its own');
+    const logo = (engine) => { const f = logoFiles(chatRoot, engine); return f ? { light: uri.file(f.light), dark: uri.file(f.dark) } : null; };
+    const drawn = logoOf(claudeAgent, logo);
+    eq(drawn && [path.relative(chatRoot, drawn.light.fsPath), path.relative(chatRoot, drawn.dark.fsPath)].map((p) => p.split(path.sep).join('/')),
+      ['images/logos/claude.svg', 'images/logos/claude.svg'], 'Claude Code\'s logo is its official one packed in the chat pages\' images, for both themes');
+    eq([logoOf(claudeAgent, undefined), logoOf(claudeAgent, () => { throw new Error('no file'); })], [null, null], 'none without a logo to give');
     const tabs = ['opencode', 'claude', 'codex'].map((e) => tabIcons(chatRoot, store, e));
     eq([tabs.every(Boolean), new Set(tabs.map((t) => fs.readFileSync(t.working.light, 'utf8'))).size], [true, 3],
       'each agent\'s chat tabs get icons of their own drawing, read from the chat pages\' own folder');
-    eq(['claude', 'codex'].map((e) => fs.existsSync(path.join(chatRoot, 'images', 'marks', `${e}.svg`))), [true, true],
-      'the marks of Claude Code and Codex are among the chat pages\' images, where the chat pages look for them');
   }
 
   /* ── a stopped conversation with a plan is listed for the Conversations view ── */

@@ -15,11 +15,12 @@ const fs = require('fs');
 const path = require('path');
 const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 let n = 0;
 const call = (name, more = {}) => ({ id: `c${++n}`, kind: 'tool', turn: 't1', name, state: 'done', at: 1000 + n, doneAt: 2000 + n, ...more });
@@ -266,8 +267,7 @@ test("a call's row stays hidden in Focus view when it is drawn again while it ru
 });
 
 test('the page loads the words before chat.js and draws them in its log, working line and button', () => {
-  const at = PANEL.indexOf("<script src=\"${media('focus-view.js')}\"></script>");
-  assert.ok(at > 0 && at < PANEL.indexOf("<script src=\"${media('chat.js')}\"></script>"));
+  assert.ok(pageAt('focus-view.js') > 0 && pageAt('focus-view.js') < pageAt('chat.js'));
   assert.match(PAGE, /const focusLineOf = FV \? FV\.rows\(\{/);
   assert.match(PAGE, /post: \(m\) => api\.postMessage\(m\),/, 'Run in background sends what the call row sends');
   assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusLineOf\.place\(lines\);/);

@@ -1716,14 +1716,15 @@
   }
 
   /* The callbacks Agent Tower's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
-     named under a waiting one, and onSupervisor posts the same message as the supervisor badge. */
+     named under a waiting one, and onSupervisor posts the same message as the supervisor badge, saying it came from the
+     plan bar, whose words for a supervisor Agent Tower does not know of are not those for a message's sender. */
   function planBarCalls(post) {
     return {
       onOpen: (at) => post(at && at.row ? { type: 'planBarOpen', part: 'plan', row: String(at.row) } : { type: 'planBarOpen', part: 'plan' }),
       onAnswer: () => post({ type: 'planBarOpen', part: 'answer' }),
       /* A supervisor's own label (Leads N · Observes M) opens the Supervisor panel at its list, as Claude Code Plus's does. */
       onManaged: () => post({ type: 'planBarOpen', part: 'managed' }),
-      onSupervisor: (t) => post({ type: 'openSupervisor', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }),
+      onSupervisor: (t) => post({ type: 'openSupervisor', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title, from: 'planBar' }),
       onConversation: (t) => post({ type: 'planBarConversation', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }),
     };
   }
@@ -6159,7 +6160,7 @@
      review in the diff tab rejected, with Show or Hide Claude's version. */
   function paintFileCard(entry, file) {
     if (!file) {
-      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; }
+      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
       return;
     }
     if (!entry.fileLine) {
@@ -6181,9 +6182,11 @@
     }
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
-    /* The folder may wrap after each of its slashes (chat.css .cc-file-dir). */
-    if (entry.fileDir.textContent !== file.folder) entry.fileDir.replaceChildren(...RC.folderParts(file.folder).flatMap((t, i) => [...(i ? [el('wbr')] : []), document.createTextNode(t)]));
-    entry.fileDir.title = (entry.item && entry.item.request && entry.item.request.path) || '';
+    /* The folder wraps after its slashes, a long one cut in its middle and opened by the focus (RC.paintFolder). */
+    RC.paintFolder(entry.fileDir, file.folder, document);
+    /* Its hover and what it is read out as: the whole path, its unseen characters by their code (RC.pathShown). */
+    entry.fileDir.title = RC.pathShown((entry.item && entry.item.request && entry.item.request.path) || '');
+    entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
     const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
     entry.fileEffect.hidden = !said.length;

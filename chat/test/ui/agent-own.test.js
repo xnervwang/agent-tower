@@ -180,11 +180,12 @@ const O = require('../../media/agent-own.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 test("an other row's name and line come from its title, a message of its own under a name that says what it is", () => {
   assert.deepEqual(O.otherHead({ otherKind: 'exitedReviewMode', title: 'Code review: current changes' }), { name: 'Code review', summary: 'current changes', warn: false });
@@ -215,7 +216,7 @@ test('the answers a request offers are taken in order, at most nine and each onc
 });
 
 test('the page draws other and aside rows, offered answers, a wake-up badge and a plan explanation with the helpers', () => {
-  assert.match(PANEL, /<script src="\$\{media\('agent-own\.js'\)\}"><\/script>\n(?:<script src="\$\{media\('[\w-]+\.js'\)\}"><\/script>\n)*<script src="\$\{media\('chat\.js'\)\}"><\/script>/, 'loaded before the page script');
+  assert.ok(pageAt('agent-own.js') > 0 && pageAt('agent-own.js') < pageAt('chat.js'), 'loaded before the page script');
   assert.match(PAGE, /case 'other':\n\s+createOther\(entry, item\);/);
   assert.match(PAGE, /case 'other':\n\s+fillOther\(entry, item, prev\);/);
   assert.match(PAGE, /case 'aside':\n\s+fillAside\(entry, item\);/);

@@ -19,11 +19,12 @@ const D = require('../../media/agent-map-detail');
 const agentMap = require('../../src/host/agent-map');
 const vm = require('../../src/ui/view-model');
 const { el, icon, findIn, findAll } = require('./codex-fake-page');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'agent-map-detail.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
 const sub = (o = {}) => ({ key: 'subagent:0:t1', kind: 'subagent', id: 't1', title: 'Sleep then report', startMs: 1000, ...o });
 const task = (o = {}) => ({ key: 'command:4242:b1', kind: 'command', id: 'b1', pid: 4242, command: 'Sleep 400 seconds then echo', startMs: 1000, stop: 'engine', ...o });
@@ -167,10 +168,8 @@ test('the page draws a Claude Code or OpenCode conversation\'s subagents and bac
   assert.equal(D.STOP_FAILED, 'The task could not be stopped. It may have finished already.');
   assert.match(CSS, /\.map-card\.map-row \{\n\s+display: grid;/);
   assert.match(CSS, /\.map-row > \.map-meta\.map-nums \{[^}]*align-items: flex-end;/);
-  const at = (s) => PANEL.indexOf(s);
-  assert.ok(at("<script src=\"${media('agent-map-detail.js')}\"></script>") > 0 && at("<script src=\"${media('agent-map-detail.js')}\"></script>") < at("<script src=\"${media('chat.js')}\"></script>"),
-    'the page loads it before chat.js');
-  assert.ok(at("<link rel=\"stylesheet\" href=\"${media('agent-map-detail.css')}\">") > at("<link rel=\"stylesheet\" href=\"${media('chat.css')}\">"), 'and its style after chat.css');
+  assert.ok(pageAt('agent-map-detail.js') > 0 && pageAt('agent-map-detail.js') < pageAt('chat.js'), 'the page loads it before chat.js');
+  assert.ok(pageAt('agent-map-detail.css') > pageAt('chat.css'), 'and its style after chat.css');
 });
 
 test('a turn an Agent Tower notice of a detached command began does not show the line saying Claude Code began it', () => {

@@ -71,6 +71,7 @@ const NEEDS = {
   'plan-preview': [],
   'first-turn': [],
   'tab-icons': [],
+  'agent-logos': [],
   'restored-reveal': [],
   'slow-reload': [],
   'outside-run': [],
@@ -114,6 +115,7 @@ const NEEDS = {
   'old-settings': [],
   'shared-page': [],
   'timeline-rows': [],
+  'page-files': [],
   'kept-state': [],
   'cx-winsandbox': [],
   'cx-safety': [],
@@ -136,6 +138,7 @@ const NEEDS = {
   'host-autostop': [],
   'cx-trustwait': [],
   'cx-tl-gallery-live': [],
+  'host-autostop-reload': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

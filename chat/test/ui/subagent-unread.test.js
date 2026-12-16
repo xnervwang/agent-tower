@@ -15,6 +15,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const SU = require('../../media/subagent-unread.js');
 const C = require('../../media/composer.js');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
@@ -113,9 +115,8 @@ test('chat.js makes the line on a Claude Code page only, paints it with the filt
 });
 
 test('the page loads the file before chat.js', () => {
-  const at = (s) => PANEL.indexOf(s);
-  assert.ok(at("<script src=\"${media('subagent-unread.js')}\"></script>") > 0);
-  assert.ok(at("<script src=\"${media('subagent-unread.js')}\"></script>") < at("<script src=\"${media('chat.js')}\"></script>"));
+  assert.ok(pageAt('subagent-unread.js') > 0);
+  assert.ok(pageAt('subagent-unread.js') < pageAt('chat.js'));
 });
 
 test('the line is drawn as Claude Code Plus draws its own: near the top, centred, small, quiet and letting the pointer through', () => {

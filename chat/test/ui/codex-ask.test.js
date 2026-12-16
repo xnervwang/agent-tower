@@ -19,6 +19,8 @@ const vm = require('../../src/ui/view-model.js');
 const CA = require('../../media/codex-ask.js');
 const host = require('../../src/host/codex-ask.js');
 const { el, icon, findIn, findAll, fire } = require('./codex-fake-page');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
@@ -203,10 +205,8 @@ test('the host hands the answers to the conversation, and tells the page when it
 });
 
 test('the Codex page loads the card before its message box part, which creates and paints it', () => {
-  const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-  const at = (s) => panel.indexOf(s);
-  assert.ok(at("media('codex-ask.js')") > 0 && at("media('codex-ask.js')") < at("media('codex-composer.js')"));
-  assert.ok(at("media('codex-ask.css')") > 0);
+  assert.ok(pageAt('codex-ask.js') > 0 && pageAt('codex-ask.js') < pageAt('codex-composer.js'));
+  assert.ok(pageAt('codex-ask.css') > 0);
   const composer = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.js'), 'utf8');
   assert.match(composer, /self\.CodexAsk\.create\(deps\)/);
   assert.match(composer, /askPart\.paint\(entries\)/);

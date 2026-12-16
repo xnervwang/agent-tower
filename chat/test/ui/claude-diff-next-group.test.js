@@ -5,13 +5,12 @@
 'use strict';
 /*
  * Tests for the editor group a Claude Code request's diff opens in, against a stand-in for VS Code's editor groups:
- * one that has a tab already opens there; one with none opens in the group another of the page's diffs is in, as
- * Claude Code's panel opens the next request's diff, rather than beside whichever group is active, which once a diff's
- * title bar has answered is that diff's own group and would put the next one in a third group. The conversation's own
- * group is never that group; with no other diff open, a diff opens beside the conversation as before. Each opens as a
- * tab of its own, not a preview one, which the next diff opened in its group would take the place of, as Claude Code's
- * panel opens its diffs. Codex's and OpenCode's diffs open as before. The panel's timers are replaced, so nothing here
- * waits on the clock. Ids are made up.
+ * one that has a tab already opens there; one with none opens in the group Claude Code's panel picks
+ * (chat/src/host/diff-group.js), so that once a diff's title bar has answered, the next one opens in that diff's group,
+ * the active one, rather than beside it in a third group. The conversation's own group is never picked; with no other
+ * group, a diff opens beside the conversation. Each opens as a tab of its own, not a preview one, which the next diff
+ * opened in its group would take the place of, as Claude Code's panel opens its diffs. An OpenCode page's diffs open
+ * the same way. The panel's timers are replaced, so nothing here waits on the clock. Ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,10 +28,12 @@ const until = async (done) => { for (let i = 0; i < 200 && !done(); i++) await t
  * event loop, in the group of `viewColumn`, Beside being the one right of the active group (a new one at the end), and
  * makes that group the active one unless it preserves the focus, as the focusNthEditorGroup commands do. A preview tab
  * takes the place of the group's preview tab, if it has one. A tab closed leaves the group's last tab in front; a group
- * left with no tab closes. The first group holds the conversation's tab.
+ * left with no tab closes. The first group holds the conversation's tab, in front while that group is the active one
+ * (`chatInFront()`); the window's layout has every group.
  */
 function withGroups(vscode) {
   class TabInputTextDiff { constructor(original, modified) { this.original = original; this.modified = modified; } }
+  class TabInputCustom { constructor(uri, viewType) { this.uri = uri; this.viewType = viewType; } }
   const groups = [];
   let active = null;
   const group = () => {
@@ -41,10 +42,12 @@ function withGroups(vscode) {
     return g;
   };
   active = group();
-  active.activeTab = { label: 'Claude Code', input: { viewType: 'agentTower.chat' }, group: active };
-  active.tabs.push(active.activeTab);
+  const chatTab = { label: 'Claude Code', input: new TabInputCustom(Uri.from({ scheme: 'agenttowerchat-session', path: '/n5c0' }), 'agentTower.chat.chat'), group: active };
+  active.activeTab = chatTab;
+  active.tabs.push(chatTab);
   const NAMES = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
   vscode.TabInputTextDiff = TabInputTextDiff;
+  vscode.TabInputCustom = TabInputCustom;
   vscode.ViewColumn = { Active: -1, Beside: -2 };
   vscode.window.tabGroups = {
     get all() { return groups; },
@@ -69,6 +72,7 @@ function withGroups(vscode) {
   const run = vscode.commands.executeCommand;
   vscode.commands.executeCommand = async (...args) => {
     const [id, left, right, title, opts = {}] = args;
+    if (id === 'vscode.getEditorLayout') return { orientation: 0, groups: groups.map(() => ({ size: 1 })) };
     const focus = /^workbench\.action\.focus(\w+)EditorGroup$/.exec(id);
     if (focus && groups[NAMES.indexOf(focus[1])]) active = groups[NAMES.indexOf(focus[1])];
     if (id === 'vscode.diff') {
@@ -92,7 +96,8 @@ function withGroups(vscode) {
   /* Each group's diffs by request, the one in front first. */
   const layout = () => groups.map((g) => g.tabs.filter((t) => t.input instanceof TabInputTextDiff)
     .sort((a, b) => (b === g.activeTab) - (a === g.activeTab)).map((t) => t.input.modified.path.split('/')[1]));
-  return { groups, diffCalls, focusGroup, layout, TabInputTextDiff };
+  const chatInFront = () => chatTab.group === active && active.activeTab === chatTab;
+  return { groups, diffCalls, focusGroup, layout, TabInputTextDiff, chatInFront };
 }
 
 /* Timers the panel sets, run when the test says so. */
@@ -113,6 +118,7 @@ function open({ column = 1, engine = 'claude' } = {}) {
   const ui = withGroups(vscode);
   const panel = createFakePanel();
   if (column) panel.viewColumn = column;
+  Object.defineProperty(panel, 'active', { get: () => !!column && ui.chatInFront() });
   const conversation = createFakeConversation({ turns: [] });
   conversation.engine = engine;
   const timers = fakeTimers();
@@ -145,7 +151,7 @@ test("once a request is answered in its diff's title bar, the next one's diff op
     c.timers.run();
     assert.ok(await until(() => c.ui.diffCalls.some((d) => d.request === 'n5a2')), "the next request's diff opens by itself");
     await until(() => c.ui.layout().flat().includes('n5a2'));
-    assert.equal(c.ui.diffCalls.find((d) => d.request === 'n5a2').column, 2, 'it is asked for in the group the other diff is in');
+    assert.equal(c.ui.diffCalls.find((d) => d.request === 'n5a2').column, undefined, 'it is asked for in the active group, the one the other diff is in');
     assert.deepEqual(c.ui.layout(), [[], ['n5a2', 'n5a3']], 'and opens there: no third group');
     assert.ok(c.ui.diffCalls.every((d) => d.preview === false), 'each a tab of its own, so that one opened beside another in its group does not take its place');
   } finally { c.chat.dispose(); }
@@ -191,23 +197,25 @@ test("the conversation's own group is not used, though a diff is in it; a group 
     three.tabs.push(three.activeTab);
     d.ask('n5d1', '/w/one.txt');
     assert.ok(await until(() => d.ui.diffCalls.length === 1));
-    assert.equal(d.ui.diffCalls[0].column, 3, 'the group with a diff in front');
+    assert.equal(d.ui.diffCalls[0].column, 2, 'the leftmost group with an editor in front: one with a diff in front does not come first');
   } finally { d.chat.dispose(); }
 });
 
-test('a conversation in the side bar, which is in no editor group, opens the next diff in the group of the other one too', async () => {
+test("a conversation in the side bar, which is in no editor group, opens its diffs in the active group, as Claude Code's panel opens them", async () => {
   const c = open({ column: 0 });
   try {
     c.ask('n5e1', '/w/one.txt');
     c.ask('n5e2', '/w/two.txt');
-    assert.ok(await until(() => c.ui.layout().length === 2));
+    assert.ok(await until(() => c.ui.layout()[0].length === 1));
     c.panel.fromPage({ type: 'viewDiff', requestId: 'n5e2' });
     assert.ok(await until(() => c.ui.diffCalls.some((d) => d.request === 'n5e2')));
-    assert.equal(c.ui.diffCalls.find((d) => d.request === 'n5e2').column, 2);
+    assert.deepEqual(c.ui.diffCalls.map((d) => d.column), [undefined, undefined]);
+    await until(() => c.ui.layout()[0].length === 2);
+    assert.deepEqual(c.ui.layout(), [['n5e2', 'n5e1']], 'no group is added');
   } finally { c.chat.dispose(); }
 });
 
-test("an OpenCode request's diff opens as before: beside the active group, a preview tab", async () => {
+test("an OpenCode request's diff opens the same way: in the group picked, a tab of its own", async () => {
   const c = open({ engine: 'opencode' });
   try {
     c.ask('n5f1', '/w/one.txt');
@@ -217,6 +225,7 @@ test("an OpenCode request's diff opens as before: beside the active group, a pre
     await c.ui.focusGroup(1);
     c.panel.fromPage({ type: 'viewDiff', requestId: 'n5f2' });
     assert.ok(await until(() => c.ui.diffCalls.length === 2));
-    assert.deepEqual(c.ui.diffCalls.map((d) => [d.column, d.preview]), [[c.vscode.ViewColumn.Beside, true], [c.vscode.ViewColumn.Beside, true]]);
+    assert.deepEqual(c.ui.diffCalls.map((d) => [d.column, d.preview]), [[c.vscode.ViewColumn.Beside, false], [2, false]],
+      'beside the conversation alone, then in the group of the other diff');
   } finally { c.chat.dispose(); }
 });

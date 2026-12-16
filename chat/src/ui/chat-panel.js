@@ -149,9 +149,9 @@
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
  * 'deny', { message }) is called with them, and without the third argument for a denial with none.
  *
- * The page's inline script, allowed by its nonce, reports any of the page's scripts that did not arrive
- * ('scriptNotDelivered' { file }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js), and
- * holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
+ * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
+ * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
+ * and holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
  */
 const path = require('path');
 const fs = require('fs');
@@ -163,9 +163,12 @@ const crypto = require('crypto');
 const vm = require('./view-model');
 const pageRebuild = require('./page-rebuild');
 const earlyKeys = require('./early-keys');
+/* The files the page loads, in their order (page-files.js). */
+const pageFiles = require('./page-files');
 const { historyFor, withEarlier } = require('../host/history');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
+const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
@@ -178,8 +181,10 @@ const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
-/* What a click on a supervisor's name says when Agent Tower knows of no such conversation. */
+/* What a click on a supervisor's name says when Agent Tower knows of no such conversation: on the words under a message
+   it passed on, and on the plan bar's supervisor label. */
 const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
+const PLAN_BAR_SUPERVISOR_UNKNOWN = "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.";
 const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
@@ -226,23 +231,23 @@ const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
 /* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
-/* OpenCode's official logo packed with Agent Tower (images/logos/), the light theme's file and the dark one's, each in
-   the 24-unit box of the marks and shown in its own theme (chat.css .oc-light, .oc-dark); on one line, as the page's
-   empty view is. */
-const OPENCODE_LOGO = ['light', 'dark'].map((theme) => {
-  let svg = '';
-  try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'logos', `opencode-${theme}.svg`), 'utf8'); } catch (_) { return ''; }
-  const open = /<svg\b[^>]*>/.exec(svg), vb = open && /viewBox="([^"]+)"/.exec(open[0]);
-  return vb ? `<svg class="oc-${theme}" width="24" height="24" viewBox="${vb[1]}" fill="none">${svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim()}</svg>` : '';
-}).join('');
-/* Each agent's mark in the wordmark of the empty page, beside the agent's name, as Agent Tower draws it beside the
-   agent's conversations (images/logos/ and images/marks/); a mark drawn in currentColor takes the page's colour (chat.css
-   #welcome .wordmark). */
-const AGENT_MARKS = Object.freeze({
-  opencode: OPENCODE_LOGO,
-  claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
-  codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
-});
+/* Each agent's mark in the wordmark of the empty page, beside the agent's name: its official logo packed with Agent
+   Tower, the file Agent Tower draws beside its conversations (src/host/logo.js logoFiles), in the 24-unit box of the
+   marks, on one line as the page's empty view is and without its title, which would show on hover. A logo with a file
+   for each theme holds both, each shown in its own theme (chat.css .mark-light, .mark-dark). */
+function packedMark(engine) {
+  const files = logoFiles(path.join(__dirname, '..', '..'), engine);
+  if (!files) return '';
+  const one = (file, cls) => {
+    let svg = '';
+    try { svg = fs.readFileSync(file, 'utf8'); } catch (_) { return ''; }
+    const open = /<svg\b[^>]*>/.exec(svg), vb = open && /viewBox="([^"]+)"/.exec(open[0]);
+    const drawing = vb ? svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/<title\b[\s\S]*?<\/title>/g, '').replace(/\s*\n\s*/g, ' ').replace(/>\s+</g, '><').trim() : '';
+    return drawing ? `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="${vb[1]}" fill="none">${drawing}</svg>` : '';
+  };
+  return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
+}
+const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
@@ -307,6 +312,7 @@ const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
 const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
+const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
@@ -367,9 +373,11 @@ function acquireDiffProvider(vscode) {
     changeBars = createChangeBars(vscode, { reviews: () => [...reviews.values()], scheme: DIFF_SCHEME });
   }
   diffUsers++;
+  diffGroup.watchEditors(vscode);
 }
 
 function releaseDiffProvider() {
+  diffGroup.unwatchEditors();
   if (--diffUsers > 0 || !diffRegistration) return;
   diffRegistration.dispose();
   diffRegistration = null;
@@ -458,17 +466,44 @@ function diffTabOf(vscode, right) {
   return vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .find((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.toString() === key) || null;
 }
-/* The column of an editor group, other than the conversation's (`own`), that holds a diff of this page's scheme, one
-   with such a diff in front first and then the leftmost: a diff with no tab yet opens there, as Claude Code's panel
-   opens the next request's diff in the group its other diffs are in rather than in a new one beside it. Undefined when
-   no group holds one. */
-function diffGroupColumn(vscode, own) {
-  if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return undefined;
-  const ours = (t) => !!t && t.input instanceof vscode.TabInputTextDiff && !!t.input.modified && t.input.modified.scheme === DIFF_SCHEME;
-  const groups = vscode.window.tabGroups.all.filter((g) => g && Number.isInteger(g.viewColumn) && g.viewColumn > 0 && g.viewColumn !== own && (g.tabs || []).some(ours));
-  const first = (list) => list.reduce((a, g) => (!a || g.viewColumn < a.viewColumn ? g : a), null);
-  const pick = first(groups.filter((g) => ours(g.activeTab))) || first(groups);
-  return pick ? pick.viewColumn : undefined;
+/*
+ * Whether the user is still going through what a conversation's diffs show, as Claude Code's panel follows it: from a
+ * request's diff opening in front in a group other than the conversation's, while the conversation is (`untilFront`),
+ * or from one being allowed in its title bar, until the user moves or selects in another document with the keyboard or
+ * the mouse, the conversation closes, or, `untilFront`, it comes to the front. The next request's diff to open takes it
+ * (tookReview()): one the queue opens while the conversation is behind opens in front still, with an editor in front of
+ * the active group.
+ */
+let reviewing = null;
+function watchReview(vscode, panel, uri, { untilFront = false } = {}) {
+  stopReview();
+  const key = uri.toString();
+  const subs = [];
+  if (vscode && vscode.window && typeof vscode.window.onDidChangeTextEditorSelection === 'function') {
+    subs.push(vscode.window.onDidChangeTextEditorSelection((e) => {
+      const doc = e && e.textEditor && e.textEditor.document;
+      if (e && e.kind && doc && doc.uri && doc.uri.toString() !== key) stopReview();
+    }));
+  }
+  reviewing = { panel, untilFront, subs };
+}
+function stopReview() {
+  if (!reviewing) return;
+  for (const s of reviewing.subs) { try { s.dispose(); } catch (_) { /* gone */ } }
+  reviewing = null;
+}
+function tookReview(panel) {
+  const was = !!reviewing && reviewing.panel === panel;
+  if (was) stopReview();
+  return was;
+}
+
+/* Whether `tab` is a diff of these pages: any, or with `request` that of a request's proposed change, whose right
+   side is /<request>/after/<file> (an edit's row's Open diff has /<item>/edit-after/<file>). */
+function isOurDiffTab(vscode, tab, { request = false } = {}) {
+  if (!tab || typeof vscode.TabInputTextDiff !== 'function' || !(tab.input instanceof vscode.TabInputTextDiff)) return false;
+  const m = tab.input.modified;
+  return !!m && m.scheme === DIFF_SCHEME && (!request || /^\/[^/]+\/after\//.test(m.path || ''));
 }
 /* The vscode.diff calls still running, by their right side's path, so that a second call for a diff waits for the tab
    the first one opens instead of opening another beside it. */
@@ -488,7 +523,12 @@ function answerFromDiff(uri, decision) {
   const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
   if (input) d.panel.showReviewed(d.requestId);
   Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision)))
-    .then((taken) => { if (taken !== false) forgetDiffs(d.panel, d.requestId); })
+    .then((taken) => {
+      if (taken === false) return;
+      forgetDiffs(d.panel, d.requestId);
+      /* Allowed in its title bar: the user is going through the diffs still (watchReview()). */
+      if (decision !== 'deny') watchReview(diffKeyVscode, d.panel, uri);
+    })
     .catch((err) => d.panel.showError(err));
   return true;
 }
@@ -725,6 +765,8 @@ class ChatPanel {
     this.queueTimer = null;
     this.setTimer = typeof opts.setTimer === 'function' ? opts.setTimer : setTimeout;
     this.clearTimer = typeof opts.clearTimer === 'function' ? opts.clearTimer : clearTimeout;
+    /* The request whose diff the queue opened behind another tab, '' for none (openDiff(), showBehind()). */
+    this.diffBehind = '';
     this.extensionUri = opts.extensionUri;
     this.models = null;
     this.modelsError = '';
@@ -869,10 +911,14 @@ class ChatPanel {
        first message, told the conversation it shows now ('adopt'), and loads nothing again. */
     const adopt = this.panel && this.panel.adoptsPage && typeof this.panel.adoptsPage === 'object' ? this.panel.adoptsPage : null;
     if (adopt) this.panel.adoptsPage = null;
+    /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
+    this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
+      highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle) };
+    this.pageBundled = pageFiles.bundled(this.extensionUri && this.extensionUri.fsPath);
     if (!adopt) {
       webview.options = {
         enableScripts: true,
-        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir, this.mermaidDir],
+        localResourceRoots: pageFiles.roots(this.pageBundled).map((k) => this.pageDirs[k]),
       };
     }
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
@@ -911,6 +957,8 @@ class ChatPanel {
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
         this.pauseSuggestions(false);
+        if (this.diffBehind && this.panel.active) this.showBehind();
+        if (reviewing && reviewing.panel === this && reviewing.untilFront && this.panel.active) stopReview();
       })),
       toOff(this.panel.onDidDispose(() => this.dispose())),
     ];
@@ -932,23 +980,15 @@ class ChatPanel {
   }
 
   html(webview, mdDir, iconDir, hlDir) {
-    const media = (name) => webview.asWebviewUri(this.vscode.Uri.joinPath(this.extensionUri, 'media', name));
-    const rows = (name) => webview.asWebviewUri(this.vscode.Uri.joinPath(this.rowsDir || this.vscode.Uri.joinPath(this.extensionUri, '..', 'src', 'page'), name));
-    const mdFile = path.join(mdDir.fsPath || '', 'markdown-it.umd.min.js');
-    const md = mdDir.fsPath && fs.existsSync(mdFile)
-      ? `<script src="${webview.asWebviewUri(this.vscode.Uri.joinPath(mdDir, 'markdown-it.umd.min.js'))}"></script>`
-      : '';
-    const hl = hlDir && hlDir.fsPath && fs.existsSync(path.join(hlDir.fsPath, 'highlight.min.js'))
-      ? `<script src="${webview.asWebviewUri(this.vscode.Uri.joinPath(hlDir, 'highlight.min.js'))}"></script>\n`
-      : '';
-    const icons = iconDir && iconDir.fsPath && fs.existsSync(path.join(iconDir.fsPath, 'codicon.css'))
-      ? `<link rel="stylesheet" href="${webview.asWebviewUri(this.vscode.Uri.joinPath(iconDir, 'codicon.css'))}">\n`
-      : '';
+    const U = this.vscode.Uri;
+    const dirs = this.pageDirs || { media: U.joinPath(this.extensionUri, 'media'), rows: this.rowsDir || U.joinPath(this.extensionUri, '..', 'src', 'page'),
+      'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir };
+    const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
-    const mm = this.mermaidDir;
-    const mermaid = mm && mm.fsPath && fs.existsSync(path.join(mm.fsPath, 'mermaid.tiny.js'))
-      ? ` data-library="${webview.asWebviewUri(this.vscode.Uri.joinPath(mm, 'mermaid.tiny.js'))}"`
-      : '';
+    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
+    /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them. */
+    const files = pageFiles.tags({ uri: (k, name) => webview.asWebviewUri(U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
+      attrs: { library }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
     const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
@@ -994,30 +1034,7 @@ class ChatPanel {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce, earlyKeys.inline())}
-${icons}<link rel="stylesheet" href="${media('chat.css')}">
-<link rel="stylesheet" href="${rows('session-row.css')}">
-<link rel="stylesheet" href="${media('history-list.css')}">
-<link rel="stylesheet" href="${media('claude-find.css')}">
-<link rel="stylesheet" href="${media('codex-timeline.css')}">
-<link rel="stylesheet" href="${media('codex-composer.css')}">
-<link rel="stylesheet" href="${media('codex-mcp-reauth.css')}">
-<link rel="stylesheet" href="${media('codex-ask.css')}">
-<link rel="stylesheet" href="${media('codex-messages.css')}">
-<link rel="stylesheet" href="${media('codex-chrome.css')}">
-<link rel="stylesheet" href="${media('claude-extras.css')}">
-<link rel="stylesheet" href="${media('claude-permission-mode.css')}">
-<link rel="stylesheet" href="${media('claude-tool-notes.css')}">
-<link rel="stylesheet" href="${media('claude-cloud.css')}">
-<link rel="stylesheet" href="${media('claude-chrome.css')}">
-<link rel="stylesheet" href="${media('claude-export.css')}">
-<link rel="stylesheet" href="${media('claude-review-offer.css')}">
-<link rel="stylesheet" href="${media('signin-page.css')}">
-<link rel="stylesheet" href="${media('claude-signin.css')}">
-<link rel="stylesheet" href="${media('send-blocked.css')}">
-<link rel="stylesheet" href="${media('resume-failed.css')}">
-<link rel="stylesheet" href="${media('mermaid-view.css')}">
-<link rel="stylesheet" href="${media('agent-map-detail.css')}">
-<link rel="stylesheet" href="${media('context-usage.css')}">
+${files.styles}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -1068,58 +1085,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
-<script src="${media('codex-agents.js')}"></script>
-<script src="${media('codex-ask.js')}"></script>
-<script src="${media('codex-hooks.js')}"></script>
-<script src="${media('codex-mcp-reauth.js')}"></script>
-<script src="${media('codex-undo.js')}"></script>
-<script src="${media('codex-composer.js')}"></script>
-<script src="${media('codex-messages.js')}"></script>
-<script src="${media('codex-cmds.js')}"></script>
-<script src="${media('codex-dots.js')}"></script>
-<script src="${media('codex-chrome.js')}"></script>
-<script src="${media('page-extras.js')}"></script>
-<script src="${media('goal-bar.js')}"></script>
-<script src="${media('codex-timeline.js')}"></script>
-<script src="${media('claude-extras.js')}"></script>
-<script src="${media('claude-permission-mode.js')}"></script>
-<script src="${media('claude-tool-notes.js')}"></script>
-<script src="${media('claude-cloud.js')}"></script>
-<script src="${media('claude-slash-dialog.js')}"></script>
-<script src="${media('claude-chrome.js')}"></script>
-<script src="${media('claude-export.js')}"></script>
-<script src="${media('claude-review-offer.js')}"></script>
-<script src="${media('signin-page.js')}"></script>
-<script src="${media('claude-signin.js')}"></script>
-<script src="${media('send-blocked.js')}"></script>
-<script src="${media('side-question.js')}"></script>
-<script src="${media('claude-find.js')}"></script>
-<script src="${media('effort-slider.js')}"></script>
-<script src="${media('bookmarks-panel.js')}"></script>
-<script src="${media('learn.js')}"></script>
-<script src="${media('subagent-unread.js')}"></script>
-<script src="${media('resume-failed.js')}"></script>
-<script src="${media('early-send.js')}"></script>
-<script src="${media('agent-map-detail.js')}"></script>
-<script src="${media('notice-queue.js')}"></script>
-<script src="${media('view-state.js')}"></script>
-<script src="${media('focus-view.js')}"></script>
-<script src="${media('slash-match.js')}"></script>
-<script src="${media('claude-request-card.js')}"></script>
-<script src="${media('mermaid-view.js')}"${mermaid}></script>
-${md}
-${hl}<script src="${media('kit.js')}"></script>
-<script src="${media('composer.js')}"></script>
-<script src="${media('context-ring.js')}"></script>
-<script src="${media('context-usage.js')}"></script>
-<script src="${media('plan-bar.js')}"></script>
-<script src="${media('agent-own.js')}"></script>
-<script src="${media('codex-turn.js')}"></script>
-<script src="${media('asks.js')}"></script>
-<script src="${media('plan-notes.js')}"></script>
-<script src="${media('chat.js')}"></script>
-<script src="${rows('session-row.js')}"></script>
-<script src="${media('history-list.js')}"></script>
+${files.scripts}
 </body>
 </html>`;
   }
@@ -2555,14 +2521,15 @@ ${hl}<script src="${media('kit.js')}"></script>
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
         break;
       case 'scriptNotDelivered':
-        this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '');
+        this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
         break;
       /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
          error and where in the page's script it was thrown, on one line of the log. */
       case 'partBroke': {
         const line = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
         const kind = /^[\w-]{1,40}$/.test(line(msg.kind, 40)) ? line(msg.kind, 40) : '';
-        const at = line(msg.at, 120);
+        /* In the package the page's scripts are one file; the place is named in the file it came from. */
+        const at = this.pageBundled === true ? pageFiles.place(this.extensionUri && this.extensionUri.fsPath, line(msg.at, 120)) : line(msg.at, 120);
         const who = this.conversation && typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
         const row = kind ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind} row` : 'a row';
         this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
@@ -2867,9 +2834,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         /* The agent part of the supervisor's key on the message's first line. */
         const sourceId = /^[a-z0-9][a-z0-9-]{0,63}$/.test(String(msg.sourceId || '')) ? String(msg.sourceId) : '';
         const own = typeof this.conversation.id === 'string' ? this.conversation.id : '';
+        const unknown = msg.from === 'planBar' ? PLAN_BAR_SUPERVISOR_UNKNOWN : SUPERVISOR_UNKNOWN;
         Promise.resolve().then(() => this.supervisor.open(sessionId, title, own, sourceId)).then((r) => {
           /* In Codex Plus's words, as information: the page cannot reach it, and nothing went wrong here. */
-          if (r === 'nowhere') Promise.resolve(noticeTime.info(this.vscode, SUPERVISOR_UNKNOWN)).catch(() => {});
+          if (r === 'nowhere') Promise.resolve(noticeTime.info(this.vscode, unknown)).catch(() => {});
         }, (err) => this.showError(err));
         break;
       }
@@ -3337,7 +3305,9 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor
      group in front. */
   /* Open diff on an edit's or a write's row: the change that call made (src/host/tool-diff.js), the whole file where it
-     can be worked out from the file as it is now, beside the conversation, as Claude Code's panel opens it. */
+     can be worked out from the file as it is now, as a preview tab in the group Claude Code's panel opens it in
+     (diff-group.js toolDiffColumn()). Where that panel would show the change in the conversation instead, which this
+     page does not, it opens in the group picked still, else beside the conversation. */
   async openToolDiff(itemId) {
     const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
     if (!item) return;
@@ -3357,9 +3327,47 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.disposed) return;
     const who = this.state.engine === 'claude' ? 'Claude' : AGENT_NAMES[this.state.engine] || 'Agent';
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    const picks = this.picksGroups();
+    let column = beside;
+    if (picks) {
+      const at = diffGroup.toolDiffColumn(this.vscode, this.chatTab(), file && path.isAbsolute(file) ? Uri.file(file) : null,
+        { ...this.groupOptions(), isRequestDiff: (t) => isOurDiffTab(this.vscode, t, { request: true }) });
+      column = at.column !== undefined ? at.column : at.inPage ? beside : undefined;
+      /* Beside the conversation, which is made the active group's tab first. */
+      if (at.column === beside && this.panel.active === false && typeof this.panel.reveal === 'function') this.panel.reveal();
+    }
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
-      { preview: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+      { preview: true, ...(picks ? { override: false } : {}), ...(column !== undefined ? { viewColumn: column } : {}) });
     await focusGroupOf(this.vscode, right);
+  }
+
+  /* Whether this page's diffs open in the groups Claude Code's panel picks (diff-group.js): a Claude Code page's and,
+     as a page Agent Tower shares, an OpenCode page's. A Codex page's open beside the conversation. */
+  picksGroups() {
+    return this.state.engine !== 'codex';
+  }
+
+  /* The conversation's tab as diff-group.js reads it, { active, viewColumn }; null for a page in the side bar, which is
+     in no editor group. */
+  chatTab() {
+    const p = this.panel;
+    return p && Number.isInteger(p.viewColumn) && p.viewColumn > 0 ? { active: p.active !== false, viewColumn: p.viewColumn } : null;
+  }
+
+  /* The settings diff-group.js picks a group by: agentTower.chat.lockEditorGroups as `lock`; `wide`, taken as the page
+     being wide enough to have a diff beside it, unless the window is remote or opens editors to the side downwards;
+     and the column of the text editor last in front. */
+  groupOptions() {
+    const cfg = (section) => {
+      try { return this.vscode.workspace && typeof this.vscode.workspace.getConfiguration === 'function' ? this.vscode.workspace.getConfiguration(section) : null; } catch (_) { return null; }
+    };
+    const chat = cfg('agentTower.chat');
+    const editor = cfg('workbench.editor');
+    return {
+      lock: !chat || chat.get('lockEditorGroups', true) !== false,
+      wide: (this.vscode.env || {}).remoteName === undefined && !(editor && editor.get('openSideBySideDirection') === 'down'),
+      last: diffGroup.lastEditorColumn(),
+    };
   }
 
   /* The request at the head of the conversation's queue, '' for none: of the open requests to use a tool and the open
@@ -3377,13 +3385,13 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /*
-   * A Claude Code request to change a file opens its diff beside the conversation by itself, in front and with the
-   * focus, as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens that of any
-   * request the same way. As there, only the request at the head of the conversation's queue opens by itself: one that
-   * comes while another waits opens once those before it are answered, allowed, denied or cancelled, NEXT_DIFF_MS later
-   * and only if it is at the head still. `before` is the head before event `ev`. Not during a replay: a request in the
-   * history a tab draws when it opens was asked before, and is answered by the time the history ends, or waits on its
-   * card's View diff.
+   * A Claude Code request to change a file opens its diff by itself, in the group Claude Code's panel picks, in front
+   * and with the focus, so that its title bar's answers show at once, or behind while the conversation is (openDiff());
+   * View diff opens that of any request. As there, only the request at the head of the conversation's queue opens by
+   * itself: one that comes while another waits opens once those before it are answered, allowed, denied or cancelled,
+   * NEXT_DIFF_MS later and only if it is at the head still. `before` is the head before event `ev`. Not during a replay:
+   * a request in the history a tab draws when it opens was asked before, and is answered by the time the history ends,
+   * or waits on its card's View diff.
    */
   followQueue(before, ev) {
     const head = this.queueHead();
@@ -3392,20 +3400,20 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (!head) return;
     const opens = () => !this.disposed && this.panel.visible && !!this.state.diffs[head] && !!this.state.pending[head] && this.queueHead() === head;
     if (ev && (ev.type === 'permission' || ev.type === 'question') && String(ev.requestId) === head) {
-      if (opens()) this.openDiff(head).catch(() => {});
+      if (opens()) this.openDiff(head, { byItself: true }).catch(() => {});
       return;
     }
     this.queueTimer = this.setTimer(() => {
       this.queueTimer = null;
-      if (opens()) this.openDiff(head).catch(() => {});
+      if (opens()) this.openDiff(head, { byItself: true }).catch(() => {});
     }, NEXT_DIFF_MS);
   }
 
   /* A request's proposed change in a diff tab, named as Claude Code names its own for a Claude Code request: the file,
      then the agent that proposes the change. A request that is open gets its answers in the tab's title bar; an
      answered one opens only from its card's View diff, without them. A diff already open is brought to the front where
-     it is. */
-  async openDiff(requestId, { focus = true } = {}) {
+     it is. `byItself` for one the queue opens (followQueue()), as against View diff, pressed in the conversation. */
+  async openDiff(requestId, { focus = true, byItself = false } = {}) {
     if (!this.state.diffs[requestId]) return;
     const { Uri, commands } = this.vscode;
     const name = path.basename(this.state.diffs[requestId].path || 'file') || 'file';
@@ -3430,16 +3438,38 @@ ${hl}<script src="${media('kit.js')}"></script>
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
-    /* Opens in the group of the tab it has already, else beside the conversation. A Claude Code request's diff with
-       no tab yet opens in the group another diff is in, as a tab of its own rather than a preview one, which the next
-       diff opened there would take the place of, as Claude Code's panel opens its diffs. */
+    /* Opens in the group of the tab it has already. With none yet, a Claude Code or OpenCode page's opens in the group
+       Claude Code's panel picks (diff-group.js diffColumn(), the conversation taken as in front for View diff), as a
+       tab of its own rather than a preview one, which the next diff opened there would take the place of; a Codex
+       page's beside the conversation. One the queue opens while the conversation is behind opens behind the tab in
+       front of its group, the focus left where it is, as that panel opens it, and comes to the front once the
+       conversation does (showBehind()); not while the user is going through the diffs still (watchReview()) and an
+       editor is in front of the active group, as once the request before was allowed in its title bar. */
     const claude = this.state.engine === 'claude';
+    const picks = this.picksGroups();
     const shown = diffTabOf(this.vscode, right);
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    const chat = this.chatTab();
+    const tabGroups = this.vscode.window && this.vscode.window.tabGroups;
+    const front = tabGroups && tabGroups.activeTabGroup;
+    const went = picks && !shown && tookReview(this);
+    const behind = picks && byItself && !shown && !!chat && !chat.active && !(went && diffGroup.frontOf(this.vscode, front && front.activeTab) === 'editor');
+    if (behind) this.diffBehind = requestId;
+    const file = typeof diff.path === 'string' && path.isAbsolute(diff.path) ? Uri.file(diff.path) : null;
     const column = shown && shown.group && shown.group.viewColumn ? shown.group.viewColumn
-      : (claude && diffGroupColumn(this.vscode, this.panel && this.panel.viewColumn)) || beside;
+      : !picks ? beside
+        : diffGroup.diffColumn(this.vscode, byItself || !chat ? chat : { active: true, viewColumn: chat.viewColumn }, file, this.groupOptions());
+    /* Opening in front, with the conversation in front, in another group, whose tab in front has no unsaved changes, or
+       beside the conversation alone: the user goes through the diffs from here (watchReview()). */
+    const target = tabGroups && Number.isInteger(column) && column > 0 ? (tabGroups.all || []).find((g) => g.viewColumn === column) : null;
+    if (picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
+      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1)) {
+      watchReview(this.vscode, this, right, { untilFront: true });
+    }
     const title = claude ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
-    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title, { preview: !claude, preserveFocus: !focus, ...(column !== undefined ? { viewColumn: column } : {}) }));
+    const tab = picks ? { preview: false, override: true } : { preview: true };
+    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title,
+      { ...tab, preserveFocus: behind || !focus, ...(behind ? { background: true } : {}), ...(column !== undefined ? { viewColumn: column } : {}) }));
     const done = run.then(() => {}, () => {});
     diffsOpening.set(right.path, done);
     try {
@@ -3452,7 +3482,22 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path]); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
        active group: the diff's group is made the active one. */
-    if (focus) await focusGroupOf(this.vscode, right);
+    if (focus && !behind) await focusGroupOf(this.vscode, right);
+  }
+
+  /* The conversation come to the front: the diff of the request at the head of its queue that opened behind another
+     tab (openDiff()) comes to the front of its group, the focus left in the conversation, as Claude Code's panel brings
+     it, while every group is in the main window's layout and that group is not the conversation's. */
+  showBehind() {
+    const id = this.diffBehind;
+    this.diffBehind = '';
+    const diff = id ? this.state.diffs[id] : null;
+    if (!diff || !this.state.pending[id] || this.queueHead() !== id) return;
+    const name = path.basename(diff.path || 'file') || 'file';
+    const tab = diffTabOf(this.vscode, this.vscode.Uri.from({ scheme: DIFF_SCHEME, path: `/${id}/after/${name}` }));
+    const g = tab && tab.group;
+    if (!g || g.activeTab === tab || g.viewColumn === this.panel.viewColumn || diffGroup.isChatTab(this.vscode, g.activeTab)) return;
+    if (diffGroup.shownGroups(this.vscode) === this.vscode.window.tabGroups.all.length) this.openDiff(id, { focus: false }).catch(() => {});
   }
 
   /* The bar a conversation in another working tree of the window folder's repository has at the top of its page, as
@@ -3554,6 +3599,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     this.subs = [];
     forgetDiffs(this);
+    if (reviewing && reviewing.panel === this) stopReview();
     releaseDiffProvider();
   }
 }
