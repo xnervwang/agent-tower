@@ -18,6 +18,10 @@
  *                  writes it then, and its lines those of the value written whole; its places to break back once the
  *                  mode is off, the dialog still open
  *
+ * The dialog's values are first held to a little more than the width of the value's first piece (a style the test adds
+ * to the page and takes away), so that the line has a slash to end at, and the value written whole none, whatever width
+ * the page and the system's fonts give the dialog.
+ *
  * Colours are compared with the colours the theme's own variables give, worked out in the page apart from the page's
  * CSS, a channel off by one at most. The theme and the channel setting are put back as they were.
  */
@@ -29,6 +33,7 @@ const PROFILE = require('../helper/stand-in-profiles/claude-status-breaks');
 const EDITOR = '#workbench\\.parts\\.editor';
 const BOX = '.cl-cover > .cl-dialog-box.cl-status-box';
 const READER = 'vscode-using-screen-reader';
+const HOLD = 'claude-status-breaks-width';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
@@ -97,6 +102,31 @@ function readValue({ box, value, pieces }) {
     lines: linesOf(dd), broken: copy(pieces.join('\u200b')), whole: copy(value),
   };
 }
+/* In the page: holds the dialog's values (`box`'s dd) to 4px more than the width `pieces`' first piece takes in the
+   font of the value `value`, with a style of id `id`; the widths of that piece and of the first two pieces, and the
+   width it holds them to. Null while the value is not drawn. */
+function holdWidth({ box, value, pieces, id }) {
+  const b = document.querySelector(box);
+  const dd = b && [...b.querySelectorAll('dd')].find((e) => e.textContent === value);
+  if (!dd) return null;
+  const cs = getComputedStyle(dd);
+  const span = document.createElement('span');
+  for (const k of ['font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'letter-spacing', 'word-spacing', 'font-kerning', 'font-feature-settings', 'font-variant-ligatures', 'text-rendering']) {
+    span.style.setProperty(k, cs.getPropertyValue(k));
+  }
+  span.style.cssText += 'position: fixed; left: 0; top: 0; visibility: hidden; white-space: pre;';
+  document.body.append(span);
+  const wide = (text) => { span.textContent = text; return span.getBoundingClientRect().width; };
+  const one = wide(pieces[0]);
+  const two = wide(pieces[0] + pieces[1]);
+  span.remove();
+  const to = Math.ceil(one) + 4;
+  let st = document.getElementById(id);
+  if (!st) { st = document.createElement('style'); st.id = id; document.head.append(st); }
+  st.textContent = `${box} dd { max-width: ${to}px; }`;
+  return { one, two, to };
+}
+
 /* The words of each line, and whether the lines of `a` sit where those of `b` do (left edge at the value's, widths
    within half a pixel). */
 const words = (lines) => (lines || []).map((l) => l.text.trimEnd());
@@ -127,6 +157,8 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const first = await until(() => f.evaluate(readValue, ARG), 15000, 300);
     if (!check(!!first, "/status opens the Status dialog with the program's long value", first)) return;
+    const held = await f.evaluate(holdWidth, { ...ARG, id: HOLD });
+    if (!check(!!held && held.to < held.two, "the dialog's values are held to just past the width of the value's first piece", held)) return;
 
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
@@ -170,6 +202,7 @@ async function run(t) {
     await until(async () => !(await f.evaluate((s) => !!document.querySelector(s), BOX)) || null, 5000);
   } finally {
     if (f) await f.evaluate((cls) => document.body.classList.remove(cls), READER).catch(() => {});
+    if (f) await f.evaluate((id) => { const st = document.getElementById(id); if (st) st.remove(); }, HOLD).catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
