@@ -1,0 +1,48 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The line across the log where the model box switched to another model between turns (chat.js createOther), as the
+   Claude Code panel's new look draws it: "Switched to <model>" in the quiet ink at 12/13 of the chat's size, on one line
+   cut short with an ellipsis where it does not fit, between two wavy lines 7px high in the quiet ink at half its alpha.
+   A high contrast theme draws the waves in its contrast border (--at-hairline-strong), forced colours in the text
+   colour. The line is 8px over and under its words and 10px from them to each wave; 15px under it, which with the 16px
+   over your next message (chat.css body .msg.user) leaves the 31px the panel leaves from its line to that message's box,
+   and 4px over another such line right under it, as the panel's two lines stand. Its words are plain text, with no
+   pointer and no tooltip. The date line where the day changes has rules of its own (chat.css .day-line). */
+.switch-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 15px;
+  padding: 8px 0;
+  color: var(--at-ink-quiet);
+}
+.switch-line:has(+ .switch-line) {
+  margin-bottom: 4px;
+}
+.switch-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+.switch-wave {
+  flex: 1;
+  min-width: 32px;
+  height: 7px;
+  background-color: color-mix(in srgb, var(--at-ink-quiet) 50%, transparent);
+  mask-image: url("data:image/svg+xml,%3Csvg width='14' height='7' viewBox='0 0 14 7' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 3.5 Q 3.5 0, 7 3.5 T 14 3.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E");
+  mask-position: left center;
+  mask-repeat: round no-repeat;
+}
+body.vscode-high-contrast .switch-wave {
+  background-color: var(--at-hairline-strong);
+}
+@media (forced-colors: active) {
+  .switch-wave {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

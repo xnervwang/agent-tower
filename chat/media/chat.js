@@ -4397,12 +4397,12 @@
     if (style === 'cwd') { createCwd(entry); return; }
     if (style === 'problems') { createProblems(entry); return; }
     /* The model the model box switched to between turns: the model's name between two wavy lines, as Claude Code's
-       panel draws it. */
+       panel draws it (switch-line.css); the date line has classes of its own. */
     if (style === 'switch') {
       entry.line = style;
-      entry.el = el('div', 'day-line model-switch');
-      entry.lineLabel = el('span', 'day-label');
-      entry.el.append(el('span', 'day-wave'), entry.lineLabel, el('span', 'day-wave'));
+      entry.el = el('div', 'switch-line');
+      entry.lineLabel = el('span', 'switch-label');
+      entry.el.append(el('span', 'switch-wave'), entry.lineLabel, el('span', 'switch-wave'));
       return;
     }
     /* What a command the program ran itself said (/model, /cost), a grey line as in Claude Code's panel; a message a
@@ -4481,7 +4481,6 @@
          (media/claude-model-name.js). */
       const named = MN ? MN.switchName(known, id, item.title || item.text) : '';
       put(entry.lineLabel, `Switched to ${named || (known && listedName(known)) || P.modelLabel(id)}`);
-      entry.el.title = String(item.title || '');
       return;
     }
     if (entry.line === 'line') {

@@ -167,6 +167,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-sections.css'],
   /* The colours of a Claude Code or OpenCode page's scroll bar thumbs, from claude-look.css's inks. */
   ['media', 'claude-scrollbar-colors.css'],
+  /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
+     rules. */
+  ['media', 'switch-line.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
