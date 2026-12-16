@@ -3882,6 +3882,10 @@ async function main() {
     /* The effort slider of Claude Code's model popup as its panel's new look draws it, in a dark, a light and a high
        contrast theme, a press and the keys moving it, on the stand-in claude program (lib/claude-effort-slider.js). */
     if (!real && step('claude-effort-slider')) await require('./lib/claude-effort-slider').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's cards in the two high contrast themes, where the panel's new look differs from a dark or light theme:
+       an Edit's −N, the menu of places' row with the focus, the question card's answers and their round buttons, and the
+       ring of the answer with the focus, which a click leaves there, on the stand-in claude program (lib/claude-hc.js). */
+    if (!real && step('claude-hc')) await require('./lib/claude-hc').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

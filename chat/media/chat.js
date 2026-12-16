@@ -3663,12 +3663,26 @@
       }
     }
     entry.paintPages = paintPages;
+    /* What in the questions has the focus, for the move to the next question. */
+    let focused = null;
+    entry.form.addEventListener('focusin', (e) => { focused = e.target; });
+    entry.form.addEventListener('focusout', () => { focused = null; });
     entry.form.addEventListener('change', (e) => {
       const t = e.target;
       if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
       const from = entry.qPage;
       clearTimeout(timer);
-      timer = setTimeout(() => { if (entry.qPage === from && !entry.sent) show(from + 1); }, 300);
+      timer = setTimeout(() => {
+        if (entry.qPage !== from || entry.sent) return;
+        /* The focus on the question just answered goes on with it to the next one's picked answer, else its first, as
+           the panel's does, rather than being lost with the question it hides. */
+        const held = !!focused && boxes[from].contains(focused);
+        show(from + 1);
+        if (!held) return;
+        const choices = [...boxes[entry.qPage].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
+        const next = choices.find((i) => i.checked) || choices[0];
+        if (next) next.focus();
+      }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
