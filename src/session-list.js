@@ -112,6 +112,8 @@ function sessionOf(raw) {
     ...(['claude', 'codex'].includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
     ...(sources.get(e, 'thisWindow') === true ? { thisWindow: true } : {}),
     ...(Number.isInteger(sources.get(e, 'pid')) && sources.get(e, 'pid') > 0 ? { pid: sources.get(e, 'pid') } : {}),
+    /* The agent's own background process, which lets go of the conversation when this window opens it (opening()). */
+    ...(sources.get(e, 'background') === true ? { background: true } : {}),
   }));
   const badges = (Array.isArray(g('badges')) ? g('badges') : []).slice(0, 20)
     .map((b) => ({ text: str(sources.get(b, 'text'), 40), tooltip: str(sources.get(b, 'tooltip'), 300), dim: sources.get(b, 'dim') === true }))
@@ -956,7 +958,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       tell(`"${r.title || r.sessionId}" is open in ${vs.label}, which did not answer. Close it there, or reload that window, to open it here.`);
       return { outcome: 'elsewhere', reason: `it is open in ${vs.label}, which did not answer` };
     }
-    const out = r.elsewhere.find((x) => x.thisWindow === true) || r.elsewhere.find((x) => x.kind !== 'vscode');
+    /* The agent's own background process (`background`) holds it only until a window opens it: its source asks that
+       process to let go of it first, so a row held there alone opens as one not open elsewhere. */
+    const out = r.elsewhere.find((x) => x.thisWindow === true) || r.elsewhere.find((x) => x.kind !== 'vscode' && x.background !== true);
     if (out) {
       /* Another program's tab in this window holds it, as Claude Code's panel (`thisWindow`): the source brings that tab
          to the front, with its own offer to move the conversation. */
@@ -1381,9 +1385,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return each.length ? each : r.processes ? [`Open in ${r.processes} processes at once`] : [];
   };
 
-  /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'terminal' for anything
-     else (a terminal, a command-line run, a desktop app), '' for nowhere. */
-  const awayOf = (places) => (!places.length ? '' : places.some((x) => x.kind === 'vscode') ? 'window' : 'terminal');
+  /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'background' for the
+     agent's own background process alone, 'terminal' for anything else (a terminal, a command-line run, a desktop app),
+     '' for nowhere. */
+  const awayOf = (places) => (!places.length ? '' : places.some((x) => x.kind === 'vscode') ? 'window'
+    : places.every((x) => x.background === true) ? 'background' : 'terminal');
   function stampOf(ms) {
     if (!ms) return '?';
     const d = new Date(ms), p = (n) => String(n).padStart(2, '0');

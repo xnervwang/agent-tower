@@ -106,7 +106,7 @@ While a filter, search or agent filter is on, sections with no matching rows are
 | Crown | It supervises other conversations (see [Supervisor panel](supervisor.md)) |
 | Badges | Up to two labels from its agent, then the name of its worktree |
 | `· 3 processes`, in red | More than one process has it open |
-| Window or terminal icon | It is open in another VS Code window, or in a terminal or another program |
+| Window or terminal icon | It is open in another VS Code window, or in a terminal or another program. The terminal icon also marks a conversation that only Agent Tower's background process still has, in a window where `agentTower.chat.runInBackground` is off |
 | Pin, in purple | You pinned it |
 | Envelope | It has a reply you have not read |
 | Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`. In `Recently closed`, how long ago it closed: `closed 5m`. In `Archived`, the time left before the list deletes it, such as `23d left`, or `5h left` in its last day; at `7d left` or less, the time is in the theme's warning colour. [Archive and delete conversations](archive-and-delete.md#see-when-a-conversation-is-deleted) says which archived rows show the time since their last message instead |
@@ -181,6 +181,7 @@ Ctrl+click (Cmd+click on macOS) and Shift+click select rows instead of opening t
 | Open in this window | Brings it to the front, in its tab or in the sidebar |
 | Open in another VS Code window on this machine | That window shows it and comes to the front, except in the cases in [Known limits](known-limits.md#bringing-another-window-to-the-front). If that window does not answer within 5 seconds: `"<title>" is open in <place>, which did not answer. Close it there, or reload that window, to open it here.` |
 | Open only in a terminal or another program | If the official Claude Code or Codex extension has the conversation open in this window, its tab comes to the front with an offer to move the conversation to Agent Tower ([Claude Code conversations](claude.md), [Codex conversations](codex.md)). Otherwise nothing opens, and a notification says `"<title>" is open in <place>. Close it there first, so that two programs do not write the same conversation.` |
+| Open only in Agent Tower's background process, in a window where `agentTower.chat.runInBackground` is off | The background process lets go of it, and it opens in this window. If that process can't let go yet, such as while the conversation waits there for your answer or, for a Codex or OpenCode conversation, while a turn runs there, the tab shows the conversation's history with the reason and opens it once the process lets go |
 | Not open | It opens in this window: where you had it when you last closed it here, otherwise where its agent opens conversations first. For Agent Tower's chat pages that is where `agentTower.chat.preferredLocation` says, an editor tab by default |
 
 For an agent that can't open conversations from the list, you'll see `<Agent> cannot open conversations from this list.` If opening fails, you'll see `"<title>" could not be opened: <reason>`.

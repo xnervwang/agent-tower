@@ -3855,6 +3855,9 @@ async function main() {
     /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
     if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
+    /* Conversations the conversation host still has after the setting is turned off, opened from the session list
+       (lib/host-held-list.js). */
+    if (!real && step('host-held-list')) await require('./lib/host-held-list').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
     /* A file's call rows on a narrow Claude Code page, its name whole and its folder cut at its start (lib/tool-file-row.js). */
     if (!real && step('tool-file-row')) await require('./lib/tool-file-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-styleset')) await require('./lib/claude-styleset').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

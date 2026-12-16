@@ -4038,6 +4038,50 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await slWait((r) => (slFind(r, SLT.quiet, 'ungrouped') || {}).stripe === 'here'), 'and it is open here again');
   });
 
+  /* A Claude Code conversation that only Agent Tower's background process still has, as in a window where
+     agentTower.chat.runInBackground is off: its place is marked `background` (chat/src/host/engine-source.js does so
+     for Agent Tower's own chat pages). The row is drawn as open somewhere else, ends in the terminal drawing named for
+     the background process, has the usual hand over it, and clicking it asks its agent to open it here. */
+  await step('sessions-background-held', async () => {
+    needs('sessions-rows');
+    const BG = 'the Agent Tower background process';
+    const HELD = 'Held by the background process';
+    const held = conv('cc-bg', HELD, 'idle', 'stopped', false, { running: false, lastActiveAt: Date.now() - 30e3,
+      elsewhere: [{ kind: 'other', label: BG, detail: ['pid 4194305, running for 2m'], running: false, background: true }] });
+    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...slClaude(slAt), held]]);
+    try {
+      await showSessions('agentTower.sessions');
+      await exec('notifications.clearAll');
+      await slAway();
+      const rows = await slWait((r) => !!slFind(r, HELD, 'ungrouped'));
+      const row = rows && slFind(rows, HELD, 'ungrouped');
+      check(!!row && row.stripe === 'elsewhere' && row.dim, 'a conversation only the background process still has is drawn as open somewhere else: the outlined stripe, dimmed',
+        row || await slRows().catch(() => null));
+      const drawn = await sl.evaluate((t) => {
+        const r = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+        const a = r && r.querySelector('.sl-away');
+        const svg = a && a.querySelector('svg');
+        const terminal = (window.agentTowerSessionRow && window.agentTowerSessionRow.ICONS.terminal) || [];
+        return r ? { away: r.dataset.away, shown: !!a && !a.classList.contains('sl-hidden') && !!svg, tip: a ? a.title : '', cursor: getComputedStyle(r).cursor,
+          drawing: !!svg && JSON.stringify([...svg.querySelectorAll('path')].map((x) => x.getAttribute('d'))) === JSON.stringify(terminal) } : null;
+      }, HELD);
+      check(!!drawn && drawn.away === 'background' && drawn.shown && drawn.drawing && drawn.tip === `Open in ${BG}` && drawn.cursor === 'pointer',
+        'its row ends in the terminal drawing, named Open in the Agent Tower background process, and the pointer over it is the usual hand, not the not-allowed one', drawn);
+      const at = await slRowLoc(HELD, 'ungrouped').boundingBox().catch(() => null);
+      await look('sessions-background-held', { expect: `A close view of a few rows of the session list in a dark theme, ${HELD} in the middle. Its row has the Claude Code logo faded to a dull orange, as on the other rows open somewhere else, a hollow stripe outlined in blue at its start and a dimmed title, like a row open in another program, and just before its time at the right a small terminal icon (a box with a prompt and a line). No row is hovered, and nothing covers the row.` },
+        at ? { x: at.x, y: Math.max(0, at.y - 2 * at.height), width: at.width, height: at.height * 5 } : sidebarBox());
+      const before = (await calls('claude-code')).length;
+      await slRowLoc(HELD, 'ungrouped').click();
+      const asked = await until(async () => (await calls('claude-code')).slice(before).find((x) => x[0] === 'open' && x[1][0] === 'cc-bg') || null, 10000, 250);
+      const told = await toastWith('Close it there first', 2000);
+      check(!!asked && !!asked[2] && asked[2].where === 'tab' && !told,
+        'clicking it asks Claude Code to open it here in a tab, and no notice says to close it there first', { asked, told });
+    } finally {
+      await src('return src.setOther(arg[0], arg[1]);', ['claude-code', slClaude(slAt)]);
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
   await step('sessions-search', async () => {
     needs('sessions-rows');
     await showSessions('agentTower.sessions');
