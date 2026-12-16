@@ -7,9 +7,9 @@
  * The numbers of the lines of the change on Claude Code's request card for a Write of a file that is there, as the Claude
  * Code panel's new look draws them, for test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js,
  * helper/stand-in-turns/claude-card-diff.js; chat/media/claude-diff-colors.css): the number of a line added or removed
- * in the panel's text colour, fully opaque; the number of an unchanged line in the page's colour for a number, at .7,
- * as a call's row draws every number. Each colour is the computed colour of the number against that of a probe in the
- * same box whose colour is the variable, so in the theme's own values. The Write's card is read in Dark Modern, Light
+ * in the panel's text colour, fully opaque; the number of an unchanged line in the panel's quiet ink, fully opaque, as
+ * a call's row draws every number (lib/claude-row-numbers.js). Each colour is the computed colour of the number against
+ * that of a probe in the same box whose colour is the variable, so in the theme's own values. The Write's card is read in Dark Modern, Light
  * Modern and High Contrast, and then, one of its two changes rejected in its diff, with Show Claude's version not
  * applied. The Edit asked before it draws its own strings, unnumbered, as the panel's card does. The theme is put back.
  */
@@ -21,7 +21,7 @@ const LIGHT = 'Default Light Modern';
 const HC = 'Default High Contrast';
 
 /* The numbered lines of the change of the open request `request`: each line's kind, number, the number's colour and
-   opacity, and its text; the text colour (--cc-primary) and the page's colour for a number (--muted) in that box;
+   opacity, and its text; the text colour (--cc-primary) and the quiet ink (--cc-quiet) in that box;
    how many lines it draws, numbered or not; whether the change is drawn not applied, and the theme's kind. Null when
    the card shows no change. */
 function readNumbers(request) {
@@ -44,7 +44,7 @@ function readNumbers(request) {
     const s = getComputedStyle(n);
     return { k: r.classList.contains('d-add') ? 'add' : r.classList.contains('d-del') ? 'del' : 'ctx', n: n.textContent, color: s.color, opacity: s.opacity, t: t ? t.textContent : '' };
   });
-  return { lines: list.querySelectorAll('.diff-row').length, rows, primary: probe('color: var(--cc-primary)'), muted: probe('color: var(--muted)'), plain: diff.classList.contains('not-applied'),
+  return { lines: list.querySelectorAll('.diff-row').length, rows, primary: probe('color: var(--cc-primary)'), quiet: probe('color: var(--cc-quiet)'), plain: diff.classList.contains('not-applied'),
     light: document.body.classList.contains('vscode-light'), hc: document.body.classList.contains('vscode-high-contrast') };
 }
 
@@ -75,8 +75,8 @@ async function run(t) {
       `${tag}: the card numbers its lines added, removed and unchanged`, v && v.rows.map((r) => [r.k, r.n, r.t]));
     check(!!v && changed.length > 0 && changed.every((r) => r.color === v.primary && r.opacity === '1'),
       `${tag}: the number of each line added or removed is in the text colour, fully opaque`, v && { primary: v.primary, numbers: changed.map((r) => [r.k, r.n, r.color, r.opacity]) });
-    check(!!v && same.length > 0 && same.every((r) => r.color === v.muted && r.opacity === '0.7'),
-      `${tag}: an unchanged line keeps the page's colour for a number, at .7`, v && { muted: v.muted, numbers: same.map((r) => [r.n, r.color, r.opacity]) });
+    check(!!v && v.quiet !== v.primary && same.length > 0 && same.every((r) => r.color === v.quiet && r.opacity === '1'),
+      `${tag}: the number of an unchanged line is in the quiet ink, fully opaque`, v && { quiet: v.quiet, primary: v.primary, numbers: same.map((r) => [r.n, r.color, r.opacity]) });
   };
   try {
     await C.send(f, MESSAGE);

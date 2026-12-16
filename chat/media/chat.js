@@ -644,13 +644,22 @@
      panel: "Yes, allow npm test * for this project (just you)", and "Yes, allow all edits and deletes this session" for
      the mode alone. */
   const CLAUDE_PLACES = { localSettings: 'this project (just you)', projectSettings: 'this project (shared)', userSettings: 'all projects', session: 'this session' };
+  /* How the panel's new look shortens a rule's name (claude-rule-name.js), which the tests require and the page loads
+     before this file; null on a page without it. */
+  const ruleNamer = () => (typeof module === 'object' && module.exports ? require('./claude-rule-name.js')
+    : typeof self !== 'undefined' && self.ClaudeRuleName ? self.ClaudeRuleName : null);
   /* The words of Claude Code's grant in pieces [{ t, k?, title? }], as the Claude Code panel's new look sets them: each
-     rule by its content and each folder by its last two names in bold (k 'b'), where it is kept underlined (k 'u') with
-     its settings file for a tooltip. */
+     rule by its content, shortened as the panel shortens it with the content in full for a tooltip, and each folder by
+     its last two names in bold (k 'b'), where it is kept underlined (k 'u') with its settings file for a tooltip. */
   function grantParts(words, rules, folders, where, file) {
+    const RN = ruleNamer();
     const marks = [
       ...rules.map((r) => {
         const m = /^([^(]+)\(([\s\S]*)\)$/.exec(r);
+        if (RN) {
+          const n = RN.ruleName(oneRow(m ? m[1] : r), m ? oneRow(m[2]) : '');
+          return { find: oneRow(r), show: n.label, k: 'b', ...(n.title ? { title: n.title } : {}) };
+        }
         return { find: oneRow(r), show: m ? ruleNames({ tool: m[1], content: m[2] }).label : cut(oneRow(r), ALLOW_SHOWN), k: 'b' };
       }),
       ...folders.map((f) => ({ find: oneRow(f), show: folderLabel(oneRow(f)), k: 'b', title: f })),
@@ -755,9 +764,9 @@
   }
 
   /* Whether a call's row has Open diff: an edit or a write it made, on a page other than Codex's, whose own turn has
-     its change card. */
+     its change card; not while its permission request waits, when the Claude Code panel's row has no such button. */
   function opensDiff(item, agent) {
-    return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
+    return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !item.permissionItem && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
   /* The pages a WebSearch call found, [{ title, url, host }], from the "Links: [...]" line Claude Code's search gives
@@ -4201,6 +4210,19 @@
     if (!MARKS && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
     if (!MARKS && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
+    /* There read out as one image named in words, as the panel's new look names its count (MARKS.countLabel). */
+    countRole(target, MARKS && parts.length ? MARKS.countLabel(change) : '');
+  }
+  /* A row's state `target` read out as an image named `label` while it shows a count, and by its own words again once
+     `label` is ''. */
+  function countRole(target, label) {
+    if (label) {
+      if (target.getAttribute('role') !== 'img') target.setAttribute('role', 'img');
+      if (target.getAttribute('aria-label') !== label) target.setAttribute('aria-label', label);
+    } else if (target.getAttribute('role') === 'img') {
+      target.removeAttribute('role');
+      target.removeAttribute('aria-label');
+    }
   }
 
   /* A todowrite call's list, a row per item, and under it the explanation Codex gives with its plan update. */
@@ -4446,7 +4468,7 @@
     if (entry.summary.title !== (item.title || '')) entry.summary.title = item.title || '';
     const change = item.change || null;
     if (change) changeLabel(entry.state, change);
-    else put(entry.state, TOOL_STATE_WORDS[item.state] || '');
+    else { put(entry.state, TOOL_STATE_WORDS[item.state] || ''); countRole(entry.state, ''); }
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
     entry.diffBox.hidden = !change;
     entry.body.hidden = !markdown;
@@ -6725,6 +6747,8 @@
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
         else changeLabel(entry.state, change);
+        /* Words in place of a count: read out as themselves (changeLabel). */
+        if (!entry.state.firstElementChild) countRole(entry.state, '');
         /* "No problems reported", Fetched, and No findings with nothing else to show are the whole of their row, as on the
            Claude Code panel: a line with nothing to open, those words a link at its end (dataset.opens: the result, the
            input; Fetched opens the page it got). No findings opens the input also above a result of its own. */
@@ -10800,7 +10824,7 @@
   const modelFilter = modelMenu.querySelector('.model-filter');
   const modelActions = modelMenu.querySelector('.model-actions');
   const modelList = modelMenu.querySelector('.model-list');
-  let models = { list: [], free: false, error: '' };
+  let models = { list: [], free: false, error: '', selection: '' };
   const modelOpen = new Set();
   let modelIndex = 0;
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
@@ -10813,11 +10837,11 @@
   /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
   const modelTitle = el('div', 'model-menu-title', 'Model');
   const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
-  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
-     (composer.js claudeCurrent). */
+  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is, or
+     when Default is the conversation's choice (composer.js claudeCurrent). */
   const menuCurrent = () => {
     const given = modelSel.dataset.current || '';
-    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given) : C.listedCurrent(models.list, given)) || given;
+    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given, models.selection) : C.listedCurrent(models.list, given)) || given;
   };
 
   /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
@@ -10974,7 +10998,8 @@
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
     const free = C.onlyFreeModels(list);
-    models = { list, free, error: m.error ? String(m.error) : '' };
+    /* `selection`: the model a Claude Code conversation's list checks while it is Default (menuCurrent). */
+    models = { list, free, error: m.error ? String(m.error) : '', selection: typeof m.selection === 'string' ? m.selection : '' };
     modelSel.dataset.current = (head && head.model && head.model.id) || m.current || '';
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
@@ -11140,6 +11165,8 @@
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
     } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
+      /* The pick is the conversation's choice from now on; a pick that fails has the list told again. */
+      models.selection = row.dataset.modelId;
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }

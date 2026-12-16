@@ -10,8 +10,8 @@
  * and its own export writes it, made here from the page's rows (exportText): your messages after ❯, the replies after
  * ●, the model's thinking as one line, the calls that only read, search, list or run commands folded into one line, and
  * the other calls by their names with what they did. The host's side is chat/src/host/claude-extras.js, which copies the
- * text and opens it in an editor to be saved. The page loads it as window.ClaudeExport; chat.js creates it for a Claude
- * Code page only.
+ * text and opens it in an editor to be saved. The page loads it as window.ClaudeExport, after claude-signs.js, whose
+ * marks it draws; chat.js creates it for a Claude Code page only.
  *
  * Messages in:  claudeExportOpen { name, cwd, platform }, from /export or the menu's Export session (`name` the words
  *               typed after /export); claudeExportDone { seq, op: 'copy' | 'save', ok, error }.
@@ -19,10 +19,11 @@
  *               <name>, whose outcome the host tells in the conversation).
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns);
+  if (node) module.exports = api;
   else root.ClaudeExport = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, ({ SIGNS, sign }) => {
   /* ---------- the text, as Claude Code's terminal draws a session ---------- */
 
   /* The terminal's width the export is drawn at, the indent under a row's mark, and the mark of a call's result with the
@@ -415,25 +416,6 @@
     copy: 'Copy to clipboard',
     save: 'Save to file',
   });
-
-  /* The two marks the dialog draws as the panel's new look draws its marks, in lines rather than the icon font's glyphs:
-     the check before "Copied to clipboard" and the close button's cross, each a path in a 16-unit square;
-     claude-export.css sizes, strokes and colours them. */
-  const SIGNS = Object.freeze({
-    check: 'M2.625 8 6.75 12.375 13.375 3.625',
-    close: 'M3.625 3.625 12.375 12.375M12.375 3.625 3.625 12.375',
-  });
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  function sign(name) {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', `cl-sign cl-sign-${name}`);
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('aria-hidden', 'true');
-    const line = document.createElementNS(SVG_NS, 'path');
-    line.setAttribute('d', SIGNS[name]);
-    svg.append(line);
-    return svg;
-  }
 
   /*
    * deps: api (postMessage), el(tag, cls, text), items() the page's rows in order, head() the conversation's head (its
