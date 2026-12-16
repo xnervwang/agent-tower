@@ -66,6 +66,13 @@ function normalizeTitle(t) {
 
 const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
 
+/* The assistant message a chunk's messageId names, 2.x's `:<kind>:<n>` after a reasoning chunk's taken off; '' for none
+   and for a part's id, which 1.x may give instead. */
+const replyIdOf = (mid) => {
+  const id = typeof mid === 'string' ? mid.split(':')[0] : '';
+  return /^msg_/.test(id) ? id : '';
+};
+
 /* ProviderError from an error message OpenCode or the model API gave. `code` 'stuck' marks a turn the extension ended
    after OpenCode failed to stop it (index.js watchStop), 'notStarted' one whose OpenCode did not start (index.js
    finish). */
@@ -409,7 +416,18 @@ function createMapper({ now = Date.now } = {}) {
   function toolCallEvent(id, t, fallbackInput) {
     t.called = true;
     const input = t.input && Object.keys(t.input).length ? t.input : (fallbackInput || t.input || {});
-    return { type: 'toolCall', id, name: t.name, input, at: now() };
+    return { type: 'toolCall', id, name: t.name, input, at: now(), ...(t.reply ? { replyId: t.reply } : {}) };
+  }
+
+  /* A text or reasoning chunk of the model's reply (assistant message) `mid` names: its `replyId`, which the turn keeps
+     for the calls that follow (turn.reply), and live the time it came, which a page drawn again from the conversation's
+     events shows it at (a replay's comes from the export, times.js). A call has no message id of its own over ACP: it
+     is the reply's whose chunks came last before OpenCode first named the call (its `reply`), unless a call of the turn
+     ended in between, after which OpenCode may be on its next reply. */
+  function replyChunk(type, text, mid) {
+    const reply = replyIdOf(mid);
+    if (turn) turn.reply = reply;
+    return { type, delta: text, ...(replaying ? {} : { at: now() }), ...(reply ? { replyId: reply } : {}) };
   }
 
   function onTool(u, out) {
@@ -417,7 +435,7 @@ function createMapper({ now = Date.now } = {}) {
     if (typeof id !== 'string') return;
     let t = tools.get(id);
     if (!t) {
-      t = { name: toolNameOf(u), input: {}, called: false, done: false, kind: u.kind };
+      t = { name: toolNameOf(u), input: {}, called: false, done: false, kind: u.kind, reply: turn ? turn.reply || '' : '' };
       tools.set(id, t);
     }
     if (u.kind) t.kind = u.kind;
@@ -432,6 +450,7 @@ function createMapper({ now = Date.now } = {}) {
       const asked = settledQuestion(id, t.input, ended);
       if (asked) out.push({ ...asked, at: now() });
     }
+    if ((status === 'completed' || status === 'failed') && turn) turn.reply = '';
     if (status === 'completed') {
       t.done = true;
       const display = { title: typeof u.title === 'string' ? u.title : '', kind: t.kind || '' };
@@ -506,13 +525,11 @@ function createMapper({ now = Date.now } = {}) {
         if (text) summaries.set(cid, (summaries.get(cid) || '') + text);
         return out;
       }
-      /* Live, a reply's text and reasoning carry the time they came, which a page drawn again from the conversation's
-         events shows them at; a replay's take theirs from the export (times.js). */
       case 'agent_message_chunk':
-        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), { type: 'text', delta: String(u.content.text), ...(replaying ? {} : { at: now() }) });
+        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), replyChunk('text', String(u.content.text), u.messageId));
         return out;
       case 'agent_thought_chunk':
-        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), { type: 'reasoning', delta: String(u.content.text), ...(replaying ? {} : { at: now() }) });
+        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), replyChunk('reasoning', String(u.content.text), u.messageId));
         return out;
       case 'tool_call':
       case 'tool_call_update':
@@ -551,7 +568,7 @@ function createMapper({ now = Date.now } = {}) {
     const tc = toolCall || {};
     let t = typeof tc.toolCallId === 'string' ? tools.get(tc.toolCallId) : null;
     if (typeof tc.toolCallId === 'string' && !t) {
-      t = { name: toolNameOf(tc), input: {}, called: false, done: false, kind: tc.kind };
+      t = { name: toolNameOf(tc), input: {}, called: false, done: false, kind: tc.kind, reply: turn ? turn.reply || '' : '' };
       tools.set(tc.toolCallId, t);
     }
     if (t && !t.called) out.push(...agentOutput(), toolCallEvent(tc.toolCallId, t, tc.rawInput));
