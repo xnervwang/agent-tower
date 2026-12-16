@@ -86,20 +86,12 @@ async function openClaude(t, env, name) {
   if (!check(!!f && agent === 'Claude Code', `${name}: New Claude Code Conversation opens a tab with a Claude Code chat page`, { id, agent })) { await close(); return null; }
   const read = () => f.evaluate(readContext);
   const received = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => typeof l.received === 'string').map((l) => l.received); } catch (_) { return []; } };
-  /* Types `text` in the box and presses Enter; whether the program read a message since. Enter is pressed again while the
-     box still holds the words and the program has read nothing, at most three times, since a page that has just opened
-     can let the first one go by. */
+  /* Types `text` in the box and presses Enter; whether the program read a message since. */
   const type = async (text) => {
     const before = received().length;
     await f.fill('#input', text);
-    for (let i = 0; i < 3; i++) {
-      await f.press('#input', 'Enter');
-      const went = await until(async () => (received().length > before ? 'read'
-        : (await f.evaluate(() => document.getElementById('input').value)) !== text ? 'taken' : null), 5000, 200);
-      if (went === 'read') return true;
-      if (went === 'taken') return !!await until(() => (received().length > before ? true : null), 15000);
-    }
-    return false;
+    await f.press('#input', 'Enter');
+    return !!await until(() => (received().length > before ? true : null), 20000);
   };
   /* For a failed check: what the page and the stand-in show of a message that did not go. */
   const seen = async () => ({

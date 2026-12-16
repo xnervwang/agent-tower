@@ -49,9 +49,10 @@ function pageWatch(win, acquire) {
   }, true);
 }
 
-/* The inline script for the page, with the CSP nonce that lets it run. */
-function watchScript(nonce) {
-  return `<script nonce="${nonce}">(${pageWatch})(window, typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi : null);</script>`;
+/* The inline script for the page, with the CSP nonce that lets it run; `also`, more of the page's own source that runs
+   in it after this (src/ui/early-keys.js), so that the page keeps one inline script. */
+function watchScript(nonce, also = '') {
+  return `<script nonce="${nonce}">(${pageWatch})(window, typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi : null);${also}</script>`;
 }
 
 /*
