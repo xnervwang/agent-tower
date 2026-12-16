@@ -2005,9 +2005,14 @@
      null for one outside it or a page with no folder. */
   function findingPath(file, inFolder, hasFolder) {
     if (!hasFolder) return null;
-    const abs = /^(?:\/|[A-Za-z]:[\\/])/;
+    const abs = /^(?:\/|\\\\|[A-Za-z]:[\\/])/;
     const rel = abs.test(file) && typeof inFolder === 'function' ? inFolder(file) : file;
     return abs.test(rel) || /^\.\.(?:[\\/]|$)/.test(rel) ? null : rel;
+  }
+  /* The path a finding's link opens, `inside` the conversation's folder: for a Windows file with forward slashes, as the
+     Claude Code panel links it. */
+  function linkPath(file, inside) {
+    return /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(file) ? inside.replace(/\\/g, '/') : inside;
   }
   /* A ReportFindings call's findings as the Claude Code panel's card draws them (findingsInto): { label, findings,
      output }. `label` is what the row says at its right, "2 findings", or "No findings". Each finding has its number,
@@ -2038,7 +2043,7 @@
       const at = masked.search(/\sFix: /);
       const category = f.category && !(open(f) && kind) ? `${categoryWords(f.category)}:` : '';
       return {
-        number: i + 1, place: `${name || file}${line ? `:${line}` : ''}`, path: inside != null && name ? inside : '', line,
+        number: i + 1, place: `${name || file}${line ? `:${line}` : ''}`, path: inside != null && name ? linkPath(file, inside) : '', line,
         folder: name && dir ? dir : '',
         severity: words.length ? { word: words[0], also: words.slice(1).map((w) => w.toLowerCase()), kind: open(f) ? (graded === 'Security' ? 'important' : '') : f.outcome } : null,
         said: { label: category, text: at < 0 ? f.summary : f.summary.slice(0, at) },
@@ -2337,13 +2342,15 @@
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
-     A Windows folder (one with a drive letter, or \\server\share) matches whatever the case of its letters and with
-     either slash between its parts, as Windows names the same folder so and as the Claude Code panel compares a path
-     with it: the editor's getDiagnostics names d:/w/src/a.ts in the folder D:\w. */
+     A Windows folder, a drive's or a share's, is found as the Claude Code panel compares a Windows path: whatever the
+     case of its names and with either slash between them; what follows it stays as written. */
   const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
-  const winFolder = (d) => /^(?:[A-Za-z]:|[\\/]{2})/.test(d);
-  const folderRes = [CWDS.filter((d) => !winFolder(d)), CWDS.filter(winFolder)].map((ds, win) => (ds.length ? new RegExp(`(^|[\\s'"(=])(?:${ds.map((d) => (win ? d.split(/[\\/]+/) : [d]).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]+')).join('|')})[\\\\/]`, win ? 'gi' : 'g') : null)).filter(Boolean);
-  const inFolder = (text) => (text ? folderRes.reduce((t, re) => t.replace(re, '$1'), text) : text);
+  const winFolder = (d) => /^(?:[A-Za-z]:(?:[\\/]|$)|[\\/]{2}[^\\/])/.test(d);
+  const posixCwds = CWDS.filter((d) => !winFolder(d));
+  const winCwds = CWDS.filter(winFolder);
+  const folderRe = posixCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${posixCwds.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
+  const winRe = winCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${winCwds.map((d) => [...d].map((c) => (c === '\\' || c === '/' ? '[\\\\/]' : c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')).join('|')})[\\\\/]+`, 'gi') : null;
+  const inFolder = (text) => (text ? [folderRe, winRe].reduce((t, re) => (re ? t.replace(re, '$1') : t), text) : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
@@ -2641,15 +2648,30 @@
      answering it (claude-request-card.js). The host says what a review in the diff tab left of a change ('diffReview'),
      kept by request until the request is answered. */
   const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* How a call's row marks and counts the lines of its change on a Claude Code or OpenCode page, as the Claude Code
+     panel's new look and its request card do: a minus sign (U+2212) before a line removed and before the count of
+     those removed (claude-request-card.js signOf, countParts). */
+  const MARKS = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
+  /* What a screen reader calls a change's lines on a Claude Code or OpenCode page (claude-diff-name.js). */
+  const DN = AGENT !== 'Codex' && window.ClaudeDiffName ? window.ClaudeDiffName : null;
+  /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
+     lays them out (claude-diff-columns.js, drawChange). */
+  const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
   /* The unchanged lines an edit's or a write's row shows around its change on a Claude Code or OpenCode page, as the
      Claude Code panel's new look keeps them (claude-row-context.js). */
   const RX = AGENT !== 'Codex' && window.ClaudeRowContext ? window.ClaudeRowContext : null;
+  /* Where an MCP tool's question and what the second answer allows may wrap, as the panel's new look breaks a name
+     (claude-name-breaks.js). */
+  const NB = AGENT === 'Claude Code' && window.ClaudeNameBreaks ? window.ClaudeNameBreaks : null;
+  /* A search's row with its pattern a part of its own on a Claude Code or OpenCode page, as the Claude Code panel's new
+     look draws a Grep or a Glob (claude-search-row.js). */
+  const SR = AGENT !== 'Codex' && window.ClaudeSearchRow ? window.ClaudeSearchRow : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -3668,6 +3690,15 @@
       const ready = next >= 0 ? isAnswered(entry.qPage) : done === boxes.length;
       if (entry.ccTabs) {
         if (entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
+        /* Its words in a span of their own, over a hidden copy of the button's words that keeps their room
+           (claude-look.css): the count shows on the words' line at the button's right end while both fit, and not at
+           all once they do not. */
+        entry.qCount.dataset.besideLabel = next >= 0 ? 'Next question' : 'Submit answers';
+        const said = entry.qCount.textContent;
+        if (said && !entry.qCount.querySelector('.q-count-words')) {
+          entry.qCount.textContent = '';
+          entry.qCount.append(el('span', 'q-count-words', said));
+        }
         entry.submit.disabled = !!entry.sent || !ready;
       }
       if (entry.hint && !(entry.item && entry.item.decision)) {
@@ -4105,19 +4136,23 @@
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
     const list = el('div', whole ? 'diff-rows whole-file' : 'diff-rows');
-    if (whole) list.style.setProperty('--digits', String(whole.digits));
+    /* The columns the widest number takes, for the number column (chat.css); DC is undeclared where a check runs
+       drawChange on its own. */
+    const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
+    if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
   }
   function changeLabel(target, change) {
-    /* A new file's lines, in Claude Code's panel as the lines added. */
-    if (change.kind === 'write' && AGENT !== 'Claude Code') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
-    /* On a Claude Code page as the request card counts them, which is how the panel's new look counts a row's lines:
-       "+N" and a minus sign before N, the thousands grouped, each only when it is not nought (RC.countParts). */
-    const parts = RC ? RC.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
-    if (!RC && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
-    if (!RC && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
+    /* A new file's lines: on a Codex page how many; elsewhere, as in Claude Code's panel, as the lines added. */
+    if (change.kind === 'write' && AGENT === 'Codex') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
+    /* On a Claude Code or OpenCode page as the request card counts them, which is how the panel's new look counts a
+       row's lines: "+N" and a minus sign before N, the thousands grouped, each only when it is not nought
+       (MARKS.countParts). */
+    const parts = MARKS ? MARKS.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
+    if (!MARKS && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
+    if (!MARKS && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
   }
 
@@ -6379,6 +6414,8 @@
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
+      /* What it allows may wrap where the panel breaks a name: after each "__" of an MCP tool's (NB.ruleNodes). */
+      if (p.k === 'b' && NB) s.replaceChildren(...NB.ruleNodes(document, p.t));
       if (p.title) s.title = p.title;
       /* A name longer than 30 characters is marked long: it then runs on with the words around it (claude-look.css). */
       if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';
@@ -6416,7 +6453,8 @@
   }
   /* The menu of the places open request `entry` may keep its grant in, under `anchor`, the place or the arrow it is
      opened from, and kept there as the card changes size (RC.openPlaceMenu); once closed, the second answer has the
-     focus again. Without the menu's file, a click goes to the next place. */
+     focus again while the page has it, unless the menu closed as the focus left it. Without the menu's file, a click
+     goes to the next place. */
   function openPlaces(entry, anchor) {
     if (!entry || !entry.item || entry.item.decision || entry.sent) return;
     /* From here on the second answer is at least as high as it is now, as the panel's is once opened, so that a
@@ -6426,9 +6464,9 @@
     if (!RC) { turnPlace(entry, 1); return; }
     entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, card: entry.el, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
       onPick: (to) => turnPlace(entry, 0, to),
-      onClose: () => {
+      onClose: (left) => {
         entry.placeMenu = null;
-        if (entry.item && !entry.item.decision && entry.decide[1] && !entry.decide[1].hidden) entry.decide[1].focus();
+        if (!left && document.hasFocus() && entry.item && !entry.item.decision && entry.decide[1] && !entry.decide[1].hidden) entry.decide[1].focus();
       } });
   }
   function paintGrant(entry) {
@@ -6536,6 +6574,10 @@
         const mcp = !!own && own.mcp === true && !asking;
         entry.el.classList.toggle('mcp-row', mcp);
         if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
+        /* On a Claude Code or OpenCode page a row names its tool, as the Claude Code panel's rows do; a search's words
+           are its pattern and the folder searched, not a file's (claude-search-row.js, claude-row-look.css). */
+        if (SR) entry.el.dataset.tool = String(item.name || '');
+        const search = !!SR && SR.isSearch(item.name);
         /* Any call of an MCP tool, the editor's problems among them, has its box's text a size larger than other calls',
            as the Claude Code panel's new look sets it (chat.css .tool.mcp-call). */
         entry.el.classList.toggle('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && /^mcp__/.test(String(item.name || '')));
@@ -6554,7 +6596,7 @@
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
-        const parts = where && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
+        const parts = where && !search && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
         put(entry.summary, parts ? parts.name + parts.rest : said);
         if (entry.dirWords) FR.paintFolder(entry.dir, entry.dirWords, parts ? parts.dir : '', !!parts && FR.isWhole(item.file.path, where));
         else put(entry.dir, parts ? parts.dir : '');
@@ -6569,6 +6611,7 @@
           a.setAttribute('href', href);
           entry.summary.replaceChildren(a);
         } else if (!href && webLink && webLink.classList.contains('web-link')) entry.summary.textContent = webLink.textContent;
+        if (SR) SR.paint(entry.summary, search ? SR.patternParts(said, item.input) : null, document);
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
@@ -6608,8 +6651,13 @@
         const shut = P.isShell(item.name) && !named && prompt == null && !asking;
         if (shut && entry.held !== waiting) { entry.held = waiting; setOpen(entry, !waiting); }
         entry.el.classList.toggle('shut-row', (shut || !!(own && own.planFile)) && !entry.open);
+        /* A write's row showing the text it writes counts its lines until the call's result comes, its request waiting
+           or not, as the Claude Code panel's row of a Write's text does (WF.linesWord, claude-write-lines.css). */
+        const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
+        entry.state.classList.toggle('write-lines', !!lines);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
+        else if (lines) entry.state.textContent = lines;
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
@@ -6648,14 +6696,18 @@
           const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
           const painter = rowPainter(change);
           let paint = null;
-          const draw = () => drawChange(entry.diffBox, change, split(), RC ? RC.signOf : null, paint && (() => paint));
+          const draw = () => drawChange(entry.diffBox, change, split(), MARKS ? MARKS.signOf : null, paint && (() => paint));
           draw();
           if (painter) CD.whenSeen(entry.diffBox, () => { if (entry.change === change) { paint = painter(change.rows); draw(); } }, window.IntersectionObserver);
           if (SIDES && change) SIDES.follow(entry.diffBox, () => { if (entry.change === change) draw(); });
         }
         entry.diffBox.classList.toggle('cc-row', !!CD);
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
+        /* An edit's lines without numbers keep the room of their numbers while the call has no result or failed. */
+        entry.diffBox.classList.toggle('keeps-room', !!DC && !!change && DC.keepsNumberRoom(item, !!CD && CD.rowNotApplied(item)));
         entry.diffBox.hidden = !change;
+        /* A group named for its file, as the Claude Code panel's new look names a call's change (claude-diff-name.js). */
+        if (DN) DN.nameRow(entry.diffBox, change, item, { wf: WF, claude: AGENT === 'Claude Code' });
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
@@ -6803,9 +6855,10 @@
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolNameOf(lines), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         /* An MCP tool's question is one run of words, which reads as it shows, the tool and its server in the editor's
-           font (O.mcpAsk). */
+           font (O.mcpAsk); the tool, and "from" with the server, each move whole to the next line (NB.mcpQuestion). */
         if (mcpAsk && !lines.headed && lines.label === 'Allow MCP tool') {
-          entry.heading.querySelector('.perm-label').replaceChildren('Allow MCP tool ', el('span', 'perm-mono', mcpAsk.tool), ' from ', el('span', 'perm-mono', mcpAsk.server), '?');
+          entry.heading.querySelector('.perm-label').replaceChildren(...(NB ? NB.mcpQuestion(document, mcpAsk.tool, mcpAsk.server)
+            : ['Allow MCP tool ', el('span', 'perm-mono', mcpAsk.tool), ' from ', el('span', 'perm-mono', mcpAsk.server), '?']));
           entry.heading.querySelector('.tool-name').hidden = true;
         }
         /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
@@ -6816,8 +6869,10 @@
         entry.fold.hidden = decided;
         entry.fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
         entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
-        entry.what.textContent = inFolder(lines.what);
+        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */
         entry.what.classList.toggle('mono', lines.mono);
+        if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
+        else entry.what.textContent = inFolder(lines.what);
         entry.what.hidden = !lines.what;
         entry.desc.textContent = lines.desc;
         entry.desc.hidden = !lines.desc;
@@ -6888,6 +6943,9 @@
         if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null); }
         entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
         entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
+        /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
+           (claude-diff-name.js); drawn here alone, so named again each time. */
+        if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });
         paintFileCard(entry, file);
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
@@ -6897,6 +6955,8 @@
         /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
            that it failed. One whose call has no row of its own stays, saying how it was answered. */
         entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
+        /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
+        if (AGENT !== 'Codex' && window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
         break;
       }
       case 'question': {
@@ -9619,12 +9679,14 @@
     metaParts(meta, [...(AGENT !== 'Codex' ? ['Main agent'] : []), ...(bits.length ? bits : [ME_STATE[me.dot] || ''])]);
     return mapCard('me', me.dot || 'stopped', me.title || 'This conversation', meta, '');
   }
-  /* The model of the last reply, or the one chosen, by the name the model button gives it (paintModelBtn). */
+  /* The model of the last reply, or the one chosen, by the name the model button gives it (paintModelBtn): a Claude Code
+     page's Default by the model the program resolves it to, as the Claude Code panel's card names it, "Opus 5.5". */
   function mapModelName() {
     const id = (head && head.model && head.model.id) || modelSel.dataset.current || '';
     if (!id) return '';
-    const known = models.list.find((x) => x.id === id);
-    return (known && known.name) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
+    const known = models.list.find((x) => x.id === id) || models.list.find((x) => x.id === C.listedCurrent(models.list, id));
+    const named = MN ? MN.pillName(known || MN.defaultFor(models.list, id)) : '';
+    return named || (known && listedName(known)) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
   }
   /* `cmd`, when given, goes before the label in a code font that keeps its case: "claude --bg SESSIONS". */
   function mapSection(cls, label, count, note, items, cmd) {
@@ -10529,6 +10591,10 @@
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
      keys. */
   if (AGENT === 'Claude Code' || AGENT === 'Codex') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
+  /* Tab passes over the list on a Claude Code or OpenCode page, which as a box that scrolls would take the focus
+     itself, as the Claude Code panel's model menu passes over its list; with the Effort label passed over too (renderEffort),
+     one Tab from the menu reaches the effort slider. */
+  if (AGENT !== 'Codex') modelList.tabIndex = -1;
   /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
   const modelTitle = el('div', 'model-menu-title', 'Model');
   const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
@@ -10590,6 +10656,8 @@
     const label = el('button', 'model-effort-label');
     label.type = 'button';
     label.title = 'Click for the next effort level';
+    /* No stop of Tab beside the slider, as the panel's Effort row, a row of the menu and no button, is none. */
+    if (ES) label.tabIndex = -1;
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     effortBox.title = e.fixed || '';
     /* A slider that had the focus has it again once drawn with the level its keys took. */
@@ -12970,6 +13038,15 @@
      custom property on the body or the log is inherited by every row, and each change to it, a status line showing or
      the message box growing by a line, would have the browser lay all of a long conversation out again. */
   const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);
+  /* The top part of the message box's panel: the box, or on a Codex page Work locally and the goal bar over it while
+     they show, which make one panel with it (codex-chrome.css .cx-where, goal-bar.js). */
+  function boxPanelTop(box) {
+    let top = box;
+    for (let n = box.previousElementSibling; n && n.classList && (n.classList.contains('cx-where') || n.classList.contains('goal-bar')); n = n.previousElementSibling) {
+      if (n.getClientRects().length) top = n;
+    }
+    return top;
+  }
   const floatH = () => {
     const h = `${bottom.offsetHeight}px`;
     /* From the top of the message box to the bottom of the page: what the empty page's words are centred above, which a
@@ -12984,6 +13061,15 @@
       putVar(e, '--float-h', h);
       if (b.height && f.height) putVar(e, '--box-h', `${Math.round(b.bottom - f.top)}px`);
       if (midTop) putVar(e, '--mid-top', midTop);
+    }
+    /* The / and @ lists and the model menu stand over the box's panel, out of the bar's flow (chat.css #menu,
+       #modelMenu): their bottom is as high over the dock's foot as the panel's top. */
+    if (f.height) putVar(dock, '--over-box', `${dock.getBoundingClientRect().bottom - boxPanelTop(form).getBoundingClientRect().top}px`);
+    /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
+       the empty page's words keep their place on the page clear of (chat.css #welcome::before). */
+    if (welcomeEl && mid) {
+      const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);
+      putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);
     }
   };
   floatH();

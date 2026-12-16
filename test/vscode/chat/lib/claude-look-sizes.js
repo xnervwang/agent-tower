@@ -13,7 +13,8 @@
  *                          room over the box; the list, "Model" at its top in 12px and weight 500, scrolling in what
  *                          Effort and Ultracode under it leave, 62px at that size, the line over them set in by 12px;
  *                          its left edge on the model button's, 8px over the message box, 29em wide over a box 35em
- *                          wide or more and as wide as a narrower one, under the panel's menu
+ *                          wide or more and as wide as a narrower one, floating over the conversation with the
+ *                          bottom bar as high as before (lib/menu-float.js), under the panel's menu
  *                          shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint fill
  *                          with corners of 4px and 5px in, 5px from the list's scroll bar 9px wide, the list fading out
  *                          where it scrolls
@@ -31,6 +32,7 @@ const { kit, sentIn } = require('./t1-menu');
 const { LOOK } = require('../helper/stand-in-turns/claude-look-sizes');
 const PROFILE = require('../helper/stand-in-profiles/claude-look-sizes');
 const { inks, EXPECT } = require('./claude-styleset');
+const { readFloat, checkFloat } = require('./menu-float');
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
@@ -149,6 +151,7 @@ async function run(t) {
       expect: 'A Claude Code chat tab after one turn: the message "[turn:claude-look-sizes] look" in a blue band, the line "I will list the folder and read the editor\'s problems.", a Bash row open on "$ ls" and "README.md" in small grey monospace, then the row "Claude-vscode MCP · get diagnostics" open on a box listing "bad.ts" and under it "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322", "Error" in red, its text in monospace visibly a little larger than the Bash box\'s, and the reply "One problem." No OUT label in the problems\' box, no red error card.' });
 
     // LS2. The model popup: rows 43px, the popup 60% of the view high, the list headed by "Model" scrolling in what is left.
+    const shut = await f.evaluate(readFloat, 'modelMenu');
     await f.click('#model');
     const m = await until(async () => { const x = await f.evaluate(readModels); return x.open && x.rows.length === PROFILE.MODELS.length && x.switchNames.includes('Ultracode') ? x : null; }, 15000, 300);
     const got = m || await f.evaluate(readModels);
@@ -182,6 +185,7 @@ async function run(t) {
       const L = m.look;
       check(L.pill !== null && Math.abs(L.left - L.pill) <= 0.5, 'the popup\'s left edge is on the model button\'s, as the panel puts its model menu', L);
       check(L.box !== null && Math.abs(L.box - L.bottom - 8) <= 0.5, 'and its foot 8px over the message box', L);
+      checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model popup', gap: 8 });
       /* 29em over a box 35em wide or more inside its 1px edges, the box's width under that. */
       const wide = L.boxWidth - 2 >= 35 * m.em;
       check(Math.abs(L.width - (wide ? 29 * m.em : L.boxWidth)) <= 0.5, `and ${wide ? '29em wide over a wide message box' : 'as wide as a narrow message box'}, as the panel's`, { width: L.width, box: L.boxWidth, em: m.em });
@@ -207,7 +211,7 @@ async function run(t) {
         'the list fades out at its foot while there is more under it, and at its top too once it is scrolled, not at its top before', faded);
     }
     await shot('claude-look-sizes-02-models', { features: ['claude-look-sizes'], part: EDITOR,
-      expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model" in a slightly heavier weight than the rows, then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line that stops short of the popup\'s left and right edges, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off.' });
+      expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model" in a slightly heavier weight than the rows, then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line that stops short of the popup\'s left and right edges, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off. To the right of the popup the conversation stays in view behind it, the turn\'s rows and reply where they reach that height, not covered by a band of the page\'s ground.' });
     await f.press('#modelMenu', 'Escape').catch(() => {});
     await until(async () => !(await f.evaluate(readModels)).open || null, 5000);
 

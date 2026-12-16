@@ -60,3 +60,19 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model:is
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+
+/* "· Ultracode" after the effort while Ultracode is on, in Ultracode's colour as the panel's new look draws it: held
+   to a lightness of at least .78 in a dark theme and a high contrast dark one, and of at most .45 in a light theme
+   and a high contrast light one, fully opaque. It keeps that colour under the pointer and while the menu is open.
+
+   --cc-ultracode   Ultracode's colour: the theme's purple chart colour */
+body:not([data-agent="Codex"]) {
+  --cc-ultracode: var(--vscode-charts-purple, #a855f7);
+}
+body:not([data-agent="Codex"]) #tools .model-pill #model .model-ultracode {
+  color: oklab(from var(--cc-ultracode) max(l, .78) a b / 1);
+}
+body.vscode-light:not([data-agent="Codex"]) #tools .model-pill #model .model-ultracode,
+body.vscode-high-contrast-light:not([data-agent="Codex"]) #tools .model-pill #model .model-ultracode {
+  color: oklab(from var(--cc-ultracode) min(l, .45) a b / 1);
+}

@@ -140,9 +140,11 @@ test("the folder line is at 12/13 of the chat's text; its folder shrinks and wra
   const effect = declOf('.cc-file-effect');
   assert.equal(effect['margin-left'], 'auto', "the counts sit at the line's right end");
   assert.equal(effect['max-width'], '100%');
-  /* Only a write's words take a line of their own: an edit's counts are never pushed under the folder. */
+  /* Neither an edit's counts nor a write's words take a line of their own: they go under the folder only when they do
+     not fit beside it, a write's then starting at the line's left. */
   const below = RULES.filter((r) => /cc-file-effect/.test(r.selector) && r.decl['flex-basis'] === '100%').map((r) => r.selector);
-  assert.deepEqual(below, ['.cc-file-line.has-words .cc-file-effect']);
+  assert.deepEqual(below, []);
+  assert.equal(declOf('.cc-file-line.has-words .cc-file-effect')['margin-left'], '0');
   assert.match(PAGE, /entry\.fileLine\.classList\.toggle\('has-words', !!file\.effect\);/, 'has-words marks a write that says what it does to the file');
 });
 

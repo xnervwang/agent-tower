@@ -6,9 +6,10 @@
 /*
  * Tests for media/composer-fit.js: in a narrow message box whose buttons do not fit on the line under the model's name,
  * as in a side bar, the parts that go up to the model's line or are left out, in the Claude Code panel's order: the
- * prompt cache's minutes, the context ring and the cache's watch, the pill's last word, the / button. The order and
- * the conditions are checked on a model of the row's widths; chat.css's rules for each step, and the page's loading the
- * script, on the files.
+ * prompt cache's minutes, the context ring and the cache's watch, the pill's last word, the / button with the buttons
+ * beside it. The steps are checked on a model of the row that lays its parts out on lines as chat.css does, with the
+ * widths of a Claude Code page in a side bar 289 and 240 pixels wide; chat.css's rules for each step, and the page's
+ * loading the script, on the files.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,78 +23,181 @@ const CSS = read('media', 'chat.css');
 const SCRIPT = read('media', 'composer-fit.js');
 const { at: pageAt } = require('./page-order');
 
+/* chat.css's second set of rules for the narrow box: the steps'. */
+const STEP_RULES = (() => {
+  const at = CSS.indexOf('@container composer (max-width: 400px) {', CSS.indexOf('@container composer (max-width: 400px) {') + 1);
+  return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
+})();
+
+const GAP = 2;
+/* The mode's icon and its gaps before its words, and the send button after them: the room the send group takes
+   besides the mode's words. */
+const MODE_PARTS = 48;
+/* The pill's font: 7em of it is what the panel counts the pill as needing. */
+const PILL_EM = 13;
+
 /*
- * A row `width` pixels wide inside: the model's name, the selection's pill (its last word `word` of it) and what goes
- * up on one line; +, /, the information, Focus view and sound buttons (each 28 with its gap), the ring, the cache's
- * watch with its minutes while `warm`, and the mode (its words `mode` wide besides 52 of icon, padding and send button)
- * on the other. The pill gives way down to 52 pixels, or to "3 lines" once its word is left out, before the model's
- * name does.
+ * A row `width` pixels wide inside, in the page's order: +, /, the ring, the model's name (`model` wide), the pill
+ * (`pill` wide with its last word, `word` of it), the spacer, the cache's watch (`clock` wide while `warm` and showing
+ * its minutes, 26 once `cold`, none with `cold` and `warm` both false), the information, Focus view and sound buttons,
+ * and the send group with the mode's words (`mode` wide). Laid out as chat.css does: the buttons' line, then the
+ * model's name with what went up after it and the pill last, each broken into lines where its parts' own widths do not
+ * fit; on a line the send group grows to its own width before the spacer does, and the pill grows from 52px to its own.
+ * `look(steps)` reads it as composer-fit.js reads the page, `lines(steps)` gives the lines from the bottom up.
  */
-function rowOf({ width, model = 115, ring = 28, warm = true, clock = 44, pill = 130, word = 50, mode = 46 }) {
-  const buttons = 5 * 28, slash = 28;
-  return (steps) => {
+function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = false, clock = 44, mode = 46 }) {
+  function layout(steps) {
     const has = (s) => steps.includes(s);
-    const watch = warm && !has('countdown') ? clock : 0;
-    const up = model + (has('readings') ? ring + watch : 0) + (has('menu') ? slash : 0);
-    const low = buttons - (has('menu') ? slash : 0) + (has('readings') ? 0 : ring + watch);
-    const room = width - low;
-    const modeShown = Math.max(0, Math.min(mode, room - 52));
-    const least = pill ? (has('word') ? pill - word : 52) : 0;
-    return { off: room < 54, modeCut: mode - modeShown, modeShown, pillCut: !!pill && up + pill - (has('word') ? word : 0) > width, modelCut: up + least > width,
+    const up = (s) => steps.length > 0 && has(s);
+    const part = (name, w, more = {}) => ({ name, w, ...more });
+    const clockPart = warm && !(has('countdown')) ? part('clock', clock) : cold ? part('clock', 26) : null;
+    const pillNeed = pill - (has('word') ? word : 0);
+    const buttons = [part('attach', 26), up('menu') ? null : part('slash', 26), up('readings') ? null : part('ring', 26), part('spacer', 0, { grow: 1 }),
+      up('readings') ? null : clockPart, ...['info', 'focus', 'sound'].map((n) => (up('menu') ? null : part(n, 26))),
+      part('send', 54, { grow: 999999, max: MODE_PARTS + mode })].filter(Boolean);
+    const upper = [part('model', model), up('menu') ? part('slash', 26) : null, up('readings') ? part('ring', 26) : null, up('readings') ? clockPart : null,
+      ...['info', 'focus', 'sound'].map((n) => (up('menu') ? part(n, 26) : null)), pill ? part('pill', 52, { grow: 1, max: pillNeed }) : null].filter(Boolean);
+    const lines = [];
+    for (const group of [buttons, upper]) {
+      let line = null;
+      for (const p of group) {
+        const used = line ? line.reduce((n, q) => n + q.w + GAP, 0) : 0;
+        if (!line || used + p.w > width) lines.push(line = []);
+        line.push({ ...p });
+      }
+    }
+    for (const line of lines) {
+      let free = width - line.reduce((n, q) => n + q.w, 0) - GAP * (line.length - 1);
+      for (const q of line.filter((x) => x.max).sort((a, b) => b.grow - a.grow)) { const add = Math.max(0, Math.min(free, q.max - q.w)); q.w += add; free -= add; }
+      for (const q of line) q.w = Math.min(q.w, width);
+    }
+    return { lines, pillNeed };
+  }
+  const where = (lines, name) => lines.findIndex((l) => l.some((p) => p.name === name));
+  const get = (lines, name) => lines.flat().find((p) => p.name === name);
+  function look(steps) {
+    const { lines, pillNeed } = layout(steps);
+    const send = get(lines, 'send');
+    const shown = send.w - MODE_PARTS;
+    const modelLine = lines[where(lines, 'model')];
+    const end = modelLine.reduce((n, q) => n + q.w + GAP, 0) - GAP;
+    const p = get(lines, 'pill');
+    const onLine = p && modelLine.includes(p);
+    const over = p ? Math.max(0, pillNeed - p.w) : 0;
+    const give = onLine ? Math.max(0, p.w - 7 * PILL_EM) : 0;
+    const giveNoWord = onLine ? Math.max(give, !steps.includes('word') ? word - over - 1 : 0) : 0;
+    const c = get(lines, 'clock');
+    return { off: where(lines, 'send') !== where(lines, 'attach'), modeCut: Math.max(0, mode - shown), modeShown: shown, font: 13,
+      warm: !!c && warm && !steps.includes('countdown'), readings: 28 + (c ? c.w + GAP : 0), room: width - end + give, roomNoWord: width - end + giveNoWord,
+      wordCut: !!p && !steps.includes('word') && over > 1,
+      /* What an earlier reading of the row gave, so that the same model checks it too. */
+      pillCut: !!p && over > 1, modelCut: get(lines, 'model').w < model, upWrapped: where(lines, 'pill') > where(lines, 'model'), modelLines: lines.length,
       has: { countdown: warm, readings: true, word: !!pill, menu: true } };
-  };
+  }
+  const named = (steps) => layout(steps).lines.map((l) => l.filter((q) => q.name !== 'spacer').map((q) => q.name));
+  const widths = (steps) => Object.fromEntries(layout(steps).lines.flat().map((q) => [q.name, q.w]));
+  return { look, lines: named, widths, pillNeed: (steps) => layout(steps).pillNeed };
 }
 
-test('in a side bar 289 pixels wide the cache\'s minutes go first, then the ring goes up, then the pill says "3 lines"; the / button stays where it would cut the model\'s name', () => {
-  assert.deepEqual(F.lower(rowOf({ width: 233 })), ['countdown', 'readings', 'word']);
-  assert.deepEqual(F.lower(rowOf({ width: 233, pill: 0 })), ['countdown', 'readings', 'menu'], 'with nothing selected the model\'s line has room for the / button, and the mode keeps its words');
-  assert.deepEqual(F.lower(rowOf({ width: 233, warm: false })), ['readings', 'word'], 'with the cache not warm there are no minutes to leave out');
+const SIDE = 234;
+const NARROWER = 185;
+
+test('289 pixels wide with nothing selected the cache\'s minutes go and the ring goes up; the / button stays on the buttons\' line where the mode, Manual, is cut by no more than it shows', () => {
+  const row = rowOf({ width: SIDE });
+  const steps = F.lower(row.look);
+  assert.deepEqual(steps, ['countdown', 'readings']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring']]);
+  const m = row.look(steps);
+  assert.ok(m.modeCut > 0 && m.modeCut <= m.modeShown, `the mode cut short, by no more than it shows (${m.modeCut} of ${m.modeCut + m.modeShown})`);
+  /* A mode with words short enough to fit keeps them, and nothing else moves. */
+  assert.deepEqual(F.lower(rowOf({ width: SIDE, mode: 28 }).look), ['countdown', 'readings']);
 });
 
-test('narrower, the / button goes up as well, once the mode would lose more than half its words', () => {
-  assert.deepEqual(F.lower(rowOf({ width: 184 })), ['countdown', 'readings', 'word', 'menu']);
+test('289 pixels wide with lines selected the pill says "3 lines" after the ring, whole, on the model\'s line', () => {
+  const row = rowOf({ width: SIDE, pill: 135 });
+  const steps = F.lower(row.look);
+  assert.deepEqual(steps, ['countdown', 'readings', 'word']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring', 'pill']]);
+  assert.ok(row.widths(steps).pill >= row.pillNeed(steps), '"3 lines" whole');
+  assert.equal(row.widths(steps).model, 105, 'the model\'s name whole');
+});
+
+test('289 pixels wide with the cache cold and lines selected, the ring and the watch go up and the pill is cut short, not the model\'s name', () => {
+  const row = rowOf({ width: SIDE, pill: 135, warm: false, cold: true });
+  const steps = F.lower(row.look);
+  assert.deepEqual(steps, ['readings', 'word']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring', 'clock', 'pill']]);
+  const w = row.widths(steps);
+  assert.equal(w.model, 105, 'the model\'s name whole');
+  assert.ok(w.pill < row.pillNeed(steps) && w.pill >= 52, `the pill cut short (${w.pill} of ${row.pillNeed(steps)})`);
+  /* As the model lays them out, chat.css: the name in its own width and the pill growing into what is left. */
+  assert.doesNotMatch(STEP_RULES, /\.model-pill \{[^}]*flex:/, 'the name given no flex of its own once steps are taken');
+  assert.doesNotMatch(STEP_RULES, /\.ctx-pill \{[^}]*flex: none/, 'the pill not held whole');
+});
+
+test('240 pixels wide with lines selected, three lines with every part whole: the buttons beside / and the pill over the model\'s name, / and the ring', () => {
+  const row = rowOf({ width: NARROWER, pill: 135 });
+  const steps = F.lower(row.look);
+  assert.deepEqual(steps, ['countdown', 'readings', 'menu', 'word']);
+  assert.deepEqual(row.lines(steps), [['attach', 'send'], ['model', 'slash', 'ring'], ['info', 'focus', 'sound', 'pill']]);
+  const w = row.widths(steps);
+  const m = row.look(steps);
+  assert.ok(w.model === 105 && w.pill >= row.pillNeed(steps) && m.modeCut === 0 && !m.off, 'the model\'s name, "3 lines" and the mode whole, the send button on its line');
+});
+
+test('240 pixels wide with nothing selected, the same three lines without the pill, the mode whole', () => {
+  const row = rowOf({ width: NARROWER });
+  const steps = F.lower(row.look);
+  assert.deepEqual(steps, ['countdown', 'readings', 'menu']);
+  assert.deepEqual(row.lines(steps), [['attach', 'send'], ['model', 'slash', 'ring'], ['info', 'focus', 'sound']]);
+  assert.equal(row.look(steps).modeCut, 0);
 });
 
 test('in a box where the buttons fit under the model\'s name, as with an editor beside the chat, nothing moves', () => {
-  assert.deepEqual(F.lower(rowOf({ width: 337 })), []);
-  assert.deepEqual(F.lower(rowOf({ width: 337, pill: 0 })), []);
+  assert.deepEqual(F.lower(rowOf({ width: 337 }).look), []);
+  assert.deepEqual(F.lower(rowOf({ width: 337, pill: 135 }).look), []);
   /* The pill cut alone, with the buttons fitting, is said in fewer words. */
-  assert.deepEqual(F.lower(rowOf({ width: 337, model: 230 })), ['word']);
+  assert.deepEqual(F.lower(rowOf({ width: 337, model: 230, pill: 135 }).look), ['word']);
 });
 
-test('a step that would change nothing is passed over, and each step is taken once', () => {
+test('each step is picked from the row as it reads after the steps before it, and it stops at a pick already taken', () => {
   const seen = [];
-  const look = (steps) => { seen.push(steps.join(' ')); return { off: true, modeCut: 40, modeShown: 0, pillCut: true, has: { countdown: false, readings: true, word: false, menu: true } }; };
-  assert.deepEqual(F.lower(look), ['readings', 'menu']);
-  assert.deepEqual(seen, ['', 'readings', 'readings menu'], 'each look has the steps taken before it');
+  const m = { off: true, modeCut: 0, modeShown: 0, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false };
+  assert.deepEqual(F.lower((steps) => { seen.push(steps.join(' ')); return m; }), ['menu']);
+  assert.deepEqual(seen, ['', 'menu'], 'each look has the steps taken before it, and menu picked again ends it');
   assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu']);
-  /* One that would put the model's line on two lines is not taken; the next one is tried. */
-  const tight = (steps) => ({ off: !steps.includes('menu'), modeCut: 0, modeShown: 40, pillCut: false, upWrapped: steps.includes('readings'),
-    has: { countdown: false, readings: true, word: false, menu: true } });
-  assert.deepEqual(F.lower(tight), ['menu']);
-  assert.equal(F.wants('readings', { off: false, modeCut: 1, modeShown: 60, has: { readings: true } }), true, 'the mode cut at all takes the ring up');
-  const cutLess = { off: false, modeCut: 10, modeShown: 30, modelCut: false };
-  assert.equal(F.refuses('menu', cutLess, { modelCut: true }), true, 'for a mode cut by less than half, not at the cost of the model\'s name');
-  assert.equal(F.refuses('menu', cutLess, { modelCut: false }), false, 'where the name keeps its words, yes');
-  assert.equal(F.refuses('menu', { ...cutLess, modeCut: 40 }, { modelCut: true }), false, 'a mode cut by more than half takes it up anyway');
-  assert.equal(F.refuses('readings', { ...cutLess, off: true }, { modelCut: true }), false, 'and so does the send button off its line');
-  assert.equal(F.refuses('word', cutLess, { modelCut: true }), false, 'leaving out the pill\'s word costs the name nothing');
+  const base = { off: false, modeCut: 20, modeShown: 40, font: 13, warm: false, readings: 28, room: 0, roomNoWord: 0, wordCut: false };
+  assert.equal(F.next({ ...base, warm: true }, []), 'countdown', 'the warm minutes first');
+  assert.equal(F.next({ ...base, room: 28 }, []), 'readings', 'the ring where the model\'s line has room for it');
+  assert.equal(F.next({ ...base, readings: 30, room: 10, roomNoWord: 30 }, []), 'word', 'the pill\'s word where leaving it out makes that room');
+  assert.equal(F.next({ ...base, readings: 10, room: 0, roomNoWord: 30, wordCut: true }, []), 'readings',
+    'not where the ring is narrower than what the mode lost: the ring goes up even so, the mode losing much');
+  assert.equal(F.next({ ...base, modeCut: 4, modeShown: 80 }, []), null, 'a mode that keeps most of its words stays as it is');
+  assert.equal(F.next({ ...base, modeCut: 50, modeShown: 30, readings: 0 }, []), 'menu', 'the / button for a mode cut by more than it shows');
+  assert.equal(F.next({ ...base, modeCut: 0, wordCut: true }, ['readings']), 'word', 'with the buttons fitting, the pill\'s word where the pill is cut');
+  assert.equal(F.next({ ...base, off: true, readings: 0 }, ['menu']), null, 'nothing more to take');
 });
 
-test("chat.css draws each step in a narrow box: the warm minutes left out, the ring, the watch and / after the model's name and before the pill, the pill's last word left out", () => {
-  const at = CSS.indexOf('@container composer (max-width: 400px) {', CSS.indexOf('@container composer (max-width: 400px) {') + 1);
-  assert.ok(at > 0, 'a second set of rules for the narrow box');
-  const block = CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
+test("chat.css draws the steps from the bottom up, the buttons' line lowest: the model's name over it, what went up after the name, the pill last", () => {
+  const block = STEP_RULES;
+  assert.ok(block, 'a second set of rules for the narrow box');
+  assert.match(block, /body\[data-agent\] #tools\[data-lowered\] \{\n\s*flex-wrap: wrap-reverse;\n\s*\}/, 'what has no room goes on a line over the model\'s');
+  assert.match(block, /#tools\[data-lowered\]::before \{\n\s*order: 1;/);
+  assert.match(block, /#tools\[data-lowered\] \.model-pill \{\n\s*order: 2;\n\s*\}/, 'the name in its own width, giving way only where it is alone on its line');
+  assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn\) \{\n\s*order: 3;/);
+  assert.match(block, /#tools\[data-lowered\] \.ctx-pill \{\n\s*order: 4;\n\s*box-sizing: border-box;\n\s*\}/, 'the pill keeps its 52px, padding and all, to its own width, cut short before the name');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
-  assert.match(block, /#tools:is\(\[data-lowered~="readings"\], \[data-lowered~="menu"\]\) \.model-pill \{\n\s*order: -4;/);
-  assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] #slashBtn \{\n\s*order: -3;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);
-  assert.match(block, /\.model-pill \{\n\s*order: -4;\n\s*flex: 999999 1 40px;\n\s*max-width: max-content;/, 'the model\'s name takes the room its words need first, and gives way before anything leaves the line');
-  assert.match(block, /#tools\[data-lowered~="word"\] \.ctx-pill \{\n\s*flex: none;/, '"3 lines" whole');
-  /* The pill stays after them (-2), and the break before the buttons' line (-1) after it. */
-  assert.match(CSS, /body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;/);
-  assert.match(CSS, /body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;/);
+  assert.doesNotMatch(block, /flex: (none|999999)/, 'neither the name nor the pill is given a flex of its own here');
   assert.doesNotMatch(block, /#ideCtx/, "Codex's IDE context switch stays where it is");
+  /* Before any step the two lines are the narrow box's: the pill after the model's name with its 52px, the break, the
+     buttons. */
+  assert.match(CSS, /body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;/);
+  assert.match(CSS, /body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;/);
+});
+
+test('the ring is not left out at any width, as the panel keeps it on the model\'s line', () => {
+  assert.doesNotMatch(CSS, /@container tools \(max-width: \d+px\) \{\n\s*body\[data-agent\] #tools #ring \{\n\s*display: none;/);
 });
 
 test('the pill keeps its last word apart, and the page loads the script after chat.js; it leaves data-lowered out of what it watches', () => {

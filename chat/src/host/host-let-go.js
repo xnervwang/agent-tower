@@ -18,7 +18,10 @@
  * A conversation the host has just let go of can still be held by its program for a moment, as Claude Code's exits or
  * Codex keeps its lock: opening it is tried again while its engine says it is open elsewhere, for at most waitMs, and
  * after that it fails as `leaving` (the engine tells when it is free, as Codex's does, and the tab is tried again every
- * leaveRetryMs besides).
+ * leaveRetryMs besides). The host has let go of it once it answered so, or once its state file no longer has it after
+ * it said it would; however long the conversation ran there first, that is when this starts. While the engine says it
+ * is open in the background process itself, it is that process's program letting go of it, and it goes on so until it
+ * opens; a refusal that names somewhere else is the engine's own once leaveMs have passed since the host let go.
  *
  * createHostLetGo(deps)
  *   deps.rows()                  optional: the host's rows (src/agent-host/alive.js list()); this machine's host by default
@@ -76,9 +79,14 @@ function createHostLetGo(deps = {}) {
   });
   const ask = deps.ask || ((method, params) => require('../../../src/agent-host/remote').askHost(method, { params }));
   const rowOf = (id) => { try { return (rows() || []).find((r) => r && r.sessionId === id) || null; } catch (_) { return null; } };
-  /* When the host let go of each conversation, or said it would: until leaveMs after, its engine's refusal is taken for
-     the host's program letting go of it. */
+  /* When the host let go of each conversation, 0 while it has said it would and still has it: from then, an engine's
+     refusal that names the background process is the host's program letting go of it, and any other one is for
+     leaveMs. */
   const letAt = new Map();
+  /* Conversation `id`, which the host said it would let go of, is gone from the host's state file: it let go of it now. */
+  const noteGone = (id) => { if (letAt.get(id) === 0) letAt.set(id, now()); };
+  /* Whether refusal `e` names the background process (src/engines/index.js session()), as for one its program holds. */
+  const ours = (e) => typeof e.where === 'string' && e.where.startsWith(WHERE);
 
   async function open(id, openHere, engine = '') {
     const row = rowOf(id);
@@ -87,11 +95,13 @@ function createHostLetGo(deps = {}) {
       try { a = await ask('letGo', { id }); } catch (e) { log(`asking the background process to let go of ${id}: ${(e && e.message) || e}`); }
       const outcome = a && typeof a.outcome === 'string' ? a.outcome : '';
       if (outcome === 'released' || outcome === 'later') {
-        letAt.set(id, now());
+        letAt.set(id, outcome === 'released' ? now() : 0);
         log(outcome === 'released' ? `the background process let go of ${id}, which opens here` : `the background process lets go of ${id} once it is ${a.state === 'waiting' ? 'answered and ' : ''}done`);
       }
       if (outcome === 'later') throw backgroundError(String(a.state || ''), row.engine || engine);
-    }
+      if (outcome === 'shown' || outcome === 'notOpen') letAt.delete(id);
+    } else if (row) letAt.delete(id);
+    else noteGone(id);
     const since = letAt.get(id);
     if (since === undefined) return openHere();
     const began = now();
@@ -102,7 +112,7 @@ function createHostLetGo(deps = {}) {
         return c;
       } catch (e) {
         if (!e || e.code !== 'elsewhere' || e.background) throw e;
-        if (now() - since > leaveMs) { letAt.delete(id); throw e; }
+        if (!ours(e) && now() - since > leaveMs) { letAt.delete(id); throw e; }
         if (now() - began >= waitMs) throw backgroundError('leaving', e.engine || row && row.engine || engine);
         await sleep(stepMs);
       }
@@ -139,6 +149,7 @@ function createHostLetGo(deps = {}) {
         }
         return;
       }
+      if (had) noteGone(id);
       const leaving = letAt.has(id) && now() - last >= leaveRetryMs;
       if (!had && !leaving) return;
       had = false;

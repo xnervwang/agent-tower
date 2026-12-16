@@ -27,6 +27,8 @@
  *   the places       the menu of the second answer's places on the raised surface 5px over and under its rows inside a
  *                    hairline, corners of 8px, its rows 26px high, 5px in, corners of 6px
  *   an MCP tool      the tool's name in the second answer, longer than 30 characters, running on from the words before it
+ *   the sides        each card exactly as wide as the message box and over it, the box 16px from the page's sides, or
+ *                    centred in a page wider than its 1280px, as the panel keeps its chat
  *   the question     the same card; the fold and cancel buttons 24px square in the quiet ink; the headers without side
  *                    padding, a header's name 1.2em in after its ring or its tick; 17px from the last answer to the main
  *                    button and 8px from it to "Esc to cancel", which is at .85 of the chat's size in the quiet ink; the
@@ -124,7 +126,8 @@ function readCard(question) {
   };
   const q = (s) => card.querySelector(s);
   const all = (s) => [...card.querySelectorAll(s)].filter(shown);
-  const out = { innerWidth, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, focused: card.matches(':focus-within'), card: part(card) };
+  const out = { innerWidth, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, focused: card.matches(':focus-within'), card: part(card),
+    vw: document.documentElement.clientWidth, composer: part(document.getElementById('composer')) };
   if (question) {
     const options = all('.q-field .q-option');
     Object.assign(out, { head: part(q('.q-card-head')), fold: part(q('.q-card-fold')), close: part(q('.q-card-close')), tab: part(all('.q-tab')[0]), tabName: part(all('.q-tab .q-tab-label')[0]),
@@ -160,6 +163,12 @@ function readPlaces() {
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* Whether card `x.card` is as wide as the message box and over it, the box 16px from the page's sides or centred in a
+   page wider than its 1280px. */
+const onBox = (x) => {
+  const side = Math.max(16, (x.vw - 1280) / 2);
+  return !!x.composer && near(x.card.x, x.composer.x) && near(x.card.right, x.composer.right) && near(x.composer.x, side) && near(x.vw - x.composer.right, side);
+};
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -210,6 +219,8 @@ async function run(t) {
       const sides = x.innerWidth >= 400 ? 12 : 8;
       check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised) && same(x.card.edge, x.focused ? want.edge : want.hairline),
       `${what} (${name}): corners of 12px, the card's shadow, the raised surface, its edge the strong hairline or, with the focus in it, Claude's edge`, { card: x.card, focused: x.focused, want });
+      check(onBox(x), `${what} (${name}): as wide as the message box and over it, the box ${Math.max(16, (x.vw - 1280) / 2)}px from the page's sides in a page ${x.vw}px wide`,
+        { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
       check(near(x.card.pad[0], 10) && near(x.card.pad[2], 10) && near(x.card.pad[1], sides) && near(x.card.pad[3], sides),
         `${what} (${name}): 10px over and under what is in it, ${sides}px at its sides in a page ${x.innerWidth}px wide`, x.card.pad);
       check(near(x.title.size, x.em + 1, 0.05) && x.title.weight === '600' && near(x.title.line, (x.em + 1) * 1.5, 0.05) && same(x.title.color, want.strong) && near(x.title.pad[1], 28),
@@ -317,6 +328,8 @@ async function run(t) {
         const x = await f.evaluate(readCard, true);
         check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised),
           `the question card (${name}): corners of 12px, the card's shadow and the raised surface`, { card: x.card, want });
+        check(onBox(x), `the question card (${name}): as wide as the message box and over it, the box ${Math.max(16, (x.vw - 1280) / 2)}px from the page's sides in a page ${x.vw}px wide`,
+          { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
         check([x.fold, x.close].every((b) => !!b && near(b.w, 24) && near(b.h, 24) && b.radius === '6px' && same(b.color, want.quiet)) && near(x.close.x - x.fold.right, 8),
           `the question card (${name}): its fold and cancel buttons 24px square with corners of 6px in the quiet ink, 8px apart`, { fold: x.fold, close: x.close, want: want.quiet });
         check(!!x.tab && near(x.tab.pad[1], 0) && near(x.tab.pad[3], 0), `the question card (${name}): a header has no padding at its sides`, x.tab);
@@ -333,9 +346,23 @@ async function run(t) {
         if (name === 'dark') await shot('claude-styleset-03-question-dark', look);
         else await shot('claude-styleset-03-question-light', look);
       });
-      for (let i = 0; i < 2; i++) {
-        await f.locator('.question.cc-ask:not(.settled) .q-field .q-option:visible').first().click();
-        await sleep(900);
+      /* The card goes on to the next question only some time after an answer is picked (a timer of the page's own), so
+         each answer is picked once the card shows its question, and the next once the pick has marked its header. */
+      const pages = (n) => f.evaluate(({ n, words }) => {
+        const card = document.querySelector('.question.cc-ask.docked:not(.settled)');
+        const tab = card && card.querySelectorAll('.q-tabs .q-tab')[n];
+        const field = card && card.querySelector('.q-field:not([hidden])');
+        const legend = field && field.querySelector('legend');
+        return { active: !!tab && tab.classList.contains('active'), answered: !!tab && tab.classList.contains('answered'), legend: legend ? legend.textContent : null, words };
+      }, { n, words: STYLE.questions[n].question });
+      let all = true;
+      for (let i = 0; i < STYLE.questions.length && all; i++) {
+        const asked = STYLE.questions[i];
+        const shown = await until(async () => { const p = await pages(i); return p.active && !!p.legend && p.legend.includes(p.words) ? p : null; }, 15000, 100);
+        if (!check(!!shown, `the question card shows "${asked.question}" under its header ${asked.header}`, shown || await pages(i))) { all = false; break; }
+        await f.locator('.question.cc-ask:not(.settled) .q-field:not([hidden]) .q-option').first().click();
+        const marked = await until(async () => { const p = await pages(i); return p.answered ? p : null; }, 15000, 100);
+        if (!check(!!marked, `picking an answer of "${asked.question}" marks its header ${asked.header} answered`, marked || await pages(i))) { all = false; break; }
         if (i === 0) {
           const t = await f.evaluate(() => {
             const e = document.querySelector('.question.cc-ask.docked:not(.settled) .q-tab.answered');
@@ -345,8 +372,17 @@ async function run(t) {
           check(!!t && near(t.at, t.size * 1.2), 'the question card: an answered header has its name 1.2em in, after its tick and .2em', t);
         }
       }
-      await f.locator('.question.cc-ask:not(.settled) .perm-actions button.q-submit').first().click().catch(() => {});
+      const submit = () => f.evaluate(() => {
+        const b = document.querySelector('.question.cc-ask:not(.settled) .perm-actions button.q-submit');
+        return b ? { disabled: b.disabled, words: b.textContent } : null;
+      });
+      const ready = all && await until(async () => { const b = await submit(); return b && !b.disabled && b.words.includes('Submit answers') ? b : null; }, 15000, 100);
+      if (all && check(!!ready, 'with both questions answered the main button says Submit answers and can be pressed', ready || await submit())) {
+        await f.locator('.question.cc-ask:not(.settled) .perm-actions button.q-submit').first().click();
+      }
     }
+    /* The turn is over once the page's head says the conversation is idle, which the host sets from the program's
+       result. */
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once the questions are answered', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {

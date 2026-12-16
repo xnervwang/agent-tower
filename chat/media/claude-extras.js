@@ -180,6 +180,11 @@
     }
     return out;
   }
+  /* Where a Status value may break, as Claude Code's panel breaks it: after a slash, backslash or @ that follows a
+     character other than a space or a slash and comes before one other than a slash, and after ://. The pieces between
+     those places, in order; a value with no such place is one piece, an empty one none. */
+  const STATUS_BREAKS = /.*?(?:[^\s/\\][/\\@]|:\/\/)(?=[^/\\])|.+/gs;
+  const statusPieces = (value) => String(value == null ? '' : value).match(STATUS_BREAKS) || [];
 
   /* ---------- the Sandbox dialog ---------- */
 
@@ -2132,6 +2137,7 @@
       if (!dialog) return;
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
       if (dialog.mcpv) mcpStopTimers(dialog.mcpv);
+      if (dialog.readerWatch) dialog.readerWatch.disconnect();
       /* Report a problem keeps what was typed and not sent, for the next time it opens. */
       if (dialog.feedback) feedbackDraft = dialog.feedback.text;
       dialog.cover.remove();
@@ -2370,10 +2376,24 @@
       if (title) s.append(el('h3', 'cl-section-title', title));
       return s;
     };
-    const rowsOf = (rows) => {
+    const readerOn = () => document.body.classList.contains('vscode-using-screen-reader');
+    /* A Status value in `dd` with an invisible place to break between its pieces (statusPieces), for the eye alone; with
+       VS Code's screen reader mode on it is written whole, as the panel writes it then. */
+    const statusValue = (dd, value) => {
+      const pieces = statusPieces(value);
+      if (pieces.length < 2 || readerOn()) { dd.textContent = pieces.join(''); return dd; }
+      pieces.forEach((p, i) => {
+        if (i > 0) { const w = el('wbr'); w.setAttribute('aria-hidden', 'true'); dd.append(w); }
+        dd.append(document.createTextNode(p));
+      });
+      return dd;
+    };
+    /* A dialog's rows; `breaks`: the values are the Status dialog's (statusValue). */
+    const rowsOf = (rows, breaks = false) => {
       const dl = el('dl', 'cl-rows');
       for (const r of rows) {
-        dl.append(el('dt', 'cl-label', r.label), el('dd', `cl-value${r.warn ? ' warn' : ''}`, r.value));
+        const cls = `cl-value${r.warn ? ' warn' : ''}`;
+        dl.append(el('dt', 'cl-label', r.label), breaks ? statusValue(el('dd', cls), r.value) : el('dd', cls, r.value));
       }
       return dl;
     };
@@ -2400,13 +2420,27 @@
       return p;
     };
 
+    /* The open Status dialog draws its values again once VS Code's screen reader mode is turned on or off, as the
+       panel's does; closeDialog stops the watch. */
+    function watchReader() {
+      if (!dialog || dialog.readerWatch || typeof MutationObserver !== 'function') return;
+      const box = dialog;
+      let was = readerOn();
+      box.readerWatch = new MutationObserver(() => {
+        if (dialog !== box || readerOn() === was) return;
+        was = readerOn();
+        paintDialog();
+      });
+      box.readerWatch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
     function drawStatus(d) {
       if (dialog && dialog.mcp) return drawMcp(d);
+      watchReader();
       const out = [];
       if (dialog && dialog.mcpResult) out.push(statusLine(dialog.mcpResult.text, `cl-done${dialog.mcpResult.warn ? ' warn' : ''}`));
       for (const s of statusSections(d)) {
         const sec = section(s.title);
-        sec.append(s.title === 'MCP servers' && d && d.mcpActions === true ? mcpRows(d) : rowsOf(s.rows));
+        sec.append(s.title === 'MCP servers' && d && d.mcpActions === true ? mcpRows(d) : rowsOf(s.rows, true));
         out.push(sec);
       }
       return out.length ? out : [el('p', 'cl-dialog-message', 'Claude Code gave no status.')];
@@ -2419,7 +2453,7 @@
       const servers = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
       servers.forEach((m, i) => {
         const r = rows[i] || { label: String(m.name), value: '' };
-        const dd = el('dd', `cl-value${r.warn ? ' warn' : ''}`, r.value);
+        const dd = statusValue(el('dd', `cl-value${r.warn ? ' warn' : ''}`), r.value);
         const acts = el('span', 'cl-mcp-actions');
         for (const a of mcpActions(m.status)) {
           const mine = busy && busy.name === m.name;
@@ -4838,7 +4872,7 @@
   }
 
   return { bypassSwitchChoices, BYPASS_SWITCH_TEXT, cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
-    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
+    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
