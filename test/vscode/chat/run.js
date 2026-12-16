@@ -65,6 +65,10 @@
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
  * and Agent calls (lib/claude-bash.js).
+ * Its work left running in the background shows on its page: the row of a command run in the background has a hollow
+ * ring until the command ends (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
+ * command's details and Output (lib/t7-bg-map.js); and Focus view's folded row says Thinking…, Started a command and why
+ * Run in background did not move a call (lib/t7-bg-focus.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3632,6 +3636,9 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t7-bg-map')) await require('./lib/t7-bg-map').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
