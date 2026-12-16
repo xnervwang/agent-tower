@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Tests for a conversation that opened but whose history could not be read, as Codex's own page handles one: the page
- * shows Couldn't load messages with Retry; Retry reads the history again and draws it, and the bar goes, or comes back
- * out of its wait when that read fails too. The extension keeps why the first read failed on the conversation.
+ * Tests for a conversation that opened but whose history could not be read: the page says so in a warning line at the
+ * top of its log, as the Claude Code panel's new look says it, with Retry after the words; Retry reads the history again
+ * and draws it, and the line goes, or comes back out of its wait when that read fails too. The extension keeps why the
+ * first read failed on the conversation.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -84,11 +85,12 @@ test('a conversation whose history was read, or a page with nothing to read it a
   try { assert.deepEqual(bars(none.panel), []); } finally { none.panel.dispose(); }
 });
 
-test('the page draws Couldn\'t load messages with Retry, and the extension keeps why the read failed', () => {
+test('the page draws the Claude Code panel\'s warning line with Retry after it, and the extension keeps why the read failed', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'historyFailed'\) \{\n\s*applyHistoryFailed\(m\);/);
   const draw = /function applyHistoryFailed\(m\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(draw, /if \(m\.failed !== true\) \{ if \(loadBar\) loadBar\.hidden = true; return; \}/);
-  assert.match(draw, /el\('span', 'held-text', "Couldn't load messages"\)/);
+  assert.match(PAGE, /const LOAD_FAILED = 'Couldn’t load this session’s earlier messages\.';/);
+  assert.match(draw, /loadBar\.append\(icon\('warning'\), el\('b', 'warning-head', lead\), document\.createTextNode\(LOAD_FAILED\.slice\(lead\.length\)\), retry\);/);
   assert.match(draw, /el\('button', 'held-retry load-retry', 'Retry'\)/);
   assert.match(draw, /retry\.addEventListener\('click', \(\) => \{ retry\.disabled = true; api\.postMessage\(\{ type: 'reloadHistory' \}\); \}\);/);
   assert.match(draw, /loadBar\.querySelector\('\.load-retry'\)\.disabled = m\.busy === true;/);

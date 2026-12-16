@@ -93,7 +93,7 @@ test("a call's input shows a command as typed and one-line arguments as name: va
 
 test('a reply has Copy and Bookmark under it once its turn has ended, and a bookmarked reply is listed with your messages', () => {
   assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', REPLY_COPY\);/);
-  assert.match(PAGE, /const REPLY_COPY = AGENT === 'Codex' \? 'Copy' : 'Copy the reply';/);
+  assert.match(PAGE, /const REPLY_COPY = AGENT === 'Codex' \? 'Copy response' : 'Copy the reply', REPLY_COPY_NAME = AGENT === 'Codex' \? `\$\{REPLY_COPY\} to clipboard` : REPLY_COPY;/);
   assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);/);
   assert.match(PAGE, /keep\(\{ bookmarks: \[\.\.\.marked\]\.slice\(-200\) \}\);/, 'the page state keeps the bookmarks');
   const items = [{ id: 'i1', kind: 'user', text: 'hi', at: 1 }, { id: 'i2', kind: 'text', text: '## Why it failed\nThe float.', at: 2 },
@@ -228,9 +228,9 @@ test('every agent\'s empty page has its wordmark, its words and the latest conve
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });
 
-test('on Codex\'s page a reply\'s Copy says Copy, then Copied for two seconds; its row shows whether or not the pointer is on the reply, as on the other pages', () => {
+test('on Codex\'s page a reply\'s Copy says Copy response, as the Claude Code panel\'s, and keeps its words while it shows a check for two seconds; its row shows whether or not the pointer is on the reply, as on the other pages', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(PAGE, /act\.setAttribute\('aria-label', 'Copied'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY\); \}, AGENT === 'Codex' \? 2000 : 1500\);/);
+  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+setTimeout\(\(\) => \{[^}]*act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY_NAME\); \}, AGENT === 'Codex' \? 2000 : 1500\);/);
   assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.reply > .reply-acts'), 'no rule that hides it until the pointer comes');
   assert.match(CSS, /\.reply-acts \{\n\s+display: flex;\n\s+gap: 4px;\n\s+margin-top: 8px;\n\}/);
 });
