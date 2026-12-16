@@ -446,6 +446,30 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.
   color: inherit;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
+/* The arrow itself drawn in lines, as the panel's new look draws its small icons, in place of the icon font's chevron
+   (chat.css): 1px less than the chat's text rounded down to an even size, so 12px at its 13px, a caret 1.67 units wide
+   in a 16-unit square with round ends and joins, in the answer's own colour; pointing up while the list it opens is
+   open. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more::before {
+  --cc-more-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  content: '';
+  flex: none;
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  background: currentColor;
+  -webkit-mask: var(--cc-more-sign) center / 100% 100% no-repeat;
+  mask: var(--cc-more-sign) center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.grant-open[data-decision] > .perm-more::before {
+  --cc-more-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10l4-4 4 4'/%3E%3C/svg%3E");
+}
+/* With the system's colours forced, a background is forced too: the arrow keeps the button's text colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
 /* The box for other words: 28px high, 8px under No (the answers' 4px and its own 4px), in the card's dark well with no
    edge until it has the focus, its number where the answers have theirs and its words 30px in, in the strong ink, the
    placeholder in the quiet ink; the hover fill under the pointer; with the focus, the input's own background inside a
