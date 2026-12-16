@@ -2687,10 +2687,11 @@
         Observer: window.MutationObserver }) || {};
     }
   }
+  /* A card's lines are coloured in stretches between its counts of lines left out, as a call's row is. */
   function cardPainter(path) {
     if (!CD) return null;
     themeColors();
-    return CD.painter(HL, path, document);
+    return CD.changePainter(HL, { path }, document);
   }
   function rowPainter(change) {
     if (!CD || !change) return null;
@@ -3825,6 +3826,28 @@
     };
     if ((NEW_LOOK || AGENT === 'Codex') && entry.form) entry.form.addEventListener('change', sayEnter);
     if (entry.ccTabs && entry.form) entry.form.addEventListener('input', sayEnter);
+    /* The arrow keys on the new look's card, as its panel takes them: Up and Down move the focus to the answer of the
+       question shown above or below the one that has it, from the last round to the first, from the headers' row to the
+       first or the last, and pick nothing; Enter on an answer not picked picks it, as Space does. The answers are radio
+       buttons, whose own arrow keys pick as they move, Left and Right too where there is no question to go to: on the
+       card no arrow key picks. Not while the question is folded, nor in Other's box. */
+    if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const choice = !!t && t.tagName === 'INPUT' && (t.type === 'radio' || t.type === 'checkbox');
+      if (!t || entry.askFolded || (!choice && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
+      if (!entry.askHead.contains(t) && !entry.form.contains(t)) return;
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (t.type === 'radio' && plain) e.preventDefault(); return; }
+      if (e.key === 'Enter' && choice && !t.checked && plain) { e.preventDefault(); e.stopPropagation(); t.click(); return; }
+      if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || (e.altKey && (e.ctrlKey || e.metaKey))) return;
+      const shown = [...entry.form.querySelectorAll('.q-field')].find((f) => !f.hidden);
+      const answers = shown ? [...shown.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox') : [];
+      if (!answers.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const at = answers.indexOf(t);
+      answers[e.key === 'ArrowUp' ? (at <= 0 ? answers.length - 1 : at - 1) : (at >= answers.length - 1 ? 0 : at + 1)].focus();
+    });
     /* Out of the log the log's own click handling does not see its buttons. */
     entry.el.addEventListener('click', (e) => {
       if (entry.el.parentElement !== dock) return;
@@ -6463,6 +6486,10 @@
      goes to the next place. */
   function openPlaces(entry, anchor) {
     if (!entry || !entry.item || entry.item.decision || entry.sent) return;
+    /* From here on the second answer is at least as high as it is now, as the panel's is once opened, so that a
+       shorter place picked from the menu does not move what is under it. */
+    const second = entry.decide[1];
+    second.style.minHeight = `${second.offsetHeight}px`;
     if (!RC) { turnPlace(entry, 1); return; }
     entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, card: entry.el, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
       onPick: (to) => turnPlace(entry, 0, to),

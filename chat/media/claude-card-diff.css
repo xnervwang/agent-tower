@@ -197,7 +197,8 @@ body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied
 body:not([data-agent="Codex"]) .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx) {
   padding-left: 10px;
 }
-body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del) {
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del),
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-split > .diff-row:is(.d-add, .d-del) {
   border-left: 2px solid transparent;
   padding-left: 8px;
 }
