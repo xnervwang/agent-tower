@@ -320,9 +320,9 @@ function readSignIn() {
   const box = document.getElementById('cxSignIn');
   if (!box || box.hidden) return null;
   const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
-  const logo = box.querySelector('.cx-signin-logo');
-  const ways = [...box.querySelectorAll('.cx-signin-method')].map((m) => {
-    const b = m.querySelector('.cx-signin-way');
+  const logo = box.querySelector('.signin-logo');
+  const ways = [...box.querySelectorAll('.signin-method')].map((m) => {
+    const b = m.querySelector('.signin-way');
     const note = b && document.getElementById(b.getAttribute('aria-describedby') || '');
     const cs = getComputedStyle(m);
     return { name: text(b), note: text(note), main: m.classList.contains('main'), bg: cs.backgroundColor, button: b && b.tagName };
@@ -333,14 +333,14 @@ function readSignIn() {
   const primary = getComputedStyle(probe).backgroundColor;
   probe.remove();
   const key = box.querySelector('.cx-signin-key');
-  const err = box.querySelector('.cx-signin-error');
-  const q = box.querySelector('.cx-signin-question');
+  const err = box.querySelector('.signin-error');
+  const q = box.querySelector('.signin-question');
   return {
     logo: logo ? { words: text(logo), role: logo.getAttribute('role'), name: logo.getAttribute('aria-label') } : null,
     question: text(q), ways, primary, more: /More options/.test(box.textContent),
-    busy: text(box.querySelector('.cx-signin-busy')),
+    busy: text(box.querySelector('.signin-busy')),
     key: key ? { label: text(key.querySelector('.cx-signin-label')).replace(/\s*$/, ''), hint: (key.querySelector('.cx-signin-input') || {}).placeholder || '',
-      next: [...key.querySelectorAll('.cx-signin-button')].map((b) => ({ text: text(b), off: b.disabled })), cloud: text(key.querySelector('.cx-signin-keynote')) } : null,
+      next: [...key.querySelectorAll('.signin-button')].map((b) => ({ text: text(b), off: b.disabled })), cloud: text(key.querySelector('.cx-signin-keynote')) } : null,
     error: err ? { text: text(err), role: err.getAttribute('role'), overQuestion: !!q && !!(err.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING) } : null,
   };
 }
@@ -389,25 +389,25 @@ async function runSignIn(t) {
       expect: 'The chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", then a card filled with the blue button colour, "Sign in with ChatGPT" with "Use your ChatGPT plan and its rate limits" under it, and under that one framed list of two cards, "Use API Key" (Pay for API usage with an OpenAI API key) and "Use device code" (Sign in with ChatGPT by entering a code in the browser, ...). No "More options", no message box.' });
 
     /* The API key step, and a key the stand-in does not take. */
-    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .cx-signin-way')].find((x) => x.textContent.trim() === 'Use API Key'); if (b) b.click(); });
+    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .signin-way')].find((x) => x.textContent.trim() === 'Use API Key'); if (b) b.click(); });
     const keyStep = await until(() => home.evaluate(readSignIn).then((s) => (s && s.key ? s : null)), 5000);
     check(!!keyStep && keyStep.key.label === 'Enter your OpenAI API key' && keyStep.key.hint === 'sk-...' && /Cloud chats disabled with API key/.test(keyStep.key.cloud) && /Get API Key/.test(keyStep.key.cloud)
       && keyStep.key.next.map((b) => `${b.text}${b.off ? ' (off)' : ''}`).join(', ') === 'Continue (off), Back',
     'Use API Key is a step of the same page: the key\'s box, Cloud chats disabled with API key and Get API Key, Continue dimmed until a key is typed, and Back', keyStep && keyStep.key);
     await home.fill('#cxSignIn .cx-signin-input', 'sk-window-step');
-    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .cx-signin-button')].find((x) => x.textContent.trim() === 'Continue'); if (b) b.click(); });
+    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .signin-button')].find((x) => x.textContent.trim() === 'Continue'); if (b) b.click(); });
     const refused = await until(() => home.evaluate(readSignIn).then((s) => (s && s.error ? s : null)), 15000);
     check(!!refused && /^Sign-in failed: /.test(refused.error.text) && refused.error.role === 'alert' && !!refused.key
       && refused.key.next.map((b) => `${b.text}${b.off ? ' (off)' : ''}`).join(', ') === 'Continue, Back' && !(await notices(page)).some((n) => /Sign-in failed/.test(n)),
     'a key Codex does not take leaves the step open with the reason in the page, Continue and Back ready, and no notification for it', { refused, notices: await notices(page) });
     await shot('cxs2-codex-signin-key', { features: ['cx-chrome-signin'], part,
       expect: 'The sign-in page\'s API key step under the "Codex" wordmark: "Enter your OpenAI API key" over a box holding "sk-window-step", the line "Cloud chats disabled with API key" with a "Get API Key" link, a line with a red error mark beginning "Sign-in failed:", then a blue Continue and a Back, each as wide as its word. No error notification at the bottom right of the window.' });
-    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .cx-signin-button')].find((x) => x.textContent.trim() === 'Back'); if (b) b.click(); });
+    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .signin-button')].find((x) => x.textContent.trim() === 'Back'); if (b) b.click(); });
     const back = await until(() => home.evaluate(readSignIn).then((s) => (s && !s.key && s.ways.length === 3 ? s : null)), 5000);
     check(!!back, 'Back goes to the three ways in again', back);
 
     /* Sign in with ChatGPT, which the stand-in cannot start: the reason goes over the question. */
-    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .cx-signin-way')].find((x) => x.textContent.trim() === 'Sign in with ChatGPT'); if (b) b.click(); });
+    await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .signin-way')].find((x) => x.textContent.trim() === 'Sign in with ChatGPT'); if (b) b.click(); });
     const failed = await until(() => home.evaluate(readSignIn).then((s) => (s && s.error && s.ways.length ? s : null)), 15000);
     check(!!failed && /^Sign-in failed: /.test(failed.error.text) && failed.error.overQuestion && failed.question === 'How do you want to sign in?',
       'a sign-in that could not start says why over the question, the three ways still under it', { failed, notices: await notices(page) });
