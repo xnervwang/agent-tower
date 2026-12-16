@@ -128,9 +128,10 @@ h1 {
   padding: 12px 0;
   border-bottom: 1px solid var(--rule);
 }
+/* A row's words keep at least this much of it beside a wide choice, which shrinks instead. */
 .row-text {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: min(40%, 160px);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -161,7 +162,8 @@ h1 {
   color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
 }
 .row-ctrl {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -358,9 +360,10 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   color: var(--vscode-foreground);
 }
 .pick {
-  flex: none;
+  flex: 0 1 auto;
   width: auto;
-  max-width: 260px;
+  min-width: 0;
+  max-width: min(260px, 100%);
   padding: 3px 6px;
   border: 1px solid var(--vscode-dropdown-border, var(--rule));
   border-radius: 6px;
@@ -370,8 +373,10 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 
 /* The tabs over MCP servers and Plugins, with their counts, and the search field at their right. */
+/* As on Codex's page, the search goes under the tabs when they do not fit beside it. */
 .tabs-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -521,26 +526,12 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   color: var(--muted);
 }
 
-/* AGENTS.md: its name and description beside View source and Save, then the preview or the source. */
+/* Codex instructions: its name and description beside Save, then the text of AGENTS.md. */
 .instructions-head {
   align-items: flex-start;
 }
 .instructions-head .row-text {
   flex: 1 1 auto;
-}
-.head-actions {
-  display: flex;
-  gap: 8px;
-}
-.instructions.preview {
-  min-height: 136px;
-  max-height: 320px;
-  overflow-y: auto;
-  resize: none;
-  cursor: text;
-}
-.instructions.preview > :first-child {
-  margin-top: 0;
 }
 
 /* The forms of an MCP server and a marketplace: one field under another, the buttons at the end. */

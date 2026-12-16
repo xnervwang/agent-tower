@@ -10,9 +10,10 @@
  *
  *   General           what Codex's General section sets, in this extension's own settings: App language (Auto detect:
  *                     the pages follow VS Code), Review delivery, Show context usage, Send message and Follow-up
- *                     behavior; read and written without Codex
+ *                     behavior, read and written without Codex; and Speed, the speeds Codex offers the tab's model
+ *                     (serviceTiers), shown while it offers one besides standard and written through Codex
  *   Configuration     config.toml, with Open config.toml, and a box for each warning Codex gave about it
- *   Personalization   AGENTS.md drawn as Markdown or its source, with Save (Ctrl+S), and Codex's memories: Enable Codex
+ *   Personalization   Codex instructions, AGENTS.md's text to edit, with Save (Ctrl+S), and Codex's memories: Enable Codex
  *                     memories, Allow memories from tool-assisted chats, Delete Codex memories (after asking); left out
  *                     when this Codex has no memories feature
  *   Usage & billing   listed with a ChatGPT sign-in or a model provider that reports its own usage: the plan's limits
@@ -36,7 +37,7 @@
  * the page lets the user pick one. One tab at most; opening it again brings it to the front for the Codex asked for.
  *
  * Page messages: ready, read { section, refresh? }, peek { section } (read without making it the section shown),
- * setGeneral { key, value }, openDocs { url }, channel { name }, setMcp { name, enabled }, saveMcp { name, config },
+ * setGeneral { key, value } (Speed's value a speed's id, '' for standard), openDocs { url }, channel { name }, setMcp { name, enabled }, saveMcp { name, config },
  * removeMcp { name }, loginMcp { name }, restartMcp, setHook { key, enabled }, trustHooks { keys }, setPlugin { id,
  * enabled }, uninstallPlugin { id }, addMarketplace { source, refName, sparsePaths }, removeMarketplace { name },
  * upgradeMarketplace { name }, setSkill { path, enabled }, saveInstructions { contents }, setMemories { enabled?,
@@ -83,8 +84,6 @@ const RESET_WORDS = Object.freeze({ reset: 'Usage limits reset', nothingToReset:
 /* Where View plans may go. */
 const PLANS = /^https:\/\/chatgpt\.com\//;
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
-/* markdown-it's browser build, which Personalization draws AGENTS.md's preview with. */
-const MARKDOWN_IT = ['..', 'node_modules', 'markdown-it', 'dist', 'browser'];
 const TRUST = 'Trust';
 /* The computer Codex's page names in Personalization: in VS Code, the local one, Local. */
 const HOST_NAME = 'Local';
@@ -103,7 +102,8 @@ const OVERRIDDEN = Object.freeze({
   personalization: 'Memory settings are overridden by another config layer',
 });
 /* The section each of the engine's change events is about. */
-const SECTION_OF = Object.freeze({ mcpServers: 'mcp', hooks: 'hooks', plugins: 'plugins', skills: 'skills', memories: 'personalization', instructions: 'personalization' });
+const SECTION_OF = Object.freeze({ mcpServers: 'mcp', hooks: 'hooks', plugins: 'plugins', skills: 'skills', memories: 'personalization', instructions: 'personalization',
+  serviceTier: 'general' });
 
 const str = (v, max = 400) => (typeof v === 'string' ? v.slice(0, max) : '');
 const pos = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
@@ -193,12 +193,36 @@ function createCodexSettings(deps) {
       /* The shortcuts' modifier is ⌘ on macOS, as Codex's page writes them for the platform its host runs on. */
       platform: process.platform };
   }
+  /* General's Speed as last read: the speeds Codex offers besides standard and the one in use, or null for no row. */
+  let speedRead = null;
+  async function readSpeed() {
+    const e = engine();
+    if (!e || typeof e.serviceTiers !== 'function') return null;
+    try {
+      const st = await e.serviceTiers(where());
+      const tiers = (st && st.available === true && Array.isArray(st.tiers) ? st.tiers : []).filter((t) => t && str(t.id, 100))
+        .map((t) => ({ id: str(t.id, 100), name: str(t.name, 100) || str(t.id, 100), description: str(t.description, 400), kind: t.kind === 'fast' || t.kind === 'ultrafast' ? t.kind : null }));
+      return tiers.length ? { tiers, selected: str(st.selected, 100) || null } : null;
+    } catch (err) {
+      log(`Codex Settings, speed: ${messageOf(err)}`);
+      return null;
+    }
+  }
+  /* Speed writes a speed Codex offered, or standard ('' or null). */
+  async function setSpeed(value) {
+    const e = engine();
+    const tier = typeof value === 'string' && value ? value.slice(0, 100) : null;
+    if (!e || typeof e.setServiceTier !== 'function' || !speedRead || (tier && !speedRead.tiers.some((t) => t.id === tier))) return;
+    await e.setServiceTier({ ...where(), tier });
+  }
+
   async function setGeneral(key, value) {
     const c = config();
     const target = vscode.ConfigurationTarget ? vscode.ConfigurationTarget.Global : true;
     try {
       const g = GENERAL[key];
       if (g) { if (g.values.includes(value)) await c.update(g.key, value, target); }
+      else if (key === 'speed') await setSpeed(value);
       else if (key === 'send' && SENDS.includes(value)) {
         if (declared(ENTER)) await c.update(ENTER, value, target);
         else if (value !== 'cmdIfMultiline') await c.update(CTRL_ENTER, value === 'cmdAlways', target);
@@ -239,7 +263,17 @@ function createCodexSettings(deps) {
   /* Reads section `name` and gives it to the page; true when it was read. */
   async function read(name) {
     if (!SECTIONS.includes(name)) return false;
-    if (name === 'general') { post({ type: 'section', section: name, data: general() }); return true; }
+    if (name === 'general') {
+      /* The rows of this extension's settings at once, with Speed as last read; then Speed as Codex says it now. */
+      const withSpeed = () => (speedRead ? { ...general(), speed: speedRead } : general());
+      post({ type: 'section', section: name, data: withSpeed() });
+      const e = engine();
+      if (e && typeof e.serviceTiers === 'function') {
+        speedRead = await readSpeed();
+        post({ type: 'section', section: name, data: { ...general(), speed: speedRead } });
+      }
+      return true;
+    }
     const e = engine();
     if (!e) { post({ type: 'section', section: name, error: 'Codex has not started in this window.' }); return false; }
     const o = where();
@@ -523,6 +557,8 @@ function createCodexSettings(deps) {
       if (typeof e.onDidChangeAccountInfo === 'function') {
         offAccount = e.onDidChangeAccountInfo(() => {
           if (panel) postNav().catch(() => {});
+          /* Codex offers speeds by the sign-in. */
+          if (panel && section === 'general') read('general').catch(() => {});
           if (!panel || section !== 'usage' || usageReading) return;
           usageReading = true;
           read('usage').finally(() => { usageReading = false; });
@@ -538,7 +574,6 @@ function createCodexSettings(deps) {
   function html(webview) {
     const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, 'media', name));
     const icons = webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, ...CODICONS, 'codicon.css'));
-    const md = webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, ...MARKDOWN_IT, 'markdown-it.umd.min.js'));
     const nonce = crypto.randomBytes(16).toString('base64');
     const src = webview.cspSource;
     return `<!DOCTYPE html>
@@ -554,7 +589,6 @@ function createCodexSettings(deps) {
 <body>
 <nav id="nav" aria-label="Settings"></nav>
 <main id="main"></main>
-<script nonce="${nonce}" src="${md}"></script>
 <script nonce="${nonce}" src="${media('codex-settings.js')}"></script>
 </body>
 </html>`;
@@ -578,7 +612,7 @@ function createCodexSettings(deps) {
       const root = vscode.Uri.joinPath(deps.extensionUri, 'media');
       panel = vscode.window.createWebviewPanel(VIEW_TYPE, TITLE, vscode.ViewColumn.Active, {
         enableScripts: true, retainContextWhenHidden: true,
-        localResourceRoots: [root, vscode.Uri.joinPath(deps.extensionUri, ...CODICONS), vscode.Uri.joinPath(deps.extensionUri, ...MARKDOWN_IT)],
+        localResourceRoots: [root, vscode.Uri.joinPath(deps.extensionUri, ...CODICONS)],
       });
       panel.iconPath = new vscode.ThemeIcon('settings-gear');
       panel.webview.html = html(panel.webview);
