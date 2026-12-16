@@ -80,8 +80,10 @@ async function judge(t, f, v, kind, want, tag) {
   if (typeof heads.ariaSnapshot !== 'function') { console.log('  note  this Playwright has no ariaSnapshot; the accessibility tree is not read'); return; }
   const trees = [];
   for (let i = 0; i < want.length; i++) trees.push(await heads.nth(i).ariaSnapshot({ timeout: 5000 }).catch((e) => `(${e.message})`));
-  check(want.every((w, i) => trees[i].includes(w.label) && !trees[i].includes(w.counts)),
-    `${tag}, ${kind}: each row's button is named with its count's words, not its marks`, trees);
+  /* The button's own name is on the snapshot's first line; the image, with the marks it draws, is listed under it. */
+  const nameOf = (yaml) => { const m = /^- '?button "((?:[^"\\]|\\.)*)"/.exec(String(yaml)); return m ? m[1] : null; };
+  check(want.every((w, i) => { const n = nameOf(trees[i]); return n !== null && n.includes(w.label) && !n.includes(w.counts) && trees[i].includes(`img "${w.label}"`); }),
+    `${tag}, ${kind}: each row's button is named with its count's words, not its marks, the count an image of that name in it`, trees);
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -113,13 +115,15 @@ async function run(t) {
         const v = (await until(async () => { const r = await f.evaluate(readCounts); return r.light === (kind === 'light') && r.rows.length >= calls.length ? r : null; }, 20000, 300)) || await f.evaluate(readCounts);
         check(v.agent === 'Claude Code', 'the page is a Claude Code page', v.agent);
         await judge(tt, f, v, kind, calls, 'Claude Code');
+        /* The first row with a count at the top of the log, the next two under it. */
+        await f.evaluate(() => { const s = document.querySelector('#log .tool > .tool-head > .tool-state[role="img"]'); if (s) s.closest('.tool').scrollIntoView({ block: 'start' }); });
         await tt.page.mouse.move(5, 5);
         if (kind === 'dark') {
           await shot('count-label-01-claude-dark', { features: ['claude-count-label'], part: C.EDITOR,
-            expect: 'A Claude Code conversation in Dark Modern after the turn: the rows "Edit limits.js" with "+1 −1" at its right end in green and red, "Write total.js" with "+3", "Edit table.js" with "+1,204 −31" and "Edit notes.md" with "−2" in red, each with its lines under it, then the reply "The limit is 12, the total is written, the table is filled and the drafts are gone." The words a screen reader says for the counts ("1 line added, 1 removed") are not drawn. Not: a count written out in words, "+0", a hyphen in place of the minus sign, or a row without its count.' });
+            expect: 'A Claude Code conversation in Dark Modern after the turn, from the top: the row "Edit limits.js" with "+1 −1" at its right end in green and red and its two changed lines under it, the row "Write total.js" with "+3" in green and its three numbered lines, then the row "Edit table.js" with "+1,204 −31" and the start of its removed lines "old row 1", "old row 2"… The words a screen reader says for the counts ("1 line added, 1 removed") are not drawn. Not: a count written out in words, "+0" or "−0", a hyphen in place of the minus sign, or a row without its count.' });
         } else {
           await shot('count-label-02-claude-light', { features: ['claude-count-label'], part: C.EDITOR,
-            expect: 'The same rows in Light Modern, on white: "+1 −1", "+3", "+1,204 −31" and "−2" at the right ends of the four rows in a dark green and a dark red. Not: a count written out in words, light-coloured counts, or a hyphen in place of the minus sign.' });
+            expect: 'The same rows in Light Modern, on white: "+1 −1" at the right end of "Edit limits.js", "+3" at that of "Write total.js" and "+1,204 −31" at that of "Edit table.js", in a dark green and a dark red. Not: a count written out in words, light-coloured counts, or a hyphen in place of the minus sign.' });
         }
       }
       await setTheme(DARK);
