@@ -1,6 +1,6 @@
 # Plan bar
 
-Agent Tower's chat pages show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises yours.
+Agent Tower's chat pages show a bar just above your conversation's message box with counts of [work plan](work-plan.md#rows-and-states) rows by state, the number of questions waiting for you and which conversation [supervises](supervisor.md) yours.
 
 ![The plan bar above the message box of a Claude Code conversation, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
 
@@ -27,11 +27,11 @@ Use Enter or Space to activate the bar or the `to decide` capsule. These keys al
 
 ## Waiting rows in the hover lists
 
-When a row waits for another conversation or another row, a second line in the hover list tells you which one. The second line starts under the row's title, in both its state bubble's list and the `Plan` list. A list with a link stays open briefly after your pointer leaves the bar so you can reach the link.
+When a row waits for another conversation or another row in the same plan, a second line in the hover list tells you which one. The second line starts under the row's title, in both its state bubble's list and the `Plan` list. A list with a link stays open briefly after your pointer leaves the bar so you can reach the link.
 
 For a conversation, the line reads `waiting for "<title>"`, with the same title you see in the **Work plan** view (see [Rows that wait for something](work-plan.md#rows-that-wait-for-something)). Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is the first doing row in that conversation's plan. If it has no doing row, nothing appears.
 
-Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If you closed the tab and the agent is still running in Agent Tower's background process, the link reopens the tab in this window without checking other windows first. When no window shows the linked conversation, Agent Tower opens it in this window if it's one of its own Claude Code, Codex or OpenCode conversations. For a conversation added to the list by another extension, that extension must support opening it in this window. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
+Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the [**Conversations** view](conversations-panel.md#the-conversations-view). If you closed the tab and the agent is still running in Agent Tower's background process, the link reopens the tab in this window without checking other windows first. When no window shows the linked conversation, Agent Tower opens it in this window if it's one of its own Claude Code, Codex or OpenCode conversations. For a linked conversation that another extension adds, that extension must support opening it in this window. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 
 A row that waits for row 3 gets the line `waiting for row 3 "<title>"`. Once row 3 closes, the line ends with `(done)` or `(dropped)`. Click the row link to show this conversation's plan in the **Work plan** view, with row 3 selected and the rows it sits under expanded. A missing row shows as `waiting for row 3 (no such row)`, and clicking it shows the plan with nothing selected.
 

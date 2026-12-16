@@ -6,13 +6,13 @@ The **Conversations** sidebar shows this workspace's Claude Code, Codex and Open
 
 ## Open the sidebar
 
-Click `Agent Tower - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Tower icon for the **Work plan** view. The icon's badge counts the conversations in this project that are waiting for you, those with a red dot or red ring, including conversations from agents you hide in the list.
+Click `Agent Tower - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Tower icon for the **Work plan** view. The icon's badge counts the conversations in this [project](#what-the-list-shows) that are waiting for you, those with a red dot or red ring, including conversations from agents you hide in the list.
 
 Hover over the icon to see the count as text, for example `3 conversations need you`. The [status bar count](notifications.md#the-status-bar-count) covers every project on this machine.
 
 ## What the list shows
 
-Agent Tower lists Claude Code, Codex and OpenCode conversations whose folder is inside one of this window's workspace folders or in another worktree of the same Git repository. Other extensions decide which of their conversations to add to the list. The list keeps its own records per project and shares them across VS Code windows on this machine.
+Agent Tower lists Claude Code, Codex and OpenCode conversations whose working folder is inside one of this window's workspace folders or in another worktree of the same Git repository. Other extensions decide which of their conversations to add to the list. The list keeps its own records per project and shares them across VS Code windows on this machine.
 
 The project is identified by the saved workspace file or, if there isn't one, by the first workspace folder. Groups, archive marks, pins, title colours and read marks apply across agents. If you change one of these in one window, every other window for the same project updates at once.
 
@@ -26,7 +26,7 @@ The note for OpenCode versions older than 1.19.6 explains that you need to updat
 
 ## Start a conversation
 
-At the top of the sidebar, the New bar starts with the logo of the agent you'll use for new conversations. A small arrow sits beside the logo. Choose where the conversation opens with the two halves of the split button next to the logo, `New in tab` and `New in sidebar`. Click the hourglass next to the split button to make your next conversation [temporary](temporary-conversations.md). By default, Agent Tower deletes it 10 minutes after you close it (`agentTower.temporaryConversations.deleteAfterMinutes`).
+At the top of the sidebar, the New bar starts with the logo of the agent you'll use for new conversations. A small arrow sits beside the logo. Choose where the conversation opens with the two halves of the split button next to the logo, `New in tab` and `New in sidebar`. `New in sidebar` opens the conversation in the **Agent Tower Chat** view. Click the hourglass next to the split button to make your next conversation [temporary](temporary-conversations.md). By default, Agent Tower deletes it 10 minutes after you close it (`agentTower.temporaryConversations.deleteAfterMinutes`).
 
 ![The New bar at the top of the Conversations sidebar, with the agent's logo, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
@@ -50,7 +50,7 @@ Each header shows how many rows match your [current filter](#narrow-the-list). C
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else, in another VS Code window, a terminal or another program. Muted blue, between that blue and grey: no tab shows it, but its agent still runs it in the background; it stays among the open conversations and out of `Recently closed`, and clicking it opens its tab here again. Grey: closed in this window lately, one of the last 50 closed here; its tooltip adds "still running" while the conversation runs |
+| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else, in another VS Code window, a terminal or another program. Muted blue, between the solid blue and grey: no tab shows it, but its agent still runs it in the background; it stays among the open conversations and out of `Recently closed`, and clicking it opens its tab here again. Grey: closed in this window lately, one of the last 50 closed here; its tooltip adds "still running" while the conversation runs |
 | Agent logo | The agent the conversation runs in |
 | Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a question while it is still working. Green: a turn is running. Green ring: only background work runs. No dot: stopped, with nothing asked |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
@@ -95,12 +95,12 @@ A row's details appear after your pointer rests on it for 600 ms.
 | `Started <date and time>`, `Last active <date and time>` | When its agent reports them |
 | `Deleted on <date> (in <time>): <days> days after it was archived or last active, whichever is later` | In Archived, where `<days>` is the `agentTower.sessions.deleteAfterDays` setting. For a conversation the list doesn't delete when it's due, the reason instead, such as `Not deleted automatically: it is pinned` |
 | `A dialog waits for you`, `Asked you a question and stopped`, `Asked you a question and is still working`, `A turn is running`, `Background work is running` | When the row has a dot |
-| `Supervisors: <title> (lead); observing: <title>` | When other conversations supervise it, lead first: `no lead` when it has only observers, and `not open` after a supervisor that is not open: no VS Code window shows it, and its agent does not go on in Agent Tower's background process |
+| `Supervisors: <title> (lead); observing: <title>` | When other conversations [supervise](supervisor.md#see-who-leads-a-conversation) it, lead first: `no lead` when it has only observers, and `not open` after a supervisor that is not open: no VS Code window shows it, and its agent does not go on in Agent Tower's background process |
 | `Open in this window`, `Open in this window, in the sidebar`, `Open in the VS Code window "<name>"`, `Running in the background, no tab open`, `Runs in <place>` | Where it is open, and where a turn runs |
 | `Worktree: <name>`, `Open in 2 processes at once` | When they apply. When its agent names the processes, `Claude Code runs this conversation in 2 processes at once, and what is sent to it can reach any of them:` instead, then a line for each: `pid <pid>, started <date and time>, in <place>`, the place being the window that shows it when Agent Tower runs it |
 | Its agent's badges and extra lines | When its agent adds them |
 
-The details box appears below the row or, if there isn't room, above it. Buttons in the New bar, the filter button and the buttons on each row show their names in a similar box after you hover for 400 ms.
+The details box appears below the row or, if there isn't room, above it. Buttons in the New bar, the filter-menu button below it and the buttons on each row show their names in a similar box after you hover for 400 ms.
 
 ## Open a conversation
 

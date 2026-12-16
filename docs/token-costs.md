@@ -1,8 +1,8 @@
 # Token costs
 
-Agent Tower's chat pages set up the work plan plugin for OpenCode, Claude Code and Codex conversations. Some features use tokens because the plugin adds text to your agent's context. You choose which Agent Tower features run with the token mode setting.
+Agent Tower's chat pages set up the [work plan](work-plan.md) plugin for OpenCode, Claude Code and Codex conversations. Some features use tokens because the plugin adds text to your agent's context. You choose which Agent Tower features run with the token mode setting.
 
-What Agent Tower displays in VS Code uses no tokens, but some actions send text to a conversation or start the agent's own model calls. Agent Tower sends supervisor notices and handoffs to a supervisor conversation; an idle supervisor then starts a turn. Depending on the token mode (see the table below), Agent Tower sends a wake-up prompt when it's due in Codex and notifies a Codex or Claude Code conversation when a command it left running detached or a background session it left running stops. Compacting a conversation starts a model call. In Claude Code and OpenCode, click the context ring under the message box, then choose **Compact** in the **Context usage** dialog. In Codex, clicking the ring starts compaction directly. Another way to start model calls in Codex is to choose **Resume Goal**, which lets the goal start turns.
+What Agent Tower displays in VS Code uses no tokens, but some actions send text to a conversation or start the agent's own model calls. Agent Tower sends supervisor notices and handoffs to a [supervisor](supervisor.md) conversation; an idle supervisor then starts a turn. Depending on the token mode (see the table below), Agent Tower sends a wake-up prompt when it's due in Codex and notifies a Codex or Claude Code conversation when a command it left running detached or a background session it left running stops. Compacting a conversation starts a model call. In Claude Code and OpenCode, click the context ring under the message box, then choose **Compact** in the **Context usage** dialog. In Codex, clicking the ring starts compaction directly. Another way to start model calls in Codex is to choose **Resume Goal** on a conversation with a paused goal, which lets the goal start turns.
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
@@ -29,7 +29,7 @@ The features are described in [What each feature adds](#what-each-feature-adds).
 | Interface features | Nothing: it adds nothing to the agent's context. Claude Code and Codex stop loading the work plan plugin in conversations started after the switch; in OpenCode the plugin stays loaded but gives the model no tools |
 | Essential features | The work plan, the time-zone note, the image note, the supervisor note and the note on a message from another conversation |
 | All features (default) | Essential features, plus the conversation brief, wake-ups and detached-command notices |
-| Custom | Each feature with a setting follows it. All are on until you turn one off, except skill search, whose default `auto` turns it on only where the agent's skill list falls short; the notes without a setting stay on. The conversation brief comes with the work plan, so it needs the work plan on too |
+| Custom | Each feature with a setting follows it. All are on until you turn one off, except skill search, whose default `auto` turns it on only where the agent's list leaves skills out or cuts descriptions short; the supervisor note and the note on a message from another conversation, which have no setting, stay on. The conversation brief comes with the work plan, so it needs the work plan on too |
 
 ![The token mode entry's hover, listing what the mode adds to the agent's context](../images/shots/token-mode-hover.png)
 
@@ -67,7 +67,7 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 
 | Feature | What it adds to the agent's context | About how much | Interface features | Essential features | All features | Custom |
 | --- | --- | --- | --- | --- | --- | --- |
-| Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of at least 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, with no plan tools | On | On | `agentTower.chat.workPlan` |
+| Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of at least 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000 for the plan text; 300 to 1,000 for each reminder | Off, with no plan tools | On | On | `agentTower.chat.workPlan` |
 | Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context. In Codex, only where no chat page has sent your zone in the conversation, as in `codex exec`, the terminal client and sub-agents | 300 | Off | On | On | `agentTower.chat.tellOpenCodeYourTimeZone`, `agentTower.chat.tellClaudeYourTimeZone`, `agentTower.chat.tellCodexYourTimeZone` |
 | Conversation brief | A request to keep the conversation's summary and status up to date, and the brief itself, with the plan | 80 to 500 with each message, plus up to 640 for the brief; 400 to 700 at the end of a turn when an update of the brief is due | Off | Off | On | `agentTower.chat.conversationBrief` |
 | Wake-ups (Codex conversations) | A prompt the model scheduled, sent to its conversation when it is due, while a VS Code window shows the conversation | The prompt | Off | Off | On | `agentTower.chat.codex.wakeUps` |
@@ -89,8 +89,8 @@ Besides the features above, these go to the model too. Sizes are in characters, 
 | Supervisor guide (OpenCode conversations) | The supervisor skill's text, in a conversation that supervises: on its first turn as a supervisor, after each compaction, and when the guide changes | 45,200 | **Interface features** |
 | Plan in the compaction request (OpenCode conversations) | The plan file, in the request that writes the compaction's summary | Up to 6,000 | **Interface features**, or the work plan off in **Custom** |
 | Supervisor notice | Sent by Agent Tower to a supervisor when a conversation it manages changes, such as when it starts waiting for you or finishes a turn. An idle supervisor starts a turn. The token mode does not change it | About 260, plus about 100 for each conversation it names, more for one that waits for you or asks a question | Untick the conversations it manages in the [Supervisor panel](supervisor.md) |
-| Skill entries (Claude Code and Codex conversations) | In the agent's list of skills, in every conversation that loads the plugin: the names and descriptions of the plugin's five skills. Codex lists only their names and paths by default | About 2,100 in Claude Code | **Interface features**, in which Claude Code and Codex stop loading the plugin |
-| Handoff | Sent by Agent Tower to the lead supervisor when a conversation passes on a message that belongs elsewhere. The token mode does not change it | About 390 with a 40-character title, plus the text it passes on | Untick that conversation in the [Supervisor panel](supervisor.md) |
+| Skill entries (Claude Code and Codex conversations) | In the agent's list of skills, in every conversation that loads the plugin: the names and descriptions of the plugin's five skills. Codex lists only their names and paths by default | About 2,100 in Claude Code, the `skill-search` entry included | **Interface features**, in which Claude Code and Codex stop loading the plugin |
+| Handoff | Sent by Agent Tower to the lead supervisor when a conversation passes on a message that belongs elsewhere. The token mode does not change it | About 390 with a 40-character conversation title, plus the text it passes on | Untick that conversation in the [Supervisor panel](supervisor.md) |
 
 If the machine where you run OpenCode has no Python, the work plan scripts add nothing to an OpenCode conversation's requests: no plan and no notes at the end of a turn. The plugin still adds the tool descriptions and, when they apply, the note about the conversation's lead supervisor and the supervisor guide.
 
@@ -112,13 +112,13 @@ If the machine where you run OpenCode has no Python, the work plan scripts add n
 | Sending the open file and the selected lines | Turn off `agentTower.chat.attachOpenFile` and `agentTower.chat.attachSelection` |
 | Supervisor notices and handoffs | Untick the conversations a supervisor manages in the [Supervisor panel](supervisor.md) |
 
-The chat page, the plan bar, conversation links and chimes send nothing to the model, so you can use them in every mode.
+The chat page, the [plan bar](plan-bar.md), conversation links and chimes send nothing to the model, so you can use them in every mode.
 
 ## When a change applies
 
 In a running conversation, the plan rows, reminders, time-zone note, conversation brief, wake-ups and detached-command notices follow your new mode from your next message, and in OpenCode so do the plugin's tools.
 
-Claude Code and Codex load or unload the work plan plugin only in conversations you start after you switch modes. The plugin brings hooks and skills to both, and tools to Codex as well.
+Claude Code and Codex load or unload the work plan plugin only in conversations you start after you switch modes. The plugin brings hooks (commands the agent runs on conversation events) and skills to both, and tools to Codex as well.
 
 Interface features turns off everything the work plan plugin adds to a conversation, and Codex stops loading the plugin in conversations you start after the switch. In Codex conversations you already had open, the plugin's hooks keep running but add nothing from your next message. Agent Tower rewrites the plugin's settings file as soon as you switch modes, and the hooks read it on every message, so when you switch to another mode, those hooks add that mode's text again from your next message.
 

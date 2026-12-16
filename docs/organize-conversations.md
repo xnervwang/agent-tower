@@ -10,7 +10,7 @@ Click the pin button on the row or choose `Pin` from its menu. The row buttons r
 
 A pinned conversation is never archived or deleted automatically, and you can't delete it by hand while it's pinned. You can remove the pin with `Unpin` or by [archiving the conversation by hand](archive-and-delete.md).
 
-Pinning a row doesn't move it in the list (see [how rows are ordered](conversations.md#how-rows-are-ordered)). Click the funnel under the New bar to open the [filter menu](conversations.md#narrow-the-list). Ticking `Pinned` there leaves only pinned conversations in the list.
+Pinning a row doesn't move it in the list (see [how rows are ordered](conversations.md#how-rows-are-ordered)). Click the funnel button in the **Conversations** sidebar, under the New bar, to open the [filter menu](conversations.md#narrow-the-list). Ticking `Pinned` there leaves only pinned conversations in the list.
 
 ## Rename a conversation
 
@@ -28,7 +28,7 @@ Choose `Title Color` from the row menu. The current choice has a tick beside it.
 
 Choose `Mark as Unread` or `Mark as Read` from the row menu. Unread rows show an envelope.
 
-If you mark the conversation in front as unread, it stays unread until you switch to another conversation or open the unread conversation from the list. This also applies in the open Agent Tower Chat view, where hiding the view clears the unread mark. If the VS Code window loses focus and you return to it, the conversation counts as read again once it has been in front for 1.5 seconds.
+If you mark the conversation in front as unread, it stays unread until you switch to another conversation or open the unread conversation from the list. This also applies in the open [Agent Tower Chat view](chat.md#open-a-conversation-in-the-sidebar), where hiding the view clears the unread mark. If the VS Code window loses focus and you return to it, the conversation counts as read again once it has been in front for 1.5 seconds.
 
 ## Select several conversations
 
@@ -55,7 +55,7 @@ Groups are sections you create to hold conversations from any agent. Use any of 
 - `New Group` in a group header's menu
 - `New Group from Conversation` in a row's menu
 
-A group named `New group` appears after your other groups, with its name ready to edit. Press Enter or click away to keep the name you type, or press Escape to keep `New group`. You can create up to 100 groups. Group names are limited to 100 characters.
+A group named `New group` appears after your other groups, with its name ready to edit. Press Enter or click away to keep the name you type, or press Escape to keep `New group`. A project can have up to 100 groups. Group names are limited to 100 characters.
 
 Choose `Add to Group` from a row's menu and pick the group, or drag rows onto a group's header or one of its rows. To take conversations out, drag them onto **Ungrouped** or choose `Remove from Group`. You can't add archived conversations, and conversations in a group are exempt from [automatic archiving](archive-and-delete.md).
 
@@ -69,8 +69,8 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 
 | Item | When it is there |
 | --- | --- |
-| `Switch to Session` | One row is selected and it is open in this or another VS Code window; it comes to the front there |
-| `Resume Session` | One row is selected, it is not open in a VS Code window, and its agent can open it from the list; it opens as a click on the row opens it |
+| `Switch to Session` | One row is selected and its conversation is open in this or another VS Code window; it comes to the front there |
+| `Resume Session` | One row is selected, its conversation is not open in a VS Code window, and its agent can open it from the list; it opens as a click on the row opens it |
 | `Open in Tab`, `Open in Sidebar` | The conversation is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
 | `Open in Agent Tower Chat` | It is a Claude Code or Codex conversation that is not open in this window; it opens on its [chat page](chat.md) in a tab, as `Open in Tab` does |
 | `Rename` | Its agent can rename conversations |

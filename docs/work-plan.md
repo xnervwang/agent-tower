@@ -31,11 +31,11 @@ Each row has a number for its place in the plan and an icon and colour for its s
 
 Done and dropped rows are closed; the others are open.
 
-Top-level rows are numbered `1`, `2` and so on, and the first row under row 2 is `2.1`. The agent's instructions say to close the rows under a row before the row itself. The command it changes rows with doesn't check that order, so the agent can mark a row done or dropped while a row under it is still open. A row keeps its number after it closes.
+Top-level rows are numbered `1`, `2` and so on, and the first row under row 2 is `2.1`. The agent's instructions say to close the rows under a row before the row itself. The [command](#how-the-agent-changes-a-row) it changes rows with doesn't check that order, so the agent can mark a row done or dropped while a row under it is still open. A row keeps its number after it closes.
 
-At each level, open rows come before closed rows, and within each group the newest is at the top. Open rows, and every row above an open row, start expanded. The remaining rows start folded. Any row you expand stays expanded.
+At each level, open rows come before closed rows, and within each group the newest is at the top. Open rows, and every row that an open row sits under, start expanded. The remaining rows start folded. Any row you expand stays expanded.
 
-A row waiting for [another conversation or a row in the same plan](#rows-that-wait-for-something) shows what it waits for after its title. If it waits on you, a build or someone else, only the hover shows whom or what it waits on. A doing or waiting row shows how long it's been in that state, for example `for 10m`, or just `10m` after the conversation or row it waits for. You can see the opening time on each row, with the closing time alongside it on closed rows, as in `12/11 09:30 → 11:05` (month/day). Times are in your time zone (in a remote window, see [Limits](#limits)), with the year shown only for dates outside this year.
+A row waiting for [another conversation or a row in the same plan](#rows-that-wait-for-something) shows what it waits for after its title. If it waits on you, a build or someone else, only the row's hover shows whom or what it waits on. A doing or waiting row shows how long it's been in that state, for example `for 10m`, or just `10m` after the conversation or row it waits for. You can see the opening time on each row, with the closing time alongside it on closed rows, as in `12/11 09:30 → 11:05` (month/day). Times are in your time zone (in a remote window, see [Limits](#limits)), with the year shown only for dates outside this year.
 
 ## Look at a row
 
@@ -53,7 +53,7 @@ Click a waiting row with a question to open it in the **Answer** view, where you
 
 If a row points to another conversation or to another row in the same plan, you can see what it's waiting for and open it from the row's hover or dialog.
 
-When a row waits for another conversation, it shows `waiting for "<title>"`. The title comes from this window's **Conversations** list. For an unlisted conversation, the row shows the title it recorded or, without one, the conversation's key. The key is the session ID alone for Claude Code, `codex:<thread id>` for Codex or `opencode:<session id>` for OpenCode. The hover adds `It is doing: ...` with up to three of that conversation's doing rows, or `Not listed now; the title is the one the row recorded.`
+When a row waits for another conversation, it shows `waiting for "<title>"`. The title comes from this window's [**Conversations** sidebar](conversations.md). For an unlisted conversation, the row shows the title it recorded or, without one, the conversation's key. The key is the session ID alone for Claude Code, `codex:<thread id>` for Codex or `opencode:<session id>` for OpenCode. The hover adds `It is doing: ...` with up to three of that conversation's doing rows, or `Not listed now; the title is the one the row recorded.`
 
 For a row in the same plan, you see `waiting for row 3 "<title>"`. Once that row closes, its title is followed by `(done)` or `(dropped)`. A row number the plan doesn't have shows as `waiting for row 3 (no such row)`.
 
@@ -75,7 +75,7 @@ From the **Work plan** title bar, you can open the plan file, refresh, or open t
 
 Choose **Agent Tower: Open the Work Plan File** to open the plan's JSON file in an editor. You can also right-click a row and choose the same command. With no plan, a notice says `The conversation in front has no work plan.`
 
-When a row and all the rows under it have been closed for more than a day, the agent moves them into `closed/<conversation id>.json` beside the plan file the next time it changes the plan. The plan file keeps a placeholder with the row's state and up to the first 80 characters of its title, so row numbers stay the same. If the agent changes a moved row or adds a row under it, it first moves the row back into the plan. The **Work plan** view reads both files and shows the moved rows in their places.
+When a row and all the rows under it have been closed for more than a day, the agent moves them into a file of the same name in a `closed` folder beside the plan file the next time it changes the plan. The plan file keeps a placeholder with the row's state and up to the first 80 characters of its title, so row numbers stay the same. If the agent changes a moved row or adds a row under it, it first moves the row back into the plan. The **Work plan** view reads both files and shows the moved rows in their places.
 
 **Agent Tower: Refresh** reads every plan again, even if a rewrite leaves the file's size and modification time unchanged.
 
@@ -91,11 +91,11 @@ The **Work plan** view reads the file again when it changes on disk. If the file
 
 | What you see | What it means | What to do |
 | --- | --- | --- |
-| An orange warning row above the plan, such as `The plugin that writes work plans is not installed` or `Codex does not run the work plan hooks yet` for a Codex conversation, `The work plan plugin is not in place` or `Work plans need OpenCode 2` for an OpenCode conversation, or `Work plans need Python 3` | The work plan plugin Agent Tower installs into the agent cannot keep plans yet | Click the row: Agent Tower installs the plugin again, trusts its hooks, offers Python, lets you choose another OpenCode or reloads the window, as the row says |
-| `Another work plan plugin is loaded in Codex` above the plan, or a notice that Claude Code loads the work plan plugin of another extension | Another extension's copy of the plugin keeps the plans, so Agent Tower does not load its own beside it. The view shows the plans that copy keeps and never changes them | Nothing. To have Agent Tower's copy keep the plans, uninstall the other extension or have the agent stop loading its copy. If Codex loads both copies, every conversation gets two plans and two of every reminder: stop one of them, and **Agent Tower: Stop Loading the Work Plan Plugin in Codex** stops Agent Tower's |
+| An orange warning row above the plan, such as `The plugin that writes work plans is not installed` or `Codex does not run the work plan hooks yet` for a Codex conversation, `The work plan plugin is not in place` or `Work plans need OpenCode 2` for an OpenCode conversation, or `Work plans need Python 3` | The work plan plugin Agent Tower installs into the agent cannot keep plans yet | Click the row: Agent Tower installs the plugin again, trusts its hooks, offers Python, opens the setting for which OpenCode to start or reloads the window, as the row says |
+| `Another work plan plugin is loaded in Codex` above the plan, or a notice that Claude Code loads the work plan plugin of another extension | Another extension's copy of the plugin keeps the plans, so Agent Tower does not load its own beside it. The view shows the plans that copy keeps and never changes them | Nothing. To have Agent Tower's copy keep the plans, uninstall the other extension or have the agent stop loading its copy. If Codex loads both copies, every conversation gets two plans and two of every reminder the plugin gives the agent: stop one of them, and **Agent Tower: Stop Loading the Work Plan Plugin in Codex** stops Agent Tower's |
 | `This plan is in a newer format` | A newer version of Agent Tower wrote the plan, and the rows are drawn as far as this version reads them | Update Agent Tower |
 | `This work plan could not be read` | The file is not valid | Click the row to open the file |
-| A grey question mark and `this version of Agent Tower does not know this state` on a row | A state from a newer version; the row is left out of the counts by state | Update Agent Tower |
+| A grey question mark and `this version of Agent Tower does not know this state` on a row | A state from a newer version; the row is left out of every count | Update Agent Tower |
 | The plan as it was a moment ago | The file was being written | Nothing: it is read again 2 seconds later |
 | `No work plan for the conversation in front.` although the conversation has a plan file | The file is over 8 MB | See [Limits](#limits) |
 
@@ -142,7 +142,7 @@ A row waiting on you must ask you one question of 200 characters or fewer. It ca
 | --- | --- | --- |
 | `agentTower.workPlanView` | `true` | Shows the Work plan view; off hides it, and the Agent Tower icon with it |
 | `agentTower.chat.workPlan` | `true` | Keeps a work plan in each Claude Code, Codex and OpenCode 2 conversation; used only in the **Custom** token mode |
-| `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a plan is offered one |
+| `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before the plugin suggests a plan to the agent in a conversation without one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 
 ## Limits

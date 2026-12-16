@@ -12,7 +12,7 @@ The first line is `Message from "<title>" (<key>), not from the user:`, and the 
 
 Only the complete first line marks a message from another conversation. You can start your own message with `Message from` without marking it as one.
 
-Agent Tower installs the work plan plugin in the receiving agent. The plugin gives that agent a note except in the **Interface features** [token mode](token-costs.md#choose-a-token-mode). The note identifies the message as coming from another conversation. It tells the agent not to treat the message as your request or approval, or as words you wrote yourself. It asks the agent to reply only if the message needs an answer. You get no notification when the agent finishes its reply because you did not start that turn. The reply still counts as unread.
+Agent Tower installs the [work plan](work-plan.md) plugin in the receiving agent. The plugin gives that agent a note except in the **Interface features** [token mode](token-costs.md#choose-a-token-mode). The note identifies the message as coming from another conversation. It tells the agent not to treat the message as your request or approval, or as words you wrote yourself. It asks the agent to reply only if the message needs an answer. You get no notification when the agent finishes its reply because you did not start that turn. The reply still counts as unread.
 
 ## Who can be messaged
 
@@ -22,15 +22,15 @@ The receiving conversation must be running in a VS Code window or in Agent Tower
 
 ## A conversation can only send as itself
 
-Before sending the message, Agent Tower checks the events the sender has reported since it opened in this window or in the background process. It looks for the command or tool call that sent the same text to the same recipient. If another extension added the sending conversation, Agent Tower asks that extension for confirmation instead. If no confirmation comes within 10 seconds, Agent Tower refuses the message.
+Before sending the message, Agent Tower checks the events the sender has reported since it opened in its VS Code window or in the background process. It looks for the command or tool call that sent the same text to the same recipient. If another extension added the sending conversation, Agent Tower asks that extension for confirmation instead. If no confirmation comes within 10 seconds, Agent Tower refuses the message.
 
 ## Messages held for you to review
 
-If the receiving conversation runs tools without permission prompts or Claude Code's `crossSessionInbound` is `"hold"`, Agent Tower leaves the message in the message box for you to read and send. The same happens if Claude Code does not yet trust the conversation's folder.
+If the receiving conversation runs tools without permission prompts or Claude Code's `crossSessionInbound` is `"hold"` (see below), Agent Tower leaves the message in the message box for you to read and send. The same happens if Claude Code does not yet trust the conversation's folder.
 
 The conversation then waits for you, and the notification reads `"<title>" has a message from another conversation for you to review.` Agent Tower tells the sender that the message is in the receiving conversation's message box and that you decide whether to send it.
 
-Agent Tower reads `crossSessionInbound`, Claude Code's setting for its `SendMessage` tool. `"hold"` always holds messages, even with tool prompts. `"refuse"` rejects all cross-conversation messages and tells senders why nothing was sent. `"accept"` sends messages even without prompts. With none of these set, the rule above applies. When no VS Code window shows the receiving Claude Code conversation, delivery through Agent Tower's background process bypasses both `"refuse"` and `"hold"`.
+Agent Tower reads `crossSessionInbound`, Claude Code's setting for its `SendMessage` tool. `"hold"` always holds messages, even with tool prompts. `"refuse"` rejects all cross-conversation messages and tells senders why nothing was sent. `"accept"` sends messages even without prompts. If none of these is set, Agent Tower holds the message when the conversation runs tools without permission prompts or Claude Code does not trust its folder. When no VS Code window shows the receiving Claude Code conversation, delivery through Agent Tower's background process bypasses both `"refuse"` and `"hold"`.
 
 Agent Tower reads every settings file: the managed drop-in files in `managed-settings.d` and `managed-settings.json`, the project's `.claude/settings.local.json` and `.claude/settings.json`, and the user's `settings.json` in Claude Code's configuration folder. A value Claude Code does not recognise counts as `"hold"`, or as `"refuse"` in managed settings. A `"refuse"` in any file wins. Otherwise, a `"hold"` in any file wins. Otherwise, an `"accept"` counts only from managed or user settings.
 
@@ -40,7 +40,7 @@ Two conversations can send each other up to 5 messages in a row by default. You 
 
 Messages in both directions count, including one left in the receiving conversation's message box. A message Agent Tower could not deliver does not count; one sent with Claude Code's `SendMessage` counts when it is sent.
 
-When Agent Tower refuses a message for this reason, its answer gives the limit and the setting's name. The work plan plugin tells the sending agent to stop messaging that conversation once the pair reaches the limit. If the sending agent cannot continue until the other conversation receives the message, the agent includes the text in its reply. You or a supervisor looking after the sending conversation can pass it on.
+When Agent Tower refuses a message for this reason, its answer gives the limit and the setting's name. The work plan plugin tells the sending agent to stop messaging that conversation once the pair reaches the limit. If the sending agent cannot continue until the other conversation receives the message, the agent includes the text in its reply. You or a [supervisor](supervisor.md) looking after the sending conversation can pass it on.
 
 The limit applies across all VS Code windows on this machine. The window that last wrote the setting decides the limit for all of them.
 

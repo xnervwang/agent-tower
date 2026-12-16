@@ -4,7 +4,7 @@ VS Code shares a limit of 32 requests in flight across all webview tabs in all y
 
 ## When Agent Tower asks
 
-About 8 seconds after you open a window, Agent Tower checks the limit. While the setting `agentTower.webviewRequestLimit` is `ask`, its default, Agent Tower offers to raise it once for each VS Code build on your computer. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
+About 8 seconds after you open a window, Agent Tower checks the limit. While the setting `agentTower.webviewRequestLimit` is `ask`, its default, Agent Tower offers to raise VS Code's limit once for each VS Code build on your computer. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
 
 `Across all windows, VS Code lets webview tabs such as Claude Code's and Codex's have 32 requests in flight at once, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code's own files?`
 
@@ -14,7 +14,7 @@ About 8 seconds after you open a window, Agent Tower checks the limit. While the
 
 Closing the notice changes nothing, and Agent Tower does not ask again for this build.
 
-On Linux, the notice adds: `VS Code added the limit for Linux, where too many open files can crash a window.` You can choose only **Raise it this time** or **Leave it**. Agent Tower asks after every update even if `agentTower.webviewRequestLimit` is set to `raise`.
+When the VS Code on your computer runs on Linux, the notice adds: `VS Code added the limit for Linux, where too many open files can crash a window.` You can choose only **Raise it this time** or **Leave it**. Agent Tower asks after every update even if `agentTower.webviewRequestLimit` is set to `raise`.
 
 ## What raising it changes
 
