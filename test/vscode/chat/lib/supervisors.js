@@ -596,7 +596,7 @@ async function run(t) {
         if (panel) await panel.selectOption('select[data-subject]', NIGHT_LEAD).catch(() => {});
         const nightRows = panel ? await until(() => panel.evaluate(() => {
           const head = document.querySelector('#body .who .t');
-          if (!head || head.textContent !== 'Night lead') return null;
+          if (!head || (head.dataset.full || head.textContent) !== 'Night lead') return null;
           const rows = [...document.querySelectorAll('li.row')].map((li) => ({ title: li.querySelector('.name').textContent, ticked: li.querySelector('input[data-key]').checked,
             role: (li.querySelector('.role') || { textContent: '' }).textContent }));
           return rows.length ? rows : null;

@@ -37,6 +37,9 @@
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: another copy of
  *                 the plugin is loaded, the plugin is not installed, no Python, its hooks are not trusted; null when
  *                 none applies
+ *   asking()      the question of the trust dialog the messages the window sends wait on, while it waits for its
+ *                 answer, else '': the page of a conversation with such a message says what it waits for
+ *                 (codex-turn-gate.js createTrustWait)
  *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentTower.chat.workPlan,
  *                 agentTower.chat.conversationBrief and agentTower.chat.tellCodexYourTimeZone decide; replyImages
  *                 follows agentTower.chat.replyImages outside Interface
@@ -257,6 +260,12 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* The trust dialogs, one after another; the notifications, which may never be answered, are not queued. */
   let offering = Promise.resolve();
   let notices = Promise.resolve();
+  /* The question one of those dialogs asks while it waits for its answer, which the messages the window sends wait on
+     (beforeConversation); '' between its questions and once it is answered. */
+  let asking = '';
+  const askingChanged = new vscode.EventEmitter();
+  subs.push(askingChanged);
+  const setAsking = (q) => { if (q === asking) return; asking = q; if (!disposed) askingChanged.fire(q); };
   let offered = '';
   /* Whether the plugin was just installed or loaded again by the window itself (a pass, or a change of the token mode),
      not by the Install command: the trust that follows is then a dialog. */
@@ -586,7 +595,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (sig === offered && !dialog) return;
     offered = sig;
     const list = review;
-    const asked = () => trustFlow({ list, modal: dialog }).catch((err) => say(`asking to trust the hooks failed: ${msgOf(err)}`));
+    const asked = () => trustFlow({ list, modal: dialog, waited: dialog }).catch((err) => say(`asking to trust the hooks failed: ${msgOf(err)}`));
     if (dialog) { offering = offering.then(asked); return; }
     const p = asked();
     notices = notices.then(() => p);
@@ -634,9 +643,14 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * for exactly the hooks that were named. When those, or Codex's home, changed while the dialog was open, nothing is
    * written and the new list is asked about, always in a dialog, which shows how many wait and why. `command` for the
    * Trust command, which lists them first; `installed` for the Install command; `modal` for a first ask in a dialog
-   * rather than a notification, as the commands and the window's own installs have it.
+   * rather than a notification, as the commands and the window's own installs have it; `waited` for a dialog the
+   * messages the window sends wait on, whose question asking() names while it waits for its answer.
    */
-  async function trustFlow({ command = false, installed = false, modal = false, list = null } = {}) {
+  async function trustFlow({ command = false, installed = false, modal = false, list = null, waited = false } = {}) {
+    const question = (text, ...rest) => {
+      if (waited) setAsking(text);
+      return ask('warning', text, ...rest).finally(() => { if (waited) setAsking(''); });
+    };
     let hooks = list;
     for (let round = 0; round < TRUST_ROUNDS; round++) {
       if (!hooks) {
@@ -659,10 +673,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
             + `${n - mod === 1 ? 'is' : 'are'} not trusted yet`;
       const detail = `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}. Codex runs trusted hooks outside `
         + `its sandbox. Choose "${SHOW}" to review ${n === 1 ? 'the hook\'s command' : 'the hooks\' commands'}.`;
-      let pick = await ask('warning', 'Trust the work plan hooks in Codex?', { modal: modal || round > 0, detail }, GO, SHOW, SETTINGS);
+      let pick = await question('Trust the work plan hooks in Codex?', { modal: modal || round > 0, detail }, GO, SHOW, SETTINGS);
       if (pick === SHOW) {
         await showHooks(hooks).catch((err) => say(`showing the hooks failed: ${msgOf(err)}`));
-        pick = await ask('warning', `Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, GO, SETTINGS);
+        pick = await question(`Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, GO, SETTINGS);
       }
       if (pick === SETTINGS) Promise.resolve(vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`)).catch((err) => say(`opening Codex Settings failed: ${msgOf(err)}`));
       if (pick !== GO) { problems.trust = NOT_TRUSTED; note(); return false; }
@@ -828,6 +842,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     /* Offers the hooks waiting for trust, as a pass does, now that `wanted()` may say yes. */
     offerTrust: () => offer(),
     beforeConversation,
+    /* The question of the trust dialog that beforeConversation waits on, while it waits for its answer; '' otherwise.
+       onDidChangeAsking hears each change, with the question or ''. */
+    asking: () => asking,
+    onDidChangeAsking: askingChanged.event,
     /* The reader's zone for the time-zone hook, unless another copy of the plugin holds this one back. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,
