@@ -1811,8 +1811,10 @@
         return b;
       });
       list.append(...buttons);
-      content.append(el('p', 'cl-dialog-message', BYPASS_SWITCH_TEXT), list);
-      box.append(head, content);
+      content.append(el('p', 'cl-dialog-message', BYPASS_SWITCH_TEXT));
+      /* The answers after the words, not in the part that scrolls, as the panel's dialogs hold their answers: nothing
+         then cuts off the ring round the one with the focus at its sides (claude-extras.css). */
+      box.append(head, content, list);
       cover.append(box);
       const onKey = (e) => {
         if (e.isComposing) return;

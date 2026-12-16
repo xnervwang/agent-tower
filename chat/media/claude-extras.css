@@ -352,9 +352,16 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
   }
 }
 /* "Switch to bypass permissions?": a narrow box, 400px inside as the panel's, its answers one under another 16px under
-   its words, 8px apart, the one in focus lit. */
+   its words, 8px apart, the one in focus lit. The answers follow the words in the box rather than sit in the part that
+   scrolls, so that the ring round the one with the focus stands whole in the box's padding; in a view too low for it
+   the whole box scrolls, as the panel's dialog does. */
 .cl-dialog-box.cl-switch-box {
   width: min(426px, calc(100vw - 32px));
+  overflow-y: auto;
+}
+.cl-switch-box > .cl-dialog-content {
+  flex: none;
+  overflow: visible;
 }
 .cl-switch-choices {
   display: flex;
