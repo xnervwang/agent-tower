@@ -1849,6 +1849,103 @@ body .permission.settled {
 .question.cc-ask .prompt-hint {
   margin-top: 4px;
 }
+/* The Claude Code panel's new look (chat.js ccAskCard, cc-tabs): no title row; the questions' headers head the card
+   beside its fold and cancel buttons, the one shown underlined, each not yet answered after a small ring; one
+   question's header alone in bold and grey. The question is read in bold over its answers, which have no frames: the
+   one under the pointer and the one picked are filled. Other is a choice named Other, its box shown once it is picked. */
+.question.cc-ask.cc-tabs .q-card-title {
+  display: none;
+}
+.question.cc-ask.cc-tabs .q-card-head {
+  gap: 6px;
+  margin: -4px 0 10px;
+  font-weight: 400;
+}
+.question.cc-ask.cc-tabs .q-card-head .q-tabs {
+  display: flex;
+  flex: 1;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.question.cc-ask.cc-tabs .q-tab {
+  min-width: 0;
+  padding: 4px 2px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--vscode-foreground);
+  font-weight: 500;
+}
+.question.cc-ask.cc-tabs .q-tab.active {
+  border-bottom-color: var(--vscode-focusBorder);
+}
+.question.cc-ask.cc-tabs .q-tab.answered {
+  color: var(--at-ink-quiet, var(--muted));
+  font-weight: 400;
+}
+.question.cc-ask.cc-tabs .q-tab:not(.answered)::before {
+  content: '';
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 0.55em;
+  height: 0.55em;
+  margin: 0 0.2em;
+  border: 1px solid var(--at-ink-quiet, var(--muted));
+  border-radius: 50%;
+}
+.question.cc-ask.cc-tabs .q-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 16em;
+}
+.question.cc-ask.cc-tabs .q-tab.q-tab-one {
+  color: var(--at-ink-quiet, var(--muted));
+  font-weight: 600;
+  cursor: default;
+}
+.question.cc-ask.cc-tabs .q-tab.q-tab-one::before {
+  content: none;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field legend {
+  padding: 0;
+  margin-bottom: 8px;
+  border-bottom: none;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.question.cc-ask.cc-tabs.docked.q-one .q-field legend {
+  display: block;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option {
+  border-color: transparent;
+  border-radius: 4px;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
+  background: var(--at-fill-hover, var(--pill-hover));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) {
+  background: var(--at-fill, var(--pill));
+}
+.question.cc-ask.cc-tabs .q-other-row .q-other-name {
+  grid-column: 3;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-other-row:not(:has(input:checked)) .q-other {
+  display: none;
+}
+.question.cc-ask.cc-tabs .q-other-row .q-other {
+  margin-top: 4px;
+}
+/* How many are answered, at the right end of Next question, in the button's own colour. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
+  margin: 0 0 0 auto;
+  color: inherit;
+  opacity: 0.85;
+  font-weight: 400;
+}
 
 /* Questions: one row for each choice, as in the permission box. */
 .q-form {
@@ -8115,6 +8212,107 @@ body .perm-actions button .perm-more:hover {
 }
 .perm-grant[hidden] {
   display: none;
+}
+/* A place the user may change is underlined solid under the pointer, as on the Claude Code panel. */
+body .perm-actions button .perm-place.turns:hover, body .perm-actions button .perm-place[data-open] {
+  text-decoration-style: solid;
+}
+/* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey, what a write does to
+   the file under it and the lines added and removed after that, or at the right of the folder for an edit; then what a
+   review in the diff tab rejected, with Show Claude's version. */
+.cc-file-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  margin-top: 4px;
+}
+.cc-file-line[hidden], .cc-file-note[hidden], .cc-file-version[hidden] {
+  display: none;
+}
+.cc-file-dir {
+  min-width: 0;
+  color: var(--at-ink-quiet, var(--muted));
+  overflow-wrap: anywhere;
+}
+.cc-file-effect {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.cc-file-line.has-words .cc-file-effect {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+.cc-file-note {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.cc-file-version {
+  margin-left: 4px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: var(--small);
+  white-space: nowrap;
+  color: inherit;
+  border: 1px solid var(--at-float-border, var(--rule));
+  border-radius: 4px;
+  background: var(--at-fill, transparent);
+  cursor: pointer;
+}
+.cc-file-version:hover {
+  background: var(--at-fill-hover, var(--pill-hover));
+}
+/* A change that is not what Yes makes is drawn without its colours. */
+.perm-diff.not-applied .diff-row.d-add, .perm-diff.not-applied .diff-row.d-del {
+  background: transparent;
+}
+.perm-diff.not-applied .diff-sign {
+  color: var(--muted);
+}
+/* The menu of the places the second answer keeps its grant in, over the page under the underlined place, the place
+   chosen checked at its right (claude-request-card.js openPlaceMenu). */
+.cc-place-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+.cc-place-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-menu-border, var(--at-float-border, var(--rule)));
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--at-raised, var(--vscode-editorWidget-background)));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+.cc-place-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.cc-place-item:hover {
+  background: var(--vscode-menu-selectionBackground, var(--at-fill-hover));
+  color: var(--vscode-menu-selectionForeground, inherit);
+}
+.cc-place-item:focus {
+  outline: none;
+  border-color: var(--vscode-focusBorder);
+}
+.cc-place-check {
+  order: 2;
+  min-width: 16px;
+  margin-left: auto;
 }
 .perm-deny-row {
   display: flex;

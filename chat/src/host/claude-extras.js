@@ -65,6 +65,13 @@
  *     'claudeStopAlwaysDeliverDone' { seq, ok, data, error }; "Switch to bypass permissions?" answered with
  *     'claudeBypassSwitch' { seq, answer } ('claudeBypassSwitchDone'); and the MCP servers dialog's 'claudeOp' mcpToggle
  *     { name, enabled } and mcpReconnect { name }, which the Status dialog offers ({ mcpActions: true } with its data).
+ *     The MCP servers dialog ('claudeDialog' { kind: 'status', page: 'mcp' }) reads the servers alone (the
+ *     conversation's mcpServers(), which starts the program as the panel's dialog does), with what it can do to them
+ *     ({ mcpPage, mcpActions, mcpAuth, mcpRemove, mcpAdd }), and reads them again with 'claudeOp' mcpServers; its
+ *     detail page signs a server in (mcpAuth { name }, which opens the sign-in page in the browser and says whether
+ *     the browser may not reach this machine's localhost, so that the dialog offers to paste the address it was sent
+ *     to), takes that address (mcpCallback { name, url }), signs out (mcpClearAuth { name }) and removes a server from
+ *     a scope (mcpRemove { name, scope }).
  *     An "always" answer the page sends without `confirmed` is confirmed here first, with VS Code's modal for each
  *     confirmation the engine gives, as Claude Code's panel asks them; one declined answers { result: 'went-back' }.
  *     Open user settings file ('claudeOpenUserSettings') opens Claude Code's user settings, made as {} when it is not
@@ -73,8 +80,19 @@
  *     the engine keeps for this conversation (its accountInfo()'s `details`);
  *   - Open Claude in Terminal: /terminal starts a new claude, with no arguments, in a terminal of the panel, in this
  *     conversation's folder and channel (src/host/claude-terminal.js), as Claude Code's panel runs it;
+ *   - the command menu's Switch account (/login) and Sign out (/logout), offered while the program signs in to an
+ *     Anthropic account (src/host/claude-account.js accountActionsOffered), the page given its commands again when
+ *     that changes (onCommands): Switch account asks how to sign in as the sign-in card does and signs in on this
+ *     conversation's channel, and Sign out runs Log Out of Claude Code for its channel and folder;
  *   - a card over the message box while Claude Code finds no sign-in, or after a turn it ended for want of one
- *     ('claudeSignIn' { needed, failed }); its Sign in ('claudeSignIn') runs Sign In to Claude Code in a terminal.
+ *     ('claudeSignIn' { needed, failed }); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
+ *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's sign-in;
+ *   - Export session (media/claude-export.js): /export, which the page's command menu runs for its Export session, has
+ *     the page write the conversation as Claude Code's export does ('claudeExportOpen' { name, cwd, platform }, `name`
+ *     the words typed after /export); its Copy to clipboard ('claudeExportCopy' { seq, text }) and Save to file
+ *     ('claudeExportSave' { seq, text, filename, typed }) are answered with 'claudeExportDone' { seq, op, ok, error }.
+ *     Save to file opens the text in a new untitled editor named after the file, then VS Code's Save As, as Claude
+ *     Code's panel does; for /export <name> (`typed`) a line in the conversation says how that went.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -112,7 +130,9 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * them, when the page hands it over (createClaudeExtras' passesWords). An `offeredBy` command is offered only while the
  * conversation's field of that name says `offered: true` or `turnedOff: true`: /feedback while the program takes reports
  * or said it refuses them (feedback.js). An
- * `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo().
+ * `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo(). An
+ * `account` one only while Claude Code's panel would list it, by how the engine says the program signs in
+ * (claude-account.js accountActionsOffered): /login (Switch account) and /logout (Sign out).
  */
 const COMMANDS = Object.freeze([
   { name: 'hooks', kind: 'hooks', call: 'hooksInfo', description: 'View and edit hooks', icon: 'symbol-event' },
@@ -134,6 +154,8 @@ const COMMANDS = Object.freeze([
   { name: 'usage', kind: 'usage', call: '', engineCall: 'accountInfo', bare: true, description: 'View account info and usage', icon: 'graph' },
   { name: 'feedback', aliases: ['bug'], kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
   { name: 'terminal', kind: 'terminal', call: '', description: 'Open a new Claude instance in the Terminal', icon: 'terminal' },
+  { name: 'login', kind: 'login', call: '', account: true, bare: true, description: 'Sign in to Claude with another account', icon: 'account' },
+  { name: 'logout', kind: 'logout', call: '', account: true, bare: true, description: 'Sign out of Claude on this computer', icon: 'sign-out' },
 ]);
 /* The dialogs whose data the page asks for ('claudeDialog'). */
 const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'feedback', 'usage']);
@@ -141,6 +163,16 @@ const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks',
 const SIGN_IN = 'agentTower.chat.signIn';
 /* The command that starts a new claude in a terminal (src/host/claude-terminal.js), which /terminal runs. */
 const TERMINAL = require('./claude-terminal').COMMAND;
+/* Log Out of Claude Code (src/host/claude-account.js), which Sign out runs, and when the menu lists the account's rows. */
+const { COMMANDS: ACCOUNT_COMMANDS, accountActionsOffered } = require('./claude-account');
+const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = require('./official-env');
+/* The ways of signing in the card asks that command for by name: Anthropic Console's, which is not the default. */
+const SIGN_IN_METHODS = Object.freeze(['console']);
+/* The most text an export brings from the page, the name it is opened under when the page gives none, and what /export
+   <name> says once it is open, as Claude Code's panel says it. */
+const EXPORT_MAX = 64 * 1024 * 1024;
+const EXPORT_NAME = 'conversation.txt';
+const EXPORT_OPENED = 'Export opened in the editor. Choose where to save it.';
 const MAX_ERROR = 2000;
 /* The longest report the page's feedback box sends, and the button of the notice that a report was saved here. */
 const FEEDBACK_MAX = 100000;
@@ -296,12 +328,15 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  *               (COMMANDS' `words`) say so to the page only then, so that none of what is typed is lost
  * addMcpServer(o)  optional: adds an MCP server with `claude mcp add` (src/host/claude-mcp-add.js add()), for the MCP
  *               servers dialog's Add server, which is offered only with it
+ * onCommands()  optional: has the page given pageCommands() again, which happens when the account's rows (Switch
+ *               account, Sign out) come or go
  * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
+ * env           for checks: the environment the extension runs in
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), dispose() }, or null
  * for a conversation whose engine gives none of this.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
-  addMcpServer = null, execFile = childProcess.execFile }) {
+  addMcpServer = null, onCommands = null, execFile = childProcess.execFile, env = process.env }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -353,7 +388,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     postHeld();
     followAccount();
     signInShown = false;
-    if (signInWanted()) { signInShown = true; say({ type: 'claudeSignIn', needed: true, ...(failedNow() ? { failed: true } : {}) }); }
+    signInShownFailed = false;
+    if (signInWanted()) { signInShown = true; signInShownFailed = failedNow(); say({ type: 'claudeSignIn', needed: true, ...(signInShownFailed ? { failed: true } : {}) }); }
   }
   /* Answers held message `holdId` with `choice`, as the engine's answerHeldMessage(): an "always" one the page sent
      without `confirmed` is asked here, each of the engine's confirmations in VS Code's modal, and answered again with
@@ -442,8 +478,18 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* What fills dialog `kind` (FILLED: 'status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags'
      or 'outputStyle'), sent to the page under `seq`. With `start` false the skills are read only from a program that
      runs, as the Slash commands dialog asks for them. */
-  async function fill(kind, seq, again = false, { start = true } = {}) {
+  async function fill(kind, seq, again = false, { start = true, page: at = '' } = {}) {
     const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...fields }); };
+    /* The Status dialog's MCP servers page, the panel's MCP servers dialog: the servers alone, from the program that
+       runs or is started for it, with what the dialog can do to them. */
+    if (kind === 'status' && at === 'mcp' && has('mcpServers')) {
+      try {
+        const r = await conv.mcpServers();
+        if (!r || r.error || !Array.isArray(r.mcpServers)) { answer({ state: 'ready', data: null, error: String((r && r.error) || 'Claude Code gave nothing.').slice(0, MAX_ERROR) }); return; }
+        answer({ state: 'ready', data: { mcpServers: r.mcpServers, connectorsPending: r.connectorsPending === true, ...mcpCan() } });
+      } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
+      return;
+    }
     if (kind === 'plugins') {
       const e = eng();
       if (!e || typeof e.listPlugins !== 'function') { answer({ state: 'ready', data: null, error: 'Claude Code has not started yet.' }); return; }
@@ -486,6 +532,20 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       answer({ state: 'ready', data: data && typeof data === 'object' ? data : null, ...(data && data.error ? { error: String(data.error).slice(0, MAX_ERROR) } : !data ? { error: 'Claude Code gave nothing.' } : {}) });
     } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
   }
+  /* What the MCP servers dialog can do to the servers here: mcpPage marks its list of servers. */
+  const mcpCan = () => ({ mcpPage: true, ...(has('mcpToggle') && has('mcpReconnect') ? { mcpActions: true } : {}),
+    ...(has('mcpAuthenticate') && has('mcpClearAuth') && has('mcpSubmitCallback') ? { mcpAuth: true } : {}),
+    ...(has('mcpRemove') ? { mcpRemove: true } : {}), ...(typeof addMcpServer === 'function' ? { mcpAdd: true } : {}) });
+  /* Whether the browser may not reach the program's sign-in address on this machine (localhost), as in a remote window
+     or VS Code in a browser: then the dialog offers to paste the address the browser was sent to. */
+  const localhostMayFail = () => {
+    const env = vscode.env || {};
+    return !!env.remoteName || !!(vscode.UIKind && env.uiKind === vscode.UIKind.Web);
+  };
+  /* Opens the sign-in page an MCP server's sign-in gives. */
+  async function openSignIn(link) {
+    try { await vscode.env.openExternal(vscode.Uri.parse(link)); } catch (e) { log(`the sign-in page could not be opened: ${messageOf(e)}`); }
+  }
   /* One change of a dialog's, `kind` with the page's `m`: resolves to what it read back. */
   async function change(kind, m) {
     const e = eng();
@@ -515,6 +575,24 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       /* An MCP server of the running program turned on or off, or connected again: the servers as they are after it. */
       case 'mcpToggle': own('mcpToggle'); return conv.mcpToggle(str(m.name, 200), m.enabled === true);
       case 'mcpReconnect': own('mcpReconnect'); return conv.mcpReconnect(str(m.name, 200));
+      /* The MCP servers dialog's list read again, as it does after each change and while a server connects. */
+      case 'mcpServers': {
+        own('mcpServers');
+        const r = await conv.mcpServers();
+        if (!r || r.error || !Array.isArray(r.mcpServers)) throw Object.assign(new Error(String((r && r.error) || 'Claude Code gave nothing.')), { code: 'unavailable' });
+        return { mcpServers: r.mcpServers, connectorsPending: r.connectorsPending === true };
+      }
+      /* Sign in: the program's sign-in page opened in the browser, as the panel opens it; a web page alone. */
+      case 'mcpAuth': {
+        own('mcpAuthenticate');
+        const r = await conv.mcpAuthenticate(str(m.name, 500));
+        const link = r && typeof r.authUrl === 'string' && /^https?:\/\//i.test(r.authUrl) ? r.authUrl : '';
+        if (link) await openSignIn(link);
+        return { authUrl: link, requiresUserAction: !!(r && r.requiresUserAction), localhostRedirectMayFail: localhostMayFail() };
+      }
+      case 'mcpClearAuth': own('mcpClearAuth'); return conv.mcpClearAuth(str(m.name, 500));
+      case 'mcpCallback': own('mcpSubmitCallback'); return conv.mcpSubmitCallback(str(m.name, 500), str(m.url, 8000));
+      case 'mcpRemove': own('mcpRemove'); return conv.mcpRemove(str(m.name, 500), str(m.scope, 20));
       /* A server added to Claude Code's settings for the scope picked, which the next session has. */
       case 'mcpAdd':
         if (typeof addMcpServer !== 'function') throw Object.assign(new Error('Claude Code does not add servers here.'), { code: 'unavailable' });
@@ -578,7 +656,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'marketRefresh', 'mcpStatus',
     'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
     'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen', 'pluginUpdate', 'pluginOptions', 'pluginOptionsSave', 'tagsFind', 'tagsSet',
-    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit', 'feedbackShow', 'mcpToggle', 'mcpReconnect', 'mcpAdd']);
+    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit', 'feedbackShow', 'mcpToggle', 'mcpReconnect', 'mcpAdd',
+    'mcpServers', 'mcpAuth', 'mcpClearAuth', 'mcpCallback', 'mcpRemove']);
   /*
    * Report a problem, as Claude Code's panel sends the feedback box's words and then says how it went in a notification:
    * the panel's error; or, for a report saved on this machine, where it is, with Show folder; or the thanks with the
@@ -662,8 +741,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const shown = () => {
     const theirs = programCommands();
     const e = eng();
+    const rows = accountRows();
+    rowsGiven = rows;
     return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)) && (!c.offeredBy || offered(c.offeredBy))
-      && (!c.engineCall || (e && typeof e[c.engineCall] === 'function')));
+      && (!c.engineCall || (e && typeof e[c.engineCall] === 'function')) && (!c.account || rows));
   };
   const named = (name) => shown().find((c) => c.name === name || (c.aliases || []).includes(name));
   /* Text the page sends as its message box sends it; without `send`, it goes back to the box. */
@@ -700,6 +781,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The page's card over the message box that signs in to Claude Code: shown while no sign-in is found, or after a turn
      the program ended for want of one, until a turn ends without that error or a sign-in is found. */
   let signInShown = false;
+  /* Whether the card shown says the last turn failed for want of a sign-in: a card shown while none was found takes that
+     line once a turn fails so. */
+  let signInShownFailed = false;
   let signInFailed = false;
   let signInFailedAt = 0;
   /* Never while the setting that turns the prompt off is on (claude-settings.js loginPromptOff), as Claude Code's panel
@@ -707,9 +791,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function signInWanted() { return !loginPromptOff(vscode) && (failedNow() || signInMissing()); }
   function paintSignIn() {
     const want = signInWanted();
-    if (want === signInShown) return;
+    const failed = want && failedNow();
+    if (want === signInShown && failed === signInShownFailed) return;
     signInShown = want;
-    say({ type: 'claudeSignIn', needed: want, ...(want && failedNow() ? { failed: true } : {}) });
+    signInShownFailed = failed;
+    say({ type: 'claudeSignIn', needed: want, ...(failed ? { failed: true } : {}) });
   }
   let accountSub = null;
   let promptSub = null;
@@ -722,16 +808,109 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
           const launch = launchAffected(ev);
           if (launch) signInFailed = false;
           if (launch || loginPromptAffected(ev)) paintSignIn();
+          if (loginPromptAffected(ev) || ev.affectsConfiguration(`${OFFICIAL_ENV_SECTION}.${OFFICIAL_ENV_KEY}`)) followRows();
         });
       } catch (_) { promptSub = null; }
     }
     const e = eng();
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
-    try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) paintSignIn(); }); } catch (_) { accountSub = null; }
+    try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) { paintSignIn(); followRows(); } }); } catch (_) { accountSub = null; }
   }
-  function signIn() {
+  /* The card's Claude.ai subscription signs in as Sign In to Claude Code does; its Anthropic Console asks that command
+     for Console's sign-in (`method`). */
+  function signIn(method) {
     const channel = channelNow();
-    Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...(channel ? [channel] : []))).catch((e) => log(`signing in to Claude Code failed: ${messageOf(e)}`));
+    const how = SIGN_IN_METHODS.includes(method) ? [channel || undefined, { method }] : channel ? [channel] : [];
+    Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...how)).catch((e) => log(`signing in to Claude Code failed: ${messageOf(e)}`));
+  }
+
+  /* ---------- the command menu's Switch account and Sign out ---------- */
+
+  /* Whether the menu lists them now: by the sign-in the engine reads for this conversation, the extension's
+     environment with the variables set for Claude Code's own extension over it, and the setting that turns the
+     prompt to sign in off. */
+  function accountRows() {
+    const info = accountNow();
+    const signedIn = info && info.details && info.details.signIn && typeof info.details.signIn === 'object' ? info.details.signIn : null;
+    let vars = env;
+    try { vars = { ...env, ...officialEnv(vscode) }; } catch (_) { vars = env; }
+    return accountActionsOffered({ method: signedIn ? signedIn.method : null, env: vars, promptOff: loginPromptOff(vscode) });
+  }
+  /* What the page was last given, null before it asked: when the rows come or go, it is given its commands again. */
+  let rowsGiven = null;
+  function followRows() {
+    if (rowsGiven === null || accountRows() === rowsGiven || typeof onCommands !== 'function') return;
+    try { onCommands(); } catch (e) { log(`the page's commands could not be given again: ${messageOf(e)}`); }
+  }
+  /* Switch account, as Claude Code's panel shows its sign-in page: the sign-in card's ways (media/claude-extras.js
+     SIGN_IN_WAYS) under its question, in a quick pick; a Claude.ai subscription and Anthropic Console sign in as the
+     card's do, and Bedrock, Foundry, or Vertex opens the setup guide. The sign-in replaces the account the program
+     keeps; nothing is signed out first. */
+  async function switchAccount() {
+    const ways = (Array.isArray(page.SIGN_IN_WAYS) ? page.SIGN_IN_WAYS : []).filter((w) => w && typeof w.label === 'string');
+    if (!ways.length || !vscode.window || typeof vscode.window.showQuickPick !== 'function') { signIn(''); return; }
+    const question = page.SIGN_IN_TEXT && typeof page.SIGN_IN_TEXT.missing === 'string' ? page.SIGN_IN_TEXT.missing : '';
+    const picked = await vscode.window.showQuickPick(ways.map((w) => ({ label: w.label, detail: String(w.note || ''), way: w })),
+      { title: 'Switch account', ...(question ? { placeHolder: question } : {}) });
+    if (!picked || !picked.way || disposed) return;
+    const w = picked.way;
+    if (typeof w.url === 'string' && /^https:\/\//.test(w.url)) {
+      Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(w.url))).catch((e) => log(`opening ${w.url} failed: ${messageOf(e)}`));
+      return;
+    }
+    signIn(typeof w.method === 'string' ? w.method : '');
+  }
+  /* Sign out: Log Out of Claude Code for this conversation's channel and folder, as the panel's runs its Logout. */
+  function signOut() {
+    const channel = channelNow();
+    const cwd = typeof conv.cwd === 'string' && path.isAbsolute(conv.cwd) ? conv.cwd : '';
+    Promise.resolve(vscode.commands.executeCommand(ACCOUNT_COMMANDS.logOut, { ...(channel ? { channel } : {}), ...(cwd ? { cwd } : {}) }))
+      .catch((e) => log(`signing out of Claude failed: ${messageOf(e)}`));
+  }
+
+  /* ---------- Export session ---------- */
+
+  /* The folder an export is opened in to be saved: the conversation's, else the window's first, else the home folder. */
+  function exportFolder() {
+    if (typeof conv.cwd === 'string' && path.isAbsolute(conv.cwd)) return conv.cwd;
+    const f = vscode.workspace && Array.isArray(vscode.workspace.workspaceFolders) ? vscode.workspace.workspaceFolders.find((x) => x && x.uri && x.uri.scheme === 'file') : null;
+    return f ? f.uri.fsPath : os.homedir();
+  }
+  /*
+   * The export in an editor to be saved, as Claude Code's panel opens it: a new untitled document named `filename` in
+   * the export's folder, " (2)", " (3)"… added while a file or another untitled document has that name, with `text` in
+   * it; then VS Code's Save As, which offers that name.
+   */
+  async function openExport(text, filename) {
+    const dir = exportFolder();
+    const name = path.basename(String(filename || '').replace(/[\\/]+$/, '')).replace(/:/g, '') || EXPORT_NAME;
+    const untitled = new Set((vscode.workspace.textDocuments || []).filter((d) => d && d.uri && d.uri.scheme === 'untitled').map((d) => d.uri.path));
+    const taken = async (p) => untitled.has(p) || (await fs.promises.lstat(p).then(() => true, () => false));
+    const { name: stem, ext } = path.parse(name);
+    let target = path.resolve(dir, name);
+    for (let n = 2; await taken(target); n++) target = path.resolve(dir, `${stem} (${n})${ext}`);
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'untitled', path: target }));
+    const edit = new vscode.WorkspaceEdit();
+    edit.insert(doc.uri, new vscode.Position(0, 0), text);
+    await vscode.workspace.applyEdit(edit);
+    await vscode.window.showTextDocument(doc, { preview: false });
+    Promise.resolve(vscode.commands.executeCommand('workbench.action.files.saveAs')).catch((e) => log(`Save As for the export failed: ${messageOf(e)}`));
+  }
+  /* Copy to clipboard and Save to file of the page's Export session ('claudeExportCopy', 'claudeExportSave'), answered
+     with 'claudeExportDone' { seq, op, ok, error }; /export <name> says in the conversation how its save went. */
+  function exportOp(op, msg) {
+    const seq = Number(msg.seq) || 0;
+    const text = str(msg.text, EXPORT_MAX);
+    const typed = op === 'save' && msg.typed === true;
+    Promise.resolve().then(() => (op === 'copy' ? vscode.env.clipboard.writeText(text) : openExport(text, str(msg.filename, 1000))))
+      .then(() => {
+        if (typed) note(EXPORT_OPENED);
+        if (!disposed) say({ type: 'claudeExportDone', seq, op, ok: true });
+      }, (e) => {
+        log(`the session's export (${op}) failed: ${messageOf(e)}`);
+        if (typed) note(`Couldn’t export the session: ${messageOf(e)}`);
+        if (!disposed) say({ type: 'claudeExportDone', seq, op, ok: false, error: { message: messageOf(e) } });
+      });
   }
 
   /* The session's plan in the editor, as Claude Code's panel shows it: the plan's file with `inEditor`, else its text in a
@@ -826,12 +1005,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
        Claude Code's are commands of its terminal. A `bare` one stands in only for the name typed alone. */
     pageCommands: () => shown().map((c) => ({ name: c.name, description: c.description, icon: c.icon, over: true,
       ...(c.aliases ? { aliases: c.aliases.slice() } : {}), ...(c.words && passesWords ? { args: true } : {}), ...(c.bare ? { bare: true } : {}) })),
-    runs: (name) => !!named(name),
+    /* /export too, which the page's Export session runs (media/claude-export.js). */
+    runs: (name) => name === 'export' || !!named(name),
     /* Runs command `name` (or one of its aliases) with `text`, what was typed after it. */
     run(name, text) {
+      const words = typeof text === 'string' ? text.trim() : '';
+      /* /export opens the page's Export session; /export <name> saves under that name at once. The page writes the text
+         from its rows, with the folder its files are named relative to and the mark this machine's terminal draws. */
+      if (name === 'export') {
+        say({ type: 'claudeExportOpen', name: words, cwd: typeof conv.cwd === 'string' ? conv.cwd : '', platform: process.platform });
+        return true;
+      }
       const c = named(name);
       if (!c) return undefined;
-      const words = typeof text === 'string' ? text.trim() : '';
       if (c.kind === 'plan') return plan(words);
       /* A new claude in the panel's terminal, in this conversation's folder and channel: not this session. */
       if (c.kind === 'terminal') {
@@ -853,6 +1039,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         return true;
       }
       if (c.bare && words) return passOn(`/${name} ${words}`);
+      if (c.kind === 'login') { switchAccount().catch((e) => log(`Switch account: ${messageOf(e)}`)); return true; }
+      if (c.kind === 'logout') { signOut(); return true; }
       say({ type: 'claudeOpenDialog', kind: c.kind, ...(c.page ? { page: c.page } : {}) });
       return true;
     },
@@ -888,7 +1076,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (msg.type === 'claudeReady') { ready(); return true; }
-      if (msg.type === 'claudeSignIn') { signIn(); return true; }
+      if (msg.type === 'claudeSignIn') { signIn(typeof msg.method === 'string' ? msg.method : ''); return true; }
+      if (msg.type === 'claudeExportCopy') { exportOp('copy', msg); return true; }
+      if (msg.type === 'claudeExportSave') { exportOp('save', msg); return true; }
       if (msg.type === 'claudeOpenUserSettings') {
         openUserSettings().catch((e) => say({ type: 'note', text: `Claude Code's user settings file could not be opened: ${messageOf(e)}` }));
         return true;
@@ -896,7 +1086,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (msg.type === 'claudeReview') { review().catch((e) => log(`opening the session's changes failed: ${messageOf(e)}`)); return true; }
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
-        if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true, { start: msg.start !== false });
+        if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true, { start: msg.start !== false, page: msg.page === 'mcp' ? 'mcp' : '' });
         return true;
       }
       if (msg.type === 'claudeAutoAnswer') {
