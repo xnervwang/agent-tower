@@ -4462,6 +4462,11 @@ async function main() {
        as on the Claude Code panel: on to its picked answer, else its first, in a dark, a light and a high contrast
        theme, on the stand-in claude program (lib/claude-ask-turn-focus.js). */
     if (!real && step('claude-ask-turn-focus')) await require('./lib/claude-ask-turn-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where Claude Code's question card over the message box stands once it goes to another long question, as the
+       Claude Code panel puts it: back at its top whether a pick, an arrow key, Next question or a header moved it on, a
+       picked answer that does not fit there then brought into view, in a dark and a light theme, on the stand-in claude
+       program (lib/claude-ask-switch-scroll.js). */
+    if (!real && step('claude-ask-switch-scroll')) await require('./lib/claude-ask-switch-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
