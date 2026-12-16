@@ -19,8 +19,8 @@ When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` 
 1. Each folder on `PATH`.
 2. `~/.opencode/bin`, `~/.local/bin`, `~/.bun/bin`, `~/.npm-global/bin`, `~/.volta/bin` and `~/.local/share/pnpm`.
 3. On Windows, `%APPDATA%\npm` and `%LOCALAPPDATA%\opencode\bin`. On Linux and macOS, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`.
-4. The copy downloaded with **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`.
-5. The copy OpenCode Agent Plus downloaded, in `~/.opencode-agent-plus/opencode/2.4.1/`.
+4. The copy downloaded with **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`, or in `opencode/2.4.1/` in the folder `AGENT_TOWER_CHAT_HOME` names.
+5. The copy OpenCode Agent Plus downloaded, in `~/.opencode-agent-plus/opencode/2.4.1/`, or in `opencode/2.4.1/` in the folder `OPENCODE_AGENT_PLUS_HOME` names.
 
 Agent Tower skips a copy older than 1.19.6 and keeps looking. It uses that copy only if it finds nothing else ([why](known-limits.md#opencode-next-to-opencode-agent-plus)). A copy you install yourself takes precedence over the downloaded copies if it meets the version requirement.
 

@@ -45,6 +45,10 @@ The copy runs in a separate process at a lower priority, so you can keep using t
 
 When the copy finishes, one notice tells you what Agent Tower copied and where it saved the backup. For example, it might report that it copied work plans for 2 Claude Code conversations and 1 Codex conversation.
 
+OpenCode Agent Plus keeps its files in `~/.opencode-agent-plus` unless you set `OPENCODE_AGENT_PLUS_HOME` to another folder. Agent Tower copies OpenCode Agent Plus's work plans and the files its conversations saved from that folder, and it uses the copy of OpenCode that OpenCode Agent Plus downloaded there.
+
+Agent Tower keeps its own chat page files in a separate folder because the two extensions use the same names for the OpenCode work plan plugin, locks and window records and would overwrite each other's files while both are installed. Agent Tower copies the files into its chat folder, `~/.agent-tower-chat` by default; to keep them outside your home folder too, set `AGENT_TOWER_CHAT_HOME` to the folder you want.
+
 ### Choose whether to keep the old extensions
 
 If any old extensions are still installed and enabled where Agent Tower runs, the same notice names them. While they are installed, you see a second conversation list beside Agent Tower's in the activity bar. That list opens conversations in the Claude Code and Codex panels.
