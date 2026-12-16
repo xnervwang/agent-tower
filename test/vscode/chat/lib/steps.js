@@ -176,6 +176,12 @@ const NEEDS = {
   'claude-command-cap': [],
   'claude-command-wrap': [],
   'claude-channel-pin': [],
+  'claude-command-desc': [],
+  'claude-error-ink': [],
+  'claude-creates-file': [],
+  'claude-create-whole': [],
+  'claude-focus-counts': [],
+  'claude-ultracode-pill': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

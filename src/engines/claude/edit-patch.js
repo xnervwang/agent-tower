@@ -13,8 +13,10 @@
  * in order, { k: ' ', t, o, n } for an unchanged one, { k: '-', t, o } for one removed and { k: '+', t, n } for one
  * added, `o` and `n` being 1-based line numbers in the file before and after, with { k: '@', t: '' } between two hunks.
  * `added` and `removed` count all the lines added and removed. At most MAX_ROWS rows are given, and `more` then counts
- * the lines left out; a line longer than MAX_LINE characters is cut. null for any other tool's call, and for an account
- * with no hunks: a declined edit, a Write that made a new file, or a transcript written by a program that kept none.
+ * the lines left out; a line longer than MAX_LINE characters is cut. null for any other tool's call; for a Write that
+ * made the file (an account whose `type` is 'create'), whatever hunks the account gives: Claude Code's panel draws such
+ * a call as the whole file it made, and its row has that from the call's input; and for an account with no hunks: a
+ * declined edit, or a transcript written by a program that kept none.
  * Those of a Write that replaced a file are the lines it changed, as Claude Code's panel shows them on its row and opens
  * them in its diff. A Write's also gives `written`, the text the account says it wrote (`content`), which leaves out a
  * change rejected in its diff that the call's input still has; not given for one longer than MAX_WRITTEN characters.
@@ -44,6 +46,7 @@ function hunkRows(h) {
 
 function patchOf(tool, meta) {
   if (!EDIT_TOOLS.has(String(tool || '')) || !meta || typeof meta !== 'object' || !Array.isArray(meta.structuredPatch)) return null;
+  if (meta.type === 'create') return null;
   const all = [];
   for (const h of meta.structuredPatch) {
     const rows = hunkRows(h);

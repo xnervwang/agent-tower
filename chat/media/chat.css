@@ -8852,8 +8852,8 @@ body .perm-actions button .perm-more:hover {
 body .perm-actions button .perm-place.turns:hover, body .perm-actions button .perm-place[data-open] {
   text-decoration-style: solid;
 }
-/* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey, what a write does to
-   the file under it and the lines added and removed after that, or at the right of the folder for an edit; then what a
+/* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey and, at the right of
+   it, what a write does to the file followed by the lines added and removed, or an edit's counts alone; then what a
    review in the diff tab rejected, with Show Claude's version. The line is at 12/13 of the chat's text on lines 1.5
    high, as the panel's new look sets it. The folder takes the room the counts leave it and wraps after a slash
    (claude-request-card.js paintFolder puts a break after each), balanced over its lines, so that an edit's counts stay
@@ -8914,9 +8914,21 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+/* A write's words stay on the folder's line, at its right end, while the folder at its own width, up to 22em, leaves
+   them room; otherwise they go under it, starting at the line's left. Without calc-size() the folder asks for its whole
+   width, as the panel's new look falls back to. */
 .cc-file-line.has-words .cc-file-effect {
-  flex-basis: 100%;
   margin-left: 0;
+}
+@supports (flex-basis: calc-size(max-content, size)) {
+  .cc-file-line.has-words .cc-file-dir {
+    flex-basis: calc-size(max-content, min(size, 22em));
+  }
+}
+@supports not (flex-basis: calc-size(max-content, size)) {
+  .cc-file-line.has-words .cc-file-dir {
+    flex-basis: auto;
+  }
 }
 .cc-file-note {
   margin-top: 2px;
