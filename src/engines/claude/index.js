@@ -607,10 +607,11 @@ function createEngine(ctx = {}) {
   const snapshotNow = () => (typeof processes.snapshot === 'function' ? processes.snapshot() : processes);
   /* The processes another window of this machine drives (processes.js drivenElsewhere()), as `snap` tells. */
   const drivenElsewhere = (snap = processes) => (typeof snap.drivenElsewhere === 'function' ? snap.drivenElsewhere() : new Set());
-  /* What drives process `pid` from elsewhere, as `snap` tells (processes.js driverOf(): the process or a launcher it
-     runs under), { host, background } or null; a stand-in without driverOf() answers from drivenElsewhere(). */
-  const driverOf = (pid, snap = processes) => {
-    if (typeof snap.driverOf === 'function') { try { return snap.driverOf(pid) || null; } catch (_) { return null; } }
+  /* What drives process `pid` of conversation `id` from elsewhere, as `snap` tells (processes.js driverOf(): the process
+     or a launcher it runs under for that conversation), { host, background } or null; a stand-in without driverOf()
+     answers from drivenElsewhere(). */
+  const driverOf = (pid, snap = processes, id = '') => {
+    if (typeof snap.driverOf === 'function') { try { return snap.driverOf(pid, id) || null; } catch (_) { return null; } }
     return drivenElsewhere(snap).has(pid) ? { host: 0, background: false } : null;
   };
   /* The extension hosts of the window a listing is for: this process, which is that window's extension host when the
@@ -630,8 +631,7 @@ function createEngine(ctx = {}) {
     if (!ids.size) return out;
     const own = ownPids();
     const drivers = new Map();
-    const driverAt = (pid) => { if (!drivers.has(pid)) drivers.set(pid, driverOf(pid, snap)); return drivers.get(pid); };
-    const drivenBy = (pid) => !!driverAt(pid);
+    const driverAt = (pid, id) => { const k = `${pid}\0${id}`; if (!drivers.has(k)) drivers.set(k, driverOf(pid, snap, id)); return drivers.get(k); };
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids, start: snap.startOf, own: snap.descendsFrom })) {
         /* A process an earlier window left finishing a turn is not elsewhere, nor the program a launcher of it runs (a
@@ -648,12 +648,13 @@ function createEngine(ctx = {}) {
         const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env, own: snap.descendsFrom });
         /* A process of the background process while no window that uses it shows the conversation: one this window can
            take up once that process lets go of it (chat/src/host/host-let-go.js), not another window's. */
-        const background = (pid) => { const d = driverAt(pid); return !!d && d.background === true && !towerHost.shows(id); };
+        const background = (pid) => { const d = driverAt(pid, id); return !!d && d.background === true && !towerHost.shows(id); };
+        const drivenBy = (pid) => !!driverAt(pid, id);
         const places = shown.map((p) => {
           const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, background, root: h.dir, hostPids, descends: snap.descendsFrom, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
-          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap), idle: idleProcess(id, p, h.env) })));
+          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap, id), idle: idleProcess(id, p, h.env) })));
           return e;
         });
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
@@ -662,10 +663,10 @@ function createEngine(ctx = {}) {
     return out;
   };
   /* The extension host that started process `pid`, as the engine's processes file names it (as `snap` tells), or that
-     of the launcher it runs under (driverOf()), or 0. */
-  const hostOf = (pid, snap = processes) => {
+     of the launcher it runs under for conversation `id` (driverOf()), or 0. */
+  const hostOf = (pid, snap = processes, id = '') => {
     try { const e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; if (e) return e.host; } catch (_) { /* not named */ }
-    const d = driverOf(pid, snap);
+    const d = driverOf(pid, snap, id);
     return d ? d.host : 0;
   };
   /*

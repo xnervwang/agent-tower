@@ -277,15 +277,18 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
     return v instanceof Set ? v : new Set(Array.isArray(v) ? v : []);
   };
   /* What drives process `pid` from elsewhere, as `list` names it: { host, background }, `host` the pid of the host whose
-     entry is the process's own or a launcher's it runs under (a wrapper script's claude is the child of the process the
-     engine started), looked for up to LAUNCHER_DEPTH parents up through `parentOfPid`, and `background` true when that
-     host is the conversation host (`hostsOf()`); null when nothing does. */
-  const driverIn = (list, pid, parentOfPid = parentNow, hostsOf = backgroundPids) => {
+     entry is the process's own or that of a launcher it runs under for the same conversation `sessionId` (a wrapper
+     script's claude is the child of the process the engine started), looked for up to LAUNCHER_DEPTH parents up through
+     `parentOfPid`, and `background` true when that host is the conversation host (`hostsOf()`); null when nothing
+     does. A process an engine's program started for another conversation, such as a `claude -p` run its command
+     started, is not driven by that program's host. */
+  const driverIn = (list, pid, sessionId, parentOfPid = parentNow, hostsOf = backgroundPids) => {
     const driven = drivenEntries(list);
     if (!driven.length || !Number.isInteger(pid)) return null;
+    const same = (x) => !!sessionId && String(x.sessionId) === String(sessionId);
     let p = pid;
     for (let i = 0; i <= LAUNCHER_DEPTH && p > 1; i++) {
-      const e = driven.find((x) => x.pid === p);
+      const e = driven.find((x) => x.pid === p && (p === pid || same(x)));
       if (e) return { host: e.host, background: hostsOf().has(e.host) };
       p = parentOfPid(p);
     }
@@ -360,9 +363,10 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
      * and has not let go of them. For the session list, which names such a process "another VS Code window".
      */
     drivenElsewhere: () => drivenIn(live(read())),
-    /* What drives this machine's process `pid` from elsewhere, the process itself or a launcher it runs under:
-       { host, background }, `background` true for the conversation host; null when nothing does. */
-    driverOf: (pid) => driverIn(live(read()), pid),
+    /* What drives this machine's process `pid` from elsewhere, the process itself or a launcher it runs under for
+       conversation `sessionId`: { host, background }, `background` true for the conversation host; null when nothing
+       does. */
+    driverOf: (pid, sessionId) => driverIn(live(read()), pid, sessionId),
     /* What the file says of this machine's live process `pid`: { host, at }, the extension host that started it and when
        its entry was written, which is when it started; null for a process it does not name. */
     entryOf: (pid) => entryIn(live(read()), pid),
@@ -390,7 +394,7 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
         },
         leftAll: () => (file ? leftAllIn(entries(), argsOfPid) : new Map()),
         drivenElsewhere: () => drivenIn(entries()),
-        driverOf: (pid) => driverIn(entries(), pid, parentOfPid, hostsOnce),
+        driverOf: (pid, sessionId) => driverIn(entries(), pid, sessionId, parentOfPid, hostsOnce),
         entryOf: (pid) => entryIn(entries(), pid),
         startOf: sys.startOf,
         parentOf: sys.parentOf,

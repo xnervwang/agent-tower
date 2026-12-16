@@ -170,8 +170,9 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
     return { call, result, reply, typed };
   };
   /* The stand-in the background process runs for conversation `id`, entered in the engine's processes file with that
-     process's pid as its host; through a launcher, the entry is the launcher's and the session record its child's. */
-  const hold = async (p, id, file, { launcher = false } = {}) => {
+     process's pid as its host; through a launcher, the entry is the launcher's and the session record its child's. With
+     `entryId` the entry names that conversation instead, as a program's command that starts claude for another one. */
+  const hold = async (p, id, file, { launcher = false, entryId = id } = {}) => {
     const child = childProcess.spawn(process.execPath, [launcher ? launcherJs : heldJs, '--resume', id], { cwd: p.cwd, env: { ...p.env, HELD_TRANSCRIPT: file, HELD_PROGRAM: heldJs }, stdio: ['pipe', 'pipe', 'ignore'] });
     children.push(child);
     const lines = [];
@@ -189,7 +190,7 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
     };
     const ready = await line();
     const hostSide = createProcesses({ dir: p.store, host: bgPid });
-    hostSide.started(child.pid, id);
+    hostSide.started(child.pid, entryId);
     const tell = async (m) => { child.stdin.write(`${JSON.stringify(m)}\n`); return m.exit ? exited : line(); };
     return { child, ready, tell, exited, hostSide };
   };
@@ -260,9 +261,14 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
       fs.writeFileSync(file2, r2.typed(ID(2201), null, 'Build it.') + r2.call(ID(2202), ID(2201), 'toolu_fake_w2'));
       const held = await hold(p, id, file);
       const launched = await hold(p, viaLauncher, file2, { launcher: true });
+      /* A claude run that a program of the background process started for another conversation, under that program. */
+      const worker = ID(24);
+      const started = await hold(p, worker, path.join(p.pdir, `${worker}.jsonl`), { launcher: true, entryId: ID(23) });
       const engine = createEngine({ env: p.env, storageDir: p.store, channels: () => [quiet], log: () => {}, towerHost });
       try {
         states({ [id]: 0, [viaLauncher]: 0 });
+        eq(await engine.runningElsewhere(worker), 'a claude -p run',
+          'a claude run a program of the background process started for another conversation is not that program\'s: it is a claude -p run, as before');
         const where = [await engine.runningElsewhere(id), await engine.runningElsewhere(viaLauncher)];
         const rows = await engine.listSessions({ folders: [p.cwd] });
         eq([where, placeOfRow(rows, id), placeOfRow(rows, viaLauncher), rows.filter((x) => x.id === id).map((x) => x.status)],
@@ -275,6 +281,7 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
         await engine.dispose();
         await held.tell({ exit: true });
         await launched.tell({ exit: true });
+        await started.tell({ exit: true });
       }
     }
 
