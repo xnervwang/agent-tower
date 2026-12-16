@@ -1,0 +1,337 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The look of Claude Code's request cards and question card as the Claude Code panel's new look styles them, measured
+ * part by part in the window (getComputedStyle and the parts' boxes), for test/vscode/chat/run.js on the stand-in
+ * claude program (helper/stand-in-turns/claude-styleset.js), once in Dark Modern and once in Light Modern. Every colour
+ * is compared with the colour the panel's own formula gives from the theme's colours, worked out in the page apart from
+ * the page's CSS (EXPECT), a channel off by one at most; every length within half a pixel.
+ *
+ *   a request card   corners of 12px, its edge the strong hairline (Claude's edge while the focus is in it), the card's
+ *                    shadow, 10px over and under what is in it and 12px at its sides (8px under 400px), on the raised
+ *                    surface; the title a step over the chat's size, semibold, on lines 1.5 high, in the strong ink, with
+ *                    28px at its right for the fold button, a file it names in the editor's font in bold; the fold button
+ *                    24px square with corners of 6px, 8px from the card's right edge and level with the title's first
+ *                    line, in the quiet ink
+ *   a file's card    the folder line straight under the title at 12/13 of the chat's size, in the quiet ink, what a write
+ *                    does in the text colour; an Edit's +N and −N in the panel's green and red
+ *   a command card   the command 6px under the title in the card's dark well, corners of 8px, in the strong ink; what it
+ *                    does in the quiet ink
+ *   the answers      4px apart, 8px under what is asked, each 28px high with its words 30px in, in a medium weight, the
+ *                    lit one in the main button's colours inside a ring of the page's accent, the others in the read
+ *                    ink; the box for other words 28px high, 8px under No, in the card's dark well, its placeholder in
+ *                    the quiet ink
+ *   the places       the menu of the second answer's places on the raised surface 5px over and under its rows inside a
+ *                    hairline, corners of 8px, its rows 26px high, 5px in, corners of 6px
+ *   the question     the same card; the fold and cancel buttons 24px square in the quiet ink; the headers without side
+ *                    padding; 17px from the last answer to the main button and 8px from it to "Esc to cancel", which is at
+ *                    .85 of the chat's size in the quiet ink; the answers' descriptions, numbers and rings' edges in the
+ *                    quiet ink
+ *
+ * The theme and the channel setting are put back as they were.
+ */
+const path = require('path');
+const { kit, sentIn } = require('./t1-menu');
+const { STYLE } = require('../helper/stand-in-turns/claude-styleset');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+const MESSAGE = '[turn:claude-styleset] Write the plan, revise it, make the folder, read the problems and ask.';
+const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']]);
+
+/* The panel's formulas, from the theme's colours: the text colour (P), the page's ground in a tab (G). */
+const EXPECT = Object.freeze({
+  dark: {
+    P: 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)',
+    quiet: 'rgb(from color-mix(in srgb, oklab(from color-mix(in oklab, $P 80%, $G) min(l, .72) a b / 1) 67%, oklch(from $G 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)',
+    strong: 'oklab(from $P max(l, min(l + .13, .95)) a b / 1)',
+    read: 'oklab(from $P max(l, min(l + .07, .9)) a b / 1)',
+    raised: 'oklab(from $G max(l + .05, .195) a b / 1)',
+    well: 'rgba(0, 0, 0, .24)',
+    hairline: 'color-mix(in srgb, $P 19%, transparent)',
+    fill: 'var(--vscode-button-background)',
+    shadow: 'rgba(0, 0, 0, 0.16) 0px 1px 2px 0px, rgba(0, 0, 0, 0.2) 0px 6px 20px 0px',
+    accent: 'oklab(from var(--vscode-focusBorder) clamp(.64, l, .8) a b / 1)',
+    edge: '#d97757',
+    added: 'color-mix(in srgb, oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) 75%, $P)',
+    removed: 'oklab(from color-mix(in srgb, oklch(from var(--vscode-gitDecoration-deletedResourceForeground) l c calc(h - clamp(0, h - 22, 25) * clamp(0, 46 - h, 1))) 60%, $P) max(l, .76) a b / 1)',
+  },
+  light: {
+    P: 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)',
+    quiet: 'oklab(from color-mix(in oklab, $P 80%, $G) clamp(.49, l, .51) a b / 1)',
+    strong: 'oklab(from $P min(l, max(l - .08, .17)) a b / 1)',
+    read: 'oklab(from $P min(l, max(l - .04, .24)) a b / 1)',
+    raised: 'color-mix(in srgb, white 40%, var(--vscode-editor-background))',
+    well: 'rgba(0, 0, 0, .03)',
+    hairline: 'color-mix(in srgb, $P 19%, transparent)',
+    fill: 'var(--vscode-button-background)',
+    shadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(0, 0, 0, 0.06) 0px 4px 20px 0px',
+    accent: 'oklab(from var(--vscode-focusBorder) clamp(.4, l, .56) a b / 1)',
+    edge: '#c6613f',
+    added: 'oklab(from oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #2b9459) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) min(l, .48) a b / 1)',
+    removed: 'color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground) 85%, $P)',
+  },
+});
+
+/* In the page: the colours of `formulas` worked out from the theme's colours, each [r, g, b, a] (0..255, a 0..1),
+   and a reader of any colour the same way. */
+function inks(formulas) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const probe = document.createElement('span');
+  document.body.append(probe);
+  const G = 'var(--vscode-editor-background)';
+  const out = {};
+  for (const [k, f] of Object.entries(formulas)) {
+    if (k === 'shadow') { out[k] = f; continue; }
+    probe.style.color = '';
+    probe.style.color = f.replace(/\$QUIET/g, formulas.quiet || '').replace(/\$RAISED/g, formulas.raised || '').replace(/\$P/g, formulas.P).replace(/\$G/g, G);
+    out[k] = probe.style.color ? rgba(getComputedStyle(probe).color) : null;
+  }
+  probe.remove();
+  return out;
+}
+
+/* In the page: the parts of the open request card, or of the question card with `question`. */
+function readCard(question) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const card = question ? document.querySelector('.question.cc-ask.docked:not(.settled)') : document.querySelector('.permission:not(.settled)');
+  if (!card || !card.getClientRects().length) return null;
+  const shown = (e) => !!e && e.getClientRects().length > 0;
+  const part = (e, pseudo) => {
+    if (!e || (!pseudo && !shown(e))) return null;
+    const c = getComputedStyle(e, pseudo || null), r = e.getBoundingClientRect();
+    return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, size: parseFloat(c.fontSize), weight: c.fontWeight, line: parseFloat(c.lineHeight) || 0,
+      color: rgba(c.color), bg: rgba(c.backgroundColor), edge: rgba(c.borderTopColor), edgeW: parseFloat(c.borderTopWidth), radius: c.borderTopLeftRadius, shadow: c.boxShadow,
+      ring: /inset/.test(c.boxShadow) ? rgba((c.boxShadow.match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0]) : null,
+      pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat), mono: /monospace/i.test(c.fontFamily), width: c.width, content: c.content, opacity: c.opacity };
+  };
+  /* Where the words of button `b` start: its first text after its number. */
+  const wordsAt = (b) => {
+    if (!b) return null;
+    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) if (n.data.trim()) { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().left; }
+    return null;
+  };
+  const q = (s) => card.querySelector(s);
+  const all = (s) => [...card.querySelectorAll(s)].filter(shown);
+  const out = { innerWidth, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, focused: card.matches(':focus-within'), card: part(card) };
+  if (question) {
+    const options = all('.q-field .q-option');
+    Object.assign(out, { head: part(q('.q-card-head')), fold: part(q('.q-card-fold')), close: part(q('.q-card-close')), tab: part(all('.q-tab')[0]),
+      legend: part(all('.q-field legend')[0]), last: part(options[options.length - 1]), desc: part(all('.q-option .q-hint')[0]), num: part(all('.q-option > .q-num')[0]),
+      radio: part(all('.q-option > input:not(.q-other)')[0]), submit: part(q('.perm-actions button.q-submit')), hint: part(q('.prompt-hint')) });
+  } else {
+    const answers = all('.perm-actions > button[data-decision]');
+    /* The end of the question's words where the title names a file after them (an MCP tool's question holds its names). */
+    const label = q('.perm-title > .tool-name .perm-file') ? q('.perm-title > .perm-label') : null;
+    const labelEnd = (() => { if (!label || !label.firstChild || label.firstChild.nodeType !== 3) return null; const r = document.createRange(); r.selectNodeContents(label.firstChild); return r.getBoundingClientRect().right; })();
+    Object.assign(out, { labelEnd, title: part(q('.perm-title')), file: part(q('.perm-title .perm-file, .perm-title .perm-mono')), fold: part(q('.perm-fold')),
+      line: part(q('.cc-file-line')), dir: part(q('.cc-file-dir')), effect: part(q('.cc-file-effect')), add: part(q('.cc-file-effect .n-add')), del: part(q('.cc-file-effect .n-del')),
+      command: part(q('.perm-what.mono')), desc: part(q('.perm-desc')), actions: part(q('.perm-actions')),
+      answers: answers.map((b) => ({ ...part(b), words: wordsAt(b), lit: b.classList.contains('primary'), num: part(b, '::before') })),
+      deny: part(q('.perm-deny-row')), denyWords: part(q('.perm-deny'), '::placeholder') });
+  }
+  return out;
+}
+
+/* In the page: the open menu of places. */
+function readPlaces() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const menu = document.querySelector('.cc-place-menu');
+  if (!menu || !menu.getClientRects().length) return null;
+  const c = getComputedStyle(menu), r = menu.getBoundingClientRect();
+  const items = [...menu.querySelectorAll('.cc-place-item')].map((i) => { const b = i.getBoundingClientRect(), s = getComputedStyle(i); return { x: b.left, h: b.height, radius: s.borderTopLeftRadius, color: rgba(s.color) }; });
+  return { x: r.left, radius: c.borderTopLeftRadius, pad: [c.paddingTop, c.paddingBottom].map(parseFloat), bg: rgba(c.backgroundColor), edge: rgba(c.borderTopColor), items };
+}
+
+/* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
+const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, folder, root } = t;
+  const k = kit(t);
+  const was = await k.channels();
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const log = path.join(root, 'claude-styleset.jsonl');
+  let id = '';
+  try {
+    await k.standIn('Stand-in styleset', '', log);
+    const trust = await k.trust(folder);
+    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    const c = await k.open();
+    id = c.id;
+    const f = c.f;
+    if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
+    const went = await k.send(f, log, MESSAGE);
+    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-styleset]')), 'the message goes to the stand-in program', sentIn(log));
+
+    /* Each theme in turn, the card as it is drawn then: `measure(name)` checks it; the theme is changed with the card
+       open, as a user changes it. */
+    const inThemes = async (what, measure) => {
+      for (const [name, idOf] of THEMES) {
+        await theme(idOf);
+        const kind = name === 'dark' ? 'vscode-dark' : 'vscode-light';
+        await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
+        await sleep(400);
+        const want = await f.evaluate(inks, EXPECT[name]);
+        await measure(name, want);
+      }
+      await theme('Default Dark Modern');
+      await sleep(300);
+    };
+    const cardOf = async (words, question = false) => until(async () => {
+      const x = await f.evaluate(readCard, question);
+      return x && (question || (x.title && x.title.w > 0 && (await f.evaluate((w) => (document.querySelector('.permission:not(.settled) .perm-title') || {}).textContent || '', words)).includes(words))) ? x : null;
+    }, 30000, 300);
+    const answerFirst = async () => {
+      await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
+      await until(async () => !(await f.evaluate(readCard, false)) || null, 15000, 200);
+      await sleep(300);
+    };
+
+    /* The frame and the title of a request card, in theme `name`. */
+    const frame = (x, name, want, what) => {
+      const sides = x.innerWidth >= 400 ? 12 : 8;
+      check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised) && same(x.card.edge, x.focused ? want.edge : want.hairline),
+      `${what} (${name}): corners of 12px, the card's shadow, the raised surface, its edge the strong hairline or, with the focus in it, Claude's edge`, { card: x.card, focused: x.focused, want });
+      check(near(x.card.pad[0], 10) && near(x.card.pad[2], 10) && near(x.card.pad[1], sides) && near(x.card.pad[3], sides),
+        `${what} (${name}): 10px over and under what is in it, ${sides}px at its sides in a page ${x.innerWidth}px wide`, x.card.pad);
+      check(near(x.title.size, x.em + 1, 0.05) && x.title.weight === '600' && near(x.title.line, (x.em + 1) * 1.5, 0.05) && same(x.title.color, want.strong) && near(x.title.pad[1], 28),
+        `${what} (${name}): the title in ${x.em + 1}px, semibold, on lines ${(x.em + 1) * 1.5}px high, in the strong ink, 28px kept at its right`, { title: x.title, want: want.strong });
+      check(!!x.file && x.file.mono && x.file.weight === '700', `${what} (${name}): what the title names in the editor's font in bold`, x.file);
+      if (x.labelEnd !== null && x.file) check(x.file.x - x.labelEnd >= 2, `${what} (${name}): a space between the question and the name of the file`, { labelEnd: x.labelEnd, file: x.file.x });
+      check(!!x.fold && near(x.fold.w, 24) && near(x.fold.h, 24) && x.fold.radius === '6px' && near(x.fold.right, x.card.right - 1 - 8) && near(x.fold.y, x.card.y + 1 + x.em * 0.8 - 2)
+        && x.fold.y < x.title.y + x.title.line && same(x.fold.color, want.quiet),
+      `${what} (${name}): the fold button 24px square with corners of 6px, 8px from the card's right edge, ${Math.round((x.em * 0.8 - 2) * 10) / 10}px under its top beside the title's first line, in the quiet ink`, { fold: x.fold, card: x.card, title: x.title, want: want.quiet });
+    };
+    /* The answers and the box for other words, in theme `name`. */
+    const answers = (x, name, want, what) => {
+      const a = x.answers;
+      const gaps = a.slice(1).map((b, i) => b.y - a[i].bottom);
+      check(a.length >= 3 && a.every((b) => near(b.h, 28) && b.weight === '500' && b.words !== null && near(b.words - b.x, 30)) && gaps.every((g) => near(g, 4)),
+        `${what} (${name}): the answers 28px high and 4px apart, their words 30px in, in a medium weight`, { answers: a.map((b) => ({ h: b.h, words: b.words - b.x, weight: b.weight })), gaps });
+      const lit = a.find((b) => b.lit) || a[0];
+      check(same(lit.bg, want.fill) && same(lit.ring, want.accent), `${what} (${name}): the lit answer in the main button's fill inside a 1px ring of the page's accent`, { lit: { bg: lit.bg, ring: lit.ring, shadow: lit.shadow }, want: { fill: want.fill, accent: want.accent } });
+      check(a.filter((b) => !b.lit).every((b) => same(b.color, want.read)), `${what} (${name}): the other answers in the read ink`, { colors: a.map((b) => b.color), want: want.read });
+      const no = a[a.length - 1];
+      check(!!x.deny && near(x.deny.h, 28) && near(x.deny.y - no.bottom, 8) && same(x.deny.bg, want.well) && (!x.denyWords || same(x.denyWords.color, want.quiet)),
+        `${what} (${name}): the box for other words 28px high, 8px under No (the answers' 4px and its own 4px), in the card's dark well, its placeholder in the quiet ink`, { deny: x.deny, noBottom: no.bottom, placeholder: x.denyWords && x.denyWords.color, want });
+    };
+
+    // SS1. The Write card.
+    const write = await cardOf(path.basename(STYLE.write));
+    if (check(!!write, `the turn asks to write ${STYLE.write}`, write || await f.evaluate(readCard, false))) {
+      await inThemes('the Write card', async (name, want) => {
+        const x = await f.evaluate(readCard, false);
+        frame(x, name, want, 'the Write card');
+        check(!!x.line && near(x.line.y, x.title.bottom + 4) && near(x.line.size, x.em * 12 / 13, 0.05) && same(x.dir.color, want.quiet) && same(x.effect.color, want.P),
+          `the Write card (${name}): the folder line 4px under the title at 12/13 of the chat's size, the folder in the quiet ink, "Creates the file." in the text colour`, { line: x.line, dir: x.dir && x.dir.color, effect: x.effect && x.effect.color, want });
+        answers(x, name, want, 'the Write card');
+        const look = { features: ['claude-card-styleset'], part: EDITOR,
+          expect: `A Claude Code chat tab in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} with a request card over the message box: a card with clearly rounded corners (12px) and a soft shadow, the title "Allow write to plan.txt?" in a bold, slightly larger type, "plan.txt" in monospace, a small grey chevron button at the card's top right on the title's line; under the title the grey folder "look" and "Creates the file." at the right; the change; then the answers "1 Yes" (filled in the button colour, a thin brighter ring round it), "2 Yes, allow all edits and deletes this session", "3 No" with a small grey "Esc" at its right, and a dark box "4 Tell Claude what to do instead" in grey. No answer has a frame of its own, the title does not wrap, nothing overlaps the chevron.` };
+        if (name === 'dark') await shot('claude-styleset-01-write-dark', look);
+        else await shot('claude-styleset-01-write-light', look);
+      });
+      await answerFirst();
+    }
+
+    // SS2. The Edit card: its counts in the panel's green and red.
+    const edit = await cardOf(path.basename(STYLE.edit));
+    if (check(!!edit, `the turn asks to edit ${STYLE.edit}`, edit || await f.evaluate(readCard, false))) {
+      await inThemes('the Edit card', async (name, want) => {
+        const x = await f.evaluate(readCard, false);
+        frame(x, name, want, 'the Edit card');
+        check(!!x.add && !!x.del && same(x.add.color, want.added) && same(x.del.color, want.removed),
+          `the Edit card (${name}): +1 in the panel's green and −1 in its red, each the theme's colour of an added or deleted file worked into the text colour`, { add: x.add && x.add.color, del: x.del && x.del.color, want });
+      });
+      await answerFirst();
+    }
+
+    // SS3. The command card, and its menu of places.
+    const command = await cardOf('bash command');
+    if (check(!!command, 'the turn asks to run a bash command', command || await f.evaluate(readCard, false))) {
+      await inThemes('the command card', async (name, want) => {
+        const x = await f.evaluate(readCard, false);
+        check(!!x.command && near(x.command.y - x.title.bottom, 6) && x.command.radius === '8px' && same(x.command.bg, want.well) && same(x.command.color, want.strong) && near(x.command.pad[0], 5),
+          `the command card (${name}): the command 6px under the title in the card's dark well with corners of 8px, 5px over it, in the strong ink`, { command: x.command, title: x.title.bottom, want });
+        check(!!x.desc && same(x.desc.color, want.quiet), `the command card (${name}): what the command does in the quiet ink`, { desc: x.desc && x.desc.color, want: want.quiet });
+        answers(x, name, want, 'the command card');
+      });
+      await f.locator('.permission:not(.settled) .perm-actions .perm-more').first().click();
+      const places = await until(() => f.evaluate(readPlaces), 5000, 200);
+      if (check(!!places, 'the arrow at the end of the second answer opens the menu of places', places)) {
+        check(places.radius === '8px' && near(places.pad[0], 5) && near(places.pad[1], 5) && places.items.every((i) => near(i.h, 26) && near(i.x - places.x, 1 + 5) && i.radius === '6px'),
+          'the menu of places: corners of 8px, 5px over and under its rows, each 26px high, 5px in from its sides with corners of 6px', places);
+        await shot('claude-styleset-02-places', { features: ['claude-card-styleset'], part: EDITOR,
+          expect: 'The command card "Allow this bash command?" with its command in a dark box after a grey "$", and over it a small menu with rounded corners listing "This session", "This project (just you)" (checked, with a faint fill and a thin ring), "This project (shared)" and "All projects", each row the same height. The menu does not touch the card\'s edges.' });
+        await f.locator('.cc-place-cover').click({ position: { x: 3, y: 3 } }).catch(() => {});
+        await until(async () => !(await f.evaluate(readPlaces)) || null, 5000, 200);
+      }
+      await answerFirst();
+    }
+
+    // SS4. The MCP tool's card: one run of words, the fold button on its first line.
+    const mcp = await cardOf('Allow MCP tool');
+    if (check(!!mcp, 'the turn asks to call getDiagnostics', mcp || await f.evaluate(readCard, false))) {
+      const x = await f.evaluate(readCard, false);
+      const want = await f.evaluate(inks, EXPECT.dark);
+      frame(x, 'dark', want, 'the MCP tool card');
+      await answerFirst();
+    }
+
+    // SS5. The question card.
+    const ask = await until(() => f.evaluate(readCard, true), 30000, 300);
+    if (check(!!ask, 'the turn asks two questions', ask)) {
+      await f.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
+      await page.mouse.move(2, 2);
+      await inThemes('the question card', async (name, want) => {
+        const x = await f.evaluate(readCard, true);
+        check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised),
+          `the question card (${name}): corners of 12px, the card's shadow and the raised surface`, { card: x.card, want });
+        check([x.fold, x.close].every((b) => !!b && near(b.w, 24) && near(b.h, 24) && b.radius === '6px' && same(b.color, want.quiet)) && near(x.close.x - x.fold.right, 8),
+          `the question card (${name}): its fold and cancel buttons 24px square with corners of 6px in the quiet ink, 8px apart`, { fold: x.fold, close: x.close, want: want.quiet });
+        check(!!x.tab && near(x.tab.pad[1], 0) && near(x.tab.pad[3], 0), `the question card (${name}): a header has no padding at its sides`, x.tab);
+        check(!!x.legend && near(x.legend.y - x.head.bottom, 9), `the question card (${name}): the question 9px under the row of headers`, { legend: x.legend, head: x.head });
+        check(!!x.last && !!x.submit && near(x.submit.y - x.last.bottom, 17) && !!x.hint && near(x.hint.y - x.submit.bottom, 8),
+          `the question card (${name}): 17px from the last answer to the main button, 8px from it to "Esc to cancel"`, { last: x.last && x.last.bottom, submit: x.submit, hint: x.hint });
+        check(near(x.hint.size, x.em * 0.85, 0.05) && near(x.hint.line, x.em * 0.85 * 1.5, 0.05) && same(x.hint.color, want.quiet),
+          `the question card (${name}): "Esc to cancel" at .85 of the chat's size on lines 1.5 high in the quiet ink`, { hint: x.hint, want: want.quiet });
+        check(same(x.desc.color, want.quiet) && same(x.num.color, want.quiet) && same(x.radio.edge, want.quiet),
+          `the question card (${name}): an answer's description, number and ring's edge in the quiet ink`, { desc: x.desc.color, num: x.num.color, radio: x.radio.edge, want: want.quiet });
+        const look = { features: ['claude-card-styleset'], part: EDITOR,
+          expect: `A question card in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} over the message box, with clearly rounded corners and a soft shadow: the headers "Drink" and "Color" at its top left, the chevron and × buttons at its top right; "Which drink?" in bold, the answers "1 Tea" with "Hot leaf tea" under it in grey, "2 Coffee" with "Brewed coffee", "3 Other", each number and ring the same grey as the descriptions; a faint "Next question" bar a clear gap under Other, its words starting near its left end, and "Esc to cancel" in small grey type under it. Nothing is cut at the card's edges.` };
+        if (name === 'dark') await shot('claude-styleset-03-question-dark', look);
+        else await shot('claude-styleset-03-question-light', look);
+      });
+      for (let i = 0; i < 2; i++) {
+        await f.locator('.question.cc-ask:not(.settled) .q-field .q-option:visible').first().click();
+        await sleep(900);
+      }
+      await f.locator('.question.cc-ask:not(.settled) .perm-actions button.q-submit').first().click().catch(() => {});
+    }
+    const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
+    check(!!done, 'the turn ends once the questions are answered', await f.evaluate(() => document.body.innerText.slice(-300)));
+  } finally {
+    await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    if (id) await k.close(id);
+    await k.putBack(was).catch(() => {});
+    await sleep(500);
+  }
+}
+
+module.exports = { run, readCard, readPlaces, inks, EXPECT };

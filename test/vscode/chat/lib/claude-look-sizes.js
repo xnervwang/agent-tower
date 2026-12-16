@@ -11,18 +11,25 @@
  *   the model popup        each model's row 43px high at the usual 13px, its name's lines 1em + 5px and its line's
  *                          the font and 2px; the popup 60% of the view high, at least 34em and at most 44em, within the
  *                          room over the box; the list, "Model" at its top in 12px and weight 500, scrolling in what
- *                          Effort and Ultracode under it leave, 62px at that size, the line over them set in by 12px
+ *                          Effort and Ultracode under it leave, 62px at that size, the line over them set in by 12px;
+ *                          its left edge on the model button's, 8px over the message box, under the panel's menu
+ *                          shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint fill
+ *                          with corners of 4px and 5px in, the list fading out where it scrolls
  *   an MCP call's box      a turn (helper/stand-in-turns/claude-look-sizes.js) runs a Bash command and then the editor's
  *                          getDiagnostics: the problems' box in 12px, the command's in .85em, both in the editor's font
  *   the dialogs' places    Export session in the middle of the page, up and down, 426px wide, its title in 15px in
- *                          the strong ink, × 28px square, its answers 28px high with corners of 6px; Slash commands
- *                          (/help) 43px under its top in a view at least 600px high, 8px in a lower one
+ *                          the strong ink, × 28px square in the dialog's quiet ink, its answers 28px high with corners of
+ *                          6px, the page dimmed under it by the panel's scrim; Slash commands (/help) 600px wide, 43px
+ *                          under its top in a view at least 600px high, 8px in a lower one
  * The channel setting and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { LOOK } = require('../helper/stand-in-turns/claude-look-sizes');
 const PROFILE = require('../helper/stand-in-profiles/claude-look-sizes');
+const { inks, EXPECT } = require('./claude-styleset');
+/* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
+const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
@@ -43,7 +50,17 @@ function readModels() {
   const title = list.querySelector('.model-menu-title');
   const tcs = title ? getComputedStyle(title) : null;
   const line = shown(effort) ? getComputedStyle(effort, '::before') : null;
-  return { open: true, menu: box(menu), maxHeight: cs.maxHeight, em: parseFloat(cs.fontSize), view: window.innerHeight,
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const pill = document.querySelector('#tools .model-pill'), composer = document.getElementById('composer');
+  const lit = list.querySelector('.menu-item.model-row.active'), plain = list.querySelector('.menu-item.model-row:not(.active) .menu-desc');
+  const look = { left: menu.getBoundingClientRect().left, bottom: menu.getBoundingClientRect().bottom, pill: pill ? pill.getBoundingClientRect().left : null,
+    box: composer ? composer.getBoundingClientRect().top : null, listLeft: list.getBoundingClientRect().left, shadow: cs.boxShadow,
+    title: title ? rgba(getComputedStyle(title).color) : null, desc: plain ? rgba(getComputedStyle(plain).color) : null,
+    lit: lit ? { left: lit.getBoundingClientRect().left, bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
+  return { open: true, look, menu: box(menu), maxHeight: cs.maxHeight, em: parseFloat(cs.fontSize), view: window.innerHeight,
     title: tcs ? { size: tcs.fontSize, weight: tcs.fontWeight } : null,
     line: line ? { content: line.content, left: line.left, right: line.right, height: line.height, top: line.top, edge: getComputedStyle(effort).borderTopWidth } : null,
     list: box(list), scrolls: list.scrollHeight > list.clientHeight + 1, first: list.firstElementChild ? list.firstElementChild.className : '',
@@ -81,7 +98,13 @@ function readDialog() {
   document.body.append(probe);
   const strong = getComputedStyle(probe).color;
   probe.remove();
-  return { open: true, title: title ? title.textContent.trim() : '', top: r.top, height: r.height, view: window.innerHeight,
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const x = box.querySelector('.cl-dialog-head > .cl-icon-btn:last-child');
+  return { open: true, pageW: window.innerWidth, scrim: box.parentElement ? rgba(getComputedStyle(box.parentElement).backgroundColor) : null, closeInk: x ? rgba(getComputedStyle(x).color) : null,
+    title: title ? title.textContent.trim() : '', top: r.top, height: r.height, view: window.innerHeight,
     cover: box.parentElement ? box.parentElement.className : '', x: r.x, w: r.width, right: r.right, pad: cs.padding, strong,
     head: part(title), close: part(box.querySelector('.cl-dialog-head > .cl-icon-btn:last-child')),
     words: part(box.querySelector('.cl-export-size, .cl-dialog-message')),
@@ -149,6 +172,31 @@ async function run(t) {
       check(Math.abs(m.rows[0].nameTop - m.menu.top - (1 + 4 + (4 + line + 3) + (em / 2 - 1.5))) <= 1, 'Default\'s name 35px under the popup\'s top at 13px, as the panel\'s',
         { nameTop: m.rows[0].nameTop, menuTop: m.menu.top });
     }
+    if (m) {
+      /* The panel's inks for a menu, from the theme's colours (Dark Modern): its quiet ink a step lighter, the faint fill. */
+      const want = await f.evaluate(inks, { ...EXPECT.dark, menuQuiet: 'oklab(from $QUIET calc(l + .03) a b)', fill: 'color-mix(in srgb, $P 8%, transparent)' });
+      const L = m.look;
+      check(L.pill !== null && Math.abs(L.left - L.pill) <= 0.5, 'the popup\'s left edge is on the model button\'s, as the panel puts its model menu', L);
+      check(L.box !== null && Math.abs(L.box - L.bottom - 8) <= 0.5, 'and its foot 8px over the message box', L);
+      check(L.shadow === 'rgba(0, 0, 0, 0.2) 0px 1px 3px 0px, rgba(0, 0, 0, 0.32) 0px 8px 24px 0px', 'under the panel\'s menu shadow', L.shadow);
+      check(same(L.title, want.menuQuiet) && same(L.desc, want.menuQuiet), '"Model" and the lines under the names in the menu\'s quiet ink', { title: L.title, desc: L.desc, want: want.menuQuiet });
+      check(!!L.lit && same(L.lit.bg, want.fill) && L.lit.radius === '4px' && Math.abs(L.lit.left - L.listLeft - 5) <= 0.5,
+        'the lit row on the faint fill with corners of 4px, 5px in from the list\'s side', { lit: L.lit, listLeft: L.listLeft, want: want.fill });
+      const faded = await f.evaluate(async () => {
+        const list = document.querySelector('#modelMenu .model-list');
+        const was = list.scrollTop;
+        list.scrollTop = 0;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const top = getComputedStyle(list).maskImage;
+        list.scrollTop = Math.floor((list.scrollHeight - list.clientHeight) / 2);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const middle = getComputedStyle(list).maskImage;
+        list.scrollTop = was;
+        return { top, middle };
+      });
+      check(/16px/.test(faded.middle) && /calc\(100% - /.test(faded.middle) && !/rgb\(0, 0, 0\) 16px/.test(faded.top),
+        'the list fades out at its foot while there is more under it, and at its top too once it is scrolled, not at its top before', faded);
+    }
     await shot('claude-look-sizes-02-models', { features: ['claude-look-sizes'], part: EDITOR,
       expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model" in a slightly heavier weight than the rows, then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line that stops short of the popup\'s left and right edges, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off.' });
     await f.press('#modelMenu', 'Escape').catch(() => {});
@@ -174,6 +222,11 @@ async function run(t) {
       check(ex.answers.length === 2 && ex.answers.every((b) => b.h === 28 && b.radius === '6px' && b.pad === '5px 8px'),
         'Copy to clipboard and Save to file are 28px high, corners of 6px, 5px and 8px round their words', ex.answers);
     }
+    if (ex) {
+      const want = await f.evaluate(inks, { ...EXPECT.dark, dialogQuiet: 'oklab(from color-mix(in oklab, $P 86%, $RAISED) min(l, .76) a b / 1)' });
+      check(same(ex.scrim, [0, 0, 0, 0.502]), 'the page under it dimmed by the panel\'s scrim, black at half strength', ex.scrim);
+      check(same(ex.closeInk, want.dialogQuiet), '× in the dialog\'s quiet ink', { close: ex.closeInk, want: want.dialogQuiet });
+    }
     await shot('claude-look-sizes-03-export', { features: ['claude-look-sizes'], part: EDITOR,
       expect: 'The page dimmed under a dialog titled "Export session" with a close button at the right of the title, the line "Plain text, N characters", and the buttons "Copy to clipboard" (blue) and "Save to file". The title is a little brighter than the line under it, the close button sits in the top right corner close to the edge, and the two buttons have rounded corners and some room round their words. The dialog stands in the middle of the page from top to bottom, as much dimmed page above it as below it; it is not at the top of the page.' });
     await page.keyboard.press('Escape').catch(() => {});
@@ -186,6 +239,7 @@ async function run(t) {
       check(Math.abs(help.top - top) <= 1 && !/\bcl-export-cover\b|\bcl-switch-cover\b/.test(help.cover),
         `which stays near the top of the page, ${top}px under it in a view ${help.view}px high, as the panel holds a dialog with no answers at its foot (43px from 600px high, 8px under that)`, help);
       check(help.top + help.height <= help.view - 8 + 1, 'and ends at least 8px over the foot of the page', help);
+      check(Math.abs(help.w - Math.min(600, help.pageW - 32)) <= 0.5, 'it is 600px wide as the panel\'s, or the page\'s width less 32px where that is less', { w: help.w, page: help.pageW });
     }
     await shot('claude-look-sizes-04-help', { features: ['claude-look-sizes'], part: EDITOR,
       expect: 'The page dimmed under a dialog titled "Slash commands" with a close button at the right of the title and a box "Filter commands…" under it, an orange line "Unsupported: get_skills_dialog" (the stand-in program lists no skills), then a list of commands with their grey descriptions. The dialog stands near the top of the page, its top edge a little lower than the conversation\'s header line at the top of the tab (about 43px down), not in the middle of the page.' });

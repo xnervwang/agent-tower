@@ -10612,7 +10612,10 @@
     modelMenu.hidden = false;
     const room = dock.getBoundingClientRect();
     const pill = (modelSel.closest('.model-pill') || modelSel).getBoundingClientRect();
-    modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - 4, room.width - modelMenu.offsetWidth)))}px`;
+    /* Its left edge on the model button's, as the Claude Code panel's new look puts its model menu; on a Codex page 4px
+       to the left of it. */
+    const inset = AGENT === 'Codex' ? 4 : 0;
+    modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - inset, room.width - modelMenu.offsetWidth)))}px`;
     modelSel.setAttribute('aria-expanded', 'true');
     renderModelMenu();
     /* The row in use lit, on a Codex page Default while it is checked. */
