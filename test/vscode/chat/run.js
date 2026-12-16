@@ -4133,6 +4133,10 @@ async function main() {
     /* The underline of the characters a changed line changed, on Claude Code's request card and in its row, in a dark, a
        light and both high contrast themes, on the stand-in claude program (lib/claude-word-underline.js). */
     if (!real && step('claude-word-underline')) await require('./lib/claude-word-underline').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The second answer of a Claude Code request whose rule is a long command: the rule's name cut to its first 28 and
+       last 22 characters with " … " between them, the command in full its tooltip, its words kept whole, the card 314
+       and 230 pixels wide in a dark and a light theme, on the stand-in claude program (lib/claude-rule-name-cut.js). */
+    if (!real && step('claude-rule-name-cut')) await require('./lib/claude-rule-name-cut').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
