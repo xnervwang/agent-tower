@@ -5,8 +5,8 @@
 'use strict';
 /*
  * "+" of the message box on a page other than Codex's, as on Claude Code's panel: a menu of Attach file (VS Code's open
- * dialog; an image goes as an image, a PDF or a text file as one where the agent takes them, any other file as its @
- * reference) and Mention file (an @ in the box).
+ * dialog; an image goes as an image, a PDF or a text file as one where the agent takes them, and any other file is left
+ * out, as a dropped one is) and Mention file (an @ in the box).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,11 +40,12 @@ test('on the page "+" opens that menu; Attach file asks the extension, Mention f
   assert.match(PAGE, /const takes = \(\) => \(\{ images: caps\.images, files: caps\.files, pdf: caps\.pdf, text: caps\.text \}\);/);
   assert.match(PAGE, /if \(menu\.kind === 'add'\) \{\n\s*closeMenu\(\);\n\s*if \(it\.id === 'upload'\) api\.postMessage\(\{ type: 'attachPick' \}\);\n\s*else startMention\(\);/);
   assert.match(PAGE, /input\.setRangeText\(`\$\{before && !\/\\s\$\/\.test\(before\) \? ' ' : ''\}@`, at, input\.selectionEnd, 'end'\);/);
-  assert.match(PAGE, /\} else if \(m\.type === 'attachPicked'\) \{\n\s*for \(const img of Array\.isArray\(m\.images\) \? m\.images\.slice\(0, MAX_IMAGES\) : \[\]\) addPickedImage\(img\);/);
+  assert.match(PAGE, /\} else if \(m\.type === 'attachPicked'\) \{\n\s*addPicked\(m\);/);
+  assert.match(PAGE, /for \(const img of Array\.isArray\(m\.images\) \? m\.images : \[\]\) addPickedImage\(img, refused\.more\);/);
   assert.match(PAGE, /else attachBtn\.title = 'Add';/);
 });
 
-test('Attach file sends a picked image as an image and any other file as its @ reference', async () => {
+test('Attach file sends a picked image as an image and leaves out any other file the agent does not take', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'add-menu-'));
   const png = path.join(dir, 'blue.png');
   const txt = path.join(dir, 'notes.txt');
@@ -63,7 +64,8 @@ test('Attach file sends a picked image as an image and any other file as its @ r
     try {
       panel.fromPage({ type: 'ready' });
       panel.fromPage({ type: 'attachPick' });
-      await until(() => added.length && panel.posted.some((m) => m.type === 'compose'));
+      await until(() => panel.posted.some((m) => m.type === 'attachPicked'));
+      await settle(60);
       return { posted: panel.posted, added };
     } finally { chat.dispose(); }
   };
@@ -72,9 +74,13 @@ test('Attach file sends a picked image as an image and any other file as its @ r
   assert.equal(asked[0].canSelectFolders, false);
   assert.deepEqual(withImages.posted.filter((m) => m.type === 'attachPicked').map((m) => m.images.map((i) => [i.name, i.dataUrl])),
     [[['blue.png', `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64')}`]]]);
-  assert.deepEqual(withImages.added, [[txt]]);
-  assert.deepEqual(withImages.posted.filter((m) => m.type === 'compose').map((m) => m.refs.map((r) => r.token)), [['@notes.txt']]);
+  assert.deepEqual(withImages.posted.filter((m) => m.type === 'attachPicked').map((m) => m.refused), [{ empty: [], unsupported: ['notes.txt'] }],
+    'a text file where the agent takes no text files');
   const noImages = await run(false);
-  assert.equal(noImages.posted.filter((m) => m.type === 'attachPicked').length, 0, 'an agent without images gets the image by its path');
-  assert.deepEqual(noImages.added, [[png, txt]]);
+  assert.deepEqual(noImages.posted.filter((m) => m.type === 'attachPicked').map((m) => [m.images, m.refused]), [[[], { empty: [], unsupported: ['blue.png', 'notes.txt'] }]],
+    'an agent without images leaves the image out too');
+  for (const r of [withImages, noImages]) {
+    assert.deepEqual(r.added, [], 'no picked file becomes an @ reference');
+    assert.equal(r.posted.filter((m) => m.type === 'compose').length, 0);
+  }
 });

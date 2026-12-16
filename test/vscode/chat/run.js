@@ -2250,10 +2250,12 @@ async function main() {
           if (step('documents')) {
             // 3h2. PDF and text files dropped on the page go with the message as chips of their names, where the agent
             // takes them: a file of no listed type when its start reads as text, and an empty or a binary file is named
-            // under the box in Claude Code's words. The fake backend answers with what each file holds, a real model
-            // (Claude Haiku 4.5, which reads PDF files) with the code words in them. A page whose agent takes no PDF or
-            // text files, as a Claude Code or Codex conversation's until its engine says so, refuses both and says that
-            // only images work.
+            // in a banner at the top of the box in Claude Code's words, as Claude Code's panel shows it. Attach file
+            // leaves out a zip file with the same banner, and sending the message takes the banner away. The fake backend
+            // answers with what each file holds, a real model (Claude Haiku 4.5, which reads PDF files) with the code
+            // words in them. A page whose agent takes no PDF or text files, as a Claude Code or Codex conversation's
+            // until its engine says so, refuses both and says that only images work; the banner's × closes it, and the
+            // next files left out bring it back.
             const docs = [
               { name: 'report.pdf', type: 'application/pdf', data: onePagePdf('The PDF code word is MANGO-42.').toString('base64') },
               { name: 'notes.md', type: 'text/markdown', data: Buffer.from('The text code word is KIWI-17.\n').toString('base64') },
@@ -2278,7 +2280,24 @@ async function main() {
               }
               return taken;
             }, list);
-            const boxNote = (frame) => frame.evaluate(() => { const n = document.getElementById('note'); return n && !n.hidden ? n.textContent : ''; });
+            /* The banner at the top of the message box that names the files left out: '' while it is hidden, or while
+               the line over the box shows a note instead. */
+            const boxNote = (frame) => frame.evaluate(() => {
+              const b = document.querySelector('#composer > .att-banner');
+              const n = document.getElementById('note');
+              return b && !b.hidden && (!n || n.hidden || !n.textContent) ? b.querySelector('.att-banner-text').textContent : '';
+            });
+            /* Where the banner sits in the box and what it holds besides its words. */
+            const bannerPlace = (frame) => frame.evaluate(() => {
+              const b = document.querySelector('#composer > .att-banner');
+              if (!b || b.hidden) return null;
+              const box = document.getElementById('composer').getBoundingClientRect();
+              const r = b.getBoundingClientRect();
+              const x = b.querySelector('.att-banner-close');
+              return { first: b === b.parentElement.firstElementChild, top: Math.round(r.top - box.top), left: Math.round(r.left - box.left),
+                right: Math.round(box.right - r.right), sign: !!b.querySelector('.codicon-error'), close: x ? x.getAttribute('aria-label') : '',
+                head: (b.querySelector('.att-banner-head') || {}).textContent || '' };
+            });
             const SEEING = real ? { id: HAIKU, name: 'Claude Haiku 4.5' } : { id: 'fake/fake-large', name: 'Fake Large' };
             await pickModel(chat, SEEING.id);
             await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, SEEING.id), 15000);
@@ -2288,23 +2307,53 @@ async function main() {
             const said = await until(() => boxNote(chat), 5000);
             check(took && JSON.stringify(chips) === JSON.stringify(['report.pdf', 'notes.md', 'NOTES'])
               && said === 'Couldn’t attach empty.txt because it’s empty. Add content and try again. Couldn’t attach blob.bin. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path.',
-            'a PDF, a Markdown file and a text file of no extension dropped on the page are chips in the box, and the note under it names the empty and the binary file in Claude Code\'s words',
+            'a PDF, a Markdown file and a text file of no extension dropped on the page are chips in the box, and the banner over them names the empty and the binary file in Claude Code\'s words',
             { took, chips, said });
+            const place = await bannerPlace(chat);
+            check(!!place && place.first && place.top <= 2 && place.left <= 2 && place.right <= 2 && place.sign && place.close === 'Dismiss error'
+              && place.head === 'Couldn’t attach empty.txt because it’s empty. ',
+            'the banner is across the top of the message box, with an error sign, its first sentence brighter and a × named Dismiss error, as on Claude Code\'s panel', place);
             await shot('10d-documents', { features: ['attached documents'],
-              expect: 'Inside the message box, above the empty text area, three small chips on a light fill, each a grey file icon, a name in small type and a × button: report.pdf, notes.md and NOTES. Under the box a note: "Couldn’t attach empty.txt because it’s empty. Add content and try again. Couldn’t attach blob.bin. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path."',
+              expect: 'At the top inside the message box, across its full width and over a thin line, a banner on a dark red tint: a red circled × at its left, then in small type "Couldn’t attach empty.txt because it’s empty. Add content and try again. Couldn’t attach blob.bin. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path.", its first sentence a little brighter than the rest, wrapping onto a second line where the box is narrow, and a grey × at its right end. Under the banner, above the empty text area, three small chips on a light fill, each a grey file icon, a name in small type and a × button: report.pdf, notes.md and NOTES. Nothing above the box.',
               part: '#workbench\\.parts\\.editor' });
+            /* Attach file, in VS Code's own file dialog for the step, picks a file of a type no agent takes. */
+            const pickDir = path.join(path.dirname(p.folder), 'picked');
+            fs.mkdirSync(pickDir, { recursive: true });
+            const zipFile = path.join(pickDir, 'bundle.zip');
+            fs.writeFileSync(zipFile, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0x00, 0x01]));
+            await call('await vscode.workspace.getConfiguration("files").update("simpleDialog.enable", true, vscode.ConfigurationTarget.Global); return true;');
+            await chat.click('#attach');
+            await chat.locator('#menu .menu-item', { hasText: 'Attach file' }).first().click();
+            const dialogBox = page.locator('.quick-input-widget input.input').first();
+            const opened = await dialogBox.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+            if (opened) {
+              await dialogBox.fill(zipFile);
+              await sleep(600);
+              await dialogBox.press('Enter');
+            }
+            const pickedNote = await until(async () => { const t = await boxNote(chat); return /bundle\.zip/.test(t) ? t : null; }, 8000);
+            const pickedBox = await chat.evaluate(() => document.getElementById('input').value);
+            const pickedChips = await chat.evaluate(() => document.querySelectorAll('#attachments .att-document').length);
+            check(opened && pickedNote === 'Couldn’t attach bundle.zip. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path.'
+              && !pickedBox.includes('@') && pickedChips === 3,
+            'Attach file leaves out a zip file as Claude Code\'s panel does: the banner names it in place of the drop\'s note, and no @ reference goes into the box', { opened, pickedNote, pickedBox, pickedChips });
+            await shot('10d2-attach-refused', { features: ['attached documents'],
+              expect: 'The same message box: the banner at its top now reads "Couldn’t attach bundle.zip. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path.", its first sentence brighter, with the red circled × and the grey ×; the three chips report.pdf, notes.md and NOTES stay under it, and the text area is empty, with no @ in it.',
+              part: '#workbench\\.parts\\.editor' });
+            await call('await vscode.workspace.getConfiguration("files").update("simpleDialog.enable", undefined, vscode.ConfigurationTarget.Global); return true;');
             documentsSent = real ? 'Reply with the code word in report.pdf and the one in notes.md, separated by a space, and nothing else. Do not use any tool.'
               : 'What do the attached files say?';
             await turn(documentsSent, '10e');
             const read = await lastReply();
             const docCards = await lastUserChips();
             const left = await chat.evaluate(() => document.querySelectorAll('#attachments .att-document').length);
+            const bannerLeft = await chat.evaluate(() => { const b = document.querySelector('#composer > .att-banner'); return !!b && !b.hidden; });
             check((real ? /MANGO-42/.test(read) && /KIWI-17/.test(read)
               : /report\.pdf is a PDF of \d+ bytes/.test(read) && /notes\.md reads: The text code word is KIWI-17\./.test(read) && /NOTES reads: Plain notes, no extension\./.test(read))
-              && JSON.stringify(docCards.map((c) => [c.kind, c.name])) === JSON.stringify([['document', 'report.pdf'], ['document', 'notes.md'], ['document', 'NOTES']]) && left === 0,
-            'the files go with the message: the answer reads them, the sent message has a card of each name, and the box is empty again', { read, docCards, left });
+              && JSON.stringify(docCards.map((c) => [c.kind, c.name])) === JSON.stringify([['document', 'report.pdf'], ['document', 'notes.md'], ['document', 'NOTES']]) && left === 0 && !bannerLeft,
+            'the files go with the message: the answer reads them, the sent message has a card of each name, and the box is empty again, its banner gone', { read, docCards, left, bannerLeft });
             await shot('10e-sent-documents', { features: ['attached documents'],
-              expect: 'The last message has three small cards above its words, each a file icon and a name: report.pdf, notes.md and NOTES; under it the reply, which names what the files hold (on a real model the two code words MANGO-42 and KIWI-17). The message box has no chip; the note about empty.txt and blob.bin may still show over it, for 8 seconds after the drop.',
+              expect: 'The last message has three small cards above its words, each a file icon and a name: report.pdf, notes.md and NOTES; under it the reply, which names what the files hold (on a real model the two code words MANGO-42 and KIWI-17). The message box has no chip and no banner at its top.',
               part: '#workbench\\.parts\\.editor' });
             await pickModel(chat, MODEL);
             await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, MODEL), 15000);
@@ -2320,10 +2369,15 @@ async function main() {
               const refused = await until(() => boxNote(bare), 5000);
               const none = await bare.evaluate(() => document.querySelectorAll('#attachments .att-document').length);
               check(tookBare && none === 0 && refused === 'Couldn’t attach report.pdf, notes.md. Only PNG, JPG, GIF, and WebP files work. You can use @ for a file in this project, or type its full path.',
-                'where the agent takes no PDF or text files, both are refused, and the note lists only the images that work', { tookBare, none, refused });
+                'where the agent takes no PDF or text files, both are refused, and the banner lists only the images that work', { tookBare, none, refused });
               await shot('10f-documents-refused', { features: ['attached documents'],
-                expect: 'A new conversation\'s empty page; the message box has no chip, and under it the note "Couldn’t attach report.pdf, notes.md. Only PNG, JPG, GIF, and WebP files work. You can use @ for a file in this project, or type its full path."',
+                expect: 'A new conversation\'s empty page; the message box has no chip, and at its top the red-tinted banner with its red circled × and grey ×: "Couldn’t attach report.pdf, notes.md. Only PNG, JPG, GIF, and WebP files work. You can use @ for a file in this project, or type its full path.", its first sentence brighter.',
                 part: '#workbench\\.parts\\.editor' });
+              await bare.click('#composer > .att-banner .att-banner-close');
+              const closed = await until(async () => ((await boxNote(bare)) === '' ? true : null), 3000);
+              await dropDocs(bare, docs.slice(0, 2));
+              const back = await until(() => boxNote(bare), 5000);
+              check(closed === true && back === refused, 'the banner\'s × closes it, and the next files left out bring it back', { closed, back });
               await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
               await sleep(800);
             }

@@ -9781,20 +9781,58 @@
     paintSend();
   }
 
+  /* The banner at the top of the message box for the files a drop, a paste or Attach file left out, as Claude Code's
+     panel shows it (C.leftOutBanner): its error sign, the note with its first sentence brighter (C.noticeHead) and a ×
+     that dismisses it. It stays until dismissed; the next files added replace it, and sending a message takes it away.
+     Codex's page says these in its notifications, as Codex's own page does. */
+  let leftOut = { text: '', fromFiles: '' };
+  const leftOutEl = AGENT === 'Codex' ? null : (() => {
+    const bar = el('div', 'att-banner');
+    bar.setAttribute('role', 'alert');
+    bar.hidden = true;
+    const x = el('button', 'att-banner-close');
+    x.type = 'button';
+    x.title = 'Dismiss error';
+    x.setAttribute('aria-label', 'Dismiss error');
+    x.append(icon('close'));
+    x.addEventListener('click', () => { leftOut = { ...leftOut, text: '' }; paintLeftOut(); input.focus(); });
+    bar.append(icon('error'), el('span', 'att-banner-text'), x);
+    form.prepend(bar);
+    return bar;
+  })();
+  function paintLeftOut() {
+    if (!leftOutEl) return;
+    const [head, rest] = C.noticeHead(leftOut.text);
+    leftOutEl.querySelector('.att-banner-text').replaceChildren(el('span', 'att-banner-head', head), document.createTextNode(rest));
+    leftOutEl.hidden = !leftOut.text;
+  }
+  /* What the files just added left out (`note`, '' when all of them went in). */
+  function showLeftOut(note) {
+    if (!leftOutEl) { if (note) showNote(note); return; }
+    leftOut = C.leftOutBanner(leftOut, note);
+    paintLeftOut();
+  }
+  /* A file of those just added that could not be read after all: its sentence joins the note the banner shows for them. */
+  function leftOutLater(sentence) {
+    if (!leftOutEl) { showNote(sentence); return; }
+    showLeftOut(leftOut.text && leftOut.text === leftOut.fromFiles ? `${leftOut.text} ${sentence}` : sentence);
+  }
+
   /* Images being read: several pasted or dropped at once are all asked for before the first is read, so the limit
-     counts these too. */
+     counts these too. An image left out says why in `more`, the sentences of the files being added, or on its own. */
   let imagesReading = 0;
-  function addImageFile(file) {
-    if (!caps.images) { showNote('This agent does not accept images.'); return; }
-    if (images.length + imagesReading >= MAX_IMAGES) { showNote(`A message can have at most ${MAX_IMAGES} images.`); return; }
-    if (file.size > MAX_IMAGE_BYTES) { showNote(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
+  function addImageFile(file, more) {
+    const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); };
+    if (!caps.images) { say('This agent does not accept images.'); return; }
+    if (images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
+    if (file.size > MAX_IMAGE_BYTES) { say(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
     const reader = new FileReader();
     imagesReading++;
-    reader.onerror = () => { imagesReading--; showNote(`${file.name || 'That file'} could not be read as an image.`); };
+    reader.onerror = () => { imagesReading--; leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
     reader.onload = () => {
       imagesReading--;
       const img = C.imageOfDataUrl(reader.result);
-      if (!img) { showNote(`${file.name || 'That file'} could not be read as an image.`); return; }
+      if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); return; }
       images.push({ id: ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result });
       renderAttachments();
     };
@@ -9815,12 +9853,12 @@
     const reader = new FileReader();
     documentsReading.push(file.size);
     const done = () => { documentsReading.splice(documentsReading.indexOf(file.size), 1); };
-    reader.onerror = () => { done(); showNote(`Couldn’t attach ${name}. It could not be read.`); };
+    reader.onerror = () => { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); };
     reader.onload = () => {
       done();
       const at = String(reader.result || '').indexOf(',');
       const data = at >= 0 ? String(reader.result).slice(at + 1) : '';
-      if (!data) { showNote(`Couldn’t attach ${name}. It could not be read.`); return; }
+      if (!data) { leftOutLater(`Couldn’t attach ${name}. It could not be read.`); return; }
       documents.push({ id: ++attSeq, kind, name, mediaType: kind === 'pdf' ? 'application/pdf' : 'text/plain', data, size: file.size });
       renderAttachments();
     };
@@ -9828,9 +9866,9 @@
   }
   /* Files dropped, pasted or picked on the page, told apart as Claude Code's panel does (C.attachKind): an image goes as
      an image, a PDF or a text file as a card where the agent takes them, a file of another type whose start reads as
-     text as a text file, and any other is named in a note under the box with those that are empty or too large. */
+     text as a text file, and any other is named in the banner with those that are empty or too large. */
   async function addFiles(list) {
-    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [] };
+    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
     for (const file of Array.from(list || [])) {
       if (!file) continue;
       let kind = C.attachKind(file.type, file.name);
@@ -9841,12 +9879,11 @@
       }
       if (kind === 'image' && caps.images) {
         if (!file.size) refused.empty.push(String(file.name || 'image'));
-        else addImageFile(file);
+        else addImageFile(file, leftOutEl ? refused.more : undefined);
       } else if ((kind === 'pdf' && caps.pdf) || (kind === 'text' && caps.text)) addDocument(file, kind, refused);
       else refused.unsupported.push(String(file.name || 'a file'));
     }
-    const note = C.attachRefusal(refused, takes());
-    if (note) showNote(note);
+    showLeftOut(C.attachRefusal(refused, takes()));
   }
 
   attachEl.addEventListener('click', (e) => {
@@ -9887,22 +9924,31 @@
     input.focus();
     input.dispatchEvent(new Event('input'));
   }
-  /* Images Attach file picked, as data: URLs from the extension; the page's content security policy lets it fetch
-     nothing, so each is decoded here. */
-  function addPickedImage(img) {
+  /* An image Attach file picked, as a data: URL from the extension; the page's content security policy lets it fetch
+     nothing, so it is decoded here. One larger than the page takes comes with its size alone. Why one is left out goes
+     in `more`. */
+  function addPickedImage(img, more) {
+    const name = String((img && img.name) || 'image').slice(0, 200);
+    if (img && typeof img.dataUrl !== 'string' && Number(img.size) > MAX_IMAGE_BYTES) { more.push(`${name} is larger than 5 MB and was not added.`); return; }
     const m = img && typeof img.dataUrl === 'string' ? /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(img.dataUrl) : null;
     if (!m) return;
     let bin = '';
     try { bin = atob(m[2]); } catch (_) { return; }
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    addImageFile(new File([bytes], String(img.name || 'image').slice(0, 200), { type: m[1] }));
+    addImageFile(new File([bytes], name, { type: m[1] }), more);
   }
-  /* PDF and text files Attach file picked, which the extension read (pickAttachments): `data` the file's base64, left
-     out of one that is empty or too large, which the note then names. */
-  function addPickedDocuments(list) {
-    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [] };
-    for (const d of Array.isArray(list) ? list : []) {
+  /* What Attach file picked, as the extension read it (pickAttachments): `images`; `documents`, the PDF and text files,
+     `data` the file's base64, left out of one too large; and `refused`, the names of the files that are empty or of a
+     type the agent does not take. The banner says which were left out, as for files dropped. */
+  function addPicked(m) {
+    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
+    const names = (list) => (Array.isArray(list) ? list : []).slice(0, 20).map((n) => String(n || 'a file').slice(0, 200));
+    const r = m.refused && typeof m.refused === 'object' ? m.refused : {};
+    refused.empty.push(...names(r.empty));
+    refused.unsupported.push(...names(r.unsupported));
+    for (const img of Array.isArray(m.images) ? m.images : []) addPickedImage(img, refused.more);
+    for (const d of Array.isArray(m.documents) ? m.documents : []) {
       if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || !caps[d.kind]) continue;
       const name = String(d.name || 'Document').slice(0, 200);
       const size = Number(d.size) || 0;
@@ -9912,8 +9958,7 @@
       documents.push({ id: ++attSeq, kind: d.kind, name, mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data, size });
     }
     renderAttachments();
-    const note = C.attachRefusal(refused, takes());
-    if (note) showNote(note);
+    showLeftOut(C.attachRefusal(refused, takes()));
   }
   attachFile.addEventListener('change', () => {
     addFiles([...(attachFile.files || [])]);
@@ -10599,6 +10644,8 @@
     picked = [];
     dropped.clear();
     renderAttachments();
+    /* Sending takes away the banner of the files left out, as on Claude Code's panel. */
+    showLeftOut('');
     closeMenu();
     saveDraft();
     paintSend();
@@ -11607,8 +11654,7 @@
         }
       }
     } else if (m.type === 'attachPicked') {
-      for (const img of Array.isArray(m.images) ? m.images.slice(0, MAX_IMAGES) : []) addPickedImage(img);
-      if (Array.isArray(m.documents)) addPickedDocuments(m.documents);
+      addPicked(m);
     } else if (m.type === 'reviewBranches') {
       if (!menu || menu.kind !== 'review' || m.seq !== branchSeq) return;
       reviewState = { branches: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101), loading: false, error: m.error === true };

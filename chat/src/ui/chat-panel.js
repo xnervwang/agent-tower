@@ -1756,39 +1756,44 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'permissionMode', shown: !!pm, auto, bypass });
   }
 
-  /* Attach file of the page's "+": files picked in VS Code's open dialog, an image (when the agent takes images) as an
-     image attachment, as one pasted or dropped, a PDF or a text file (when the agent takes that kind) as a dropped one
-     goes, and any other file as the @ reference a dropped one gets, which the agent reads. */
+  /* Attach file of the page's "+": files picked in VS Code's open dialog, told apart as Claude Code's panel tells the
+     files its own Attach file picks: an image (when the agent takes images) as an image attachment, as one pasted or
+     dropped, a PDF or a text file (when the agent takes that kind) as a dropped one goes, an image larger than the page
+     takes by its size alone, and the names of the others, empty or of a type the agent does not take, which the page's
+     banner says it left out. */
   async pickAttachments() {
     const w = this.vscode && this.vscode.window;
     if (!w || typeof w.showOpenDialog !== 'function') return;
     const uris = await w.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
     if (this.disposed) return;
     const picked = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
+    if (!picked.length) return;
     const takes = this.read('attachments', {});
     const takesImages = takes.images === true;
     const images = [];
     const documents = [];
     const sizes = [];
-    const paths = [];
+    const refused = { empty: [], unsupported: [] };
     for (const p of picked) {
+      const name = path.basename(p);
       const type = takesImages ? PICKED_IMAGE_TYPES[path.extname(p).toLowerCase()] : '';
-      let bytes = null;
       if (type) {
-        try { if (fs.statSync(p).size <= MAX_PICKED_IMAGE_BYTES) bytes = await fs.promises.readFile(p); } catch (_) { bytes = null; }
+        let size = -1;
+        try { size = fs.statSync(p).size; } catch (_) { size = -1; }
+        if (size === 0) { refused.empty.push(name); continue; }
+        if (size > MAX_PICKED_IMAGE_BYTES) { images.push({ name, size }); continue; }
+        let bytes = null;
+        try { bytes = size > 0 ? await fs.promises.readFile(p) : null; } catch (_) { bytes = null; }
+        if (this.disposed) return;
+        if (bytes && bytes.length) { images.push({ name, dataUrl: `data:${type};base64,${bytes.toString('base64')}` }); continue; }
       }
-      if (bytes) { images.push({ name: path.basename(p), dataUrl: `data:${type};base64,${bytes.toString('base64')}` }); continue; }
       const doc = await pickedDocument(p, takes, sizes);
       if (this.disposed) return;
-      if (doc) documents.push(doc);
-      else paths.push(p);
+      if (doc && !doc.size) refused.empty.push(doc.name);
+      else if (doc) documents.push(doc);
+      else refused.unsupported.push(name);
     }
-    if (images.length || documents.length) this.post({ type: 'attachPicked', images, ...(documents.length ? { documents } : {}) });
-    if (!paths.length) return;
-    if (!this.addFiles) { this.post({ type: 'note', text: 'This agent takes images only.' }); return; }
-    const r = await this.addFiles(paths);
-    if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs });
-    if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
+    this.post({ type: 'attachPicked', images, ...(documents.length ? { documents } : {}), ...(refused.empty.length || refused.unsupported.length ? { refused } : {}) });
   }
 
   /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
