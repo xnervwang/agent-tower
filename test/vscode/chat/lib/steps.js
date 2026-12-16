@@ -160,6 +160,7 @@ const NEEDS = {
   'claude-status-scroll': [],
   'claude-place-menu': [],
   'claude-model-pill': [],
+  'claude-suggestion-boxes': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

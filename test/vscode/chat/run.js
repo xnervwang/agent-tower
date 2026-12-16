@@ -3895,6 +3895,9 @@ async function main() {
     /* The model button under the message box of a Claude Code and an OpenCode page, at rest, under the pointer and with
        its menu open, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-model-pill.js). */
     if (!real && step('claude-model-pill')) await require('./lib/claude-model-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's prompt suggestion only in the idle message box, not in a request card's box for what to do instead
+       nor in a question card's Other box, on the stand-in claude program (lib/claude-suggestion-boxes.js). */
+    if (!real && step('claude-suggestion-boxes')) await require('./lib/claude-suggestion-boxes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
