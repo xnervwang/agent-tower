@@ -74,6 +74,12 @@ const NEEDS = {
   'slow-reload': [],
   'outside-run': [],
   'claude-find': [],
+  'cards-mode': [],
+  'cards-file': [],
+  'cards-bash': [],
+  'cards-queue': [],
+  'cards-bg': [],
+  'cards-late': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
