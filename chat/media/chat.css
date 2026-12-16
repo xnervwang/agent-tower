@@ -3913,6 +3913,10 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
 }
+/* Edit goal is 420px across with its padding and border, as Codex's page draws it. */
+.goal-edit.goal-edit-goal {
+  box-sizing: border-box;
+}
 .goal-edit-mark {
   align-self: flex-start;
   display: inline-flex;
