@@ -122,6 +122,8 @@ test('the look: a column at most 31em wide; cards framed by hairlines, the main 
   assert.match(rule('.cx-signin-button'), /display:\s*inline-block/);
   assert.match(rule('.cx-signin-button'), /border-radius:\s*6px/);
   assert.doesNotMatch(rule('.cx-signin-button'), /width:\s*100%/);
+  assert.match(rule('.cx-signin-button'), /min-height:\s*28px/);
+  assert.match(rule('.cx-signin-button'), /line-height:\s*normal/, 'the page\'s line height would make it taller than 28px');
 });
 
 /* ---- after a way in is picked ---- */

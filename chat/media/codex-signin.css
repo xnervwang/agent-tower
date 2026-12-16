@@ -157,6 +157,7 @@ body.vscode-high-contrast .cx-signin-method:hover { border-color: var(--vscode-f
   color: var(--cx-signin-quiet);
   font: inherit;
   font-weight: 500;
+  line-height: normal;
   cursor: pointer;
 }
 .cx-signin-button:hover:not(:disabled) { background-color: var(--cx-signin-fill-hover); color: var(--cx-signin-ink-strong); }
