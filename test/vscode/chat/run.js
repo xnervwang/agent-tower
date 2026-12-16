@@ -3865,6 +3865,10 @@ async function main() {
        in the kinds of a change's lines, in the Dark 2026, Light 2026 and high contrast themes, on the stand-in claude
        program and the fake backend (lib/code-block-ink.js). */
     if (!real && step('code-block-ink')) await require('./lib/code-block-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The line under a command on Claude Code's command card that says what it does, as the Claude Code panel keeps it
+       at least 1.5em high, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-command-desc.js). */
+    if (!real && step('claude-command-desc')) await require('./lib/claude-command-desc').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
