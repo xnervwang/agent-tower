@@ -520,8 +520,9 @@ function createSessionSource(deps) {
     return records.concat(kept).map((r) => rowOf(r, known, far, trees, branches, locked, hosted));
   }
 
-  /* Why a conversation cannot be opened here or deleted now, or '' when nothing stops it. */
-  async function busyReason(id) {
+  /* Why a conversation cannot be opened here or deleted now, or '' when nothing stops it. `held`, when given, gets in
+     `openIn` the label of the program found to have it open. */
+  async function busyReason(id, held) {
     if (deps.manager.has(id)) return 'it is open in this window; close its tab first';
     if (deps.holder(id)) return 'it is open in another VS Code window; close it there first';
     /* The record's id and folder do not change, and it counts as running a turn only while the background service
@@ -530,7 +531,10 @@ function createSessionSource(deps) {
     if (!r) return '';
     const fresh = await rescan().catch(() => reading);
     const places = deps.elsewhere.placesOf(r, fresh);
-    if (places.length) return `it is in use elsewhere (${places[0].label}); close it there first`;
+    if (places.length) {
+      if (held) held.openIn = places[0].label;
+      return `it is in use elsewhere (${places[0].label}); close it there first`;
+    }
     if (r.busy && fresh.active.has(id)) return 'it is running a turn';
     return '';
   }
@@ -557,8 +561,10 @@ function createSessionSource(deps) {
   async function one(action, id, args) {
     switch (action) {
       case 'open': {
-        const why = await busyReason(id).catch(() => '');
-        if (why && !why.startsWith('it is open in this window')) return { sessionId: id, outcome: 'refused', reason: `Not opened: ${why}.` };
+        const held = {};
+        const why = await busyReason(id, held).catch(() => '');
+        /* The program that has it open is named, so that the session list says it as of a row it lists open there. */
+        if (why && !why.startsWith('it is open in this window')) return { sessionId: id, outcome: 'refused', reason: `Not opened: ${why}.`, ...(held.openIn ? { openIn: held.openIn } : {}) };
         return (await deps.open(id, (args && args.where) || 'tab')) ? { sessionId: id, outcome: 'done' } : { sessionId: id, outcome: 'failed', reason: 'The conversation could not be opened.' };
       }
       case 'rename': {

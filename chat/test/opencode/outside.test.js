@@ -132,6 +132,7 @@ test('the row of a conversation an opencode run writes runs there, also while th
     if (Object.keys(here).length) continue;
     const r = (await source.runSessionAction('open', [SESSION], { where: 'tab' })).results[0];
     assert.deepEqual([r.outcome, r.reason], ['refused', 'Not opened: it is in use elsewhere (opencode run in ~/p); close it there first.']);
+    assert.equal(r.openIn, 'opencode run in ~/p', 'the refusal names the run, for the session list to say as it says one it lists open there');
     assert.deepEqual(opened, []);
   }
   const { source, opened } = listOf(t, scene(['opencode', 'run', '-s', 'ses_other', 'go on']));

@@ -70,13 +70,13 @@
     return { text: '', kind: '' };
   }
 
-  /* The words of the empty list: while the rows have not come, when there are none, when none match. Codex's Recent
-     chats (`recent`) says it in Codex's words. */
+  /* The words of the empty list: while the rows have not come, when there are none, when none match, as the Claude Code
+     panel's session history says them. Codex's Recent chats (`recent`) says it in Codex's words. */
   function emptyWords(list, rows, recent = false) {
-    if (!list) return 'Loading conversations…';
+    if (!list) return recent ? 'Loading conversations…' : 'Loading sessions…';
     const any = recent ? shown(list, '', true).length > 0 : ((list.rows || []).length > 0);
-    if (!any) return recent ? 'No chats yet' : 'No conversations yet';
-    if (!rows.length) return recent ? 'No chats found' : 'No conversations match';
+    if (!any) return recent ? 'No chats yet' : 'No sessions yet';
+    if (!rows.length) return recent ? 'No chats found' : 'No sessions found';
     return '';
   }
 
@@ -123,8 +123,8 @@
   const search = el('div', 'hl-search');
   const input = el('input', 'hl-input');
   input.type = 'text';
-  input.placeholder = 'Search conversations';
-  input.setAttribute('aria-label', 'Search conversations by title or agent');
+  input.placeholder = 'Search sessions…';
+  input.setAttribute('aria-label', 'Search sessions by title or agent');
   input.spellcheck = false;
   /* Codex's Recent chats clears what is typed with a button at the field's end, while something is. */
   const clear = el('button', 'hl-clear');
@@ -139,10 +139,10 @@
     clear.appendChild(s);
   }
   search.append(searchIcon(), input, clear);
+  /* No heading over the rows, as in the Claude Code panel's session history: the line has the counts alone. */
   const head = el('div', 'hl-head');
-  const headTitle = el('span', 'hl-title', 'Recent conversations');
   const headCount = el('span', 'hl-count', '');
-  head.append(headTitle, headCount);
+  head.append(headCount);
   const listEl = el('div', 'hl-list');
   listEl.setAttribute('role', 'listbox');
   listEl.setAttribute('aria-label', 'Conversations');
@@ -242,8 +242,8 @@
     const o = opts && typeof opts === 'object' ? opts : {};
     if (!opened) recent = o.recent === true;
     edgeAt = Number(o.right) > 0 ? Number(o.right) : 0;
-    input.placeholder = recent ? 'Search recent chats' : 'Search conversations';
-    input.setAttribute('aria-label', recent ? 'Search recent chats' : 'Search conversations by title or agent');
+    input.placeholder = recent ? 'Search recent chats' : 'Search sessions…';
+    input.setAttribute('aria-label', recent ? 'Search recent chats' : 'Search sessions by title or agent');
     box.setAttribute('aria-label', recent ? 'Recent chats' : 'Conversation history');
     place(where, Number(o.top) || 0);
     if (!opened) {

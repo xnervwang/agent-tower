@@ -8942,6 +8942,32 @@ body[data-agent] #composer {
     min-width: 54px;
   }
 }
+/* Where the buttons do not fit on their line even so, as in a side bar, composer-fit.js takes parts of it up to the
+   model's line one at a time (#tools data-lowered), as the Claude Code panel's new look fits its footer: the prompt
+   cache's minutes are left out while it is warm; the context ring and the cache's watch go after the model's name,
+   before the selection's pill; the pill says "3 lines" for "3 lines selected", whole; and the / button goes up after
+   the model's name as well. The model's name then takes the room its words need before the pill grows, and gives way
+   down to 40px before anything leaves the line. */
+@container composer (max-width: 400px) {
+  body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
+    display: none;
+  }
+  body[data-agent] #tools:is([data-lowered~="readings"], [data-lowered~="menu"]) .model-pill {
+    order: -4;
+    flex: 999999 1 40px;
+    max-width: max-content;
+  }
+  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
+  body[data-agent] #tools[data-lowered~="menu"] #slashBtn {
+    order: -3;
+  }
+  body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
+    display: none;
+  }
+  body[data-agent] #tools[data-lowered~="word"] .ctx-pill {
+    flex: none;
+  }
+}
 @container tools (max-width: 290px) {
   body[data-agent] #tools .cl-review {
     display: none;

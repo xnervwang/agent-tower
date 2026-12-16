@@ -75,6 +75,15 @@ async function run(t) {
   const stopRun = (p) => { try { p.kill('SIGKILL'); } catch (_) { /* gone */ } };
   const list = require('./session-list').create({ page, call, until, sleep });
   const toast = (re) => page.evaluate((src) => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent).find((x) => new RegExp(src).test(x)) || null, re.source);
+  /* The hover's lines for the run: its folder once, in the place's own line, and its start on the line of its process,
+     not on a line of its own that reads as the conversation's. */
+  const placeSaid = (tip) => {
+    const lines = tip.split('\n').map((l) => l.trim());
+    const at = lines.findIndex((l) => /^Runs in opencode run in /.test(l));
+    const dir = at >= 0 ? lines[at].replace(/^Runs in opencode run in /, '') : '';
+    return at >= 0 && /^Process \d+(?: on \S+)?, started \d{4}-\d\d-\d\d \d\d:\d\d$/.test(lines[at + 1] || '')
+      && !lines.some((l) => /^Folder: /.test(l)) && lines.filter((l) => /^Started /.test(l)).length <= 1 && tip.split(dir).length === 2;
+  };
   const pageOf = (f) => f.evaluate(() => {
     const b = document.querySelector('#heldBar .held-text');
     return { banner: b && b.offsetParent ? b.textContent : '', inert: document.getElementById('composer').inert === true, log: document.getElementById('log').textContent, idle: document.body.dataset.status === 'idle' };
@@ -109,6 +118,11 @@ async function run(t) {
     await list.show();
     const rows = await list.wait((r) => { const x = list.find(r, id); return x && x.dot === 'green'; }, 40000);
     check(!!rows, 'its row in the session list has the green dot of a turn running, not the ring of a detached command', list.find(rows || await list.rows(), id));
+    await list.row(id).hover();
+    const openTip = await until(async () => { const x = await list.hover(); return /Runs in opencode run in/.test(x) ? x : null; }, 10000);
+    check(!!openTip && placeSaid(openTip), 'its hover, the tab open, names the run\'s folder once, in "Runs in opencode run in …", and the run\'s start on the line of its process', openTip || await list.hover());
+    await shot('or5-row-hover-tab-open', { part: '#workbench\\.parts\\.sidebar', features: ['outside-run'],
+      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" and its hover box open under it: "Open in this window", then "Runs in opencode run in <a folder>" and under it one indented line "Process <number>, started <date and time>"; no line "Folder:" and no second line beginning "Started" after it.` });
     await list.away();
 
     // R5. The run ends: the banner goes, the message box is in use again, and the tab shows the turn the run added.
@@ -140,9 +154,9 @@ async function run(t) {
     check(!!there, 'with its tab closed and the run going again, its row runs there: the green dot, dimmed as one open in another program', list.find(there || await list.rows(), id));
     await list.row(id).hover();
     const tip = await until(async () => { const x = await list.hover(); return /Runs in opencode run in/.test(x) ? x : null; }, 10000);
-    check(!!tip && !/detached/i.test(tip), 'its hover says it runs in that opencode run, and names no detached command', tip || await list.hover());
+    check(!!tip && !/detached/i.test(tip) && placeSaid(tip), 'its hover says it runs in that opencode run, in the same words as with the tab open, and names no detached command', tip || await list.hover());
     await shot('or2-row-runs-there', { part: '#workbench\\.parts\\.sidebar', features: ['outside-run'],
-      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" dimmed, a green dot before its title and, as the pointer rests on it, the row's buttons (a pin, a pencil, an archive box) at its end in place of its marks, and its hover box open under it: "Runs in opencode run in <a folder>" and the process, folder and start time of that run; no line about detached commands.` });
+      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" dimmed, a green dot before its title and, as the pointer rests on it, the row's buttons (a pin, a pencil, an archive box) at its end in place of its marks, and its hover box open under it: "Runs in opencode run in <a folder>" and under it one indented line "Process <number>, started <date and time>"; no line "Folder:", no second "Started" line after it, and no line about detached commands.` });
     await list.away();
     await list.row(id).click();
     const told = await until(() => toast(/is open in opencode run in .+\. Close it there first, so that two programs do not write the same conversation\./), 10000);

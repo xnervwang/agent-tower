@@ -11107,7 +11107,9 @@
     /* A selection says how many lines it is, as the Claude Code panel's new look has it, its file and lines in the
        tooltip below. */
     const lineCount = item.kind === 'selection' && item.startLine > 0 ? item.endLine - item.startLine + 1 : 0;
-    selBtn.textContent = NEW_LOOK && lineCount ? `${lineCount} line${lineCount === 1 ? '' : 's'} selected` : item.label;
+    /* Its last word apart, which a narrow row leaves out (composer-fit.js). */
+    if (NEW_LOOK && lineCount) selBtn.replaceChildren(`${lineCount} line${lineCount === 1 ? '' : 's'}`, el('span', 'sel-word', ' selected'));
+    else selBtn.textContent = item.label;
     ctxDrop.hidden = !goes;
     /* While it goes, the tooltip says what the agent is shown, as the Claude Code panel's new look words it
        (C.contextTip), then what a click on the pill does. */

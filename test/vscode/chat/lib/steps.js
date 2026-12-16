@@ -118,6 +118,7 @@ const NEEDS = {
   'page-files': [],
   'restored-supervisor': [],
   'seen-envelope': [],
+  'narrow-sidebar': [],
   'kept-state': [],
   'cx-winsandbox': [],
   'cx-safety': [],

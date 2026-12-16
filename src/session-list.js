@@ -181,6 +181,9 @@ function resultsOf(answer, ids, why) {
     const id = sources.get(r, 'sessionId'), outcome = sources.get(r, 'outcome');
     if (typeof id !== 'string') continue;
     const res = { sessionId: id, outcome: ['done', 'refused', 'failed'].includes(outcome) ? outcome : 'failed', reason: str(sources.get(r, 'reason'), 300) };
+    /* The program a refused action found the conversation open in, as a place's label. */
+    const openIn = str(sources.get(r, 'openIn'), 80);
+    if (res.outcome === 'refused' && openIn) res.openIn = openIn;
     /* The sub-agents a delete took with the conversation, at most 200. */
     const children = sources.get(r, 'children');
     if (res.outcome === 'done' && Array.isArray(children)) {
@@ -924,6 +927,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
 
+  /* Row `r` not opened here because the program `label` names has it open. */
+  function heldOutside(r, label, quiet) {
+    if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${label}. Close it there first, so that two programs do not write the same conversation.`);
+    return { outcome: 'elsewhere', reason: `it is open in ${label}; close it there first, so that two programs do not write the same conversation` };
+  }
+
   async function opening(key, where, quiet) {
     const r = rows.get(key);
     if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };
@@ -954,8 +963,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (out.thisWindow === true && !quiet && (await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false)) === true) {
         return { outcome: 'here', reason: '' };
       }
-      if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${out.label}. Close it there first, so that two programs do not write the same conversation.`);
-      return { outcome: 'elsewhere', reason: `it is open in ${out.label}; close it there first, so that two programs do not write the same conversation` };
+      return heldOutside(r, out.label, quiet);
     }
     const caps = capsOf(e.source);
     const closedWhere = (closedList().find((c) => c.k === key) || {}).where;
@@ -965,6 +973,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       return { outcome: 'nowhere', reason: `${sources.labelOf(e.source)} cannot open conversations from the session list` };
     }
     const [res] = await runAction(e, 'open', [r.sessionId], { where: at });
+    /* Its source found another program has it before the list did, as in the first seconds of a run that goes on with
+       it: said as of a row listed open there. */
+    if (res.outcome === 'refused' && res.openIn) return heldOutside(r, res.openIn, quiet);
     if (res.outcome !== 'done' && !quiet) warn(`"${r.title || r.sessionId}" could not be opened: ${res.reason || res.outcome}`);
     return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
