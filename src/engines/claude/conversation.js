@@ -226,7 +226,7 @@ const { approvalOf } = require('./cloud');
 const { questionForm, NOT_ANSWERED } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 const { createLeftTurn } = require('./left-turn');
-const { programLayers, lookup } = require('./account');
+const { programLayers, lookup, methodOfAccount } = require('./account');
 
 const INIT_TIMEOUT_MS = 60000;
 /* The variable that has the program make prompt suggestions where it makes none by default. */
@@ -809,6 +809,8 @@ function createConversation(opts) {
      message, one of the <synthetic> model apart; and the conversation's cost so far, as a page adds it up. */
   let reply = { turn: '', id: '', synthetic: '' };
   let costHere = 0;
+  /* What the turn that runs has cost in the usage events readCost() gave, which its result's usage leaves out. */
+  let turnCostRead = 0;
   /* The program's fast mode as it last said it ('on', 'cooldown', 'off'): in its system init message and its results,
      else in its answer to initialize; '' while it has not said. */
   let fastState = '';
@@ -831,7 +833,8 @@ function createConversation(opts) {
         if (typeof ev.costUsd === 'number') costHere = Math.round((costHere + ev.costUsd) * 1e6) / 1e6;
       } else if (ev.type === 'turnEnd') {
         const id = reply.turn === ev.turnId ? reply.id || reply.synthetic : '';
-        if (id && usage && !muted) keepFigure({ id, contextUsed: usage.contextUsed, contextWindow: usage.contextWindow, costUsd: costHere, turnCostUsd: typeof usage.costUsd === 'number' ? usage.costUsd : null });
+        if (id && usage && !muted) keepFigure({ id, contextUsed: usage.contextUsed, contextWindow: usage.contextWindow, costUsd: costHere,
+          turnCostUsd: typeof usage.costUsd === 'number' ? Math.round((usage.costUsd + turnCostRead) * 1e6) / 1e6 : null });
         usage = null;
       }
     }
@@ -999,6 +1002,8 @@ function createConversation(opts) {
     /* The figures of a reply made in fast mode say so (`fast`); a replayed turn's say it as its record does (history.js). */
     if (ev.type === 'usage' && !replaying && current && fastNow()) ev.fast = true;
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
+    /* After noteFigures(), which runs before a message's events are given. */
+    if (ev.type === 'turnEnd') turnCostRead = 0;
     if (ev.type === 'turnEnd' && !muted) { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'turnEnd' && !muted && current && current.turnId === ev.turnId) {
       const said = [...inbox.values()].filter((e) => e.turn === current && e.effortCommand).pop();
@@ -1399,7 +1404,34 @@ function createConversation(opts) {
     ask.resolve(response);
     emit(ask.settled(decision, choice));
     stillWaiting();
+    readCost();
     return true;
+  };
+
+  /*
+   * Claude Code Plus writes on the line of the newest reply the cost the panel has while that reply is the newest, and a
+   * call that waited for its answer gets the count the program gives once it is answered, which by then has the reply
+   * that made the call. So the program is asked for its figures when a request is answered, and the count is taken as
+   * what the turn has cost so far (mapper costReport()) unless that turn has ended by the time it comes. It is taken as
+   * its line is read (the request's onAnswer), in its place among the program's messages: the reply the program sends
+   * next, which may come in the same read, is not yet on the page. Not with a claude.ai account, for which Claude
+   * Code's host does not read the session's figures.
+   */
+  const readCost = () => {
+    const turnId = mapper.turnId;
+    if (!turnId || muted || replaying || !proto || proto.closed) return;
+    const way = info && info.account ? methodOfAccount(info.account) : null;
+    if (!way || way.method === 'claudeAi' || way.method === 'none') return;
+    const took = (r) => {
+      const s = r && typeof r === 'object' && r.session && typeof r.session === 'object' ? r.session : null;
+      if (!s || muted) return;
+      for (const ev of mapper.costReport(s.total_cost_usd, turnId)) {
+        costHere = Math.round((costHere + ev.costUsd) * 1e6) / 1e6;
+        turnCostRead = Math.round((turnCostRead + ev.costUsd) * 1e6) / 1e6;
+        emit(ev);
+      }
+    };
+    proto.request('get_usage', { skip_behaviors: true }, { timeout: 10000, onAnswer: took }).catch(() => { /* the turn's result has the cost */ });
   };
 
 

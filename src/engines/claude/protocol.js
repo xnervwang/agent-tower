@@ -86,8 +86,10 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     if (!p) return;
     pending.delete(r.request_id);
     clearTimeout(p.timer);
-    if (r.subtype === 'success') p.resolve(r.response || {});
-    else {
+    if (r.subtype === 'success') {
+      if (p.onAnswer) { try { p.onAnswer(r.response || {}); } catch (_) { /* the caller's */ } }
+      p.resolve(r.response || {});
+    } else {
       const { subtype, request_id, error, error_code, ...rest } = r;
       p.reject(new ControlError(typeof error === 'string' && error ? error : 'The request failed.', error_code, rest));
     }
@@ -203,9 +205,11 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     },
     /*
      * Sends a control request; a `timeout` of 0 waits for the answer without a limit. Aborting `signal` withdraws it
-     * (see above); the signal's reason, when it is an Error, gives the rejection its message.
+     * (see above); the signal's reason, when it is an Error, gives the rejection its message. `onAnswer`, when given,
+     * hears a successful answer as its line is read, before the lines of the program's output after it are handled;
+     * the promise's own handlers run only after the rest of that read.
      */
-    request(subtype, fields = {}, { timeout = timeoutMs, signal } = {}) {
+    request(subtype, fields = {}, { timeout = timeoutMs, signal, onAnswer } = {}) {
       if (closed) return Promise.reject(new ControlError('Claude Code is not running.', 'closed'));
       const withdrawn = () => new ControlError(signal.reason instanceof Error && signal.reason.message ? signal.reason.message : `The ${subtype} request was withdrawn.`, 'cancelled');
       if (signal && signal.aborted) return Promise.reject(withdrawn());
@@ -217,7 +221,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
         const timer = timeout > 0 ? setTimeout(() => {
           if (pending.delete(id)) { unhook(); reject(new ControlError(`Claude Code did not answer the ${subtype} request in time.`, 'timeout')); }
         }, timeout) : null;
-        pending.set(id, { resolve: (v) => { unhook(); resolve(v); }, reject: (e) => { unhook(); reject(e); }, timer });
+        pending.set(id, { resolve: (v) => { unhook(); resolve(v); }, reject: (e) => { unhook(); reject(e); }, timer, ...(typeof onAnswer === 'function' ? { onAnswer } : {}) });
         if (!write({ type: 'control_request', request_id: id, request: { subtype, ...fields } })) {
           pending.delete(id);
           clearTimeout(timer);
