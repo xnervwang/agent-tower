@@ -819,9 +819,12 @@ function createOpenCode() {
     return c;
   }
 
+  /* A list row as the real engine's summary() gives it, with createdAt from the session's start, which OpenCode's
+     session table records; a session kept from before the fake recorded its start has none. */
   const row = (s) => {
     const c = live.get(s.id);
-    const out = { id: s.id, title: s.title, cwd: s.cwd, lastActiveAt: s.lastActiveAt, status: c ? c.status : 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt, open: !!c };
+    const out = { id: s.id, title: s.title, cwd: s.cwd, lastActiveAt: s.lastActiveAt, status: c ? c.status : 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt, open: !!c,
+      ...(s.createdAt ? { createdAt: s.createdAt } : {}) };
     if (c && c.status === 'waiting') out.waitingFor = c.waitingKind === 'question' ? { kind: 'question', tool: '' } : { kind: 'permission', tool: c.waitingTool };
     return out;
   };
@@ -842,7 +845,7 @@ function createOpenCode() {
     async createSession(cwd, { model, temporary, engine } = {}) {
       const db = read();
       const now = Date.now();
-      const s = { id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: '', cwd, lastActiveAt: now, lastUserAt: 0, lastReplyAt: 0, model: model || MODELS[0].id, events: [] };
+      const s = { id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: '', cwd, createdAt: now, lastActiveAt: now, lastUserAt: 0, lastReplyAt: 0, model: model || MODELS[0].id, events: [] };
       if (temporary === true) s.temporary = true;
       if (typeof engine === 'string' && engine) s.engine = engine;
       db.sessions[s.id] = s;

@@ -11,7 +11,8 @@
  * reply that came meanwhile. With its tab closed again, a message through Agent Tower's deliver() reaches it and starts
  * a turn without its tab coming back, a supervisor's model change applies to it at once, and with Alive lead in front the
  * Supervisor panel lists it, a tick there makes Alive lead its lead, and supervise_relay passes it a message, a window
- * then showing it. Once Stop Background Conversations has
+ * then showing it; with New conversations turned on there for Alive lead, a conversation opened after it is ticked for
+ * Alive lead by when it started. Once Stop Background Conversations has
  * stopped the host, openConversation goes the way it went before: it asks the other windows first, then opens the
  * conversation here. The setting goes back off.
  */
@@ -134,6 +135,40 @@ async function run(t) {
   const relayed = await until(() => (/relayed/.test(said(D)) ? true : null), 60000);
   const showed = relayed ? await until(() => shownHere(D), 20000) : null;
   check(!!relayed && !!showed, 'supervise_relay passes it the message, which it answers, and a window opens its tab to show it', { relayed, showed });
+
+  // A7b. With New conversations turned on for Alive lead in the Supervisor panel, a conversation opened after it is
+  //      ticked for Alive lead: the host's supervisors take a conversation in as new by when it started, which the
+  //      OpenCode list rows in the host give.
+  await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive lead" });`, L).catch(() => {});
+  await until(async () => ((await inFront()) === L ? true : null), 10000);
+  await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
+  const NEW_SWITCH = 'input[data-switch="new"]';
+  const switches = await frameWith(page, NEW_SWITCH, 30000);
+  if (switches && !await switches.evaluate((s) => document.querySelector(s).checked, NEW_SWITCH).catch(() => false)) await switches.click(NEW_SWITCH).catch(() => {});
+  const newOn = await until(async () => {
+    try { const x = JSON.parse(fs.readFileSync(tableFile, 'utf8')); const s = (x.stewards || {})[`${OC}:${L}`]; return s && s.newSince ? s.newSince : null; } catch (_) { return null; }
+  }, 15000);
+  check(!!newOn, "New conversations in the Supervisor panel turns on for Alive lead, with Alive lead in front", { panel: !!switches, newOn });
+  const later = await fresh('Alive new');
+  const N = later.id;
+  const takenIn = N ? await until(async () => {
+    const got = await call(`${CORE} return ap.stewardsOf(${JSON.stringify(OC)}, arg);`, N).catch(() => null);
+    return Array.isArray(got) && got.some((x) => x.sessionId === L) ? got : null;
+  }, 40000) : null;
+  check(!!N && !!takenIn, 'a conversation opened in the host after that is ticked for Alive lead by New conversations', { id: N, stewards: takenIn });
+  if (N) {
+    await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive lead" });`, L).catch(() => {});
+    await until(async () => ((await inFront()) === L ? true : null), 10000);
+    await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
+    const newRow = `input[data-key$=${JSON.stringify(`:${N}`)}]`;
+    const panel2 = await frameWith(page, newRow, 30000);
+    const boxed = panel2 ? await until(() => panel2.evaluate((s) => { const b = document.querySelector(s); return !!b && b.checked || null; }, newRow).catch(() => null), 15000) : null;
+    check(!!boxed, "with Alive lead in front, the Supervisor panel has Alive new ticked and New conversations on");
+    await page.mouse.move(2, 300);
+    await shot('ha2-new-conversation-ticked', { part: '#workbench\\.parts\\.panel', features: ['host-alive', 'New conversations'],
+      expect: 'The Supervisor panel at the bottom of the window, about the conversation "Alive lead": the line "Managed by Alive lead" with a crown, then the switches "All, including new ones" unticked and "New conversations" ticked. Under them the OpenCode group lists the open conversations, among them "Alive docs" and "Alive new", both ticked. No error.' });
+    await closeTab(N).catch(() => null);
+  }
   writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
   await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
