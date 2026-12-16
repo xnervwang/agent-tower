@@ -3854,6 +3854,8 @@ async function main() {
     /* A file's call rows on a narrow Claude Code page, its name whole and its folder cut at its start (lib/tool-file-row.js). */
     if (!real && step('tool-file-row')) await require('./lib/tool-file-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-styleset')) await require('./lib/claude-styleset').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
+    if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
