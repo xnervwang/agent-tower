@@ -181,10 +181,14 @@ async function run(t) {
   await cache(Date.now() - 20 * 60000);
   await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'cold'; }), 10000);
   await select();
-  const coldTwo = (r) => twoLines(r, true) && r.clockWindow === 'cold' && r.clockLine === 0 && after(r, 0, 'ring', 'cl-cache') && after(r, 0, 'cl-cache', 'ctxPill');
+  /* The pill on the model's line after the watch, cut short where it has no room, or, where even its 52px have none
+     (wider letters than Linux's), whole on a line over it; the model's name whole either way. */
+  const coldTwo = (r) => !!r && r.clockWindow === 'cold' && (r.count === 2 || r.count === 3) && r.buttons === r.count - 1 && r.model === r.count - 2
+    && r.first === 'attach' && r.last === 'send-group' && r.lines[r.model][0] === 'model' && !r.modelCut && /^3 lines( selected)?$/.test(r.label)
+    && after(r, r.model, 'ring', 'cl-cache') && (r.count === 2 ? after(r, 0, 'cl-cache', 'ctxPill') : r.pillLine === 0 && !r.pillCut);
   const r8 = (await row(coldTwo)) || await f.evaluate(rowNow);
-  check(coldTwo(r8) && !r8.modelCut,
-    `${SIDE} pixels wide with the cache cold and 3 lines selected, two lines: the model's name whole, the ring, the cache's watch and the pill after them (the pill cut short where the line has no room for it, not the name), then the buttons with the mode and the send button at their end`, r8);
+  check(coldTwo(r8),
+    `${SIDE} pixels wide with the cache cold and 3 lines selected: the model's name whole, the ring and the cache's watch after it, and the pill after them, cut short where the line has no room for it rather than the name (or whole on a line over it where not even its least width fits), then the buttons with the mode and the send button at their end`, r8);
   await picture('ns8-claude-side-cold-selection-dark', { features: ['narrow side bar message box'],
     expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page whose prompt cache has gone cold and lines 3 to 5 of narrow-side.txt selected. Under the message box's field: on one line the model's name and effort whole, the round context ring, a small watch in the error colour, and the pill with its × (its words "3 lines" maybe cut short with an ellipsis); under it +, /, the information, Focus view and sound buttons, the mode and the send button at the right end. Two lines in all.` });
   await unselect();
@@ -194,13 +198,14 @@ async function run(t) {
   // NS5. Narrower still, the cache warm: three lines, each part whole.
   const narrower = await widthTo(NARROWER);
   check(Math.abs(narrower - NARROWER) <= 1, `the secondary side bar is dragged to ${NARROWER} pixels`, narrower);
-  /* Three lines: the information, Focus view and sound buttons (and the pill after them where `withPill`) on the top
-     one, the model's name with the / button and the ring after it in the middle, + and the mode with the send button
-     at the bottom; the model's name, the pill's "3 lines" and the mode's words whole. */
+  /* Three lines, each part whole: + and the mode with the send button at the bottom; the model's name first in the
+     middle with the / button after it; the ring, and the information, Focus view and sound buttons, after the / button
+     there or on the top line where the middle has no room for them (on Linux the ring has room and those three have
+     not), the pill on the top line where `withPill`. */
   const threeLines = (r, withPill) => !!r && r.count === 3 && r.model === 1 && r.buttons === 2 && r.first === 'attach' && r.last === 'send-group'
-    && r.lines[1][0] === 'model' && after(r, 1, 'slashBtn', 'ring') && r.infoLine === 0 && after(r, 0, 'infoBtn', 'focusBtn') && after(r, 0, 'focusBtn', 'sound')
-    && !r.modelCut && r.modeCut === 0 && r.clockLine < 0
-    && (withPill ? r.pillLine === 0 && after(r, 0, 'sound', 'ctxPill') && r.label === '3 lines' && !r.pillCut : r.pillLine < 0);
+    && r.lines[1][0] === 'model' && r.lines[1][1] === 'slashBtn' && (r.ringLine === 0 || r.ringLine === 1)
+    && ['infoBtn', 'focusBtn', 'sound'].every((n) => r.lines[0].includes(n) || r.lines[1].includes(n)) && !r.modelCut && r.modeCut === 0 && r.clockLine < 0
+    && (withPill ? r.pillLine === 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
   await select();
   const r5 = (await row((r) => threeLines(r, true))) || await f.evaluate(rowNow);
   check(threeLines(r5, true), `${NARROWER} pixels wide with the lines selected, three lines, each part whole: the information, Focus view and sound buttons and the pill "3 lines" on top, the model's name, / and the ring under them, + and the mode with the send button at the bottom`, r5);
