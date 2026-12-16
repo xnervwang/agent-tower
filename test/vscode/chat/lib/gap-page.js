@@ -60,24 +60,26 @@ async function run(t) {
   const codeDone = await turn(codeTurn);
   const code = await chat.evaluate(() => {
     const blocks = [...document.querySelectorAll('#log .msg.reply pre code')];
-    const of = (b) => ({ lang: (/language-(\w+)/.exec(b.className) || [])[1] || '', spans: b.querySelectorAll('[class^="hljs-"]').length,
-      keyword: (() => { const k = b.querySelector('.hljs-keyword'); return k ? getComputedStyle(k).color : ''; })(), plain: getComputedStyle(b).color });
+    /* An OpenCode page colours a block in the kinds of a change's lines, as a Claude Code page does (span.cc-code-<kind>). */
+    const of = (b) => ({ lang: (/language-(\w+)/.exec(b.className) || [])[1] || '', spans: b.querySelectorAll('[class^="cc-code-"]').length,
+      hljs: b.querySelectorAll('[class*="hljs-"]').length,
+      keyword: (() => { const k = b.querySelector('.cc-code-declaration'); return k ? getComputedStyle(k).color : ''; })(), plain: getComputedStyle(b).color });
     return blocks.map(of);
   });
-  const coloured = code.filter((b) => b.lang && b.spans > 0 && b.keyword && b.keyword !== b.plain);
+  const coloured = code.filter((b) => b.lang && b.spans > 0 && !b.hljs && b.keyword && b.keyword !== b.plain);
   check(codeDone && coloured.some((b) => /^(js|javascript)$/.test(b.lang)) && coloured.some((b) => /^(python|py)$/.test(b.lang))
     && (real || code.some((b) => !b.lang && b.spans === 0)),
   'code blocks that name a language are highlighted, with keywords in their own colour; a block without a language stays plain', code);
   await toUser(1);
   await picture('g01-code-dark', { features: ['code highlighting'], part: EDITOR,
-    expect: `The reply holds ${real ? 'a JavaScript and a Python code block' : 'a JavaScript code block and a Python one; a third block without a language follows below them, here or in the next picture'}. In the JavaScript and Python blocks, keywords (function, const, return, def) are blue, strings orange, numbers pale green, comments green and italic, and function names purple, all from the dark theme and readable on the block's dark background. Each block is a filled area with no frame line around it, as in Claude Code.` });
+    expect: `The reply holds ${real ? 'a JavaScript and a Python code block' : 'a JavaScript code block and a Python one; a third block without a language follows below them, here or in the next picture'}. In the JavaScript and Python blocks, function, const and def are blue, return purple, strings orange, numbers pale green, comments green and not italic, and the names in function definitions pale yellow, all from the dark theme and readable on the block's dark background. Each block is a filled area with no frame line around it, as in Claude Code.` });
 
   /* For the next picture, scrolls the last code block up above the bar that floats over the log. */
   await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')].pop(); const l = document.getElementById('log');
     if (b) l.scrollTop += b.getBoundingClientRect().bottom - document.getElementById('bottom').getBoundingClientRect().top + 60; });
   await picture('g01b-code-rest-dark', { features: ['code highlighting'], part: EDITOR,
     expect: real ? 'The end of the reply with code: the Python block, its keywords, strings and numbers coloured from the dark theme like the JavaScript one above it.'
-      : 'The end of the reply with code: the Python block coloured from the dark theme (def and return as keywords, the docstring as a string), then the line "And its output, a block with no language:" and a last block "sum(2, 3) = 5" in plain grey-white text, no colours.' });
+      : 'The end of the reply with code: the Python block coloured from the dark theme (def blue, return purple, the docstring orange), then the line "And its output, a block with no language:" and a last block "sum(2, 3) = 5" in plain grey-white text, no colours.' });
 
   // G3. An edit's row opens to its change as red and green lines; a long change is cut short and says how many lines
   // it leaves out.
@@ -451,7 +453,7 @@ async function run(t) {
     }), 10000);
     check(!!blocks && blocks.block !== blocks.page, "in the light theme a code block's fill stands out from the page's: in a tab a faint grey on the editor's white, as the call boxes are", blocks);
     await picture('g01-code-light', { features: ['code highlighting'], part: EDITOR,
-      expect: 'The light theme. The code blocks of the first reply stand out from the white page on a faint grey fill with a thin frame, and use the theme\'s colours: keywords dark blue, strings dark red, numbers dark green, comments green and italic, the names in function definitions purple, all readable.' });
+      expect: 'The light theme. The code blocks of the first reply stand out from the white page on a faint grey fill with a thin frame, and use the theme\'s colours: function, const and def blue, return purple, strings dark red, numbers dark green, comments green and not italic, the names in function definitions brown, all readable.' });
     await toUser(2);
     await picture('g02-edit-light', { features: ['edit diff in the tool row'], part: EDITOR,
       expect: 'The light theme. The edit row is open and shows its change: removed lines on a pale red background with "-", added ones on a pale green background with "+", readable dark text; its row shows a green "+n" and a red "-n".' });

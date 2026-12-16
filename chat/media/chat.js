@@ -2212,7 +2212,8 @@
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
   const codeCache = P.boundedCache(120, 4e6, (html) => html.length);
-  /* On a Claude Code page, what colours a code block in the kinds and colours of a change's lines (set with CD). */
+  /* On a Claude Code or OpenCode page, what colours a code block in the kinds and colours of a change's lines (set
+     with CD). */
   let blockKinds = null;
   function codeHtml(str, lang) {
     if (!HL || !lang) return '';
@@ -2642,8 +2643,7 @@
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
-     (rowPainter) and a Claude Code reply's code blocks; the theme's colours are asked for once the first of them is
-     drawn. */
+     (rowPainter) and a reply's code blocks there; the theme's colours are asked for once the first of them is drawn. */
   const CD = AGENT !== 'Codex' && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
   let codeColors = null;
   function themeColors() {
@@ -2662,7 +2662,7 @@
     themeColors();
     return CD.changePainter(HL, change, document);
   }
-  if (CD && AGENT === 'Claude Code') blockKinds = (str, lang) => { themeColors(); return CD.blockHtml(HL, str, lang); };
+  if (CD) blockKinds = (str, lang) => { themeColors(); return CD.blockHtml(HL, str, lang); };
   if (RC) {
     window.addEventListener('message', (e) => {
       const r = RC.reviewOf(e.data);
