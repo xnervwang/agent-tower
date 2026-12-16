@@ -87,6 +87,9 @@ const STYLES = Object.freeze([
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
      replaces. */
   ['media', 'claude-diff-fold.css'],
+  /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
+     claude-diff-fold.css, whose rules for its lines it adds to. */
+  ['media', 'claude-line-cut.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for
@@ -169,6 +172,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
+  /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
+  ['media', 'claude-line-cut.js'],
   ['media', 'claude-diff-fold.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-lines.js'],

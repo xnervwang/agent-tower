@@ -4182,6 +4182,8 @@
        painted as it is in the whole change; DF is as undeclared. */
     const kept = typeof DF !== 'undefined' && DF ? DF.fold(box, change, split, !!whole) : null;
     if (kept) { painter = DF.painterOf(kept, painter, change.rows); change = kept.change; }
+    /* Each of those lines with the indent of the rows it wraps onto, a long one cut (claude-line-cut.js). */
+    if (kept && DF.dressOf) painter = DF.dressOf(kept, painter);
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -4203,10 +4205,10 @@
        drawChange on its own. */
     const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
     if (digits) list.style.setProperty('--digits', String(digits));
-    list.replaceChildren(...rows);
-    box.replaceChildren(list);
     /* A whole file's numbers, those of its lines shown when DF holds it. */
     if (whole) list.style.setProperty('--digits', String(kept ? kept.digits : whole.digits));
+    list.replaceChildren(...rows);
+    box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
     if (kept) DF.foot(box, kept, () => drawChange(...args));
   }
@@ -5738,6 +5740,8 @@
         partOpens(entry, entry.outBox, 'output');
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
+        /* Under the change's lines, beside their buttons, what Open diff does, while the row has it (DF). */
+        if (DF) DF.opens(entry.diffBox, () => (P.opensDiff(entry.item, AGENT) ? { label: entry.diffAct.getAttribute('aria-label'), run: () => entry.diffAct.click() } : null));
         /* The line under a command's output that Codex's page ends the card of a command with whose turn was stopped
            before its end was known (CodexTimeline paintTool). */
         entry.endLine = el('div', 'tool-end');

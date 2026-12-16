@@ -63,7 +63,7 @@ test('a whole file shows its first 6 lines, "N more lines" for the rest, whateve
   }
   const wrapped = { kind: 'write', rows: rows(12, '+', 1, (i) => (i === 2 ? 'x'.repeat(300) : `line ${i}`)) };
   assert.equal(F.fold(wrapped, { ...WIDE, whole: true }).index.length, 6, 'in a wide box up to 6 rows of 10 lines: a line of three rows still leaves 6');
-  assert.equal(F.fold(wrapped, { ...NARROW, whole: true }).index.length, 2, 'in a narrow box 6 lines: 300 characters wrap to 6 rows at 42 a row, so the first 2');
+  assert.equal(F.fold(wrapped, { ...NARROW, whole: true }).index.length, 4, 'in a narrow box 6 lines: 300 characters, over 5 rows at 42 a row, are cut to 3 rows of them, so the first 4');
 });
 
 test('an edit is cut after 10 lines and goes on from a removed line to the line added in its place', () => {
@@ -88,7 +88,8 @@ test('a line takes the rows its text wraps to at the box\'s characters a row; an
   assert.equal(F.perLine(1300, 11.05, true), (650 - 98) / (11.05 * 0.6), 'half the box on two sides');
   assert.equal(F.perLine(1100, 11.05, true), (1100 - 98) / (11.05 * 0.6), 'only once it is 1200px wide');
   const long = { kind: 'edit', rows: [...rows(2, ' '), { k: '+', t: 'y'.repeat(560), n: 3 }, ...rows(12, '+', 4)] };
-  assert.equal(F.fold(long, WIDE).index.length, 5, '2 unchanged, one of 7 rows, then 2 more: the 10 lines');
+  assert.equal(F.fold(long, WIDE).index.length, 8, '2 unchanged, one of 6 rows cut to 3, then 5 more: the 10 lines');
+  assert.equal(F.fold(long, { ...WIDE, more: 1 }).index.length, 15, 'pressed, the line is whole and counted so');
   const ctx = { kind: 'edit', rows: [{ k: ' ', t: 'z'.repeat(560), o: 1, n: 1 }, ...rows(14, '+', 2)] };
   assert.equal(F.fold(ctx, WIDE).index.length, 10, 'an unchanged line is one row however long');
   assert.equal(F.lineFont(12, 13, false), 13 * 0.85, 'VS Code\'s own editor size: the meta size');

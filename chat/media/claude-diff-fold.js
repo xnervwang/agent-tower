@@ -22,10 +22,9 @@
  *   each time; once all show it says Show less, which shows the first lines again.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.ClaudeDiffFold = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-line-cut.js'));
+  else root.ClaudeDiffFold = factory(root.ClaudeLineCut);
+}(typeof self !== 'undefined' ? self : this, (LC) => {
   /* The box width from which a change takes LINES.wide lines, and from which a change is drawn side by side. */
   const WIDE = 448;
   const SIDES_WIDE = 1200;
@@ -110,10 +109,13 @@
    * button.
    */
   function fold(change, o = {}) {
-    const rows = change && Array.isArray(change.rows) ? change.rows : [];
+    const given = change && Array.isArray(change.rows) ? change.rows : [];
     const whole = !!o.whole;
     const split = !!o.split && !whole;
     const per = perLine(o.width || 0, o.fontSize, split);
+    /* Its long lines cut until the button is pressed (claude-line-cut.js), and counted as they are cut. */
+    const cuts = !o.more && LC ? LC.cut(given, { per, whole }) : null;
+    const rows = cuts ? cuts.rows : given;
     const tall = (r) => (isLine(r) && (r.k !== ' ' || whole) ? Math.ceil((String(r.t || '').length || 1) / per) : 1);
     const { lines, most } = budget({ whole, notApplied: !!o.notApplied, width: o.width || 0, more: o.more || 0 });
     let kept = rows.map((_, i) => i);
@@ -138,33 +140,41 @@
       kept = kept.slice(0, n);
     }
     const shown = new Set(kept);
-    const out = rows.filter((r, i) => isLine(r) && !shown.has(i));
+    /* The rest's text: a whole file's lines as they are, any other's as cut, with an ellipsis where cut. */
+    const out = (whole ? given : rows).filter((r, i) => isLine(r) && !shown.has(i));
     const left = out.length;
     const sign = !whole;
     const widest = whole ? kept.reduce((m, i) => Math.max(m, Number(rows[i].n) || 0), 0) : 0;
+    const drawn = kept.map((i) => rows[i]);
     return {
-      change: { ...change, rows: kept.map((i) => rows[i]), more: left ? 0 : change && change.more },
+      change: { ...change, rows: drawn, more: left ? 0 : change && change.more },
       index: kept,
       digits: Math.max(WHOLE_DIGITS, String(widest).length),
       left,
       behind: (behind == null ? left : behind) + (left && change && change.more > 0 ? change.more : 0),
-      rest: out.map((r) => `${sign ? SIGNS[r.k] : ''}${r.t || ''}`).join('\n'),
+      rest: out.map((r) => `${sign ? SIGNS[r.k] : ''}${r.t || ''}${r.cut ? '…' : ''}`).join('\n'),
+      shortened: !!cuts && cuts.shortened,
+      /* What is drawn, for a change of the box's width to be followed only when it changes: the rows and the cuts. */
+      sig: `${kept.length}:${drawn.map((r) => (r && r.cut ? r.t.length : '')).join(',')}`,
       opts: { ...o },
     };
   }
-  /* The pressings after `more` that show at least one line more than `kept` (a fold) does. */
+  /* The pressings after `more` that show at least one line more than `kept` (a fold) does; once for a fold that cut its
+     long lines, which the first pressing shows whole. */
   function nextMore(change, kept) {
+    if (kept.shortened) return (kept.opts.more || 0) + 1;
     let more = (kept.opts.more || 0) + 1;
     while (more < 30 && fold(change, { ...kept.opts, more }).left >= kept.left) more++;
     return more;
   }
   /* The words of the button under fold `kept` after `more` pressings, its kind ('more' or 'less'), and whether a Show
-     less goes beside it; null when the change shows whole and the button was never pressed. */
+     less goes beside it; null when the change shows whole, no line of it cut, and the button was never pressed. A fold
+     that cut long lines but left none out says Show more. */
   function footWords(kept) {
     const more = kept.opts.more || 0;
-    if (!kept.left && !more) return null;
-    if (!kept.left) return { words: 'Show less', kind: 'less', less: false };
-    const n = kept.behind;
+    if (!kept.left && !kept.shortened && !more) return null;
+    if (!kept.left && !kept.shortened) return { words: 'Show less', kind: 'less', less: false };
+    const n = kept.left ? kept.behind : 0;
     return { words: n > 0 ? `${n.toLocaleString('en-US')} more ${n === 1 ? 'line' : 'lines'}` : 'Show more', kind: 'more', less: more > 0 };
   }
 
@@ -209,15 +219,33 @@
         s.width = width;
         s.page = page;
         s.measured = true;
-        if (s.change && fold(s.change, { ...s.opts, width, fontSize: fontOf(), more: s.more }).index.length !== s.shown) redraw(s);
+        if (s.change && fold(s.change, { ...s.opts, width, fontSize: fontOf(), more: s.more }).sig !== s.shown) redraw(s);
       }
     };
-    function hold(box, notApplied) {
+    const stateOf = (box) => {
       let s = state.get(box);
-      if (!s) { s = { more: 0, width: 0, page: 0, measured: false, change: null, opts: null, draw: null, shown: -1, due: false }; state.set(box, s); }
+      if (!s) { s = { more: 0, width: 0, page: 0, measured: false, change: null, opts: null, draw: null, shown: '', due: false, open: null, opened: false }; state.set(box, s); }
+      return s;
+    };
+    function hold(box, notApplied) {
+      const s = stateOf(box);
       s.notApplied = typeof notApplied === 'function' ? notApplied : () => false;
       if (Observer && !watch) watch = new Observer(resized);
       if (watch && !s.watched) { s.watched = true; watch.observe(box); }
+    }
+    /* What opens the change of box `box` elsewhere: `act()` gives { label, run } while it can be opened, else null. A
+       click on what a long line has cut off its end runs it, as a click in the panel's change opens it. */
+    function opens(box, act) {
+      const s = stateOf(box);
+      s.open = typeof act === 'function' ? act : null;
+      if (s.clicks) return;
+      s.clicks = true;
+      box.addEventListener('click', (e) => {
+        const t = e.target;
+        if (!t || typeof t.closest !== 'function' || !t.closest('.diff-cut-end')) return;
+        const o = s.open ? s.open() : null;
+        if (o) o.run();
+      });
     }
     function foldBox(box, change, split = false, whole = false) {
       const s = state.get(box);
@@ -225,12 +253,20 @@
       s.change = change;
       s.opts = { split: !!split, whole: !!whole, notApplied: !!s.notApplied() };
       const kept = fold(change, { ...s.opts, width: widthNow(box, s), fontSize: fontOf(), more: s.more });
-      s.shown = kept.index.length;
+      s.shown = kept.sig;
       return kept;
     }
+    /* Draws a held box again once whether its change is applied has changed, or whether it can be opened while its
+       buttons show. */
     function recheck(box) {
       const s = state.get(box);
-      if (s && s.change && s.draw && !!s.notApplied() !== s.opts.notApplied) s.draw();
+      if (!s || !s.change || !s.draw) return;
+      if (!!s.notApplied() !== s.opts.notApplied || (s.footed && !!(s.open && s.open()) !== s.opened)) s.draw();
+    }
+    /* What paints the lines fold `kept` shows (media/chat.js drawChange's painter): `painter`, then each line dressed
+       (claude-line-cut.js). */
+    function dressOf(kept, painter) {
+      return LC ? LC.painterOf(doc, kept.change.rows, painter) : painter;
     }
     function showAll(box) {
       const s = state.get(box);
@@ -276,6 +312,8 @@
         box.appendChild(rest);
       }
       const w = footWords(kept);
+      s.footed = !!w;
+      s.opened = false;
       if (!w) return;
       const row = make('div', 'diff-foot');
       const main = button(w.words, w.kind);
@@ -310,9 +348,18 @@
       }
       /* A key held on a button does not press it again and again. */
       for (const b of row.children) b.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
+      /* At the right, what opens the change, as the panel's row has it under its buttons. */
+      const o = s.open ? s.open() : null;
+      if (o && o.label) {
+        const b = make('button', 'diff-foot-open', o.label);
+        b.type = 'button';
+        b.addEventListener('click', () => { const now = s.open ? s.open() : null; if (now) now.run(); });
+        row.appendChild(b);
+        s.opened = true;
+      }
       box.appendChild(row);
     }
-    return { hold, fold: foldBox, foot, recheck, showAll, painterOf };
+    return { hold, opens, fold: foldBox, foot, recheck, showAll, painterOf, dressOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a
