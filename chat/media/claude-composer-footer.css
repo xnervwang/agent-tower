@@ -213,3 +213,9 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .
     margin-left: 6px;
   }
 }
+
+/* The Focus view button at 0.6 of its opacity while Focus view is off, and whole while it is on, as Claude Code Plus
+   draws its own beside the panel's buttons. */
+body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) {
+  opacity: 0.6;
+}
