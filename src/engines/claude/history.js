@@ -63,7 +63,9 @@
  * whose last reply is the one the program made up for a model call that failed as a turn that ended in that error, its
  * words the error; ExitPlanMode's plan card, an AskUserQuestion call's question answered with the answers given or
  * declined (question-answer.js), what became of a declined or stopped call, the lines an Edit changed numbered as in
- * the file (`display.patch`), a local command's output as a line in its command's turn, a message a hook blocked as a
+ * the file (`display.patch`), a local command's output as a line in its command's turn (that of a command the program
+ * ran outside a message, such as the switch a set_model request made, as a line between turns that names the command
+ * and its arguments, as mapper.js gives it), a message a hook blocked as a
  * turn of its own, and a compaction with its trigger, size and summary at the time it ended, put after the /compact
  * that asked for it. The line of
  * an informational record Claude Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while
@@ -189,6 +191,17 @@ function shownText(text) {
     return args && args[1].trim() ? `${cmd} ${args[1].trim()}` : cmd;
   }
   return withoutNamedFiles(t);
+}
+
+/* The command a record of a command names (<command-name>, <command-args>) as the program's local_command_run gives it
+   while it runs: { command, args }, the name without its slash; null for a record that names none. */
+function commandRunOf(text) {
+  const t = String(text || '');
+  const name = /<command-name>([^<]*)<\/command-name>/.exec(t);
+  const command = name ? name[1].trim().replace(/^\//, '') : '';
+  if (!command) return null;
+  const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
+  return { command, args: args ? args[1].trim() : '' };
 }
 
 /* The images of a user record, as the message showed them while it ran (attachments.js): the transcript keeps each one
@@ -800,6 +813,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const asks = new Map();
   /* What a record that is a local command's output shows: a line in the turn of the command. */
   const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
+  /* The command of the record before this one when that record is of a command the program ran without its being typed
+     (noCommandRan): { command, args }, commandRunOf(); null otherwise. */
+  let carriedOut = null;
 
   for (const { r, offset } of records) {
     const at = keptTimeOf(figures, r) || timeOf(r) || lastAt;
@@ -880,6 +896,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     }
     if (r.type !== 'user' && r.type !== 'assistant') continue;
     if (r.isSidechain === true) continue;
+    /* A command the program ran for the chat page outside a message (the model a set_model request switched to) is
+       kept as if it had been typed, then its output: the output is the command's line, between turns, as it came while
+       the program ran (mapper.js), with the command and its arguments that record names. */
+    const ran = carriedOut;
+    carriedOut = null;
+    if (r.type === 'user' && r.noCommandRan === true) { carriedOut = commandRunOf(userText(contentOf(r))); continue; }
     const o = r.type === 'user' ? originOf(r) : '';
     if (o === 'compact') {
       const last = compaction || out[out.length - 1];
@@ -900,7 +922,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* A local command's output; /compact's own word is the compaction's line. */
         if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
           flushCompaction();
-          localLine(localCommandOf(said, { id: r.uuid, at }), offset);
+          if (ran) {
+            /* It ends a turn that is over at that turn's last record, and goes into one still at work. */
+            if (open && answered && !working) end('endTurn', before);
+            const ev = localCommandOf(said, { command: ran.command, args: ran.args, id: r.uuid, at });
+            if (ev) out.push(ev);
+          } else localLine(localCommandOf(said, { id: r.uuid, at }), offset);
         }
         continue;
       }
