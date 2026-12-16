@@ -9,7 +9,8 @@
  * src/agent-host/host-supervisors.js runs after each pass). A conversation the host runs for a window's tab, which a
  * terminal's claude has open as well, both idle: while the window shows it, its row's own process names that window's
  * extension host, which has its window, and nothing is stopped. Once the window has gone, the row still names that
- * extension host, so the process counts as one whose window is gone, and the host stops it once with the engine's
+ * extension host, so the process counts as one whose window is gone; just after the window left it is not idle yet, as
+ * for a window that reloads, and once it is, the host stops it once with the engine's
  * stopProcess(), tells the conversation's lead, and leaves the terminal's process running; another that finds it then
  * does not stop it again, and with one process left nothing more is stopped. A program the host runs for a
  * conversation no window has shown, and one it starts again after the window has gone, name no window and are not
@@ -145,15 +146,25 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
       [ownC, process.pid, true, 2, false, true, 0],
       'while the window shows C, its row\'s own process names that window\'s extension host, which has its window, so it is not stopped though it is idle beside the terminal\'s');
 
-    /* The window goes: its tab detaches and its entry is withdrawn, as when VS Code closes it. */
+    /* The window goes: its tab detaches and its entry is withdrawn, as when VS Code closes it. Just after, the window may
+       be one that reloads, so C's own process is not idle yet and is left. */
     manager.detach(C, panel);
     await until(() => rec.clients.size === 0);
     windowEntries.withdraw(sdir, process.pid, domain);
     await api.relist();
+    const left = ownOf(C);
+    await mods.supervisors.pass();
+    eq([left && left.pid, left && left.host, PS.windowless(left, windowsNow()), !!left && left.idle === true, rec.conv.running(), stopLines().length],
+      [ownC, process.pid, true, false, true, 0],
+      'once the window has gone, C\'s own process still names the extension host of the window that showed it, which has no window now; just after it left the process is not idle, as for a window that reloads, and is not stopped');
+
+    /* As long again as a process takes to be idle. */
+    shift += 3 * 60000;
+    await api.relist();
     const gone = ownOf(C), table = api.sessions(), ownOfD = ownOf(D);
-    eq([gone && gone.pid, gone && gone.host, PS.windowless(gone, windowsNow()), ownOfD && ownOfD.pid, !!ownOfD && 'host' in ownOfD, PS.windowless(ownOfD, windowsNow())],
-      [ownC, process.pid, true, ownD, false, false],
-      'once the window has gone, C\'s own process still names the extension host of the window that showed it, which has no window now; D\'s, which no window showed, names none');
+    eq([gone && gone.pid, gone && gone.host, gone && gone.idle, PS.windowless(gone, windowsNow()), ownOfD && ownOfD.pid, !!ownOfD && 'host' in ownOfD, PS.windowless(ownOfD, windowsNow())],
+      [ownC, process.pid, true, true, ownD, false, false],
+      'once its window has been gone as long as a process takes to be idle, C\'s own process is idle and its window gone; D\'s, which no window showed, names none');
 
     await mods.supervisors.pass();
     const toldS = await until(() => userTexts(hS).filter((x) => AUTO.test(x)));
@@ -168,9 +179,9 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     await PS.autoStop({ dir: sdir, log: (l) => otherLog.push(l), stop: async (c, p) => { otherStops.push(p.pid); return { stopped: true, work: [] }; } })
       .run(table, { leadOf: () => kS, tell: () => {}, send: () => {} });
     await api.relist();
-    const left = (rowOf(C).procs || []).map((p) => [p.pid, p.kind === 'here']);
+    const remaining = (rowOf(C).procs || []).map((p) => [p.pid, p.kind === 'here']);
     await mods.supervisors.pass();
-    eq([otherStops, otherLog.some((l) => l.includes(`${ownC}`) && l.includes('has claimed it')), left, stopLines().length, userTexts(hS).filter((x) => AUTO.test(x)).length, alive(termC)],
+    eq([otherStops, otherLog.some((l) => l.includes(`${ownC}`) && l.includes('has claimed it')), remaining, stopLines().length, userTexts(hS).filter((x) => AUTO.test(x)).length, alive(termC)],
       [[], true, [[termC, false]], 1, 1, true],
       'another that finds the process the host stopped leaves it, as the host claimed it; with the terminal\'s process alone left, the next pass stops nothing and the lead is told once');
 
