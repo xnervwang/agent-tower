@@ -7,7 +7,9 @@
  * The link a supervisor gives for a conversation it names, as Claude Code Plus's: vscode://<extension id>/open?session=
  * <session id>, with &source=<source id> for a conversation of another agent than Claude Code. Agent Tower takes it under
  * its own extension id (src/views.js registers the handler), and its chat pages also take one under Claude Code Plus's id,
- * which older replies hold, without leaving the page (chat/src/ui/chat-panel.js openLink).
+ * which older replies hold, without leaving the page (chat/src/ui/chat-panel.js openLink). The pages send the host every
+ * click on an address of either form (chat/media/chat.js conversationHref, which takes the same addresses as
+ * targetOfHref), so VS Code, which would ask to install Claude Code Plus for one under its id, opens none of them.
  *
  *   targetOf(path, query)  { sourceId, sessionId } of an /open link, or null
  *   targetOfHref(href)     the same for a whole vscode:// address under either extension id, or null

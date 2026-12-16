@@ -14,6 +14,11 @@ The table is the supervisors' stewards.json (steward_table.claude_data_dir()), w
 write.
 This hook reads it once and stops there when the table does not name this conversation (named() below). A table older
 than FIRST_VERSION (5) is treated the same way.
+
+The note has no setting of its own; the token mode's Interface features turns it off. Codex goes on running this hook
+in a conversation that loaded the plugin before that mode stopped it being loaded, so the hook adds nothing while the
+plugin's config.json says `unloaded`, which Agent Tower writes in that mode and clears in any other, and the note
+follows a change of mode from the next message.
 """
 import json
 import os
@@ -24,7 +29,7 @@ sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 # The script's folder on the import path: see inject-work-plan.py.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_path import SESSION_NAME, data_dir, read_payload  # noqa: E402
+from plan_path import SESSION_NAME, data_dir, read_payload, settings  # noqa: E402
 import plan_agent  # noqa: E402
 import steward_table  # noqa: E402
 
@@ -53,11 +58,14 @@ def respond(payload, own=None, data=None):
     key = key_of(payload)
     if not key:
         return ""
+    own = own or data_dir()
+    if settings(own)["unloaded"]:
+        return ""
     data = data or steward_table.claude_data_dir()
     if not named(steward_table.read(data), key):
         return ""
     import steward
-    return steward.turn_text(key, data, own or data_dir())
+    return steward.turn_text(key, data, own)
 
 
 def main():

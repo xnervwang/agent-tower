@@ -1461,14 +1461,15 @@
       return item;
     }
 
-    /* ---- the /status box ---- */
+    /* ---- the Status dialog (/status) ---- */
 
+    /* The veil the dialog is in while it is open. */
     let statusBox = null;
     function closeStatus() {
       if (statusBox) statusBox.remove();
       statusBox = null;
     }
-    /* Esc closes the box, as Codex's own /status closes, before the page takes it to stop a turn. */
+    /* Esc closes the dialog, as a Claude Code page's dialogs close, before the page takes it to stop a turn. */
     if (typeof document === 'object' && document) document.addEventListener('keydown', (e) => {
       if (!statusBox || e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
@@ -1501,48 +1502,83 @@
       paint();
       return box;
     }
+    /* The rows of Codex's /status (statusRows) in the dialog's sections, as a Claude Code page's Status dialog lays out
+       its own: Session with the conversation, its subagents and the context left; Rate limits with each window;
+       another limit's windows under a section of its heading. Each row a label without its colon, as the panel writes
+       them, and the value: the share left with Codex's bar and when it resets, the subagents one under the other. */
+    function statusSections(rows) {
+      const out = [];
+      let list = null;
+      const open = (title) => {
+        const sec = el('section', 'cl-section');
+        sec.append(el('h3', 'cl-section-title', title));
+        list = el('dl', 'cl-rows');
+        sec.append(list);
+        out.push(sec);
+      };
+      const words = (label) => String(label || '').replace(/:\s*$/, '');
+      const ofSession = (r) => (r.kind === 'text' || r.kind === 'ids') && /^(Session\/Chat|Session|Chats?|Context):$/.test(r.label);
+      open('Session');
+      let limits = false;
+      for (const r of rows) {
+        if (!limits && !ofSession(r)) { limits = true; if (r.kind !== 'section') open('Rate limits'); }
+        if (r.kind === 'section') { open(words(r.label)); continue; }
+        if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); list.append(gap); continue; }
+        const label = el('dt', 'cl-label', words(r.label));
+        const value = el('dd', `cl-value cx-status-value${r.warn ? ' warn' : ''}`);
+        if (r.kind === 'ids') {
+          value.append(statusIds(r));
+          list.append(label, value);
+          continue;
+        }
+        if (r.kind === 'bar') {
+          const track = el('span', 'cx-status-track');
+          const fill = el('span', `cx-status-fill${r.left <= STATUS_LOW ? ' low' : ''}`);
+          fill.style.width = `${r.left}%`;
+          track.append(fill);
+          track.setAttribute('role', 'img');
+          track.setAttribute('aria-label', `${words(r.label)} ${r.value}`);
+          value.append(track, el('span', '', r.value));
+        } else value.append(el('span', '', r.value));
+        if (r.detail) value.append(el('span', 'cx-status-detail', r.detail));
+        if (r.title) value.title = r.title;
+        list.append(label, value);
+      }
+      return out;
+    }
+    /* The Status dialog as a Claude Code page draws it (claude-extras.css has the rules of both pages' dialogs): in
+       the middle of the page over a veil, the title Status with × in its corner, then its sections. ×, Esc and a click
+       on the veil close it, and the message box has the focus again. */
     function showStatus(m) {
       closeStatus();
-      const box = el('div', 'cx-status');
+      const done = () => { closeStatus(); deps.input.focus(); };
+      const cover = el('div', 'cl-cover');
+      const box = el('div', 'cl-dialog-box');
       box.id = 'codexStatus';
       box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-label', 'Status');
-      const head = el('div', 'cx-status-head');
-      const close = el('button', 'cx-text-btn', 'Close');
-      close.type = 'button';
-      close.addEventListener('click', () => { closeStatus(); deps.input.focus(); });
-      head.append(el('span', 'cx-status-title', 'Status'), close);
-      box.append(head);
-      if (m.error) box.append(el('div', 'cx-status-error', `Codex could not be asked: ${m.error}`));
-      else {
-        const grid = el('div', 'cx-status-rows');
-        for (const r of statusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())) {
-          if (r.kind === 'section') { grid.append(el('div', 'cx-status-section', r.label)); continue; }
-          if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); grid.append(gap); continue; }
-          const label = el('span', 'cx-status-label', r.label);
-          const value = el('span', `cx-status-value${r.warn ? ' warn' : ''}`);
-          if (r.kind === 'ids') {
-            value.append(statusIds(r));
-            grid.append(label, value);
-            continue;
-          }
-          if (r.kind === 'bar') {
-            const track = el('span', 'cx-status-track');
-            const fill = el('span', `cx-status-fill${r.left <= STATUS_LOW ? ' low' : ''}`);
-            fill.style.width = `${r.left}%`;
-            track.append(fill);
-            track.setAttribute('role', 'img');
-            track.setAttribute('aria-label', `${r.label} ${r.value}`);
-            value.append(track, el('span', '', r.value));
-          } else value.append(el('span', '', r.value));
-          if (r.detail) value.append(el('span', 'cx-status-detail', r.detail));
-          if (r.title) value.title = r.title;
-          grid.append(label, value);
-        }
-        box.append(grid);
-      }
-      deps.dock.insertBefore(box, overBox());
-      statusBox = box;
+      box.tabIndex = -1;
+      const head = el('div', 'cl-dialog-head');
+      const x = el('button', 'cl-icon-btn');
+      x.type = 'button';
+      x.title = 'Close';
+      x.setAttribute('aria-label', 'Close');
+      x.append(icon('close'));
+      x.addEventListener('click', done);
+      head.append(el('h2', 'cl-dialog-title', 'Status'), x);
+      const content = el('div', 'cl-dialog-content');
+      if (m.error) {
+        const e = el('p', 'cl-dialog-message warn', `Codex could not be asked: ${m.error}`);
+        e.setAttribute('role', 'alert');
+        content.append(e);
+      } else content.append(...statusSections(statusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())));
+      box.append(head, content);
+      cover.append(box);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) done(); });
+      document.body.append(cover);
+      statusBox = cover;
+      box.focus();
     }
 
     /* ---- the Share feedback dialog (feedbackDialog) ---- */

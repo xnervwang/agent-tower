@@ -8,9 +8,12 @@
  * link.
  *
  * When Agent Tower offers allConversations (its docs/protocol.md), that list gives the conversations of every agent it
- * reads, as in Claude Code Plus. Agent Tower lists only the conversations open in some window, so this extension's saved
- * conversations are added from the backend's session list. A click on another agent's conversation goes to
- * agentTower.openConversation: Agent Tower brings forward the window that shows it, or has its agent open it. One of this
+ * reads, as in Claude Code Plus. Agent Tower lists only the conversations open in some window, running, or keeping a
+ * plan, so this extension's saved conversations are added from the backend's session list, and with Agent Tower's
+ * sessionHistory (src/host.js) the rows of this window's session list too: every agent's conversations of the project,
+ * those whose tab closed among them. A click on another agent's conversation goes to agentTower.openConversation: Agent
+ * Tower brings forward the window that shows it, or has its agent open it. One that only the session list has opens as
+ * its row's Open in Tab does, at once rather than after Agent Tower has asked the other windows. One of this
  * extension's conversations opens in this window unless another window has it open. Without Agent Tower, only this
  * extension's conversations are linked, and open here.
  *
@@ -29,8 +32,12 @@ const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'c
 /* openSession() waits this long for Agent Tower's list of every conversation. Agent Tower builds that list only while
    something listens. */
 const OPEN_WAIT_MS = 5000;
+/* The session list's rows are read again this long after it last changed, once for a run of changes. */
+const HISTORY_WAIT_MS = 250;
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+/* A conversation's key in the lists; OpenCode's two ids name one source (src/shared/source-ids.js). */
+const keyOf = (sourceId, sessionId) => `${ids.isOpencode(sourceId) ? ids.OPENCODE : sourceId}\n${sessionId}`;
 
 function entryOf(c, sourceId = '', label = '') {
   if (!c || typeof c.sessionId !== 'string' || !c.sessionId || c.sessionId.length > 200) return null;
@@ -48,7 +55,7 @@ function entries(...lists) {
     for (const c of Array.isArray(list) ? list : []) {
       const e = entryOf(c);
       if (!e || !e.sourceId) continue;
-      const key = `${e.sourceId}\n${e.sessionId}`;
+      const key = keyOf(e.sourceId, e.sessionId);
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(e);
@@ -62,6 +69,21 @@ function entries(...lists) {
 const ownEntries = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string')
   .map((r) => ({ sourceId: ownId.current(), label: LABEL, sessionId: r.id, title: r.title || '', cwd: r.cwd || '', lastActiveAt: r.lastActiveAt || 0 }));
 
+/* The rows of a sessionHistory snapshot (src/session-history.js: { key, s, id, title }, newest first, '(untitled)' for
+   one without a title, with `sources` giving each agent's label) in the same shape, and each one's row key. */
+function historyEntries(snap) {
+  const labels = new Map();
+  for (const s of snap && Array.isArray(snap.sources) ? snap.sources : []) if (s && typeof s.id === 'string') labels.set(s.id, text(s.label, 80));
+  const out = [], keys = new Map();
+  for (const r of snap && Array.isArray(snap.rows) ? snap.rows : []) {
+    if (!r || typeof r.s !== 'string' || !r.s || typeof r.id !== 'string' || !r.id) continue;
+    const title = r.title === '(untitled)' ? '' : r.title;
+    out.push({ sourceId: r.s, label: labels.get(r.s) || '', sessionId: r.id, title, cwd: '', lastActiveAt: 0 });
+    if (typeof r.key === 'string' && r.key) keys.set(keyOf(r.s, r.id), r.key);
+  }
+  return { list: out, keys };
+}
+
 /*
  * deps:
  *   on()                     the setting agentTower.chat.conversationLinks
@@ -72,20 +94,26 @@ const ownEntries = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r &
  *                            opens one of this extension's conversations here; with `handOff` true it resolves false
  *                            instead when another window has it open
  *   log(line)                optional
+ *   historyWaitMs            optional, HISTORY_WAIT_MS
  */
 function createConversationLinks(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const enabled = () => { try { return deps.on() !== false; } catch (_) { return false; } };
   const active = () => { try { return deps.active() === true; } catch (_) { return false; } };
+  const historyWait = Number.isFinite(deps.historyWaitMs) && deps.historyWaitMs >= 0 ? deps.historyWaitMs : HISTORY_WAIT_MS;
   const listeners = new Set();
   let core = null, sub = null, coreList = [], ownList = [], ownRead = false, reading = null, again = false;
+  /* The session list's entries, and each one's row key by keyOf(). */
+  let historySub = null, historyList = [], historyKeys = new Map(), historyTimer = null;
   let list = [], key = '', rev = 0, closed = false, wasOn = null;
 
   const fire = () => { for (const fn of [...listeners]) { try { fn(); } catch (e) { log(`conversation links: ${(e && e.message) || e}`); } } };
   const usesCore = () => !!(core && Array.isArray(core.features) && core.features.includes('allConversations')
     && typeof core.allConversations === 'function' && typeof core.onDidChangeAllConversations === 'function');
+  const usesHistory = () => !!(core && core.sessionHistory && typeof core.sessionHistory.snapshot === 'function'
+    && typeof core.sessionHistory.onDidChange === 'function');
   const recompute = () => {
-    const next = entries(coreList, ownList);
+    const next = entries(coreList, ownList, historyList);
     const k = JSON.stringify(next.map((e) => [e.sourceId, e.sessionId, e.title, e.cwd, e.color || '']));
     list = next;
     if (k !== key) { key = k; rev++; fire(); }
@@ -95,6 +123,20 @@ function createConversationLinks(deps) {
     try { got = core.allConversations(); } catch (_) { got = []; }
     coreList = Array.isArray(got) ? got.slice() : [];
     recompute();
+  };
+  const fromHistory = () => {
+    historyTimer = null;
+    let snap = null;
+    try { snap = core.sessionHistory.snapshot(); } catch (e) { snap = null; log(`conversation links: the session list: ${(e && e.message) || e}`); }
+    const got = historyEntries(snap);
+    historyList = got.list;
+    historyKeys = got.keys;
+    recompute();
+  };
+  const historySoon = () => {
+    if (historyTimer) return;
+    historyTimer = setTimeout(() => { if (!closed && historySub) fromHistory(); else historyTimer = null; }, historyWait);
+    if (historyTimer.unref) historyTimer.unref();
   };
   /* A change during a read may be missing from it, so the sessions are read once more after it. */
   const readOwn = () => {
@@ -110,7 +152,11 @@ function createConversationLinks(deps) {
       });
     return reading;
   };
-  const unhook = () => { if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; } };
+  const unhook = () => {
+    if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; }
+    if (historySub) { try { historySub.dispose(); } catch (_) { /* gone */ } historySub = null; }
+    if (historyTimer) { clearTimeout(historyTimer); historyTimer = null; }
+  };
   /* Subscribes to Agent Tower only while a page wants the list: as long as anyone is subscribed, Agent Tower reads the
      list of every source. */
   const follow = () => {
@@ -120,12 +166,19 @@ function createConversationLinks(deps) {
       try { sub = core.onDidChangeAllConversations(() => { if (!closed && enabled()) fromCore(); }); } catch (e) { sub = null; log(`conversation links: ${(e && e.message) || e}`); }
       if (sub) fromCore();
     }
+    if (usesHistory() && !historySub) {
+      try { historySub = core.sessionHistory.onDidChange(() => { if (!closed && enabled()) historySoon(); }); } catch (e) { historySub = null; log(`conversation links: ${(e && e.message) || e}`); }
+      if (historySub) fromHistory();
+    }
     if (!ownRead) readOwn();
   };
+  /* Whether Agent Tower's list or this extension's own has that conversation. */
+  const listedBesides = (sourceId, sessionId) => coreList.some((c) => c && c.sessionId === sessionId && ids.same(c.sourceId, sourceId))
+    || ownList.some((c) => c.sessionId === sessionId && ids.same(c.sourceId, sourceId));
 
   return {
     /* Called with the agentTower interface once registration with Agent Tower succeeds. */
-    attach(next) { unhook(); core = next || null; coreList = []; follow(); recompute(); },
+    attach(next) { unhook(); core = next || null; coreList = []; historyList = []; historyKeys = new Map(); follow(); recompute(); },
     refresh() { if (!closed && enabled() && active()) { follow(); readOwn(); } },
     /* The setting changed, or a page opened or closed. */
     settingChanged() {
@@ -147,6 +200,14 @@ function createConversationLinks(deps) {
       const c = list.find((e) => ids.same(e.sourceId, sourceId) && e.sessionId === sessionId);
       const target = { sourceId, sessionId, title: c ? c.title : '', cwd: c ? c.cwd : '' };
       if (ids.same(sourceId, ownId.current()) && (await deps.openOwn(sessionId, !!core)) !== false) return 'here';
+      /* The session list knows where it is open, so it opens a closed one without first asking the other windows, and
+         says so when another window or program has it. A row it no longer has goes to Agent Tower. */
+      const row = historyKeys.get(keyOf(sourceId, sessionId));
+      if (row && usesHistory() && typeof core.sessionHistory.open === 'function' && !listedBesides(sourceId, sessionId)) {
+        let got;
+        try { got = await core.sessionHistory.open(row, 'tab'); } catch (e) { got = undefined; log(`conversation links: opening from the session list: ${(e && e.message) || e}`); }
+        if (got !== undefined && got !== 'gone') return 'agentTower';
+      }
       if (core) { await deps.openCore(target); return 'agentTower'; }
       return 'nowhere';
     },
@@ -193,7 +254,7 @@ function createConversationLinks(deps) {
   };
 }
 
-module.exports = { createConversationLinks, entries, ownEntries, LABEL, MAX_LISTED, OPEN_WAIT_MS, COLORS };
+module.exports = { createConversationLinks, entries, ownEntries, historyEntries, LABEL, MAX_LISTED, OPEN_WAIT_MS, HISTORY_WAIT_MS, COLORS };
 
 /* Read when asked: the id is picked at activation, after this module has loaded (src/host/source-id.js). */
 Object.defineProperty(module.exports, 'SOURCE', { enumerable: true, get: () => ownId.current() });

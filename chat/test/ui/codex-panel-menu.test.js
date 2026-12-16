@@ -9,8 +9,8 @@
  * alone on one with no message yet and on a sub-agent's page; no hover on the button. Rename and Archive run the host's
  * page commands of those names, the tab's Rename Conversation and Archive Conversation: through extension.js, with
  * Codex the stand-in app-server (test/fake-codex-app-server.js), Rename's box names the thread in Codex and Archive
- * marks the conversation archived in Agent Tower's conversation list. Codex's own "/" list has neither, nor does the
- * page's (chat/test/host/codex-page-commands.test.js).
+ * marks the conversation archived in Agent Tower's conversation list. Codex's own "/" list has neither; the page's has
+ * /rename, as the Claude Code panel's has, and no /archive (chat/test/host/codex-page-commands.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

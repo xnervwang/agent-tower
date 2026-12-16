@@ -213,11 +213,12 @@
     }
     for (const c of theirs) entries.push({ c, page: false, a: null });
     const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
+    /* Each row `litEnter`: Enter takes the row lit, as Codex's composer takes it (slashEnter). */
     const item = (x) => {
-      if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION };
+      if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION, litEnter: true };
       const note = Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name].note : x.a.note;
       const label = (Object.prototype.hasOwnProperty.call(agentWords, x.c.name) && agentWords[x.c.name].label) || x.a.label;
-      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label, ...(note ? { note } : {}) };
+      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label, ...(note ? { note } : {}), litEnter: true };
     };
     if (!words) {
       return sections.flatMap((s) => {
@@ -278,10 +279,11 @@
      moved the highlight to it (`moved`) or typed the whole name, or one of the other names (`aliases`: /undo for
      /rewind, /continue for Resume session), of one of the page's own commands (`page`), which run here; else
      `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu only
-     matches by part, or by its description, does not run another command. */
+     matches by part, or by its description, does not run another command. A Codex conversation's menu, whose rows
+     are `litEnter` (codexPanel), is Codex's composer's: Enter takes the row lit, words typed in part included. */
   function slashEnter({ items, index, query, moved }) {
     const list = Array.isArray(items) ? items : [];
-    if (moved && list[index]) return { pick: index };
+    if (list[index] && (moved || list[index].litEnter === true)) return { pick: index };
     const q = String(query || '').toLowerCase();
     const named = (c) => c.name.toLowerCase() === q || (Array.isArray(c.aliases) && c.aliases.some((a) => typeof a === 'string' && a.toLowerCase() === q));
     const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && named(c)) : -1;
@@ -1054,8 +1056,9 @@
   }
 
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
-     replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
-     hidden }). A bookmark's label is the first line of its reply that has words.
+     replies bookmarked (ids in `bookmarks`, a Set or an array, which a page gives when it has no Bookmarks panel), in
+     the order of `items` ({ id, kind, text, at, status, hidden }). A bookmark's label is the first line of its reply
+     that has words.
      With `opts.rules` (a Codex conversation, as the official Codex panel lists it) a compaction is a 'rule' row only once it
      completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
      after it, or '' when there is none yet. */

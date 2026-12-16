@@ -172,10 +172,12 @@ test('a long paste stays in the message box on a Codex page, as on the other pag
   assert.doesNotMatch(PAGE, /'pastedFile'/, 'and waits for no pasted file');
 });
 
-test('a plugin or app mention goes with a message as its words only; a skill is still a file', () => {
+test('a plugin or app mention goes with a message as what its words name, no file; a skill is still a file', () => {
   const plugin = userInputOf([{ type: 'text', text: '@Work plan hi' }, { type: 'mention', name: 'Work plan', path: 'plugin://agent-work-plan@agent-tower' }]);
-  assert.deepEqual(plugin, { text: '@Work plan hi', attachments: [] }, 'a plugin is no file card');
-  assert.deepEqual(userInputOf([{ type: 'text', text: '$Drive look' }, { type: 'mention', name: 'Drive', path: 'app://drive' }]).attachments, [], 'nor an app');
+  assert.deepEqual(plugin, { text: '@Work plan hi', attachments: [{ kind: 'plugin', name: 'Work plan', path: 'plugin://agent-work-plan@agent-tower' }] },
+    'a plugin, which the page draws in the words and as no card');
+  assert.deepEqual(userInputOf([{ type: 'text', text: '$Drive look' }, { type: 'mention', name: 'Drive', path: 'app://drive' }]).attachments,
+    [{ kind: 'app', name: 'Drive', path: 'app://drive' }], 'an app too');
   assert.deepEqual(userInputOf([{ type: 'text', text: 'x' }, { type: 'skill', name: 'x', path: '/tmp/x/SKILL.md' }]).attachments,
     [{ kind: 'file', name: 'x', path: '/tmp/x/SKILL.md' }], 'a skill is still its file');
   assert.deepEqual(userInputOf([{ type: 'text', text: 'y' }, { type: 'mention', name: 'notes.md', path: '/w/notes.md' }]).attachments,

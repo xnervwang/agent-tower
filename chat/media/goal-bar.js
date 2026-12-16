@@ -88,11 +88,14 @@
     };
   }
 
+  /* The bar is the top row of the panel over the message box, as Codex's own panel draws it: a tab joined to the box,
+     with Work locally (codex-chrome.css .cx-where) as the row under it when that shows, the two one panel. */
   const CSS = `
-.goal-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 4px 8px 4px 12px; border-radius: 6px;
-  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
-  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background)); color: var(--vscode-foreground); font-size: 12px; min-width: 0; }
+.goal-bar { display: flex; align-items: center; gap: 8px; margin: 0 12px -1px; padding: 6px 8px 2px 14px; border-radius: 10px 10px 0 0;
+  border: 1px solid var(--rule, var(--vscode-widget-border, transparent)); border-bottom: 0;
+  background: var(--vscode-input-background); color: var(--vscode-foreground); font-size: 12px; min-width: 0; }
 .goal-bar[hidden] { display: none; }
+.goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 2px; }
 .goal-bar .goal-icon { color: var(--vscode-descriptionForeground); flex: none; }
 .goal-bar .goal-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .goal-bar .goal-label { color: var(--vscode-foreground); }

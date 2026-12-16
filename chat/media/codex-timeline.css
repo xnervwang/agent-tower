@@ -271,7 +271,8 @@ body.cx-tl #log .cx-num .cx-place {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly. */
+/* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly;
+   nor an automatic review's row where Codex's page draws none of its own (codex-timeline.js quietReview). */
 body.cx-tl #log .cx-unshown {
   display: none !important;
 }
@@ -324,32 +325,45 @@ body[data-off~="timestamps"] .cx-user-time {
 .cx-req-sub[hidden] {
   display: none;
 }
-/* An MCP tool's parameters: each one's name in grey over its value, a long value folded to four lines that fade out,
-   a list of words with bullets, and Show N more items, Expand and Collapse as small grey buttons with a chevron. */
+/* An MCP tool's parameters, as the Claude Code panel's new look lists a tool's details on its request: one grey box,
+   each parameter a line of it, its name in grey and its value after it in the editor's font, the values of all lines
+   starting at one place; a long value folded to four lines that fade out, a list of words with bullets, and Show N more
+   items, Expand and Collapse as small grey buttons with a chevron. */
 .cx-params {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: fit-content(44%) minmax(0, 1fr);
+  gap: 3px 12px;
   margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--at-well, var(--vscode-textCodeBlock-background));
 }
 .cx-params[hidden] {
   display: none;
 }
 .cx-param {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
   min-width: 0;
 }
 .cx-param-label {
-  font-size: var(--small);
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .cx-param-value {
   position: relative;
   min-width: 0;
+  font-family: var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.cx-params > .cx-param-toggle {
+  grid-column: 1 / -1;
+}
+.cx-param > .cx-param-more {
+  grid-column: 2;
 }
 .cx-param-value ul {
   margin: 0;
@@ -372,7 +386,7 @@ body[data-off~="timestamps"] .cx-user-time {
   left: 0;
   height: 24px;
   pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--vscode-sideBar-background, var(--vscode-editor-background)));
+  background: linear-gradient(to bottom, transparent, var(--at-well, var(--vscode-textCodeBlock-background)));
 }
 .cx-param-json.cx-param-folded {
   display: -webkit-box;
@@ -399,7 +413,7 @@ body[data-off~="timestamps"] .cx-user-time {
   transform: rotate(180deg);
 }
 .cx-param-more {
-  align-self: flex-end;
+  justify-self: end;
 }
 /* A file's diff in a box over the page, once the pointer has stayed on its row. */
 .cx-diff-preview {
@@ -640,6 +654,58 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 .question.cx-form .perm-actions > [hidden] {
   display: none;
 }
+/* An MCP server's request to open a link, as the Claude Code panel draws it (codex-timeline.js paintLink): its title
+   as large as a form's, the address with its host in strong type, the server's words, and Open in browser, I'm done,
+   continue and Decline side by side at the left, Open in browser filled. */
+body.cx-tl .permission.cx-link:not(.settled) .perm-title .perm-label {
+  display: inline;
+  font-size: 1.15em;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.permission.cx-link .cx-link-body > p {
+  margin: 4px 0 8px;
+}
+.permission.cx-link .cx-link-body > p[hidden] {
+  display: none;
+}
+.permission.cx-link .cx-link-capped,
+.permission.cx-link .cx-link-message {
+  overflow-wrap: anywhere;
+}
+.permission.cx-link .cx-link-message {
+  white-space: pre-wrap;
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button {
+  width: auto;
+  justify-content: center;
+  min-width: 90px;
+  padding: 4px 14px;
+  font-weight: 400;
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, var(--at-fill));
+  border: 1px solid var(--rule);
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button:hover {
+  border-color: var(--vscode-focusBorder);
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button.primary {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button:disabled {
+  opacity: 0.6;
+}
+body.cx-tl .permission.cx-link .perm-actions > [hidden] {
+  display: none;
+}
 /* A command's card that says No output says it in the card's own type, medium weight, as Codex's page writes it; a
    command whose turn was stopped while it ran, its end not known, ends its card with Stopped in the page's own type, on
    the right where Codex's page writes Success or an exit code, as Codex's page ends that card. */
@@ -652,6 +718,29 @@ body.cx-tl #log .tool-end.cx-stopped {
   padding: 2px 10px 4px;
   border-top: 0;
   font-size: var(--vscode-font-size, 13px);
+}
+/* A command Codex runs on once its turn has ended ends its card as the Claude Code panel's new look ends a background
+   command's: Started in the background on the left, under its command, and Show output on the right, underlined, in
+   the same grey (codex-timeline.js paintLeft). */
+body.cx-tl #log .tool-end.cx-left {
+  justify-content: space-between;
+  padding: 4px 10px 6px;
+  border-top: 0;
+}
+.cx-left-show {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  background: transparent;
+  cursor: pointer;
+}
+.cx-left-show:hover {
+  color: var(--vscode-foreground);
+}
+.cx-left-show[hidden] {
+  display: none;
 }
 /* A command still running shows what it printed so far in a box at most 9rem high that keeps to its last line, its
    edges fading over 2rem where lines run on past them, as Codex's page shows a running command's output
@@ -674,6 +763,14 @@ body.cx-tl #log .tool-out.cx-live.cx-fade-bottom pre {
    with an ⓘ whose tip says more. */
 body.cx-tl #log .tool.other.cx-divider > .tool-head,
 body.cx-tl #log .tool.other.cx-divider > .tool-body {
+  display: none;
+}
+/* It is no row of the timeline: no dot and no line down the left side, the line across the log as wide as the log. */
+body.cx-tl #log .tool.tl.other.cx-divider {
+  padding-left: 0;
+}
+body.cx-tl #log .tool.tl.other.cx-divider::before,
+body.cx-tl #log .tool.tl.other.cx-divider::after {
   display: none;
 }
 .cx-divider-line {
@@ -789,6 +886,13 @@ body.cx-tl #log .tool.other.cx-divider > .tool-body {
    review: its name, then the plan's title as a link that opens the plan in a tab of its own. */
 #log .tool.plan-row .plan-link {
   cursor: pointer;
+}
+/* While Implement this plan? asks about it (chat.js marks it data-asked), its row has the blue ringed dot of a row that
+   waits for your answer, as the Claude Code panel's new look draws the plan's row while it asks Accept this plan?: the
+   same ring as chat.css gives such a row. Not by .tool.asking, which hides the row's plan link. */
+body.cx-tl #log .tool.plan-row[data-asked]::before {
+  background: var(--vscode-focusBorder);
+  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
 }
 
 /* Implement this plan?, as the Claude Code panel's new look asks about a plan: the question in bold with a close

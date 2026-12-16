@@ -35,6 +35,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     handler.handleUri({ path: '/open', query: `session=${CL}` });
     for (let i = 0; i < 400 && !opened.length; i++) await wait(25);
     eq(opened, [CL], 'the link opens its conversation here');
+    /* Claude Code Plus's links name OpenCode's earlier source id; a chat page opens one through agentTower.openConversation. */
+    const ocOpened = [];
+    b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['shows', 'openHere'],
+      listConversations: async () => [], shows: () => false, openHere: async (id) => { ocOpened.push(id); return true; } });
+    await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode-plus', sessionId: 'ses_1' });
+    for (let i = 0; i < 400 && !ocOpened.length; i++) await wait(25);
+    eq(ocOpened, ['ses_1'], 'a link naming OpenCode\'s earlier source id opens the conversation of OpenCode\'s source');
     listen.dispose();
   } finally { b.close(); }
 

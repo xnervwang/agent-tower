@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for the slash commands a Codex conversation's page lists, as Codex's own page lists them: /new and /goal in its
- * words, /mcp as "Show MCP server status", and no /rename or /archive; the sidebar's one that waits for its first
- * message has /rename, as Claude Code's new conversation page has, for its page draws no header. /extension-settings is
- * on every agent's page, as the Claude Code panel's Settings section has it.
+ * Tests for the slash commands a Codex conversation's page lists: /new and /goal in Codex's words, /mcp as "Show MCP
+ * server status", no /archive, which Codex's own page does not have either; /rename, which the Claude Code panel lists,
+ * in that panel's words, save on a sub-agent's page, whose header has no Rename either. /extension-settings is on every
+ * agent's page, as the Claude Code panel's Settings section has it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,8 +25,10 @@ test('a Codex conversation\'s /new, /goal and /mcp are worded as Codex\'s own', 
   assert.doesNotMatch(LIST, /List Codex's MCP servers|Set a goal Codex keeps working toward/);
 });
 
-test('a Codex conversation lists no /rename or /archive, save /rename on the sidebar\'s one that waits for its first message; the other agents still do; every agent\'s lists /extension-settings', () => {
-  assert.match(LIST, /if \(\(!codex \|\| standsByHere\(entry\.id\)\) && canRenameHere\(entry\.id\)\) list\.push\(\{ name: 'rename'/);
+test('an open Codex conversation lists /rename in the Claude Code panel\'s words, save on a sub-agent\'s page, and no /archive; the other agents still do; every agent\'s lists /extension-settings', () => {
+  assert.match(LIST, /const child = codex && typeof conv\.parent === 'function' && !!conv\.parent\(\);/);
+  assert.match(LIST, /if \(!child && canRenameHere\(entry\.id\)\) list\.push\(\{ name: 'rename', description: codex \? 'Rename the current conversation' : 'Rename this conversation', icon: 'edit' \}\);/);
+  assert.doesNotMatch(LIST, /standsByHere/, 'not the sidebar\'s one that waits for its first message alone');
   assert.match(LIST, /if \(!codex && archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive'/);
   assert.match(LIST, /\n\s*list\.push\(\{ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' \}\);/);
   assert.equal((LIST.match(/name: 'rename'|name: 'archive'|name: 'extension-settings'/g) || []).length, 3, 'each listed once');

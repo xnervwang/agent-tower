@@ -392,7 +392,7 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
     btn.click();
     const box = p.pops()[0];
     assert.equal(box.querySelector('.cx-pop-title').textContent, 'Work in');
-    assert.equal(box.querySelector('.cx-pop-item').title, 'Work on main');
+    assert.ok(!box.querySelector('.cx-pop-item').title, 'Work on main is a styled hover beside the row, not a native title (codex-panel-chrome2)');
     p.state.items = [{ kind: 'user', id: 'u1' }];
     btn.click(); btn.click();
     assert.equal(p.pops()[0].querySelector('.cx-pop-title').textContent, 'Continue in');
@@ -563,12 +563,3 @@ test('a conversation whose latest turn started background agents asks for a foll
   assert.equal(p.chrome.placeholder({ started: true, plan: false }), 'Ask for follow-up changes');
 }));
 
-test('a Codex page tells the host it answers Ctrl+F itself, and draws nothing for it, as Codex\'s page opens nothing', () => withPage({}, (p) => {
-  assert.equal(p.sent.filter((m) => m.type === 'ownFind').length, 1, 'once, as it loads');
-  const before = p.doc.body.all().length;
-  const asked = p.sent.length;
-  assert.equal(p.chrome.handles('find'), true);
-  p.hear({ type: 'find' });
-  assert.equal(p.doc.body.all().length, before, 'no find bar');
-  assert.deepEqual(p.sent.slice(asked), [], 'and asks the host nothing');
-}));

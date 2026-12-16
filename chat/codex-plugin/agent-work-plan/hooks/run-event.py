@@ -31,5 +31,26 @@ TABLE = {
     "SessionStart": [("tell-time-zone.py", 30), ("tell-reply-images.py", 30), ("tell-skill-search.py", 30)],
 }
 
+# Left out while the plugin's config.json says `unloaded` (plan_agent.py): the note on a message from another
+# conversation has no setting of its own, and the token mode's Interface features turns it off. The other scripts read
+# the settings that mode turns off themselves.
+UNLOADED_SKIPS = ("tell-message-from.py",)
+
+
+def table(argv=None):
+    """TABLE as it stands now, without UNLOADED_SKIPS while the plugin is unloaded. It reads the settings in the data
+    directory that hook_runner.main is given, with bytecode going where main() would send it."""
+    args = list(sys.argv if argv is None else argv)[1:]
+    try:
+        if args:
+            hook_runner.use_bytecode_cache(args[0])
+        from plan_path import settings
+        if not settings()["unloaded"]:
+            return TABLE
+    except Exception:
+        return TABLE
+    return {event: [s for s in scripts if s[0] not in UNLOADED_SKIPS] for event, scripts in TABLE.items()}
+
+
 if __name__ == "__main__":
-    sys.exit(hook_runner.main(TABLE, "codex"))
+    sys.exit(hook_runner.main(table(), "codex"))

@@ -52,8 +52,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const counting = conv.send('bgturn countdown');
     await until(() => events.filter((e) => e.type === 'permission').length === 2);
     const asked = events.filter((e) => e.type === 'permission');
-    eq([asked.map((e) => [e.request.heading, e.blocking, e.autoResolveMs]), conv.status, conv.waitingKind],
-      [[['Docs', false, 5000], ['Action required', false, 5000]], 'working', ''],
+    eq([asked.map((e) => [e.request.heading || (/ asks you to open a link$/.test(e.request.title || '') ? 'link' : e.request.title), e.blocking, e.autoResolveMs]), conv.status, conv.waitingKind],
+      [[['Docs', false, 5000], ['link', false, 5000]], 'working', ''],
       'an MCP approval and a page to open that carry a countdown leave the conversation working');
     await until(() => events.filter((e) => e.type === 'permissionSettled').length === 2, 800);
     await within(counting, 1000);

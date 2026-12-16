@@ -990,13 +990,14 @@ function start(context, log, gate, channel, core) {
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
         const codex = engine === 'codex';
-        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename or /archive,
-           which Codex's own page does not have either: Codex's Rename is in its header. The
-           sidebar's Codex conversation that waits for its first message has /rename, as Claude Code's new conversation
-           page has, for its page draws no header (nameStandby). */
+        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /archive, which Codex's own page
+           does not have either: Codex's Archive is in its header. Its /rename is the Claude Code panel's, in that panel's
+           words (the sidebar's one that waits for its first message names the conversation that message starts,
+           nameStandby), save on a sub-agent's page, whose header has no Rename either (media/codex-chrome.js). */
+        const child = codex && typeof conv.parent === 'function' && !!conv.parent();
         const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
-        if ((!codex || standsByHere(entry.id)) && canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
+        if (!child && canRenameHere(entry.id)) list.push({ name: 'rename', description: codex ? 'Rename the current conversation' : 'Rename this conversation', icon: 'edit' });
         /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. */
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true });
         if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
@@ -1036,7 +1037,8 @@ function start(context, log, gate, channel, core) {
         if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
-        if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
+        /* Codex Settings, at the section the page names (a plugin a message names opens Plugins). */
+        if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id, ...(text === 'plugins' ? { section: 'plugins' } : {}) });
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
         if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
