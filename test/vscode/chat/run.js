@@ -4038,6 +4038,11 @@ async function main() {
        its count of lines in the quiet ink, while its request waits and once declined, in a dark, a light and a high
        contrast theme; once allowed, the lines it changed, on the stand-in claude program (lib/claude-write-own-text.js). */
     if (!real && step('claude-write-own-text')) await require('./lib/claude-write-own-text').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Open diff on a Claude Code page's Edit rows about 346 pixels wide: none, and no arrow, while an Edit's request
+       waits; once done, the rounded square with a plus over a minus the panel draws, the icon size in the quiet ink, its
+       right edge 6px before the counts; none while the row's change is folded away; in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-open-diff.js). */
+    if (!real && step('claude-open-diff')) await require('./lib/claude-open-diff').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -755,9 +755,9 @@
   }
 
   /* Whether a call's row has Open diff: an edit or a write it made, on a page other than Codex's, whose own turn has
-     its change card. */
+     its change card; not while its permission request waits, when the Claude Code panel's row has no such button. */
   function opensDiff(item, agent) {
-    return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
+    return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !item.permissionItem && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
   /* The pages a WebSearch call found, [{ title, url, host }], from the "Links: [...]" line Claude Code's search gives

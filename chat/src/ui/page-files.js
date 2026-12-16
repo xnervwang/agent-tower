@@ -57,6 +57,8 @@ const STYLES = Object.freeze([
   ['media', 'tool-file-row.css'],
   /* The column and the call rows of a Claude Code or OpenCode page, after chat.css and tool-file-row.css. */
   ['media', 'claude-row-look.css'],
+  /* Open diff on an edit's or a write's row, after claude-row-look.css, whose placing of it it adds to. */
+  ['media', 'claude-open-diff.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
