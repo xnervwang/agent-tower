@@ -2244,7 +2244,7 @@ ${files.scripts}
 
   /* VS Code's chat fonts once one of them changed (chat-fonts.js): the page puts them in place of the ones it has. */
   postFonts() {
-    this.post({ type: 'fonts', css: chatFonts.css(chatFonts.read(this.vscode)) });
+    this.post(chatFonts.message(chatFonts.read(this.vscode)));
   }
 
   /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. A hidden row
