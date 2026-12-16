@@ -834,6 +834,13 @@ body.cx-tl #log .tool.tl.other.cx-divider::after {
 #log .tool.plan-row .plan-link {
   cursor: pointer;
 }
+/* While Implement this plan? asks about it (chat.js marks it data-asked), its row has the blue ringed dot of a row that
+   waits for your answer, as the Claude Code panel's new look draws the plan's row while it asks Accept this plan?: the
+   same ring as chat.css gives such a row. Not by .tool.asking, which hides the row's plan link. */
+body.cx-tl #log .tool.plan-row[data-asked]::before {
+  background: var(--vscode-focusBorder);
+  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
+}
 
 /* Implement this plan?, as the Claude Code panel's new look asks about a plan: the question in bold with a close
    button at the right, then the answers as numbered rows without frames, the first filled, the second a box to say

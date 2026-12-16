@@ -225,3 +225,8 @@ test("an MCP tool's parameters on its approval are a grey box, each one's name a
   const one = list.children.find((c) => /(^|\s)cx-param(\s|$)/.test(c.className));
   assert.deepEqual(one.children.map((c) => [c.className, c.textContent]), [['cx-param-label', 'month'], ['cx-param-value cx-param-text', 'April']]);
 });
+
+test("a plan's row has the blue ringed dot of a row that waits for your answer while Implement this plan? asks about it, as the Claude Code panel's new look draws a plan's row while it asks Accept this plan?", () => {
+  assert.match(CSS, /\nbody\.cx-tl #log \.tool\.plan-row\[data-asked\]::before \{\n  background: var\(--vscode-focusBorder\);\n  box-shadow: 0 0 0 2px var\(--vscode-editor-background\), 0 0 0 3px var\(--vscode-focusBorder\);\n\}/);
+  assert.doesNotMatch(CSS, /\.plan-row\.asking/, 'not by the asking class, which hides the row\'s plan link');
+});
