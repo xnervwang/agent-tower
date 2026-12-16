@@ -6,9 +6,12 @@
    a tip (claude-request-card.js placeTips puts it and sets its width when the room beside the menu is less): on the
    raised surface inside the control's edge, corners of 8px and a menu's shadow, in the read ink at 12/13 of the chat's
    text, lines 1.4 high, 5px over and under its words and 10px at their sides; as wide as its words, up to 26em and
-   16px less than the page; taking no pointer; faded in over 0.12s unless motion is reduced. A Codex page offers no
-   places. */
+   16px less than the page; taking no pointer; faded in over 0.12s unless motion is reduced. The pointer shows a tip on
+   a place's label, which fills its row up to the check, as the panel's does. A Codex page offers no places. */
 
+body:not([data-agent="Codex"]) .cc-place-item > .cc-place-label {
+  flex: auto;
+}
 body:not([data-agent="Codex"]) .cc-place-tip {
   position: fixed;
   overflow: hidden;

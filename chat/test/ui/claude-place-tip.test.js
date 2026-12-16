@@ -332,6 +332,7 @@ test('the tip is drawn as the panel draws one, in the tokens of claude-look.css,
     'pointer-events': 'none', animation: 'cc-place-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1)',
   })) assert.equal(r[k], v, k);
   assert.equal(rule(`${TIP}[hidden]`).display, 'none');
+  assert.equal(rule('body:not([data-agent="Codex"]) .cc-place-item > .cc-place-label').flex, 'auto', 'a place\'s label, where the pointer shows its tip, fills its row up to the check');
   assert.equal(rule('body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-place-tip').animation, 'none');
   assert.match(text, /@media \(prefers-reduced-motion: reduce\) \{\s*body:not\(\[data-agent="Codex"\]\) \.cc-place-tip \{\s*animation: none;\s*\}\s*\}/);
   assert.match(text, /@keyframes cc-place-tip-in \{\s*from \{\s*opacity: 0;\s*\}\s*\}/);
