@@ -381,5 +381,7 @@
 { "id": "claude-quiet-reply-list", "what": "A turn of a Claude Code conversation that answers only a dash or [[quiet]], after a tool call or with none, while its tab is behind another: its session list row and its tab get no envelope and its last reply stays the one before, as Claude Code Plus counts it, while a reply with words in its place marks the row unread",
   "steps": ["t4-context-quiet"], "looks": ["t4ctx-quiet-unread", "t4ctx-quiet-read"], "settings": [], "commands": [], "views": [] },
 { "id": "opencode-find", "what": "Ctrl+F (Cmd+F on macOS) in an OpenCode chat tab opens the page's own Find in session bar, as in a Claude Code tab, and not VS Code's find box: with the keyboard in the page, and with it on the tab's title through Find in Conversation; the words typed count and light their matches and Esc closes the bar",
-  "steps": ["opencode-find"], "looks": ["opencode-find-01-bar"], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [] }
+  "steps": ["opencode-find"], "looks": ["opencode-find-01-bar"], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [] },
+{ "id": "claude-menu-reopen", "what": "A Claude Code conversation's command menu at the sizes and scroll of Claude Code's panel's new look: a section's name at 12/13 of the rows' text in weight 500, the words beside a row's name at .85 of it and Switch model's model at 12/13 of it; scrolled down, closed and opened again it starts at its top, and the keys bring the lit row into view, the first row with the list at its top",
+  "steps": ["t1-menu-picks"], "looks": ["t1-menu-05-reopened"], "settings": ["agentTower.chat.claude.channels"], "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

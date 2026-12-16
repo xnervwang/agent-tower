@@ -23,6 +23,10 @@
  * Tab puts it in the box with a space after it and sends nothing. Typed after words, a slash opens the menu as it does
  * on the panel, and Enter puts the command in the box after those words.
  *
+ * Its words at the sizes of the panel's new look: a section's name at 12/13 of the rows' text in weight 500, the words
+ * beside a row's name at .85 of it, Switch model's model at 12/13 of it. Scrolled down, closed with Esc and opened
+ * again, the menu starts at its top; Up with no row lit shows the last row, and Down from it the first, at the top.
+ *
  * The other t1-menu steps (t1-menu-account.js, t1-menu-session.js, t1-menu-mcp.js) use its helpers. The channel setting
  * and the tab are put back as they were.
  */
@@ -284,6 +288,56 @@ async function run(t) {
       await f.press('#input', 'Enter');
       const put = await until(async () => { const x = await f.evaluate(readMenu); return x.input === 'Look at /init ' ? x : null; }, 5000);
       check(!!put && sentIn(log).length === before, 'and Enter puts /init in the box after the words, sending nothing', { box: (put || await f.evaluate(readMenu)).input, sent: sentIn(log).slice(before) });
+    }
+
+    // TM7. The menu's words at the panel's sizes; scrolled down, closed and opened again it starts at its top; the keys bring the lit row into view.
+    const opened = await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Model', 'Switch model') && !!rowOf(x, 'Session', 'Clear session'), 5000);
+    if (check(!!opened, '"/" opens the menu again', opened || await f.evaluate(readMenu))) {
+      const sizes = await f.evaluate(() => {
+        const menu = document.getElementById('menu');
+        const of = (n) => (n ? { size: parseFloat(getComputedStyle(n).fontSize), weight: getComputedStyle(n).fontWeight, text: n.textContent.trim() } : null);
+        const row = menu.querySelector('.menu-item.panel');
+        return { row: row ? parseFloat(getComputedStyle(row).fontSize) : 0, head: of(menu.querySelector('.panel-section')),
+          note: of([...menu.querySelectorAll('.menu-item.panel .menu-desc')].find((d) => d.textContent.trim())), trail: of(menu.querySelector('.menu-item.panel .menu-trail')) };
+      });
+      const near = (got, want) => !!got && Math.abs(got.size - want) < 0.06;
+      check(near(sizes.head, sizes.row * 12 / 13) && sizes.head.weight === '500',
+        `a section's name is ${(sizes.row * 12 / 13).toFixed(2)}px in weight 500, 12/13 of the rows' ${sizes.row}px, as Claude Code's panel draws it`, sizes.head);
+      check(near(sizes.note, sizes.row * 0.85), `the words beside a row's name are ${(sizes.row * 0.85).toFixed(2)}px, .85 of the rows' text`, sizes.note);
+      check(near(sizes.trail, sizes.row * 12 / 13), `Switch model's model at its right is ${(sizes.row * 12 / 13).toFixed(2)}px, 12/13 of the rows' text`, sizes.trail);
+      const scrolled = async (to) => f.evaluate((y) => { const m = document.getElementById('menu'); m.scrollTop = y === 'end' ? m.scrollHeight : y; return m.scrollTop; }, to);
+      const reopened = async () => {
+        await f.press('#input', 'Escape');
+        const shut = await until(async () => { const x = await f.evaluate(readMenu); return !x.open ? x : null; }, 3000);
+        await f.fill('#input', '');
+        await f.fill('#input', '/');
+        const back = await until(async () => { const x = await f.evaluate(readMenu); return x.open ? x : null; }, 3000);
+        return { shut: !!shut, open: !!back, top: await f.evaluate(() => document.getElementById('menu').scrollTop) };
+      };
+      const end = await scrolled('end');
+      const again = await reopened();
+      check(end > 0 && again.shut && again.open && again.top === 0,
+        'scrolled to its end, closed with Esc and "/" typed again, the menu starts at its top, as Claude Code\'s panel opens it', { end, ...again });
+      await shot('t1-menu-05-reopened', { features: ['claude-menu-reopen'], part: EDITOR,
+        expect: 'A Claude Code chat tab with the command menu open over the message box, which holds "/". The menu is at its top: its first heading, the small grey "Context", is at the top of the menu, with "Attach file" under it, then "Session" and its rows; the "Support" section is not in view. The headings are a little larger than the grey words at the right of the Session rows and in a slightly heavier weight; where the Model section is in view, the model\'s name at the right of "Switch model" is about the size of the headings. No row is lit, and no scroll position left over from before: the list is not opened part way down.' });
+      const part = await scrolled(600);
+      const twice = await reopened();
+      check(part > 0 && twice.top === 0, 'scrolled part way down, closed and opened again, it starts at its top too', { part, ...twice });
+      const view = () => f.evaluate(() => {
+        const m = document.getElementById('menu');
+        const lit = m.querySelector('.menu-item.active');
+        const mb = m.getBoundingClientRect();
+        const lb = lit ? lit.getBoundingClientRect() : null;
+        const head = lit && lit.previousElementSibling && lit.previousElementSibling.classList.contains('model-group-label') ? lit.previousElementSibling.getBoundingClientRect() : null;
+        return { top: m.scrollTop, end: m.scrollHeight - m.clientHeight, inView: !!lb && lb.top >= mb.top - 1 && lb.bottom <= mb.bottom + 1, headInView: !head || head.top >= mb.top - 1,
+          lit: lit ? lit.textContent.trim() : '' };
+      });
+      await f.press('#input', 'ArrowUp');
+      const up = await view();
+      check(up.inView && up.top > 0 && up.end - up.top <= 6, 'Up with no row lit lights the last row, the list scrolled down to its end (but for its padding) to show it', up);
+      await f.press('#input', 'ArrowDown');
+      const down = await view();
+      check(down.inView && down.headInView && down.top === 0, 'Down from the last row lights the first, the list back at its top with the first section\'s name in view', down);
     }
     await f.fill('#input', '');
   } finally {

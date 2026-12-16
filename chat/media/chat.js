@@ -11477,6 +11477,7 @@
     menuEl.hidden = true;
     menuEl.replaceChildren();
     delete menuEl.dataset.kind;
+    delete menuEl.dataset.words;
   }
 
   /* The slash commands this page runs itself. The host names the ones it carries out (the `page` list of the
@@ -11739,16 +11740,27 @@
       }
     }
     if (!rows.length) { closeMenu(); return; }
+    /* A list opened anew starts at its top, and so does the command menu for other words typed, as Claude Code's panel
+       draws its command menu and Codex's composer its list; drawn again for the same words it stays where it was. */
+    const words = menu.kind === 'slash' ? String(menu.token.query || '') : '';
+    const anew = menuEl.hidden || menuEl.dataset.kind !== menu.kind || (menuEl.dataset.words || '') !== words;
     /* The kind of list sets how wide it is drawn (chat.css #menu[data-kind]). */
     menuEl.dataset.kind = menu.kind;
+    menuEl.dataset.words = words;
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
-    /* Only the list scrolls: scrollIntoView would move the page too. */
+    if (anew) menuEl.scrollTop = 0;
+    /* The lit row comes into view the least way, a section's first row with the section's name over it, as the panel
+       keeps room for the name and Codex's composer keeps its names in view, and the list's first row with the list at
+       its top. Only the list scrolls: scrollIntoView would move the page too. */
     const active = menuEl.querySelector('.menu-item.active');
     if (active) {
-      const top = active.offsetTop;
-      const bottom = top + active.offsetHeight;
-      if (top < menuEl.scrollTop) menuEl.scrollTop = top;
+      const from = menuEl.getBoundingClientRect().top + (menuEl.clientTop || 0) - menuEl.scrollTop;
+      const head = active.previousElementSibling;
+      const room = head && head.classList.contains('model-group-label') ? head : active;
+      const top = room.previousElementSibling ? room.getBoundingClientRect().top - from : 0;
+      const bottom = active.getBoundingClientRect().bottom - from;
+      if (top < menuEl.scrollTop) menuEl.scrollTop = Math.max(0, top);
       else if (bottom > menuEl.scrollTop + menuEl.clientHeight) menuEl.scrollTop = bottom - menuEl.clientHeight;
     }
   }

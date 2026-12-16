@@ -5230,6 +5230,27 @@ body[data-agent="Claude Code"] #menu[data-kind="slash"] .menu-name {
 .menu-item.active .menu-trail {
   color: inherit;
 }
+/* The command menu's words at the sizes Claude Code's panel's new look gives its own, on a Claude Code or OpenCode
+   page: a section's name at 12/13 of the rows' text in a medium weight (heavier in a high contrast theme), the words
+   beside a row's name at .85 of it, and what an action shows at its right (Switch model's model) at 12/13 of it. */
+body:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+  font-size: calc(1em * 12 / 13);
+  font-weight: 500;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc {
+  font-size: .85em;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
+  font-size: calc(1em * 12 / 13);
+}
+/* On a Codex page as Codex's composer sizes its list: a section's name and the words beside a row's name at 12px, its
+   text size, the name in the usual weight. */
+body[data-agent="Codex"] #menu[data-kind="slash"] :is(.model-group-label.panel-section, .menu-item.slash .menu-desc) {
+  font-size: calc(1em * 12 / 13);
+}
 
 #attachments:empty {
   display: none;
