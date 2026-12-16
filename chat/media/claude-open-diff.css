@@ -1,0 +1,48 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Open diff on an edit's or a write's row of a Claude Code or OpenCode page (chat.js diffAct), as the Claude Code
+   panel's new look draws it, over claude-row-look.css's placing of it: a rounded square with a plus over a minus in it,
+   drawn in lines the panel's icon size and stroked 1.25 of its 16 units with round ends, in the quiet ink and, under
+   the pointer, the text's colour; its right edge 2px before the box the panel gives the counts after it, which reaches
+   4px before them; shown only while the row's change is open under it. While the request of the edit or the write
+   waits, its row has no Open diff (chat.js P.opensDiff) and no arrow either, so that pointing at it shows nothing, as
+   on the panel. A Codex page has no such button. */
+
+/* --cc-open-diff-sign   the mark, as a mask */
+body:not([data-agent="Codex"]) {
+  --cc-open-diff-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='12' height='12' rx='2.5'/%3E%3Cpath d='M6.6 6.6H9.4M8 5.2V8M6.6 10.4H9.4'/%3E%3C/svg%3E");
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-open-diff {
+  color: var(--cc-quiet, var(--muted));
+}
+/* The mark in place of the icon font's glyph. */
+body:not([data-agent="Codex"]) .tool-head > .tool-open-diff > .codicon {
+  width: var(--cc-icon, 16px);
+  height: var(--cc-icon, 16px);
+  background: currentColor;
+  mask: var(--cc-open-diff-sign) center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-open-diff > .codicon::before {
+  content: none;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .tool-head > .tool-open-diff > .codicon {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+/* Before a row's counts: 2px before the panel's box of them, which starts 4px before their first figure. */
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .tool-act.tool-open-diff:not([hidden]) {
+  margin-right: 6px;
+}
+/* A row whose change is folded away shows no Open diff, as the panel's. */
+body:not([data-agent="Codex"]) .tool:not(.open) > .tool-head > .tool-act.tool-open-diff {
+  display: none;
+}
+/* The row of an edit or a write whose request waits draws neither of the arrows claude-row-look.css gives a row
+   without Open diff, at its end or before its state's words. */
+body:not([data-agent="Codex"]) .tool.waiting:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head > :is(.chev, .tool-state)::before {
+  display: none;
+}
