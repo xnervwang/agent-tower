@@ -758,12 +758,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(got.b.icon === 'codicon-circle-filled' && got.b.color === green && /^1 question · \d+ open · working$/.test(got.b.description),
       'a question asked before it does not turn a running conversation red, nor make it say it needs you', got.b);
     check(got.q.icon === 'codicon-question' && /^asked 1m ago$/.test(got.q.description), 'the question row has a question mark and how long ago it was asked', got.q);
-    const tab = await page.evaluate(() => {
+    const badge = () => page.evaluate(() => {
       const a = [...document.querySelectorAll('.part.panel .composite-bar .action-item')].find((x) => /Conversations/.test(x.innerText || x.getAttribute('aria-label') || ''));
       const b = a && a.querySelector('.badge-content');
       return b ? b.innerText.trim() : '';
     });
-    const st = await entry('conversations');
+    /* The entry and the badge are painted with the notifications, once a second (src/views.js paintConversations), so
+       they can still count the conversations of the step before when the rows are drawn: they are read until they count
+       one, or as they stand after a few seconds. */
+    let tab = '', st = null;
+    await until(async () => { st = await entry('conversations'); tab = await badge(); return !!st && /1 conversation needs you/.test(st.text) && tab === '1'; }, 5000, 250);
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
       'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
     check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);
