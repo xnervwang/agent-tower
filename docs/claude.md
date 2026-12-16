@@ -1,32 +1,32 @@
 # Claude Code conversations
 
-Agent Tower starts Anthropic's `claude` program and displays your conversation on its own chat page. You see the page in an editor tab or in the sidebar's Agent Tower Chat view. You answer Claude Code's permission requests and questions on that page. With Claude Code installed, you can start a conversation with **New Claude Code Conversation** in the Command Palette or from the New bar in the Conversations sidebar.
+Agent Tower starts Anthropic's `claude` program and displays your conversation on its own chat page. Whether you view the chat page in an editor tab or in the sidebar's Agent Tower Chat view, you answer Claude Code's permission requests and questions there. With Claude Code installed, you can start a conversation with **New Claude Code Conversation** in the Command Palette or from the New bar in the Conversations sidebar.
 
 In Agent Tower, `claude` uses the same settings and files as it does when you work in Claude Code's panel in VS Code. See [Coming from the Claude Code extension and Claude Code Plus](#coming-from-the-claude-code-extension-and-claude-code-plus).
 
-[Chat pages](chat.md) covers the features you can use with all agents: starting and opening conversations, the message box, the `/` list, `@`, attachments, **Find in session** and images in replies. The [Codex conversations](codex.md) and [OpenCode conversations](opencode.md) chapters cover the other two agents.
+[Chat pages](chat.md) covers the features you can use with all agents: starting and opening conversations, the message box, the `/` list, `@`, attachments, **Find in session** and images in replies. For the other two agents, see the chapters on [Codex conversations](codex.md) and [OpenCode conversations](opencode.md).
 
 ![A Claude Code conversation on Agent Tower's chat page, with tool rows, a reply and the message box](../images/shots/claude-chat-page.png)
 
 ## The `claude` program
 
-Agent Tower first looks in the Claude Code extension for the `claude` program its panel runs. Without that extension, Agent Tower uses the first `claude` on `PATH` or, if there is none, checks the locations where Claude Code's installers put the program. You can name another program in a channel; see [Choose how claude starts](#choose-how-claude-starts).
+Agent Tower first looks in the Claude Code extension for the `claude` program its panel runs. Without that extension, Agent Tower uses the first `claude` it finds on `PATH`. If it finds none there, it checks the locations where Claude Code's installers put the program. You can name another program in a channel; see [Choose how claude starts](#choose-how-claude-starts).
 
-Agent Tower does not install Claude Code. If Agent Tower cannot find `claude`, you see an error when you start a Claude Code conversation.
+Agent Tower does not install Claude Code. If it cannot find `claude`, you see an error when you start a Claude Code conversation.
 
 ### Version check
 
-Click the information button under the message box to see the conversation details. Under `Program`, the `Version` line compares your version with Claude Code 2.1.346, the version used to check Agent Tower's Claude Code support.
+Click the information button under the message box to see the conversation details. Under `Program`, the `Version` line compares your version with Claude Code 2.1.346, the release used to check Agent Tower's support for Claude Code.
 
-If your version matches 2.1.346, the line says so. If you have a newer version, it says Agent Tower's support for that version has not been checked yet. If your version is older, it asks you to update Claude Code because parts of the chat page may not work with it. **Agent Tower: Show Status** writes the same line and tells you where Agent Tower found the program.
+If you have a newer version, the line says Agent Tower's support for that version has not been checked yet. If your version is older, it asks you to update Claude Code because parts of the chat page may not work with it. **Agent Tower: Show Status** writes the same line and tells you where Agent Tower found the program.
 
-If a version of `claude` from before 2.1.346 exits before it answers, the error says your version predates 2.1.346 and may not recognize the options the chat page uses to start it. It asks you to update with `claude update` or the method you used to install it. To use a newer `claude`, set `program` for your channel in `agentTower.chat.claude.channels` to its path.
+If an older `claude` exits before it answers, the error says your version is older than 2.1.346 and may not recognize the options the chat page uses to start it. It asks you to update with `claude update` or the method you used to install it. To use a newer `claude`, set `program` for your channel in `agentTower.chat.claude.channels` to its path.
 
 ### Environment and lifetime
 
-`agentTower.chat.claude.usePythonEnvironment` is on by default. With this setting on, if the Python extension selects a virtual or Conda environment for the conversation's folder, Agent Tower starts `claude` in that environment. Like Claude Code's panel, Agent Tower sets `VIRTUAL_ENV` and puts the environment's `bin` folder (`Scripts` on Windows) first on `PATH`.
+`agentTower.chat.claude.usePythonEnvironment` is on by default. When enabled, this setting makes Agent Tower start `claude` in the virtual or Conda environment selected by the Python extension, if it has selected one for the conversation's folder. Like Claude Code's panel, Agent Tower sets `VIRTUAL_ENV` and puts the environment's `bin` folder (`Scripts` on Windows) first on `PATH`.
 
-Agent Tower does not start the Python extension to get the selected environment. It uses the selection once the extension starts on its own, for example when you open a Python file. After you select a different environment or change the setting, start or reopen a conversation to use the new configuration.
+Agent Tower does not start the Python extension to get the selected environment. It uses the selection once the extension starts on its own, for example when you open a Python file. Your choice of a different environment or a change to this setting takes effect when you start or reopen a conversation.
 
 Agent Tower sets `CLAUDE_CODE_SESSION_NAME` to the conversation's title.
 
@@ -36,35 +36,35 @@ When no window has shown a conversation for five minutes and its `claude` proces
 
 In the Command Palette, choose **New Claude Code Conversation** to open a new chat tab. If the page asks how you want to sign in, or Claude Code refuses your first turn because you haven't signed in, see [Sign in](#sign-in).
 
-If `agentTower.chat.model` names a Claude Code model (`claude/<model>`, such as `claude/sonnet`), **New Conversation** starts Claude Code regardless of `agentTower.chat.engine`. You can select Claude Code with `agentTower.chat.engine` set to `claude` when the model setting names neither a Claude Code model nor a Codex model.
+If `agentTower.chat.model` names a Claude Code model (`claude/<model>`, such as `claude/sonnet`), **New Conversation** starts Claude Code regardless of `agentTower.chat.engine`. You can select Claude Code with `agentTower.chat.engine` set to `claude` when the model setting names neither a Claude Code nor a Codex model.
 
 With the default engine, `auto`, the model setting also takes precedence if it names an OpenCode model in `provider/model` form. When the model setting does not select an agent, `auto` checks for Claude Code (`claude`), Codex and OpenCode in that order and starts the first one it finds. The New bar in the Conversations sidebar starts with the same agent. See [Start a conversation](chat.md#start-a-conversation).
 
 To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**. This also works for conversations from Claude Code Plus.
 
-If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. If you have it open in Claude Code's panel or a terminal running `claude`, you must close it there before the chat tab can run it. The tab shows `This conversation is open in <where>. Close it there to continue it here.` To retry, select the conversation again from a list or use **Open Conversation**.
+If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. The tab shows `This conversation is open in <where>. Close it there to continue it here.` when the conversation is open in Claude Code's panel or a terminal running `claude`. To retry, select the conversation again from a list or use **Open Conversation**.
 
 ### Before your first message
 
 You may see **Learn Claude Code**, a checklist of five things to try. As in Claude Code's panel, the checklist appears only when Claude Code uses its saved claude.ai account to sign in and analytics are on. Either the `DISABLE_TELEMETRY` or the `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` environment variable turns analytics off. The checklist does not appear with Amazon Bedrock, Google Vertex AI, Microsoft Foundry or an API key.
 
-Choose **Show me** for prompts to start with. The checklist replaces the list of recent conversations. To return to that list, choose **Hide onboarding** or turn on `agentTower.chat.hideOnboarding`. For the walkthrough of Agent Tower's chat pages, use **Agent Tower: Open Walkthrough**.
+Choose **Show me** for prompts to start with. The checklist replaces the list of recent conversations. To return to that list, choose **Hide onboarding** or turn on `agentTower.chat.hideOnboarding`. To explore the chat pages, use **Agent Tower: Open Walkthrough**.
 
 If the branch checked out in the conversation's folder has an open GitHub pull request, the empty page of a new conversation can show `Review PR #<number>`. Click the line to put `/code-review <number>` in the message box without sending it. Use the close button to dismiss the line.
 
-Agent Tower runs the GitHub CLI command `gh pr view` in the conversation's folder. It runs this command only when you trust the workspace and the conversation's folder is inside one of its workspace folders. Like Claude Code's panel, it keeps the result for that folder and branch for ten minutes. To see the line, you need `gh` installed and signed in.
+Agent Tower runs the GitHub CLI command `gh pr view` in the conversation's folder only if you trust the workspace and that folder is inside one of the workspace folders. Agent Tower and Claude Code's panel both keep the result for that folder and branch for ten minutes. To see the line, you need `gh` installed and signed in.
 
 ![A new Claude Code conversation's page with recent sessions and the message box](../images/shots/claude-new-page.png)
 
 ### Folder trust
 
-Before starting `claude`, Agent Tower checks folder trust as Claude Code's panel does. If the folder is untrusted, VS Code shows `Trust this folder in Claude Code?` The box explains what Claude Code can read. Choose **Trust folder** to start the conversation and save trust in Claude Code's `.claude.json`. In a Git repository, Claude Code saves trust for the repository root.
+Before starting `claude`, Agent Tower checks folder trust as Claude Code's panel does. If the folder is untrusted, VS Code shows `Trust this folder in Claude Code?` The box explains what Claude Code can read. Choose **Trust folder** to start the conversation and save trust in Claude Code's `.claude.json`. In a Git repository, the repository root is the folder recorded as trusted.
 
-If you choose **Don’t trust** or close the box, no session starts and your message reappears where you typed it. Above the message box, you see `This folder isn’t trusted, so Claude Code doesn’t start a session here.` with **Review trust**. The window asks about that folder again only if you click **Review trust** or reload the window. Unless `.claude.json` already trusts your home folder, Claude Code does not save your choice for the home folder, so each new window asks again.
+If you choose **Don’t trust** or close the box, no session starts and your message reappears where you typed it. Above the message box, you see `This folder isn’t trusted, so Claude Code doesn’t start a session here.` and a **Review trust** button. The window asks about that folder again only if you click **Review trust** or reload the window. For your home folder, Claude Code does not save your choice unless `.claude.json` already lists it as trusted, so each new window asks again.
 
 #### Messages and later starts
 
-If a message from a [supervisor](supervisor.md) or another conversation opens a conversation in a folder you haven't trusted in this window, the message waits in the message box. The sender gets a notice explaining why the message is waiting. After you choose **Trust folder**, the message stays in the box until you press Enter.
+If a message from a [supervisor](supervisor.md) or another conversation opens a conversation in a folder you haven't trusted in this window, the message waits in the message box. The sender gets a notice explaining why. After you choose **Trust folder**, the message stays in the box until you press Enter.
 
 If no chat page is open in any window, the message reaches the conversation and `claude` uses only your user settings. It skips `.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json`.
 
@@ -76,9 +76,9 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. A `Read` row shows the file name. For an `Agent` call, look in the row for the subagent's name.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name.
 
-On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. Otherwise, you see only the changed parts, as you also do for a very large `Write` (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
+On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
 A `ReportFindings` call appears as a **Code review** row. It lists the most severe findings first, with a link to the file and line for each finding.
 
@@ -88,13 +88,13 @@ For a `WebFetch` call, the `Web fetch` row links to the address.
 
 ### Replies
 
-A table in a reply sits in a box with rounded corners. If the columns don't all fit, you can scroll sideways inside the box.
+A table in a reply sits in a box with rounded corners. If the columns don't all fit, you can scroll sideways inside it.
 
-Mermaid blocks appear as diagrams except for the types listed in [Limits](#limits). Click **Show source** to see its code. The button changes to **Show diagram**. Click **Open diagram in editor** to view it in a tab named for its diagram type.
+Mermaid blocks appear as diagrams except for the types listed in [Limits](#limits). Click **Show source** to see the diagram's code; the button then changes to **Show diagram**. Click **Open diagram in editor** to view it in a tab named for its diagram type.
 
 A thinking row shows `Thinking…` while the model reasons, then the elapsed time, for example `Thought for 12s`. When you reopen the conversation from its saved transcript, the row reads `Thought`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they are all open.
 
-When you open a very long transcript, you see the latest turns first. When you scroll near the top, the page shows **Loading older messages…** while it reads earlier turns. If it cannot read them, click **Show older messages** to try again.
+When you open a very long transcript, you see the latest turns first. As you scroll near the top, the page shows **Loading older messages…** while it reads earlier turns. If it cannot read them, click **Show older messages** to try again.
 
 Use the subagent filter under the message box to see all rows, only the main agent's (**Main**), or one subagent's. If the page cannot read back a finished subagent's transcript, you see `No messages loaded for this agent. Sub-agents keep their own transcript files, which the panel does not replay when a session is restored.`
 
@@ -104,17 +104,17 @@ Use the subagent filter under the message box to see all rows, only the main age
 
 Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. The copy and bookmark buttons stay visible under the last reply. Hover over an earlier reply to see them there.
 
-Type `/copy` to copy the latest reply or `/copy 2` to copy the one before it. As in Claude Code, `/copy N` counts each text block in a reply separately.
+Type `/copy` to copy the latest reply or `/copy 2` for the one before it. As in Claude Code, `/copy N` counts each text block in a reply separately.
 
-Open the export dialog by choosing **Export session** from the `/` menu. It shows the conversation as plain text and its length in characters. Choose **Copy to clipboard** or **Save to file**.
+When you choose **Export session** from the `/` menu, the export dialog opens. It shows the conversation as plain text and its length in characters. Choose **Copy to clipboard** or **Save to file**.
 
 ### Changed files
 
-Beside the message box buttons, `+N −M` counts the lines the conversation's file tools (`Edit`, `Write`, `MultiEdit` and `NotebookEdit`) added and removed. The count excludes changes made only by shell commands.
+Beside the message box buttons, `+N −M` counts the lines added and removed by the conversation's file tools (`Edit`, `Write`, `MultiEdit` and `NotebookEdit`). The count excludes changes made only by shell commands.
 
-Click `+N −M` to open a multi-file diff named `Changes: <title>`. The diff compares each file's current contents with its contents just before the conversation's first edit to that file. **Review Session Changes** in the Command Palette opens the same diff for the active chat tab.
+Click `+N −M` to open a multi-file diff named `Changes: <title>`. The diff compares the current version of each file with the version just before the conversation first edited it. **Review Session Changes** in the Command Palette opens the same diff for the active chat tab.
 
-If the files change again, click **Show Latest Changes** in the title bar to reopen the diff with their current contents.
+If the files change again, click **Show Latest Changes** in the title bar to reopen the diff.
 
 ![The changes of a Claude Code conversation in a multi-file diff](../images/shots/claude-session-changes.png)
 
@@ -129,15 +129,15 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 | **Fork session and rewind code** | Starts that copy and puts back those files | Offered |
 | **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn to end |
 
-Claude Code uses its checkpoints to find which files changed after that message. Rewinding the code restores those files. **Rewind code to here** is offered only if Claude Code has a checkpoint for the message and at least one file differs from it.
+**Rewind code to here** is offered only if Claude Code has a checkpoint for the message and at least one file differs from it.
 
-Each reply also has **Fork from here**, which starts a copy of the conversation with everything up to that reply. To copy the conversation in the active chat tab, choose **Fork Conversation** in the Command Palette.
+Each reply also has **Fork from here**, which starts a copy of the conversation with everything up to that reply. To fork the active chat tab's conversation, choose **Fork Conversation** in the Command Palette.
 
 ### Side questions and suggestions
 
 Type `/btw <question>` to open the `Side question` box above the message box. To ask about words in a reply, select them and choose **Side question** on the small bar beside the selection or **Ask Side Question About Reply Text** from the right-click menu.
 
-Claude answers in the box without interrupting a running turn. If you ask again before Claude answers, the new question replaces the pending one. Your next question includes the answers already in the box unless you remove them with the clear button.
+Claude answers in the box without interrupting a running turn. If you ask again before it answers, the new question replaces the pending one. Your next question includes the answers already in the box unless you remove them with the clear button.
 
 After a reply, the empty message box can show what Claude Code expects you to type next. Press Tab to insert the suggestion. With a provider that supports suggestions, Claude Code generates them only while the tab is visible and `agentTower.chat.promptSuggestions` is on. Generating them adds a little to your usage.
 
@@ -181,11 +181,11 @@ Claude Code shows permission requests and questions on cards just above the mess
 
 For a shell command, both the card and the row in the conversation show the agent's description. Open the details to see the command itself.
 
-When Claude Code suggests a rule, you see it in the second answer, which might read `Allow npm test * in this project (just you)`. That answer underlines where the rule is kept. Hover over it to see the name of its settings file, or click it to choose **This session**, **This project (just you)**, **This project (shared)** or **All projects**. The current choice is checked. Press Esc to close the menu without answering.
+When Claude Code suggests a rule, you see it in the second answer, which might read `Allow npm test * in this project (just you)`. The underlined text in that answer shows where the rule is kept. Hover over it to see the name of its settings file, or click it to choose **This session**, **This project (just you)**, **This project (shared)** or **All projects**. The current choice is checked. Press Esc to close the menu without answering.
 
-With the message box empty, press Enter to choose the highlighted answer. It starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. Esc declines a pending request. With `agentTower.chat.escapeStops` on (the default), Esc also stops a running turn.
+With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. Esc declines a pending request. With `agentTower.chat.escapeStops` on (the default), Esc also stops a running turn.
 
-You can receive a permission request from a background subagent after the turn that started it, even if other turns have since ended.
+A background subagent can send you a permission request after its starting turn ends, even several turns later.
 
 If a call can move to the background, **Run in background** appears at the right end of the card's header. See [Background work](#background-work).
 
@@ -195,15 +195,15 @@ A write request asks `Allow write to <file>?` with the file name in bold. Below 
 
 For an edit, you see `Make this edit to <file>?`, the folder and a diff that shows only added and removed lines, without line numbers.
 
-If the request's diff has no tab yet, it opens in the editor group that Claude Code's own panel would use (see [Where a request's diff opens](chat.md#where-a-requests-diff-opens)). The tab is named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically. The next diff opens after you answer the previous request. A diff opens automatically only while the conversation's page is visible. If you can see the page but another tab is active, the diff opens behind the front tab in its editor group without taking focus. It comes to the front when you bring the conversation to the front. Select **View diff** on a card to open that request's diff or bring it to the front.
+If the request's diff has no tab yet, it opens in the editor group that Claude Code's own panel would use (see [Where a request's diff opens](chat.md#where-a-requests-diff-opens)). The tab is named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically, and the next one opens after you answer the previous request. Diffs open this way only while the conversation's page is visible. If you can see the page but another tab is active, the diff opens behind the front tab in its editor group without taking focus. When you bring the conversation to the front, the diff becomes the active tab in its editor group. Select **View diff** on a card to open that request's diff or bring it to the front.
 
 Opening a conversation's history in a tab leaves its requests' diffs closed. On a request you have already answered, **View diff** shows the change without the answer buttons.
 
-In the diff's title bar, **Accept Proposed Changes** accepts the request like **Yes** on the card, and **Reject Proposed Changes** declines it like **No**. On each change's bar, select the check (**Accept this change**) or the discard icon (**Reject this change**). You can also use **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu.
+In the diff's title bar, **Accept Proposed Changes** and **Reject Proposed Changes** do the same as **Yes** and **No** on the card, respectively. On each change's bar, select the check (**Accept this change**) or the discard icon (**Reject this change**). You can also use **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu.
 
 ### Accept or reject one change at a time
 
-When you reject a change, the diff shows the file's original lines again. The card says, for example, `You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the rest.` Select **Show Claude’s version** to see the change Claude asked for. If you choose **Yes**, Claude Code writes only the remaining changes.
+When you reject a change, the diff shows the file's original lines again. The card says, for example, `You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the rest.` Select **Show Claude’s version** to see the change Claude asked for.
 
 In the diff, each change you accept has a green border down its left side and a green check in the line number gutter.
 
@@ -213,13 +213,13 @@ When Claude uses Claude Code's `AskUserQuestion` tool, you see a row of headers 
 
 Pick an answer and the card moves to the next question after 0.3 seconds. Select **Other** to open a box where you can type your answer.
 
-Use Left and Right to move between questions. **Next question** takes you to one you haven't answered yet. If you answer one of two questions, the card shows `1 of 2 answered`. When you're ready to send your answers, select **Submit answers** at the end of the card.
+Use Left and Right to move between questions. **Next question** takes you to one you haven't answered yet. The card shows your progress, for example `1 of 2 answered`. When you're ready to send your answers, select **Submit answers** at the end of the card.
 
-After you submit, the conversation row takes its name from the questions. For two questions, it reads `2 questions`. It holds the form with your answers ticked. If you close the card with its **x**, the row says `Dismissed`. The row keeps its appearance when you reload.
+After you submit, the conversation row takes its name from the questions, showing `2 questions` if you had two. It holds the form with your answers ticked. If you close the card with its **x**, the row says `Dismissed`. Reloading doesn't change the row.
 
 ## Permission modes
 
-Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why. For example, it tells you when auto mode is off in Claude Code's settings. Press Shift+Tab in the message box to move to the next mode.
+Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings. Press Shift+Tab in the message box to move to the next mode.
 
 | Mode | Its line in the menu |
 | --- | --- |
@@ -230,17 +230,17 @@ Click the mode pill under the message box to open the **Mode** menu. You see the
 | Don’t ask | Denies actions that need approval |
 | Bypass permissions | Runs even dangerous commands without asking |
 
-Set `agentTower.chat.claude.initialPermissionMode` to choose how new Claude Code conversations start. Choose `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. Without a previous choice, Claude Code uses its own default, usually **Auto**.
+To choose the permission mode for new Claude Code conversations, set `agentTower.chat.claude.initialPermissionMode` to `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. Without a previous choice, Claude Code uses its own default, usually **Auto**.
 
-**Bypass permissions** runs even dangerous commands without asking. Use it only in a sandbox with no internet access. The menu offers it only when `agentTower.chat.claude.allowDangerouslySkipPermissions` is on. This setting is off by default. While it's off, new conversations use **Manual** even when `agentTower.chat.claude.initialPermissionMode` is `bypassPermissions`.
+**Bypass permissions** runs even dangerous commands without asking. Use it only in a sandbox with no internet access. The menu offers it only when `agentTower.chat.claude.allowDangerouslySkipPermissions` is on. While it's off, new conversations use **Manual** even when `agentTower.chat.claude.initialPermissionMode` is `bypassPermissions`.
 
 ![The Mode menu of a Claude Code conversation](../images/shots/claude-mode-menu.png)
 
 ### Auto mode
 
-At the top of the message box, you see `Auto mode is now the default` when a new conversation uses auto mode because no other mode was specified. If you choose auto mode or a setting specifies it, the line reads `Auto mode is on`. Both messages include the mode's description. Click **Learn more** for more detail and a link to Claude Code's documentation on permission modes. If you close the line, it stays closed on this computer.
+When a new conversation uses auto mode because no other mode was set, you see `Auto mode is now the default` at the top of the message box. The line reads `Auto mode is on` if you choose auto mode or a setting specifies it. Both messages include the mode's description. Click **Learn more** for more detail and a link to Claude Code's documentation on permission modes. If you close the line, it stays closed on this computer.
 
-In auto mode, Claude Code's classifier decides which calls run. If it refuses a call, the call's row says `Auto mode: <reason>`. If a card asks whether to go on, choose **Continue**, or **Stop** to end the turn.
+In auto mode, Claude Code's classifier decides which calls run. If it refuses a call, the call's row says `Auto mode: <reason>`. A card may ask whether to go on. Choose **Continue** to keep going or **Stop** to end the turn.
 
 Claude Code may ask **Make auto mode your default permission mode?** above the message box. Choose **Yes** to switch the conversation to auto mode and make it the default in your user settings. The question doesn't appear again after either answer.
 
@@ -248,9 +248,9 @@ If Claude Code starts in auto mode in place of **Bypass permissions**, you can s
 
 ## Plan mode
 
-In plan mode, Claude explores and presents a plan before editing. Type `/plan` to turn on plan mode. Agent Tower sends any text you type after the command to Claude. On its own, the command shows the plan.
+In plan mode, Claude explores and presents a plan before editing. Type `/plan` to turn it on. Agent Tower sends any text you type after the command to Claude. On its own, the command shows the plan.
 
-When Claude asks you to approve a plan, it opens in its own tab beside the conversation without taking focus. The tab title uses the plan's first line if it's a level-one heading, or `Claude’s Plan` otherwise. You see up to 30 characters of the title.
+When Claude asks you to approve a plan, it opens in its own tab beside the conversation without taking focus. The tab title uses the plan's first line if it's a level-one heading, or `Claude’s Plan` otherwise. The tab shows up to 30 characters of the title.
 
 While the request is open, the tab shows `Ready for review`. Select text in the plan to add a comment. The request card lists your comments. Approving the plan closes the tab; any other answer leaves it open with commenting turned off. The next plan request in the same conversation reuses the tab.
 
@@ -260,11 +260,11 @@ Press Ctrl+F (Cmd+F on macOS) in the plan tab to open **Find in plan**. To open 
 
 ## Model and effort
 
-The model pill under the message box shows `<model> · <effort>`. Click it to open the `Model` list. A check marks the model in use. In the bottom row, click an effort level or click `Effort (<level>)` to move to the next level.
+The model pill under the message box shows `<model> · <effort>`. Click it to open the `Model` list, where a check marks the model in use. In the bottom row, click an effort level or click `Effort (<level>)` to move to the next level.
 
 Type `/model` to open the same list, or `/effort` to open it with the effort options underneath. If you type more words after either command, Agent Tower sends the whole command to Claude Code.
 
-Use Up and Down to move between models. When you highlight the model in use, Left and Right change its effort. Press Tab to focus the effort slider. Use Left and Right to move one level or Home and End to move to either end.
+Use Up and Down to move between models. When you highlight the model in use, Left and Right change its effort. Press Tab to focus the effort slider. Left and Right move the slider one level at a time; Home takes you to the first level and End to the last.
 
 ![The model list of a Claude Code conversation with the effort under it](../images/shots/claude-model-menu.png)
 
@@ -272,7 +272,7 @@ Use Up and Down to move between models. When you highlight the model in use, Lef
 
 With `agentTower.chat.rememberModelPerConversation` on (the default), each conversation reopens with the model you chose for it. If you turn the setting off, Claude Code saves the model you choose as the default model in its user settings.
 
-`agentTower.chat.rememberEffortPerConversation`, also on by default, does the same for the effort level. With the setting off, Claude Code saves the effort level you choose as its default unless you choose **Max**.
+`agentTower.chat.rememberEffortPerConversation`, also on by default, does the same for the effort level. When this setting is off, any effort level you choose except **Max** becomes Claude Code's saved default.
 
 If `claude` gets `CLAUDE_CODE_EFFORT_LEVEL` from the environment, the channel's environment or `env` in a Claude Code settings file, it uses that effort for every turn. The model list shows only that level, with a label such as `Low (CLAUDE_CODE_EFFORT_LEVEL)`. The page doesn't send or save your effort selection. Hover over the model pill or the effort to see which variable sets the level. Remove the variable to choose an effort on the page.
 
@@ -286,7 +286,7 @@ Click the ring, press Enter while it has focus, or type `/context` to open the *
 
 Below the categories, you see the instruction files and custom agents Claude Code read. The dialog tells you when reading is in progress and shows the reason if reading fails. To have Claude Code compact the conversation now, click **Compact**. Esc closes the dialog.
 
-The percentage on the ring is the number of tokens in use divided by the window size Claude Code reports. You see that percentage in the hover box and the dialog heading, and you hear it when a screen reader reads the ring's name. When you switch to a model with a different window size, such as the `[1m]` version of your current model, which has a one-million-token window, the ring and dialog use the new size immediately, before you send a message.
+The percentage on the ring is the number of tokens in use divided by the window size Claude Code reports. The percentage appears in the hover box and the dialog heading, and screen readers announce it as part of the ring's name. When you switch to a model with a different window size, the ring and dialog use the new size immediately, before you send a message. For example, if you switch to the `[1m]` version of your current model, they use its one-million-token window.
 
 Three settings apply to the ring on every chat page:
 
@@ -300,9 +300,9 @@ Type `/mcp` or choose **MCP servers** in the `/` menu to open Claude Code's MCP 
 
 Click a server to see its scope or source, its address, any error and its tools. From there you can choose **Reconnect**, **Disable**, **Enable** or **Remove**. When you choose **Remove**, Agent Tower runs `claude mcp remove` in the conversation's folder. It uses the program, arguments and environment from that conversation's channel. Servers that come with a plugin have no **Remove** button.
 
-If a remote server has a **Sign in** button, choose it to open the server's sign-in page in your browser. The dialog waits for you to sign in and offers **Check connection**. In a remote window, your browser may not reach the server's sign-in address. The dialog gives you a box where you can paste the address your browser ends on. Choose **Sign out** to clear your saved credentials for the server.
+If a remote server has a **Sign in** button, choose it to open the server's sign-in page in your browser. The dialog offers **Check connection** while it waits for you to finish in the browser. In a remote window, your browser may not reach the server's sign-in address. The dialog gives you a box where you can paste the address your browser ends on. Choose **Sign out** to clear your saved credentials for the server.
 
-Choose **Add server** and enter a command or the server's URL. You can share the server through the project's `.mcp.json` or add it just for you, either across all projects or in this project alone. When you add the server, Agent Tower runs `claude mcp add`. If you add or remove a server during a session, the change takes effect the next time the session starts.
+Choose **Add server** and enter a command or the server's URL. You can share the server through the project's `.mcp.json` or add it just for you, either across all projects or in this project alone. Agent Tower runs `claude mcp add` to add the server. If you add or remove a server during a session, the change takes effect the next time the session starts.
 
 ![Claude Code's MCP servers dialog](../images/shots/claude-mcp-dialog.png)
 
@@ -312,17 +312,17 @@ When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and 
 
 Claude Code can use the editor's `getDiagnostics` tool to read the problems VS Code shows for your files. The model sees the tool as `mcp__claude-vscode__getDiagnostics`, the same name it has in Claude Code's panel. As with other MCP tools, Claude Code asks for permission first in Manual mode: `Allow MCP tool getDiagnostics from claude-vscode?`. The editor's own server, `claude-vscode`, does not appear in the MCP servers dialog.
 
-The VS Code window showing the conversation's chat page answers the call. If no window displays the conversation within 8 seconds, `getDiagnostics` tells the model to open it in a VS Code window for the conversation's folder.
+The VS Code window showing the conversation's chat page answers the call. If 8 seconds pass without a window showing the conversation, `getDiagnostics` tells the model to open the chat page in a VS Code window for the conversation's folder.
 
-The call's row shows the file after the tool name. The result says `No problems reported` or lists one row per problem with its line and column, severity, message, source and code.
+The result says `No problems reported` or lists one row per problem with its line and column, severity, message, source and code.
 
 ## Background work
 
-Open the [Agent map](chat.md#agent-map) from the background pill under the message box, or type `/tasks` or `/workflows`. The map groups your conversation's background work by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, `/tasks` and `/workflows` show only the conversation's own card.
+Open the [Agent map](chat.md#agent-map) from the background pill under the message box, or type `/tasks` or `/workflows`. The map groups your conversation's background work by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, the two commands show only the conversation's own card.
 
 ### Run in background
 
-For supported commands, **Run in background** appears at the right end of the call card while the command runs. Click it to move the command to the background. In [Focus view](#focus-view), the button is under the turn's folded line. If the command does not move, a grey line tells you why:
+For supported commands, **Run in background** appears at the right end of the call card while the command runs. Click it. In [Focus view](#focus-view), the button is under the turn's folded line. If the command does not move, a grey line tells you why:
 
 - `Couldn’t move this to the background. Try again.` The button stays available.
 - `Couldn’t move this to the background. It may have just finished or already be running in the background.`
@@ -330,9 +330,9 @@ For supported commands, **Run in background** appears at the right end of the ca
 
 ### Work left running
 
-When a call leaves a command running in the background, the call's dot is a hollow ring until the command ends. The background pill counts the command while it runs. You see this, for example, when a `Bash` call uses `run_in_background`.
+When a call leaves a command running in the background, the call's dot is a hollow ring until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`.
 
-A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for. After it ends, the card shows its result. When a background subagent returns its report, you can still click its card in the map to read it.
+A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for, and after it ends, its result. When a background subagent returns its report, you can still click its card in the map to read it.
 
 If `claude --bg` or `claude -p` stops because Claude Code has not trusted the folder, click **Trust Folder** in the notification. This saves your choice in `.claude.json`, the same file Claude Code uses when you answer its folder trust prompt. Agent Tower sends Claude a message in your conversation saying it can start the command again.
 
@@ -342,13 +342,13 @@ With `agentTower.chat.detachedCommands` on, the map lists running commands that 
 
 Detached commands and `claude --bg` sessions run as separate processes. They keep running when the conversation's `claude` process stops, including when Agent Tower stops an idle process as described in [The claude program](#the-claude-program).
 
-Your conversation receives background-work notices in the All features [token mode](token-costs.md). Interface and Essential token modes skip these notices. In Custom token mode, you can turn off `agentTower.chat.claude.detachedEndNotices` to skip the notices; the setting is on by default.
+Your conversation receives background-work notices in the All features [token mode](token-costs.md). Interface and Essential token modes skip these notices. In Custom token mode, you can turn off `agentTower.chat.claude.detachedEndNotices`; the setting is on by default.
 
-Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker the conversation started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
+Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker it started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
 
 ### The background process
 
-With `agentTower.chat.runInBackground` on (the default), your Claude Code conversation runs in [Agent Tower's background process](background.md). When a new Agent Tower build takes over that process, it reconnects to the same `claude` process if a turn is in progress, a request or question needs an answer, or a message is queued. A background command, monitor, subagent or scheduled prompt also keeps the `claude` process eligible for reconnection. An idle `claude` process stops, and your next message starts one on the new build.
+With `agentTower.chat.runInBackground` on (the default), your Claude Code conversation runs in [Agent Tower's background process](background.md). When a new Agent Tower build takes over that process, it reconnects to the same `claude` process if a turn is in progress, a request or question needs an answer, or a message is queued. The new build can also reconnect to the same `claude` process if it has a background command, monitor, subagent or scheduled prompt. An idle `claude` process stops, and your next message starts one on the new build.
 
 If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input to `claude` when you close or reload the window. The `claude` process finishes its turn and exits. When you reopen the conversation, you see the reply. If the turn is still running, the tab waits for `claude` to exit before the conversation continues.
 
@@ -358,7 +358,7 @@ Focus view keeps your messages and the last reply of each turn visible. It folds
 
 `agentTower.chat.focusView` is off by default. To toggle Focus view, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the shortcut, the command and `/focus` still work.
 
-The folded line uses the same wording as Claude Code's panel. The line describes the running call (for example, `Running a command…`) and shows `Thinking…` when the model thinks between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click the line to see the turn's rows.
+The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click the line to see the turn's rows.
 
 To move a running command to the background, click **Run in background** under the folded line. See [Background work](#background-work).
 
@@ -375,7 +375,7 @@ In `agentTower.chat.claude.channels`, you list one channel for each way you want
 - `args`: Arguments to pass before Agent Tower's own arguments.
 - `env`: Environment variables to pass to the program.
 
-New conversations use the first channel in your list. The default list has one entry with `name` set to `Claude Code` and no other fields.
+New conversations use the first channel in your list. The default has one entry with `name` set to `Claude Code` and no other fields.
 
 If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
 
@@ -391,11 +391,11 @@ To run Claude Code on Amazon Bedrock, configure a channel like this:
 
 In the channel's `env`, set `CLAUDE_CODE_USE_VERTEX` for Google Vertex AI or `CLAUDE_CODE_USE_FOUNDRY` for Microsoft Foundry. Include the other variables that [Claude Code's documentation](https://code.claude.com/docs/en/vs-code#use-third-party-providers) lists for your provider.
 
-For Amazon Bedrock, Claude Code takes its variables from the channel's `env` or from `claudeCode.environmentVariables`. The settings `agentTower.chat.bedrock.profile` and `agentTower.chat.bedrock.region` and the command **Set Amazon Bedrock API Key** apply only to [OpenCode conversations](opencode.md).
+You can set Claude Code's Bedrock variables in the channel's `env` or in `claudeCode.environmentVariables`. The settings `agentTower.chat.bedrock.profile` and `agentTower.chat.bedrock.region` and the command **Set Amazon Bedrock API Key** apply only to [OpenCode conversations](opencode.md).
 
 ### Environment variables and the process wrapper
 
-Each channel also gets the variables you set in the Claude Code extension's `claudeCode.environmentVariables` for Claude Code's panel. If a channel's `env` sets the same variable, the channel's value wins.
+Each channel also gets the variables you set in the Claude Code extension's `claudeCode.environmentVariables`. If a channel's `env` sets the same variable, the channel's value wins.
 
 As in the panel, Agent Tower reads `claudeCode.environmentVariables` only from your user settings. In a remote window, these are the remote machine's user settings. Agent Tower ignores this setting in a workspace's `.vscode/settings.json`. In a remote window without the Claude Code extension, VS Code supplies your local machine's value, so Agent Tower skips the setting. Set the variables in the channel's `env` in the remote machine's user settings.
 
@@ -403,18 +403,18 @@ Set `agentTower.chat.claude.processWrapper` to the program you use to start Clau
 
 ### Restricted Mode
 
-In Restricted Mode, chat pages start only after you trust the workspace. Agent Tower ignores workspace values for these settings:
+Chat pages start only after you trust the workspace. Agent Tower ignores workspace values for these settings:
 
 - `agentTower.chat.claude.channels`
 - `agentTower.chat.claude.initialPermissionMode`
 - `agentTower.chat.claude.allowDangerouslySkipPermissions`
 - `agentTower.chat.claude.processWrapper`
 
-If a channel sets its own `CLAUDE_CONFIG_DIR`, the work plan plugin stays registered in that channel's Claude Code configuration folder when you uninstall Agent Tower. See [Uninstall](uninstall.md).
+Uninstalling Agent Tower leaves the work plan plugin registered in the Claude Code configuration folder of any channel that sets its own `CLAUDE_CONFIG_DIR`. See [Uninstall](uninstall.md).
 
 ## Sign in
 
-Once your conversation's `claude` process starts, Agent Tower uses the sign-in method the program reports. Before it starts, Agent Tower checks the same sources as `claude`, in this order:
+Once your conversation's `claude` process starts, Agent Tower uses the sign-in method the program reports. Before that, Agent Tower checks the same sources as `claude`, in this order:
 
 | Order | Sign-in in Account & usage | Set by |
 | --- | --- | --- |
@@ -429,9 +429,9 @@ Agent Tower reads the variables from VS Code's environment, the channel's `env` 
 
 ### The sign-in page
 
-If Agent Tower can't detect how Claude Code signs in, you see Claude Code's sign-in page. At `How do you want to sign in?`, choose **Claude.ai subscription**, **Anthropic Console** or **Bedrock, Foundry, or Vertex**. To see the conversation without signing in, choose **Cancel**.
+If Agent Tower can't detect how Claude Code signs in, you see Claude Code's sign-in page. When the page asks `How do you want to sign in?`, choose **Claude.ai subscription**, **Anthropic Console** or **Bedrock, Foundry, or Vertex**. To see the conversation without signing in, choose **Cancel**.
 
-For a subscription or Console account, Agent Tower runs `claude auth login` in a VS Code terminal and adds `--console` for a Console account. You can choose **Back** while the page shows `Signing in…`. With the terminal open, the page says `Complete the sign-in in the terminal.` Closing the terminal prompts Agent Tower to check again. You return to your conversation if you're signed in, or to the sign-in choices if you aren't.
+If you choose **Claude.ai subscription** or **Anthropic Console**, Agent Tower runs `claude auth login` in a VS Code terminal, adding `--console` for a Console account. You can choose **Back** while the page shows `Signing in…`. With the terminal open, it says `Complete the sign-in in the terminal.` Closing the terminal prompts Agent Tower to check again. You return to your conversation if you're signed in, or to the sign-in choices if you aren't.
 
 **Bedrock, Foundry, or Vertex** opens Claude Code's setup guide for those providers. To set one up in a channel, see [Choose how claude starts](#choose-how-claude-starts).
 
@@ -445,31 +445,31 @@ If your managed settings use `forceLoginMethod` to require one way to sign in, t
 
 To sign in from the Command Palette, choose **Sign In to Claude Code or Codex**. If you have more than one agent or channel, the command asks which one to use. For Claude Code, it then runs `claude auth login` in a terminal with the chosen channel's program, arguments and environment. Claude Code saves the account in its usual location without exposing its tokens to Agent Tower.
 
-You see the `Sign in to Claude Code` card above the message box when Claude Code can't find a sign-in or when a turn ends for that reason. Choose **Sign in** to run the same login command. If Claude Code signs in another way, such as through a cloud provider, you can set `agentTower.chat.claude.disableLoginPrompt` to hide the card. If you leave it unset, Agent Tower uses the Claude Code extension's `claudeCode.disableLoginPrompt` setting.
+You see the `Sign in to Claude Code` card above the message box if Claude Code can't find a sign-in or a missing sign-in causes a turn to end. Choose **Sign in** to run the same login command. If Claude Code signs in another way, such as through a cloud provider, you can set `agentTower.chat.claude.disableLoginPrompt` to hide the card. If you leave it unset, Agent Tower uses the Claude Code extension's `claudeCode.disableLoginPrompt` setting.
 
-**Log Out of Claude Code** and **Log out** in the Claude Code block of the Conversations sidebar's `Account & usage` section run `claude auth logout`. With multiple channels, you get a prompt to choose which one to log out of before the command runs. If Claude Code can still sign in another way, the notification names the method instead of showing only `Signed out of Claude`. For example, you might see `Signed out of Claude, but CLAUDE_CODE_USE_BEDROCK is still set in <where>, so Claude Code keeps using Amazon Bedrock.`
+Choose **Log Out of Claude Code** to run `claude auth logout`, or choose **Log out** in the Claude Code block of the Conversations sidebar's `Account & usage` section. With multiple channels, you get a prompt to choose which one to log out of before the command runs. When another sign-in method remains available to Claude Code, the notification names it instead of showing only `Signed out of Claude`. For example, you might see `Signed out of Claude, but CLAUDE_CODE_USE_BEDROCK is still set in <where>, so Claude Code keeps using Amazon Bedrock.`
 
 ### Account & usage
 
 In the Conversations sidebar, the `Account & usage` section has a Claude Code block. The `Sign-in` row shows how Claude Code signs in. Hover over the row to see where Agent Tower got that information. For the current conversation, the block shows the estimated cost, API time, elapsed time and lines added and removed. With a claude.ai account, you see neither the `Sign-in` row nor the cost.
 
-Choose **View details** in the block to open Claude Code's `Account and usage` dialog. Typing `/usage` or running **Claude Code Account and Usage** opens the same dialog. If Agent Tower finds no sign-in, you see **Sign in** in the block. With a claude.ai account or a Console sign-in, you see **Log out**.
+Choose **View details** in the block to open Claude Code's `Account and usage` dialog. Typing `/usage` or running **Claude Code Account and Usage** opens the same dialog. If Agent Tower finds no sign-in, you see **Sign in** in the block. With a claude.ai account or a Console sign-in, the block shows **Log out**.
 
 ### Switch account and sign out
 
-If you use an Anthropic account or a process wrapper controls sign-in, open the conversation's `/` menu. In the `Account` section, **Switch account** and **Sign out** follow **Account and usage**. The sign-in page opens over your conversation when you choose **Switch account** or type `/login` in full. To return, press Esc or choose **Cancel**.
+If you use an Anthropic account or sign in through a process wrapper, open the conversation's `/` menu. In the `Account` section, look below **Account and usage** for **Switch account** and **Sign out**. The sign-in page opens over your conversation when you choose **Switch account** or type `/login` in full. To return, press Esc or choose **Cancel**.
 
 On Amazon Bedrock, the menu omits **Switch account** and **Sign out**. If you type `/logout` in full, you see `/logout isn't available in this environment.` under the message box for 8 seconds.
 
 ## Coming from the Claude Code extension and Claude Code Plus
 
-You can move to Agent Tower from Claude Code's panel, Claude Code Plus, or both. For details on what Agent Tower copies and where it stores the backup, along with guidance on keeping the old extensions and using old conversation links, see [Moving to Agent Tower](migrate.md).
+[Moving to Agent Tower](migrate.md) explains what Agent Tower copies and where it stores the backup. It also covers how to keep the old extensions and use old conversation links.
 
 ### From the Claude Code extension
 
-By default, Agent Tower runs the same `claude` program as Claude Code's panel. The program loads the same settings, instruction files, hooks, skills, plugins and MCP servers, and writes the same transcripts.
+By default, Agent Tower runs the same `claude` program as Claude Code's panel. In both places, the program loads the same settings, instruction files, hooks, skills, plugins and MCP servers. It also writes to the same transcripts.
 
-You can open your workspace's Claude Code conversations from the Conversations sidebar, including conversations you start in Claude Code's panel or with `claude` in a terminal. A conversation can run in only one place at a time (see [Start a Claude Code conversation](#start-a-claude-code-conversation)).
+You can open your workspace's Claude Code conversations from the Conversations sidebar, including ones you start in Claude Code's panel or with `claude` in a terminal. A conversation can run in only one place at a time (see [Start a Claude Code conversation](#start-a-claude-code-conversation)).
 
 #### Settings and keys
 
@@ -481,20 +481,20 @@ Agent Tower reads three settings from the Claude Code extension, but you can ove
 | `claudeCode.claudeProcessWrapper` | Used while `agentTower.chat.claude.processWrapper` is empty |
 | `claudeCode.disableLoginPrompt` | Used while `agentTower.chat.claude.disableLoginPrompt` is not set |
 
-These keyboard shortcuts work in Agent Tower.
+These keyboard shortcuts from Claude Code's panel also work in Agent Tower.
 
 - Press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) to move between the editor and the message box.
 - Press Ctrl+Shift+Esc (Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows) to start a conversation from anywhere.
 - Press Alt+K to put an `@` reference to the editor's selection in the message box.
 - Press Ctrl+N (Cmd+N on macOS) to run VS Code's **New File**, as in Claude Code's panel, unless you turn on `agentTower.chat.enableNewConversationShortcut`.
 
-Use `agentTower.chat.preferredLocation` to choose between a chat tab and the chat sidebar, just as you use `claudeCode.preferredLocation` for Claude Code's panel.
+Use `agentTower.chat.preferredLocation` to choose between a chat tab and the chat sidebar. The setting for Claude Code's panel is `claudeCode.preferredLocation`.
 
 In the Command Palette, look under the Agent Tower category for commands such as **Agent Tower: Accept Proposed Changes**.
 
 #### Not in Agent Tower
 
-Several features of Claude Code's panel that are missing from Agent Tower depend on claude.ai services or on requests between the Claude Code extension and `claude` that Claude Code does not publish. If you rely on one of these panel features, look up its alternative in Agent Tower:
+Agent Tower lacks several features of Claude Code's panel that depend on claude.ai services or on requests between the Claude Code extension and `claude`. Claude Code does not publish those requests.
 
 | In Claude Code's panel | Use instead |
 | --- | --- |
@@ -511,8 +511,6 @@ Several features of Claude Code's panel that are missing from Agent Tower depend
 | "Was this block right?", "How is Claude doing this session?" and the survey after choosing Bypass permissions | `/feedback` |
 
 #### Works differently
-
-When you switch from Claude Code's panel to Agent Tower, expect these changes in behavior:
 
 | In Claude Code's panel | In Agent Tower |
 | --- | --- |
@@ -533,13 +531,11 @@ When you switch from Claude Code's panel to Agent Tower, expect these changes in
 
 ### From Claude Code Plus
 
-Claude Code Plus changed files inside the Claude Code extension to add features to its panel. Agent Tower leaves those files alone and gives you those features on its own chat page for Claude Code conversations.
+Claude Code Plus changed files inside the Claude Code extension to add features to its panel. Agent Tower leaves those files alone and gives you the features on its own chat page for Claude Code conversations.
 
 #### Settings copied
 
-On first startup, Agent Tower copies the settings you changed in Claude Code Plus, skipping any whose counterparts you've already set in Agent Tower. These settings have names starting with `claudeCodePlus.*`, or `claudeCodeWorkPlan.*` and `claudeCodeExtras.*` in older versions. If you later restore a setting's previous value, Agent Tower leaves it alone. Your settings in Claude Code Plus keep their original values.
-
-When Agent Tower copies a setting, it uses these source and destination names:
+On first startup, Agent Tower copies the settings you changed in Claude Code Plus, skipping any whose counterparts you've already set in Agent Tower. These settings have names starting with `claudeCodePlus.*`, or `claudeCodeWorkPlan.*` and `claudeCodeExtras.*` in older versions. If you later restore a setting's previous value, Agent Tower leaves it alone. Your settings in Claude Code Plus stay as they are.
 
 | Claude Code Plus (`claudeCodePlus.*`) | Agent Tower |
 | --- | --- |
@@ -574,11 +570,9 @@ When Agent Tower copies a setting, it uses these source and destination names:
 | `tellClaudeYourTimeZone` | `agentTower.chat.tellClaudeYourTimeZone` |
 | `detachedEndNotices` | `agentTower.chat.claude.detachedEndNotices` |
 
-Agent Tower skips `show.contextMeter` and `hideBackgroundSessions` because the same names mean different things in Agent Tower. There is no Agent Tower setting for `hideOfficialSessionList` or `loadRestoredTabs`. After a restart, Agent Tower waits until you first click a background tab to build its page.
+Agent Tower skips `show.contextMeter` and `hideBackgroundSessions` because those names mean different things in the two extensions. There is no Agent Tower setting for `hideOfficialSessionList` or `loadRestoredTabs`; after a restart, Agent Tower builds a background tab's page when you first click that tab.
 
 #### Where its features are
-
-Look up a feature by its Claude Code Plus name to find it in Agent Tower:
 
 | In Claude Code Plus | In Agent Tower |
 | --- | --- |
@@ -603,7 +597,7 @@ Look up a feature by its Claude Code Plus name to find it in Agent Tower:
 
 ## Settings
 
-Settings only Claude Code conversations use. Every setting is in [Settings and commands](settings.md).
+These settings apply only to Claude Code conversations. For the full list, see [Settings and commands](settings.md).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -647,12 +641,12 @@ In the Command Palette, each title starts with `Agent Tower: `.
 
 ### On macOS and Windows
 
-- The Agent map omits detached commands and lists a `claude -p` worker only if the Bash command that started it shows its session ID (`--session-id` or `--resume` in the command, or `session_id` in its JSON output). Stop unlisted commands and workers from a terminal; on Windows, **Stop** on a worker's card ends the worker and the processes it started. [Background work](#background-work)
+- The Agent map omits detached commands and lists a `claude -p` worker only if the Bash command that started it shows its session ID (`--session-id` or `--resume` in the command, or `session_id` in its JSON output). Stop unlisted commands and workers from a terminal. On Windows, **Stop** on a worker's card ends the worker and the processes it started. [Background work](#background-work)
 - On Windows, Claude Code does not receive the time-zone note described in [Token costs](token-costs.md#what-each-feature-adds). If your time zone matters, tell the agent in a message.
 
 ### What is partial or estimated
 
-- Agent Tower cannot draw mind maps, architecture diagrams or diagrams with formulas in their labels. In the reply, you see the diagram's source with the message `This diagram couldn’t be drawn. Showing its source.`
+- Agent Tower cannot draw mind maps, architecture diagrams or diagrams with formulas in their labels. In the reply, you see the message `This diagram couldn’t be drawn. Showing its source.`
 - The category counts in the Context usage dialog come from Claude Code's estimate based on the last reply. They can differ from Claude Code's full count by a few hundred tokens.
 - When a Write changes a large number of lines, **Open diff** shows only the changed parts. The diff title includes `, changed parts`.
 - When a background command stops with the `claude` process, Claude Code does not report how the command ended, so its row keeps the green dot of a command that succeeded.
@@ -660,7 +654,7 @@ In the Command Palette, each title starts with `Agent Tower: `.
 
 ### What is not recovered
 
-With `agentTower.chat.runInBackground` off, Agent Tower does not rerun an interrupted step if the `claude` process is stopped, crashes or ends because your machine shuts down mid-turn. Agent Tower has no equivalent of the Claude Code extension's `claudeCode.continueAfterReload` setting. [Conversations in the background](background.md)
+With `agentTower.chat.runInBackground` off, Agent Tower does not rerun an interrupted step if the `claude` process is stopped, crashes or ends because your machine shuts down mid-turn. It has no equivalent of the Claude Code extension's `claudeCode.continueAfterReload` setting. [Conversations in the background](background.md)
 
 ### Other limits
 
@@ -669,7 +663,7 @@ With `agentTower.chat.runInBackground` off, Agent Tower does not rerun an interr
 
 ## See also
 
-What every chat page has is in [Chat pages](chat.md); moving from the extensions Agent Tower replaces is in [Moving to Agent Tower](migrate.md).
+See [Chat pages](chat.md) for features shared by all chat pages and [Moving to Agent Tower](migrate.md) for help moving from the extensions Agent Tower replaces.
 
 - [Conversations in the background](background.md)
 - [Settings and commands](settings.md)
