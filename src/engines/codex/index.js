@@ -317,8 +317,12 @@ function createEngine(ctx = {}) {
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
-  let models = [];
-  let modelsAt = 0;
+  /* The models each channel's Codex lists (modelList), by channel name, { list, at }: channels can run Codexes with
+     models of their own (another account, provider or profile). `serverChannel` is the channel of each app-server. */
+  const modelsBy = new Map();
+  const serverChannel = new WeakMap();
+  const modelsOf = (key) => (modelsBy.get(key) || { list: [] }).list;
+  const modelsHere = (s) => modelsOf(serverChannel.get(s) || '');
   /* The parts of the engine in files of their own (src/engines/codex/features.js), made once the engine is. */
   let features = [];
   const each = (name, ...args) => {
@@ -526,6 +530,7 @@ function createEngine(ctx = {}) {
         },
       });
       entry.handle = handle;
+      serverChannel.set(handle, key);
       /* Its idle time counts from when it is ready, not from when it was asked for: a start can take a while. */
       entry.usedAt = Date.now();
       log(`app-server ${handle.pid} for channel ${key}: ${(handle.info && handle.info.userAgent) || ''}`);
@@ -557,15 +562,16 @@ function createEngine(ctx = {}) {
   /* The models Codex's popup lists, kept five minutes as Codex's page keeps them; the read itself is the one every part
      of the engine shares while it is under way (model-catalog.js). */
   async function modelList(s) {
-    if (models.length && Date.now() - modelsAt < 5 * 60 * 1000) return models;
+    const key = serverChannel.get(s) || '';
+    const kept = modelsBy.get(key);
+    if (kept && kept.list.length && Date.now() - kept.at < 5 * 60 * 1000) return kept.list;
     const out = catalogShown(await catalog(s));
-    const had = models.length > 0;
-    models = out;
-    modelsAt = Date.now();
-    /* A conversation opened before Codex listed its models (session() does not wait for them) has its efforts once
-       they are listed. */
-    if (!had && models.length) for (const c of open.values()) if (c && typeof c.modelsListed === 'function') { try { c.modelsListed(); } catch (e) { log(`the efforts of ${c.id}: ${e.message}`); } }
-    return models;
+    const had = !!kept && kept.list.length > 0;
+    modelsBy.set(key, { list: out, at: Date.now() });
+    /* A conversation of this channel opened before its Codex listed its models (session() does not wait for them) has
+       its efforts once they are listed. */
+    if (!had && out.length) for (const c of open.values()) if (c && c._channel === key && typeof c.modelsListed === 'function') { try { c.modelsListed(); } catch (e) { log(`the efforts of ${c.id}: ${e.message}`); } }
+    return out;
   }
 
   /* A model's ModelInfo with the window Codex was last seen working with for it, opened with the model_context_window
@@ -744,8 +750,10 @@ function createEngine(ctx = {}) {
   const authKinds = new Map();
 
   function wrap(s, channelName, thread, extra = {}) {
+    /* The channel the conversation is on now: it moves between channels between turns, and is named before it is made. */
+    const channelNow = () => { try { return conv ? conv._channel : channelName; } catch (_) { return channelName; } };
     const conv = createConversation({
-      server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
+      server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => modelsOf(channelNow()),
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
       outputSchedule: ctx.outputSchedule,
@@ -1031,7 +1039,7 @@ function createEngine(ctx = {}) {
     await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
     if (!s._noFolderConfig) s._noFolderConfig = s.request('config/read', {}).then((r) => (r && r.config) || {}, (e) => { log(`config/read: ${e.message}`); return {}; });
     const config = await s._noFolderConfig;
-    const def = models.find((m) => m && m.isDefault);
+    const def = modelsHere(s).find((m) => m && m.isDefault);
     const model = (opts.model ? String(opts.model).replace(/^codex\//, '') : '') || String(config.model || '') || (def ? String(def.model || def.id || '') : '');
     const effort = String(opts.effort || config.model_reasoning_effort || '');
     const approval = await startSettings(s, '');
@@ -1055,7 +1063,7 @@ function createEngine(ctx = {}) {
   async function standby(s, channelName, cwd, opts = {}) {
     const [, , config] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), folderConfig(s, cwd)]);
     const own = config || {};
-    const def = models.find((m) => m && m.isDefault);
+    const def = modelsHere(s).find((m) => m && m.isDefault);
     const model = (opts.model ? String(opts.model).replace(/^codex\//, '') : '') || String(own.model || '') || (def ? String(def.model || def.id || '') : '');
     const effort = String(opts.effort || own.model_reasoning_effort || '');
     const approval = await startSettings(s, cwd);
@@ -1131,7 +1139,7 @@ function createEngine(ctx = {}) {
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
          sent no message says it was started as one. With no model asked for, Codex runs config.toml's for the folder,
          and model/list's default only when that names none. */
-      const def = models.find((m) => m && m.isDefault);
+      const def = modelsHere(s).find((m) => m && m.isDefault);
       const config = await openConfig(s, model || (here && here.model) || (def ? String(def.model || def.id || '') : ''));
       const approval = await startSettings(s, cwd);
       /* The memory switches of the new conversation, as Codex's panel gives those of its composer with thread/start:

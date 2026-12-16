@@ -100,7 +100,9 @@
   function subNumbers(e, now, tokenText) {
     const t = e && typeof e === 'object' ? e : {};
     const end = t.ended === true && t.endMs > t.startMs ? t.endMs : now;
-    return [t.startMs > 0 ? clock(end - t.startMs) : '', typeof tokenText === 'function' ? tokenText(t) : ''];
+    /* A subagent's row counts from 0s, as the panel's does; a background task's shows no time under a second. */
+    const ran = end - t.startMs;
+    return [t.startMs > 0 ? (ran >= 1000 ? clock(ran) : '0s') : '', typeof tokenText === 'function' ? tokenText(t) : ''];
   }
   /* The right side of background task `e`'s card at `now`: how long it has run. */
   const taskNumbers = (e, now) => [e && e.startMs > 0 ? clock(now - e.startMs) : ''];

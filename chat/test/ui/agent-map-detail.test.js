@@ -54,6 +54,12 @@ test('times and sizes are written as the Claude Code panel writes them', () => {
   assert.deepEqual([0, 512, 1536, 2 * 1024 * 1024, 3.5 * 1024 ** 3].map(D.bytes), ['0 bytes', '512 bytes', '1.5KB', '2MB', '3.5GB']);
   assert.deepEqual(D.subNumbers(sub({ tokens: 13200 }), 33000, (x) => `${(x.tokens / 1000).toFixed(1)}k tokens`), ['32s', '13.2k tokens']);
   assert.deepEqual(D.subNumbers(sub({ ended: true, endMs: 31000 }), 999999, () => ''), ['30s', ''], 'an ended one by how long it ran');
+  /* The panel's subagent row counts from 0s; its background task row shows no time under a second. */
+  assert.deepEqual(D.subNumbers(sub(), 1400, () => ''), ['0s', ''], 'a subagent started under a second ago says 0s');
+  assert.deepEqual(D.subNumbers(sub(), 900, () => ''), ['0s', ''], 'and so does one whose start is a little after the page\'s clock');
+  assert.deepEqual(D.subNumbers(sub({ ended: true, endMs: 1500 }), 999999, () => ''), ['0s', ''], 'an ended one that ran under a second');
+  assert.deepEqual(D.subNumbers(sub({ startMs: 0 }), 5000, () => ''), ['', ''], 'one with no start has no time');
+  assert.deepEqual(D.taskNumbers(task(), 1400), ['']);
   assert.deepEqual(D.taskNumbers(task(), 95000), ['1m 34s']);
   assert.deepEqual(D.taskNumbers(task({ startMs: 0 }), 95000), ['']);
 });

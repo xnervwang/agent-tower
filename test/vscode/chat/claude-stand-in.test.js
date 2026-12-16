@@ -88,3 +88,34 @@ test('a message that names a turn plays that turn, and a turn can ask the engine
   assert.deepStrictEqual([events.some((e) => e.type === 'permission'), events.filter((e) => e.type === 'text').map((e) => e.delta).join('')], [true, 'Allowed.'],
     "the turn's request reaches the page as a permission, and the answer reaches the turn");
 });
+
+test('a message that asks for one word or for [[quiet]] gets that reply alone, kept in the transcript, and the quiet one leaves the last reply where it was', async (t) => {
+  const { shortReply, transcriptOf, SHORT_MS } = require(STAND_IN);
+  assert.deepStrictEqual([shortReply('Reply with exactly the single word DATE and nothing else.'), shortReply('Reply with exactly [[quiet]] and nothing else.'), shortReply('Run the three calls.')],
+    ['DATE', '[[quiet]]', null]);
+  const cwd = tmp('cwd-short');
+  const config = tmp('config-short');
+  const channels = () => [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_TRANSCRIPT: '1' } }];
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+  for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
+  const engine = createEngine({ env, storageDir: tmp('storage-short'), channels, log: () => {}, claudeSettings: () => ({}) });
+  t.after(() => engine.dispose());
+  const c = await engine.createSession(cwd, {});
+  const events = [];
+  c.on((ev) => events.push(ev));
+  const within = (p) => Promise.race([p, new Promise((_, reject) => { const x = setTimeout(() => reject(new Error('the turn did not end in 30 s')), 30000); x.unref(); })]);
+  await within(c.send('Reply with exactly the single word DATE and nothing else.'));
+  const words = events.filter((e) => e.type === 'text').map((e) => e.delta).join('');
+  const reply = c.lastReplyAt;
+  const ended = events.find((e) => e.type === 'turnEnd');
+  assert.deepStrictEqual([words, events.some((e) => e.type === 'toolCall'), reply > 0, ended.at - reply >= SHORT_MS - 50], ['DATE', false, true, true],
+    'one answer of the word and no call, the turn ending a moment after the reply');
+  await within(c.send('Reply with exactly [[quiet]] and nothing else.'));
+  assert.strictEqual(c.lastReplyAt, reply, 'the quiet reply leaves the last reply where it was');
+  const file = transcriptOf(c.id, cwd, env);
+  const recs = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepStrictEqual(recs.map((r) => r.type), ['user', 'assistant', 'user', 'assistant'], 'each message and answer is a record of the transcript');
+  assert.ok(recs.every((r) => r.sessionId === c.id && Date.parse(r.timestamp) > 0), 'each with the conversation and its time');
+  const [row] = await engine.listSessions({ folders: [cwd] });
+  assert.deepStrictEqual([row && row.id, row && row.lastReplyAt], [c.id, reply], "the engine's row from the transcript has the word's reply as the last one");
+});

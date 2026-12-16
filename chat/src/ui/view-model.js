@@ -1075,6 +1075,9 @@ function endTurn(s, ev, at) {
   const exit = ev.reason === 'error' ? exitOf(ev.error, s.engine) : null;
   if (exit) {
     s = { ...s, exited: { at, turn: turn.id, ...exit } };
+  } else if (ev.reason === 'error' && ev.error && ev.error.banner === true) {
+    /* A Codex turn stopped for a safety reason: its page tells of it by the banner over the message box, with no row in
+       the log, as Codex's page does (src/engines/codex/mapper.js errorOf). */
   } else if (ev.reason === 'error') {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
        error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was

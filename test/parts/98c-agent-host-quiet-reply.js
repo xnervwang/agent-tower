@@ -54,5 +54,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await api.send(`opencode:${A}`, 'again');
     const after = await until(() => { const r = rowOf(A); return r && r.lastReplyAt > replied && !('quietAt' in r) ? r : null; }, 3000);
     eq(!!after, true, 'a turn that says something moves the last reply and drops quietAt');
+
+    /* A turn that ends a while after its reply, as Claude Code's result comes after the reply's words: the row gives the
+       reply's time, and a quiet turn after it keeps that time rather than the end of the turn, so that a window that
+       counted the reply seen does not count it unread again. */
+    fake.emitTo(A, { type: 'turnStart', turnId: 'late', at: Date.now() });
+    fake.emitTo(A, { type: 'text', delta: 'Here it is.', at: Date.now() });
+    fake.emitTo(A, { type: 'turnEnd', turnId: 'late', reason: 'endTurn', at: Date.now() + 5000 });
+    const loudRow = await until(() => { const r = rowOf(A); return r && r.state === 'stopped' && !('quietAt' in r) && r.lastActiveAt >= after.lastActiveAt ? r : null; }, 3000);
+    await wait(5);
+    await api.send(`opencode:${A}`, `emit ${JSON.stringify([{ type: 'text', delta: '-' }])}`);
+    const quietAgain = await until(() => { const r = rowOf(A); return r && r.quietAt > 0 ? r : null; }, 3000);
+    eq(quietAgain && loudRow && [quietAgain.lastReplyAt === loudRow.lastReplyAt, quietAgain.lastReplyAt < loudRow.lastActiveAt + 5000], [true, true],
+      'a quiet turn after a reply whose turn ended later keeps the time the row gave that reply, not the end of its turn');
   } finally { await host.close({}); }
 };

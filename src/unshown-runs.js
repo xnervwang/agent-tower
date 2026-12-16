@@ -17,10 +17,15 @@
  * A row counts as having run with no other place when it was seen running here or with no place at all; one that ran
  * in a terminal or another window is left to that place.
  *
+ * A source can list such a conversation itself, as the Codex source lists one Codex counts active lately, with the
+ * agent's own unread mark or none. Then the source's account stands, unless it lists the conversation stopped or not
+ * running with nothing unseen: then the row's account above is taken, so that a turn whose end the source tells before
+ * the session list does is still running until the row ends it, and its unread reply is announced as for any other.
+ *
  *   createUnshown({ now }) -> { lists(lists, rows, labelOf) }
  *     `lists` as attention.publish() takes them, `rows` the session list's rows, `labelOf(sourceId)` the source's name
- *     for a source with no list yet; returns new lists with those rows added to their source's list, unless the source
- *     lists that conversation itself.
+ *     for a source with no list yet; returns new lists with those rows added to their source's list, or, where the
+ *     source lists that conversation stopped with nothing unseen, its entry with the row's account.
  */
 const rules = require('./session-rules');
 
@@ -61,8 +66,13 @@ function createUnshown({ now = Date.now } = {}) {
       const unseen = rules.unread(r);
       if (!busy && !(unseen && ran.has(r.key) && t - ran.get(r.key) < UNREAD_MS)) { if (!unseen) ran.delete(r.key); continue; }
       const l = listOf(r.sourceId);
-      if (l.conversations.some((c) => c && c.sessionId === r.sessionId)) continue;
-      l.conversations.push(conversationOf(r, unseen));
+      const i = l.conversations.findIndex((c) => c && c.sessionId === r.sessionId);
+      if (i < 0) { l.conversations.push(conversationOf(r, unseen)); continue; }
+      /* One its source lists itself, stopped or not counted running, with the agent's own unread mark, which does not
+         know of the reply (Codex's for one not open here): what the row says counts, the turn it still runs until the
+         row has it end, and then the row's unread reply. */
+      const c = l.conversations[i];
+      if (c.unseen !== true && (c.activity === 'stopped' || c.running === false)) l.conversations[i] = Object.assign({}, c, conversationOf(r, unseen));
     }
     for (const k of [...ran.keys()]) if (!seen.has(k)) ran.delete(k);
     return out;

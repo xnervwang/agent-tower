@@ -1771,13 +1771,15 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
   transform: translateX(2px);
 }
 
-/* The photo over a tilted card before the words of a row of images looked at (codex-timeline.js PHOTOS_SVG). */
+/* The photo over a tilted card before the words of a row of images looked at (codex-timeline.js PHOTOS_SVG): 16px,
+   8px before the words, as Codex's page draws it (the row's own gap is 6px). */
 body.cx-tl #log .tool-head > .cx-photos {
   display: inline-flex;
   flex: none;
   align-self: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+  margin-right: 2px;
   color: var(--muted);
 }
 body.cx-tl #log .tool-head > .cx-photos > svg {

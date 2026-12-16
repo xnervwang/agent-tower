@@ -609,7 +609,7 @@ test("a row of images looked at says how many, for one image and several alike, 
     f.paint();
     assert.equal(head.name.parentNode.children.filter((c) => /\bcx-photos\b/.test(c.className || '')).length, 1, '  drawn again, still one');
   }
-  assert.ok(/\.cx-photos \{[^}]*width: 14px;[^}]*height: 14px;/.test(CSS), 'drawn at 14px in its 16px frame, as the codicons beside it');
+  assert.ok(/\.cx-photos \{[^}]*width: 16px;[^}]*height: 16px;[^}]*margin-right: 2px;/.test(CSS), 'drawn at 16px, 8px before the words with the row\'s 6px gap, as Codex\'s page draws it');
 });
 
 test("a gallery folds and unfolds in 0.2 s, and while its turn runs each image comes in from its top left over 0.58 s once loaded, as Codex's page has it", () => {

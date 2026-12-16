@@ -1154,6 +1154,101 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   cursor: pointer;
 }
 
+/* The banner of Codex's Windows sandbox setup over the message box, as Codex's page draws its card: Windows's logo (or
+   a check once it is set up, an error mark when it failed), the title over its words, and the button, the spinner or
+   × at the right. In a row while the banner is 434 pixels wide or more; in a narrower one the button goes under the
+   words, across the banner's width. */
+.cx-winsandbox-wrap {
+  container: cx-winsandbox / inline-size;
+  margin-bottom: 8px;
+}
+.cx-winsandbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-winsandbox-visual {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+}
+.cx-winsandbox-success .cx-winsandbox-visual {
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.cx-winsandbox-error .cx-winsandbox-visual {
+  color: var(--vscode-errorForeground);
+}
+/* Windows's logo: four squares, as on Codex's card, in the theme's red, green, blue and yellow. */
+.cx-win-logo {
+  display: grid;
+  grid-template-columns: 7px 7px;
+  grid-template-rows: 7px 7px;
+  gap: 1px;
+}
+.cx-win-logo-a { background: var(--vscode-charts-red); }
+.cx-win-logo-b { background: var(--vscode-charts-green); }
+.cx-win-logo-c { background: var(--vscode-charts-blue); }
+.cx-win-logo-d { background: var(--vscode-charts-yellow); }
+.cx-winsandbox-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.cx-winsandbox-title {
+  font-weight: 600;
+}
+.cx-winsandbox-desc {
+  color: var(--muted);
+}
+.cx-winsandbox-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cx-winsandbox-acts button.primary {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cx-winsandbox-acts button.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.cx-winsandbox-spin {
+  font-size: 18px;
+}
+@container cx-winsandbox (max-width: 433.98px) {
+  .cx-winsandbox {
+    flex-wrap: wrap;
+  }
+  .cx-winsandbox:has(button.primary) .cx-winsandbox-words {
+    flex-basis: calc(100% - 32px);
+  }
+  .cx-winsandbox-acts:has(button.primary) {
+    width: 100%;
+  }
+  .cx-winsandbox-acts button.primary {
+    flex: 1 1 auto;
+    height: 32px;
+  }
+}
+
 /* /approve's list: Codex's words above it, then each denied action over why it was denied. */
 .cx-menu-note {
   padding: 6px 10px 4px;

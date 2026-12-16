@@ -207,7 +207,7 @@ test('the cybersecurity banner has its link, Give feedback and Learn more, and f
   entries.push(entryOf({ id: 'u2', kind: 'user' }));
   part.paintTimeline();
   assert.equal(dock.find((c) => c.classList.contains('cx-stop')), null, 'gone after the next message');
-  assert.equal(entries[1].el.classList.contains('cx-in-banner'), false, 'and the row is back');
+  assert.equal(entries[1].el.classList.contains('cx-in-banner'), true, 'and its row stays out of the log, as Codex\'s page draws none for it');
 });
 
 test('the precaution banner takes the message box\'s place, with Start new chat', () => {

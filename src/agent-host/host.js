@@ -504,6 +504,10 @@ function createHost(deps) {
     rec.owner.event(ev);
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.quiet.event(ev);
+    /* A turn after one that said something: the engine's lastReplyAt is now that reply as the engine gives it, which
+       is what the state row gave it (noteState) and what a quiet turn from here keeps. At that turn's end it may still
+       have been the reply before: OpenCode's moves to the end of the turn only once the turnEnd is out. */
+    if (ev.type === 'turnStart' && !(rec.quietAt > 0)) rec.shownAt = Number(rec.conv.lastReplyAt) || rec.shownAt;
     if (ev.type === 'turnEnd' && ev.reason !== 'aborted') {
       if (rec.quiet.quiet()) rec.quietAt = Math.max(Number(ev.at) || 0, now());
       else { rec.quietAt = 0; rec.shownAt = Math.max(Number(rec.conv.lastReplyAt) || 0, Number(ev.at) || now()); }

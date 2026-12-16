@@ -65,7 +65,9 @@
  * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
- * and Agent calls (lib/claude-bash.js).
+ * and Agent calls (lib/claude-bash.js). Agent Tower: Open Walkthrough opens the walkthrough on its step that introduces
+ * the agents (lib/walkthrough.js), and a window that starts with the replaced extensions' settings has them carried over
+ * to Agent Tower's (lib/old-settings.js).
  * Its work left running in the background shows on its page: the row of a command run in the background has a hollow
  * ring until the command ends, then how it ended, and a turn goes on across a reload of the window with
  * agentTower.chat.runInBackground off (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
@@ -1483,10 +1485,12 @@ async function main() {
                   const card = document.querySelector('#background .map-agents .map-card[data-detail]');
                   if (!card) return null;
                   const text = card.textContent.replace(/\u00a0/g, ' ');
+                  /* How long it has run is at the card's right, as on the Claude Code panel's row. */
+                  const ran = ((card.querySelector('.map-nums') || {}).textContent || '').replace(/\u00a0/g, ' ');
                   const onCard = !!document.querySelector('#background .map-agents .map-stop');
                   card.click();
                   const stop = document.querySelector('#background .map-sub .map-stop');
-                  const got = stop ? { text, onCard, label: stop.textContent, off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
+                  const got = stop ? { text, ran, onCard, label: stop.textContent, off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
                     pill: document.querySelector('#background > summary').textContent } : null;
                   const back = document.querySelector('#background .map-back');
                   if (back) back.click();
@@ -1516,7 +1520,7 @@ async function main() {
             /* A turn that starts when background work ends counts as the user's, so Agent Tower announces its reply. */
             const told = await ext('return (await api.test.source.listConversations()).find((c) => c.sessionId === arg) || null;', sessionId);
             check(!!told && told.lastTurnByUser !== false, 'the source does not list this conversation with lastTurnByUser false', told);
-            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /\b\d+s\b/.test(subCard.text) && !/started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
+            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /^\d+s\b/.test(subCard.ran) && !/started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
               && /cannot stop one subagent on its own/.test(subCard.why),
               'while it ran, the agent map\'s card for the subagent showed how long it had run, as the Claude Code panel\'s does, and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
             let kinds = {};
@@ -2660,8 +2664,9 @@ async function main() {
             const rewoundFigures = await chat.evaluate(() => [...document.querySelectorAll('#log .figures')].map((x) => x.textContent));
             check(rewoundFigures.some((x) => /ctx \d+%/.test(x)) && rewoundFigures.some((x) => /\$\d/.test(x)), 'after Rewind the turns drawn again show their context use and cost', rewoundFigures.slice(-4));
             const keptCtx = /ctx (\d+)%/.exec(rewoundFigures[rewoundFigures.length - 1] || '');
-            /* The ring writes no share beside it; its share is in the name it is read out by. */
-            const ringAfter = await chat.evaluate(() => { const r = document.getElementById('ring'); const said = r.getAttribute('aria-label') || ''; const m = /^(\d+)% of the context window used/.exec(said); return { empty: r.classList.contains('empty'), label: m ? `${m[1]}%` : null, said }; });
+            /* The ring writes no share beside it; its share is in the name it is read out by, in the Claude Code panel's
+               words ("15% context used, see usage or compact", media/context-usage.js ringName). */
+            const ringAfter = await chat.evaluate(() => { const r = document.getElementById('ring'); const said = r.getAttribute('aria-label') || ''; const m = /^(\d+)% context used\b/.exec(said); return { empty: r.classList.contains('empty'), label: m ? `${m[1]}%` : null, said }; });
             check(!!keptCtx && !ringAfter.empty && ringAfter.label === `${keptCtx[1]}%`, 'after Rewind the context ring stands for the ctx percentage of the last turn kept', { ringAfter, last: rewoundFigures.slice(-1) });
             const keptAnswers = await chat.evaluate(() => [...document.querySelectorAll('#log .question.settled.decision-answered')]
               .map((q) => ({ result: q.querySelector('.perm-result').textContent, picked: [...q.querySelectorAll('input:checked')].map((i) => i.value) })));
@@ -3644,11 +3649,11 @@ async function main() {
             return !!gone;
           } };
       };
-      await require('./lib/restored-reveal').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, own, plans: path.join(p.agentHome, 'plans') });
+      await require('./lib/restored-reveal').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, own, second, plans: path.join(p.agentHome, 'plans') });
     }
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
-    if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('t7-bg-map')) await require('./lib/t7-bg-map').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -3682,8 +3687,52 @@ async function main() {
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-look-sizes')) await require('./lib/claude-look-sizes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
+    if (!real && step('old-settings')) {
+      /* A window of its own for lib/old-settings.js, on a home, a chat home and a Codex home of its own, that starts with
+         the replaced extensions' settings in its user settings, so that Agent Tower carries them over as it first starts. */
+      const q = { exts: path.join(root, 'exts-old-settings'), user: path.join(root, 'user-old-settings'), folder: p.folder, control: path.join(root, 'ctl-old-settings') };
+      const homes = cleanEnv(path.join(root, 'home-old-settings'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-old-settings'), CODEX_HOME: path.join(root, 'codex-home-old-settings'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const oldSettings = require('./lib/old-settings');
+      const own = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
+        /* Breadcrumbs would put this run's temporary folders in the picture of the settings file. */
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, 'breadcrumbs.enabled': false, ...oldSettings.OLD });
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-old-settings.log') });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
+    }
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
+    /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */
+    if (!real && step('cx-winsandbox')) await require('./lib/cx-winsandbox').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    if (!real && step('cx-safety')) await require('./lib/cx-safety').run({ page, call, check, shot, until, sleep, frameWith, root });
+    if (!real && step('cx-hiddenmodel')) await require('./lib/cx-hiddenmodel').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-chrome-signin')) await require('./lib/cx-chrome').runSignIn({ page, call, ext, check, shot, until, sleep, root });
+    if (!real && step('cx-chrome')) await require('./lib/cx-chrome').run({ page, call, ext, check, shot, until, sleep, frameWith, root });
+    if (!real && step('cx-chrome-settings')) await require('./lib/cx-chrome').runSettings({ page, call, ext, check, shot, until, sleep, frameWith, root });
+    /* A Codex page's message box and what is around it, with Codex the stand-in app-server (lib/cx-composer.js). */
+    if (!real && step('cx-composer-menu')) await require('./lib/cx-composer').menu({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-composer-page')) await require('./lib/cx-composer').page({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-composer-turn')) await require('./lib/cx-composer').turn({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-messages-chat')) await require('./lib/cx-messages').chatStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-edit')) await require('./lib/cx-messages').editStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-review')) await require('./lib/cx-messages').reviewStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* Codex's rows as its own page draws them, on Codex pages whose conversations the stand-in app-server runs. */
+    if (!real && step('cx-tl-plan')) await require('./lib/cx-timeline-rows').plan({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-cards')) await require('./lib/cx-timeline-rows').cards({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
       /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
          chat home and a Codex home of its own, so that its conversation host and its Claude Code folder are its own, its

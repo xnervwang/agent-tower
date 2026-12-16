@@ -18,7 +18,9 @@
  * this extension that OpenCode lead made that call, and deliver() sends the message under the supervisor's first line,
  * which names OpenCode lead by its key. Docs pass draws it as the user's message, as the user's own are drawn, with
  * small words under it naming OpenCode lead, whose name opens it. A forged request in OpenCode lead's name is
- * refused. A notice passed to deliver() reaches OpenCode lead as a message that is not the user's.
+ * refused. A notice passed to deliver() reaches OpenCode lead as a message that is not the user's. A rename with asked
+ * true that Docs pass makes on OpenCode lead's message is refused as not the user's own (chat/src/host/retitle.js), and
+ * the same rename typed by the user goes through.
  */
 const fs = require('fs');
 const path = require('path');
@@ -340,6 +342,40 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor crown', 'unread envelope'],
       expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab shows its title and then a crown, and no envelope. In the side bar\'s session list, the "OpenCode lead" row has a crown after its title and no envelope. No error notice.' });
+
+    // V7d. A rename a supervisor passes on is not one the user asked for: Docs pass calls set_title with asked true on
+    // OpenCode lead's message, the user having typed in it a few minutes before, and is refused, its title kept. The
+    // same words the user types there rename it.
+    const RENAME = (title) => `Use the set_title tool with asked true to rename this conversation to ${title}.`;
+    const results = (id, re) => {
+      try { return (((JSON.parse(fs.readFileSync(path.join(t.home, 'fake-backend.json'), 'utf8')).sessions[id] || {}).events) || []).filter((e) => e.type === 'toolResult' && re.test(e.content || '')).map((e) => e.content); } catch (_) { return null; }
+    };
+    const nextResult = async (id, re, known) => until(() => { const r = results(id, re); return r && r.length > known ? r[r.length - 1] : null; }, 60000);
+    const SENT = /^(Sent|Not sent|Not done|Unclear)/, TITLED = /^(Renamed|Not renamed|Unclear)/;
+    const titleNow = async () => ({ tab: await tabLabel(Y), listed: ((await listed(Y)) || {}).title || '' });
+    lf = await frameOf(X);
+    const sentBefore = (results(X, SENT) || []).length, titledBefore = (results(Y, TITLED) || []).length;
+    await lf.fill('#input', `Use the supervise_relay tool to pass ${docsKey} this message: Give the docs pass a clearer title.\n${RENAME('Relayed docs title')}`);
+    await lf.press('#input', 'Enter');
+    const relayed = await nextResult(X, SENT, sentBefore);
+    await idle(lf);
+    const refused = await nextResult(Y, TITLED, titledBefore);
+    const kept = await titleNow();
+    check(relayed === "Sent: it reached the conversation as the user's message." && refused === 'Not renamed: the latest message here before this rename that speaks for the user is one a supervisor passed on, '
+      + 'so it is not one the user asked for; rename it without asked, or suggest the title in your reply.' && kept.listed === 'Docs pass' && kept.tab.startsWith('Docs pass'),
+    "a rename with asked true that Docs pass makes on its supervisor's message is refused as not the user's own, and it keeps its title", { relayed, refused, kept });
+    const df2 = await frameOf(Y);
+    await until(() => df2.evaluate(() => document.body.dataset.status === 'idle' || null), 30000);
+    await df2.fill('#input', RENAME('Docs renamed'));
+    await df2.press('#input', 'Enter');
+    const renamed = await nextResult(Y, TITLED, titledBefore + 1);
+    await until(() => df2.evaluate(() => document.body.dataset.status === 'idle' || null), 30000);
+    const now = await until(async () => { const x = await titleNow(); return x.listed === 'Docs renamed' && x.tab.startsWith('Docs renamed') ? x : null; }, 15000) || await titleNow();
+    check(renamed === 'Renamed: the conversation is now titled "Docs renamed".' && now.listed === 'Docs renamed' && now.tab.startsWith('Docs renamed'),
+      'the same rename the user types in Docs pass itself goes through: its tab and Agent Tower\'s list take the new title', { renamed, now });
+    await df2.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
+    await picture('sv4-relayed-rename-refused', { features: ['supervisor message', 'rename asked by the user'],
+      expect: 'The chat tab of the conversation once called Docs pass, now titled "Docs renamed" on its tab. Near the end of its page: a message in the box with the purple bar holding "Give the docs pass a clearer title." and "Use the set_title tool with asked true to rename this conversation to Relayed docs title.", with "Relayed by OpenCode lead" under it, then a set_title tool row and the reply "It was not renamed."; after it the user\'s own message "Use the set_title tool with asked true to rename this conversation to Docs renamed." in the box with the blue bar, another set_title tool row and the reply "Renamed.". No error notice.' });
 
     // V8. Taken off the table, as the Supervisor panel writes it once nothing is ticked.
     writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });

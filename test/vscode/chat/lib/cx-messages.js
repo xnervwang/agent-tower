@@ -1,0 +1,525 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Codex conversation's messages, replies and their menus on a Codex page, for test/vscode/chat/run.js on the fake
+ * backend. Each step opens a page of its own the way New Codex Conversation in a Tab opens one: the window's Codex
+ * channel (agentTower.chat.codex.channels) starts the stand-in app-server the engine's checks run against
+ * (test/fake-codex-app-server.js, with test/fake-codex/goals.js answering for goals), in the window's folder made a git
+ * repository with main alone checked out for the step, as a project is. The turns the page draws are made up here
+ * through the view model (chat/src/ui/view-model.js) and posted to the page as the extension posts them.
+ *
+ *   cx-messages-chat     a command of Codex's own picked from the / menu (/init) is sent at once; Copy as Markdown in
+ *                        the header's Copy menu copies the conversation in Codex's own form; a reply's single line break
+ *                        is a line break and its table a scroll box named Table with no Copy table; the Copy under a
+ *                        reply says Copy response, and once clicked shows a check mark alone; the bar of a goal set with
+ *                        /goal <objective> is the row over Work locally, one panel with it, its Edit opens Edit goal
+ *                        with the goal's objective, its mark and a close button, and its Clear clears it; messages that
+ *                        could not be read are a warning line at the top of the log with Retry, which stays there when
+ *                        the log is drawn again
+ *   cx-messages-edit     only the latest message offers Edit message, "Please implement the plan." included and drawn
+ *                        as it was sent, while a message that carries out a changed plan is drawn "Yes, implement this
+ *                        plan" with no Edit; none does during a turn
+ *   cx-messages-review   /review's menu with no branch to compare with is Review uncommitted changes alone, and with
+ *                        branches or when they could not be read heads them with Review against a base branch, its rows
+ *                        words alone; a review request has Review mode under its message at its right; a review
+ *                        comment's row shows its card over it; a plugin a message names is drawn as the plugin in the
+ *                        message's words, which opens the Plugins section of Codex Settings
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
+const EDITOR = '#workbench\\.parts\\.editor';
+const CHANNELS = 'agentTower.chat.codex.channels';
+const QUIET = 'agentTower.notifications.waiting';
+
+/* ---- the page ---- */
+
+/* `folder` made a git repository with one commit on main and a file changed since, unless it is one already: a function
+   that undoes it, or one that does nothing. */
+function makeRepo(folder) {
+  const dot = path.join(folder, '.git');
+  if (fs.existsSync(dot)) return () => {};
+  const git = (...args) => cp.execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args],
+    { cwd: folder, stdio: 'pipe', encoding: 'utf8' });
+  git('init', '-q');
+  git('checkout', '-q', '-B', 'main');
+  fs.mkdirSync(path.join(folder, 'expenses'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'expenses', 'budgets.py'), 'def total(rows):\n    return sum(r.amount for r in rows)\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'Start');
+  fs.appendFileSync(path.join(folder, 'expenses', 'budgets.py'), '\n\ndef months(rows):\n    return list({r.month for r in rows})\n');
+  return () => { try { fs.rmSync(dot, { recursive: true, force: true }); } catch (_) { /* left */ } };
+}
+
+/* The Codex page in front, once its scripts have run. */
+const codexFrame = (t, ms = 30000) => t.until(async () => {
+  const f = await t.frameWith(t.page, 'body[data-agent="Codex"] #input', ms);
+  if (!f) return null;
+  return (await f.evaluate(() => !!document.body.dataset.status).catch(() => false)) ? f : null;
+}, ms);
+
+/* Runs `body` on a new Codex page in the window's folder made a repository, the channel set to the stand-in program
+   for it; the tab is closed and the setting and the folder are as they were after it. */
+async function onCodexPage(t, what, body) {
+  const { call, check, sleep } = t;
+  const { setting } = require('./window').helpers(call);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-messages-'));
+  const log = path.join(dir, 'fake-codex.jsonl');
+  const goals = path.join(dir, 'goals.json');
+  const undo = t.folder ? makeRepo(t.folder) : () => {};
+  /* The stand-in program lists a conversation of its own waiting for an approval; with no notice of it, nothing covers
+     the message box in the pictures. */
+  await setting(QUIET, false).catch(() => {});
+  try {
+    await setting(CHANNELS, [{ name: 'Codex', program: process.execPath, args: [FAKE],
+      env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: GOALS, FAKE_CODEX_GOALS: goals } }]);
+    await sleep(500);
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
+    await sleep(1500);
+    const chat = await codexFrame(t);
+    if (!check(!!chat, `a Codex page opens for ${what} through the Codex channel`, { methods: methodsOf(log) })) return;
+    await body({ chat, log, goals, again: () => codexFrame(t) });
+  } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await setting(CHANNELS, undefined).catch(() => {});
+    await setting(QUIET, undefined).catch(() => {});
+    undo();
+  }
+}
+
+/* What the stand-in program was asked, in order. */
+function requestsOf(log) {
+  try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
+}
+const methodsOf = (log) => requestsOf(log).map((r) => r.method);
+
+/* The view of a Codex conversation of `turns`, each { user, review, attachments, said: [words or { command }], open }:
+   its message, then its words and calls in order; a turn with `open` is still running. */
+function viewOf(turns, title = '') {
+  const now = Date.now();
+  let n = 0;
+  const at = () => now - 600000 + (n++) * 1000;
+  const events = [];
+  turns.forEach((x, i) => {
+    events.push({ type: 'userMessage', text: x.user, at: at(), ...(x.review ? { review: true } : {}), ...(x.attachments ? { attachments: x.attachments } : {}) });
+    events.push({ type: 'turnStart', turnId: `cxm${i}`, at: at() });
+    (x.said || []).forEach((s, k) => {
+      if (typeof s === 'string') { events.push({ type: 'text', delta: s, at: at() }); return; }
+      events.push({ type: 'toolCall', id: `cxm${i}-${k}`, name: 'exec_command', input: { command: s.command }, at: at() });
+      events.push({ type: 'toolResult', id: `cxm${i}-${k}`, content: s.output || '', isError: false, at: at() });
+    });
+    if (!x.open) events.push({ type: 'turnEnd', turnId: `cxm${i}`, reason: 'endTurn', at: at() });
+  });
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduceAll(events, s, now);
+  const v = vm.toView(s);
+  return { items: v.items, head: { ...v.head, ...(title ? { title } : {}) } };
+}
+/* Posts view `v` to the page as the extension posts a whole log, and waits for its last reply's words. */
+async function draw(t, chat, v, last) {
+  await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+  return t.until(() => chat.evaluate((w) => (document.getElementById('log').textContent.includes(w) ? true : null), last), 10000);
+}
+const post = (chat, m) => chat.evaluate((x) => window.postMessage({ ...x, now: Date.now() }, '*'), m);
+/* The run's shot, with VS Code's notifications cleared first. */
+const picture = (t) => async (name, opts) => {
+  await t.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  return t.shot(name, opts);
+};
+const clipboard = (t) => t.call('return vscode.env.clipboard.readText();');
+const clearClipboard = (t) => t.call('await vscode.env.clipboard.writeText(""); return true;');
+
+/* The rows of the / menu, or null while it is closed: each one's words, class and whether it has an icon. */
+function readMenu() {
+  const m = document.getElementById('menu');
+  if (!m || m.hidden) return null;
+  return [...m.children].map((r) => ({ text: r.textContent.replace(/\s+/g, ' ').trim(), item: r.classList.contains('menu-item'), label: r.classList.contains('model-group-label'),
+    empty: r.classList.contains('menu-empty'), icon: !!r.querySelector('.codicon'), name: (r.querySelector('.menu-name') || {}).textContent || '', index: r.dataset.index || '' }));
+}
+/* Types `text` into the empty box and waits for the / menu. */
+async function slashMenu(t, chat, text = '/') {
+  await chat.fill('#input', '');
+  await chat.click('#input');
+  await chat.type('#input', text);
+  return t.until(() => chat.evaluate(readMenu).then((r) => (r && r.length ? r : null)), 8000);
+}
+
+/* ---- cx-messages-chat ---- */
+
+const MD_TURN = [{ user: 'Fix the tests', said: ['Looking at them.', { command: "/bin/bash -lc 'npm test'", output: 'ok' }, 'They pass now.'] }];
+const MD_TITLE = 'Tests #1 fix';
+/* Codex's own page's Copy as Markdown of MD_TURN under MD_TITLE: the title's # escaped, your message quoted, the work
+   before the answer quoted in a fold of its messages with the command in a fold of its own, without its shell. */
+const MD_COPY = '# Tests \\#1 fix\n\n> Fix the tests\n\n<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>\n\nThey pass now.\n';
+const TABLE_REPLY = 'Totals by month:\nJanuary is up, February is down.\n\n| Month | Total |\n| --- | --- |\n| January | 12 |\n| February | 9 |';
+const GOAL = 'Ship the parser fix with its tests';
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder } */
+async function chatStep(t) {
+  const { page, call, check, until } = t;
+  const shot = picture(t);
+  await onCodexPage(t, 'its messages and replies', async ({ chat: first, log, goals, again }) => {
+    let chat = first;
+
+    // 957. /init, a command of Codex's own, picked from the / menu is sent at once.
+    const rows = await slashMenu(t, chat, '/ini');
+    /* Codex's page names its commands by their titles: /init is Init. */
+    const init = (rows || []).find((r) => r.item && r.name === 'Init');
+    check(!!init && /Create an AGENTS\.md file/.test(init.text), 'the / menu of a new Codex conversation in a project lists Init, its /init', rows);
+    await shot('cxm1-slash-init', { features: ['codex slash agent command'], part: EDITOR,
+      expect: 'A new Codex conversation, with the list of commands open over the message box, which holds "/ini". The list has the row "Init" with its description "Create an AGENTS.md file with instructions for Codex", lit. Nothing is sent yet: the log above has no message.' });
+    const before = methodsOf(log).filter((m) => m === 'turn/start').length;
+    const waited = await chat.evaluate(() => document.body.dataset.conversation || '');
+    if (init) await chat.click(`#menu .menu-item[data-index="${init.index}"]`);
+    const sent = await until(() => (methodsOf(log).filter((m) => m === 'turn/start').length > before ? true : null), 15000);
+    /* The conversation that waited for its first message gives way to the one started for it, whose page this becomes
+       (chat/src/ui/chat-panel.js adoptsPage). */
+    chat = (await until(async () => {
+      const f = await again();
+      return f && (await f.evaluate((w) => document.body.dataset.conversation !== w, waited).catch(() => false)) ? f : null;
+    }, 15000)) || (await again()) || chat;
+    const box = await chat.evaluate(() => ({ input: document.getElementById('input').value, menu: !!document.getElementById('menu') && !document.getElementById('menu').hidden,
+      conversation: document.body.dataset.conversation })).catch(() => null);
+    check(!!sent && !!box && box.input.trim() === '' && !box.menu,
+      'picked from the menu, /init goes to Codex at once, with no token left in the box and the menu closed', { sent: !!sent, box, waited, methods: methodsOf(log).slice(-6) });
+    const ran = await until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' && document.querySelector('#log .msg.user') ? document.querySelector('#log .msg.user').textContent.replace(/\s+/g, ' ').trim() : null)).catch(() => null), 30000);
+    check(!!ran, 'the turn it started is drawn and over', ran);
+
+    // 954. A goal set with /goal <objective>: the goal bar over Work locally, and Edit goal.
+    await chat.fill('#input', `/goal ${GOAL}`);
+    await chat.press('#input', 'Enter');
+    const bar = await until(() => chat.evaluate(() => {
+      const g = document.querySelector('.goal-bar');
+      if (!g || g.hidden) return null;
+      const w = g.nextElementSibling;
+      const gs = getComputedStyle(g), r = g.getBoundingClientRect();
+      const ws = w ? getComputedStyle(w) : null, wr = w ? w.getBoundingClientRect() : null;
+      return { text: g.textContent.replace(/\s+/g, ' ').trim(), next: w ? w.className : '', whereShown: !!w && !w.hidden && w.getClientRects().length > 0,
+        left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), wLeft: wr && Math.round(wr.left), wRight: wr && Math.round(wr.right), wTop: wr && Math.round(wr.top),
+        topRadius: gs.borderTopLeftRadius, bottomRadius: gs.borderBottomLeftRadius, bottomBorder: gs.borderBottomWidth, fill: gs.backgroundColor,
+        wTopBorder: ws && ws.borderTopWidth, wRadius: ws && ws.borderTopLeftRadius, wFill: ws && ws.backgroundColor,
+        buttons: [...g.querySelectorAll('button')].map((b) => b.title || b.getAttribute('aria-label') || '') };
+    }), 15000);
+    check(!!bar && requestsOf(log).some((q) => q.method === 'thread/goal/set' && q.params && q.params.objective === GOAL),
+      '/goal <objective> sets the conversation\'s goal in Codex', { bar, goalCalls: requestsOf(log).filter((q) => /^thread\/goal\//.test(q.method)) });
+    check(!!bar && /Pursuing goal/.test(bar.text) && bar.text.includes(GOAL) && /\bcx-where\b/.test(bar.next) && bar.whereShown,
+      'the goal bar is the row right over Work locally', bar);
+    check(!!bar && Math.abs(bar.left - bar.wLeft) <= 1 && Math.abs(bar.right - bar.wRight) <= 1 && Math.abs(bar.bottom - bar.wTop) <= 1
+      && bar.topRadius !== '0px' && bar.bottomRadius === '0px' && bar.bottomBorder === '0px' && bar.wTopBorder === '0px' && bar.wRadius === '0px' && bar.fill === bar.wFill,
+    "with Work locally it is one panel: as wide, the same fill, the bar's corners round at the top, no line between the two", bar);
+    await page.mouse.move(2, 450);
+    await shot('cxm5-goal-bar', { features: ['codex goal bar'], part: EDITOR,
+      expect: 'Over the message box one panel of two rows: on top the goal\'s row, a target mark, "Pursuing goal" and "Ship the parser fix with its tests" with the time it has been pursued (a few seconds) and at its right the Clear, Pause and Edit buttons; right under it, with no line between them, "Work locally" with its desktop icon. The two rows are as wide as each other and have the same background, the panel\'s top corners round, and the message box is right under it.' });
+    const edit = await until(() => chat.evaluate(() => { const b = [...document.querySelectorAll('.goal-bar button')].find((x) => (x.title || x.getAttribute('aria-label')) === 'Edit goal'); if (b) b.click(); return b ? true : null; }), 5000);
+    const dialog = edit ? await until(() => chat.evaluate(() => {
+      const c = document.querySelector('.goal-edit-cover');
+      if (!c || c.hidden) return null;
+      const b = c.querySelector('.goal-edit'), s = getComputedStyle(b), mark = b.querySelector('.goal-edit-mark'), x = b.querySelector('.goal-edit-close');
+      const save = b.querySelector('.goal-edit-save');
+      return { title: (b.querySelector('.goal-edit-title') || {}).textContent || '', value: b.querySelector('.goal-edit-text').value,
+        mark: !!mark && !!mark.querySelector('.codicon-target') && mark.getAttribute('aria-hidden') === 'true', close: x ? x.getAttribute('aria-label') : '',
+        closeRight: x ? Math.round(b.getBoundingClientRect().right - x.getBoundingClientRect().right) : null, width: Math.round(b.getBoundingClientRect().width),
+        text: Math.round(b.querySelector('.goal-edit-text').getBoundingClientRect().width), radius: s.borderTopLeftRadius, padding: s.paddingTop,
+        save: save ? { off: save.disabled, opacity: getComputedStyle(save).opacity } : null,
+        buttons: [...b.querySelectorAll('.edit-actions button')].map((y) => y.textContent.trim()) };
+    }), 10000) : null;
+    check(!!dialog && dialog.title === 'Edit goal' && dialog.value === GOAL && dialog.buttons.join(', ') === 'Cancel, Save' && dialog.save && dialog.save.off,
+      "the goal bar's Edit opens Edit goal with the goal's objective, Save waiting for other words", dialog);
+    check(!!dialog && dialog.mark && dialog.close === 'Close' && dialog.closeRight !== null && dialog.closeRight <= 24 && dialog.radius === '16px' && dialog.padding === '20px',
+      "the box has the goal's mark over its title and a close button at its top right, with corners of 16 and room of 20 inside", dialog);
+    check(!!dialog && Math.abs(dialog.width - 420) <= 1,
+      "the box is 420 pixels wide from edge to edge, as Codex's own Edit goal is", dialog);
+    await page.mouse.move(2, 450);
+    await shot('cxm6-edit-goal', { features: ['codex goal bar'], part: EDITOR,
+      expect: 'Over the dimmed page a box with round corners: at its top left a small rounded square holding a target mark, at its top right a small close button (×), then "Edit goal" in larger bold words, a tall text box holding "Ship the parser fix with its tests", and Cancel and a dimmed Save at its bottom right.' });
+    await chat.evaluate(() => { const x = document.querySelector('.goal-edit-cover .goal-edit-close'); if (x) x.click(); });
+    const shut = await until(() => chat.evaluate(() => { const c = document.querySelector('.goal-edit-cover'); return c && c.hidden && document.activeElement === document.getElementById('input') ? true : null; }), 5000);
+    check(!!shut, 'its close button closes it, as Cancel does, the focus back in the message box', shut);
+    await chat.evaluate(() => { const b = [...document.querySelectorAll('.goal-bar button')].find((x) => (x.title || x.getAttribute('aria-label')) === 'Clear goal'); if (b) b.click(); });
+    const cleared = await until(() => chat.evaluate(() => { const g = document.querySelector('.goal-bar'); return !g || g.hidden ? true : null; }), 10000);
+    check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });
+
+    // 936. Copy as Markdown in the header's Copy menu.
+    if (!check(!!(await draw(t, chat, viewOf(MD_TURN, MD_TITLE), 'They pass now.')), 'the page draws the turn to copy', null)) return;
+    await clearClipboard(t);
+    await chat.click('[data-act="actions"]');
+    const copyRow = await until(() => chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((x) => x.textContent.trim() === 'Copy'); return b ? true : null; }), 5000);
+    if (copyRow) await chat.evaluate(() => { [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((x) => x.textContent.trim() === 'Copy').click(); });
+    const sub = await until(() => chat.evaluate(() => { const s = document.querySelector('.cx-pop.cx-sub'); return s ? [...s.querySelectorAll('.cx-pop-item')].map((b) => b.textContent.trim()) : null; }), 5000);
+    check(!!sub && sub.includes('Copy as Markdown'), "the header's Chat actions has Copy, whose menu has Copy as Markdown", sub);
+    await shot('cxm2-copy-as-markdown', { features: ['codex copy as markdown'], part: EDITOR,
+      expect: 'A Codex conversation titled "Tests #1 fix": "Fix the tests" as your message, then "Looking at them.", a row of the command npm test with its output "ok", and the reply "They pass now.". At the top right the Chat actions menu is open with Copy, and beside it Copy\'s own menu with "Copy deeplink", "Copy as Markdown" and "Copy working directory".' });
+    await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop.cx-sub .cx-pop-item')].find((x) => x.textContent.trim() === 'Copy as Markdown'); if (b) b.click(); });
+    const md = await until(async () => { const c = await clipboard(t); return c ? c : null; }, 8000);
+    check(md === MD_COPY,
+      "Copy as Markdown copies the conversation in Codex's own form: the title's # escaped, the message quoted, the work before the answer in a fold of its messages, the command without its shell in a fold of its own, one line break at the end", { got: md, want: MD_COPY });
+
+    // 976 and 977. A reply's line break and table; the Copy under it.
+    const tableTurn = [{ user: 'Show the totals', said: [TABLE_REPLY] }];
+    if (!check(!!(await draw(t, chat, viewOf(tableTurn, 'Totals'), 'February')), 'the page draws the reply with a table', null)) return;
+    const reply = await chat.evaluate(() => {
+      const r = [...document.querySelectorAll('#log .msg.reply')].pop();
+      if (!r) return null;
+      const p = r.querySelector('.md p');
+      const scroll = r.querySelector('.md-table > .table-scroll');
+      const copy = r.querySelector('button.reply-copy');
+      return { lines: p ? p.innerText.split('\n') : [], br: !!(p && p.querySelector('br')), table: !!(scroll && scroll.querySelector('table')),
+        role: scroll ? scroll.getAttribute('role') : '', name: scroll ? scroll.getAttribute('aria-label') : '',
+        copyTable: !!r.querySelector('.table-copy') || [...r.querySelectorAll('button')].some((b) => /Copy table/.test(b.textContent + (b.title || '') + (b.getAttribute('aria-label') || ''))),
+        tip: copy ? copy.title : '', label: copy ? copy.getAttribute('aria-label') : '' };
+    });
+    check(!!reply && reply.br && reply.lines.join('|') === 'Totals by month:|January is up, February is down.',
+      "a reply's single line break is a line break on a Codex page", reply);
+    check(!!reply && reply.table && reply.role === 'group' && reply.name === 'Table' && !reply.copyTable,
+      'its table is in a scroll box of its own, a group named Table, with no Copy table', reply);
+    check(!!reply && reply.tip === 'Copy response' && reply.label === 'Copy response to clipboard',
+      'the Copy under the reply says Copy response, and Copy response to clipboard to a screen reader', reply);
+    await page.mouse.move(2, 450);
+    await shot('cxm3-reply-breaks-table', { features: ['codex reply breaks and tables'], part: EDITOR,
+      expect: 'A Codex reply: "Totals by month:" and "January is up, February is down." on two lines of one paragraph, then a table with the columns Month and Total and the rows January 12 and February 9, in a box with a thin border and round corners; no "Copy table" button anywhere on or over the table. Under the reply its small Copy, Bookmark and More actions buttons. A green notice "Copied conversation as Markdown" from the copy before may still show at the top.' });
+    await clearClipboard(t);
+    const clicked = Date.now();
+    await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply button.reply-copy')].pop(); if (b) { b.dataset.cxmClicked = '1'; b.click(); } });
+    const copied = await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply button.reply-copy')].pop(); return b ? { check: !!b.querySelector('.codicon-check'), copy: !!b.querySelector('.codicon-copy'), tip: b.title, label: b.getAttribute('aria-label') } : null; });
+    await shot('cxm4-reply-copied', { features: ['codex reply copy'], part: EDITOR, settle: 100,
+      expect: 'The same reply right after its Copy was clicked: under it the first of the small buttons shows a check mark in place of the copy icon, with no words such as "Copied" beside it; the Bookmark and More actions buttons beside it are unchanged. A green notice "Copied conversation as Markdown" from the copy before may still show at the top.' });
+    const got = await until(async () => { const c = await clipboard(t); return c ? c : null; }, 8000);
+    check(!!copied && copied.check && !copied.copy && copied.tip === 'Copy response' && copied.label === 'Copy response to clipboard' && got === TABLE_REPLY,
+      'clicked, it copies the reply as the agent wrote it and shows a check mark alone, its hover and name unchanged', { copied, got });
+    const readCopy = () => chat.evaluate(() => {
+      const b = [...document.querySelectorAll('#log .msg.reply button.reply-copy')].pop();
+      return b ? { copy: !!b.querySelector('.codicon-copy'), check: !!b.querySelector('.codicon-check'), tip: b.title, same: b.dataset.cxmClicked === '1', seen: document.visibilityState } : null;
+    });
+    const back = await until(() => readCopy().then((x) => (x && x.copy ? { ...x, after: Date.now() - clicked } : null)), 10000, 200);
+    check(!!back && back.tip === 'Copy response' && back.after >= 1900 && back.after <= 3500,
+      'two seconds after the click it shows the copy icon again', back || { ...(await readCopy()), after: Date.now() - clicked });
+
+    // 975. Messages that could not be read: a warning line at the top of the log.
+    await post(chat, { type: 'historyFailed', failed: true });
+    const readLine = () => chat.evaluate(() => {
+      const l = document.getElementById('loadBar'), log = document.getElementById('log');
+      if (!l) return null;
+      const r = l.querySelector('.load-retry'), rs = r ? getComputedStyle(r) : null;
+      const before = [];
+      for (let n = log.firstElementChild; n && n !== l && before.length < 4; n = n.nextElementSibling) before.push({ tag: n.tagName, cls: String(n.className), id: n.id, shown: n.getClientRects().length > 0, text: n.textContent.slice(0, 40) });
+      return { first: log.firstElementChild === l, before, shown: !l.hidden && l.getClientRects().length > 0, warning: !!l.querySelector('.codicon-warning'),
+        lead: (l.querySelector('b.warning-head') || {}).textContent || '', text: l.textContent.replace(/\s+/g, ' ').trim(),
+        retry: r ? { off: r.disabled, border: rs.borderTopStyle, fill: rs.backgroundColor } : null, role: l.getAttribute('role') };
+    });
+    const line = await until(() => readLine().then((x) => (x && x.shown ? x : null)), 5000);
+    check(!!line && line.first && line.warning && line.lead && line.text === 'Couldn’t load this session’s earlier messages.Retry' && line.retry && !line.retry.off
+      && line.retry.border === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(line.retry.fill),
+    "messages that could not be read are a warning line at the top of the log, its first words bold, with Retry as a link after them", line);
+    await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; });
+    await page.mouse.move(2, 450);
+    await shot('cxm7-history-failed', { features: ['codex history not read'], part: EDITOR,
+      expect: 'At the very top of the log, before the message "Show the totals", one line: a warning sign in the warning colour, "Couldn’t load this session’s earlier messages" in bold and its full stop, and right after it "Retry" in the link colour with no button box around it. No banner or bar over the log says "Couldn\'t load messages". A green notice "Copied conversation as Markdown" from a copy before may still show at the top.' });
+    await draw(t, chat, viewOf(tableTurn, 'Totals'), 'February');
+    const redrawn = await readLine();
+    check(!!redrawn && redrawn.first && redrawn.shown, 'the log drawn again keeps the line at its top', redrawn);
+    await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; });
+    await page.mouse.move(2, 450);
+    await shot('cxm7b-history-failed-redrawn', { features: ['codex history not read'], part: EDITOR,
+      expect: 'The same conversation after its log was drawn again: the line with the warning sign, "Couldn’t load this session’s earlier messages." and "Retry" is still the very first row of the log, above the message "Show the totals" and its reply with the table, not under them.' });
+    await chat.evaluate(() => { const r = document.querySelector('#loadBar .load-retry'); if (r) r.click(); });
+    const asked = await readLine();
+    check(!!asked && (asked.retry.off || !asked.shown), 'Retry asks to read them again and waits', asked);
+    await post(chat, { type: 'historyFailed', failed: false });
+    const gone = await until(() => readLine().then((x) => (x && !x.shown ? x : null)), 5000);
+    check(!!gone, 'once they are read the line goes', gone || await readLine());
+  });
+}
+
+/* ---- cx-messages-edit ---- */
+
+const CHANGED_PLAN = 'PLEASE IMPLEMENT THIS PLAN:\n1. Fix the parser\n2. Run the tests';
+
+/* Each message of yours on the page: its words, whether it carries out a changed plan, and whether it offers Edit. */
+function readUsers() {
+  return [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].map((m) => {
+    const b = m.querySelector('button.edit-msg');
+    return { text: (m.querySelector('.bubble') || {}).textContent || '', implement: m.classList.contains('cx-implement'),
+      edit: !!b && !b.hidden && getComputedStyle(b).display !== 'none', status: document.body.dataset.status };
+  });
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder } */
+async function editStep(t) {
+  const { check, until } = t;
+  const shot = picture(t);
+  await onCodexPage(t, 'Edit message', async ({ chat }) => {
+    const hoverLast = async () => {
+      const box = (await chat.$$('#log .msg.user:not(.queued-msg) .user-box')).pop();
+      if (box) await box.hover().catch(() => {});
+    };
+
+    // 966 and 967. Only the latest message offers Edit message, "Please implement the plan." included.
+    const three = [{ user: 'Plan the parser fix.', said: ['Here is the plan.'] }, { user: CHANGED_PLAN, said: ['Done with the plan.'] },
+      { user: 'Please implement the plan.', said: ['Implemented.'] }];
+    if (!check(!!(await draw(t, chat, viewOf(three, 'Parser fix'), 'Implemented.')), 'the page draws three turns', null)) return;
+    const a = await until(() => chat.evaluate(readUsers).then((u) => (u.length === 3 && u[0].status === 'idle' ? u : null)), 8000);
+    check(!!a && a.map((u) => u.text).join(' | ') === 'Plan the parser fix. | Yes, implement this plan | Please implement the plan.'
+      && a.map((u) => u.implement).join() === 'false,true,false',
+    'a message that carries out a changed plan is drawn "Yes, implement this plan", and "Please implement the plan." as it was sent', a);
+    check(!!a && a.map((u) => u.edit).join() === 'false,false,true', 'only the latest message offers Edit message, "Please implement the plan." too', a);
+    await hoverLast();
+    await shot('cxm8-edit-latest', { features: ['codex edit latest message', 'codex implement plan message'], part: EDITOR,
+      expect: 'A Codex conversation of three turns: your "Plan the parser fix.", then your "Yes, implement this plan" (not the plan\'s words in capitals), then your "Please implement the plan." under the pointer, each with its reply. Over the right end of the last message, the one under the pointer, a small row of buttons: copy, a pencil (Edit message), "Fork from here" and "Rewind to here".' });
+    await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user button.edit-msg')].pop(); if (b) b.click(); });
+    const box = await until(() => chat.evaluate(() => { const a2 = document.querySelector('#log .edit-box .edit-text'); return a2 ? a2.value : null; }), 5000);
+    check(box === 'Please implement the plan.', 'Edit message on it opens the box with its words', box);
+    await chat.evaluate(() => { const c = document.querySelector('#log .edit-box .edit-cancel'); if (c) c.click(); });
+
+    // The latest one carries out a changed plan: none offers Edit.
+    const changed = [{ user: 'Please implement the plan.', said: ['Implemented.'] }, { user: CHANGED_PLAN, said: ['Done with the changed plan.'] }];
+    if (!check(!!(await draw(t, chat, viewOf(changed, 'Parser fix'), 'Done with the changed plan.')), 'the page draws two turns', null)) return;
+    const b = await until(() => chat.evaluate(readUsers).then((u) => (u.length === 2 && u[1].implement ? u : null)), 8000);
+    check(!!b && b[1].text === 'Yes, implement this plan' && b.map((u) => u.edit).join() === 'false,false',
+      'with the latest message carrying out a changed plan, it is drawn "Yes, implement this plan" and no message offers Edit message', b);
+    await hoverLast();
+    await shot('cxm9-implement-changed-plan', { features: ['codex implement plan message'], part: EDITOR,
+      expect: 'Two turns: your "Please implement the plan." with its reply "Implemented.", then your "Yes, implement this plan" under the pointer with its reply "Done with the changed plan.". The message under the pointer may show a small row of buttons over its right end, but no pencil (Edit message) among them; no words "PLEASE IMPLEMENT THIS PLAN" show anywhere.' });
+
+    // During a turn none does.
+    const running = [...three.slice(0, 2), { user: 'Please implement the plan.', said: ['Working on it.'], open: true }];
+    await draw(t, chat, viewOf(running, 'Parser fix'), 'Working on it.');
+    const c = await until(() => chat.evaluate(readUsers).then((u) => (u.length === 3 && u[0].status !== 'idle' ? u : null)), 8000);
+    check(!!c && c.every((u) => !u.edit), 'while a turn runs no message offers Edit message', c);
+    await draw(t, chat, viewOf(three, 'Parser fix'), 'Implemented.');
+  });
+}
+
+/* ---- cx-messages-review ---- */
+
+/* A reply that leaves two review comments, on lines of their own, as Codex's review writes them. */
+const reviewReply = (file) => [
+  'I found two problems in the change.',
+  '',
+  `::code-comment{title="[P1] The total leaves out refunds" body="The refunds are never taken off, so the total is too high whenever a row is a refund." file="${file}" start=2 end=2 priority=1}`,
+  `::code-comment{title="[P2] Months come out of order" body="A set has no order; sort the months before they are listed." file="${file}" start=6 priority=2}`,
+].join('\n');
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder } */
+async function reviewStep(t) {
+  const { page, check, until, sleep } = t;
+  const shot = picture(t);
+  await onCodexPage(t, 'code review', async ({ chat }) => {
+    // 955. /review's menu.
+    const rows = await slashMenu(t, chat, '/rev');
+    /* Codex's page names /review Code review. */
+    const review = (rows || []).find((r) => r.item && r.name === 'Code review');
+    check(!!review, 'in a git repository the / menu lists Code review, its /review', rows);
+    if (review) await chat.click(`#menu .menu-item[data-index="${review.index}"]`);
+    const none = await until(() => chat.evaluate(readMenu).then((r) => (r && r.length && !r.some((x) => /Loading branches/.test(x.text)) ? r : null)), 8000);
+    check(!!none && none.map((r) => r.text).join(' | ') === 'Review uncommitted changes' && !none.some((r) => r.icon),
+      "with no branch to compare with, /review's menu is Review uncommitted changes alone, with no heading and no icon", none);
+    await shot('cxm10-review-menu', { features: ['codex review menu'], part: EDITOR,
+      expect: 'The message box holds "/review " and over it a small list with one row, "Review uncommitted changes", in plain words with no icon before it; there is no heading "Review against a base branch" and no other row.' });
+    await post(chat, { type: 'reviewBranches', seq: 1, branches: [], error: true });
+    const failed = await until(() => chat.evaluate(readMenu).then((r) => (r && r.some((x) => /Unable to load branches/.test(x.text)) ? r : null)), 5000);
+    check(!!failed && failed.map((r) => r.text).join(' | ') === 'Review uncommitted changes | Review against a base branch | Unable to load branches | Retry',
+      'branches that could not be read are Unable to load branches with Retry under Review against a base branch', failed);
+    await post(chat, { type: 'reviewBranches', seq: 1, branches: ['origin/main', 'feature/parser'] });
+    const listed = await until(() => chat.evaluate(readMenu).then((r) => (r && r.some((x) => x.text === 'feature/parser') ? r : null)), 5000);
+    check(!!listed && listed.map((r) => r.text).join(' | ') === 'Review uncommitted changes | Review against a base branch | origin/main | feature/parser'
+      && listed.filter((r) => r.item).every((r) => !r.icon) && listed[1].label,
+    'branches to compare with come under the heading Review against a base branch, each row its words alone', listed);
+    await shot('cxm11-review-branches', { features: ['codex review menu'], part: EDITOR,
+      expect: 'The same list now with "Review uncommitted changes", then the small grey heading "Review against a base branch", then the rows "origin/main" and "feature/parser"; no row has an icon before its words.' });
+    await page.keyboard.press('Escape');
+    await chat.fill('#input', '');
+
+    // 955. Review mode under the request, and a review comment's card.
+    const file = t.folder ? path.join(t.folder, 'expenses', 'budgets.py') : '/w/expenses/budgets.py';
+    const turns = [{ user: 'Review uncommitted changes', review: true, said: [reviewReply(file)] }];
+    if (!check(!!(await draw(t, chat, viewOf(turns, 'Code review'), 'I found two problems')), 'the page draws a review and its comments', null)) return;
+    const mark = await until(() => chat.evaluate(() => {
+      const m = document.querySelector('#log .msg.user .review-mark');
+      if (!m) return null;
+      const box = m.closest('.msg').querySelector('.user-box');
+      const range = document.createRange();
+      range.selectNodeContents(m);
+      const words = range.getBoundingClientRect(), b = box.getBoundingClientRect(), s = getComputedStyle(m);
+      return { text: m.textContent, afterBox: m.previousElementSibling === box, inMeta: !!m.closest('.meta, .time'), below: words.top >= b.bottom - 1,
+        rightGap: Math.round(b.right - words.right), align: s.textAlign, border: s.borderTopStyle, badge: !!document.querySelector('#log .wake-badge.review-badge') };
+    }), 8000);
+    check(!!mark && mark.text === 'Review mode' && mark.afterBox && !mark.inMeta && mark.below && Math.abs(mark.rightGap) <= 2 && mark.align === 'right' && mark.border === 'none' && !mark.badge,
+      'a review request has Review mode under its message, at its right edge, in no box and not in the line of its time', mark);
+    await chat.hover('#input');
+    await shot('cxm12-review-mode', { features: ['codex review mode'], part: EDITOR,
+      expect: 'Your message "Review uncommitted changes" with "Review mode" in small grey words on a line of its own under it, its right edge at the message\'s right edge, in no box and not beside the message\'s time. Under it the reply "I found two problems in the change." and a card "2 comments" with two rows, "P1 The total leaves out refunds expenses/budgets.py:2" and "P2 Months come out of order expenses/budgets.py:6"; no ::code-comment text shows anywhere.' });
+    const comments = await chat.evaluate(() => [...document.querySelectorAll('#log .cx-comments .cx-comment')].map((b) => b.getAttribute('aria-label')));
+    check(comments.length === 2 && /^View The total leaves out refunds in expenses\/budgets\.py:2$/.test(comments[0]),
+      "the reply's two review comments are rows of a card of comments, each named for its title and where it is", comments);
+    const row = await chat.$('#log .cx-comments .cx-comment');
+    if (row) await row.hover();
+    const tip = await until(() => chat.evaluate(() => {
+      const h = document.querySelector('.cx-comment-hover');
+      if (!h || h.hidden) return null;
+      const r = document.querySelector('#log .cx-comments .cx-comment').getBoundingClientRect(), card = document.querySelector('#log .cx-comments').getBoundingClientRect();
+      const hr = h.getBoundingClientRect(), head = h.querySelector('.cx-comment-hover-head');
+      return { head: head ? [...head.children].map((c) => c.textContent.trim()).join(' ') : '', badge: (h.querySelector('.cx-comment-badge') || {}).textContent || '',
+        line: head ? getComputedStyle(head).borderBottomStyle : '', title: (h.querySelector('.cx-comment-hover-title') || {}).textContent || '',
+        body: (h.querySelector('.cx-comment-hover-body') || {}).textContent || '', onBody: h.parentElement === document.body,
+        gap: Math.round(r.top - hr.bottom), insetLeft: Math.round(hr.left - card.left), insetRight: Math.round(card.right - hr.right) };
+    }), 5000);
+    check(!!tip && tip.badge === 'P1' && tip.head === 'P1 expenses/budgets.py:2' && tip.title === 'The total leaves out refunds' && /^The refunds are never taken off/.test(tip.body) && tip.onBody,
+      "pointing at a comment's row shows its card: its priority and where it is, then its title and its words", tip);
+    check(!!tip && Math.abs(tip.gap - 12) <= 1 && Math.abs(tip.insetLeft - 32) <= 1 && Math.abs(tip.insetRight - 32) <= 1,
+      'the card is 12 pixels over the row, as wide as the comments\' card less 32 at each side', tip);
+    await shot('cxm13-review-comment-card', { features: ['codex review comment card'], part: EDITOR,
+      expect: 'The same review, the pointer on the comments\' first row "P1 The total leaves out refunds expenses/budgets.py:2", which is lit. Over it floats a card: "P1" in a small box and "expenses/budgets.py:2" on its first line, a line across under that, then "The total leaves out refunds" and under it "The refunds are never taken off, so the total is too high whenever a row is a refund.". The card is narrower than the comments\' card by the same width on both sides and ends a little above the row, which it does not cover; it may cover the comments\' heading and the Review mode line above.' });
+    await chat.hover('#input');
+    const away = await until(() => chat.evaluate(() => { const h = document.querySelector('.cx-comment-hover'); return !h || h.hidden ? true : null; }), 3000);
+    check(!!away, 'the card goes when the pointer leaves the row', away);
+    /* The pointer going from the row straight out of the page: noted, not checked. */
+    const again = await chat.$('#log .cx-comments .cx-comment');
+    if (again) await again.hover();
+    await page.mouse.move(2, 450);
+    await sleep(800);
+    const outside = await chat.evaluate(() => { const h = document.querySelector('.cx-comment-hover'); return !!h && !h.hidden; });
+    console.log(`  note  with the pointer gone from a comment's row straight out of the page, its card is ${outside ? 'still shown' : 'gone'}`);
+    if (outside) await chat.evaluate(() => document.dispatchEvent(new Event('scroll')));
+
+    // 949. A plugin a message names.
+    const plugin = [{ user: 'Use @Work plan to list what is left.', attachments: [{ kind: 'plugin', name: 'Work plan', path: 'plugin://work-plan@agent-tower' }],
+      said: ['Two tasks are left.'] }];
+    if (!check(!!(await draw(t, chat, viewOf(plugin, 'Plugins'), 'Two tasks are left.')), 'the page draws a message that names a plugin', null)) return;
+    const named = await chat.evaluate(() => {
+      const m = [...document.querySelectorAll('#log .msg.user')].pop();
+      if (!m) return null;
+      const p = m.querySelector('.cx-plugin-mention'), att = m.querySelector('.user-att');
+      return { text: (m.querySelector('.bubble') || {}).textContent || '', mentions: m.querySelectorAll('.cx-plugin-mention').length,
+        icon: !!p && !!p.querySelector('.codicon-extensions'), name: p ? (p.querySelector('.cx-plugin-name') || {}).textContent : '', role: p ? p.getAttribute('role') : '',
+        tab: p ? p.tabIndex : null, link: p ? getComputedStyle(p.querySelector('.cx-plugin-name')).color : '', cards: att && !att.hidden ? att.children.length : 0 };
+    });
+    check(!!named && named.text === 'Use Work plan to list what is left.' && named.mentions === 1 && named.icon && named.name === 'Work plan' && named.role === 'link' && named.tab === 0 && named.cards === 0,
+      'a plugin a message names is drawn in its words as the plugin, its mark and its name with no @, and no card for it', named);
+    await page.mouse.move(2, 450);
+    await shot('cxm14-plugin-mention', { features: ['codex plugin mention'], part: EDITOR,
+      expect: 'Your message reads "Use", then a small extensions (four squares) mark and "Work plan" in the link colour, then "to list what is left."; no "@" before Work plan, and no file or plugin card above or under the message. The reply "Two tasks are left." under it.' });
+    await chat.evaluate(() => { const p = document.querySelector('#log .cx-plugin-mention'); if (p) p.click(); });
+    const settings = await until(async () => {
+      for (const f of page.frames()) {
+        try {
+          const s = await f.evaluate(() => { const b = document.querySelector('.nav-item[aria-current="page"]'); return b ? b.getAttribute('aria-label') : null; });
+          if (s) return s;
+        } catch (_) { /* not that frame */ }
+      }
+      return null;
+    }, 15000);
+    check(settings === 'Plugins', 'a click on it opens Codex Settings at its Plugins section', settings);
+    if (settings) await t.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+  });
+}
+
+module.exports = { chatStep, editStep, reviewStep, viewOf, MD_COPY };

@@ -3983,6 +3983,10 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
 }
+/* Edit goal is 420px across with its padding and border, as Codex's page draws it. */
+.goal-edit.goal-edit-goal {
+  box-sizing: border-box;
+}
 .goal-edit-mark {
   align-self: flex-start;
   display: inline-flex;
@@ -5043,9 +5047,9 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   box-sizing: border-box;
   max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
 }
-/* A Claude Code page's command menu and its list of files are as high as the panel's new look draws its own: half the
-   view, at least 24em and at most 32em, within the room above the message box. */
-body[data-agent="Claude Code"] #menu:is([data-kind="slash"], [data-kind="at"]) {
+/* The command menu and the list of files are as high as Claude Code's panel's new look draws its own, on every agent's
+   page: half the view, at least 24em and at most 32em, within the room above the message box. */
+#menu:is([data-kind="slash"], [data-kind="at"]) {
   max-height: min(max(24em, 50vh), 32em, max(3em, 100vh - 180px));
 }
 /* Its Effort row (chat.js panelRow): the level in use after the name, the levels as a slider at the right. */

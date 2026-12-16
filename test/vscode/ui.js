@@ -3948,6 +3948,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^OK$/ }).first().click();
     check(!(await calls('codex')).some((c) => c[0] === 'delete' && c[1].includes('sl-other')) && !!slFind(await slRows(), SLT.other),
       'nothing is deleted and the row stays', await calls('codex'));
+    /* The steps after this one find the list as it was: sessions-search narrows it to the conversation deleted above. */
+    const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
+    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);
+    await slWait((r) => !!slFind(r, SLT.ccStop));
   });
 
   await step('sessions-closed', async () => {
@@ -4080,7 +4084,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const apart = (a, b) => (a && b ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : -1);
       return { ticked, empty, menu, button, list, contrast: ticked && empty ? contrast(ticked, empty) : 0, emptyOff: apart(empty, menu), buttonOff: apart(button, list) };
     };
-    const FILTER_LOOK = 'the filter menu open under the filter button at the top right: Active, a line, the heading Status in smaller grey letters over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned. Each choice has a square box at its start and its count at its end, in a quieter colour than its name; Needs input has a small red dot before its count and Working a small green one. Needs input and Working are ticked: their boxes are filled in the button colour with a light tick. The other boxes are empty squares with a thin border. The filter button has a filled funnel on a tinted square with a border, as a toggle that is on.';
+    const FILTER_LOOK = 'the filter menu open under the filter button at the top right: Active, a line, the heading Status in smaller grey letters over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned. Each choice has a square box at its start and its count at its end, in the description colour of the theme (a quieter grey than the name in a dark theme; in Light Modern that colour is the same dark grey as the name, and so is that of the headings); Needs input has a small red dot before its count and Working a small green one. Needs input and Working are ticked: their boxes are filled in the button colour with a light tick. The other boxes are empty squares with a thin border. The filter button has a filled funnel on a tinted square with a border, as a toggle that is on.';
     let c = await filterDrawn();
     check(c.contrast >= 1.5 && c.emptyOff <= 10 && c.buttonOff >= 20, 'dark: a ticked box is filled and stands out from an empty one, and the filter button with a choice on stands out from the list', c);
     await look('sessions-status-filter-dark', { expect: `The top of the list in a dark theme: ${FILTER_LOOK}` }, sidebarBox());
@@ -5505,6 +5509,425 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('restricted', { expect: 'The window in Restricted Mode (a Restricted Mode badge at the left of the status bar). The Conversations view lists Asked about the release branch with its question; the Answer view shows that question with a greyed-out box and Send, and says Restricted Mode: this window does not send answers. Trust the workspace to send one.' },
       page.locator('#workbench\\.parts\\.panel'));
   });
+  await shut();
+
+  /* ═══ codex: the chat pages' own Codex engine, on the stand-in app-server ═══ */
+  /* The chat pages' sources stay registered here, and their Codex engine's program is the stand-in app-server
+     (test/fake-codex-app-server.js, started by the channel setting), so no Codex runs. FAKE_CODEX_EXTRA adds two parts:
+     test/fake-codex/session-list.js, which lists the threads written to CX_THREADS in this window's project folder,
+     and a module written below that answers a message of reply-dash or reply-quiet-mark with only "-" or "[[quiet]]".
+     The project folder is one of its own, so the session list of this window imports Codex's conversations afresh.
+     New Conversation starts OpenCode, with the chat pages' stand-in OpenCode backend, and the token mode is Custom with
+     the work plan, the brief and the time-zone note off, so a message reaches the app-server as it was typed; wake-ups
+     and detached-command notices stay on. Settings of the extension Agent Tower replaces are in the user settings
+     before the window opens, and a title colour of its own session list is in VS Code's state database. */
+  if (!picked || [...picked].some((s) => s.startsWith('cx-'))) {
+    const cxRoot = path.dirname(profile.folder);
+    const CXW = path.join(cxRoot, 'cx-project'), CXF = path.join(cxRoot, 'cx-fake');
+    const CX_LOG = path.join(CXF, 'requests.jsonl'), CX_THREADS = path.join(CXF, 'threads.json'), CX_TURNS = path.join(CXF, 'turns.js');
+    const REPO = path.join(__dirname, '..', '..');
+    const CODEX_HOME = env.CODEX_HOME || path.join(profile.home, '.codex');
+    const wakeups = require(path.join(REPO, 'src', 'engines', 'codex', 'wakeup.js'));
+    const { NOTICE_HEAD } = require(path.join(REPO, 'src', 'engines', 'codex', 'conversation.js'));
+    const WAKEUPS = path.join(CODEX_HOME, 'plugins', 'data', wakeups.PLAN_FOLDER);
+    const NEW_PAGE = 'Ask Codex about this project, or tell it what to change.';
+    const NUDGE = 'Want fewer approval prompts?';
+    const ARCHIVE_ASK = 'Archive chat and remove scheduled task?';
+    const ARCHIVE_DETAIL = 'This chat has an active scheduled task. Archiving the chat will also remove it and stop future runs.';
+    /* The default turn of the stand-in app-server ends with this reply, after a command and a file change. */
+    const REPLIED = 'Running it.';
+    const COLOURED = '01a2c0c0-0000-7000-8000-0000000000c1', DASHED = '01a2c0c0-0000-7000-8000-0000000000c2', WORDED = '01a2c0c0-0000-7000-8000-0000000000c3';
+    const sec = (ms) => Math.floor(ms / 1000);
+    const cxThread = (id, name, at) => ({ id, sessionId: id, preview: name, name, cwd: CXW, createdAt: sec(at) - 600, updatedAt: sec(at), status: { type: 'notLoaded' },
+      model: 'gpt-test', modelProvider: 'test', source: 'vscode', path: null, archived: false });
+    const cxTurn = (id, reply, at) => ({ id: `${id}-t1`, status: 'completed', startedAt: sec(at) - 5, completedAt: sec(at), error: null,
+      items: [{ type: 'userMessage', id: `${id}-u1`, content: [{ type: 'text', text: 'Look over the release notes', text_elements: [] }] }, { type: 'agentMessage', id: `${id}-a1`, text: reply }] });
+    const writeThreads = (list) => fs.writeFileSync(CX_THREADS, JSON.stringify({ threads: list.map((x) => x.thread), turns: Object.fromEntries(list.map((x) => [x.thread.id, [x.turn]])), readStates: {} }));
+    const COLOURED_THREAD = { thread: cxThread(COLOURED, 'Coloured in the earlier list', Date.now() - 86400e3), turn: cxTurn(COLOURED, 'Done.', Date.now() - 86400e3) };
+    /* Writes `value` under `key` in VS Code's state database `file`, where VS Code keeps each extension's global state:
+       with node:sqlite where this Node has it, else Python's sqlite3. Gives what wrote it, or '' when neither could. */
+    const writeVscodeState = (file, key, value) => {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const TABLE = 'CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)';
+      try {
+        const { DatabaseSync } = require('node:sqlite');
+        const db = new DatabaseSync(file);
+        db.exec(TABLE);
+        db.prepare('INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)').run(key, value);
+        db.close();
+        return 'node:sqlite';
+      } catch (_) { /* this Node has no node:sqlite */ }
+      const py = ['import sqlite3, sys', 'db = sqlite3.connect(sys.argv[1])', `db.execute(${JSON.stringify(TABLE)})`,
+        "db.execute('INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)', (sys.argv[2], sys.argv[3]))", 'db.commit()', 'db.close()'].join('\n');
+      for (const exe of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+        const r = require('child_process').spawnSync(exe, ['-c', py, file, key, value], { encoding: 'utf8' });
+        if (r.status === 0) return exe;
+      }
+      return '';
+    };
+    for (const d of [CXW, CXF]) fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(CXW, 'notes.txt'), 'A file to have an editor open that is not a conversation.\n');
+    fs.writeFileSync(CX_TURNS, `'use strict';
+/* A message of reply-dash or reply-quiet-mark is answered with that reply alone: "-" or "[[quiet]]". */
+const SAYS = { 'reply-dash': '-', 'reply-quiet-mark': '[[quiet]]' };
+let n = 0;
+exports.handle = (method, p, fake) => {
+  if (method !== 'turn/start') return false;
+  const text = (p.input || []).filter((c) => c.type === 'text').map((c) => c.text).join('\\n').trim();
+  const say = SAYS[text];
+  if (say === undefined) return false;
+  const turnId = 'quiet-turn-' + (++n);
+  const send = (m, params) => fake.send({ method: m, params: { threadId: p.threadId, turnId, ...params } });
+  fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+  setImmediate(() => {
+    send('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    send('item/started', { item: { type: 'agentMessage', id: turnId + '-m', text: '' }, startedAtMs: Date.now() });
+    send('item/agentMessage/delta', { itemId: turnId + '-m', delta: say });
+    send('item/completed', { item: { type: 'agentMessage', id: turnId + '-m', text: say }, completedAtMs: Date.now() });
+    send('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+  });
+  return true;
+};
+`);
+    writeThreads([COLOURED_THREAD]);
+    const coloursBy = writeVscodeState(path.join(profile.user, 'User', 'globalStorage', 'state.vscdb'), 'xnervwang.codex-plus',
+      JSON.stringify({ 'codexPlus.titleColors': { [COLOURED]: 'red', 'not-a-conversation-here': 'blue' } }));
+    writeSettings({
+      'security.workspace.trust.enabled': false, 'agentTower.webviewRequestLimit': 'leave',
+      'agentTower.tokenMode': 'custom', 'agentTower.chat.workPlan': false, 'agentTower.chat.conversationBrief': false, 'agentTower.chat.tellCodexYourTimeZone': false,
+      'agentTower.chat.engine': 'opencode',
+      'agentTower.chat.codex.channels': [{ name: 'Codex', program: process.execPath, args: [path.join(REPO, 'test', 'fake-codex-app-server.js')],
+        env: { CODEX_HOME, FAKE_CODEX_LOG: CX_LOG, FAKE_CODEX_THREADS: CX_THREADS, FAKE_CODEX_EXTRA: [CX_TURNS, path.join(REPO, 'test', 'fake-codex', 'session-list.js')].join(path.delimiter) } }],
+      /* As the extension Agent Tower replaces left them: one under its older prefix only, one under both prefixes. */
+      'codexExtras.timestamps': false, 'codexExtras.turnFigures': true, 'codexPlus.turnFigures': false,
+    });
+    await open('codex', [], { profile: { ...profile, folder: CXW },
+      env: { ...env, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(REPO, 'chat', 'test', 'vscode', 'fake-backend.js'), AGENT_TOWER_CHAT_HOME: path.join(cxRoot, 'cx-chat') } });
+
+    /* The chat pages' test handle (chat/index.js), once they have started. */
+    const chatTest = (body, arg) => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); if (!e.isActive) await e.activate();
+      const t = e.exports && e.exports.chat && e.exports.chat.test; if (!t) throw new Error("no chat test handle"); ${body}`, arg);
+    const cxConvs = () => chatTest('return t.conversations();').catch(() => []);
+    const cxSnap = (id) => chatTest('return t.snapshot(arg);', id).catch(() => null);
+    const cxSend = (id, text) => chatTest('await t.send(arg[0], arg[1]); return true;', [id, text]);
+    const cxIdle = (id, ms = 20000) => until(async () => { const s = await cxSnap(id); return s && s.activity === 'stopped' && s; }, ms, 300);
+    /* What the stand-in app-server was asked, in order, from its log. */
+    const cxRequests = () => { try { return fs.readFileSync(CX_LOG, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean); } catch (_) { return []; } };
+    const cxStarts = () => cxRequests().filter((r) => r.method === 'thread/start').length;
+    const cxTurnTexts = (id) => cxRequests().filter((r) => r.method === 'turn/start' && r.params && r.params.threadId === id)
+      .map((r) => (r.params.input || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n'));
+    /* The page of a chat conversation drawn in the editor area ('editor') or the chat sidebar ('side', VS Code's
+       secondary side bar, or the side bar where there is none); with `id`, that conversation's page. */
+    const cxPage = (where, id = '', ms = 20000) => until(async () => {
+      const parts = where === 'side' ? ['auxiliarybar', 'sidebar'] : ['editor'];
+      const boxes = await Promise.all(parts.map((x) => page.locator(`[id="workbench.parts.${x}"]`).boundingBox().catch(() => null)));
+      for (const f of page.frames()) {
+        try {
+          if (!(await f.$('#input'))) continue;
+          if (id && !(await f.$(`body[data-conversation="${id}"]`))) continue;
+          let top = f;
+          while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+          const el = top.parentFrame() ? await top.frameElement() : null;
+          const b = el && await el.isVisible() ? await el.boundingBox() : null;
+          if (b && boxes.some((o) => o && b.x + b.width / 2 >= o.x && b.x + b.width / 2 <= o.x + o.width && b.y + b.height / 2 >= o.y && b.y + b.height / 2 <= o.y + o.height)) return f;
+        } catch (_) { /* a frame that went away */ }
+      }
+      return null;
+    }, ms, 300);
+    const pageText = (f) => f.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').trim()).catch(() => '');
+    const cxType = async (f, text) => { await f.click('#input'); await f.fill('#input', text); await f.press('#input', 'Enter'); };
+    /* A new Codex conversation in a tab, sent `text` from its page: the id of the conversation started for it, once
+       its first turn is over. */
+    const cxStart = async (text) => {
+      const before = new Set((await cxConvs()).map((c) => c.sessionId));
+      await exec('agentTower.chat.newCodexConversation');
+      const f = await cxPage('editor');
+      if (!f) return null;
+      const standby = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+      await cxType(f, text);
+      const id = await until(async () => { const c = (await cxConvs()).find((x) => !before.has(x.sessionId) && x.sessionId !== standby); return c && c.sessionId; }, 20000, 300);
+      if (id) await cxIdle(id);
+      return id || null;
+    };
+    const cxNotes = () => call(`await vscode.window.showTextDocument(vscode.Uri.file(${JSON.stringify(path.join(CXW, 'notes.txt'))}), { preview: false }); return true;`);
+    /* The session list's rows as its page holds them. */
+    const cxRows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
+      unread: !!r._row.unread, color: r._row.color || '', archived: !!r._row.archived, envelope: !!r.querySelector('.sl-unread svg') }))).catch(() => []);
+    const cxRow = async (id) => (await cxRows()).find((r) => r.s === 'codex' && r.id === id) || null;
+    const cxRowWait = (id, fn, ms = 20000) => until(async () => { const r = await cxRow(id); return r && fn(r) ? r : null; }, ms, 300);
+    /* A hover box of the session list's page stays up when the pointer leaves the page by a jump, so before a picture of
+       the list the pointer rests on its empty part, under the rows, and then leaves from there. */
+    const cxRest = async () => {
+      const b = await sidebarBox().boundingBox().catch(() => null);
+      if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12, { steps: 4 }); await sleep(600); }
+    };
+    /* Scrolls the log of page `f` until its folded line whose words include `words` is in the middle of the log's view:
+       true then, else what was found of the line and its ancestors up to the log. */
+    const cxScrollToAside = async (f, words) => {
+      let last = null;
+      for (let i = 0; i < 3; i++) {
+        last = await f.evaluate(async (w) => {
+          const log = document.getElementById('log');
+          /* The line itself: Codex's page draws a notice as one folded line and hides its summary. */
+          const el = [...document.querySelectorAll('#log details.aside')].find((n) => n.textContent.includes(w));
+          if (!el || !log) return { found: !!el, log: !!log };
+          el.scrollIntoView({ block: 'center' });
+          await new Promise((r) => setTimeout(r, 400));
+          const x = el.getBoundingClientRect(), y = log.getBoundingClientRect();
+          if (x.height > 0 && x.top >= y.top + 40 && x.bottom <= y.bottom - 40) return true;
+          const up = [];
+          for (let n = el; n && n !== log; n = n.parentElement) { const c = getComputedStyle(n); up.push(`${n.tagName.toLowerCase()}.${[...n.classList].join('.')} ${c.display}/${c.visibility} h${Math.round(n.getBoundingClientRect().height)}`); }
+          return { rect: [Math.round(x.top), Math.round(x.height)], log: [Math.round(y.top), Math.round(y.height), log.scrollTop, log.scrollHeight], up };
+        }, words).catch((e) => ({ error: String(e) }));
+        if (last === true) return true;
+        await sleep(500);
+      }
+      return last;
+    };
+    const dialogPress = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${escapeRe(label)}$`) }).first().click({ timeout: 10000 });
+    const dialogWith = (text, ms = 15000) => until(async () => { const d = await dialog(); return d && d.text.includes(text) ? d : null; }, ms, 250);
+    const wakeupFile = (id, suffix = wakeups.SUFFIX) => path.join(WAKEUPS, `${id}${suffix}`);
+    /* A wake-up as the work plan's set_wakeup tool writes it, times in epoch seconds. */
+    const setWakeup = (id, everyMinutes, setAt) => {
+      fs.mkdirSync(WAKEUPS, { recursive: true });
+      fs.writeFileSync(wakeupFile(id), JSON.stringify({ thread: id, everyMinutes, prompt: 'Look at the nightly build again.', setAt: sec(setAt), expiresAt: sec(setAt) + 7 * 86400 }));
+    };
+    const dropWakeup = (id) => { for (const s of [wakeups.SUFFIX, '.woke']) fs.rmSync(wakeupFile(id, s), { force: true }); };
+    await chatTest('await t.registered; return true;').catch(() => false);
+    await clearToasts();
+
+    await step('cx-old-settings', async () => {
+      /* Taken as the chat pages start: once for each setting, and only where the user has not set it. */
+      check(await until(async () => (await userValue('agentTower.chat.timestamps')) === false, 15000, 300),
+        'a setting of the extension Agent Tower replaces found under its older prefix codexExtras. only is carried over: codexExtras.timestamps false sets agentTower.chat.timestamps', await userValue('agentTower.chat.timestamps'));
+      check(await userValue('agentTower.chat.turnFigures') === false,
+        'one set under both prefixes is carried over from the newer, codexPlus.: false, not codexExtras.\'s true', await userValue('agentTower.chat.turnFigures'));
+      check(await userValue('codexExtras.timestamps') === false && await userValue('codexExtras.turnFigures') === true && await userValue('codexPlus.turnFigures') === false,
+        'and the old settings are left as they were', [await userValue('codexExtras.timestamps'), await userValue('codexExtras.turnFigures'), await userValue('codexPlus.turnFigures')]);
+      await exec('workbench.action.openSettings', '@id:agentTower.chat.timestamps,agentTower.chat.turnFigures');
+      const found = await until(() => page.evaluate(() => {
+        const ed = document.querySelector('.settings-editor');
+        const count = ed && ed.offsetParent && ed.querySelector('.settings-count-widget');
+        return count && /^2 Settings Found$/.test(count.innerText.trim()) ? count.innerText.trim() : null;
+      }), 20000, 500);
+      check(!!found, 'the Settings editor finds the two', found);
+      await look('cx-old-settings', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id:agentTower.chat.timestamps,agentTower.chat.turnFigures and 2 Settings Found. Under it two settings of Agent Tower\'s chat pages, one about showing the time of messages and one about the figures of a turn, each with an unticked checkbox and a mark that it was changed from its default. No error or warning text.' });
+      await page.keyboard.press('Escape');
+      if (await page.evaluate(() => { const ed = document.querySelector('.settings-editor'); return !!ed && !!ed.offsetParent; })) await exec('workbench.action.closeActiveEditor');
+      await setting('agentTower.chat.timestamps', undefined);
+      await setting('agentTower.chat.turnFigures', undefined);
+    });
+
+    await step('cx-title-colours', async () => {
+      await showSessions('agentTower.sessions');
+      if (!coloursBy) { note('cx-title-colours: neither node:sqlite nor a Python with sqlite3 could write VS Code\'s state database here; the title colour of the earlier list is not checked'); }
+      else {
+        const row = await cxRowWait(COLOURED, (r) => !!r.color, 20000);
+        check(!!row && row.color === 'charts.red', 'a Codex conversation of this project that the earlier extension\'s own session list coloured red, in its global state in VS Code\'s state database, has the red title colour in the session list', row || await cxRow(COLOURED));
+      }
+      await cxRest();
+      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. Among its rows, Coloured in the earlier list, with the blue Codex logo, has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
+    });
+
+    await step('cx-sidebar-new-chat', async () => {
+      await showSessions('agentTower.sessions');
+      const startsBefore = cxStarts();
+      const rowsBefore = (await cxRows()).filter((r) => r.s === 'codex').map((r) => r.id);
+      await exec('agentTower.chat.openCodexSidebar');
+      const f = await cxPage('side');
+      const fresh = f && await f.evaluate(() => ({ agent: document.body.dataset.agent || '', messages: document.querySelectorAll('#log .msg.user').length,
+        text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300) })).catch(() => null);
+      /* Codex's new chat page: its words, or the project's recent sessions where it has some. */
+      check(!!fresh && fresh.agent === 'Codex' && !fresh.messages && (fresh.text.includes(NEW_PAGE) || fresh.text.includes('Recent sessions')),
+        'with New Conversation starting OpenCode, Open Codex Sidebar shows a new Codex conversation\'s page in the chat sidebar, with no message', fresh);
+      if (!f) return;
+      const standby = await f.evaluate(() => document.body.dataset.conversation || '');
+      await sleep(2000);
+      check(cxStarts() === startsBefore, 'and starts no Codex thread for it', { before: startsBefore, now: cxStarts() });
+      const rowsNow = (await cxRows()).filter((r) => r.s === 'codex').map((r) => r.id);
+      check(!rowsNow.includes(standby) && rowsNow.length === rowsBefore.length, 'and the session list has no row for it', { standby, before: rowsBefore, now: rowsNow });
+      await look('cx-sidebar-new-page', { expect: `The whole window. At the right, the chat sidebar shows a new Codex conversation: no messages, the Codex mark and name in the middle, under them Recent sessions listing Coloured in the earlier list (or, in a project with no Codex conversation, the words ${NEW_PAGE}), and the Ask Codex message box at the bottom. At the left, the Conversations side bar of Agent Tower lists Coloured in the earlier list only: no (untitled) row and no row for the new conversation.` });
+      await cxType(f, 'Reply from the sidebar');
+      check(!!await until(() => cxStarts() === startsBefore + 1, 20000, 300), 'its first message starts one Codex thread', { before: startsBefore, now: cxStarts() });
+      const side = await until(async () => { const s = await chatTest('return t.sidebar();'); return s && s.current && s.current !== standby && s; }, 20000, 300);
+      check(!!side, 'and the conversation started for it takes the chat sidebar', side);
+      const id = side && side.current;
+      const shown = await until(async () => { const p = await cxPage('side', '', 5000); const x = p ? await pageText(p) : ''; return x.includes('Reply from the sidebar') && x.includes(REPLIED) && x; }, 20000, 500);
+      check(!!shown, 'where the page shows the message and the reply', shown || await pageText(await cxPage('side', '', 3000)));
+      const listed = id && await cxRowWait(id, () => true, 20000);
+      /* The chat pages report the conversation the sidebar shows as the one in front, which the session list counts
+         as read once it has been in front for a moment. */
+      const readThere = id && await cxRowWait(id, (r) => !r.unread && !r.envelope, 6000);
+      check(!!readThere, 'and its reply, shown in the chat sidebar the message was sent from, is read: no envelope on its row', readThere || await cxRow(id));
+      check(!!listed && !(await cxRows()).some((r) => r.id === standby), 'and the session list now has its row, and none for the page it took over', { listed, standby });
+      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation: the message Reply from the sidebar at the top of its log (kept there while the log scrolls) and, under it, the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below. The Conversations side bar at the left has a row Reply from the sidebar with the blue Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
+      await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
+    });
+
+    await step('cx-archive-wakeup', async () => {
+      const id = await cxStart('Watch the nightly build');
+      if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      await showSessions('agentTower.sessions');
+      setWakeup(id, 60, Date.now());
+      await clearToasts();
+      await start('agentTower.chat.archiveConversation', id);
+      const ask = await dialogWith(ARCHIVE_ASK);
+      check(!!ask && ask.text.includes(ARCHIVE_DETAIL) && ask.buttons.includes('Archive and remove') && ask.buttons.includes('Cancel'),
+        'archiving the idle conversation with a wake-up asks first, in the words of Codex\'s header for a chat with a scheduled task, with Archive and remove and Cancel', ask || await dialog());
+      await look('cx-archive-wakeup-ask', { expect: `A dialog in the middle of the window with a warning icon: ${ARCHIVE_ASK} in bold, under it ${ARCHIVE_DETAIL} and the buttons Archive and remove and Cancel. No other text cut off.` },
+        page.locator('.monaco-dialog-box').first());
+      await dialogPress('Cancel');
+      await sleep(1500);
+      check(fs.existsSync(wakeupFile(id)) && !((await cxRow(id)) || {}).archived, 'Cancel leaves the wake-up and does not archive the conversation', await cxRow(id));
+      await start('agentTower.chat.archiveConversation', id);
+      if (!check(!!await dialogWith(ARCHIVE_ASK), 'asked again', await dialog())) return;
+      await dialogPress('Archive and remove');
+      check(!!await until(() => !fs.existsSync(wakeupFile(id)), 10000, 250), 'Archive and remove removes the wake-up');
+      const archived = await cxRowWait(id, (r) => r.archived, 15000);
+      check(!!archived, 'and the session list shows the conversation under Archived', archived || await cxRow(id));
+      await slOpen('Archived').catch(() => {});
+      await cxRest();
+      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED section open, holding Watch the nightly build with the blue Codex logo.' }, sidebarBox());
+    });
+
+    await step('cx-quiet-reply', async () => {
+      const id = await cxStart('Start the quiet check');
+      if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      await showSessions('agentTower.sessions');
+      /* Its first reply is read once its tab has been in front for a moment (the session list's SEEN_AFTER_MS). */
+      const read = await cxRowWait(id, (r) => !r.unread && !r.envelope, 15000);
+      if (!check(!!read, 'set up: the conversation in front has its first reply read', await cxRow(id))) return;
+      await cxNotes();
+      await sleep(1000);
+      const was = await cxSnap(id);
+      for (const [text, words] of [['reply-dash', 'only "-"'], ['reply-quiet-mark', 'only [[quiet]]']]) {
+        await cxSend(id, text);
+        await until(() => cxTurnTexts(id).includes(text), 10000, 250);
+        const s = await cxIdle(id);
+        check(!!s && s.lastReplyAt === was.lastReplyAt, `a turn of the conversation in a tab behind another that replies ${words} does not move its last reply`, { before: was && was.lastReplyAt, now: s && s.lastReplyAt });
+        await sleep(2500);
+        const row = await cxRow(id);
+        check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
+      }
+      await cxRest();
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check (blue Codex logo, the solid blue stripe of a conversation open in this window) has no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
+         message below changes the open conversation, and with it Codex's list, which is then read again. */
+      const now = Date.now();
+      writeThreads([COLOURED_THREAD, { thread: cxThread(DASHED, 'Answered with a dash', now), turn: cxTurn(DASHED, '-', now) },
+        { thread: cxThread(WORDED, 'Answered in words', now), turn: cxTurn(WORDED, 'The notes are fine.', now) }]);
+      await cxSend(id, 'Say what you found');
+      const told = await cxRowWait(id, (r) => r.envelope, 20000);
+      check(!!told, 'a turn that replies in words gives the conversation behind the other tab the envelope, as before', told || await cxRow(id));
+      const worded = await cxRowWait(WORDED, (r) => r.envelope, 75000);
+      check(!!worded, 'a conversation not open here whose last turn ended with words has the envelope', worded || await cxRows());
+      const dashed = await cxRow(DASHED);
+      check(!!dashed && !dashed.unread && !dashed.envelope, 'one whose last turn replied with only "-" has none', dashed);
+      await cxRest();
+      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has a small envelope just before its time, and so has Answered in words; Answered with a dash, also with the blue Codex logo, has none.' }, sidebarBox());
+    });
+
+    await step('cx-wakeup-suggestion', async () => {
+      /* Codex's suggestion of Approve for me comes on the third command approved by hand in Ask for approval. */
+      const id = await (async () => {
+        const before = new Set((await cxConvs()).map((c) => c.sessionId));
+        await exec('agentTower.chat.newCodexConversation');
+        const f = await cxPage('editor');
+        if (!f) return null;
+        const standby = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+        await cxType(f, 'approve');
+        return until(async () => { const c = (await cxConvs()).find((x) => !before.has(x.sessionId) && x.sessionId !== standby); return c && c.sessionId; }, 20000, 300);
+      })();
+      if (!check(!!id, 'a Codex conversation is started in a tab', await cxConvs())) return;
+      /* The page alone in the editor area, so that the picture has room for its log beside the suggestion. */
+      await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      let f = null, nudged = false;
+      for (let k = 1; k <= 3; k++) {
+        if (k > 1) await cxSend(id, 'approve');
+        f = await cxPage('editor', id);
+        const yes = f && await until(async () => { const b = await f.$('.permission:not(.settled) .perm-actions button[data-decision]'); return b && !(await b.isDisabled()) ? b : null; }, 15000, 300);
+        if (!check(!!yes, `the command of turn ${k} asks for approval on the page`, f ? (await pageText(f)).slice(-300) : 'no page')) return;
+        await yes.click();
+        await cxIdle(id);
+      }
+      nudged = !!await until(() => f.evaluate((t) => { const c = document.querySelector(`[aria-label="${t}"]`); return !!c && !!c.offsetParent; }, NUDGE), 10000, 300);
+      check(nudged, `the third approval by hand brings the suggestion ${NUDGE}`);
+      const sent = cxTurnTexts(id).length;
+      /* Due as soon as it is looked at: set two minutes ago, every minute. */
+      setWakeup(id, 1, Date.now() - 120e3);
+      const woke = await until(() => cxTurnTexts(id).slice(sent).find((x) => x.startsWith(wakeups.PREFIX)), wakeups.TICK_MS * 2 + wakeups.SETTLE_MS + 20000, 1000);
+      check(!!woke, 'a wake-up that falls due while the suggestion stands is sent at its next check, the first one too', cxTurnTexts(id).slice(sent));
+      await cxIdle(id);
+      f = await cxPage('editor', id);
+      const after = f && await f.evaluate((t) => { const c = document.querySelector(`[aria-label="${t}"]`); const w = document.querySelector('#log .wake-badge');
+        return { card: !!c && !!c.offsetParent, badge: w ? w.textContent.trim() : '' }; }, NUDGE);
+      check(!!after && after.card && after.badge === 'Scheduled wake-up', 'and the page shows its message with the Scheduled wake-up badge, the suggestion still above the message box', after);
+      await f.evaluate(() => { const b = document.querySelector('#log .wake-badge'); const m = b && (b.closest('.msg') || b); if (m) m.scrollIntoView({ block: 'center' }); }).catch(() => {});
+      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. Above the message box, the card ${NUDGE} with Keep manual approvals and Approve for me, still there after the wake-up.` },
+        page.locator('[id="workbench.parts.editor"]'));
+      dropWakeup(id);
+    });
+
+    await step('cx-notice-batch', async () => {
+      /* Reads /proc: a command that left Codex is found by the CODEX_THREAD_ID in its environment. */
+      if (process.platform !== 'linux') { note(`cx-notice-batch: detached commands are found through /proc, which ${process.platform} does not have; not run here`); return; }
+      const id = await cxStart('Start the build watch');
+      if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      const sent = cxTurnTexts(id).length;
+      /* The reading of /proc the engine shares with the windows of this machine (src/engines/codex/background.js):
+         when it was made, and the detached commands it found of this conversation. */
+      const reading = () => {
+        const f = [path.join(profile.user, 'User', 'globalStorage'), profile.home].flatMap(walk).find((x) => /left-running[\\/].*reading\.json$/.test(x));
+        try { const d = JSON.parse(fs.readFileSync(f, 'utf8')); const e = (d.found || []).find(([t]) => t === id); return { at: d.at, pids: e ? (e[1].detached || []).map((x) => x.pid) : [] }; } catch (_) { return null; }
+      };
+      /* Two shells left running with the conversation's id, as `setsid sh -c "…" &` from one of its commands leaves them.
+         The first is stopped, and once a reading has found it gone while the second still runs, the second is too. */
+      const cp = require('child_process');
+      const left = [0, 1].map(() => { const c = cp.spawn('sh', ['-c', 'sleep 600; true'], { detached: true, stdio: 'ignore', env: { ...env, CODEX_THREAD_ID: id } }); c.unref(); return c; });
+      const stop = (c) => { try { process.kill(-c.pid, 'SIGTERM'); } catch (_) { /* gone */ } };
+      try {
+        const both = await until(() => { const r = reading(); return r && left.every((c) => r.pids.includes(c.pid)) && r; }, 30000, 500);
+        if (!check(!!both, 'set up: a reading of /proc finds both as commands this conversation left running', reading())) return;
+        const stoppedAt = Date.now();
+        stop(left[0]);
+        const firstGone = await until(() => { const r = reading(); return r && r.at > stoppedAt && !r.pids.includes(left[0].pid) && r.pids.includes(left[1].pid) && r; }, 30000, 500);
+        if (!check(!!firstGone, 'set up: a later reading finds the first gone and the second still running', reading())) return;
+        stop(left[1]);
+        const notice = await until(() => cxTurnTexts(id).slice(sent).find((x) => x.startsWith(NOTICE_HEAD)), 60000, 1000);
+        check(!!notice && left.every((c) => notice.includes(`pid ${c.pid}`)),
+          'two detached commands that end close together, the first read as ended while the second still ran, are told in one notice that names both', notice || cxTurnTexts(id).slice(sent));
+        if (!notice) return;
+        await cxIdle(id, 30000);
+        await sleep(15000);
+        const notices = cxTurnTexts(id).slice(sent).filter((x) => x.startsWith(NOTICE_HEAD));
+        check(notices.length === 1, 'which opens one turn, and no second notice follows', notices);
+        const f = await cxPage('editor', id);
+        const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
+        check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
+        const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
+        if (placed !== true) note(`cx-notice-batch: the notice line could not be scrolled into the middle of the log for the picture: ${JSON.stringify(placed)}`);
+        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled to one line in small grey words: Agent Tower notice: 2 commands this conversation left running detached are no longer running. Under it Codex's reply to the notice (Thought, ${REPLIED}, Edited a.txt); above it the end of the turn before, its plan card under the pinned message Start the build watch. Only one such notice line.` },
+          page.locator('[id="workbench.parts.editor"]'));
+      } finally {
+        left.forEach(stop);
+      }
+    });
+
+    await step('cx-python-download', async () => {
+      /* python.org publishes an embeddable Python for Windows only; elsewhere the row's download says so and asks nothing. */
+      if (process.platform !== 'win32') { note('cx-python-download: python.org has a build of Python to download for Windows only; not run here'); return; }
+      await clearToasts();
+      await start('agentTower.chat.downloadPythonForCodexWorkPlan');
+      const ask = await dialogWith('from python.org?');
+      check(!!ask && /^Download Python \d+\.\d+\.\d+ from python\.org\?/.test(ask.text) && /11 MB, saved in /.test(ask.text) && ask.buttons.includes('Download') && ask.buttons.includes('Cancel'),
+        'the download of the Codex work plan\'s no-Python row asks first, Download Python <version> from python.org?, with its size and folder, Download and Cancel', ask || await dialog());
+      await look('cx-python-download', { expect: 'A dialog in the middle of the window: Download Python followed by a version number and from python.org? in bold, under it 11 MB, saved in followed by a folder, and the buttons Download and Cancel. No download has started: no progress notification.' },
+        page.locator('.monaco-dialog-box').first());
+      await dialogPress('Cancel');
+      check(await noToast('Downloading Python', 4000), 'Cancel downloads nothing', await toasts());
+    });
+  }
   agentHostWatching = false;
   await agentHostWatch;
   if (agentHostCleared) note(`VS Code's notice that its Agent Host failed to start was cleared ${agentHostCleared} time(s)`);

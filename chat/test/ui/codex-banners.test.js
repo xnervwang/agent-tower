@@ -141,6 +141,7 @@ test('a cybersecurity or biology banner has × (Dismiss safety banner), which pu
     assert.equal(byClass(dock, 'cx-stop'), null, `${stop.otherKind}: gone`);
     part.paintTimeline();
     assert.equal(byClass(dock, 'cx-stop'), null, `${stop.otherKind}: and stays gone`);
+    assert.equal(entries[1].el.classList.contains('cx-in-banner'), true, `${stop.otherKind}: its row takes no room in the log after it either`);
   }
   const precaution = { id: 'misalignmentPolicyViolation:t4', kind: 'other', otherKind: 'misalignmentPolicyViolation', title: 'Chat ended as a precaution', text: 'x' };
   const { part, dock } = makePart({ entries: () => [entryOf(precaution)], hasCommand: () => true });

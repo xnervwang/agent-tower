@@ -11,9 +11,14 @@
  * usual, and the extension's log has the error, which Show logs opens. The reply is a one-line remark on the call
  * after it, a step of the turn's line, so the card is that step: a red dot, and the line down to the call's dot. The same reply posted again with words that draw
  * is drawn in its place and the card goes. Reloaded, the page shows the conversation as the extension has it.
+ * Then, on a new Claude Code conversation's page and a new OpenCode one's, three turns whose remark throws come in
+ * the orders a real conversation can bring them, update by update as the extension posts a turn's events: all at once;
+ * the remark first, its words drawn and thrown before its call comes; and the call in the same moment as the remark,
+ * before its words are drawn. Each card is the remark's step, drawn the same in all three.
  */
 const fs = require('fs');
 const path = require('path');
+const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 
 const WORD = 'PART_BROKEN_HERE';
 const WHY = 'row made to throw by the window test';
@@ -132,6 +137,134 @@ async function run(t) {
     return f && await f.evaluate(() => !document.querySelector('#log [data-id^="pb"]')).catch(() => false) ? f : null;
   }, 30000);
   check(!!chat, 'reloaded, the page shows the conversation again, without the rows posted to it');
+  await arrival(t, 'Claude Code', (o) => shot('pb3-arrival-claude', o));
+  await arrival(t, 'OpenCode', (o) => shot('pb4-arrival-opencode', o));
+}
+
+const TRUST = 'Trust this folder in Claude Code?';
+/* Whether Claude Code's sign-in page shows over a page, and its Cancel, which puts it away. */
+const signInShown = () => { const p = document.getElementById('clSignIn'); return !!p && !p.hidden && !!p.getClientRects().length; };
+async function putSignInAway(chat) {
+  await chat.locator('#clSignIn button', { hasText: 'Cancel' }).first().click().catch(() => {});
+  for (let i = 0; i < 20 && await chat.evaluate(signInShown).catch(() => false); i++) await new Promise((r) => setTimeout(r, 250));
+}
+/* A turn's events as an engine gives them: your message, the remark written in two pieces, the second holding WORD,
+   then the shell call the remark is on, of the same reply of the model, and its result. */
+function turnEvents(n, engine, at) {
+  const reply = `pbo-m${n}`;
+  return {
+    user: { type: 'userMessage', text: `Turn ${n}: print a word.`, at },
+    start: { type: 'turnStart', turnId: `pbo${n}`, at },
+    said: { type: 'text', delta: 'I will print the word ', replyId: reply, at: at + 100 },
+    boom: { type: 'text', delta: `${WORD}.`, replyId: reply, at: at + 200 },
+    call: { type: 'toolCall', id: `pbo-c${n}`, name: engine === 'claude' ? 'Bash' : 'bash', input: { command: `echo after${n}` }, replyId: reply, at: at + 300 },
+    result: { type: 'toolResult', id: `pbo-c${n}`, content: `after${n}`, at: at + 400 },
+    end: { type: 'turnEnd', turnId: `pbo${n}`, reason: 'endTurn', at: at + 500 },
+  };
+}
+/* The orders, each the updates the page gets for one turn, by the names of turnEvents. A name after a + goes in an
+   update of its own posted with the one before it, before the page draws a frame. */
+const ORDERS = [
+  { name: 'all at once', updates: [['user', 'start', 'said', 'boom', 'call', 'result', 'end']] },
+  { name: 'the remark first', updates: [['user', 'start'], ['said'], ['boom'], ['call'], ['result', 'end']] },
+  { name: 'the call before the remark is drawn', updates: [['user', 'start'], ['said'], ['boom', '+call'], ['result', 'end']] },
+];
+
+/* On a new conversation's page of `agent`, ORDERS one turn each, the page made to throw for WORD as above; `take`
+   takes the picture. */
+async function arrival(t, agent, take) {
+  const { page, call, check, until, sleep, frameWith } = t;
+  const engine = agent === 'Claude Code' ? 'claude' : 'opencode';
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
+  await call(`return vscode.commands.executeCommand("${engine === 'claude' ? 'agentTower.chat.newClaudeConversation' : 'agentTower.chat.newConversation'}");`).catch(() => {});
+  const tab = await until(async () => (await activeId()) || null, 30000);
+  const chat = tab ? await frameWith(page, '#input', 30000, tab) : null;
+  const on = await (chat ? chat.evaluate(() => document.body.dataset.agent || '') : '');
+  if (!check(!!chat && on === agent, `${agent}: a new conversation's page opens for the turns that come in order`, { tab, on })) return;
+  if (engine === 'claude') {
+    /* Claude Code's question about the folder, which the run's home has no record of: Cancel, so nothing starts. */
+    const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });
+    if (await until(async () => ((await trustBox.count()) > 0) || null, 20000)) await trustBox.locator('.monaco-button', { hasText: 'Cancel' }).first().click();
+    await until(async () => ((await trustBox.count()) === 0) || null, 5000);
+    /* With no program signed in, the sign-in page covers the conversation (claude-signin.js); its Cancel puts it away. */
+    if (await until(() => chat.evaluate(signInShown).catch(() => false).then((x) => x || null), 10000)) await putSignInAway(chat);
+  }
+  await chat.evaluate(({ word, why }) => {
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      configurable: true,
+      get() { return own.get.call(this); },
+      set(v) { if (String(v).includes(word)) throw new TypeError(why); own.set.call(this, v); },
+    });
+  }, { word: WORD, why: WHY });
+  /* The view the extension keeps, the items an update changed posted as it posts them, with the turn's head. The ids
+     are this step's own, apart from any row the extension posts to the page. */
+  let st = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+  const sent = new Map();
+  const apply = (events) => {
+    st = vm.reduceAll(events, st, Date.now());
+    const view = vm.toView(st);
+    const items = view.items.filter((it) => sent.get(it.id) !== JSON.stringify(it));
+    for (const it of items) sent.set(it.id, JSON.stringify(it));
+    return { type: 'update', now: Date.now(), items: items.map((it) => ({ ...it, id: `pbo-${it.id}` })), head: view.head };
+  };
+  const post = (messages) => chat.evaluate((list) => { for (const data of list) window.dispatchEvent(new MessageEvent('message', { data })); }, messages);
+  /* Each card of the log with the call after the row it hides: its place on the line, its dot and its box. */
+  const cards = () => chat.evaluate(() => {
+    const out = [];
+    for (const n of document.querySelectorAll('#log > .turn-broken')) {
+      let c = n.nextElementSibling;
+      while (c && (c.classList.contains('turn-hidden') || !c.classList.contains('tool'))) c = c.nextElementSibling;
+      const box = n.querySelector('.part-broken');
+      const r = n.getBoundingClientRect();
+      out.push({ step: n.classList.contains('tl') && n.classList.contains('part-broken-step'), steps: n.dataset.steps || '',
+        dot: getComputedStyle(n, '::before').backgroundColor, line: getComputedStyle(n, '::after').display,
+        indent: box ? Math.round(box.getBoundingClientRect().left - r.left) : null, height: Math.round(r.height),
+        callSteps: c ? c.dataset.steps || '' : null, callDot: c ? getComputedStyle(c, '::before').backgroundColor : null,
+        gap: c ? Math.round(c.getBoundingClientRect().top - r.bottom) : null, call: c ? c.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) : '' });
+    }
+    return out;
+  });
+  const red = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && Number(m[1]) > 150 && Number(m[1]) > Number(m[2]) + 60 && Number(m[1]) > Number(m[3]) + 40; };
+  const at0 = Date.now() - 60000;
+  for (const [i, order] of ORDERS.entries()) {
+    const ev = turnEvents(i + 1, engine, at0 + i * 1000);
+    const before = (await cards()).length;
+    for (const names of order.updates) {
+      const go = names.filter((x) => !x.startsWith('+'));
+      const also = names.filter((x) => x.startsWith('+')).map((x) => x.slice(1));
+      await post([apply(go.map((x) => ev[x])), ...(also.length ? [apply(also.map((x) => ev[x]))] : [])]);
+      if (go.includes('said') && names.length === 1) {
+        /* Its first words, which draw, are drawn before the rest of them comes. */
+        await until(() => chat.evaluate(() => {
+          const last = [...document.querySelectorAll('#log > .msg.reply:not(.turn-hidden)')].pop();
+          return (!!last && last.textContent.includes('I will print the word')) || null;
+        }), 5000);
+        await sleep(300);
+      }
+      if (go.includes('boom') && !also.length && names.length === 1) {
+        const alone = await until(async () => { const c = await cards(); return c.length > before ? c[c.length - 1] : null; }, 10000, 100);
+        check(!!alone && !alone.step && !alone.steps, `${agent}, ${order.name}: while the remark is the turn's last row, no call after it yet, its card is a box at the column's edge`, alone);
+        await sleep(300);
+      }
+    }
+    const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.step && last.callSteps === 'last' ? last : null; }, 10000, 100);
+    check(!!got && got.steps === 'first' && red(got.dot) && got.line !== 'none' && got.indent >= 15,
+      `${agent}, ${order.name}: the card is the remark's step, a red dot on the line down to the call`, got || (await cards()).slice(before));
+  }
+  const all = await cards();
+  const same = (c) => JSON.stringify({ ...c, call: undefined });
+  check(all.length === ORDERS.length && all.every((c) => same(c) === same(all[0])), `${agent}: the three cards are drawn the same, whichever came first`, all);
+  if (await chat.evaluate(signInShown).catch(() => false)) await putSignInAway(chat);
+  check(!await chat.evaluate(signInShown).catch(() => true), `${agent}: nothing covers the conversation for its picture`);
+  /* The log at its end: the two turns that came in order whole, the first one above them. */
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
+  await sleep(500);
+  await page.mouse.move(2, 450);
+  await take({ features: ['part could not be drawn, in the order a turn comes'], part: '#workbench\\.parts\\.editor',
+    expect: `A ${agent} conversation in a tab scrolled to its end: "Turn 2: print a word." and "Turn 3: print a word." whole, with the end of turn 1 above them, each turn drawn the same: under your message a box with rounded corners, a thin edge and a darker fill holding "Something went wrong" in light red, "Couldn't show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test"; the box is indented as the ${engine === 'claude' ? 'Bash' : 'bash'} row's words are, with a red dot at the left of its first line, and a thin line runs from that dot down to the green dot of the ${engine === 'claude' ? 'Bash' : 'bash'} row "echo after1" (after2, after3) under it, the line ending at that dot. No box sits at the column's edge without a dot, and no ${engine === 'claude' ? 'Bash' : 'bash'} row has its line broken above its dot.${engine === 'claude' ? ' No sign-in page over the conversation; a line about the folder not being trusted may show, as the step answered Claude Code\'s question about it with Cancel.' : ''}` });
+  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
 }
 
 module.exports = { run };
