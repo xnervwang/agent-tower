@@ -2,252 +2,13 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The sign-in page over the sidebar's home page (codex-signin.js), laid out as the Claude Code panel's new look lays
-   out its own: a column at most 31em wide, a little way down the page; the name; the question in the strong ink; the
-   first way in a card filled in the primary colour, the others one list of cards framed by hairlines under it, each
-   its name in bold with a line beneath it in the quiet ink; Back and Continue as wide as their words. The home page's
-   note stays over it. */
-.cx-signin {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: safe center;
-  align-items: center;
-  padding: 16px;
-  overflow-y: auto;
-  background: var(--cx-signin-bg);
-  color: var(--vscode-foreground);
-  font-family: var(--vscode-font-family);
-  font-size: var(--vscode-chat-font-size, 13px);
-  line-height: 1.5;
-}
-.cx-signin[hidden] { display: none; }
+/* Codex's sign-in page over the sidebar's home page (codex-signin.js), on the look of the shared sign-in page
+   (signin-page.css, which comes first): under the home page's notes, which stay over it; Codex's step that asks for an
+   API key; and the step after a sign-in, as Codex's page has it. */
+.cx-signin { z-index: 20; }
 /* What the home page has under it is out of the way while it shows; the home page's note stays. */
 body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(script) { display: none !important; }
-/* The inks, lines and fills of the Claude Code panel's new look, from the theme's colours. */
-.cx-signin {
-  --cx-signin-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
-  --cx-signin-ink-strong: oklab(from var(--vscode-foreground) max(l, min(l + .13, .95)) a b / 1);
-  --cx-signin-ink-read: oklab(from var(--vscode-foreground) max(l, min(l + .07, .9)) a b / 1);
-  --cx-signin-quiet: var(--vscode-descriptionForeground);
-  --cx-signin-hairline: color-mix(in srgb, var(--vscode-foreground) 11%, transparent);
-  --cx-signin-hairline-strong: color-mix(in srgb, var(--vscode-foreground) 19%, transparent);
-  --cx-signin-box-border: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
-  --cx-signin-raised: oklab(from var(--cx-signin-bg) max(l + .05, .195) a b / 1);
-  --cx-signin-fill-hover: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
-  --cx-signin-well: #00000042;
-  --cx-signin-control-border: color-mix(in srgb, var(--cx-signin-quiet) 75%, transparent);
-  --cx-signin-disabled-fill: color-mix(in srgb, var(--vscode-foreground) 5.5%, transparent);
-  --cx-signin-disabled-text: color-mix(in srgb, var(--cx-signin-quiet) 80%, transparent);
-  --cx-signin-small: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
-  --cx-signin-meta: calc(var(--vscode-chat-font-size, 13px) * .85);
-  --cx-signin-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
-}
-body.vscode-light .cx-signin {
-  --cx-signin-ink-strong: oklab(from var(--vscode-foreground) min(l, max(l - .08, .17)) a b / 1);
-  --cx-signin-ink-read: oklab(from var(--vscode-foreground) min(l, max(l - .04, .24)) a b / 1);
-  --cx-signin-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background));
-  --cx-signin-fill-hover: color-mix(in srgb, var(--vscode-foreground) 11%, transparent);
-  --cx-signin-well: #00000008;
-}
-body.vscode-high-contrast .cx-signin, body.vscode-high-contrast-light .cx-signin {
-  --cx-signin-ink-strong: var(--vscode-foreground);
-  --cx-signin-hairline: var(--vscode-contrastBorder);
-  --cx-signin-hairline-strong: var(--vscode-contrastBorder);
-  --cx-signin-box-border: var(--vscode-contrastBorder);
-  --cx-signin-control-border: var(--vscode-contrastBorder);
-  --cx-signin-raised: var(--cx-signin-bg);
-  --cx-signin-fill-hover: transparent;
-  --cx-signin-well: transparent;
-}
-/* The room above the column: none on a short page, at most what puts the column a little above the middle. */
-.cx-signin::before { content: ""; flex: 0 10000 max(0px, 50vh - 24em); }
 .cx-signin.legal::before { content: none; }
-.cx-signin-head, .cx-signin-page { box-sizing: border-box; width: 100%; max-width: 31em; }
-.cx-signin-page { flex-shrink: 0; margin-bottom: auto; }
-.cx-signin-logo {
-  margin: 0 0 14px;
-  color: var(--cx-signin-ink-strong);
-  font-size: min(1.6em, 11vw);
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -.01em;
-}
-.cx-signin-logo:focus { outline: none; }
-.cx-signin-page p { margin: 0 0 8px; text-wrap: pretty; }
-.cx-signin-question {
-  color: var(--cx-signin-ink-strong);
-  font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
-  font-weight: 600;
-}
-.cx-signin-methods { display: flex; flex-direction: column; gap: 0; }
-.cx-signin-method {
-  position: relative;
-  display: grid;
-  gap: 1px;
-  padding: 9px 11px 10px;
-  border: 1px solid var(--cx-signin-hairline);
-  background: var(--cx-signin-raised);
-}
-.cx-signin-method + .cx-signin-method { margin-top: -1px; }
-.cx-signin-method:first-child, .cx-signin-method.main, .cx-signin-method.main + .cx-signin-method { border-top-left-radius: 6px; border-top-right-radius: 6px; }
-.cx-signin-method:last-child, .cx-signin-method.main { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
-.cx-signin-method.main {
-  --cx-signin-ink-strong: var(--vscode-button-foreground);
-  --cx-signin-quiet: var(--vscode-button-foreground);
-  --cx-signin-fill-hover: #0000001a;
-  border-color: transparent;
-  background-color: var(--vscode-button-background);
-}
-.cx-signin-method.main + .cx-signin-method { margin-top: 8px; }
-.cx-signin-method:hover { z-index: 1; background-image: linear-gradient(var(--cx-signin-fill-hover) 0 0); }
-body.vscode-high-contrast .cx-signin-method:hover { border-color: var(--vscode-focusBorder); }
-.cx-signin-way {
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: inherit;
-  outline: none;
-  background: none;
-  color: var(--cx-signin-ink-strong);
-  font: inherit;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: start;
-  cursor: pointer;
-}
-/* The whole card takes the click, and shows the focus. */
-.cx-signin-way::after { content: ""; position: absolute; z-index: 1; inset: -1px; border-radius: inherit; }
-.cx-signin-way:focus-visible::after { border-radius: 6px; outline: 1px solid var(--vscode-focusBorder); outline-offset: -2px; }
-.cx-signin-method.main .cx-signin-way:focus-visible::after { outline-offset: 2px; }
-.cx-signin-note {
-  grid-row: 2;
-  color: var(--cx-signin-quiet);
-  font-size: var(--cx-signin-small);
-  line-height: 1.4;
-}
-.cx-signin-page .cx-signin-note { margin: 0; }
-.cx-signin-method:hover { --cx-signin-quiet: var(--vscode-foreground); }
-.cx-signin-method.main:hover { --cx-signin-quiet: var(--vscode-button-foreground); }
-/* Why the last sign-in failed: the mark, then the words, over the question. */
-.cx-signin-error {
-  position: relative;
-  margin-bottom: 12px;
-  padding-left: calc(var(--cx-signin-icon) + 8px);
-  color: var(--cx-signin-ink-read);
-  white-space: pre-line;
-  overflow-wrap: break-word;
-  user-select: text;
-  line-height: 1.45;
-}
-.cx-signin-error-mark { position: absolute; left: 0; top: calc(.725em - 8px); display: inline-flex; color: var(--vscode-errorForeground); }
-/* Back and Continue. */
-.cx-signin-button {
-  display: inline-block;
-  box-sizing: border-box;
-  min-height: 28px;
-  margin: 8px 8px 0 0;
-  padding: 4px 12px;
-  border: 1px solid var(--cx-signin-hairline-strong);
-  border-radius: 6px;
-  background-color: transparent;
-  color: var(--cx-signin-quiet);
-  font: inherit;
-  font-weight: 500;
-  line-height: normal;
-  cursor: pointer;
-}
-.cx-signin-button:hover:not(:disabled) { background-color: var(--cx-signin-fill-hover); color: var(--cx-signin-ink-strong); }
-.cx-signin-button.primary {
-  border-color: var(--vscode-button-border, var(--vscode-button-background));
-  background-color: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  font-weight: 600;
-}
-.cx-signin-button.primary:hover:not(:disabled) { background-color: var(--vscode-button-hoverBackground); color: var(--vscode-button-foreground); }
-.cx-signin-button.primary:disabled { border-color: transparent; background-color: var(--cx-signin-disabled-fill); color: var(--cx-signin-disabled-text); font-weight: 400; cursor: default; }
-.cx-signin-button.busy { cursor: progress; }
-.cx-signin-button:focus-visible, .cx-signin-copy:focus-visible, .cx-signin-link:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
-.cx-signin-signing > .cx-signin-button, .cx-signin-field + .cx-signin-button, .cx-signin-actions { margin-top: 16px; }
-.cx-signin-actions > .cx-signin-button { margin-top: 0; }
-/* "Signing in…" and "Continue in browser": the strong ink, after a turning ring. */
-.cx-signin-page .cx-signin-busy {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 6px;
-  color: var(--cx-signin-ink-strong);
-  font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
-  font-weight: 600;
-}
-.cx-signin-signing > .cx-signin-busy { margin: 0; }
-.cx-signin-busy::before {
-  content: "";
-  flex: none;
-  box-sizing: border-box;
-  width: calc(var(--cx-signin-icon) - 2px);
-  height: calc(var(--cx-signin-icon) - 2px);
-  margin: 1px;
-  border: 1.5px solid var(--cx-signin-quiet);
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: cx-signin-turn 1s linear infinite;
-}
-@keyframes cx-signin-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .cx-signin-busy::before { animation: none; } }
-/* The sign-in URL and the device code, each with Copy at its end. */
-.cx-signin-field { position: relative; display: flex; align-items: center; }
-.cx-signin-field + p { margin-top: 16px; }
-.cx-signin-url {
-  box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
-  min-height: 28px;
-  padding: 4px 32px 4px 10px;
-  border: 1px solid var(--cx-signin-hairline-strong);
-  border-radius: 6px;
-  outline: none;
-  background: var(--cx-signin-well);
-  color: var(--cx-signin-ink-strong);
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--cx-signin-meta);
-  text-overflow: ellipsis;
-}
-.cx-signin-usercode {
-  box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
-  padding: 8px 36px;
-  border: 1px solid var(--cx-signin-box-border);
-  border-radius: 8px;
-  background: var(--cx-signin-well);
-  color: var(--cx-signin-ink-strong);
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 1.5em;
-  text-align: center;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-.cx-signin-copy {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  bottom: 2px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 3px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: none;
-  color: var(--cx-signin-quiet);
-  cursor: pointer;
-}
-.cx-signin-usercode + .cx-signin-copy { top: 6px; right: 6px; bottom: auto; }
-.cx-signin-copy:hover { background: var(--cx-signin-fill-hover); }
 /* The step that asks for an API key. */
 .cx-signin-label { display: block; }
 .cx-signin-input {
@@ -257,19 +18,17 @@ body.vscode-high-contrast .cx-signin-method:hover { border-color: var(--vscode-f
   min-height: 28px;
   margin-top: 8px;
   padding: 4px 10px;
-  border: 1px solid var(--cx-signin-control-border);
+  border: 1px solid var(--signin-control-border);
   border-radius: 6px;
-  background: var(--cx-signin-well);
-  color: var(--cx-signin-ink-strong);
+  background: var(--signin-well);
+  color: var(--signin-ink-strong);
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: inherit;
 }
 body.vscode-light .cx-signin-input { background: none; }
-.cx-signin-url:focus, .cx-signin-input:focus { border-color: var(--vscode-focusBorder); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.cx-signin-input:focus { border-color: var(--vscode-focusBorder); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .cx-signin-input::placeholder { color: var(--vscode-input-placeholderForeground); }
-.cx-signin-page .cx-signin-keynote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin: 8px 0 0; }
-.cx-signin-link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
-.cx-signin-link:hover { text-decoration: underline; }
+.signin-page .cx-signin-keynote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin: 8px 0 0; }
 .cx-signin-getkey { display: inline-flex; align-items: center; gap: 4px; }
 /* The step after a sign-in, as Codex's page has it: three lines and Continue at the foot of a column at most 360px
    wide. */
@@ -313,6 +72,6 @@ body.vscode-light .cx-signin-input { background: none; }
 .cx-signin-legal-icon { flex: none; display: inline-flex; padding-top: 1px; color: var(--vscode-foreground); }
 .cx-signin-legal-title { font-size: 12px; line-height: 17px; color: var(--vscode-foreground); }
 .cx-signin-legal-body { font-size: 14px; line-height: 20px; color: var(--vscode-descriptionForeground); }
-.cx-signin-legal-body .cx-signin-link { color: inherit; text-decoration: underline; }
-.cx-signin-legal-body .cx-signin-link:hover { text-decoration: none; }
+.cx-signin-legal-body .signin-link { color: inherit; text-decoration: underline; }
+.cx-signin-legal-body .signin-link:hover { text-decoration: none; }
 .cx-signin-next { width: auto; min-width: 0; padding: 0 20px; font-size: 13px; }

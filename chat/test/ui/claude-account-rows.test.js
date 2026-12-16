@@ -47,10 +47,10 @@ function vscodeWith(config = {}) {
 
 /* The host's part of a Claude Code page whose engine says the program signs in as `method` (the Account and usage
    dialog's signIn.method), on channel `channel`; set(method) changes it, as a sign-in or sign-out does. */
-function host({ method = 'claudeAi', details = true, env = {}, config = {}, channel = 'Work', onCommands = null, quickPick = null } = {}) {
+function host({ method = 'claudeAi', details = true, env = {}, config = {}, channel = 'Work', onCommands = null } = {}) {
   const vscode = vscodeWith(config);
   const picks = [];
-  vscode.window.showQuickPick = async (items, opts) => { picks.push({ items, opts }); return quickPick ? quickPick(items) : undefined; };
+  vscode.window.showQuickPick = async (items, opts) => { picks.push({ items, opts }); return undefined; };
   const c = createFakeConversation();
   Object.assign(c, { engine: 'claude', id: SID, cwd: '/w', readSessionChanges: async () => ({ files: [] }) });
   c.options = () => [{ id: 'mode', value: 'default' }, ...(channel ? [{ id: 'channel', value: channel }] : [])];
@@ -145,36 +145,30 @@ test("Sign out runs Log Out of Claude Code for the conversation's channel and fo
   assert.equal(t.commands(LOG_OUT).length, 1);
 });
 
-test('Switch account asks how to sign in with the sign-in card\'s ways, then signs in on the conversation\'s channel; nothing is signed out first', async () => {
-  const take = (label) => (items) => items.find((i) => i.label === label);
-  const t = host({ quickPick: take('Claude.ai subscription') });
+test('Switch account shows the sign-in page over the conversation, with its Cancel; its ways sign in on the conversation\'s channel, and nothing is signed out first', async () => {
+  const t = host();
+  const asked = () => t.posted.filter((m) => m.type === 'claudeSignIn');
+  const run = t.vscode.commands.executeCommand;
+  t.vscode.commands.executeCommand = async (...a) => { await run(...a); return a[0] === SIGN_IN ? true : undefined; };
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(asked(), [], 'signed in: no page of its own accord');
   assert.equal(t.x.run('login', ''), true);
+  assert.deepEqual(asked(), [{ type: 'claudeSignIn', needed: true }], 'the sign-in page, though a sign-in is found');
+  assert.deepEqual(t.picks, [], 'no quick pick');
+  t.x.onMessage({ type: 'claudeSignIn', method: 'console' });
   await settle();
-  assert.equal(t.picks.length, 1);
-  assert.deepEqual(t.picks[0].items.map((i) => [i.label, i.detail]), [
-    ['Claude.ai subscription', 'Individual, Team, or Enterprise'],
-    ['Anthropic Console', 'Pay for API usage. Creates an API key in your organization’s Claude Code workspace.'],
-    ['Bedrock, Foundry, or Vertex', 'Setup guide'],
-  ]);
-  assert.deepEqual(t.picks[0].opts, { title: 'Switch account', placeHolder: 'How do you want to sign in?' });
-  assert.deepEqual(t.commands(SIGN_IN), [[SIGN_IN, 'claude', 'Work']]);
+  assert.deepEqual(t.commands(SIGN_IN), [[SIGN_IN, 'claude', 'Work', { method: 'console' }]]);
   assert.deepEqual(t.commands(LOG_OUT), [], 'not signed out first: the sign-in replaces the account');
-  const consoleWay = host({ quickPick: take('Anthropic Console') });
-  consoleWay.x.run('login');
-  await settle();
-  assert.deepEqual(consoleWay.commands(SIGN_IN), [[SIGN_IN, 'claude', 'Work', { method: 'console' }]]);
-  const cloud = host({ quickPick: take('Bedrock, Foundry, or Vertex') });
-  cloud.x.run('login');
-  await settle();
-  assert.deepEqual(cloud.commands(SIGN_IN), []);
-  assert.deepEqual(cloud.vscode.rec.opened, ['https://code.claude.com/docs/en/vs-code#use-third-party-providers'], 'the setup guide');
-  const away = host();
-  away.x.run('login');
-  await settle();
-  assert.equal(away.picks.length, 1);
-  assert.deepEqual(away.commands(SIGN_IN), [], 'Escape signs in to nothing');
-  assert.equal(away.x.run('login', 'someone@example.com'), true);
-  assert.deepEqual(away.posted.filter((m) => m.type === 'draft'), [{ type: 'draft', text: '/login someone@example.com' }]);
+  t.set('apiKey');
+  assert.deepEqual(t.posted.slice(-2), [{ type: 'claudeSignIn', needed: false }, { type: 'claudeSignInState', state: 'idle' }], 'the terminal\'s sign-in found one: the page goes');
+  t.x.run('login');
+  assert.deepEqual(asked().pop(), { type: 'claudeSignIn', needed: true });
+  t.x.onMessage({ type: 'claudeSignInClose' });
+  assert.deepEqual(asked().pop(), { type: 'claudeSignIn', needed: false }, 'Cancel puts it away, back to the conversation');
+  t.x.onEvent({ type: 'turnEnd', reason: 'end' });
+  assert.equal(asked().length, 4, 'and a turn that goes through leaves it away');
+  assert.equal(t.x.run('login', 'someone@example.com'), true);
+  assert.deepEqual(t.posted.filter((m) => m.type === 'draft'), [{ type: 'draft', text: '/login someone@example.com' }], 'typed with words it goes to the program');
 });
 
 test('the page is given its commands again when the rows come or go, and not otherwise', () => {

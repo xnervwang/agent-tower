@@ -82,13 +82,17 @@
  *     conversation's folder and channel (src/host/claude-terminal.js), as Claude Code's panel runs it;
  *   - the command menu's Switch account (/login) and Sign out (/logout), offered while the program signs in to an
  *     Anthropic account (src/host/claude-account.js accountActionsOffered), the page given its commands again when
- *     that changes (onCommands): Switch account asks how to sign in as the sign-in card does and signs in on this
- *     conversation's channel, and Sign out runs Log Out of Claude Code for its channel and folder. Where neither is
- *     offered, /login and /logout typed in full say "/<name> isn't available in this environment." in the page's note,
- *     as the panel says it, and go nowhere else (`unlisted` page commands, which the menu leaves out);
- *   - a card over the message box while Claude Code finds no sign-in, or after a turn it ended for want of one
- *     ('claudeSignIn' { needed, failed }); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
- *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's sign-in;
+ *     that changes (onCommands): Switch account shows the sign-in page, as Claude Code's panel shows its own, and signs
+ *     in on this conversation's channel, and Sign out runs Log Out of Claude Code for its channel and folder. Where
+ *     neither is offered, /login and /logout typed in full say "/<name> isn't available in this environment." in the
+ *     page's note, as the panel says it, and go nowhere else (`unlisted` page commands, which the menu leaves out);
+ *   - the sign-in page over the conversation while Claude Code finds no sign-in, or after a turn it ended for want of
+ *     one ('claudeSignIn' { needed, failed }), never while the variables say the sign-in is left to something else
+ *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
+ *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's
+ *     sign-in; the page hears 'claudeSignInState' { state: 'pending' } while that terminal runs and { state: 'idle' } once
+ *     none opened or the account was read again after it, and its Cancel ('claudeSignInClose') puts it away until a turn
+ *     fails for want of a sign-in again;
  *   - Export session (media/claude-export.js): /export, which the page's command menu runs for its Export session, has
  *     the page write the conversation as Claude Code's export does ('claudeExportOpen' { name, cwd, platform }, `name`
  *     the words typed after /export); its Copy to clipboard ('claudeExportCopy' { seq, text }) and Save to file
@@ -162,16 +166,18 @@ const COMMANDS = Object.freeze([
 ]);
 /* The dialogs whose data the page asks for ('claudeDialog'). */
 const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'feedback', 'usage']);
-/* The command that signs in to Claude Code in a terminal (src/host/sign-in.js), which the page's sign-in card runs. */
+/* The command that signs in to Claude Code in a terminal (src/host/sign-in.js), which the conversation's sign-in page
+   runs. */
 const SIGN_IN = 'agentTower.chat.signIn';
 /* The command that starts a new claude in a terminal (src/host/claude-terminal.js), which /terminal runs. */
 const TERMINAL = require('./claude-terminal').COMMAND;
-/* Log Out of Claude Code (src/host/claude-account.js), which Sign out runs, and when the menu lists the account's rows. */
-const { COMMANDS: ACCOUNT_COMMANDS, accountActionsOffered } = require('./claude-account');
+/* Log Out of Claude Code (src/host/claude-account.js), which Sign out runs, when the menu lists the account's rows, and
+   when the variables leave signing in to something else. */
+const { COMMANDS: ACCOUNT_COMMANDS, accountActionsOffered, signInSkipped } = require('./claude-account');
 const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = require('./official-env');
 /* What Claude Code's panel says of /login or /logout typed where it offers neither, after the command's name. */
 const UNAVAILABLE = "isn't available in this environment.";
-/* The ways of signing in the card asks that command for by name: Anthropic Console's, which is not the default. */
+/* The ways of signing in the sign-in page asks that command for by name: Anthropic Console's, which is not the default. */
 const SIGN_IN_METHODS = Object.freeze(['console']);
 /* The most text an export brings from the page, the name it is opened under when the page gives none, and what /export
    <name> says once it is open, as Claude Code's panel says it. */
@@ -394,6 +400,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     followAccount();
     signInShown = false;
     signInShownFailed = false;
+    signInClosed = false;
+    signingIn = false;
+    signInAsked = false;
     if (signInWanted()) { signInShown = true; signInShownFailed = failedNow(); say({ type: 'claudeSignIn', needed: true, ...(signInShownFailed ? { failed: true } : {}) }); }
   }
   /* Answers held message `holdId` with `choice`, as the engine's answerHeldMessage(): an "always" one the page sent
@@ -771,7 +780,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   };
   const note = (text) => say({ type: 'note', text });
 
-  /* ---------- the sign-in card ---------- */
+  /* ---------- the sign-in page ---------- */
 
   /* Whether the engine finds no sign-in for this conversation: its Account & usage part then links Sign in. */
   const accountNow = () => {
@@ -794,25 +803,69 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const changed = info && Number(info.launchChangedAt) > 0 ? Number(info.launchChangedAt) : 0;
     return !(signInFailedAt > 0 && changed > signInFailedAt);
   }
-  /* The page's card over the message box that signs in to Claude Code: shown while no sign-in is found, or after a turn
-     the program ended for want of one, until a turn ends without that error or a sign-in is found. */
+  /* The page's sign-in page over the conversation (media/claude-signin.js): shown while no sign-in is found, or after a
+     turn the program ended for want of one, until a turn ends without that error or a sign-in is found. */
   let signInShown = false;
-  /* Whether the card shown says the last turn failed for want of a sign-in: a card shown while none was found takes that
+  /* Whether the page shown says the last turn failed for want of a sign-in: a page shown while none was found takes that
      line once a turn fails so. */
   let signInShownFailed = false;
   let signInFailed = false;
   let signInFailedAt = 0;
-  /* Never while the setting that turns the prompt off is on (claude-settings.js loginPromptOff), as Claude Code's panel
-     then never asks. A change of the process wrapper or of the channels clears a failed turn's part (launchAffected). */
-  function signInWanted() { return !loginPromptOff(vscode) && (failedNow() || signInMissing()); }
+  /* The page's Cancel put the page away ('claudeSignInClose'): it is not shown again until a turn fails for want of a
+     sign-in, as Claude Code's panel asks again after each such turn; it still hears that a sign-in was found. */
+  let signInClosed = false;
+  /* A sign-in started from the page runs in a terminal: the page says so until that terminal closes, and then hears
+     whether one was found. `signInTerminals` are the terminals the sign-in opened; with none known, the account read
+     again ends it, as it is when a sign-in's terminal closes (chat/index.js). */
+  let signingIn = false;
+  let signInTerminals = null;
+  /* The command menu's Switch account showed the page, as Claude Code's panel shows its sign-in page over the session:
+     until its Cancel, or until a sign-in from it ends with one found. */
+  let signInAsked = false;
+  /* The extension's environment with the variables set for Claude Code's own extension over it, as the panel reads
+     them. */
+  function accountVars() {
+    try { return { ...env, ...officialEnv(vscode) }; } catch (_) { return env; }
+  }
+  /* Never while those variables leave signing in to something else (claude-account.js signInSkipped), as Claude Code's
+     panel then shows no sign-in page; otherwise while Switch account asked for it, and never while the setting that
+     turns the prompt off is on (claude-settings.js loginPromptOff), as the panel then never asks. A change of the
+     process wrapper or of the channels clears a failed turn's part (launchAffected). */
+  function signInWanted() {
+    if (signInSkipped(accountVars())) return false;
+    return signInAsked || (!loginPromptOff(vscode) && (failedNow() || signInMissing()));
+  }
   function paintSignIn() {
     const want = signInWanted();
     const failed = want && failedNow();
     if (want === signInShown && failed === signInShownFailed) return;
     signInShown = want;
     signInShownFailed = failed;
+    if (signInClosed && want) return;
+    signInClosed = false;
     say({ type: 'claudeSignIn', needed: want, ...(failed ? { failed: true } : {}) });
   }
+  /* A sign-in from the page's terminal ended: the page goes back to its ways in, unless a sign-in is found, which puts
+     away the page Switch account showed. */
+  function signInEnded() {
+    if (!signingIn) return;
+    signingIn = false;
+    signInTerminals = null;
+    if (signInAsked && !signInMissing()) signInAsked = false;
+    paintSignIn();
+    say({ type: 'claudeSignInState', state: 'idle' });
+  }
+  function accountRead() {
+    paintSignIn();
+    if (signingIn && !(signInTerminals && signInTerminals.length)) signInEnded();
+  }
+  const terminalsNow = () => (vscode.window && Array.isArray(vscode.window.terminals) ? vscode.window.terminals.slice() : []);
+  let terminalSub = null;
+  try {
+    if (vscode.window && typeof vscode.window.onDidCloseTerminal === 'function') {
+      terminalSub = vscode.window.onDidCloseTerminal((t) => { if (!disposed && signInTerminals && signInTerminals.includes(t)) signInEnded(); });
+    }
+  } catch (_) { terminalSub = null; }
   let accountSub = null;
   let promptSub = null;
   function followAccount() {
@@ -823,21 +876,30 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
           /* A turn that ended for want of a sign-in says nothing once the program is started otherwise. */
           const launch = launchAffected(ev);
           if (launch) signInFailed = false;
-          if (launch || loginPromptAffected(ev)) paintSignIn();
-          if (loginPromptAffected(ev) || ev.affectsConfiguration(`${OFFICIAL_ENV_SECTION}.${OFFICIAL_ENV_KEY}`)) followRows();
+          const vars = ev.affectsConfiguration(`${OFFICIAL_ENV_SECTION}.${OFFICIAL_ENV_KEY}`);
+          if (launch || vars || loginPromptAffected(ev)) paintSignIn();
+          if (loginPromptAffected(ev) || vars) followRows();
         });
       } catch (_) { promptSub = null; }
     }
     const e = eng();
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
-    try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) { paintSignIn(); followRows(); } }); } catch (_) { accountSub = null; }
+    try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) { accountRead(); followRows(); } }); } catch (_) { accountSub = null; }
   }
-  /* The card's Claude.ai subscription signs in as Sign In to Claude Code does; its Anthropic Console asks that command
-     for Console's sign-in (`method`). */
+  /* The page's Claude.ai subscription signs in as Sign In to Claude Code does; its Anthropic Console asks that command
+     for Console's sign-in (`method`). The page hears whether a terminal opened for it ('claudeSignInState'): 'pending'
+     while it runs there, 'idle' when none opened. */
   function signIn(method) {
     const channel = channelNow();
     const how = SIGN_IN_METHODS.includes(method) ? [channel || undefined, { method }] : channel ? [channel] : [];
-    Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...how)).catch((e) => log(`signing in to Claude Code failed: ${messageOf(e)}`));
+    const before = new Set(terminalsNow());
+    const opened = (ok) => {
+      if (disposed) return;
+      signingIn = ok === true;
+      signInTerminals = signingIn ? terminalsNow().filter((t) => !before.has(t)) : null;
+      say({ type: 'claudeSignInState', state: signingIn ? 'pending' : 'idle' });
+    };
+    Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...how)).then(opened, (e) => { log(`signing in to Claude Code failed: ${messageOf(e)}`); opened(false); });
   }
 
   /* ---------- the command menu's Switch account and Sign out ---------- */
@@ -846,9 +908,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
      environment with the variables set for Claude Code's own extension over it, and the setting that turns the
      prompt to sign in off. */
   function accountRows() {
-    let vars = env;
-    try { vars = { ...env, ...officialEnv(vscode) }; } catch (_) { vars = env; }
-    return accountActionsOffered({ method: signInMethod(), env: vars, promptOff: loginPromptOff(vscode) });
+    return accountActionsOffered({ method: signInMethod(), env: accountVars(), promptOff: loginPromptOff(vscode) });
   }
   /* How the engine says the program signs in for this conversation (the Account and usage dialog's signIn.method), or
      null while it says nothing. */
@@ -865,23 +925,14 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (accountGiven === null || accountKey() === accountGiven || typeof onCommands !== 'function') return;
     try { onCommands(); } catch (e) { log(`the page's commands could not be given again: ${messageOf(e)}`); }
   }
-  /* Switch account, as Claude Code's panel shows its sign-in page: the sign-in card's ways (media/claude-extras.js
-     SIGN_IN_WAYS) under its question, in a quick pick; a Claude.ai subscription and Anthropic Console sign in as the
-     card's do, and Bedrock, Foundry, or Vertex opens the setup guide. The sign-in replaces the account the program
-     keeps; nothing is signed out first. */
-  async function switchAccount() {
-    const ways = (Array.isArray(page.SIGN_IN_WAYS) ? page.SIGN_IN_WAYS : []).filter((w) => w && typeof w.label === 'string');
-    if (!ways.length || !vscode.window || typeof vscode.window.showQuickPick !== 'function') { signIn(''); return; }
-    const question = page.SIGN_IN_TEXT && typeof page.SIGN_IN_TEXT.missing === 'string' ? page.SIGN_IN_TEXT.missing : '';
-    const picked = await vscode.window.showQuickPick(ways.map((w) => ({ label: w.label, detail: String(w.note || ''), way: w })),
-      { title: 'Switch account', ...(question ? { placeHolder: question } : {}) });
-    if (!picked || !picked.way || disposed) return;
-    const w = picked.way;
-    if (typeof w.url === 'string' && /^https:\/\//.test(w.url)) {
-      Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(w.url))).catch((e) => log(`opening ${w.url} failed: ${messageOf(e)}`));
-      return;
-    }
-    signIn(typeof w.method === 'string' ? w.method : '');
+  /* Switch account, as Claude Code's panel shows its sign-in page over the session: the sign-in page with its Cancel,
+     whose ways sign in as they do with no sign-in found. The sign-in replaces the account the program keeps; nothing
+     is signed out first. */
+  function switchAccount() {
+    signInAsked = true;
+    signInClosed = false;
+    signInShown = false;
+    paintSignIn();
   }
   /* Sign out: Log Out of Claude Code for this conversation's channel and folder, as the panel's runs its Logout. */
   function signOut() {
@@ -1071,7 +1122,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       /* Typed in full where the menu does not list it: said in the page's note under the message box, not sent to the
          program. */
       if (c.account && !accountRows()) { note(`/${c.name} ${UNAVAILABLE}`); return true; }
-      if (c.kind === 'login') { switchAccount().catch((e) => log(`Switch account: ${messageOf(e)}`)); return true; }
+      if (c.kind === 'login') { switchAccount(); return true; }
       if (c.kind === 'logout') { signOut(); return true; }
       say({ type: 'claudeOpenDialog', kind: c.kind, ...(c.page ? { page: c.page } : {}) });
       return true;
@@ -1096,10 +1147,12 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const { type, ...always } = ev;
         say({ type: 'claudeAlwaysDeliver', ...always });
       }
-      /* A turn the program ended for want of a sign-in shows the sign-in card; one that ends otherwise takes it away. */
+      /* A turn the program ended for want of a sign-in shows the sign-in page, again after its Cancel; one that ends
+         otherwise takes it away. */
       if (ev.type === 'turnEnd') {
         signInFailed = ev.reason === 'error' && !!ev.error && ev.error.kind === 'auth';
         signInFailedAt = signInFailed && Number(ev.at) > 0 ? Number(ev.at) : 0;
+        if (signInFailed && signInClosed) { signInClosed = false; signInShown = false; }
         paintSignIn();
       }
       if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
@@ -1109,6 +1162,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (msg.type === 'claudeReady') { ready(); return true; }
       if (msg.type === 'claudeSignIn') { signIn(typeof msg.method === 'string' ? msg.method : ''); return true; }
+      if (msg.type === 'claudeSignInClose') {
+        const asked = signInAsked;
+        signInAsked = false;
+        signInClosed = true;
+        if (asked) paintSignIn();
+        return true;
+      }
       if (msg.type === 'claudeExportCopy') { exportOp('copy', msg); return true; }
       if (msg.type === 'claudeExportSave') { exportOp('save', msg); return true; }
       if (msg.type === 'claudeOpenUserSettings') {
@@ -1175,6 +1235,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       publishTabs(vscode);
       if (accountSub && typeof accountSub.dispose === 'function') { try { accountSub.dispose(); } catch (_) { /* gone */ } }
       if (promptSub && typeof promptSub.dispose === 'function') { try { promptSub.dispose(); } catch (_) { /* gone */ } }
+      if (terminalSub && typeof terminalSub.dispose === 'function') { try { terminalSub.dispose(); } catch (_) { /* gone */ } }
       release();
     },
   });
