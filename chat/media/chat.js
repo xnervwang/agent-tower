@@ -2658,6 +2658,8 @@
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
+  /* Open in editor in place of Open diff on a write's row that shows its whole text (claude-write-open.js). */
+  const WO = AGENT !== 'Codex' && window.ClaudeWriteOpen ? window.ClaudeWriteOpen : null;
   /* What a screen reader calls a change's lines on a Claude Code or OpenCode page (claude-diff-name.js). */
   const DN = AGENT !== 'Codex' && window.ClaudeDiffName ? window.ClaudeDiffName : null;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
@@ -5612,6 +5614,7 @@
         entry.diffAct.hidden = true;
         entry.diffAct.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (WO && entry.item && entry.item.id && entry.diffAct.classList.contains(WO.OPENS_TEXT)) { api.postMessage({ type: 'openToolText', itemId: entry.item.id }); return; }
           if (entry.item && entry.item.id) api.postMessage({ type: 'openToolDiff', itemId: entry.item.id });
         });
         /* Open artifact ↗ on an Artifact call that published or opened one (P.artifactLink). */
@@ -6745,6 +6748,7 @@
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
+        if (entry.diffAct && WO) WO.paint(entry.diffAct, item, { agent: AGENT, wf: WF, icon });
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
         if (entry.artifactAct) {
           const href = P.artifactLink(item);

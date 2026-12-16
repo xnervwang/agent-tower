@@ -313,6 +313,7 @@ const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
 const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
+const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
@@ -3023,6 +3024,9 @@ ${files.scripts}
       case 'openToolDiff':
         this.openToolDiff(String(msg.itemId || '')).catch((err) => this.showError(err));
         break;
+      case 'openToolText':
+        this.openToolText(String(msg.itemId || '')).catch((err) => this.showError(err));
+        break;
       case 'viewDiff':
         this.openDiff(String(msg.requestId || '')).catch((err) => this.showError(err));
         break;
@@ -3386,6 +3390,18 @@ ${files.scripts}
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
       { preview: true, ...(picks ? { override: false } : {}), ...(column !== undefined ? { viewColumn: column } : {}) });
     await focusGroupOf(this.vscode, right);
+  }
+
+  /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab
+     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js). */
+  async openToolText(itemId) {
+    const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
+    if (!item) return;
+    const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
+    let now = null;
+    if (readsFile(item) && file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
+    const open = writeText(item, now);
+    if (open && !this.disposed) await openContent(this.vscode, open);
   }
 
   /* Whether this page's diffs open in the groups Claude Code's panel picks (diff-group.js): a Claude Code page's and,
