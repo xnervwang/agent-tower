@@ -142,6 +142,37 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'with no temporary name left beside it, and no download that did not finish');
   }
 
+  /* ── OpenCode Agent Plus's folder where OPENCODE_AGENT_PLUS_HOME put it, and the chat page's where AGENT_TOWER_CHAT_HOME does ── */
+  {
+    const home = fs.realpathSync(tmp('switch-env-home'));
+    const OX = fs.realpathSync(tmp('switch-env-ocp'));
+    const TY = path.join(fs.realpathSync(tmp('switch-env-tower')), 'chat');
+    const env = { OPENCODE_AGENT_PLUS_HOME: OX, AGENT_TOWER_CHAT_HOME: TY };
+    const at = (rel) => ({ userDir: path.join(home, '.vscode-server', 'data', 'User'), extensionsDir: path.join(home, '.vscode-server', 'extensions'), installed: rel, local: false });
+    put(OX, { [`plans/${OB}.json`]: { rows: [], file: `${OX}/scratch/${OB}/a.png` }, [`scratch/${OB}/a.png`]: 'png', 'opencode/2.4.1/opencode': 'opencode', 'locks/x.json': {} });
+    put(home, { '.agent-work-plan/session-list/proj.json': { plans: { [OB]: `${OX}/plans/${OB}.json` } } });
+    eq([X.mayHaveOld({ home, env: {} }), X.mayHaveOld({ home, env })], [false, true], 'OpenCode Agent Plus\'s folder counts where OPENCODE_AGENT_PLUS_HOME names it');
+    const c = G.discover({}, { home, env });
+    eq([c.oap, c.towerChat, G.discover({}, { home, env: {} }).towerChat], [OX, TY, path.join(home, '.agent-tower-chat')], 'the gather reads the one folder and writes the other');
+    const first = await R.gatherHere(at(['xnervwang.opencode-agent-plus']), { home, env });
+    const json = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+    eq([first.outcome, first.problems, fs.existsSync(path.join(TY, 'plans', `${OB}.json`)) && json(path.join(TY, 'plans', `${OB}.json`)).file,
+      fs.existsSync(path.join(TY, 'scratch', OB, 'a.png')), fs.existsSync(path.join(TY, 'opencode')), fs.existsSync(path.join(TY, 'locks')), fs.existsSync(path.join(home, '.agent-tower-chat'))],
+    ['gathered', 0, `${TY}/scratch/${OB}/a.png`, true, false, false, false],
+    'from there its plans and scratch files come into the chat page\'s folder, paths in them pointing there, and nothing into the home folder\'s');
+    const last = await R.gatherHere(at([]), { home, env });
+    eq([last.outcome, last.problems, fs.existsSync(path.join(TY, 'opencode', '2.4.1', 'opencode')), fs.existsSync(path.join(OX, 'opencode', '2.4.1', 'opencode')),
+      json(path.join(home, '.agent-work-plan', 'session-list', 'proj.json')).plans[OB]],
+    ['gathered', 0, true, true, `${TY}/plans/${OB}.json`], 'the last gather copies the download from there too, and points the shared folder\'s paths at the chat page\'s folder');
+    const forms = G.homeForms(home);
+    const how = { downloads: true, oap: OX, chat: TY };
+    eq([G.rewritePath(`${OX}/plans/a.json`, forms, how), G.rewritePath(`${OX}/locks/a.json`, forms, how), G.rewritePath(OX, forms, how),
+      G.rewritePath(`${home}/.agent-plus-chat/plans/b.json`, forms, how), G.rewritePath(`${home}/.opencode-agent-plus/scratch/s/c.png`, forms, how),
+      G.rewritePath(`${OX}/opencode/2.4.1/opencode`, forms, { ...how, downloads: false }), G.rewritePath(`${OX}-other/plans/a.json`, forms, how)],
+    [`${TY}/plans/a.json`, `${OX}/locks/a.json`, OX, `${TY}/plans/b.json`, `${TY}/scratch/s/c.png`, `${OX}/opencode/2.4.1/opencode`, `${OX}-other/plans/a.json`],
+    'a path under the named folders is rewritten where the home folder\'s would be, and only there');
+  }
+
   /* ── nothing there ── */
   {
     const empty = fs.realpathSync(tmp('switch-empty'));

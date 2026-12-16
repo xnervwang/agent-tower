@@ -109,6 +109,12 @@ test('OpenCode Agent Plus\'s download of the same version is <home>/.opencode-ag
   assert.equal(dl.oldExecutable('/h', 'linux'), path.join('/h', '.opencode-agent-plus', 'opencode', '2.4.1', 'opencode'));
   assert.equal(dl.oldExecutable('/h', 'win32'), path.join('/h', '.opencode-agent-plus', 'opencode', '2.4.1', 'opencode.exe'));
   assert.deepEqual(dl.executables('/h', 'linux', '/r'), [dl.executable('/r', 'linux'), dl.oldExecutable('/h', 'linux')]);
+  /* OPENCODE_AGENT_PLUS_HOME moved all of OpenCode Agent Plus's folder, its downloads with it. */
+  const env = { OPENCODE_AGENT_PLUS_HOME: '/data/ocp' };
+  assert.equal(dl.oldRoot('/h', env), '/data/ocp');
+  assert.equal(dl.oldExecutable('/h', 'linux', env), path.join('/data/ocp', 'opencode', '2.4.1', 'opencode'));
+  assert.deepEqual(dl.executables('/h', 'linux', '/r', env)[1], path.join('/data/ocp', 'opencode', '2.4.1', 'opencode'));
+  assert.equal(dl.oldRoot('/h', { OPENCODE_AGENT_PLUS_HOME: '' }), path.join('/h', '.opencode-agent-plus'), 'an empty variable is not set');
 });
 
 test('findOpenCode uses OpenCode Agent Plus\'s download where this extension has none of its own, and asks for no download', () => {

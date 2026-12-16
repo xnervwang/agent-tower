@@ -341,10 +341,32 @@ const DATA_SEGMENTS = new Set([...CLAUDE_OLD.map((o) => o.data), ...CODEX_OLD.ma
  * it is. Only a whole path segment is renamed, and only where it is the old folder: .agent-plus and .agent-plus-chat
  * right in the home folder, .opencode-agent-plus there when plans or scratch follows (or opencode, the downloads finish
  * copies, unless `downloads` is false), a plugin data folder under plugins/data, and the extension's folder under
- * globalStorage or workspaceStorage/<hash>.
+ * globalStorage or workspaceStorage/<hash>. Where the two chat pages' folders are not those in the home folder, `oap`
+ * names OpenCode Agent Plus's (OPENCODE_AGENT_PLUS_HOME) and `chat` Agent Tower's (AGENT_TOWER_CHAT_HOME): a path under
+ * `oap` is taken as one under .opencode-agent-plus, and one that comes out under .agent-tower-chat goes under `chat`.
  */
-function rewritePath(value, forms, { downloads = true } = {}) {
+function rewritePath(value, forms, { downloads = true, oap = '', chat = '' } = {}) {
   if (typeof value !== 'string' || !ABSOLUTE.test(value)) return value;
+  const carried = downloads ? ['plans', 'scratch', 'opencode'] : ['plans', 'scratch'];
+  const homeChat = path.join(forms[0] || '~', '.agent-tower-chat');
+  const v = oap ? swapRoot(value, oap, homeChat, carried) : value;
+  let out = v !== value ? v : renameSegments(value, forms, downloads);
+  if (chat) for (const f of [...forms, '~']) out = swapRoot(out, path.join(f, '.agent-tower-chat'), chat);
+  return out;
+}
+
+/* `value` with folder `from` at its start replaced by `to`: where it is `from` itself, or `from` and a separator and,
+   when `names` is given, one of those names. */
+function swapRoot(value, from, to, names = null) {
+  if (!from || !value.startsWith(from)) return value;
+  const rest = value.slice(from.length);
+  if (rest && !/^[\\/]/.test(rest)) return value;
+  if (names && !names.includes(rest.split(/[\\/]/)[1] || '')) return value;
+  return to + rest;
+}
+
+/* rewritePath's renaming of the old folders' segments. */
+function renameSegments(value, forms, downloads) {
   const parts = value.split(/([\\/])/);
   const segs = [];
   for (let i = 0; i < parts.length; i += 2) segs.push(i);
@@ -677,14 +699,18 @@ function folderList(c, { fallback, variable, setting, given, missing }) {
  * codexHome (lists of folders, besides the ones found), noOpencodeAgentPlus. `home`, `platform` and `env` (where
  * CLAUDE_CONFIG_DIR and CODEX_HOME are read) are this process's unless given; `alive(pid)` says whether a process of this machine runs (a lock's or a temporary name's owner); `live`
  * is for a gather while VS Code and the old extensions run (see the top). Every path comes from the home folder, never
- * from the AGENT_PLUS_* or AGENT_TOWER_* variables.
+ * from the AGENT_PLUS_* or AGENT_TOWER_* variables, but for the two chat pages' folders, which their extensions take
+ * from a variable when it is set: OpenCode Agent Plus's from OPENCODE_AGENT_PLUS_HOME, Agent Tower's from
+ * AGENT_TOWER_CHAT_HOME (chat/src/paths.js).
  */
 function discover(opts = {}, { home = os.homedir(), platform = process.platform, env = process.env, alive = aliveHere, live = false } = {}) {
   const o = { vscodeUser: [], scan: [], claudeConfig: [], codexHome: [], noOpencodeAgentPlus: false, ...opts };
+  const named = (k) => (env && env[k] ? path.resolve(env[k]) : '');
+  const oapNamed = named('OPENCODE_AGENT_PLUS_HOME'), chatNamed = named('AGENT_TOWER_CHAT_HOME');
   const c = {
-    platform, home, env, opts: o, forms: homeForms(home), missing: [], rewrite: { downloads: !o.noOpencodeAgentPlus }, alive, live,
-    ap: path.join(home, '.agent-plus'), apChat: path.join(home, '.agent-plus-chat'), oap: path.join(home, '.opencode-agent-plus'),
-    tower: path.join(home, '.agent-tower'), towerChat: path.join(home, '.agent-tower-chat'), shared: path.join(home, '.agent-work-plan'),
+    platform, home, env, opts: o, forms: homeForms(home), missing: [], rewrite: { downloads: !o.noOpencodeAgentPlus, oap: oapNamed, chat: chatNamed }, alive, live,
+    ap: path.join(home, '.agent-plus'), apChat: path.join(home, '.agent-plus-chat'), oap: oapNamed || path.join(home, '.opencode-agent-plus'),
+    tower: path.join(home, '.agent-tower'), towerChat: chatNamed || path.join(home, '.agent-tower-chat'), shared: path.join(home, '.agent-work-plan'),
     mig: path.join(home, '.agent-tower-migration'),
   };
   c.vscode = vscodeDirs(c);
