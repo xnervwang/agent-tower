@@ -230,8 +230,8 @@ module.exports = async ({ eq, tmp, root }) => {
       return { subs, last: pend[pend.length - 1] };
     };
     const held = run(true);
-    eq(held.subs, [['running', 'Background checker', ''], ['done', 'Background checker', 'REPORT-OK']],
-      'a subagent that hands back while its own command runs stays running, and is done with the report of its second notice');
+    eq(held.subs, [['running', 'Background checker', ''], ['running', 'Background checker', ''], ['running', 'Background checker', ''], ['done', 'Background checker', 'REPORT-OK']],
+      'a subagent that hands back while its own command runs stays running (said again as it waits, and as it is started again), and is done with the report of its second notice');
     eq(held.last, '', 'and nothing is pending after it');
     const again = run(false);
     eq(again.subs, [['running', 'Background checker', ''], ['done', 'Background checker', 'The sleep is still running.'], ['running', 'Background checker', ''], ['done', 'Background checker', 'REPORT-OK']],

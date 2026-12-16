@@ -80,9 +80,9 @@ module.exports = async ({ bad, eq, root, tmp }) => {
     return { vscode, seen };
   };
   const a = opener();
-  await oc.openContent(a.vscode, { title: 'Bash OUT', text: long, wraps: false });
-  await oc.openContent(a.vscode, { title: 'Bash OUT', text: Array(400).fill('word').join(' '), wraps: false });
-  await oc.openContent(a.vscode, { title: 'Agent OUT', text: 'a\nb', wraps: true });
+  await oc.openContent(a.vscode, { title: 'Bash output', text: long, wraps: false });
+  await oc.openContent(a.vscode, { title: 'Bash output', text: Array(400).fill('word').join(' '), wraps: false });
+  await oc.openContent(a.vscode, { title: 'Agent output', text: 'a\nb', wraps: true });
   eq(a.seen.shown, ['plaintext', 'claude-wrapped-text', 'claude-wrapped-text'],
     'printed lines open as plain text; one line, or a text that asks to wrap, in Plain Text (wrapped)');
   const refused = opener({ refuse: true });
@@ -122,7 +122,7 @@ module.exports = async ({ bad, eq, root, tmp }) => {
     await until(() => shown.length >= 2);
     panel.fromPage({ type: 'openFetched', itemId: idOf('WebFetch') });
     await until(() => shown.length >= 3);
-    eq(shown, [['/Bash OUT', 'plaintext'], ['/Bash IN', 'claude-wrapped-text'], ['/WebFetch OUT', 'claude-wrapped-text']],
+    eq(shown, [['/Bash output', 'plaintext'], ['/Bash input', 'claude-wrapped-text'], ['/WebFetch output', 'claude-wrapped-text']],
       'a command\'s long output of many lines opens as plain text, as the Claude Code panel opens it; its input and a fetched page in Plain Text (wrapped)');
 
     const dir = tmp('changed-parts');

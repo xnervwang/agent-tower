@@ -6831,7 +6831,38 @@
     post: (m) => api.postMessage(m),
     declined: (it) => { const o = P.outcomeOf(AGENT, it); return !!o && o.label === 'Declined'; },
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
-  }) : { place() {}, paint() {}, clear() {} };
+    thinking: (turn) => focusThinkingTurn() === turn,
+    goOn: () => focusGoOn(),
+  }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
+  /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
+     row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
+  function focusThinkingTurn() {
+    if (!head || head.status === 'idle' || head.status === 'waiting') return null;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const it = ordered[i].item;
+      if (!it || it.subagent || it.turn == null) continue;
+      return it.kind === 'reasoning' || Number.isInteger(head.thinkingTokens) ? it.turn : null;
+    }
+    return null;
+  }
+  /* The rows of the calls whose command or agent still runs in the background (head.background), which Focus view says
+     were started. */
+  const focusGoOn = () => new Set(((head && head.background) || []).map((b) => b && b.itemId).filter(Boolean));
+  /* Focus view's rows read again once what the turn in progress does changes: who thinks, and what still runs in the
+     background. */
+  let focusLiveKey = '';
+  function paintFocusLive() {
+    if (!view.focus) { focusLiveKey = ''; return; }
+    const key = JSON.stringify([focusThinkingTurn(), [...focusGoOn()].sort()]);
+    if (key === focusLiveKey) return;
+    focusLiveKey = key;
+    focusLineOf.paintAll();
+  }
+  /* The host's answer to Focus view's Run in background (src/ui/chat-panel.js), which its row says beside the button. */
+  window.addEventListener('message', (e) => {
+    const m = e && e.data;
+    if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
+  });
   /* A row drawn again keeps Focus view's mark, which its drawing may have taken off with its class names; a call or a
      thought, which Focus view always hides, has it from its first drawing on. */
   function markFocusOut(e) {
@@ -7740,6 +7771,7 @@
 
   function applyHead(h) {
     head = h;
+    paintFocusLive();
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
     document.title = h.title || 'New conversation';

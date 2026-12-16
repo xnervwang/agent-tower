@@ -94,7 +94,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - A Claude Code permission request has a box under **Deny** where you can tell Claude Code what to do instead. Press Enter in the box, or select **Deny**, to deny the request with what you typed.
 - A shell command's permission request and its row show the description the agent gave the command. The command itself is in the row's details.
 - When Claude Code suggests a rule for a permission request, the second answer names it, for example `Allow npm test * in this project (just you)`.
-- In Focus view, a turn whose tool calls are hidden shows one line with the number of calls and failures, the latest call and how long it ran. Click the line to show the turn's rows.
+- In Focus view, a turn whose tool calls are hidden shows one line in their place, worded as in the Claude Code panel: what the running call does (such as "Running a command…"), "Thinking…" while the model thinks between calls, and afterwards what the calls did (such as "Read 2 files, ran a command", or "Started a command" while that command still runs in the background), with how many failed. Click the line to show the turn's rows. While a command that can move to the background runs, **Run in background** under the line moves it; if it cannot, the reason appears beside the button.
 - `,` and `.` go to your previous and next message while no text field has the focus. They stop at your last message, and they do nothing while `agentTower.chat.conversationNavigation` is off.
 - If a conversation opens but its messages can't be read, a bar above it says `Couldn't load messages`. Select **Retry** to read them again.
 - If the page can't draw a part of a turn, that part shows `Something went wrong` and `Couldn't show this part.` with the error in its place. The rest of the turn is drawn as usual, and the part is drawn again when it changes.
@@ -307,7 +307,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 { "name": "Bedrock", "env": { "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_PROFILE": "my-profile", "AWS_REGION": "us-east-1" } }
 ```
 
-Every Claude Code channel gets the variables set in the official Claude Code extension's `claudeCode.environmentVariables`, so the Bedrock variables you set there for the Claude Code panel work here too. If a channel's `env` sets the same variable, the channel's value takes precedence.
+Every Claude Code channel gets the variables set in the official Claude Code extension's `claudeCode.environmentVariables`, so the Bedrock variables you set there for the Claude Code panel work here too. As in that panel, only your user settings count (in a remote window, the remote machine's settings), not a workspace's `.vscode/settings.json`. In a remote window without the Claude Code extension the setting is not read, because VS Code would hand over your local machine's value; set the variables in a channel's `env` there. If a channel's `env` sets the same variable, the channel's value takes precedence.
 
 ## Sign in
 

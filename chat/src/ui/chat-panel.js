@@ -77,7 +77,8 @@
  *              with its first line or the tab closes
  *   snapshot   () => the conversation's state in src/host/session-manager.js. Its background commands and subagents,
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
- *              'agentMap' each time it changes
+ *              'agentMap' each time it changes; 'taskOutput' { key } from the page gets the end of the output of a
+ *              background command the map names a file for (agent-map.js taskOutputOf())
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
  *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
  *              { key, ok } back; without it no entry can be stopped. An entry is 'engine' for a Codex conversation
@@ -2638,12 +2639,13 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
-      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js). */
+      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
+         titled as the Claude Code panel titles it, such as "Bash input" or "Bash output". */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
-        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
         break;
       }
       /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,
@@ -2655,7 +2657,7 @@ ${hl}<script src="${media('kit.js')}"></script>
          editor of its own, as the Claude Code panel opens a fetch's output. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
-        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} OUT`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
+        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} output`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
         break;
       }
       /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
@@ -2792,6 +2794,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'stopWork':
         this.stopEntry(String(msg.key || '').slice(0, 500));
         break;
+      /* The end of a background command's output, from the file the agent map names for it (agent-map.js taskOutputOf). */
+      case 'taskOutput':
+        if (this.ready) this.post(agentMap.taskOutputOf(this.map, String(msg.key || '').slice(0, 500)));
+        break;
       case 'mapAction':
         this.actOnMap(String(msg.key || '').slice(0, 500), String(msg.action || '').slice(0, 40));
         break;
@@ -2884,14 +2890,18 @@ ${hl}<script src="${media('kit.js')}"></script>
             .catch((err) => this.showError(err));
         }
         break;
-      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. */
+      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. Focus view's (`from: 'focus'`)
+         gets the engine's answer for each call back, { type: 'runInBackground', toolId, outcome }, and says why beside
+         its button, as the Claude Code panel does there. */
       case 'runInBackground': {
-        const toolId = String(msg.toolId || '');
+        const toolId = String(msg.toolId || '').slice(0, 200);
         if (!toolId || typeof this.conversation.runInBackground !== 'function') break;
+        const focus = msg.from === 'focus';
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then((r) => {
+          if (focus) { this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' ? r : 'failed' }); return; }
           const why = BACKGROUND_NOTES[r];
           if (why) this.post({ type: 'note', text: why });
-        }, (err) => this.showError(err));
+        }, (err) => (focus ? this.post({ type: 'runInBackground', toolId, outcome: 'failed' }) : this.showError(err)));
         break;
       }
       case 'openToolDiff':

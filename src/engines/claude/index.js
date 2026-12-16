@@ -125,7 +125,7 @@ const { pick } = require('../channels');
 const { EngineError } = require('../contract');
 const { createConversation, modelName, settingsMode, LIVE_FORMAT } = require('./conversation');
 const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
-  processWrapperOf, withProcessWrapper } = require('./launch');
+  processWrapperOf, processWrapperSettingOf, withProcessWrapper } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
 const { createEditorTools } = require('./ide-tools');
@@ -199,7 +199,7 @@ function createEngine(ctx = {}) {
      panel starts them (launch.js withProcessWrapper). */
   const channels = () => {
     const wrapper = processWrapperOf(ctx);
-    return wrapper ? withProcessWrapper(ownChannels(), wrapper, bundledNow()) : ownChannels();
+    return wrapper ? withProcessWrapper(ownChannels(), wrapper, bundledNow(), processWrapperSettingOf(ctx)) : ownChannels();
   };
   const open = new Map();
   const listeners = new Set();
@@ -938,7 +938,7 @@ function createEngine(ctx = {}) {
       const f = programAndPlace({ env, given: givenExtension(ctx) });
       const wrapper = processWrapperOf(ctx);
       const own = [...statusLines(f, f.file ? await versionOf(f.file) : ''),
-        ...(wrapper ? [`Claude Code: a channel that names no program starts ${wrapper}, the process wrapper of claudeCode.claudeProcessWrapper, with the program inside Claude Code's extension as its first argument`] : [])];
+        ...(wrapper ? [`Claude Code: a channel that names no program starts ${wrapper}, the process wrapper of ${processWrapperSettingOf(ctx)}, with the program inside Claude Code's extension as its first argument`] : [])];
       let settings = {};
       try { settings = (typeof ctx.claudeSettings === 'function' && ctx.claudeSettings()) || {}; } catch (_) { settings = {}; }
       const notices = typeof settings.detachedEndNotices === 'boolean' ? { detachedEndNotices: settings.detachedEndNotices } : {};

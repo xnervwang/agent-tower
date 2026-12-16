@@ -9,10 +9,11 @@
  *
  * A turn whose calls Focus view hides gets one row in their place, worded as the Claude Code panel words its folded
  * row: while a call runs, what it does ("Running a command…"), and the number of calls once there is more than that
- * one; once none runs, what they did ("Read 2 files, ran a command" and the lines an edit added and removed), then
- * how many failed, were declined or were stopped. A click shows the turn's calls under it, and a Collapse row after
- * them folds them again. While a call that can move to the background runs, a Run in background button stays under
- * the row, as the panel keeps one there.
+ * one; while the model thinks between two calls, "Thinking…" and the number of calls; once neither, what they did
+ * ("Read 2 files, ran a command" and the lines an edit added and removed, "Started a command" for one still running
+ * in the background), then how many failed, were declined or were stopped. A click shows the turn's calls under it,
+ * and a Collapse row after them folds them again. While a call that can move to the background runs, a Run in
+ * background button stays under the row, as the panel keeps one there, and says beside it why a move did not happen.
  *
  * The working line's right end says which call runs and since when, as Claude Code Plus writes it beside the panel's
  * spinner (clockWords), and the Focus button says what is on screen and what a click does, in Claude Code Plus's
@@ -44,6 +45,16 @@
   const ORDER = Object.freeze(['read', 'code', 'web', 'fetch', 'command', 'agent', 'question', 'planMode', 'plan', 'tool', 'created', 'edited', 'changed']);
   /* At most this many kinds are named; past it the rest are counted as tools used. */
   const KINDS_NAMED = 4;
+  /* The kinds whose calls go on in the background after their call ends: a command and an agent, which the row says
+     were started while every one of them still runs there. */
+  const GOES_ON = new Set(['command', 'agent']);
+  /* Why Run in background did not move the calls, as the panel says it beside the button, by the engine's answer
+     (src/engines/contract.js runInBackground); only after 'failed' is the button there again. */
+  const NOT_MOVED = Object.freeze({
+    notFound: 'Couldn\u2019t move this to the background. It may have just finished or already be running in the background.',
+    disabled: 'Moving to the background is turned off for this session.',
+    failed: 'Couldn\u2019t move this to the background. Try again.',
+  });
   const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec|powershell)$/i;
   const NAMES = Object.freeze({
     read: 'read', readcoalesced: 'read', view: 'read', notebookread: 'read',
@@ -162,7 +173,8 @@
    * as tools used. null when none of the calls says anything, for the count of calls in its place.
    *
    * `opts.declined(it)` says whether you declined a call, `opts.exitCode(it)` whether a failed command gave an exit
-   * code.
+   * code, `opts.goOn` the ids of the calls whose command or agent still runs in the background: a kind of those whose
+   * every call does was started, not done ("Started a command").
    */
   function foldWords(calls, opts = {}) {
     const did = new Map();
@@ -218,12 +230,14 @@
     const shown = ORDER.filter(listed).filter((k, i, all) => all.length <= KINDS_NAMED || did.has(k) || ranked.indexOf(k) < KINDS_NAMED - 1);
     const named = ranked.filter((k) => shown.includes(k)).slice(0, shown.length > KINDS_NAMED ? KINDS_NAMED - 1 : undefined);
     const others = shown.filter((k) => !named.includes(k)).reduce((n, k) => n + (did.has(k) ? did.get(k).tools.size : 0), 0);
+    const goOn = opts.goOn instanceof Set ? opts.goOn : null;
     const parts = ORDER.flatMap((k) => {
       const g = KINDS[k];
       const v = did.has(k) ? did.get(k).targets.size : 0;
       const x = k === 'tool' ? others : named.includes(k) ? v || (tried.has(k) ? tried.get(k).size : 0) : 0;
       if (!x) return [];
-      return [`${k === 'tool' || v ? g.did : g.tried} ${x > 1 && g.many ? `${counted(x)} ${g.many}` : g.one}`];
+      const started = !!goOn && GOES_ON.has(k) && v > 0 && [...did.get(k).targets].every((t) => goOn.has(t));
+      return [`${k === 'tool' || v ? (started ? 'started' : g.did) : g.tried} ${x > 1 && g.many ? `${counted(x)} ${g.many}` : g.one}`];
     });
     if (!parts.length) return null;
     const l = lines && anyLines && (lines.added || lines.removed) ? { ...lines, spoken: spokenLines(lines) } : null;
@@ -232,14 +246,17 @@
 
   /*
    * The words of a turn's row for its calls `calls` (the turn's own, a subagent's left out), in parts:
-   *   live    what the call running now does ("Running a command…", "Waiting for permission…"), or '' with none running;
-   *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running;
+   *   live    what the call running now does ("Running a command…", "Waiting for permission…"), "Thinking…" with none
+   *           running while `opts.thinking` says the model thinks, or '';
+   *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running, and
+   *           with "Thinking…" always;
    *   words   with none running, what they did (foldWords), or null;
    *   lines   the lines its edits added and removed, or null;
    *   states  [count, word] of the calls that failed, were declined or were stopped, each written after the words with
    *           " · ": the word alone for a turn of one call that did, else the count and the word;
    *   count   the number of calls, the row's words when there are no others;
-   *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you;
+   *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; `goesOn`
+   *           while a command it started still runs in the background (`opts.goOn`), for a dot drawn as a ring;
    *   collapse the Collapse row's name for a screen reader;
    *   text    the whole row as one string.
    */
@@ -258,17 +275,23 @@
       const live = waiting ? (running.length === 1 && kindOf(running[0]) === 'plan' ? 'Waiting for your review…' : 'Waiting for permission…')
         : kindOf(now) === 'question' ? 'Waiting for your answer…' : liveWords(now);
       const rest = n === 1 && !states.length ? '' : `${count}${statesText(' · ', false)}`;
-      return { live, rest, words: null, lines: null, states, count, state, waiting: live.startsWith('Waiting'), collapse: `Collapse ${count}${statesText(' · ', false)}`, text: rest ? `${live} ${rest}` : live };
+      return { live, rest, words: null, lines: null, states, count, state, waiting: live.startsWith('Waiting'), goesOn: false, collapse: `Collapse ${count}${statesText(' · ', false)}`, text: rest ? `${live} ${rest}` : live };
     }
+    /* The model thinks between two calls: the count follows, as the panel writes it while it thinks. */
+    if (opts.thinking === true && n) {
+      const rest = `${count}${statesText(' · ', false)}`;
+      return { live: 'Thinking…', rest, words: null, lines: null, states, count, state: 'running', waiting: false, goesOn: false, collapse: `Collapse ${rest}`, text: `Thinking… ${rest}` };
+    }
+    const goesOn = opts.goOn instanceof Set && list.some((it) => kindOf(it) === 'command' && opts.goOn.has(String(it.id)));
     const fw = foldWords(list, opts);
     if (!fw) {
       const text = `${count}${statesText(' · ', false)}`;
-      return { live: '', rest: '', words: null, lines: null, states, count, state, waiting: false, collapse: `Collapse ${text}`, text };
+      return { live: '', rest: '', words: null, lines: null, states, count, state, waiting: false, goesOn, collapse: `Collapse ${text}`, text };
     }
     const said = fw.parts.join(', ');
     const lineText = fw.lines ? `${fw.lines.added ? ` +${counted(fw.lines.added)}` : ''}${fw.lines.removed ? ` \u2212${counted(fw.lines.removed)}` : ''}` : '';
     const spoken = [fw.parts.join(', '), ...(fw.lines ? [fw.lines.spoken] : [])].join(', ').toLowerCase();
-    return { live: '', rest: '', words: fw.parts, lines: fw.lines, states, count, state, waiting: false,
+    return { live: '', rest: '', words: fw.parts, lines: fw.lines, states, count, state, waiting: false, goesOn,
       collapse: `Collapse ${spoken}${statesText(' · ', true)}`, text: `${said}${lineText}${statesText(' · ', true)}` };
   }
 
@@ -306,14 +329,19 @@
   /*
    * The rows Focus view puts in the log for the turns whose calls it hides. `doc` makes elements, `entry(id)` gives a
    * row's { el, item } by its item's id, `isOpen(turn)` whether a turn's calls are shown, `toggle(turn)` shows or folds
-   * them, `post(message)` sends the host a message; `declined` and `exitCode` as foldWords takes them.
+   * them, `post(message)` sends the host a message; `declined` and `exitCode` as foldWords takes them; `thinking(turn)`
+   * whether the model of turn `turn` thinks now, and `goOn()` the ids of the calls whose work still runs in the
+   * background, as lineWords takes them.
    *
    * place(lines) puts each turn's row in front of the first row it hides, a Run in background row under it while
    * folded, and a Collapse row after the last row it hides while open; lines are the page's focusLines(), by turn:
    * { before, last, ids }, `ids` the turn's own calls. paint(turn) words a turn's row again from its calls as they
-   * are now, for a call that changed. clear() takes them all out.
+   * are now, for a call that changed, and paintAll() every row, for what the turn in progress does that changed.
+   * answer(toolId, outcome) takes the host's answer to a Run in background of the row's (the engine's 'moved',
+   * 'notFound', 'disabled' or 'failed'), which the row then says beside its button until its calls change.
+   * clear() takes them all out.
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, exitCode }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, exitCode, thinking = () => false, goOn = () => null }) {
     const byTurn = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -337,16 +365,21 @@
       r.el.append(r.label, r.rest, r.chev);
       press(r.el, () => toggle(turn));
       r.bg = make('div', 'focus-bg tl');
+      r.bgNote = make('span', 'focus-bg-note');
+      r.bgNote.setAttribute('role', 'status');
       r.bgBtn = make('button', 'focus-bg-btn', 'Run in background');
       r.bgBtn.type = 'button';
-      r.bg.append(r.bgBtn);
+      r.bg.append(r.bgNote, r.bgBtn);
+      r.bgAnswers = new Map();
       r.bgBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const ids = movable(r).map((it) => it.toolId).filter(Boolean);
         if (!ids.length || r.bgBtn.disabled) return;
         r.bgFor = ids.join('\n');
+        r.bgAnswers = new Map();
+        r.bgNote.textContent = '';
         r.bgBtn.disabled = true;
-        for (const toolId of ids) post({ type: 'runInBackground', toolId });
+        for (const toolId of ids) post({ type: 'runInBackground', toolId, from: 'focus' });
       });
       r.end = make('div', 'focus-end tl');
       r.end.setAttribute('role', 'button');
@@ -362,9 +395,9 @@
     const movable = (r) => calls(r).filter((it) => it.state === 'running' && it.movable === true);
     function paint(r) {
       const list = calls(r);
-      const w = lineWords(list, { declined, exitCode });
+      const w = lineWords(list, { declined, exitCode, thinking: thinking(r.turn) === true, goOn: goOn() });
       const open = isOpen(r.turn);
-      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}`;
+      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}`;
       if (r.el.className !== cls) r.el.className = cls;
       const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count]);
       if (r.key !== key) {
@@ -398,8 +431,24 @@
       if (r.end.className !== endCls) r.end.className = endCls;
       const can = movable(r);
       const canKey = can.map((it) => it.toolId).join('\n');
-      if (r.bgFor && r.bgFor !== canKey) { r.bgFor = ''; r.bgBtn.disabled = false; }
+      if (r.bgFor && r.bgFor !== canKey) { r.bgFor = ''; r.bgAnswers = new Map(); r.bgNote.textContent = ''; r.bgBtn.hidden = false; r.bgBtn.disabled = false; }
       r.bg.hidden = open || !can.length;
+    }
+    /* The host's answer for one of the calls a click on Run in background asked to move: once all are answered and none
+       moved, the first reason is said beside the button, which stays only after 'failed'. */
+    function answer(toolId, outcome) {
+      const id = String(toolId || '');
+      const r = [...byTurn.values()].find((x) => x.bgFor && x.bgFor.split('\n').includes(id));
+      if (!r) return;
+      r.bgAnswers.set(id, String(outcome || 'failed'));
+      const asked = r.bgFor.split('\n');
+      if (!asked.every((x) => r.bgAnswers.has(x))) return;
+      const said = asked.map((x) => r.bgAnswers.get(x));
+      if (said.includes('moved')) return;
+      const why = said.find((o) => NOT_MOVED[o]) || 'failed';
+      r.bgNote.textContent = NOT_MOVED[why];
+      r.bgBtn.hidden = why !== 'failed';
+      r.bgBtn.disabled = false;
     }
     function place(lines) {
       for (const [turn, r] of byTurn) {
@@ -427,7 +476,9 @@
     }
     return {
       place,
+      answer,
       paint(turn) { const r = byTurn.get(turn); if (r) paint(r); },
+      paintAll() { for (const r of byTurn.values()) paint(r); },
       clear() {
         for (const r of byTurn.values()) { r.el.remove(); r.bg.remove(); r.end.remove(); }
         byTurn.clear();
@@ -449,5 +500,5 @@
     box.hidden = pick < 0;
   }
 
-  return { KINDS, ORDER, kindOf, liveWords, foldWords, lineWords, statesOf, spokenLines, clockWords, BUTTON, buttonLabel, rows, fitClock };
+  return { KINDS, ORDER, GOES_ON, NOT_MOVED, kindOf, liveWords, foldWords, lineWords, statesOf, spokenLines, clockWords, BUTTON, buttonLabel, rows, fitClock };
 }));

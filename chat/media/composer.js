@@ -163,6 +163,9 @@
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     'extension-settings': { id: 'general-config', label: 'General config', aliases: ['Extension settings'], description: 'Open extension settings', note: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
+    /* Listed while the host offers its 'chrome' command, which it does while the program offers Claude in Chrome to the
+       account (src/host/claude-chrome.js); it opens the Claude in Chrome dialog. */
+    chrome: { id: 'chrome-settings', label: 'Claude in Chrome', description: 'Open Claude in Chrome settings', section: 'Settings', place: 3 },
     usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
@@ -988,7 +991,8 @@
     if (!map || map.shown !== true) return '';
     const click = 'Click to open the agent map';
     if (failures > 0) return `An agent failed · ${click}`;
-    const working = listOf(map, 'subagents').filter(runsNow).length;
+    /* A subagent that handed back and waits on a command of its own (`parked`) is not at work. */
+    const working = listOf(map, 'subagents').filter((x) => runsNow(x) && x.parked !== true).length;
     if (working) return `${map.me && map.me.dot === 'waiting' ? 'An agent is waiting for your permission' : 'Agents are working'} · ${click}`;
     const tasks = listOf(map, 'background').filter(runsNow).length;
     return tasks ? `${tasks === 1 ? 'A background task is' : 'Background tasks are'} running · ${click}` : '';
