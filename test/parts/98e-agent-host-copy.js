@@ -51,4 +51,21 @@ module.exports = async ({ eq, root }) => {
   eq([twice, inside], [[], []], 'COPIED names each place once, and none inside a folder it names');
   const files = filesOf(root);
   eq(files.filter((f, i) => files.indexOf(f) !== i), [], 'each file the copy lists is listed once');
+
+  /* One package installed twice is one build: VS Code's __metadata in the package.json it installs is not hashed. */
+  const { buildOf } = require(path.join(root, 'src', 'agent-host', 'install.js'));
+  const os = require('os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-build-'));
+  try {
+    const at = (name) => path.join(tmp, name);
+    const pkg = { name: 'agent-tower', version: '1.0.0', main: 'x.js' };
+    for (const [name, json] of [['a', pkg], ['b', { ...pkg, __metadata: { installedTimestamp: 1, id: 'x' } }],
+      ['c', { ...pkg, __metadata: { installedTimestamp: 2, id: 'x' } }], ['d', { ...pkg, version: '1.0.1', __metadata: { installedTimestamp: 2 } }]]) {
+      fs.mkdirSync(at(name));
+      fs.writeFileSync(path.join(at(name), 'package.json'), JSON.stringify(json, null, '\t'));
+    }
+    eq([buildOf(at('b')) === buildOf(at('c')), buildOf(at('c')) === buildOf(at('d'))], [true, false],
+      'the same package installed at two times is one build; a change to the package is another');
+    eq(buildOf(at('a')) === buildOf(at('b')), true, 'and one VS Code did not install is the same build as when it did');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 };

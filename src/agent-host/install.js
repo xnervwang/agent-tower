@@ -113,9 +113,22 @@ function filesOf(root) {
   return out.sort();
 }
 
+/* A file's bytes for the build's hash. VS Code writes __metadata (when and how it installed the extension) into the
+   package.json it installs; that is left out, so one package installed twice, or in two editors, is one build. */
+function hashed(root, f) {
+  const bytes = fs.readFileSync(path.join(root, f));
+  if (f !== 'package.json') return bytes;
+  try {
+    const pkg = JSON.parse(bytes.toString('utf8'));
+    if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) return bytes;
+    const { __metadata, ...rest } = pkg;
+    return Buffer.from(JSON.stringify(rest), 'utf8');
+  } catch (_) { return bytes; }
+}
+
 function hashOf(root, files) {
   const h = crypto.createHash('sha256');
-  for (const f of files) h.update(`${f}\0`).update(fs.readFileSync(path.join(root, f))).update('\0');
+  for (const f of files) h.update(`${f}\0`).update(hashed(root, f)).update('\0');
   return h.digest('hex').slice(0, 12);
 }
 
