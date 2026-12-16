@@ -641,11 +641,16 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     }
   }
 
+  /* A conversation that waits for its first message has no Codex thread yet (its standsBy()): its id is one Codex does
+     not know, and the thread its first message starts has another. Codex's page names no conversation in /status
+     before the first message, so neither does this one. */
+  const standsBy = () => { try { return typeof conversation.standsBy === 'function' && conversation.standsBy() === true; } catch (_) { return false; } };
   async function showStatus() {
     const e = codex();
     if (!e || typeof e.statusInfo !== 'function') { say({ type: 'codexStatus', error: 'Codex has not started yet.' }); return; }
     try {
-      say({ type: 'codexStatus', status: statusForPage(await e.statusInfo(sid())), now: now() });
+      const st = await e.statusInfo(sid());
+      say({ type: 'codexStatus', status: statusForPage(standsBy() && st && typeof st === 'object' ? { ...st, sessionId: '', threadIds: [] } : st), now: now() });
     } catch (err) {
       say({ type: 'codexStatus', error: messageOf(err).slice(0, MAX_TEXT) });
     }

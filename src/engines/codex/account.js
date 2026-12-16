@@ -611,7 +611,9 @@ function create(api) {
       /*
        * For /status: a Promise of what Codex's own /status shows for conversation `sessionId` (statusOf()), read anew
        * when the last reading is DIRTY_MS old or a notification made it old. `o.model` is the model the box is for when
-       * there is no conversation (the home page's); a conversation's own model is used otherwise.
+       * there is no conversation (the home page's); a conversation's own model is used otherwise. A conversation that
+       * waits for its first message (its standsBy()) has no thread, so Codex is not asked for its sub-agents; the rate
+       * limits are still its channel's.
        */
       async statusInfo(sessionId = '', o = {}) {
         const id = typeof sessionId === 'string' ? sessionId : '';
@@ -620,8 +622,9 @@ function create(api) {
         if (st.loading) await st.loading;
         else if (!st.loadedAt || st.dirty || now() - st.loadedAt >= DIRTY_MS) await load(name);
         const c = convOf(id);
+        const waits = !!c && typeof c.standsBy === 'function' && c.standsBy() === true;
         let threadIds = [];
-        if (c && typeof api.subAgentsOf === 'function') { try { threadIds = await api.subAgentsOf(c._server, id); } catch (_) { threadIds = []; } }
+        if (c && !waits && typeof api.subAgentsOf === 'function') { try { threadIds = await api.subAgentsOf(c._server, id); } catch (_) { threadIds = []; } }
         const model = c ? convInfo(c).model : String((o && typeof o.model === 'string' && o.model) || '').replace(/^codex\//, '');
         return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '', model });
       },

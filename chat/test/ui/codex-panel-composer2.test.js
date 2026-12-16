@@ -134,6 +134,16 @@ test("the dialog's sections hold what Codex's /status shows: Session with the ch
   assert.deepEqual(allClass(box, 'cx-status-fill').map((f) => [f.style.width, f.classList.contains('low')]), [['58%', false], ['8%', true]], "Codex's bars kept, low at 10% or less");
 });
 
+test('before a conversation has its first message, /status has no Session/Chat row and no Session section, as Codex\'s has none', () => {
+  const empty = { sessionId: '', threadIds: [], context: null, limits: [], why: 'Rate limits show once you are signed in with ChatGPT.' };
+  assert.deepEqual(CX.statusRows(empty).map((r) => r.label), ['Rate limit:'], 'only the limits');
+  const { part } = makePart();
+  part.onMessage({ type: 'codexStatus', now: Date.now(), status: empty });
+  const secs = allClass(dialogOf(), 'cl-section');
+  assert.deepEqual(secs.map((s) => byClass(s, 'cl-section-title').textContent), ['Rate limits'], 'no empty Session section over them');
+  assert.deepEqual(CX.statusRows({ ...empty, sessionId: 'thread-1' }).map((r) => r.label), ['Session/Chat:', 'Rate limit:'], 'the row back once there is a conversation');
+});
+
 test('without limits the Rate limits section says Unavailable, its reason on hover, and an Alert after a gap', () => {
   const { part } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], context: null, limits: [],

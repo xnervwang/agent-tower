@@ -12,7 +12,7 @@
  * is given with no path, dropped or pasted into its box, it does not take. A document comes from the page with no path,
  * so a text one goes as Codex's panel sends an attached file: written to a folder of the conversation's own,
  * <CODEX_HOME>/scratch/<its working folder, every character but a letter or digit made "-">/<its id>/documents/<a new
- * id>/<its name, each of < > : " | ? * made "_">, and named by its own name and that path in the message, after the
+ * id>/<its file name (fileNameOf)>, and named by its own name and that path in the message, after the
  * files the message names. A long paste is kept the same way, under attachments/ (chat/src/host/codex-files.js);
  * documents/ keeps the two apart. A PDF is not taken: Codex has no way to read one, so attachments() gives no `pdf`
  * and the page takes none.
@@ -83,16 +83,25 @@ function shownNameOf(name) {
   return !n || n === '.' || n === '..' ? UNNAMED : n;
 }
 
-/* A document's name as a file name: shownNameOf, each of < > : " | ? * made "_" on every platform (a card's name, such
-   as a problem's or a failed test's, often holds a colon or quotes, which a Windows file name cannot, and a colon there
-   names a stream), cut to NAME_BYTES with its extension kept. */
+/* A Windows device name, in any case, as the part of a name before its first dot: alone or before an extension it
+   opens the device rather than a file. Windows takes the superscript digits 1, 2 and 3 as digits here, and ignores
+   spaces before the extension. */
+const DEVICE = /^(con|prn|aux|nul|(?:com|lpt)[1-9¹²³])(?= *(?:\.|$))/i;
+
+/* A document's name as a file name, the same on every platform: shownNameOf, each of < > : " | ? * made "_" (a card's
+   name, such as a problem's or a failed test's, often holds a colon or quotes, which a Windows file name cannot, and a
+   colon there names a stream); a "_" after a device name it starts with (DEVICE); cut to NAME_BYTES with its
+   extension kept; and each dot or space it then ends with made "_", as Windows drops them from the end of a name and
+   two names would come out as one file. */
 function fileNameOf(name) {
-  const n = shownNameOf(name).replace(/[<>:"|?*]/g, '_');
-  if (Buffer.byteLength(n) <= NAME_BYTES) return n;
-  const ext = path.extname(n).slice(0, 16);
-  let base = n.slice(0, n.length - path.extname(n).length);
-  while (base && Buffer.byteLength(base + ext) > NAME_BYTES) base = base.slice(0, -1).replace(/[\uD800-\uDBFF]$/, '');
-  return (base || UNNAMED) + ext;
+  let n = shownNameOf(name).replace(/[<>:"|?*]/g, '_').replace(DEVICE, '$1_');
+  if (Buffer.byteLength(n) > NAME_BYTES) {
+    const ext = path.extname(n).slice(0, 16);
+    let base = n.slice(0, n.length - path.extname(n).length);
+    while (base && Buffer.byteLength(base + ext) > NAME_BYTES) base = base.slice(0, -1).replace(/[\uD800-\uDBFF]$/, '');
+    n = (base || UNNAMED) + ext;
+  }
+  return n.replace(/[. ]+$/, (end) => '_'.repeat(end.length));
 }
 
 function folderOf(codexHome, cwd, id) {
