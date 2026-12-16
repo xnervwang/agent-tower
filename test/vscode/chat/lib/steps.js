@@ -240,6 +240,7 @@ const NEEDS = {
   'claude-code-kinds': [],
   'claude-cache-clock-room': [],
   'claude-mode-line-hc-focus': [],
+  'claude-place-keys': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
