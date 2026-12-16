@@ -166,8 +166,9 @@ function createSessionSource(deps) {
       let noted = true;
       try { noted = typeof deps.missingNoted !== 'function' || deps.missingNoted() !== false; } catch (_) { noted = true; }
       if (!noted) { setNotice(null); log(text); return true; }
-      /* The list draws the note as plain text. */
-      setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, ${can
+      /* The list draws the note as plain text. It reads the rows again on its own, which finds an OpenCode installed
+         meanwhile. */
+      setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, ${can
         ? 'or download it with the button here.' : 'or set the path of the one you have in agentTower.chat.opencode.path.'}`, actions: [...download, ...logs] });
       log(text);
       return true;
