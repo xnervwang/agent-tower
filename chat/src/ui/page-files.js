@@ -89,6 +89,9 @@ const STYLES = Object.freeze([
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
      replaces. */
   ['media', 'claude-diff-fold.css'],
+  /* The icon of the button at the right of a write's row that opens its whole text, after claude-row-look.css, whose
+     button it is. */
+  ['media', 'claude-write-open.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for
@@ -188,6 +191,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-model-name.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
+  ['media', 'claude-write-open.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   ['media', 'claude-diff-fold.js'],
