@@ -4007,6 +4007,10 @@ async function main() {
        "Stopped: " before it for a call that did not make it, in a dark and a light theme, on the stand-in claude program
        (lib/claude-diff-name.js). */
     if (!real && step('claude-diff-name')) await require('./lib/claude-diff-name').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Export session's check and cross drawn in lines, its answers' focus ring and their edges under the pointer, and the
+       same for "Switch to bypass permissions?", in dark, light and high contrast themes, on the stand-in claude program
+       (lib/claude-export-marks.js). */
+    if (!real && step('claude-export-marks')) await require('./lib/claude-export-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
