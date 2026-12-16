@@ -22,7 +22,7 @@ How an extension shows its agent's conversations in Agent Tower (`xnervwang.agen
 
 - Get the interface: `const ext = vscode.extensions.getExtension('xnervwang.agent-tower')`, then `ext.exports.agentTower`. The core is active by then; `await ext.activate()` is harmless.
 - Call `registerSource(source)` once with your source object (see Source members). Show views of your own only after its result's `accepted` is true (see Result of `registerSource`), under a context key you set then.
-- The core draws the Conversations sidebar. List your agent's conversations there through the `'sessions'` source feature (see Session list). A view of your own that the core does not draw can go in its activity bar container, id `agentTower`.
+- The core draws the Conversations sidebar. Implement the `'sessions'` source feature to list your agent's conversations in the sidebar (see Session list). You can add other views to the core's activity bar container, whose id is `agentTower`.
 - For each feature in your extension that adds text to the agent's context, read its setting through `effective(vscode, key)` in your extension's `src/token-mode.js`, `key` being the setting's full id such as `myAgent.workPlan`. The call returns whether the feature runs now. Your extension's `build/sync-shared.js` is a copy of Agent Tower's `shared/build/sync-shared.js`. It copies `src/token-mode.js` from Agent Tower into your extension. List the setting in `SWITCHES` in Agent Tower's own `src/token-mode.js`, not in the copy.
 
 ## Ids the core owns
@@ -492,7 +492,7 @@ A Codex or OpenCode supervisor makes a request with one of its agent's superviso
 
 The function first checks what it can from the supervisors' table, such as whether another supervisor leads the conversation, and writes nothing if a check fails; otherwise, it writes the request to `relay/` beside the supervisors' table, with the caller's key (see Conversation keys and the supervisors' table) and the call as the tool or command received it.
 
-When `agentTower.chat.runInBackground` is on and every conversation on this machine belongs to Agent Tower's own chat pages, Agent Tower's background process (the conversation host) takes the requests. The windows keep only the Supervisor panel. Otherwise, the window that shows the supervisor takes the request. Once a conversation from another extension's source appears, the windows take the requests again. In either case, the process that takes the request calls `confirmRequest()` to ask the supervisor's own source whether the supervisor made the call. Once confirmed, the process carries out the request and writes its answer beside it.
+When `agentTower.chat.runInBackground` is on and every conversation on this machine belongs to Agent Tower's own chat pages, Agent Tower's background process (the conversation host) takes the requests. The windows keep only the Supervisor panel. If either condition is false, the window that shows the supervisor takes the request. The process that takes the request uses `confirmRequest()` to check with the supervisor's source that the request came from that supervisor. If the source confirms, the process carries out the request and writes the answer to `<id>.result.json` next to the request file `<id>.v4.json` in `relay/` (see Supervisor requests).
 
 ### Who keeps the supervisors
 
@@ -639,7 +639,7 @@ The work plan plugins that Agent Tower installs in Claude Code, Codex and OpenCo
 
 ## Plan bar
 
-The core provides the plan summary, a page fragment that draws the plan bar, and two commands for clicks. The bar shows the summary for the conversation in the panel just above the agent's input box. Agent Tower's Claude Code, Codex and OpenCode chat pages draw the bar above the message box. Set `agentTower.chat.planBar` to `false` to turn it off there. An extension that registers its own source draws the bar in its own page and provides its own setting for turning it off.
+The core provides the plan summary, a page fragment that draws the plan bar, and two commands for clicks. The bar shows the summary for the conversation in the panel just above the agent's input box. Agent Tower's Claude Code, Codex and OpenCode chat pages draw the bar. Set `agentTower.chat.planBar` to `false` to turn it off there. An extension that registers its own source and includes the plan bar draws it on the extension's page and provides a setting to turn it off.
 
 ### The summary
 
@@ -777,7 +777,7 @@ A collapsible section at the top of the list, with one part per source that give
 
 ### Open elsewhere
 
-A row is open elsewhere when another VS Code window on this machine shows the conversation, or its `elsewhere` lists a place. For the first, each source writes its window entries with `shared/host/window-entries.js` at `<planDir()>/windows/<pid>-<machine>.json` (or `<pid>.json`). Each entry gives the window's `name` and the `sessions` it shows. The core reads these entries for every source with a `planDir`. If a source writes no window entries, its conversations never count as open in another VS Code window.
+A row is open elsewhere when another VS Code window on this machine shows the conversation, or its `elsewhere` lists a place. To record which conversations a window shows, each source uses `shared/host/window-entries.js` to write window entries at `<planDir()>/windows/<pid>-<machine>.json` (or `<pid>.json`). For every source with a `planDir`, the core reads the window entries to find each window's `name` and the `sessions` it shows. Conversations from a source that writes no window entries never count as open in another VS Code window.
 
 An entry can also carry `pageAt`, in epoch milliseconds: the last time a page of the source in that window sent the source's extension host a message. Such a page shows the source's conversations and can be a webview the source draws or the agent's own panel where the source runs code.
 
@@ -914,7 +914,7 @@ The views read and draw only.
 
 ## Installed with nothing that uses it
 
-Agent Tower starts with its own chat pages, which register the `claude-code`, `codex` and `opencode` sources through `registerSource()`. Its views, status bar entries and commands appear whether or not another extension depends on it, including in Restricted Mode. Agent Tower shows no notice about being alone.
+Agent Tower starts with its own chat pages, which register the `claude-code`, `codex` and `opencode` sources through `registerSource()`. Agent Tower's views, status bar entries and commands appear whether or not another extension depends on Agent Tower. This also holds in Restricted Mode. Agent Tower shows no notice when no other extension depends on it.
 
 ## Versions and compatibility
 

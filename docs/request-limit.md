@@ -1,6 +1,6 @@
 # VS Code's request limit
 
-VS Code shares a limit of 32 requests in flight across all webview tabs in all your windows. Any webview tab can stay blank while it waits for a free request slot, including Agent Tower's Claude Code, Codex and OpenCode chat tabs. Agent Tower can raise the limit to 1000000.
+VS Code shares a limit of 32 requests in flight across all webview tabs in all your windows. Any of those tabs, including Agent Tower's Claude Code, Codex and OpenCode chat tabs, can stay blank while it waits for a free request slot. Agent Tower can raise the limit to 1000000.
 
 ## When Agent Tower asks
 
@@ -24,7 +24,7 @@ The file is `out/vs/workbench/contrib/webview/browser/pre/service-worker.js` und
 
 After the edit, you see: `VS Code's request limit is now 1000000. Quit and reopen VS Code for this to apply.` Reloading the window is not enough.
 
-A VS Code update replaces the file and restores the limit of 32. With `agentTower.webviewRequestLimit` set to `raise`, Agent Tower raises the limit again the next time you start VS Code, except on Linux, where it asks first. Changing the setting to `raise` raises the limit immediately, or on Linux asks right away.
+A VS Code update replaces the file and restores the limit of 32. With `agentTower.webviewRequestLimit` set to `raise`, Agent Tower raises the limit again the next time you start VS Code, except on Linux, where it asks first. When you change the setting to `raise`, Agent Tower immediately raises the limit or, on Linux, asks you whether to raise it.
 
 Only one window on your computer can change the limit at a time. A window that tries while another is changing it shows `Another window is changing VS Code's request limit. Try again in a minute.`
 

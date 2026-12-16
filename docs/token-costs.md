@@ -1,8 +1,8 @@
 # Token costs
 
-Agent Tower's chat pages set up the work plan plugin for OpenCode, Claude Code and Codex conversations. Some features use tokens because the plugin adds text to your agent's context. You choose which Agent Tower features run with one setting: the token mode.
+Agent Tower's chat pages set up the work plan plugin for OpenCode, Claude Code and Codex conversations. Some features use tokens because the plugin adds text to your agent's context. You choose which Agent Tower features run with the token mode setting.
 
-What Agent Tower displays in VS Code uses no tokens, but some actions send text to a conversation or start the agent's own model calls. Agent Tower sends supervisor notices and handoffs to a supervisor conversation; an idle supervisor then starts a turn. Depending on the token mode (see the table below), Agent Tower sends a wake-up prompt when it's due in Codex and notifies a Codex or Claude Code conversation when a command it left running detached or a background session it left running stops. In Claude Code and OpenCode conversations, click the context ring under the message box to open the **Context usage** dialog, then click **Compact** to compact the conversation. In a Codex conversation, clicking the ring compacts the conversation. **Resume Goal** lets the Codex goal start turns.
+What Agent Tower displays in VS Code uses no tokens, but some actions send text to a conversation or start the agent's own model calls. Agent Tower sends supervisor notices and handoffs to a supervisor conversation; an idle supervisor then starts a turn. Depending on the token mode (see the table below), Agent Tower sends a wake-up prompt when it's due in Codex and notifies a Codex or Claude Code conversation when a command it left running detached or a background session it left running stops. Compacting a conversation starts a model call. In Claude Code and OpenCode, click the context ring under the message box, then choose **Compact** in the **Context usage** dialog. In Codex, clicking the ring starts compaction directly. Another way to start model calls in Codex is to choose **Resume Goal**, which lets the goal start turns.
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
@@ -10,7 +10,7 @@ What Agent Tower displays in VS Code uses no tokens, but some actions send text 
 
 The token mode entry in the status bar shows your current mode. Hover over it to see what that mode adds, or click it to choose another.
 
-The entry appears next to the **Conversations** entry. Look for a dashboard icon beside the short name of your current mode, such as `All`.
+It appears next to the **Conversations** entry. Look for a dashboard icon beside the short name of your current mode, such as `All`.
 
 Hover over the token mode entry to see which of Agent Tower's features add to the agent's context: the work plan, the time-zone note, the conversation brief, wake-ups, notices when a detached command stops, the image note, the supervisor note and skill search. The `Left out: <features>` line appears whenever a feature is off, including in **All features** when `agentTower.skillSearch` is set to `off`.
 
@@ -35,11 +35,11 @@ The features are described in [What each feature adds](#what-each-feature-adds).
 
 ## The first time
 
-The first time Agent Tower starts in a trusted window, it shows this notice once, a few seconds after the window opens:
+The first time Agent Tower starts in a trusted window, this notice appears a few seconds after the window opens:
 
 `Some features add text to the agent's context and use tokens. Choose which <extensions> features run. You can change this later from the token mode entry in the status bar.`
 
-The second sentence reads `Choose which Agent Tower features run.` If you also have an extension installed that depends on Agent Tower, the sentence names that extension too.
+The notice shows `Agent Tower` in place of `<extensions>`. If you have an extension installed that depends on Agent Tower, its name appears before `Agent Tower`.
 
 **Choose a Mode...** opens the list of modes, and **Learn More** opens this chapter. If you close the notice, **All features** stays selected and the notice does not appear again.
 
@@ -118,7 +118,7 @@ The chat page, the plan bar, conversation links and chimes send nothing to the m
 
 In a running conversation, the plan rows, reminders, time-zone note, conversation brief, wake-ups and detached-command notices follow your new mode from your next message, and in OpenCode so do the plugin's tools.
 
-Claude Code and Codex load or unload the work plan plugin only in conversations you start after you switch modes. The plugin includes hooks and skills in Claude Code, and skills and tools in Codex.
+Claude Code and Codex load or unload the work plan plugin only in conversations you start after you switch modes. The plugin brings hooks and skills to both, and tools to Codex as well.
 
 Interface features turns off everything the work plan plugin adds to a conversation, and Codex stops loading the plugin in conversations you start after the switch. In Codex conversations you already had open, the plugin's hooks keep running but add nothing from your next message. Agent Tower rewrites the plugin's settings file as soon as you switch modes, and the hooks read it on every message, so when you switch to another mode, those hooks add that mode's text again from your next message.
 
