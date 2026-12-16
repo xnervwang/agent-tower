@@ -4038,6 +4038,11 @@ async function main() {
        its count of lines in the quiet ink, while its request waits and once declined, in a dark, a light and a high
        contrast theme; once allowed, the lines it changed, on the stand-in claude program (lib/claude-write-own-text.js). */
     if (!real && step('claude-write-own-text')) await require('./lib/claude-write-own-text').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code call whose request card was still waiting when Stop was pressed: its row ends in Interrupted and its
+       change is named "Stopped: …", an Edit declined with No ends in Declined and is named "Not applied: …", both end
+       words drawn alike, in a dark and a light theme and once the conversation is opened again from its transcript, on
+       the stand-in claude program (lib/claude-stopped-request.js). */
+    if (!real && step('claude-stopped-request')) await require('./lib/claude-stopped-request').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
