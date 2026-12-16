@@ -22,7 +22,8 @@
    --cc-scrim     the dim over the page under a dialog
    --cc-control-border, --cc-disabled-fill, --cc-disabled-text   a control's edge, and the fill and words of one that
                   cannot be used
-   --cc-well, --cc-card-well   the dark well of a control on the page, and of a command or a box on a card
+   --cc-well, --cc-card-well   the dark well of a control on the page (the editor's background instead on a light page
+                  outside a tab), and of a command or a box on a card
    --cc-card-edge the edge of a card with the focus in it: Claude's orange (--cc-edge), else the text colour a third of
                   the way over the raised surface, the contrast border in a high contrast theme
    --cc-main-button-border   the edge of a main button: the theme's, else its fill
@@ -72,9 +73,12 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-card-shadow: 0 1px 2px #0000000d, 0 4px 20px #0000000f;
   --cc-menu-shadow: 0 1px 3px #00000014, 0 8px 24px #0000001a;
   --cc-scrim: color-mix(in srgb, color-mix(in srgb, var(--at-bg) 50%, black) 36%, transparent);
-  --cc-well: #00000008;
+  --cc-well: var(--vscode-editor-background);
   --cc-card-well: #00000008;
   --cc-success-mark: #2b9459;
+}
+:root[data-place="tab"] body.vscode-light:not([data-agent="Codex"]) {
+  --cc-well: #00000008;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-primary: var(--vscode-foreground);
