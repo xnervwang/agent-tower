@@ -764,6 +764,19 @@ body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn {
 body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn:hover {
   color: var(--cc-primary);
 }
+/* A mark drawn in lines (claude-signs.js), as the panel's new look draws its icons: the close button's cross in every
+   dialog's head and Export session's check, at the panel's icon size, stroked 1.25 of their 16 units in the colour of
+   the words around them, with round ends. */
+body:not([data-agent="Codex"]) .cl-sign {
+  flex: none;
+  width: var(--cc-icon);
+  height: var(--cc-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 body:not([data-agent="Codex"]) .cl-cover .cl-section-title {
   color: var(--at-ink-strong);
 }
