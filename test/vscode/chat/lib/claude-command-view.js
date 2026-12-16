@@ -11,8 +11,9 @@
  * and the panel's button to the latest message, 28px high inside a 1px edge, which it lays out even while it is
  * hidden. The fade over the bar and the 16px under the message box are not among them. The blocks are summed here from
  * the page's own boxes, apart from how media/claude-command-cap.js reads them.
- *   a long run of letters   the box held to 40% of the view and as high as that, scrolling, on the page as high as the
- *       editor area and on one about three quarters of that, whose view is less by what the page is less.
+ *   a long run of letters   the box held to 40% of the view, scrolling, no higher than that, as the card may squeeze it,
+ *       on the page as high as the editor area and on one about three quarters of that, whose view is less by what the
+ *       page is less.
  *   a short run of letters  the box at most 40% of the view and 1.85 of the chat's lines, not held, in Dark Modern and in
  *       Light Modern, the same in both.
  * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
@@ -39,7 +40,8 @@ function readView() {
   const log = document.getElementById('log');
   const bar = document.getElementById('bottom');
   const inFlow = (e) => { const c = getComputedStyle(e); return e.getClientRects().length > 0 && c.position !== 'absolute' && c.position !== 'fixed'; };
-  const outer = (e) => { const c = getComputedStyle(e); return e.getBoundingClientRect().height + parseFloat(c.marginTop) + parseFloat(c.marginBottom); };
+  /* A block's height with its margins, in whole pixels as the panel's clientHeight gives them. */
+  const outer = (e) => { const c = getComputedStyle(e); return e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom); };
   const blocks = [];
   for (const e of bar.children) {
     if (e.id === 'dock') { for (const d of e.children) if (inFlow(d)) blocks.push({ name: d.id || d.className, height: outer(d) }); }
@@ -107,10 +109,10 @@ async function run(t) {
     check(near(x.viewSet, panelView(x)),
       `the card's view is the log's height and 35px, at most the page's, less the ${round(x.under)}px of the blocks under the card and the panel's ${PANEL_JUMP}px for its button to the latest message: ${round(panelView(x))}px`,
       { set: x.viewSet, page: x.page, log: x.log, blocks: x.blocks });
-    check(near(x.max, x.viewSet * 0.4) && near(x.height, x.max) && x.scroll.height > x.scroll.client + 1,
-      `the long command's box is held to 40% of the view, ${round(x.viewSet * 0.4)}px, as high as that, and scrolls`, { max: x.max, height: x.height, scroll: x.scroll });
+    check(near(x.max, x.viewSet * 0.4) && x.height <= x.max + 0.5 && x.scroll.height > x.scroll.client + 1,
+      `the long command's box is held to 40% of the view, ${round(x.viewSet * 0.4)}px, no higher than that, and scrolls`, { max: x.max, height: x.height, scroll: x.scroll });
     await shot('claude-command-view-01-dark', { features: ['claude-command-view'], part: EDITOR,
-      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?" over the message box. Its command box shows the start of a long run of the letters abcdefghij, "$ echo abcdefghij..." over many lines, cut off at the box's foot about two fifths of the tab's height down from the box's top, with a thin scrollbar at its far right near the top of its track and a row joined under it saying "More" with an arrow down and "End of command". The card's answers 1 to 4 are in view under the row and the message box is under the card, its bottom about 16 pixels over the tab's foot. The command box does not reach down to the message box, and no line of it shows under the row.` });
+      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?" over the message box. Its command box starts "$ echo" and goes on with a long run of the letters abcdefghij over about ten lines, each after a small ↳, cut off at the box's foot, with a thin scrollbar at the box's far right near the top of its track. Joined under the box, a row with a ↳, "More" and an arrow pointing down at its left, "End of command" in grey at its right, and under both the end of the command after "…", ending "> ${CAP.tallFile}". Under the row "Write a long run of letters", then the answers 1 to 4, all inside the card; the message box under the card, its bottom about 16 pixels over the tab's foot. No line of the command shows under the row, and the card does not run under the message box.` });
 
     /* A lower page: the view less by what the page is less, the box held to its 40%. */
     await layout(share, LOWER);
@@ -121,8 +123,8 @@ async function run(t) {
       `on a page about ${LOWER * 100}% as high the view is again the page less the blocks under the card and ${PANEL_JUMP}px, and the box is held to 40% of it`,
       low ? { page: low.page, set: low.viewSet, under: low.under, blocks: low.blocks, max: low.max } : await f.evaluate(readView));
     if (low) {
-      check(near(x.viewSet - low.viewSet, x.page - low.page) && near(low.height, low.max),
-        `the lower page's view is less by what the page is less, ${x.page - low.page}px, and its box ${round(low.max)}px high`, { views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
+      check(near(x.viewSet - low.viewSet, x.page - low.page) && low.height <= low.max + 0.5,
+        `the lower page's view is less by what the page is less, ${x.page - low.page}px, and its box at most ${round(low.max)}px high`, { views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
     }
     await layout(share, 1);
     await until(async () => { const y = await f.evaluate(readView); return y && y.page === x.page && near(y.viewSet, x.viewSet) ? y : null; }, 15000, 200);
@@ -143,7 +145,7 @@ async function run(t) {
     check(!!lit && lit.light && near(lit.viewSet, short.viewSet) && near(lit.max, short.max),
       'in Light Modern the view and the box\'s height at most are those of Dark Modern', lit && { view: [short.viewSet, lit.viewSet], max: [short.max, lit.max] });
     await shot('claude-command-view-02-light', { features: ['claude-command-view'], part: EDITOR,
-      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Light Modern with the card "Allow this bash command?" over the message box. Its command box holds "$ echo" and a run of the letters abcdefghij over a few lines ending "> ${CAP.midFile}", all of it in view, with no scrollbar in the box and no "More" row under it; the card's answers 1 to 4 are under it and the message box under the card.` });
+      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Light Modern with the card "Allow this bash command?" over the message box. Its command box holds "$ echo" and a run of the letters abcdefghij over about seven lines, each after a small ↳, the last ending "> ${CAP.midFile}", all of it in view: no scrollbar in the box and no row with "More" or "End of command" under it. Under the box "Write a shorter run of letters", then the answers 1 to 4; the message box under the card. Above the card, the first command's row with "The user refused this call."` });
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
