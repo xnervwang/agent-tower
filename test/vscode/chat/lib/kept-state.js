@@ -11,7 +11,7 @@
  * starts again (Developer: Restart Extension Host): VS Code keeps the tab's page, which the new host cannot answer, so
  * the chat opens the tab again (chat/src/host/orphan-tabs.js), and the new page's box holds those words, from what the
  * window recorded (chat/src/host/kept-drafts.js); the sidebar's page, which VS Code builds again with its saved state,
- * holds its own. Run last: it restarts the extension host.
+ * holds its own. It restarts the extension host, so only steps that open the pages they look at come after it.
  */
 const { VIEWS } = require('./sidebar');
 const PARTS = { [VIEWS[0]]: '#workbench\\.parts\\.sidebar', [VIEWS[1]]: '#workbench\\.parts\\.auxiliarybar' };
@@ -131,10 +131,12 @@ async function run(t) {
      drafts in the extension's global state (chat/src/host/kept-drafts.js); the pages after the restart take theirs
      from there. The extension host hands a change of its global state to the window at once, ahead of the restart
      asked for below. The pages from before the restart are marked. */
-  await until(async () => {
+  const kept = await until(async () => {
     const d = await ext('return [api.test.keptDraft(arg[0]), api.test.keptDraft(arg[1])];', [tabPage.id, s]).catch(() => null);
     return d && d[0] === TAB_WORDS && d[1] === SIDE_WORDS ? d : null;
   }, 10000);
+  check(!!kept, "before the restart the window's record of drafts holds the words in the tab and in the sidebar",
+    kept || await ext('return [api.test.keptDraft(arg[0]), api.test.keptDraft(arg[1])];', [tabPage.id, s]).catch(() => null));
   for (const f of [tabPage.f, fside]) await f.evaluate(() => { window.__keptMark = true; }).catch(() => {});
   const t0 = Date.now();
   await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.restartExtensionHost"), 200); return true;').catch(() => {});

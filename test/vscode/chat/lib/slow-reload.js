@@ -61,7 +61,11 @@ async function run(t) {
   const look = (f) => f.evaluate(() => ({ status: document.body.dataset.status || '', box: (document.getElementById('input') || {}).value,
     users: document.querySelectorAll('#log .msg.user').length, replies: document.querySelectorAll('#log .msg.reply').length,
     note: ((document.getElementById('note') || {}).textContent || '').trim() })).catch((e) => ({ error: e.message }));
+  /* The page has its box and its conversation's id before its scripts have run and the extension has answered its
+     'ready', and a key pressed in the box before then does nothing; the page's status is set once both have happened. */
+  const ready = (f) => until(() => f.evaluate(() => !!document.body.dataset.status || null).catch(() => null), 60000);
   const say = async (f, word, ms = 90000) => {
+    if (!await ready(f)) return null;
     await f.fill('#input', `Reply with only the word ${word}.`);
     await f.press('#input', 'Enter');
     return answered(f, word, ms);
