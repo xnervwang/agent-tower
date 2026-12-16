@@ -4275,6 +4275,10 @@ async function main() {
        a light theme on the stand-in claude program, and on the OpenCode page's card on the fake backend
        (lib/claude-answer-number-top.js). */
     if (!real && step('claude-answer-number-top')) await require('./lib/claude-answer-number-top').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The pointer and the keys taking turns over the menu of places of a Claude Code request, as the Claude Code panel's
+       new look has them: the row under the pointer lit, the keys moving on from it, Enter and Space picking it, in a
+       dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
+    if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

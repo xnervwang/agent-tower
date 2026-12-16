@@ -258,6 +258,7 @@ const NEEDS = {
   'claude-switch-on': [],
   'claude-file-row-long-path': [],
   'claude-answer-number-top': [],
+  'claude-place-menu-rove': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
