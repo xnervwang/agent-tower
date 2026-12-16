@@ -3969,13 +3969,20 @@
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
     const fold = shell && !entry.outAll && !live ? P.headFold(result) : null;
-    setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
+    /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
+       new look draws it (window.ClaudeOutLines). */
+    const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
+    if (!OL) {
+      if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
+      setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
+    }
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && P.headFold(result))));
     if (fold) {
       put(entry.outMore, `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
       entry.outMore.title = 'Show the whole output';
     }
+    if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold, !!entry.outAll);
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -4279,7 +4286,7 @@
   function partOpens(entry, box, part) {
     /* Not a command still running on a Codex page: Codex's page does not open its output box. */
     const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
-      && P.partCut([...box.querySelectorAll('pre')], part === 'output' && !!entry.outMore && !entry.outMore.hidden);
+      && P.partCut([...box.querySelectorAll('pre, .out-line')], part === 'output' && !!entry.outMore && !entry.outMore.hidden);
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');
