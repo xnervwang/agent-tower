@@ -22,7 +22,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { kit, readMenu, rowOf, sectionOf, startsIn, linesOf, STAND_IN, EDITOR } = require('./t1-menu');
+const { kit, readMenu, rowOf, sectionOf, startsIn, sentIn, linesOf, STAND_IN, EDITOR } = require('./t1-menu');
 const HOLD = require('../helper/stand-in-turns/t1-menu-hold');
 
 const TRUST = 'Trust this folder in Claude Code?';
@@ -99,12 +99,24 @@ async function run(t) {
     check(!!trusted && trusted.trusted, 'the workspace folder is trusted for Claude Code again', trusted);
 
     // TS2. With nothing in the background, /workflows and /tasks open the agent map with this conversation's card alone.
+    const startsThen = startsIn(log).length;
     const b = await k.open();
     if (b.id) ids.push(b.id);
     if (!check(!!b.f, 'another New Claude Code Conversation opens a chat page', b.id)) return;
     const f = b.f;
-    await f.fill('#input', `[turn:echo] ${READY}`);
+    /* The message goes once its program has started, as a message typed while it starts may come back to the box. */
+    check(!!await until(() => (startsIn(log).length > startsThen ? true : null), 30000), 'with the folder trusted, its stand-in program starts once the page is up', linesOf(log));
+    const sentThen = sentIn(log).length;
+    const first = `[turn:echo] ${READY}`;
+    await f.fill('#input', first);
     await f.press('#input', 'Enter');
+    /* One the page gave back to the box (send-blocked.js) is sent again. */
+    const went = await until(async () => {
+      if (sentIn(log).length > sentThen) return true;
+      if ((await f.evaluate(readMenu)).input === first) await f.press('#input', 'Enter');
+      return null;
+    }, 15000, 1000);
+    check(!!went, 'the first message goes to the stand-in program', { sent: sentIn(log), box: (await f.evaluate(readMenu)).input });
     /* The message holds READY too: the reply is its second time in the log. */
     const replied = await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && x.log.split(READY).length > 2 ? x : null; }, 30000, 500);
     check(!!replied, "a first message plays the stand-in's turn, which ends with its reply", (await f.evaluate(readMenu)).log.slice(0, 500));
