@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Two things the Claude engine gives the chat page's new look, while a conversation runs and when it is replayed:
- * the lines an Edit or MultiEdit call changed, numbered as in the file, from the program's structuredPatch
+ * the lines an Edit, MultiEdit or Write call changed, numbered as in the file, from the program's structuredPatch
  * (`display.patch` on the call's toolResult, src/engines/claude/edit-patch.js), and the summary a compaction carries
  * the conversation on with, on its `compaction` event, the message that brings it shown nowhere else. Ids are made
  * up; the messages are shaped like those of Claude Code 2.1.346.
@@ -55,7 +55,9 @@ module.exports = async ({ eq, tmp, root }) => {
       'an Edit\'s structuredPatch becomes its rows, each numbered in the file before (o) and after (n) the edit');
     eq(P.patchOf('MultiEdit', multiResult), { path: FILE, rows: TWO_ROWS, added: 3, removed: 2 },
       'a MultiEdit\'s hunks follow one another with a separator row between them, and a "No newline" mark is no line of the file');
-    eq([P.patchOf('Write', { type: 'update', filePath: FILE, structuredPatch: ONE_HUNK }), P.patchOf('Edit', { filePath: FILE, structuredPatch: [] }),
+    eq([P.patchOf('Write', { type: 'update', filePath: FILE, content: 'x\n', originalFile: 'y\n', structuredPatch: ONE_HUNK }), P.patchOf('Write', { type: 'create', filePath: FILE, content: 'x\n', structuredPatch: [] })],
+      [{ path: FILE, rows: ROWS, added: 1, removed: 1 }, null], 'a Write that replaced a file gives the lines it changed; one that made the file gives none');
+    eq([P.patchOf('Read', { filePath: FILE, structuredPatch: ONE_HUNK }), P.patchOf('Edit', { filePath: FILE, structuredPatch: [] }),
       P.patchOf('Edit', 'User rejected tool use'), P.patchOf('Edit', { filePath: FILE }), P.patchOf('Edit', { filePath: FILE, structuredPatch: [{ lines: ['-a'] }] })],
     [null, null, null, null, null], 'no rows for another tool\'s call, an empty patch, a declined edit, an account with no patch or a hunk that does not say where it starts');
     const big = { filePath: FILE, structuredPatch: [{ oldStart: 1, oldLines: 0, newStart: 1, newLines: P.MAX_ROWS + 5, lines: Array.from({ length: P.MAX_ROWS + 5 }, (_, i) => `+l${i}`) }] };
@@ -73,8 +75,8 @@ module.exports = async ({ eq, tmp, root }) => {
       call('ed3', 'Edit', { file_path: FILE, old_string: 'q', new_string: 'r' }), result('ed3', updated, { filePath: FILE, oldString: 'q', newString: 'r' }),
     ]);
     const res = evs.filter((e) => e.type === 'toolResult');
-    eq(res.map((e) => [e.id, e.display ? e.display.patch.rows.length : 0]), [['ed1', 8], ['me1', 8], ['ed2', 0], ['wr1', 0], ['ed3', 0]],
-      'live, an Edit\'s and a MultiEdit\'s results carry display.patch; a declined edit, a Write and a result with no structuredPatch carry none');
+    eq(res.map((e) => [e.id, e.display ? e.display.patch.rows.length : 0]), [['ed1', 8], ['me1', 8], ['ed2', 0], ['wr1', 8], ['ed3', 0]],
+      'live, an Edit\'s, a MultiEdit\'s and a Write\'s results carry display.patch; a declined edit and a result with no structuredPatch carry none');
     eq([res[0].display.patch, res[2].outcome], [{ path: FILE, rows: ROWS, added: 1, removed: 1 }, 'declined'],
       'the live patch numbers each row as the file has it, and the declined edit still says it was declined');
   }

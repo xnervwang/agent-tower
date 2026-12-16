@@ -264,7 +264,7 @@ test('the question card is headed by its headers beside the fold and cancel butt
   const one = askCard('Claude Code', { requestId: 'req-bb3', fields: [ASK.fields[0]] }, true);
   assert.deepEqual(one.askHead.children[0].children.map((t) => [t.className, t.textContent]), [['q-tab q-tab-one', 'Drink']], "one question's header alone");
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs \.q-card-title \{\n\s*display: none;/);
-  assert.match(CSS, /\.question\.cc-ask\.cc-tabs:not\(\.settled\) \.q-field legend \{\n\s*padding: 0;\n\s*margin-bottom: 8px;\n\s*border-bottom: none;\n\s*font-size: 1em;\n\s*font-weight: 600;/, 'the question in bold, not underlined');
+  assert.match(CSS, /\.question\.cc-ask\.cc-tabs:not\(\.settled\) \.q-field legend \{\n\s*padding: 0;\n\s*margin-bottom: 8px;\n\s*border-bottom: none;\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \+ 1px\);\n\s*line-height: 1\.4;\n\s*font-weight: 600;/, 'the question in bold, not underlined');
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs\.docked\.q-one \.q-field legend \{\n\s*display: block;/, 'one question is read under its header too');
   assert.match(PAGE, /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/, 'a Claude Code page in the new look only');
 });

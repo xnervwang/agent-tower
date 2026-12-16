@@ -448,7 +448,7 @@
     }
     function open(text, filename) {
       close();
-      const cover = el('div', 'cl-cover');
+      const cover = el('div', 'cl-cover cl-export-cover');
       const box = el('div', 'cl-dialog-box cl-export-box');
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');

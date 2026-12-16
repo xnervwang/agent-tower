@@ -1,0 +1,179 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Claude Code's request cards for a file and their diffs, for test/vscode/chat/run.js on the stand-in claude program
+ * (lib/t2-cards.js, helper/stand-in-turns/t2-cards-file.js), as Claude Code's panel's new look has them.
+ *
+ * A Write of a file the folder holds asks "Allow write to <file>?", the file's name in a bold monospace font, the
+ * file's folder and "Overwrites the file. +2 −2" under it; its change keeps one line with text beside each of its two
+ * changes, folds the four lines between them to "2 unchanged lines", keeps a line longer than the card on one row cut
+ * off with "…", and marks a removed line with "−". Its diff opens by itself beside the conversation, named
+ * "<file> · Claude Code", with Accept Proposed Changes and Reject Proposed Changes in its title bar. Reject this change
+ * on the first change's bar makes the card say "You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the
+ * rest.", count only what is left (+1 −1) and offer Show Claude's version, which shows Claude's change again, without
+ * colour, and turns into Hide Claude's version; Yes then writes the file with the rest only.
+ *
+ * A second Write changes a line and removes two. Accept this change on the first change's bar draws a green border
+ * 2px wide down the left of its line and a green check in the line number gutter, whose hover says "Accepted"; once
+ * the removal is accepted too, its line ends in "Accepted · 2 lines removed". Yes writes the file.
+ *
+ * Then an Edit asks "Make this edit to <file>?", with its folder and the lines it adds and removes on the line under
+ * it, its change only the removed and the added lines, with no line numbers; Yes runs it. Once the turn has ended,
+ * Open diff on the second Write's row opens a diff whose left side is the file as it was before the write, not an
+ * empty one, so that only the changed lines are marked; on the first Write's row, whose change was partly rejected,
+ * it shows what was written, as Claude Code's panel shows the change a call made.
+ */
+const C = require('./t2-cards');
+
+const MESSAGE = '[turn:t2-cards-file] Update the settings, the list and the notes.';
+const MINUS = '−';
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, folder } = t;
+  const { viaUi } = require('./window').helpers(call);
+  const { WRITE, LIST, EDIT, DONE } = C.turnOf('t2-cards-file');
+  C.putFiles(folder, { [WRITE.file]: WRITE.before, [LIST.file]: LIST.before, [EDIT.file]: EDIT.before });
+  const conv = await C.open(t, { channel: 'Stand-in cards' });
+  if (!conv) return;
+  const { f } = conv;
+  const cardWith = (pred) => until(async () => { const r = await f.evaluate(C.readCards); return r.cards.find(pred) ? r.cards.find(pred) : null; }, 30000, 300);
+  const now = (request) => f.evaluate(C.readCards).then((r) => r.cards.find((c) => c.request === request) || null);
+  const yes = (request) => C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${request}"]`);
+  const shortCut = (s) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
+  try {
+    await C.send(f, MESSAGE);
+
+    // TF1. The first write's card.
+    const w = await cardWith((c) => c.label === 'Allow write to' && c.tool === 'settings.ini?');
+    if (!check(!!w, 'a Write of a file the folder holds asks with a card headed "Allow write to settings.ini?"', await f.evaluate(C.readCards))) return;
+    check(w.folder === 'cards' && w.effect === 'Overwrites the file. +2 −2', 'the card has the file\'s folder and "Overwrites the file. +2 −2" on the line under the question', w);
+    const rows = w.rows.map((r) => `${r.k}:${r.t}`);
+    check(JSON.stringify(rows) === JSON.stringify([`ctx:${WRITE.long.replace(/\s+/g, ' ')}`, 'del:port = 8080', 'add:port = 9090', 'ctx:timeout = 30', 'gap:2 unchanged lines', 'ctx:cache = on', 'del:mode = dev', 'add:mode = prod']),
+      'its change keeps one unchanged line beside each change and folds the two lines between them to "2 unchanged lines", the first line of the file left out', rows.map(shortCut));
+    check(w.answers.map((a) => `${a.key} ${a.text}`).join(' | ') === '1 Yes | 2 Yes, allow all edits and deletes this session | 3 No' && w.answers[0].primary,
+      'its answers are 1 Yes, highlighted, 2 Yes, allow all edits and deletes this session, and 3 No', w.answers);
+    check(!!w.toolFont && w.toolFont.mono && w.toolFont.weight >= 600, "the file's name in the question is drawn in a bold monospace font", w.toolFont);
+    const long = w.rows[0] || {};
+    const short = w.rows.find((r) => r.k === 'ctx' && r.t === 'timeout = 30') || {};
+    check(long.cut && long.height > 0 && long.height <= short.height + 2, 'a line longer than the card stays on one row, as high as a short one, and is cut off at its end with an ellipsis',
+      { long: { height: long.height, cut: long.cut }, short: short.height });
+    const minus = w.rows.filter((r) => r.k === 'del').map((r) => r.sign);
+    check(minus.length === 2 && minus.every((s) => s === MINUS), 'a removed line is marked with the minus sign −, not a hyphen', minus);
+
+    // TF2. Its diff beside the conversation, named and with its answers in the title bar.
+    const opened = await until(async () => { const d = await C.diffTabs(call); return d && d.length === 1 && d[0].label === `settings.ini${C.CLAUDE_TAB}` ? d : null; }, 15000, 300);
+    check(!!opened && opened[0].column === 2 && opened[0].request === w.request, `the write's diff opens by itself beside the conversation, named "settings.ini${C.CLAUDE_TAB}"`, opened || await C.diffTabs(call));
+    const buttons = opened ? await until(async () => { const b = await C.titleButtons(page); return b.includes('Accept Proposed Changes') ? b : null; }, 10000) : null;
+    check(!!buttons && buttons.includes('Accept Proposed Changes') && buttons.includes('Reject Proposed Changes') && !buttons.includes('Allow Once') && !buttons.includes('Deny'),
+      "its title bar has Accept Proposed Changes and Reject Proposed Changes, and not the other agents' Allow Once and Deny", buttons || await C.titleButtons(page));
+    await shot('cards-file-01-write', { features: ['claude-file-cards', 'claude-diff-queue'],
+      expect: 'Left, the Claude Code chat tab; over its message box a card headed "Allow write to settings.ini?", "settings.ini?" in a bold monospace font; under it a grey line "cards" and, on the same line, "Overwrites the file. +2 −2" with +2 in green and −2 in red; then a box whose first row "host = localhost   # the address the server listens on; …" is one row cut off with "…" at the card\'s right edge, then "port = 8080" on red with a − sign, "port = 9090" on green, "timeout = 30", a grey row "2 unchanged lines", "cache = on", "mode = dev" on red with a − sign and "mode = prod" on green, no "[server]" line; under it the answers "1 Yes" filled in blue, "2 Yes, allow all edits and deletes this session", "3 No" and a box "4 Tell Claude what to do instead". Right, in a second editor group, a diff tab named "settings.ini · Claude Code", among the buttons at the right end of its tab row a check and a reverting arrow, and under the first change of the right side a bar "Accept or reject change 1 of 2".' });
+
+    // TF3. One of the two changes rejected in the diff.
+    const reject = page.locator(`${C.EDITOR} [aria-label="Reject this change"]`).first();
+    const barShown = await reject.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+    check(barShown, "the diff's first change has its bar with Reject this change", barShown);
+    if (barShown) await viaUi('agentTower.chat.rejectChange', () => reject.click());
+    const NOTE = 'You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the rest.';
+    const after = await until(async () => { const c = await now(w.request); return c && c.note === NOTE ? c : null; }, 15000, 300);
+    const rest = after ? after.rows.map((r) => `${r.k}:${r.t}`) : [];
+    check(!!after && after.effect === 'Overwrites the file. +1 −1' && after.version === 'Show Claude’s version' && !rest.some((r) => r.includes('port')) && rest.includes('add:mode = prod'),
+      `the card says at once "${NOTE}", counts what is left (+1 −1), shows only the change left and offers Show Claude’s version`, after || await now(w.request));
+    await shot('cards-file-02-rejected-one', { features: ['claude-diff-review-card'],
+      expect: 'The card "Allow write to settings.ini?" now has "cards" and "Overwrites the file. +1 −1" under its question, then "You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the rest." and under it a small button "Show Claude’s version"; its box shows only "cache = on", "mode = dev" on red and "mode = prod" on green, nothing about port. In the diff on the right, the right side has "port = 8080" back and one bar left, "Accept or reject this change", under the mode line.' });
+
+    // TF4. Show Claude's version, then Yes applies the rest.
+    if (after) await C.tap(f, '#log .permission:not(.settled) .cc-file-version');
+    const theirs = after ? await until(async () => { const c = await now(w.request); return c && c.version === 'Hide Claude’s version' ? c : null; }, 10000, 300) : null;
+    check(!!theirs && theirs.plain && theirs.rows.some((r) => r.t === 'port = 9090') && theirs.note === NOTE,
+      'Show Claude’s version shows the change Claude asked for, without colour, and turns into Hide Claude’s version', theirs);
+    await shot('cards-file-03-claudes-version', { features: ['claude-diff-review-card'],
+      expect: 'The same card with the button now "Hide Claude’s version"; its box shows Claude’s whole change again ("port = 8080", "port = 9090", "2 unchanged lines", "mode = dev", "mode = prod") all in the plain colour of the text, no red or green backgrounds.' });
+    await yes(w.request);
+    const written = await until(() => { const x = C.fileText(folder, WRITE.file); return x && x !== WRITE.before ? x : null; }, 15000, 300);
+    check(written === WRITE.before.replace('mode = dev', 'mode = prod'), 'Yes then writes the file with the change left only: the rejected one is not applied', written);
+    const closed = await until(async () => (((await C.diffTabs(call)) || []).every((x) => x.request !== w.request) ? true : null), 10000, 300);
+    check(!!closed, "the write's diff closes once it is answered", await C.diffTabs(call));
+
+    // TF5. The second write: changes accepted in its diff are marked there.
+    const l = await cardWith((c) => c.label === 'Allow write to' && c.tool === 'list.txt?');
+    check(!!l, 'the second Write asks with its card', await f.evaluate(C.readCards));
+    const listTab = l ? await until(async () => { const d = await C.diffTabs(call); return (d || []).find((x) => x.request === l.request) || null; }, 15000, 300) : null;
+    const accept = page.locator(`${C.EDITOR} [aria-label="Accept this change"]`).first();
+    const canAccept = !!listTab && await accept.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+    check(canAccept, "its diff opens by itself and its first change has Accept this change", { listTab, canAccept });
+    if (canAccept) {
+      await viaUi('agentTower.chat.acceptChange', () => accept.click());
+      const one = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && (a.borders.length || a.icons.length) ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);
+      const lineOf = (top) => ((one && one.lines) || []).find((x) => Math.abs(x.top - top) <= 3) || null;
+      const marked = one ? one.borders.map((b) => (lineOf(b) || {}).text) : [];
+      check(JSON.stringify(marked) === JSON.stringify(['TWO']), 'once the first change is accepted, its line on the right has a green border 2px wide down its left', one && { marked, borders: one.borders });
+      const icon = one && one.icons.find((i) => lineOf(i.top) && lineOf(i.top).text === 'TWO');
+      check(!!icon, "and a mark in the line number gutter of that line", one && one.icons);
+      const tip = icon ? await C.hoverOf(page, icon) : '';
+      check(tip === 'Accepted', 'whose hover says "Accepted"', tip);
+      const next = page.locator(`${C.EDITOR} [aria-label="Accept this change"]`).first();
+      if (await next.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)) await viaUi('agentTower.chat.acceptChange', () => next.click());
+      const both = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && a.words.length ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);
+      check(!!both && both.words.includes('Accepted · 2 lines removed'), 'once the removal of two lines is accepted too, its line ends in "Accepted · 2 lines removed"', both && both.words);
+      await shot('cards-file-05-accepted', { features: ['claude-diff-review-card'], part: C.EDITOR,
+        expect: 'The diff "list.txt · Claude Code" on the right with both of its changes accepted: the line "TWO" on the right side has a thin green line down its left edge and a small green check in the line number gutter beside it; at the end of the line where "six" and "seven" were removed, italic text "Accepted · 2 lines removed". No bar "Accept or reject change" is left.' });
+    }
+    if (l && await now(l.request)) await yes(l.request);
+    const listed = await until(() => (C.fileText(folder, LIST.file) === LIST.after ? true : null), 15000, 300);
+    check(!!listed, 'Yes writes the second file whole', C.fileText(folder, LIST.file));
+
+    // TF6. The edit's card.
+    const e = await cardWith((c) => c.label === 'Make this edit to');
+    check(!!e && e.tool === 'notes.md?' && e.folder === 'cards' && e.effect === '+2 −1',
+      'an Edit asks "Make this edit to <file>?", with its folder and the lines it adds and removes (+2 −1) on the line under the question', e || await f.evaluate(C.readCards));
+    const edRows = e ? e.rows.map((r) => `${r.k}:${r.t}`) : [];
+    check(!!e && JSON.stringify(edRows) === JSON.stringify(['del:- second item', 'add:- second item, revised', 'add:- third item']) && !e.rows.some((r) => r.numbered),
+      "the Edit's card lists only the removed and the added lines, with no line numbers and no unchanged line around them", e && e.rows);
+    await shot('cards-file-04-edit', { features: ['claude-file-cards'],
+      expect: 'The card over the message box is headed "Make this edit to notes.md?", "notes.md?" in a bold monospace font; under it the grey folder "cards" on the left and "+2 −1" at the right end of the same line, +2 green and −1 red; its box has three rows only, "− - second item" on red, "- second item, revised" and "- third item" on green, with no line numbers and no "- first item". No "Overwrites the file." on an edit. The diff "notes.md · Claude Code" is open on the right.' });
+    if (e) await yes(e.request);
+    const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 300);
+    check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new), 'Yes runs the edit, and the turn ends', { file: C.fileText(folder, EDIT.file), page: !!ended });
+
+    // TF7. Open diff on a write's row: the file before the write against the file as written.
+    /* Clicks Open diff on the Write row of `name` and gives the two sides of the diff it opens: { label, before, after }. */
+    const openDiffOf = async (name) => {
+      await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputTextDiff && /\\/edit-before\\//.test(x.input.original.path))); return true;').catch(() => false);
+      const hit = await f.evaluate((n) => {
+        const r = [...document.querySelectorAll('#log .tool:not(.other)')].find((x) => (x.querySelector('.tool-name') || {}).textContent === 'Write' && x.textContent.includes(n));
+        const b = r && r.querySelector('.tool-open-diff');
+        if (!b || b.hidden) return false;
+        b.click();
+        return true;
+      }, name);
+      if (!hit) return null;
+      return until(() => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputTextDiff && /\\/edit-before\\//.test(x.input.original.path));
+        if (!t) return null;
+        const [a, b] = await Promise.all([t.input.original, t.input.modified].map((u) => vscode.workspace.openTextDocument(u)));
+        return { label: t.label, before: a.getText(), after: b.getText() };`), 15000, 300);
+    };
+    const whole = await openDiffOf('list.txt');
+    check(!!whole && whole.before === LIST.before && whole.after === LIST.after,
+      "Open diff on the row of a Write that replaced a file has the file as it was before the write on its left, not an empty document, and the file as written on its right",
+      whole && { label: whole.label, before: shortCut(whole.before), after: shortCut(whole.after) });
+    await shot('cards-file-06-open-diff', { features: ['claude-write-open-diff'], part: C.EDITOR,
+      expect: 'A diff of list.txt opened from the Write row\'s Open diff, beside the conversation: the left side has the file as it was ("one" to "nine", nine lines), the right side the file as written ("one", "TWO", "three", "four", "five", "eight", "nine"); only "two" against "TWO" and the removed "six" and "seven" are marked, every other line unmarked on both sides. The left side is not empty and not all green on the right.' });
+    const partial = await openDiffOf('settings.ini');
+    check(!!partial && partial.before === WRITE.before && partial.after === written,
+      "on the row of a Write whose change was partly rejected in its diff, Open diff shows what was written: the rejected change is on neither side",
+      partial && { label: partial.label, before: shortCut(partial.before), after: partial.after.split('\n').filter((x) => /port|mode/.test(x)) });
+    const page2 = await f.evaluate(C.readCards);
+    check(!page2.broken.length && !C.BROKEN.test(page2.log) && !page2.errors.length, 'no part of the conversation is drawn as one that could not be shown, and the page logs no error', { broken: page2.broken, errors: page2.errors });
+  } finally {
+    await page.mouse.move(5, 5).catch(() => {});
+    await conv.close();
+    await sleep(300);
+  }
+}
+
+module.exports = { run };

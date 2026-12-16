@@ -164,7 +164,7 @@ async function editorPart({ eq, wait, root }) {
   const tools = T.createEditorTools({ askMs: 200 });
   const conv = { id: ID, cwd: '/w/project' };
   const server = tools.serversFor(conv)[T.SERVER];
-  eq(T.SERVER, 'ide', 'the server is named ide, so the model calls mcp__ide__getDiagnostics');
+  eq(T.SERVER, 'claude-vscode', 'the server is named claude-vscode, so the model calls mcp__claude-vscode__getDiagnostics');
   const init = await server.handle({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'claude-code' } } });
   eq([init.result.protocolVersion, init.result.capabilities, init.result.serverInfo.name], ['2025-11-25', { tools: {} }, 'Agent Tower'], 'initialize answers with the version asked for and the tools capability');
   const list = await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });

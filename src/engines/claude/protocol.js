@@ -53,7 +53,12 @@ class ControlError extends Error {
  *   onClose()         once output has ended
  */
 function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {}, onClose = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS, offset = 0, replay = null }) {
-  let buf = '', seq = 0, closed = false;
+  let seq = 0, closed = false;
+  /* The pieces of the line not ended yet, joined once its newline comes: a line of megabytes comes in many chunks, and
+     each chunk is looked through once. `dropped` counts the times what is buffered was thrown away (freeze(),
+     skipTo()), which also ends the lines of the chunk being split. */
+  let rest = [];
+  let dropped = 0;
   /* The byte after the last line handled; set once the protocol is frozen (freeze()). */
   let position = Math.max(0, Number(offset) || 0);
   let frozen = false;
@@ -133,14 +138,29 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     if (replaying && position >= replayTo) replayed();
   };
   const lineOf = (line) => { if (frozen || closed) return; if (paused) held.push(line); else take(line); };
+  /* A chunk of the output: each whole line in it, the first after the pieces before it. */
+  const split = (chunk) => {
+    const at = dropped;
+    let from = 0, i;
+    while ((i = chunk.indexOf('\n', from)) >= 0) {
+      const piece = chunk.slice(from, i);
+      from = i + 1;
+      const line = rest.length ? rest.join('') + piece : piece;
+      rest = [];
+      lineOf(line);
+      if (dropped !== at) return;
+    }
+    if (from < chunk.length) rest.push(from ? chunk.slice(from) : chunk);
+  };
 
   const close = () => {
     if (closed || frozen) return;
     if (replaying) replayed();
     if (paused) { closeHeld = true; return; }
     closed = true;
-    if (buf.trim()) dispatch(buf);
-    buf = '';
+    const tail = rest.join('');
+    rest = [];
+    if (tail.trim()) dispatch(tail);
     for (const [, p] of pending) { clearTimeout(p.timer); p.reject(new ControlError('Claude Code exited before it answered.', 'closed')); }
     pending.clear();
     for (const [, ctl] of incoming) ctl.abort();
@@ -150,15 +170,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
 
   if (output) {
     output.setEncoding && output.setEncoding('utf8');
-    output.on('data', (chunk) => {
-      buf += chunk;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i);
-        buf = buf.slice(i + 1);
-        lineOf(line);
-      }
-    });
+    output.on('data', (chunk) => split(String(chunk)));
     output.on('end', close);
     output.on('close', close);
   }
@@ -225,7 +237,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     },
     handle(subtype, fn) { handlers.set(subtype, fn); return () => { if (handlers.get(subtype) === fn) handlers.delete(subtype); }; },
     /* Feeds text as if it came from the program, for a caller that reads the stream itself. */
-    feed(chunk) { buf += chunk; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); lineOf(line); } },
+    feed(chunk) { split(String(chunk)); },
     close,
     /*
      * Stops here for a host that hands the program over (see above): nothing more is handled or written, and the
@@ -239,7 +251,8 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
         pending.clear();
         incoming.clear();
         held.length = 0;
-        buf = '';
+        rest = [];
+        dropped += 1;
       }
       return position;
     },
@@ -249,7 +262,8 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     skipTo(at) {
       const n = Number(at) || 0;
       if (n <= position) return;
-      buf = '';
+      rest = [];
+      dropped += 1;
       position = n;
       if (replaying && position >= replayTo) replayed();
     },

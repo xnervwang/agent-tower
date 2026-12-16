@@ -1,0 +1,49 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Review PR #N on a Claude Code page's empty page (claude-review-offer.js), as the Claude Code panel draws it: the
+   button and its close button on one line, a space before the button as wide as the close button and the gap after
+   it, so that the button stands in the middle until the line is too narrow for that space. The empty page lets the
+   pointer through; this line takes clicks. While something is typed it keeps its place unseen. */
+.cl-review-offer {
+  pointer-events: auto;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: 15px 0 12px;
+}
+.cl-review-offer::before {
+  content: "";
+  flex: 0 1000 auto;
+  width: 28px;
+}
+.cl-review-offer[hidden] {
+  display: none;
+}
+.cl-review-offer.typing {
+  visibility: hidden;
+}
+.cl-review-offer .cl-review-press {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 14px;
+  border: 1px solid var(--vscode-widget-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.cl-review-offer .cl-review-press:hover {
+  filter: brightness(1.1);
+}
+.cl-review-offer button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}

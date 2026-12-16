@@ -1396,19 +1396,21 @@ body.vscode-high-contrast .exit-code {
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
 }
-/* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: the position and the
-   source in grey, the severity in its colour. */
+/* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: a file's path in the
+   text's own colour, the position and the source in grey, the severity in its colour, and the lines a long problem
+   wraps onto set in by two characters. */
 .tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
   white-space: pre-wrap;
+}
+.tool-out .problem {
+  padding-left: 2ch;
+  text-indent: -2ch;
 }
 .tool-out .problem > span + span {
   margin-left: 0.6em;
 }
 .tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more {
   color: var(--muted);
-}
-.tool-out .problem-file {
-  color: var(--vscode-textLink-foreground);
 }
 .tool-out .sev-error { color: var(--vscode-errorForeground); }
 .tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
@@ -1551,8 +1553,19 @@ body.vscode-high-contrast .exit-code {
 .perm-title .tool-name {
   font-weight: 700;
 }
+/* The file Claude Code's request names, in the editor's font at the title's size (chat.js, the permission's heading). */
+.perm-title .perm-file {
+  font-family: var(--mono);
+  font-size: inherit;
+}
 .perm-title .perm-summary {
   font-weight: 400;
+}
+/* "Allow MCP tool <tool> from <server>?", as Claude Code's panel asks about an MCP tool: one bold run in the title's
+   colour, the tool and the server in the editor's font. */
+.perm-title .perm-mono {
+  font-family: var(--mono);
+  font-size: inherit;
 }
 .settled .perm-title {
   font-weight: 400;
@@ -1993,7 +2006,8 @@ body .permission.settled {
   padding: 0;
   margin-bottom: 8px;
   border-bottom: none;
-  font-size: 1em;
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  line-height: 1.4;
   font-weight: 600;
   color: var(--at-ink-strong, var(--vscode-foreground));
 }
@@ -2010,6 +2024,11 @@ body .permission.settled {
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) {
   background: var(--at-fill, var(--pill));
 }
+/* Nor is the first answer framed before one is picked: that frame marks what Enter would pick, and Enter picks nothing
+   on this card. */
+.question.cc-ask.cc-tabs:not(.settled) .q-field:not(:has(input:checked)) .q-option:first-of-type {
+  border-color: transparent;
+}
 .question.cc-ask.cc-tabs .q-other-row .q-other-name {
   grid-column: 3;
 }
@@ -2018,6 +2037,35 @@ body .permission.settled {
 }
 .question.cc-ask.cc-tabs .q-other-row .q-other {
   margin-top: 4px;
+}
+/* Answered, the row has two columns: Other's name sits where the other answers' words do, and the words written for it
+   under the name as plain text, as the panel's new look shows a typed answer. */
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other-name,
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
+  grid-column: 2;
+}
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  font-weight: 400;
+}
+/* Over the message box the card is exactly as wide as the box: the width a request takes over the log's right padding
+   (--ask-w) has no padding to take there, and would run the card past the page's edge. */
+body .question.cc-ask.cc-tabs.docked {
+  width: 100%;
+}
+/* The main button while it cannot be pressed, as the panel's new look draws it: no fill, a dashed edge, quiet words. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
+  background: none;
+  border-color: transparent;
+  outline: 1px dashed var(--at-box-border);
+  outline-offset: -1px;
+  color: var(--at-ink-quiet);
+  opacity: 1;
+  font-weight: 400;
 }
 /* How many are answered, at the right end of Next question, in the button's own colour. */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
@@ -2753,6 +2801,28 @@ body.hide-subagents .sub-fold .child {
 }
 /* A subagent's entry in the filter shows only that subagent's rows. */
 body.one-subagent .sub-out {
+  display: none;
+}
+/* The line over the log while that subagent has nothing of its own there (subagent-unread.js), placed and drawn as
+   Claude Code Plus draws its own: near the top, centred, small and quiet, and letting the pointer through. */
+.sub-unread {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  max-width: 62%;
+  padding: 5px 10px;
+  border: 1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background, rgba(40, 40, 40, 0.96));
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+}
+.sub-unread[hidden] {
   display: none;
 }
 .child {
@@ -8348,8 +8418,11 @@ body .permission:not(.settled) .perm-actions button[data-decision]:hover {
   border-color: transparent;
   background: var(--at-fill-hover);
 }
+/* Claude Code's card lights the answer marked primary, which follows the focus (chat.js paintLit), the pointer over
+   it too; any other card its first. */
 body .permission:not(.settled) .perm-actions button.primary,
-body .permission:not(.settled) .perm-actions > button[data-decision]:first-child {
+body .permission:not(.settled) .perm-actions:not([data-lit]) > button[data-decision]:first-child,
+body .permission:not(.settled) .perm-actions[data-lit] > button.primary[data-decision] {
   border-color: var(--at-main-button-fill);
   background: var(--at-main-button-fill);
   color: var(--at-main-button-text);
@@ -8456,6 +8529,23 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 .perm-diff.not-applied .diff-sign {
   color: var(--muted);
+}
+/* An unchanged line of that card's change stays on one row, cut with an ellipsis, while a line added or removed
+   wraps; a run of unchanged lines left out is said in quiet words (chat.js, the permission's cardDiff). */
+.perm-diff.cc-card .diff-row.d-ctx {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.perm-diff.cc-card .diff-row.d-ctx .diff-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.perm-diff.cc-card .diff-row.d-gap {
+  font-family: var(--vscode-font-family);
+  font-style: normal;
+}
+.perm-diff.cc-card .diff-row.d-gap::before {
+  content: none;
 }
 /* The menu of the places the second answer keeps its grant in, over the page under the underlined place, the place
    chosen checked at its right (claude-request-card.js openPlaceMenu). */

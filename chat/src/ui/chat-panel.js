@@ -263,6 +263,8 @@ const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
 const { execFile } = require('child_process');
+/* The open pull requests Claude Code pages' Review PR #N offers, kept for all the pages of the window. */
+const reviewOffers = require('../host/claude-review-offer').create();
 /* The branches /review compares with, as Codex's own page lists them: the remote's default branch first (origin/main),
    or main when there is none, then the local branches by their latest commit, at most REVIEW_BRANCHES, each once,
    without the one checked out. `remoteHead` is origin/HEAD's branch, `locals` the local branches newest first. */
@@ -994,6 +996,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('claude-cloud.css')}">
 <link rel="stylesheet" href="${media('claude-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-export.css')}">
+<link rel="stylesheet" href="${media('claude-review-offer.css')}">
 <link rel="stylesheet" href="${media('signin-page.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
@@ -1070,6 +1073,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('claude-slash-dialog.js')}"></script>
 <script src="${media('claude-chrome.js')}"></script>
 <script src="${media('claude-export.js')}"></script>
+<script src="${media('claude-review-offer.js')}"></script>
 <script src="${media('signin-page.js')}"></script>
 <script src="${media('claude-signin.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
@@ -1078,6 +1082,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('effort-slider.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
 <script src="${media('learn.js')}"></script>
+<script src="${media('subagent-unread.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('agent-map-detail.js')}"></script>
 <script src="${media('notice-queue.js')}"></script>
@@ -2889,6 +2894,15 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'reviewBranches': {
         const seq = Number(msg.seq) || 0;
         branchesIn(this.conversation && this.conversation.cwd).then((branches) => this.post({ type: 'reviewBranches', seq, branches }), () => this.post({ type: 'reviewBranches', seq, branches: [], error: true }));
+        break;
+      }
+      /* Review PR #N on a Claude Code conversation's empty page: the open pull request of its folder's branch, or null. */
+      case 'claudeReviewOffer': {
+        if (!(this.conversation && this.conversation.engine === 'claude')) break;
+        const ws = (this.vscode && this.vscode.workspace) || {};
+        const folders = (ws.workspaceFolders || []).filter((f) => f && f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+        reviewOffers.ask({ cwd: this.conversation.cwd, trusted: ws.isTrusted !== false, folders })
+          .then((number) => this.post({ type: 'claudeReviewOffer', number }), () => this.post({ type: 'claudeReviewOffer', number: null }));
         break;
       }
       case 'findFiles': {

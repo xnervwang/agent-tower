@@ -68,6 +68,19 @@
  * and Agent calls (lib/claude-bash.js). Agent Tower: Open Walkthrough opens the walkthrough on its step that introduces
  * the agents (lib/walkthrough.js), and a window that starts with the replaced extensions' settings has them carried over
  * to Agent Tower's (lib/old-settings.js).
+ * Its work left running in the background shows on its page: the row of a command run in the background has a hollow
+ * ring until the command ends (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
+ * command's details and Output (lib/t7-bg-map.js); and Focus view's folded row says Thinking…, Started a command and why
+ * Run in background did not move a call (lib/t7-bg-focus.js).
+ * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
+ * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
+ * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
+ * the transcripts from ~, and Export session copies the session or opens it to be saved (lib/t5-signin.js).
+ * On a stand-in whose model counts in a window of 200,000 tokens and its [1m] version in one of 1,000,000, a Claude Code
+ * conversation's context ring, the box over it and its Context usage dialog say one share of the window
+ * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
+ * model, and the model list draws the model in use as the Claude Code panel does (lib/t4-context-switch.js); a turn
+ * that answers only a dash or [[quiet]] leaves its session list row without the envelope (lib/t4-context-quiet.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3638,6 +3651,34 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t7-bg-map')) await require('./lib/t7-bg-map').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-mcp')) await require('./lib/t1-menu-mcp').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('cards-mode')) await require('./lib/t2-cards-mode').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-file')) await require('./lib/t2-cards-file').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-bash')) await require('./lib/t2-cards-bash').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-queue')) await require('./lib/t2-cards-queue').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-bg')) await require('./lib/t2-cards-bg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-late')) await require('./lib/t2-cards-late').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, reload: w.reload, home: p.home });
+    if (!real && step('t3-replies-markdown')) await require('./lib/t3-replies-markdown').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-rows')) await require('./lib/t3-replies-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-paste')) await require('./lib/t3-replies-paste').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-subagent')) await require('./lib/t3-replies-subagent').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('t3-replies-reload')) await require('./lib/t3-replies-reload').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('claude-signin')) await require('./lib/t5-signin').signIn({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-switch-account')) await require('./lib/t5-signin').switchAccount({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-transcripts')) await require('./lib/t5-signin').transcripts({ page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home });
+    if (!real && step('claude-export')) await require('./lib/t5-signin').exportSession({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-questions')) await require('./lib/t6-asks-questions').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('claude-editor-cards')) await require('./lib/t6-asks-editor').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-peer-message')) await require('./lib/t6-asks-peer').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t4-context-ring')) await require('./lib/t4-context-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t4-context-switch')) await require('./lib/t4-context-switch').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t4-context-quiet')) await require('./lib/t4-context-quiet').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });

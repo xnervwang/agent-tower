@@ -643,7 +643,12 @@
       let where = text(g.where), file = text(g.file);
       const chosen = place && CLAUDE_PLACES[place] && grantPlaces(r).includes(place) ? place : '';
       if (chosen && where && label.includes(where)) {
-        label = label.replace(where, CLAUDE_PLACES[chosen]);
+        /* The words the request has for that place (its `places`), as the panel words each: access to a folder for
+           this session, lasting access for a place that keeps it. */
+        const own = (Array.isArray(r.places) ? r.places : []).find((p) => p && p.destination === chosen && typeof p.label === 'string');
+        const theirs = own ? oneRow(own.label).trim() : '';
+        label = theirs && theirs.includes(CLAUDE_PLACES[chosen]) ? theirs
+          : label.replace(where, CLAUDE_PLACES[chosen]).replace(/, and (?:lasting )?access to /, `, and ${chosen === 'session' ? '' : 'lasting '}access to `);
         where = CLAUDE_PLACES[chosen];
         file = PLACE_TIPS[chosen];
       }
@@ -2468,8 +2473,19 @@
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
   let outlineOpen = kept.outline === true;
   let subView = C.savedSubagentView(kept);
+  /* A Claude Code page's line over the log while the filter shows a subagent with nothing of its own there
+     (subagent-unread.js). */
+  const SU = AGENT === 'Claude Code' && window.SubagentUnread ? window.SubagentUnread.create(document, C.subagentOwner) : null;
   /* Whether the page has drawn a reset since it loaded, so a subagent the saved filter names can be looked for. */
   let drawnOnce = false;
+  /* A Claude Code page's Review PR #N on its empty page (claude-review-offer.js). */
+  if (AGENT === 'Claude Code' && window.ClaudeReviewOffer && welcomeEl) window.ClaudeReviewOffer.create({ el, icon, input, box: welcomeEl, commands: () => commands,
+    post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)),
+    empty: () => drawnOnce && !welcomeEl.classList.contains('log-has-rows'), visible: () => document.visibilityState !== 'hidden',
+    observe: (fn) => {
+      if (typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] });
+      document.addEventListener('visibilitychange', fn);
+    } });
   /* Ids of the folded permission requests; the page's saved state keeps them across a reload. */
   let foldedAsks = P.foldedRequests(kept.foldedRequests, '', false);
   let sideFrame = 0;
@@ -3416,9 +3432,15 @@
     /* Submit looks idle, as Claude Code draws it, until a choice is picked or a box has text; a yes-or-no counts as answered. */
     const filled = (list) => !list.length || list.some((i) => (i.dataset.bool ? true : i.type === 'radio' || i.type === 'checkbox' ? i.checked && !(i.otherBox && !i.otherBox.value.trim()) : !!i.value.trim()));
     const answered = () => filled(inputs);
+    entry.askAnswered = answered;
     if (cc && boxes.length > 1) pageQuestions(entry, boxes, (item.fields || []).map((f, n) => askedWords(f).header || `Q${n + 1}`), (n) => filled([...boxes[n].querySelectorAll('input')]));
     else if (cc && entry.ccTabs && boxes.length === 1) oneQuestionTab(entry, askedWords((item.fields || [])[0] || {}).header);
-    const paint = () => { entry.submit.classList.toggle('idle', !answered()); if (entry.paintPages) entry.paintPages(); };
+    const paint = () => {
+      entry.submit.classList.toggle('idle', !answered());
+      /* The Claude Code panel's new look cannot send one question unanswered: Submit answer waits for its answer. */
+      if (entry.ccTabs && !entry.paintPages) entry.submit.disabled = !!entry.sent || !answered();
+      if (entry.paintPages) entry.paintPages();
+    };
     entry.form.addEventListener('input', paint);
     entry.form.addEventListener('change', paint);
     paint();
@@ -3492,10 +3514,16 @@
       const next = entry.nextQuestion();
       put(entry.submit, next >= 0 ? 'Next question' : 'Submit answers');
       put(entry.qCount, done > 0 && done < boxes.length ? `${done} of ${boxes.length} answered` : '');
-      /* The Claude Code panel's new look writes how many are answered inside the main button, at its right end. */
-      if (entry.ccTabs && entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
+      /* The Claude Code panel's new look writes how many are answered inside the main button, at its right end, and
+         only lets the button (and Enter) go on once the question shown is answered, or send once all of them are. */
+      const ready = next >= 0 ? isAnswered(entry.qPage) : done === boxes.length;
+      if (entry.ccTabs) {
+        if (entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
+        entry.submit.disabled = !!entry.sent || !ready;
+      }
       if (entry.hint && !(entry.item && entry.item.decision)) {
-        put(entry.hint, next >= 0 ? (isAnswered(entry.qPage) ? 'Enter to continue · Esc to cancel' : 'Esc to cancel') : done ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
+        const sends = entry.ccTabs ? ready : done > 0;
+        put(entry.hint, next >= 0 ? (isAnswered(entry.qPage) ? 'Enter to continue · Esc to cancel' : 'Esc to cancel') : sends ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
       }
     }
     entry.paintPages = paintPages;
@@ -3595,7 +3623,14 @@
     entry.cancel.hidden = true;
     put(entry.hint, 'Esc to cancel');
     /* Once an answer is picked, the line says Enter sends it, as the Claude Code panel's new look writes it. */
-    if ((NEW_LOOK || AGENT === 'Codex') && entry.form) entry.form.addEventListener('change', () => { if (!entry.paintPages) put(entry.hint, entry.form.querySelector('input:checked') ? 'Enter to submit · Esc to cancel' : 'Esc to cancel'); });
+    /* On the new look Other picked with nothing in its box is no answer yet, and words typed into it are one. */
+    const sayEnter = () => {
+      if (entry.paintPages) return;
+      const has = entry.ccTabs && entry.askAnswered ? entry.askAnswered() : !!entry.form.querySelector('input:checked');
+      put(entry.hint, has ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
+    };
+    if ((NEW_LOOK || AGENT === 'Codex') && entry.form) entry.form.addEventListener('change', sayEnter);
+    if (entry.ccTabs && entry.form) entry.form.addEventListener('input', sayEnter);
     /* Out of the log the log's own click handling does not see its buttons. */
     entry.el.addEventListener('click', (e) => {
       if (entry.el.parentElement !== dock) return;
@@ -3629,6 +3664,7 @@
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it. */
   function answerAsk(entry, accepting) {
     if (!entry || !entry.values || !entry.item) return;
+    if (accepting && entry.ccTabs && entry.submit.disabled) return;
     /* With another question unanswered, the main button and Enter go on to it. */
     if (accepting && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
     entry.submit.disabled = true;
@@ -3877,7 +3913,8 @@
     }
     return out;
   }
-  function drawChange(box, change, split = false) {
+  /* `signOf(k)` gives the mark of a row of kind `k`; by default the kind itself. */
+  function drawChange(box, change, split = false, signOf = null) {
     if (!change) { box.replaceChildren(); return; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
@@ -3888,7 +3925,7 @@
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
       const row = el('div', `diff-row ${r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
       if (numbered) row.append(el('span', 'diff-n', String((r.k === '-' ? r.o : r.n) || '')));
-      row.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
+      row.append(el('span', 'diff-sign', signOf ? signOf(r.k) : r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
       rows.push(row);
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
@@ -5508,6 +5545,17 @@
           entry.denyRow.append(el('span', 'perm-key', '4'), entry.denyBox);
         }
         entry.actions.append(...entry.decide, entry.denyRow || entry.denyBox, entry.diffBtn);
+        /* On Claude Code's card the answer lit follows the focus and stays when it leaves (paintLit), as the place
+           menu gives the focus back to the second answer once a place is picked. */
+        if (RC && NEW_LOOK) {
+          entry.actions.dataset.lit = '';
+          entry.actions.addEventListener('focusin', (e) => {
+            const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-decision]') : null;
+            if (!b || entry.choiceKey || !entry.decide.includes(b) || !entry.item || entry.item.decision) return;
+            entry.lit = b.dataset.decision;
+            paintLit(entry);
+          });
+        }
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
         entry.reason = el('div', 'perm-reason');
@@ -6069,15 +6117,25 @@
     entry.boxes.hidden = !parts.length;
   }
 
+  /* The tool a request's title names (`lines`, P.requestLines'), or the file it asks about: in the editor's font, its
+     question mark not, as on the Claude Code panel. */
+  function toolNameOf(lines) {
+    const named = !!lines.file && lines.tool === `${lines.file}?`;
+    const toolName = el('span', 'tool-name', named ? null : lines.tool);
+    if (named) toolName.append(el('span', 'perm-file', lines.file), document.createTextNode('?'));
+    return toolName;
+  }
   /* How Claude Code's edit or write request `entry` shows its change (RC.fileCard), worked out again only when the
-     request, its change, the review of its diff tab or Show Claude's version changed. */
+     request, its change, the review of its diff tab or Show Claude's version changed. An Edit shows the change of its
+     own strings (the item's editChange). */
   function fileCardOf(entry, req, change) {
     const review = diffReviews.get(entry.item.requestId) || null;
     const claudes = !!entry.claudes;
+    const own = entry.item.editChange || null;
     const m = entry.fileMemo;
-    if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes) return m.out;
-    const out = RC.fileCard(req, change, review, claudes, inFolder);
-    entry.fileMemo = { req, change, review, claudes, out };
+    if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes && m.own === own) return m.out;
+    const out = RC.fileCard(req, change, review, claudes, inFolder, own);
+    entry.fileMemo = { req, change, review, claudes, own, out };
     return out;
   }
   /* The lines RC.fileCard gives a file's request, over its change: its folder with, for a write, what it does to the
@@ -6137,14 +6195,15 @@
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
-      if (p.title) s.title = p.k === 'u' && places.length > 1 ? `${p.title}\n${PLACE_KEYS}` : p.title;
+      if (p.title) s.title = p.title;
       if (p.k === 'u' && places.length > 1) {
         s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, s); });
       }
       return s;
     }));
     if (places.length > 1 && RC) {
-      more.title = 'Where this is saved';
+      /* The arrow says what the place means, as the place does; the keys that change it are told to a screen reader. */
+      more.title = (grant.parts.find((p) => p.k === 'u') || {}).title || '';
       more.classList.add('opens-places');
       more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, words.querySelector('.perm-place') || more); });
     }
@@ -6180,14 +6239,20 @@
   }
   function paintGrant(entry) {
     const b = entry.decide[1];
-    const can = !!b.partsKey && !!b.title && !b.hidden;
+    const can = !!b.partsKey && !!entry.grantText && !b.hidden;
     if (!can) entry.grantOpen = false;
     if (!entry.grantBox && entry.grantOpen) { entry.grantBox = el('div', 'perm-grant'); b.after(entry.grantBox); }
     if (entry.grantBox) {
       entry.grantBox.hidden = !entry.grantOpen;
-      if (entry.grantOpen) put(entry.grantBox, b.title);
+      if (entry.grantOpen) put(entry.grantBox, entry.grantText);
     }
     b.classList.toggle('grant-open', !!entry.grantOpen);
+  }
+  /* The answer Claude Code's card lights, which Enter gives (RC.litAnswer): the one the focus was last on, as on the
+     Claude Code panel, No once all of the change was rejected, else the first. */
+  function paintLit(entry) {
+    const on = RC.litAnswer(entry.decide, entry.lit, entry.rejectsAll);
+    for (const b of entry.decide) b.classList.toggle('primary', b === on);
   }
 
   function setOpen(entry, open) {
@@ -6500,11 +6565,15 @@
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
         /* A Claude Code page asks as the Claude Code panel's new look asks: "Allow this bash command?" for a command,
-           "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once. */
+           "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once; and
+           "Allow MCP tool <tool> from <server>?" for an MCP tool, without the tool's display name under it. */
+        let mcpAsk = null;
         if (NEW_LOOK && AGENT === 'Claude Code' && !decided && !lines.headed) {
           const tool = String(req.tool || '');
+          mcpAsk = O.mcpAsk(tool);
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
-          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
+          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
+          else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
@@ -6517,7 +6586,13 @@
         const boxes = AGENT === 'Claude Code' && !decided ? P.askedBoxes(req, NEW_LOOK) : null;
         if (boxes) Object.assign(lines, { what: '', detail: '' });
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
-        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolNameOf(lines), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        /* An MCP tool's question is one run of words, which reads as it shows, the tool and its server in the editor's
+           font (O.mcpAsk). */
+        if (mcpAsk && !lines.headed && lines.label === 'Allow MCP tool') {
+          entry.heading.querySelector('.perm-label').replaceChildren('Allow MCP tool ', el('span', 'perm-mono', mcpAsk.tool), ' from ', el('span', 'perm-mono', mcpAsk.server), '?');
+          entry.heading.querySelector('.tool-name').hidden = true;
+        }
         /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
         entry.heading.querySelector('.perm-label').classList.toggle('warns', AGENT === 'Claude Code' && !decided && req.outsideSandbox === true);
         paintAskedBoxes(entry, boxes);
@@ -6572,7 +6647,12 @@
           if (NEW_LOOK && grant && grant.parts && !(RC && RC.plainGrant(req))) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
+          /* What it allows in full is the answer's tooltip, but a Claude Code page's new look gives the answer none, as
+             the Claude Code panel's does: there it is the list the answer's arrow opens (paintGrant). */
+          entry.grantText = entry.decide[1].title;
+          if (NEW_LOOK && AGENT === 'Claude Code') entry.decide[1].title = '';
           paintGrant(entry);
+          if (RC && NEW_LOOK) paintLit(entry);
         }
         paintDeny(entry);
         paintAskPlan(entry, req, decided);
@@ -6588,7 +6668,9 @@
         if (decided) { diffReviews.delete(item.requestId); if (entry.placeMenu) entry.placeMenu.close(); }
         const file = RC && NEW_LOOK && !decided ? fileCardOf(entry, req, change) : null;
         const shown = file ? file.change : change;
-        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown); }
+        /* That card marks a line removed with a minus sign and keeps an unchanged line on one row (chat.css .cc-card). */
+        entry.cardDiff.classList.toggle('cc-card', !!file);
+        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null); }
         entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
         entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
         paintFileCard(entry, file);
@@ -6611,7 +6693,11 @@
         if (!entry.inputs) {
           const from = el('span', 'from-sub');
           fromSubagent(from, item.subagent);
-          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from, ...(entry.askState ? [entry.askState] : []));
+          /* Several questions are "N questions" on their row once answered too, as the Claude Code panel's new look
+             names the call whatever its state. */
+          const asks = (item.fields || []).length;
+          const label = entry.ccTabs && asks > 1 ? `${asks} questions` : 'Question';
+          entry.heading.replaceChildren(el('span', 'perm-label', label), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from, ...(entry.askState ? [entry.askState] : []));
           questionForm(entry, item);
           entry.submit.dataset.request = item.requestId;
           entry.cancel.dataset.request = item.requestId;
@@ -6634,6 +6720,8 @@
           const many = (item.fields || []).length > 1;
           put(entry.askTitle, many ? item.summary || 'Questions' : askedWords((item.fields || [])[0] || {}).question || item.message || 'Question');
           entry.el.classList.add('cc-ask');
+          /* The class line above starts over on every fill, so the new look's own class goes back on with cc-ask. */
+          entry.el.classList.toggle('cc-tabs', !!entry.ccTabs);
           entry.el.classList.toggle('q-one', !many);
           entry.el.classList.toggle('q-paged', !!entry.paintPages && !decided);
           entry.el.classList.toggle('q-folded', !decided && !!entry.askFolded);
@@ -8130,6 +8218,7 @@
     if (!e.item) return;
     const out = subView !== 'all' && subView !== 'main' && !C.subagentShown(e.item, subView);
     if (out !== e.el.classList.contains('sub-out')) e.el.classList.toggle('sub-out', out);
+    if (SU && SU.shown()) SU.saw(e.item, subView);
   }
   function paintSubFilter(entries) {
     subViews = C.subagentViews(entries.map((e) => e.item).filter(Boolean));
@@ -8151,6 +8240,7 @@
     /* Every row is marked while a subagent's entry is chosen, and cleared once when the choice goes back. */
     if (one || subOut) for (const e of entries) markSubOut(e);
     subOut = one;
+    if (SU) SU.paint(one ? entries.map((e) => e.item) : [], subView);
     if (!subMenu.hidden) renderSubMenu();
   }
   function renderSubMenu() {
@@ -9899,6 +9989,9 @@
   }
   /* Enter's answer to a request (P.enterAnswers): its first answer that can be pressed, the one its card has lit. */
   function answerFirst(entry) {
+    /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus. */
+    const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide) : null;
+    if (lit) { answer(entry, lit.dataset.decision); return true; }
     const first = (entry.decide || []).find((b) => !b.hidden && !b.disabled);
     if (!first) return false;
     answer(entry, first.dataset.decision);
@@ -10020,7 +10113,9 @@
       const at = document.activeElement;
       const ask = openPermission() ? null : dockedAsk();
       const typing = !!at && at.matches('input[type="text"], textarea, [contenteditable]');
-      if (ask && !typing && (at === document.body || ask.el.contains(at)) && ask.form.querySelector('input:checked')) { e.preventDefault(); answerAsk(ask, true); return; }
+      /* On the new look's card Enter does what its main button does, and nothing while that button cannot be pressed. */
+      const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));
+      if (ask && !typing && (at === document.body || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
