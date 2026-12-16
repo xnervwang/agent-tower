@@ -3852,6 +3852,10 @@ async function main() {
        one not applied, and a reply's code block in the same colours, in a dark and a light theme, on the stand-in claude
        program (lib/claude-row-diff.js). */
     if (!real && step('claude-row-diff')) await require('./lib/claude-row-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The colours of code weighed against the page's ground before they are set, as Claude Code's panel weighs them: on
+       a request card, a call row and a reply's code block, in a light, a dark and the two high contrast themes, on the
+       stand-in claude program (lib/claude-code-contrast.js). */
+    if (!real && step('claude-code-contrast')) await require('./lib/claude-code-contrast').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
