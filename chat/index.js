@@ -70,6 +70,7 @@ const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
+const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
@@ -2130,9 +2131,9 @@ function start(context, log, gate, channel, core) {
   const newConversation = () => newConversationId({ waits: true }).then((id) => !!id);
 
   async function folderConversations() {
-    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
-    const mine = real(folder());
-    const inHere = (cwd) => !!cwd && (real(cwd) === mine || real(cwd).startsWith(mine + path.sep));
+    /* As the session list tells a conversation's folder (src/folders.js): real paths, without case on Windows, where
+       VS Code writes a drive letter small and Codex gives it as the system spells it. */
+    const inHere = folderTest([folder()]);
     /* OpenCode's rows come over ACP while OpenCode runs; otherwise as the conversation links read them
        (openCodeRows), which starts no OpenCode on OpenCode 2. */
     const running = !!backend.info();
