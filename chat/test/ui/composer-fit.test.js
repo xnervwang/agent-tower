@@ -25,7 +25,7 @@ const { at: pageAt } = require('./page-order');
 
 /* chat.css's second set of rules for the narrow box: the steps'. */
 const STEP_RULES = (() => {
-  const at = CSS.indexOf('@container composer (max-width: 400px) {', CSS.indexOf('@container composer (max-width: 400px) {') + 1);
+  const at = CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {', CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {') + 1);
   return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
 })();
 
@@ -206,5 +206,6 @@ test('the pill keeps its last word apart, and the page loads the script after ch
   assert.ok(pageAt('composer-fit.js') > pageAt('chat.js') && pageAt('chat.js') > 0, 'loaded after the page script');
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/);
   assert.match(SCRIPT, /const narrow = \(\) => getComputedStyle\(tools, '::before'\)\.content !== 'none';/, 'only where the narrow box\'s break is drawn');
-  assert.match(SCRIPT, /if \(!narrow\(\)\) \{ set\(\[\]\); return; \}/, 'a wide box has none');
+  assert.match(SCRIPT, /const crowded = \(\) => \{\n\s*set\(\[\]\);/, 'each fit starts from no steps');
+  assert.match(SCRIPT, /if \(crowded\(\)\) composer\.dataset\.fit = 'lines';\n\s*if \(!narrow\(\)\) return;\n\s*set\(F\.lower\(look\)\);/, 'a wide box has none');
 });

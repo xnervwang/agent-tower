@@ -1,0 +1,51 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, as the Claude Code
+   panel's new look draws its own, after chat.css, claude-look.css and claude-extras.css, whose rules for the rows it
+   replaces. A Codex page keeps Codex's. */
+
+/* The lit row of the / and @ lists and of the model list ringed 2px wide inside its edge in the focus colour, and
+   framed by a dashed 1px line of it instead while the pointer leads the list (media/claude-pointer-leads.js); the @
+   list's lit row on the list's fill of the selection, as the other lists' are; the model in use, while another row is
+   lit, inside a 1px edge of the contrast border. Outside a high contrast theme the @ list's lit row has no ring while
+   the pointer leads, as there. */
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(#menu, #modelMenu) .menu-item.active {
+  outline: 2px solid var(--at-accent);
+  outline-offset: -2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu .menu-item.at.active {
+  background: var(--vscode-list-activeSelectionBackground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(#menu, #modelMenu)[data-pointer-leads] .menu-item.active {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .menu-item.current:not(.active) {
+  outline: 1px solid var(--at-hairline-strong);
+  outline-offset: -1px;
+}
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) #menu[data-pointer-leads] .menu-item.at.active {
+  outline-style: none;
+}
+
+/* The mode in use and the output style in use inside a 1px edge of the contrast border. Under the pointer a row of
+   the mode menu, of a message's fork and rewind menu, of a reply's Copy menu, of a queued message's menu and of the
+   output styles framed by a dashed 1px line of the focus colour unless the keys put the focus on it; the mode menu's
+   rows that can be picked and Build a custom style on the list's hover fill too, and an output style on the list's
+   fill of the selection, as the panel lights the style under the pointer. */
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.mode-menu .mode-row.current:not(:focus-visible), .cl-style-row.current) {
+  outline: 1px solid var(--at-hairline-strong);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.mode-menu .mode-row, .copy-menu .menu-item, .cl-style-row:not(:disabled)):hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.mode-menu .mode-row:not(.off), .cl-style-build):hover {
+  background: var(--vscode-list-hoverBackground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-style-row:not(.cl-style-build):not(:disabled):hover {
+  background: var(--vscode-list-activeSelectionBackground);
+}

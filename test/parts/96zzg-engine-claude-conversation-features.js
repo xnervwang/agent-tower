@@ -144,6 +144,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const config = tmp('claude-conv-features-config');
   const cwd = tmp('claude-conv-features-cwd');
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+  /* Whatever provider the check's own environment chooses: a third-party one starts the program without suggestions
+     (96zzg3-engine-claude-suggestions-provider.js). */
+  for (const k of Object.keys(env)) if (/^CLAUDE_CODE_USE_/.test(k) || k === C.SUGGESTION_VAR) delete env[k];
   const conversation = (fake, more = {}, settings = () => ({})) => C.createConversation({
     ctx: { env, channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }], claudeSettings: settings },
     cwd, spawn: fake.spawn, program: async () => '/fake/claude', elsewhere: () => null, ...more,

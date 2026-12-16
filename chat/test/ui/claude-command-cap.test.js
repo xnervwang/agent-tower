@@ -74,13 +74,13 @@ const LOOK = sheet('claude-look.css');
 /* The declarations of every rule of `rules` for `selector`, merged in order. */
 const declOf = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.at.length).map((r) => r.decl));
 
-/* A line of the command, `rows` rows from `top`, as the page measures one. */
-const lineAt = (top, rows = 1) => ({ getBoundingClientRect: () => ({ top, bottom: top + rows * LINE, height: rows * LINE }) });
+/* A line of the command holding `text`, `rows` rows from `top`, as the page measures one. */
+const lineAt = (top, rows = 1, text = '') => ({ textContent: text, getBoundingClientRect: () => ({ top, bottom: top + rows * LINE, height: rows * LINE }) });
 /* The panel's page with its long one-line command (`echo` and 1,300 letters): the box 205.33px high from 250.61, its
    text 5px under its 1px edge, 686px of it, the row under it from 454.94. */
 const TALL = { box: { top: 250.61, bottom: 455.94 }, area: { top: 213.61, bottom: 770 }, lines: [lineAt(256.61, 35)], scroll: { top: 0, height: 686, client: 203 }, pad: [5, 5], line: LINE, edge: 1 };
 /* Its command of 42 one-row lines: the box 260.64px high, its row from 510.25. */
-const lines42 = (scrolled) => Array.from({ length: 42 }, (_, k) => lineAt(256.61 - scrolled + k * LINE));
+const lines42 = (scrolled) => Array.from({ length: 42 }, (_, k) => lineAt(256.61 - scrolled + k * LINE, 1, `line ${k}`));
 const MANY = (scrolled = 0) => ({ box: { top: 250.61, bottom: 511.25 }, area: { top: 213.61, bottom: 770 }, lines: lines42(scrolled), scroll: { top: scrolled, height: 821, client: 259 }, pad: [5, 5], line: LINE, edge: 1 });
 
 test('the card\'s view is the log\'s height and the 35px over it, at most the page\'s, less what is under the card', () => {
@@ -202,13 +202,11 @@ test('the command\'s box scrolls with an 8px gutter at its right and no padding 
 });
 
 test('the box is held to 40% of the view and 1.85 lines more, 40% once it scrolls, and gives way first on the card', () => {
-  const card = declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`);
-  assert.equal(card['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
-  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win. */
-  const base = declOf(CAP, CARD);
-  assert.deepEqual([base['--view'], base['--rows'], base['--around']], ['100vh', '36', '118px']);
-  assert.equal(card['--rows'], undefined);
-  assert.equal(card['--around'], undefined);
+  assert.equal(declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`)['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
+  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win; the room is
+     every open card's, whatever it asks. */
+  const card = declOf(CAP, CARD);
+  assert.deepEqual([card['--view'], card['--rows'], card['--around']], ['100vh', '36', '118px']);
   assert.equal(card['--room'], 'max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)))');
   assert.equal(card['max-height'], 'calc(var(--room) + 2 * 10px + 2 * 1px)', 'the room inside the card\'s 10px padding and 1px edge');
   assert.equal(card['overflow-y'], 'auto');
@@ -335,7 +333,7 @@ function page({ innerHeight = 899, log = 864, held = 109 } = {}) {
       addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
       contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; },
       querySelector: () => null,
-      querySelectorAll(sel) { return sel === '[data-line]' ? (this.lines || []) : []; },
+      querySelectorAll(sel) { return sel === C.LINES ? (this.lines || []) : []; },
       getClientRects() { return this.hidden ? [] : [this.rect]; },
       getBoundingClientRect() { return this.rect; },
     };
@@ -384,7 +382,7 @@ test('paint gives an open command card its view and a row under the box, which s
 test('a command that fits shows no row, and an answered card lets go of its command', () => {
   const p = page();
   p.box.textContent = 'npm test';
-  p.box.lines = [lineAt(256.61)];
+  p.box.lines = [lineAt(256.61, 1, 'npm test')];
   p.box.rect = { top: 250.61, bottom: 281.92, left: 29, right: 363, width: 334, height: 31.3 };
   Object.assign(p.box, { scrollHeight: 29, clientHeight: 29 });
   p.card.rect = { top: 212.61, bottom: 500, left: 20, right: 372, width: 352, height: 287 };
@@ -429,7 +427,7 @@ test('the row\'s button scrolls the box down to the start of a line, and back to
 test('a command up to half the view and 39px is shown whole once the card gives it room', () => {
   const p = page();
   p.box.textContent = 'x'.repeat(700);
-  p.box.lines = [lineAt(256.61, 19)];
+  p.box.lines = [lineAt(256.61, 19, 'x'.repeat(700))];
   /* Over its 40% and spare until the card gives it room: then 379px fits under half the view and its spare. */
   Object.defineProperty(p.box, 'clientHeight', { get: () => (/room/.test(p.card.dataset.commandTakes || '') ? 377 : 329) });
   p.box.scrollHeight = 377;

@@ -93,13 +93,15 @@ async function run(t) {
     return drawn && (where === 'card' || v.rows.some((r) => r.code > 0)) ? v : null;
   }, 20000, 300)) || read(where);
   const near = (a, b) => Math.abs(a - b) <= 0.5;
+  /* The row shows a new file's first 6 lines, with a button for the rest (claude-diff-fold.js); the card all of them. */
   const judge = (tag, v, row) => {
     const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, primary: v.primary, fontSize: v.fontSize, rows: v.rows.slice(0, 3) };
     const ink = v && (row ? v.quiet : v.primary);
-    check(!!v && v.whole && v.digits === String(digits) && !v.split && v.rows.length === lines.length && v.rows.every((r) => r.k === 'add')
-      && v.rows.map((r) => r.t).join('\n') === lines.join('\n'),
-    `${tag}: the new file is drawn as a whole file, its ${lines.length} lines in one column`, brief);
-    check(!!v && v.quiet !== v.primary && v.rows.map((r) => r.n).join(',') === lines.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === ink),
+    const want = row ? lines.slice(0, 6) : lines;
+    check(!!v && v.whole && v.digits === String(digits) && !v.split && v.rows.length === want.length && v.rows.every((r) => r.k === 'add')
+      && v.rows.map((r) => r.t).join('\n') === want.join('\n'),
+    `${tag}: the new file is drawn as a whole file, ${row ? `the first ${want.length} of its ${lines.length} lines` : `its ${lines.length} lines`} in one column`, brief);
+    check(!!v && v.quiet !== v.primary && v.rows.map((r) => r.n).join(',') === want.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === ink),
       `${tag}: each line has its number in the file, at the right of its column, in the panel's ${row ? 'quiet ink' : 'text colour'}`,
       v && { quiet: v.quiet, primary: v.primary, numbers: v.rows.map((r) => [r.n, r.nColor, r.nAlign]) });
     check(!!v && v.rows.every((r) => r.bg === CLEAR && r.padLeft === '10px' && r.border.startsWith('0px ')),
@@ -119,7 +121,7 @@ async function run(t) {
     judge('the card, dark', await readIn('card', 'dark'), false);
     await page.mouse.move(5, 5);
     await shot('whole-file-01-card-dark', { features: ['claude-whole-file'], part: C.EDITOR,
-      expect: 'Over the message box the card "Allow write to report.js?" with "Creates the file." under it, then a box of the lines of the new file, which scrolls to its last: each line with its number from 1 at the left in the text colour, right-aligned in a narrow column, then the code ("const rows = [", "{ name: \'rent\', amount: 1200 },", …) in the colours of its kinds on the box\'s own background. Not: a green line background, a + before any line, or two columns.' });
+      expect: 'Over the message box the card "Allow write to report.js?" with "Creates the file." under it, then a box of the first eight or so lines of the new file, which scrolls, and joined under it a row "4 more lines" with an arrow down: each line with its number from 1 at the left in the text colour, right-aligned in a narrow column, then the code ("const rows = [", "{ name: \'rent\', amount: 1200 },", …) in the colours of its kinds on the box\'s own background. Not: a green line background, a + before any line, or two columns.' });
     await theme(LIGHT);
     judge('the card, light', await readIn('card', 'light'), false);
     await theme(DARK);
@@ -133,19 +135,19 @@ async function run(t) {
     judge('the row, dark', await readIn('row', 'dark'), true);
     await page.mouse.move(5, 5);
     await shot('whole-file-02-row-dark', { features: ['claude-whole-file'], part: C.EDITOR,
-      expect: 'In the conversation the row "Write report.js" with "+12" at its right, open: its twelve lines in one column, each with its number, 1 to 12, at the left in grey, right-aligned, and its code in colour (const, let and function blue, for and return purple, the strings orange-brown, the numbers light green) on the background of the box, the text of every line starting at the same place. Not: a green line background, a + before any line, or two columns.' });
+      expect: 'In the conversation the row "Write report.js" with "+12" at its right, open: its first six lines in one column, each with its number, 1 to 6, at the left in grey, right-aligned, and its code in colour (const blue, the strings orange-brown, the numbers light green) on the background of the box, the text of every line starting at the same place; under them, small and grey, "6 more lines" with a chevron down. Not: a green line background, a + before any line, or two columns.' });
     await theme(LIGHT);
     await f.evaluate(bringIn, first);
     judge('the row, light', await readIn('row', 'light'), true);
     await page.mouse.move(5, 5);
     await shot('whole-file-03-row-light', { features: ['claude-whole-file'], part: C.EDITOR,
-      expect: 'The window in a light theme. The row "Write report.js", open: its twelve lines with their numbers 1 to 12 in a mid grey at the left, the code in the light theme\'s colours (keywords blue, strings dark red) on the white of the box. Not: a green line background or a + before any line.' });
+      expect: 'The window in a light theme. The row "Write report.js", open: its first six lines with their numbers 1 to 6 in a mid grey at the left, the code in the light theme\'s colours (keywords blue, strings dark red) on the white of the box, and "6 more lines" under them. Not: a green line background or a + before any line.' });
     await theme(HC);
     await f.evaluate(bringIn, first);
     judge('the row, high contrast', await readIn('row', 'hc'), true);
     await page.mouse.move(5, 5);
     await shot('whole-file-04-row-high-contrast', { features: ['claude-whole-file'], part: C.EDITOR,
-      expect: 'The window in the high contrast theme, black with white edges. The row "Write report.js", open: its twelve lines with their numbers 1 to 12 at the left, the code on black. Not: a coloured line background, a coloured bar at the left of the lines, or a + before any line.' });
+      expect: 'The window in the high contrast theme, black with white edges. The row "Write report.js", open: its first six lines with their numbers 1 to 6 at the left, the code on black, and "6 more lines" underlined under them. Not: a coloured line background, a coloured bar at the left of the lines, or a + before any line.' });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await conv.close();

@@ -10,9 +10,8 @@
  * under a launcher whose child's session record names the conversation (src/engines/claude/tower-host.js, processes.js
  * driverOf(), sessions.js placeOf()). Once the host lets go of it with a turn running (processes.js letGo(), which
  * conversation.js dispose() calls), it is not elsewhere at all: the window opens the conversation, shows that turn
- * running and follows it to its end, and its stop button stops that process. A conversation says whether a dispose()
- * would leave only a turn to its program (leavesTurn()), and dispose() and reuse() mark its process let go of and taken
- * up again. Against stand-in programs, state files and transcripts of the check's own, with made-up ids; every wait is
+ * running and follows it to its end, and its stop button stops that process. dispose() and reuse() mark its process let
+ * go of and taken up again. Against stand-in programs, state files and transcripts of the check's own, with made-up ids; every wait is
  * for an event, a line of a stand-in or a process's exit.
  */
 const fs = require('fs');
@@ -62,15 +61,13 @@ function launcherProgram() {
 /*
  * The stand-in for a program the conversation runs: it answers every control request, and a message with a Bash call
  * that it finishes only once its input closes, as claude finishes a turn whose input closed: then it gives the call's
- * result, a reply and the turn's result, notes TURN-DONE in TURN_LOG and exits. TURN_MODE 'ask' has it ask for the
- * call's permission first and wait; 'bg' has it list a command running in the background before the call.
+ * result, a reply and the turn's result, notes TURN-DONE in TURN_LOG and exits.
  */
 function turnProgram() {
   const fsx = require('fs');
   const args = process.argv.slice(2);
   const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ''; };
   const sid = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
-  const mode = process.env.TURN_MODE || '';
   let seq = 0;
   const out = (m) => process.stdout.write(`${JSON.stringify({ session_id: sid, uuid: `00000000-5353-4535-8535-${String(++seq).padStart(12, '0')}`, ...m })}\n`);
   let running = false;
@@ -87,12 +84,7 @@ function turnProgram() {
         running = true;
         out({ type: 'system', subtype: 'init', cwd: process.cwd(), tools: ['Bash'], model: 'claude-fake-1', permissionMode: 'default' });
         out({ type: 'user', message: m.message, parent_tool_use_id: null, ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
-        if (mode === 'bg') {
-          out({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'bfake01', task_type: 'local_bash', description: 'npm test', start_time: Date.now() }] });
-          out({ type: 'system', subtype: 'task_started', task_id: 'bfake01', tool_use_id: 'toolu_fake_bg01', task_type: 'local_bash', description: 'npm test', is_backgrounded: true });
-        }
         out({ type: 'assistant', message: { id: 'msg_fake_t1', role: 'assistant', model: 'claude-fake-1', content: [{ type: 'tool_use', id: 'toolu_fake_t1', name: 'Bash', input: { command: 'make all', description: 'Build' } }] }, parent_tool_use_id: null });
-        if (mode === 'ask') out({ type: 'control_request', request_id: 'req_fake_ask1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'make all' }, tool_use_id: 'toolu_fake_t1' } });
       }
     }
   });
@@ -345,47 +337,27 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
       }
     }
 
-    /* ---------- leavesTurn(), and dispose() and reuse() marking the program ---------- */
+    /* ---------- dispose() and reuse() marking the program ---------- */
     {
       const p = place('conv');
       const log = path.join(p.store, 'turns.log');
-      const chan = (mode) => ({ name: 'Turn', program: process.execPath, args: [turnJs], env: { TURN_MODE: mode, TURN_LOG: log } });
-      const make = (mode) => createConversation({ ctx: { env: p.env, channels: () => [chan(mode)], log: () => {} }, cwd: p.cwd, elsewhere: () => null, processes: createProcesses({ dir: p.store }) });
+      const chan = { name: 'Turn', program: process.execPath, args: [turnJs], env: { TURN_LOG: log } };
+      const make = () => createConversation({ ctx: { env: p.env, channels: () => [chan], log: () => {} }, cwd: p.cwd, elsewhere: () => null, processes: createProcesses({ dir: p.store }) });
 
-      const c = make('');
+      const c = make();
       const rec = recorder(c);
-      const idle = c.leavesTurn();
       c.send('Build it.').catch(() => {});
       await rec.event((ev) => ev.type === 'toolCall');
       const pid = c.pid();
-      const during = [c.status, c.leavesTurn(), entryOf(p, pid) && entryOf(p, pid).letGo];
+      const during = [c.status, entryOf(p, pid) && entryOf(p, pid).letGo];
       c.dispose();
       const marked = entryOf(p, pid);
       await c.stopped();
       const done = fs.readFileSync(log, 'utf8');
-      eq([idle, during, marked && marked.letGo, done.includes(`TURN-DONE ${pid}`), entryOf(p, pid)], [false, ['working', true, undefined], true, true, null],
-        'a conversation that runs only a turn leaves it to its program when disposed: its program\'s entry is marked let go of, and the program finishes the turn with its input closed and exits, its entry then gone');
+      eq([during, marked && marked.letGo, done.includes(`TURN-DONE ${pid}`), entryOf(p, pid)], [['working', undefined], true, true, null],
+        'a conversation that runs a turn leaves it to its program when disposed: its program\'s entry is marked let go of, and the program finishes the turn with its input closed and exits, its entry then gone');
 
-      const asks = make('ask');
-      const asksRec = recorder(asks);
-      asks.send('Build it.').catch(() => {});
-      await asksRec.event((ev) => ev.type === 'permission');
-      const asking = [asks.status, asks.leavesTurn()];
-      asks.dispose();
-      await asks.stopped();
-
-      const bg = make('bg');
-      const bgRec = recorder(bg);
-      bg.send('Build it.').catch(() => {});
-      await bgRec.event((ev) => ev.type === 'toolCall');
-      await bgRec.event((ev) => ev.type === 'pending' && Array.isArray(ev.items) && ev.items.length > 0);
-      const background = [bg.status, bg.leavesTurn()];
-      bg.dispose();
-      await bg.stopped();
-      eq([asking, background], [['waiting', false], ['working', false]],
-        'one that waits for a permission, or runs a command in the background besides its turn, does not leave only a turn');
-
-      const again = make('');
+      const again = make();
       const againRec = recorder(again);
       again.send('Build it.').catch(() => {});
       await againRec.event((ev) => ev.type === 'toolCall');

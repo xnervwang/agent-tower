@@ -14,6 +14,11 @@
  * knob travels, which the slider puts on them as --effort-at and --notch-at (0 for the first level, 1 for the last);
  * the marks of the levels under the one in use carry data-passed.
  *
+ * A value '' among the effort's values is no level of the slider: it is the effort while none is set, which a Claude
+ * Code page names Auto until the program says the level it applies. As on the panel, the slider then has the levels
+ * alone, its knob on the first of them and none passed, and the first is what it reads out; the label beside it names
+ * the effort as the page has it.
+ *
  * keyLevel(e, values, value)  the level a key moves to: a value, null for a key taken with no level to move to (past
  *                             either end), undefined for a key the slider leaves alone
  * levelAt(x, left, width, n)  the level nearest a pointer at x across a row `width` wide of n levels, the first at its
@@ -30,11 +35,15 @@
   /* The slider's tooltip, as the panel's. */
   const TITLE = 'Click or drag to set effort level';
 
-  /* As the panel's slider takes keys: with Alt, Ctrl, Meta or Shift held none; from no level in use either arrow goes to
-     the first. */
+  /* The effort's values that are levels of the slider: all but '', the effort while none is set. */
+  const UNSET = '';
+  const levelsOf = (values) => (Array.isArray(values) ? values : []).filter((v) => v !== UNSET);
+
+  /* As the panel's slider takes keys: with Alt, Ctrl, Meta or Shift held none; from no level in use, such as while none
+     is set, either arrow goes to the first. */
   function keyLevel(e, values, value) {
     if (!e || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return undefined;
-    const list = Array.isArray(values) ? values : [];
+    const list = levelsOf(values);
     const at = list.indexOf(value);
     const to = { ArrowLeft: at < 0 ? 0 : at - 1, ArrowRight: at < 0 ? 0 : at + 1, Home: 0, End: list.length - 1 }[e.key];
     if (to === undefined) return undefined;
@@ -110,7 +119,10 @@
    * page until the button is let go, the row it started on being drawn anew as it goes.
    */
   function attach(box, e, how = {}) {
-    const values = (Array.isArray(e && e.values) ? e.values : []).map((v) => v.value);
+    const all = (Array.isArray(e && e.values) ? e.values : []).map((v) => v.value);
+    /* The mark the page made for the effort while none is set goes: it is no level (above). */
+    Array.from(box.children).forEach((mark, i) => { if (all[i] === UNSET) mark.remove(); });
+    const values = levelsOf(all);
     const at = values.indexOf(e.value);
     const doc = how.doc || (typeof document !== 'undefined' ? document : null);
     let from = how.from || null;
@@ -126,7 +138,7 @@
     box.setAttribute('aria-valuemin', '1');
     box.setAttribute('aria-valuemax', String(values.length));
     box.setAttribute('aria-valuenow', String(Math.max(0, at) + 1));
-    box.setAttribute('aria-valuetext', nameAt(e, Math.max(0, at)));
+    box.setAttribute('aria-valuetext', nameAt(e, all.indexOf(values[Math.max(0, at)])));
     box.tabIndex = 0;
     box.title = e.fixed || TITLE;
     const pick = typeof how.pick === 'function' ? how.pick : () => {};

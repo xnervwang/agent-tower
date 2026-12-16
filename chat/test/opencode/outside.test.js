@@ -147,12 +147,12 @@ test('the row of a conversation an opencode run writes runs there, also while th
 const { createOutside } = require('../../src/opencode/outside');
 const settle = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
-function watch({ writers = new Map(), rows = [], busy = () => false, ended } = {}) {
+function watch({ writers = new Map(), rows = [], busy = () => false, ended, began } = {}) {
   const timers = [];
   const state = { writers, rows, stamp: 's1', clock: 1000, scans: 0 };
   const out = createOutside({
     writers: async (ids) => { state.scans++; return new Map([...state.writers].filter(([k]) => ids.includes(k))); },
-    stamp: async () => state.stamp, records: async () => state.rows, busy, ...(ended ? { ended } : {}),
+    stamp: async () => state.stamp, records: async () => state.rows, busy, ...(ended ? { ended } : {}), ...(began ? { began } : {}),
     now: () => state.clock, platform: 'linux',
     setInterval: (fn, ms) => { const t = { fn, ms, on: true }; timers.push(t); return t; }, clearInterval: (t) => { if (t) t.on = false; },
   });
@@ -187,6 +187,35 @@ test('a page that follows a conversation an opencode run writes is held at once,
   await fa.check();
   assert.deepEqual(a.seen.pop(), ['held', 'opencode run in ~/p'], 'Retry looks at once');
   out.dispose();
+});
+
+test('once a run is seen writing a conversation, began() is told once for it as its pages are held, whatever number of pages follow it, and again for the next run', async () => {
+  const told = [];
+  const { out, state, fire } = watch({ began: (id, place) => told.push([id, place.pid]) });
+  const a = page();
+  out.follow(SESSION, a.f);
+  out.follow(SESSION, page().f);
+  await settle();
+  assert.deepEqual(told, [], 'nothing while no run writes it');
+  state.writers = new Map([[SESSION, [PLACE]]]);
+  await out.follow(SESSION, page().f).check();
+  assert.deepEqual(told, [[SESSION, RUN]]);
+  assert.deepEqual(a.seen, [['held', 'opencode run in ~/p']]);
+  await fire(2000);
+  await fire(2000);
+  assert.deepEqual(told, [[SESSION, RUN]], 'once while that run goes on');
+  state.writers = new Map();
+  await fire(2000);
+  state.writers = new Map([[SESSION, [{ ...PLACE, pid: SHELL }]]]);
+  await out.follow(SESSION, page().f).check();
+  assert.deepEqual(told, [[SESSION, RUN], [SESSION, SHELL]], 'and once for the next run');
+  const quiet = watch({ writers: new Map([[SESSION, [PLACE]]]), began: () => { throw new Error('broken'); } });
+  const p = page();
+  quiet.out.follow(SESSION, p.f);
+  await settle();
+  assert.deepEqual(p.seen, [['held', 'opencode run in ~/p']], 'a failing began() still holds the page');
+  out.dispose();
+  quiet.out.dispose();
 });
 
 test('once the run that wrote a conversation ends, ended() is told once for it, whatever number of pages follow it, and not while it goes on', async () => {
