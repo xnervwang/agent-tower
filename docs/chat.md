@@ -40,7 +40,7 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open a conversation you p
 
 A chat tab can't run a Claude Code or Codex conversation while it's open in the agent's own panel, a terminal running the agent, `codex exec` or another VS Code window. You can read the conversation history below a banner in the tab.
 
-For Claude Code, the banner tells you where the conversation is open, for example: `Open in another VS Code window. This tab opens it here once it is closed there.` Once you close it there, the tab opens it automatically. For Codex, the banner says `This is open in another app` and `Close it there to continue here.` To retry, click **Retry** in the banner or pick the conversation again from a list or with **Open Conversation**.
+For Claude Code, the banner tells you where the conversation is open, for example: `Open in another VS Code window. This tab opens it here once it is closed there.` For Codex, the banner says `This is open in another app` and `Close it there to continue here.` To retry, click **Retry** in the banner or pick the conversation again from a list or with **Open Conversation**.
 
 ### Chat tabs after you reopen a window
 
@@ -182,9 +182,9 @@ In **Focus view**, a single line takes the place of a turn's hidden tool calls a
 
 While a command that can move to the background runs, select **Run in background** under the line to move it there. If the command can't move to the background, the reason appears beside the button.
 
-In Claude Code and OpenCode, a thinking row shows `Thinking…` while the model thinks, then shows how long it took, such as `Thought for 12s`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
+On a Claude Code or OpenCode page, a thinking row shows `Thinking…` while the model thinks, then shows how long it took, such as `Thought for 12s`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
 
-If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows.
+If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a request's diff would. Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows.
 
 #### When something goes wrong
 
@@ -202,7 +202,7 @@ The background pill under the message box counts the subagents and background wo
 
 #### Selections, links, images and the page menu
 
-In Claude Code and OpenCode, select text in a reply to show a bar beside the selection. Select **Quote** to put the text in the message box with `> ` before each line. In Claude Code, the bar also has **Side question** ([Claude Code](claude.md)). With any agent, you can right-click the selection and choose **Quote Reply Text** to quote it the same way.
+On Claude Code and OpenCode pages, selecting text in a reply shows a bar beside the selection. Select **Quote** to put the text in the message box with `> ` before each line. In Claude Code, the bar also has **Side question** ([Claude Code](claude.md)). With any agent, you can right-click the selection and choose **Quote Reply Text** to quote it the same way.
 
 Right-click a web link in a reply and select **Open in Integrated Browser** to open it in VS Code. In versions without an integrated browser, the link opens in **Simple Browser**. Right-click a file link for **Reveal in Explorer View**, or select **Copy Link** for either kind of link.
 
@@ -214,7 +214,15 @@ Click an image displayed smaller than its real size to open it over the page, as
 
 A shell command's permission request and its tool call row show the agent's description of the command. Open the row's details to see the command itself.
 
-When Claude Code asks to edit a file, its diff opens beside the conversation. The diff uses the same title as Claude Code's own diff: the file name and agent name, for example `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically; the next opens when you answer the first request. No diff opens automatically if the conversation's tab isn't in front.
+#### Where a request's diff opens
+
+In Claude Code and OpenCode, a request's diff opens in its existing tab if it has one. Otherwise, the diff opens where Claude Code's own panel would open: outside the conversation's group, the first choice is a group showing the file, followed by the group of the text editor you last used, then the leftmost group with an editor in front, and finally the leftmost group with a web page or nothing in front.
+
+If no group matches, the diff opens in a group with a terminal in front, or in a new group beside the conversation if there is none. In Codex, a request's diff opens beside the conversation.
+
+A Claude Code request's diff has the same title as Claude Code's own diff: the file name and `Claude Code`, for example `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically; the next opens when you answer the first request. If the conversation's tab isn't in front, the next waiting request's diff opens behind the front tab in the diff's group without taking focus. When you bring the conversation to the front, the diff comes to the front of its group.
+
+#### Answering in the diff
 
 Select **View diff** to open a request's diff or bring it to the front. In a Claude Code diff, the title bar has **Accept Proposed Changes** and **Reject Proposed Changes**. To review changes individually, use **Accept this change** or **Reject this change** on a change's bar, or **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu. If you reject some changes and then allow the request, only the remaining changes apply.
 
