@@ -4007,6 +4007,11 @@ async function main() {
        "Stopped: " before it for a call that did not make it, in a dark and a light theme, on the stand-in claude program
        (lib/claude-diff-name.js). */
     if (!real && step('claude-diff-name')) await require('./lib/claude-diff-name').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The words a call's count has before its numbers, as the panel's new look writes them: "3 lines · +1 −2" on a
+       Write over a .env file, whose row shows the text written as a whole file, and "Up to +700 −700" on the card and
+       the row of an Edit too large to compare in full, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-count-lead.js). */
+    if (!real && step('claude-count-lead')) await require('./lib/claude-count-lead').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
