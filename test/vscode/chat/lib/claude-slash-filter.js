@@ -19,6 +19,9 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const SP = require('./screen-px');
+/* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
+let PX = 1;
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -80,6 +83,7 @@ const CLEAR = [0, 0, 0, 0];
 
 /* t: { page, call, ext, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, ext, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -137,8 +141,8 @@ async function run(t) {
       check(same(x.filter.bg, fill), `(${where}, ${name}) the filter is filled with ${name === 'dark' ? "black at .19, the dialog's own well" : 'nothing'}, as the panel's`,
         { got: x.filter.bgText, want: fill });
       const words = x.filter.line;
-      check(x.filter.padTop === '3px' && x.filter.padBottom === '3px' && x.filter.edgeTop === '1px' && x.filter.edgeBottom === '1px' && x.filter.shrink === '0'
-        && Math.abs(words - x.filter.size * 1.4) <= 0.05 && Math.abs(x.filter.h - (words + 8)) <= 0.5 && (x.filter.size !== 13 || Math.abs(x.filter.h - 26.19) <= 0.5),
+      check(x.filter.padTop === '3px' && x.filter.padBottom === '3px' && SP.isEdge(x.filter.edgeTop, 1, PX) && SP.isEdge(x.filter.edgeBottom, 1, PX) && x.filter.shrink === '0'
+        && Math.abs(words - x.filter.size * 1.4) <= 0.05 && SP.near(x.filter.h, words + 6 + 2 * SP.edge(1, PX), PX) && (x.filter.size !== 13 || SP.near(x.filter.h, 24.19 + 2 * SP.edge(1, PX), PX)),
       `(${where}, ${name}) the filter is ${words + 8}px high: 3px over and under its words on lines 1.4 high, inside a 1px edge (26.19px at 13px, as the panel's), and the list under it does not squeeze it`, x.filter);
       const ground = name === 'light' ? x.want.overEditor : name === 'dark' ? x.want.lifted : x.want.ground;
       const says = name === 'light' ? "white 40% over the editor's background" : name === 'dark' ? "the page's background .05 lighter" : "the page's background";
