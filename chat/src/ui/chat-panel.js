@@ -180,6 +180,7 @@ const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
+const createdElsewhere = require('../host/created-elsewhere');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
@@ -686,6 +687,11 @@ class ChatPanel {
     this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
     this.worktreeOf = typeof opts.worktreeOf === 'function' ? opts.worktreeOf : null;
+    /* `continuedHere` { has(id), add(id) }, optional: the conversations made in another folder whose question was
+       answered with Continue here (postElsewhere); without it they are kept while the extension runs. `elsewhere` is
+       null until the page is first up, then { folder, asking } while the question is asked, else false. */
+    this.continuedHere = opts.continuedHere && typeof opts.continuedHere.has === 'function' ? opts.continuedHere : createdElsewhere.continuedRecord(null);
+    this.elsewhere = null;
     this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
     this.selection = opts.selection || null;
@@ -919,6 +925,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
+<link rel="stylesheet" href="${media('created-elsewhere.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -987,6 +994,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('side-question.js')}"></script>
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
+<script src="${media('created-elsewhere.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
 ${md}
@@ -1013,7 +1021,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   startProgram() {
     const c = this.conversation;
     /* Refused: the page has its line, and nothing starts until the folder is trusted (afterTrust). */
-    if (this.programStarted || this.trustState === 'declined' || typeof c.startProgram !== 'function') return;
+    if (this.programStarted || this.trustState === 'declined' || this.elsewhere || typeof c.startProgram !== 'function') return;
     this.programStarted = true;
     Promise.resolve().then(() => this.folderTrusted()).then((ok) => {
       if (!ok) { this.programStarted = false; return undefined; }
@@ -2433,6 +2441,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postReadOnly();
         this.postParent();
         this.postTrust();
+        this.postElsewhere();
         if (!this.waitsToStart()) this.startProgram();
         if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
         break;
@@ -2443,6 +2452,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* A page with a find bar of its own, as a Codex page has Codex's: Ctrl+F opens it ('find') in place of VS Code's. */
       case 'ownFind':
         if (this.onOwnFind) { try { this.onOwnFind(); } catch (_) { /* the caller's */ } }
+        break;
+      /* What was picked in the question about a conversation made in another folder (postElsewhere). */
+      case 'elsewhereAnswer':
+        this.answerElsewhere(String(msg.choice || ''));
         break;
       /* The Review trust of the page's line about a folder that is not trusted: asked again. */
       case 'reviewTrust':
@@ -3218,6 +3231,59 @@ ${hl}<script src="${media('kit.js')}"></script>
       this.worktree = w && typeof w.name === 'string' && typeof w.dir === 'string' && path.isAbsolute(w.dir) ? { name: w.name, dir: w.dir } : null;
       this.post({ type: 'worktree', ...(this.worktree ? { name: this.worktree.name } : {}) });
     }, () => {});
+  }
+
+  /* A conversation made in a folder the window does not have open asks once, the first time its page is up and before
+     its program starts, as Claude Code's panel asks about a session made in another repository (the page's
+     created-elsewhere.js, src/host/created-elsewhere.js). Not asked: one in another working tree of the window folder's
+     repository, which has its bar instead (postWorktree), one with no messages yet, one whose folder is gone, a page
+     that shows a history only, the sidebar's page, and one continued here before. */
+  postElsewhere() {
+    if (this.elsewhere === null) {
+      const folder = this.elsewhereFolder();
+      this.elsewhere = folder ? { folder, asking: false } : false;
+      if (!folder) return;
+      Promise.resolve().then(() => (this.worktreeOf ? this.worktreeOf(folder) : null)).catch(() => null).then((tree) => {
+        if (this.disposed || !this.elsewhere) return;
+        if (tree) {
+          this.elsewhere = false;
+          if (!this.waitsToStart()) this.startProgram();
+          return;
+        }
+        this.elsewhere.asking = true;
+        this.post({ type: 'elsewhere', folder });
+      });
+      return;
+    }
+    if (this.elsewhere && this.elsewhere.asking) this.post({ type: 'elsewhere', folder: this.elsewhere.folder });
+  }
+  /* The conversation's folder when it is to be asked about (postElsewhere), else ''. */
+  elsewhereFolder() {
+    const c = this.conversation;
+    const cwd = c && typeof c.cwd === 'string' ? c.cwd : '';
+    const id = c && typeof c.id === 'string' ? c.id : '';
+    if (!cwd || !id || this.readOnly || (this.panel && this.panel.inSidebar === true)) return '';
+    if (!(this.state && Array.isArray(this.state.items) && this.state.items.length) || this.continuedHere.has(id)) return '';
+    const ws = this.vscode.workspace && Array.isArray(this.vscode.workspace.workspaceFolders) ? this.vscode.workspace.workspaceFolders : [];
+    const folders = ws.filter((f) => f && f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+    /* A folder that is gone has nothing to open. */
+    return createdElsewhere.outside(cwd, folders) && fs.existsSync(cwd) ? cwd : '';
+  }
+  /* Open folder opens the conversation's folder in a new window and closes this tab; Continue here goes on in this tab,
+     and the conversation is not asked about again in this workspace; Cancel closes the tab. */
+  answerElsewhere(choice) {
+    const e = this.elsewhere;
+    if (!e || !e.asking || !['open', 'here', 'cancel'].includes(choice)) return;
+    this.elsewhere = false;
+    if (choice === 'here') {
+      this.continuedHere.add(this.conversation.id);
+      if (!this.waitsToStart()) this.startProgram();
+      return;
+    }
+    if (choice === 'open') {
+      Promise.resolve(this.vscode.commands.executeCommand('vscode.openFolder', this.vscode.Uri.file(e.folder), { forceNewWindow: true })).catch((err) => this.showError(err));
+    }
+    if (this.panel && typeof this.panel.dispose === 'function') this.panel.dispose();
   }
 
   /* The latest conversations under an empty page's mark. */

@@ -535,6 +535,8 @@ function start(context, log, gate, channel, core) {
   crowns.check();
   const plainTitle = (title) => marks.withoutMarks(title);
   const autoEdit = autoEditing.createAutoEdit({ memo: context.workspaceState });
+  /* The conversations made in another folder that were continued here (src/host/created-elsewhere.js). */
+  const continuedHere = require('./src/host/created-elsewhere').continuedRecord(context.workspaceState);
   const interrupted = createInterrupted({ store: () => path.join(context.globalStorageUri.fsPath, 'interrupted-turns'), log });
   const unsent = createUnsent({ store: () => path.join(context.globalStorageUri.fsPath, 'unsent-messages'), log });
   unsent.prune();
@@ -975,6 +977,8 @@ function start(context, log, gate, channel, core) {
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       worktreeOf: (cwd) => worktreeOf(cwd),
+      /* Those made in another folder that were continued here, not asked about again in this workspace. */
+      continuedHere,
       /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
       openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
       /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
