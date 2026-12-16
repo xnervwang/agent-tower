@@ -52,7 +52,7 @@ Agent Tower skips [temporary conversations](temporary-conversations.md), the con
 
 ### Links to a conversation
 
-You can open a conversation in Agent Tower from anywhere that asks VS Code to open a `vscode://` address. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing.
+You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing.
 
 Click a conversation link in a reply to open it. Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervwang.claude-code-plus/open?...`); these also open from a chat page.
 
@@ -158,7 +158,7 @@ If the conversation uses another worktree of the folder's repository, **In workt
 
 #### Bookmarks
 
-Select **Bookmarks** to open or close the **Bookmarks** panel beside the conversation. If the tab is 500 pixels wide or less, the panel opens below the conversation. To close it, you can also select its **x** or press Esc.
+Select **Bookmarks** to open or close its panel beside the conversation. If the tab is 500 pixels wide or less, the panel opens below the conversation. To close it, you can also select its **x** or press Esc.
 
 Select the bookmark button under a reply to add it to **Bookmarks**. Each entry shows the reply's first line and how long ago it was written, such as `2m ago`. Select an entry to read the reply below the list, then select **Show in session** to scroll to it or **Remove bookmark**.
 
@@ -196,7 +196,7 @@ If the page can't show part of a turn, that part displays `Something went wrong`
 
 When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation.
 
-Hover over the context ring under the message box or move focus to it to see how much of the context window is in use and how much is left before the agent automatically compacts the conversation. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
+Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
 
 The background pill under the message box counts the subagents and background work the conversation started that are still running. Commands the current turn is running count too.
 
@@ -206,7 +206,7 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 Click the pill to open **Agent map**. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work even when nothing is running in the background, in which case the map holds a single card for the conversation.
 
-The map covers the chat page. It shows the conversation's own card first, then a section for its subagents and a section for work it left running after its turn. On macOS and Windows, the map leaves out commands the conversation left running detached; see [macOS and Windows](#macos-and-windows).
+The map covers the chat page. It shows the conversation's own card first, then a section for its subagents and one for work it left running after its turn. On macOS and Windows, the map leaves out commands the conversation left running detached; see [macOS and Windows](#macos-and-windows).
 
 Each card has a dot, a title and a line showing the item's kind, process ID and start time, and a running item's card has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
 
@@ -379,11 +379,11 @@ Agent Tower reads `/proc` to find processes a conversation left running. macOS a
 
 The background pill doesn't count the processes the **Agent map** leaves out, you can stop them from a terminal, and a Codex conversation is not told when one of them ends.
 
-If a Claude Code conversation starts a `claude -p` worker, the **Agent map** lists it on macOS and Windows only if the command includes the worker's session ID in `--session-id` or `--resume`, or returns it as `session_id` in its JSON output. On Windows, select **Stop** on the worker's card to end the worker and the processes it started.
+On macOS and Windows, you can see a `claude -p` worker started by a Claude Code conversation in the **Agent map** when the command gives the worker's session ID in `--session-id` or `--resume`, or returns it as `session_id` in its JSON output. Otherwise, the **Agent map** leaves the worker out. On Windows, select **Stop** on the worker's card to end the worker and the processes it started.
 
 On every system, Agent Tower lists work the agent itself keeps running in the background and lets you stop it. This includes Claude Code's background tasks and commands Codex still runs after a turn.
 
-On Windows, OpenCode and Claude Code don't get the time zone note described in [Token costs](token-costs.md#what-each-feature-adds), so the agent knows only the time of the machine it runs on. If your time zone matters, tell the agent in a message.
+On Windows, OpenCode and Claude Code don't get the time zone note described in [Token costs](token-costs.md#what-each-feature-adds), so the agent goes by the clock of the machine it runs on. If your time zone matters, tell the agent in a message.
 
 ## See also
 

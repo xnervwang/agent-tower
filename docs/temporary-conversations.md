@@ -24,7 +24,7 @@ If the command can't find an agent to use, it shows `None of the agents in this 
 
 ## Make an open conversation temporary
 
-Choose **Make Temporary...** from the conversation's row menu in the **Conversations** sidebar. Look for this choice on unarchived conversations you have open in this window. You'll see it only if the conversation's agent supports temporary conversations. The choice isn't available in Restricted Mode.
+Choose **Make Temporary...** from the conversation's row menu in the **Conversations** sidebar. Look for this choice on unarchived conversations you have open in this window. You'll see it only if the conversation's agent supports temporary conversations.
 
 The dialog asks `Make "<title>" temporary?` and says `It leaves the Conversations list and is deleted from disk <n> minutes after it is closed, unless you choose Keep in the notification.` The value of `<n>` comes from `agentTower.temporaryConversations.deleteAfterMinutes`. Choose **Make Temporary** to confirm. The conversation leaves the list at once and stays open.
 

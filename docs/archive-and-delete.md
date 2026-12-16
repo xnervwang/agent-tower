@@ -8,7 +8,7 @@ Click **Archive** on a conversation's row or choose **Archive** from its menu. Y
 
 From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. You can also run **Agent Tower: Archive Conversation** in the **Command Palette**. The tab shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
 
-For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive** to continue. If a Codex conversation has a scheduled wake-up, choose **Archive and remove** when the tab asks `Archive chat and remove scheduled task?`.
+For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive**. If a Codex conversation has a scheduled wake-up, choose **Archive and remove** when the tab asks `Archive chat and remove scheduled task?`.
 
 ### Restore an archived conversation
 
@@ -79,7 +79,7 @@ When a check updates any file or runs into an error, the **Agent Tower Chat** ch
 
 ## Delete a conversation
 
-Choose **Delete...** from a conversation's row menu, or from a selection's menu to delete several conversations. The menu offers **Delete...** for any unpinned conversation whose agent can delete it, even one that's archived, open or running.
+Choose **Delete...** from a conversation's row menu, or from a selection's menu to delete several conversations. The menu offers **Delete...** for any unpinned conversation whose agent can delete it, including archived, open and running ones.
 
 For one conversation, the dialog asks `Delete “<title>”?`, with the title cut to 60 characters. The message reads `This removes it from this computer. You can’t undo this. Files that <agent> changed stay as they are.` For Claude Code, the message uses `Claude`; for other agents, it uses the agent's name, such as `Codex` or `OpenCode`.
 
