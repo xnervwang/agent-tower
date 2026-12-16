@@ -481,9 +481,6 @@
     const tip = agent === 'Codex' ? OPEN_TIPS[lang] || OPEN_TIPS.en : w.tip;
     return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip } : { pre: w.none, name: '', post: '', full: w.none, tip };
   }
-  /* Whether `text` is the message that asks Codex to implement its plan, in Codex's own words, which Codex's page does
-     not let the user edit. */
-  const implementsPlan = (text) => { const t = String(text || ''); return t === 'Please implement the plan.' || t.startsWith('PLEASE IMPLEMENT THIS PLAN:'); };
   /* What Codex Plus says over the name of a conversation that a click opens, a supervisor's too. */
   const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
@@ -1752,7 +1749,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
 }));
 
 (function () {
@@ -5944,7 +5941,7 @@
     }
     if (entry.editBtn) {
       const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
-      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing && !P.implementsPlan(entry.item.text));
+      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
     }
   }
   /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
