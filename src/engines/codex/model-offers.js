@@ -28,6 +28,7 @@
  */
 
 const { catalog } = require('./model-catalog');
+const { modelLabel } = require('./native');
 
 const PERSISTENT = 'persistent';
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -39,7 +40,8 @@ const sameModel = (m, id) => !!(m && id && (m.model === id || m.id === id));
  * The banner's data for model `id` from model/list's entries `list`, at `nowMs`: { model, modelName, replacement,
  * retirementAt, hasRetired, upgradeCopy, modelLink, migrationMarkdown }, `replacement` being { id, model, displayName,
  * defaultReasoningEffort, efforts } and retirementAt epoch milliseconds or null; null when the model has no upgrade or
- * its replacement is not in the list.
+ * its replacement is not in the list. Both names are written as Codex's composer writes a model's name in the banner:
+ * "GPT-5.6-Sol" as "GPT-5.6 Sol" (native.js modelLabel).
  */
 function upgradeOf(list, id, nowMs) {
   const cur = (list || []).find((m) => sameModel(m, id));
@@ -51,8 +53,8 @@ function upgradeOf(list, id, nowMs) {
   const at = Number.isFinite(Number(info.retirementAt)) && info.retirementAt !== null ? Number(info.retirementAt) * 1000 : null;
   return {
     model: str(cur.model) || str(cur.id),
-    modelName: str(cur.displayName) || str(cur.model) || str(cur.id),
-    replacement: { id: str(repl.id), model: str(repl.model) || str(repl.id), displayName: str(repl.displayName) || str(repl.model) || str(repl.id),
+    modelName: modelLabel(str(cur.displayName) || str(cur.model) || str(cur.id)),
+    replacement: { id: str(repl.id), model: str(repl.model) || str(repl.id), displayName: modelLabel(str(repl.displayName) || str(repl.model) || str(repl.id)),
       defaultReasoningEffort: str(repl.defaultReasoningEffort) || null, efforts: effortsOf(repl) },
     retirementAt: at,
     hasRetired: at !== null && at <= nowMs,
