@@ -5189,6 +5189,16 @@ body.vscode-high-contrast .send-btn {
 #send.empty {
   opacity: 0.4;
 }
+/* With nothing to send in a high contrast theme, a Claude Code or OpenCode page's send button is the Claude Code
+   panel's: no fill, its edge dashed in the theme's contrast border, its arrow the disabled ink 60% of the way over the
+   page. */
+body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty {
+  opacity: 1;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder, transparent);
+  color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg));
+}
 /* On a Claude Code page the send and stop buttons and the message box's edge while it has the focus are in Claude's
    orange, as on the Claude Code panel: the buttons filled in its clay with ivory marks, the send button with nothing
    to send a faint orange with a dimmed mark. An OpenCode page and a high contrast theme keep the theme's colours. */
