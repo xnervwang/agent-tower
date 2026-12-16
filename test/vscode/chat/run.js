@@ -4411,6 +4411,10 @@ async function main() {
        the message box, as the Claude Code panel's new look has it, in a dark, a light and a high contrast theme, on the
        stand-in claude program (lib/claude-deny-box-lit.js). */
     if (!real && step('claude-deny-box-lit')) await require('./lib/claude-deny-box-lit').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Claude Code's prompt suggestion in the empty message box as the Claude Code panel's new look draws it, its words in
+       italics and the Tab key that takes it after them while the box has the keyboard, in a dark, a light and both high
+       contrast themes, on the stand-in claude program (lib/claude-suggestion-key.js). */
+    if (!real && step('claude-suggestion-key')) await require('./lib/claude-suggestion-key').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

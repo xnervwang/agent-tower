@@ -1,0 +1,40 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Claude Code's prompt suggestion in the empty message box of a Claude Code or OpenCode page, drawn by the page over
+   the box (chat.js input-hint, .has-suggestion) as the Claude Code panel's new look draws it: the suggestion's words in
+   italics, cut with an ellipsis where the box is narrow and keeping 1px at their end for the slant, and 8px after them
+   the Tab key that takes it, centred on their line. The key is a bordered cap in the placeholder's ink: .85 of the
+   chat's text size at weight 500, 4px in at its sides, with a 1px edge in a control's edge colour (--cc-control-border,
+   the contrast border in a high contrast theme) and corners of 4px, on no fill and with no shadow. It shows only while
+   the message box has the keyboard. The layer is hidden from a screen reader, which reads the suggestion as the box's
+   placeholder. A Codex page draws no such layer. */
+body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint.has-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+body:not([data-agent="Codex"]) .input-hint.has-suggestion > .input-hint-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline-end: 1px;
+  font-style: italic;
+}
+body:not([data-agent="Codex"]) .input-hint.has-suggestion > .input-hint-tab {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--cc-control-border);
+  border-radius: 4px;
+  box-shadow: none;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  font-weight: 500;
+  line-height: 1.35;
+}
+body:not([data-agent="Codex"]) #input:not(:focus) + .input-hint.has-suggestion > .input-hint-tab {
+  display: none;
+}
