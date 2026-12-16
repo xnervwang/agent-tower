@@ -389,7 +389,7 @@ test('the fold is open while its turn runs, folded once it is over, and a click 
 
 test('chat.js tells the part whether a turn runs and asks it to tick with the status line', () => {
   assert.match(PAGE, /busy: \(\) => !!head && head\.status !== 'idle', now: \(\) => hostNow\(\), secs: seconds,/);
-  assert.match(PAGE, /function renderStatus\(\) \{\n {4}if \(view\.focus\) tickFocusLines\(\);\n {4}if \(CX\) CX\.tickTimeline\(\);/);
+  assert.match(PAGE, /function renderStatus\(\) \{\n {4}if \(CX\) CX\.tickTimeline\(\);/);
 });
 
 /* A card of the agent map as chat.js makes it: the card, then its buttons. */

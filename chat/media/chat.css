@@ -5605,6 +5605,16 @@ body #status.working .tool-clock.focus-clock {
   opacity: 0.8;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
+/* On a Claude Code page the line of a call that runs has a running call's dot: Claude's orange with a faint ring. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before {
+  background: var(--cc-orange);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-orange) 35%, transparent);
+  animation: none;
+}
+body.vscode-light[data-agent="Claude Code"] .focus-line.state-running:not(.waiting)::before {
+  background: var(--cc-clay);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-clay) 30%, transparent);
+}
 /* Lit in the same grey as a hovered button, which is how Claude Code Plus lights its own. */
 #focusBtn[aria-pressed="true"] {
   background: var(--pill);
