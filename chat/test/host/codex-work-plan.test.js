@@ -432,7 +432,7 @@ test('the opener logs no end of an app-server it stopped, and one that ended on 
   assert.equal(await load(true), 2, 'after it, the same reason is logged again');
 });
 
-test('agentTower.chat.replyImages goes with the settings config.json is written from, and the engine writes it whatever the token mode', async () => {
+test('agentTower.chat.replyImages goes with the settings config.json is written from, outside Interface features, which adds no note on reply images', async () => {
   const t = make();
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   await t.plan.start();
@@ -444,7 +444,7 @@ test('agentTower.chat.replyImages goes with the settings config.json is written 
   t.plan.dispose();
   const { settingsValues } = require('../../../src/engines/codex/plugin');
   assert.deepEqual([settingsValues({}).replyImages, settingsValues({ replyImages: false }).replyImages, settingsValues({ mode: 'interface', replyImages: true }).replyImages],
-    [true, false, true]);
+    [true, false, false]);
 });
 
 test('in a Codex home with nothing of the plugin, the window\'s pass installs it through the opener into this plugin\'s plan folder', async () => {

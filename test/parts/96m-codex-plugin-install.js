@@ -174,11 +174,11 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const pick = (o) => [o.enabled, o.brief, o.tellTimeZone, o.replyImages, o.skillSearch, o.unloaded];
     eq([pick(v({ mode: 'interface', skillSearch: 'on' })), pick(v({ mode: 'essential' })), pick(v({ mode: 'all', skillSearch: 'on' })),
       pick(v({ mode: 'custom', workPlan: false, conversationBrief: true, timeZone: false, skillSearch: 'nonsense' })), pick(v({}))],
-    [[false, false, false, true, 'off', true], [true, false, true, true, 'auto', false], [true, true, true, true, 'on', false],
+    [[false, false, false, false, 'off', true], [true, false, true, true, 'auto', false], [true, true, true, true, 'on', false],
       [false, true, false, true, 'auto', false], [true, true, true, true, 'auto', false]],
     'Interface turns the plan, the brief, the time zone and the search off and marks the plugin unloaded, Essential keeps the plan and the time zone, All everything, and Custom follows each setting');
     eq([v({ mode: 'interface' }).replyImages, v({ mode: 'interface', replyImages: false }).replyImages, v({ mode: 'all', replyImages: false }).replyImages],
-      [true, false, false], 'the reply images follow agentTower.chat.replyImages alone, in Interface features too');
+      [false, false, false], 'the reply images follow agentTower.chat.replyImages, and Interface features adds no note on them');
     const n = v({ offerMinTurns: 5, offerMinToolCalls: -1, quietWhenReplyMatches: '^relay', compactTokenLimit: 200000 });
     eq([n.offerMinTurns, n.offerMinToolCalls, n.quietWhenReplyMatches, n.compactTokenLimit, v({}).compactTokenLimit],
       [5, 25, '^relay', 200000, 0], 'the thresholds and the quiet pattern are passed on, an unusable one falls back to the plugin\'s default');
