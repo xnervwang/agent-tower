@@ -8420,17 +8420,35 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
 }
 
 /* A part of a conversation that could not be drawn, hidden, and in its place a card as the Claude Code panel's new look
-   draws one in a message's row: a box in the well's fill with a thin edge, its error mark hidden, Something went wrong
-   in the error's text colour, Couldn't show this part., Show logs underlined, and the error in quiet code. */
+   draws one in a message's row (chat.js hideTurn): a box in the well's fill with a thin edge, its error mark hidden,
+   Something went wrong in the error's text colour, Couldn't show this part., Show logs underlined, and the error in
+   quiet code. In place of a step of its turn's line the card is that step, indented as the steps are, with a red dot
+   on the box's first line. */
 .turn-hidden {
   display: none !important;
 }
-.turn-broken.part-broken {
+.turn-broken {
+  margin: 13px 0;
+}
+body .turn-broken.part-broken-step {
+  margin: 0;
+}
+body .turn-broken.part-broken-step::before {
+  top: 19px;
+  background: var(--fail);
+}
+body .turn-broken.part-broken-step[data-steps="first"]::after {
+  top: 23px;
+}
+body .turn-broken.part-broken-step[data-steps="last"]::after {
+  height: 23px;
+}
+.part-broken {
   display: grid;
   grid-template-columns: 0 minmax(0, 1fr);
   gap: 2px 0;
   box-sizing: border-box;
-  margin: 13px 0;
+  margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--at-box-border);
   border-radius: 8px;
@@ -8453,6 +8471,9 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   font-size: calc(1em * 13 / 12);
   font-weight: 500;
 }
+body.vscode-dark .part-broken > .part-broken-head {
+  color: oklch(from var(--vscode-errorForeground) clamp(0.74, l, 0.78) min(c, 0.16) h);
+}
 body.vscode-light .part-broken > .part-broken-head {
   color: oklab(from var(--vscode-errorForeground) min(l, 0.47) a b);
 }
@@ -8462,8 +8483,12 @@ body.vscode-high-contrast .part-broken > .part-broken-head {
 .part-broken-logs {
   color: inherit;
   text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
   text-underline-offset: 2px;
   cursor: pointer;
+}
+body.vscode-high-contrast .part-broken-logs {
+  text-decoration-color: currentColor;
 }
 .part-broken-why {
   font-family: var(--mono);

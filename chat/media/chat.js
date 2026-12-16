@@ -6685,8 +6685,9 @@
 
   /* A row that throws while it is drawn is replaced on its own, as the Claude Code panel's new look draws a part it
      could not show: in its place a box with Something went wrong, Couldn't show this part., Show logs and the error,
-     until the row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey) with the item
-     that threw; the hidden row still gets its updates meanwhile. The error also goes to the extension's log (tellBroke). */
+     until the row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey)
+     with the item that threw; the hidden row still gets its updates meanwhile. The error also goes to the extension's
+     log (tellBroke). */
   const brokenTurns = new Map();
   const brokenKey = (item) => `row:${item ? item.id : ''}`;
   /* The extension writes the error to its log ('partBroke' { kind, what, at }), as the Claude Code panel reports a part
@@ -6711,22 +6712,29 @@
     if (!broken) {
       try { console.error(err); } catch (_) { /* no console */ }
       tellBroke(item, err);
-      const card = el('div', 'turn-broken part-broken');
+      /* The row's place in the log (hideTurn), and in it the box. */
+      const card = el('div', 'turn-broken');
       card.setAttribute('role', 'alert');
+      const box = el('div', 'part-broken');
       /* Where the Claude Code panel links its own troubleshooting page, Show logs opens the log the error went to. */
       const logs = el('a', 'part-broken-logs', 'Show logs');
       logs.setAttribute('href', '#');
       logs.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'showLogs' }); });
-      card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
-        logs, el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
+      const why = el('p', 'part-broken-why-line');
+      why.append(el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
+      box.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."), logs, why);
+      card.append(box);
       broken = { card, failed: new Map() };
       brokenTurns.set(key, broken);
     }
     if (item) broken.failed.set(item.id, item);
     hideTurn(key);
   }
-  /* The broken row hidden, and its card in its place. A reply can throw only when its words are drawn, a frame after
-     the update that brought it drew the lines of the turns' steps, so they are drawn again without it. */
+  /* The broken row hidden, and its card in its place. As in the Claude Code panel's new look, where a part that could
+     not be shown stays in its row: in place of a step of its turn's line (a call, or a reply's remark on the call after
+     it, which markLines marked .remark) the card is that step, with a red dot; in place of a reply's words it is a box
+     at the column's edge. A reply can throw only when its words are drawn, a frame after the update that brought it
+     drew the lines of the turns' steps, so they are drawn again without it. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
     const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
@@ -6734,6 +6742,10 @@
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
     else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
+    const step = AGENT !== 'Codex' && !!first && first.el.classList.contains('tl')
+      && (!first.el.classList.contains('reply') || first.el.classList.contains('remark'));
+    broken.card.classList.toggle('tl', step);
+    broken.card.classList.toggle('part-broken-step', step);
     if (!resetting) keepQueuedLast();
     if (!resetting) markLines();
   }

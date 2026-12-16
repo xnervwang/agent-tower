@@ -40,7 +40,9 @@ function node(tag = 'div', cls = '', text) {
 }
 
 /* The page's rows, from upsert to redrawRow, over a fake log. A row whose text is BOOM throws while it is filled, as
-   a row the page cannot draw does; `posted` has what the page sends the extension. */
+   a row the page cannot draw does; `posted` has what the page sends the extension. A reply is a row of the turn's
+   line of steps only as a remark on the call after it, which markLines marks .remark; `remark` on an item stands for
+   that mark. */
 function page() {
   const from = PAGE.indexOf('  function upsert(item) {');
   const to = PAGE.indexOf('  /* ---------- links to other conversations ---------- */');
@@ -52,7 +54,8 @@ function page() {
   /* What the log showed each time the page drew the lines of the turns' steps (markLines). */
   const lined = [];
   const create = (item) => {
-    const e = { item: null, text: null, rendered: null, el: node('div', item.kind === 'user' ? 'msg user' : 'tl row') };
+    const cls = item.kind === 'user' ? 'msg user' : item.kind === 'text' ? `msg reply tl${item.remark ? ' remark' : ''}` : 'tl tool';
+    const e = { item: null, text: null, rendered: null, el: node('div', cls) };
     e.el.dataset.id = item.id;
     return e;
   };
@@ -62,13 +65,14 @@ function page() {
     entry.el.textContent = item.text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines'];
+    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT'];
   const values = [new Map(), [], [], new Map(), new Set(), new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown())];
+    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode'];
   const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert, turnBroke };`)(...values);
-  /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>". */
-  const shown = () => log.children.map((c) => (/\bpart-broken\b/.test(c.className) ? `card: ${c.textContent}`
+  /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>",
+     "step card: <its words>" when it stands in its turn's line of steps. */
+  const shown = () => log.children.map((c) => (/\bturn-broken\b/.test(c.className) ? `${/\bpart-broken-step\b/.test(c.className) ? 'step ' : ''}card: ${c.textContent}`
     : /\bturn-hidden\b/.test(c.className) ? `[${c.dataset.id}]` : c.dataset.id));
   return { upsert: rows.upsert, turnBroke: rows.turnBroke, log, posted, errors, shown, lined };
 }
@@ -85,12 +89,23 @@ test('a row that throws while drawn gives way to its card alone, the rows before
   assert.equal(card.getAttribute('role'), 'alert');
   assert.equal(p.errors.length, 1, 'the error is in the page\'s console');
   /* Show logs, where the Claude Code panel links its troubleshooting page, opens the extension's log with the error. */
-  const logs = card.children.find((c) => /\bpart-broken-logs\b/.test(c.className));
+  const box = card.children.find((c) => /\bpart-broken\b/.test(c.className));
+  assert.ok(box && !/\btl\b/.test(card.className), 'a reply\'s card is a box at the column\'s edge, no step of its turn');
+  const logs = box.children.find((c) => /\bpart-broken-logs\b/.test(c.className));
   assert.ok(logs, 'Show logs');
   const clicked = { prevented: false };
   logs.dispatchEvent({ type: 'click', target: logs, preventDefault() { clicked.prevented = true; }, stopPropagation() {} });
   assert.ok(clicked.prevented, 'not followed as a link');
   assert.deepEqual(p.posted.filter((m) => m.type === 'showLogs'), [{ type: 'showLogs' }]);
+});
+
+test('a call or a remark that throws leaves its card in its place on the turn\'s line of steps; a reply\'s words do not', () => {
+  const p = page();
+  for (const it of [item('u2', 2, 'Next', 'user'), { ...item('r2', 2, 'BOOM'), remark: true }, item('t2', 2, 'BOOM', 'tool'), item('r3', 2, 'BOOM')]) p.upsert(it);
+  const cards = p.log.children.filter((c) => /\bturn-broken\b/.test(c.className));
+  assert.deepEqual(cards.map((c) => c.className), ['turn-broken tl part-broken-step', 'turn-broken tl part-broken-step', 'turn-broken'],
+    'the remark and the call stand on the line, the reply is a box');
+  assert.deepEqual(p.shown().map((x) => x.replace(/:.*/, '')), ['u2', 'step card', '[r2]', 'step card', '[t2]', 'card', '[r3]']);
 });
 
 test('the error goes to the extension\'s log, once for a row that keeps throwing as it changes', () => {
