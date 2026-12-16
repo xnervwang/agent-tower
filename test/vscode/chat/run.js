@@ -3995,6 +3995,9 @@ async function main() {
        call's row, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-diff-code-fill.js). */
     if (!real && step('claude-diff-code-fill')) await require('./lib/claude-diff-code-fill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* An OpenCode page's call rows counting their lines and marking a removed one as the Claude Code panel's new look
+       does, "+1 −1" with a minus sign and a new file's "+3", in a dark and a light theme (lib/claude-opencode-change-marks.js). */
+    if (!real && step('claude-opencode-change-marks')) await require('./lib/claude-opencode-change-marks').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -702,4 +702,7 @@
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ,{ "id": "claude-diff-code-fill", "what": "The colour a change's text is drawn in on a Claude Code or OpenCode page, as Claude Code's panel draws it in its new look, each piece from its own colour: in a light theme the code, numbers and marks of every change at a lightness of at most .48; in a dark theme the code of a line added or removed at a lightness of at least .78 and a chroma of at most .15, a whole file's text left as it is, and every line of a request card's change at a lightness of at least .76; nothing moved in a high contrast theme",
   "steps": ["claude-diff-code-fill"], "looks": ["code-fill-01-card-dark", "code-fill-02-row-dark", "code-fill-03-row-light"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-opencode-change-marks", "what": "An OpenCode page's call rows count their lines as the Claude Code panel's new look does: an edit's \"+1 −1\" with a minus sign, a large one's \"+1,204 −31\" with its thousands grouped, a new file's \"+3\" rather than its line count, in the page's green and red at 12/13 of the chat's text; a removed line of a row is marked with the minus sign, never a hyphen, in a dark and a light theme",
+  "steps": ["claude-opencode-change-marks"], "looks": ["opencode-change-marks-01-dark", "opencode-change-marks-02-light"], "settings": [],
+  "commands": ["agentTower.chat.newConversation"], "views": [] }
 ]
