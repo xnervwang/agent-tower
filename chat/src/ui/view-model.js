@@ -1167,7 +1167,9 @@ function attachmentsOf(list) {
       ...(typeof a.path === 'string' && a.path && a.path.length <= 1024 && !/[\0\n]/.test(a.path) ? { path: a.path } : {}),
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
-      ...(a.opened === true ? { opened: true } : {}) }));
+      ...(a.opened === true ? { opened: true } : {}),
+      /* A Pasted text's words, which the engine gives with it (src/engines/contract.js Attachment), for its card to open. */
+      ...(a.kind === 'document' && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
