@@ -10521,8 +10521,8 @@
     if (CL) { modelSel.dataset.tip = loading ? modelSel.title : 'Switch model or effort'; CL.paintModel(); }
     if (window.ResumeFailed) window.ResumeFailed.paintModel(modelSel);
   }
-  /* The efforts under the model list, one button each, the current one lit. A Codex page's are the stops of Codex's
-     slider by Codex's names, with Codex's Persistent after them (codex-chrome.js effortRow). */
+  /* The efforts under the model list, the current one lit (effortSteps). A Codex page's are the stops of Codex's slider
+     by Codex's names, with Codex's Persistent after them (codex-chrome.js effortRow). */
   const effortBox = el('div', 'model-effort-box');
   effortBox.setAttribute('role', 'group');
   effortBox.setAttribute('aria-label', 'Effort');
@@ -10532,6 +10532,8 @@
     const e = effortShown();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
+    /* A slider drawn already for this effort is kept, so that its knob goes on sliding to the level (effort-slider.js). */
+    if (ES && ES.drawnFor(effortBox.querySelector('[role="slider"]'), e)) return;
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';
@@ -10545,11 +10547,12 @@
     effortBox.replaceChildren(label, steps, ...(Array.isArray(e.after) ? e.after : []));
     if (keep) steps.focus();
   }
-  /* A Claude Code page's levels are one slider (media/effort-slider.js), as the Claude Code panel's. */
-  const ES = AGENT === 'Claude Code' && window.EffortSlider ? window.EffortSlider : null;
+  /* A Claude Code or OpenCode page's levels are one slider (media/effort-slider.js), as the Claude Code panel's; a Codex
+     page keeps Codex's buttons. */
+  const ES = AGENT !== 'Codex' && window.EffortSlider ? window.EffortSlider : null;
   /* The levels of `e`, one each, the one in use lit: under the models in the model list, and at the right of the Effort
-     row in a Claude Code page's command menu, where `pick` takes a level. On a Claude Code page they are the marks of
-     the slider, which takes the presses, the drags and the keys; elsewhere a button each. */
+     row in a Claude Code page's command menu, where `pick` takes a level. On a Claude Code or OpenCode page they are the
+     marks of the slider, which takes the presses, the drags and the keys; on a Codex page a button each. */
   function effortSteps(e, pick = pickEffort) {
     const steps = el('div', 'model-effort-steps');
     /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider. */
@@ -10829,9 +10832,9 @@
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !modelFilter.value && row && row.dataset.family) {
       e.preventDefault();
       toggleFamily(row.dataset.family, e.key === 'ArrowRight');
-    } else if (ES && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden && (!row || row.classList.contains('current'))) {
-      /* On a Claude Code page Left and Right with the model in use lit move the effort, as the panel passes them to its
-         slider, and a screen reader is told the level. */
+    } else if (ES && modelFilter.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden && (!row || row.classList.contains('current'))) {
+      /* In a list with no filter box (a Claude Code page's) Left and Right with the model in use lit move the effort, as
+         the panel passes them to its slider, and a screen reader is told the level; in the box they move the caret. */
       stepEffortByKey(e, pickEffort);
     }
   };
