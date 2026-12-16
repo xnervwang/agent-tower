@@ -3267,8 +3267,9 @@ function start(context, log, gate, channel, core) {
      ends and then read again, and those that lack a turn OpenCode's records have (src/opencode/outside.js). */
   const outside = createOutside({ writers: (ids) => elsewhere.writers(ids), stamp: () => sessionIndex.stamp(), records: () => sessionIndex.all(),
     busy: (id) => { const s = manager.snapshot(id); return !!s && (s.activity === 'working' || s.activity === 'waiting'); },
-    /* The session list (sessionSource below) reads the processes again as a page lets go of the conversation. */
-    ended: () => sessionSource.processesChanged(), log });
+    /* The session list (sessionSource below) reads the processes again as a page is held by the run and as it lets
+       go of the conversation. */
+    began: () => sessionSource.processesChanged(), ended: () => sessionSource.processesChanged(), log });
   subs.push(outside);
   /* Each page of the conversation is read again once, with the history read for all of them. */
   const readingAgain = new Map();
