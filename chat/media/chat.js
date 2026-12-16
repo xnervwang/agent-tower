@@ -10132,6 +10132,12 @@
     label.type = 'button';
     label.title = 'Click for the next effort level';
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
+    effortBox.title = e.fixed || '';
+    effortBox.replaceChildren(label, effortSteps(e), ...(Array.isArray(e.after) ? e.after : []));
+  }
+  /* The levels of `e`, one button each, the one in use lit: under the models in the model list, and at the right of the
+     Effort row in a Claude Code page's command menu. */
+  function effortSteps(e) {
     const steps = el('div', 'model-effort-steps');
     /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider. */
     const at = e.values.findIndex((v) => v.value === e.value);
@@ -10145,8 +10151,7 @@
       if (e.fixed) b.title = e.fixed;
       return b;
     }));
-    effortBox.title = e.fixed || '';
-    effortBox.replaceChildren(label, steps, ...(Array.isArray(e.after) ? e.after : []));
+    return steps;
   }
   /* A Codex page's pick goes as Codex's slider sends it (codex-chrome.js pickEffort). */
   const pickEffort = (value) => (CH ? CH.pickEffort(value) : api.postMessage({ type: 'setOption', id: 'effort', value }));
@@ -11319,10 +11324,11 @@
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
     /* As Claude Code's panel lists them, on an OpenCode page too: Switch model with the model in use at its right, Focus
-       view as a switch. */
+       view as a switch. A Claude Code page's names the model alone, its effort being the Effort row's. */
     if (AGENT !== 'Codex') {
       const model = list.find((c) => c.name === 'model');
-      if (model) model.trail = (modelSel.textContent || '').trim();
+      const modelName = AGENT === 'Claude Code' ? modelSel.querySelector('.model-name') : null;
+      if (model) model.trail = ((modelName || modelSel).textContent || '').trim();
       const focus = list.find((c) => c.name === 'focus');
       if (focus) Object.assign(focus, { toggle: !!view.focus, label: 'Focus view' });
     }
@@ -11392,6 +11398,14 @@
       row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
       /* A switch with words beside it (Ultracode's Run workflows) has them between its name and its switch. */
       row.append(matchName('', it.label || it.name, q), ...(it.note ? [matchDesc(it.label || it.name, it.note, q)] : []), track);
+    } else if (it.action === 'effort-level' && effortShown()) {
+      /* Effort with the level in use after it and the levels as a slider at the right, as the panel's row has them: a
+         level pressed is taken (menuEl's mousedown), the row picked moves to the next level (accept). */
+      const e = effortShown();
+      const name = matchName('', it.label, q);
+      name.append(el('span', 'menu-effort-now', `(${e.name})`));
+      row.classList.add('menu-effort');
+      row.append(name, effortSteps(e));
     } else if (it.action) {
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
     } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
@@ -11659,6 +11673,12 @@
       paintSend();
       return;
     }
+    /* Claude Code's Effort row moves to the next level and leaves the menu open, as its panel's does. */
+    if (menu.kind === 'slash' && it.page && it.action === 'effort-level') {
+      const now = effortShown();
+      takeEffort(now ? C.nextEffort(now) : '');
+      return;
+    }
     /* A switch of Claude Code's command menu (Ultracode, Thinking) flips and leaves the menu open, as there. */
     if (menu.kind === 'slash' && it.page && typeof it.toggle === 'boolean') {
       it.run();
@@ -11716,9 +11736,18 @@
     input.focus();
   }
 
+  /* A level of the command menu's Effort row, the menu left open for the options it brings. */
+  function takeEffort(value) {
+    const now = effortShown();
+    if (!now || !value || value === now.value) return;
+    pickEffort(value);
+    keepSlashOpen = true;
+  }
   menuEl.addEventListener('mousedown', (e) => {
     const row = e.target.closest('.menu-item');
     if (!row) return;
+    const step = e.target.closest('.effort-step');
+    if (step && row.contains(step)) { e.preventDefault(); takeEffort(step.dataset.effort); return; }
     e.preventDefault();
     awaitClick();
     accept(Number(row.dataset.index));
