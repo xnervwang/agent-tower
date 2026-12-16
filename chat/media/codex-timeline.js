@@ -2170,6 +2170,9 @@
         if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key !== 'Escape' && e.key !== 'Enter') return;
         if (typeof deps.menuOpen === 'function' && deps.menuOpen()) return;
+        /* Esc closes an open Find in session bar first (media/claude-find.js). */
+        const bar = e.key === 'Escape' && typeof document !== 'undefined' ? document.getElementById('claudeFind') : null;
+        if (bar && !bar.hidden) return;
         const entry = openRequest();
         if (!entry) return;
         if (entry.el && entry.el.classList.contains('cx-settings')) { if (e.key === 'Escape') { e.preventDefault(); answerSettings(entry, false); } return; }

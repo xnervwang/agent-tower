@@ -412,6 +412,46 @@ test('Esc closes the bar and gives the keyboard back; Esc elsewhere closes it fi
   assert.equal(typed.defaultPrevented, false);
 });
 
+test('keys in the bar are its own before the page\'s other listeners hear them, even ones on the window added before the bar was made', () => {
+  /* The file loaded on the page's window, as the page loads it before chat.js. */
+  const p = page();
+  const FILE = require.resolve('../../media/claude-find.js');
+  const was = Object.getOwnPropertyDescriptor(global, 'window');
+  let G;
+  try {
+    global.window = p.win;
+    delete require.cache[FILE];
+    G = require(FILE);
+  } finally {
+    if (was) Object.defineProperty(global, 'window', was); else delete global.window;
+    delete require.cache[FILE];
+  }
+  /* A script of the page that takes Esc, Enter and the arrows wherever the keyboard is, as a question waiting for its
+     answer or a Codex request does, its listener added before the bar is made. */
+  const heard = [];
+  p.win.addEventListener('keydown', (e) => heard.push(e.key), true);
+  const c = conversation(p);
+  const bar = G.create({ log: c.log, item: (id) => c.items[id] || null, back: () => c.input.focus(), doc: p.doc, win: p.win });
+  const field = bar.bar.firstElementChild.children.find((e) => e.tagName === 'INPUT');
+  key(p, c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  assert.equal(bar.isOpen, true);
+  typeIn(p, { field }, 'apple');
+  for (const k of ['ArrowDown', 'a', 'Enter']) key(p, field, { key: k });
+  assert.deepEqual(heard, [], 'the page hears neither Ctrl+F, nor what is typed in the field, nor Enter there');
+  key(p, field, { key: 'Escape' });
+  assert.deepEqual([heard, bar.isOpen], [[], false], 'Esc in the field closes the bar and goes no further');
+  key(p, c.input, { key: 'Escape' });
+  assert.deepEqual(heard, ['Escape'], 'a key outside the bar is the page\'s');
+});
+
+test('Esc closes an open bar before a question waiting on the page or a Codex request takes it', () => {
+  const PAGE_ASK = /\n {2}document\.addEventListener\('keydown', \(e\) => \{\n {4}if \(!pageAsk [^\n]*\n {4}\/\*[^\n]*\*\/\n {4}if \(e\.key === 'Escape' && findBarOpen\(\)\) return;\n/;
+  assert.match(PAGE, PAGE_ASK, "the page's question");
+  assert.match(PAGE, /\n {2}function findBarOpen\(\) \{\n {4}const bar = document\.getElementById\('claudeFind'\);\n {4}return !!bar && !bar\.hidden;\n {2}\}\n/);
+  const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(TL, /if \(e\.key !== 'Escape' && e\.key !== 'Enter'\) return;\n[^\n]*\n[^\n]*\n {8}const bar = e\.key === 'Escape' && typeof document !== 'undefined' \? document\.getElementById\('claudeFind'\) : null;\n {8}if \(bar && !bar\.hidden\) return;\n/, "a Codex page's request");
+});
+
 test('the host\'s Find in Conversation opens the bar; keys while composing and a chord after Ctrl+K are left alone', () => {
   const p = page();
   const heard = [];

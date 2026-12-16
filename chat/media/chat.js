@@ -6891,6 +6891,8 @@
   }
   document.addEventListener('keydown', (e) => {
     if (!pageAsk || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    /* Esc closes an open Find in session bar first (media/claude-find.js). */
+    if (e.key === 'Escape' && findBarOpen()) return;
     const choices = [...pageAsk.box.querySelectorAll('.ask-choice')];
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && choices.length) {
       const at = choices.findIndex((r) => r.classList.contains('picked'));
@@ -9841,6 +9843,11 @@
     }, 100);
   }
 
+  /* Whether the page's Find in session bar is open. */
+  function findBarOpen() {
+    const bar = document.getElementById('claudeFind');
+    return !!bar && !bar.hidden;
+  }
   /* Ctrl+F (Cmd+F on a Mac) on every agent's page opens Find in session in place of VS Code's find box, as on the Claude
      Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come from its
      item. */

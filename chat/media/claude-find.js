@@ -39,6 +39,13 @@
   /* After Ctrl+K (Cmd+K on a Mac) for this long, the next key ends one of VS Code's chords, such as Ctrl+K Ctrl+F. */
   const CHORD_MS = 5000;
   const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'];
+
+  /* The page's keys, heard on its window in the capture phase by one listener added as this file loads. The page's
+     other scripts run after it and add their own later, some of which take Esc, Enter or the arrows wherever the
+     keyboard is (a question waiting for its answer, a Codex request): a bar made on that window hears them first. */
+  const FIRST = [];
+  const EARLY = typeof window === 'object' && window && typeof window.addEventListener === 'function' ? window : null;
+  if (EARLY) EARLY.addEventListener('keydown', (e) => { for (const fn of FIRST.slice()) fn(e); }, true);
   /* Elements whose text a match does not run out of. */
   const BLOCKS = /^(P|LI|PRE|TD|TH|H[1-6]|DIV|BUTTON|SUMMARY|BLOCKQUOTE|DETAILS)$/;
   /* A match brought into view stays this far above the message box, and lands a third of the way down the log. */
@@ -606,25 +613,29 @@
     }
 
     const chord = chords(mac);
-    /* Before the page's other keys and before VS Code's own, which would open its find box. */
-    win.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.keyCode === 229 || chord(e) || !isFindKey(e, mac)) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      show();
-    }, true);
-    bar.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+    /* The Find key, before the page's other keys and before VS Code's own, which would open its find box; and, while the
+       keyboard is in the bar, Esc, Enter and what is typed in the field, before the page's keys that would take them. */
+    const onKey = (e) => {
+      if (e.isComposing || e.keyCode === 229 || chord(e)) return;
+      if (isFindKey(e, mac)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        show();
+        return;
+      }
+      if (!open || !bar.contains(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape' && !e.shiftKey) hide();
       else if (e.key === 'Enter' && e.target === field) next(e.shiftKey ? -1 : 1);
       else {
         /* What is typed in the field is the field's: not a page key, such as the arrows that move between a question's answers. */
-        if (e.target === field) e.stopPropagation();
+        if (e.target === field) e.stopImmediatePropagation();
         return;
       }
       e.preventDefault();
-      e.stopPropagation();
-    });
+      e.stopImmediatePropagation();
+    };
+    if (win === EARLY) FIRST.push(onKey);
+    else win.addEventListener('keydown', onKey, true);
     /* Esc elsewhere on the page closes the bar before it stops the turn or answers a request, unless something open
        over the page took it first. */
     doc.body.addEventListener('keydown', (e) => {
