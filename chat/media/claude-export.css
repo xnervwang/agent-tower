@@ -3,7 +3,11 @@
    All rights reserved. */
 
 /* Export session (claude-export.js): a narrow box, as the Claude Code panel's is at most 440px wide; the line that says
-   what a button did stands where the size was, with a check mark when it went well. */
+   what a button did stands where the size was, with a check mark when it went well. The box stands in the middle of
+   the page, as the panel's own dialog does, where the Status and other dialogs sharing the cover stay near its top. */
+.cl-cover.cl-export-cover {
+  align-items: center;
+}
 .cl-dialog-box.cl-export-box {
   width: min(440px, calc(100vw - 32px));
 }

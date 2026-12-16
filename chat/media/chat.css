@@ -2736,6 +2736,28 @@ body.hide-subagents .sub-fold .child {
 body.one-subagent .sub-out {
   display: none;
 }
+/* The line over the log while that subagent has nothing of its own there (subagent-unread.js), placed and drawn as
+   Claude Code Plus draws its own: near the top, centred, small and quiet, and letting the pointer through. */
+.sub-unread {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  max-width: 62%;
+  padding: 5px 10px;
+  border: 1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background, rgba(40, 40, 40, 0.96));
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+}
+.sub-unread[hidden] {
+  display: none;
+}
 .child {
   margin-top: 6px;
   padding: 6px 8px;
