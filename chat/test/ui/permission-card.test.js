@@ -270,7 +270,7 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*if \(NEW_LOOK && grant && grant\.parts\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*\/\*[^\n]*\*\/\n\s*if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
   assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
@@ -367,7 +367,7 @@ test("a Claude Code request's second answer keeps its grant where the user picks
   assert.equal(P.allowLabel(req, 'Claude Code', 'cliArg').text, 'Yes, allow Bash(npm test:*) for this project (just you)', 'a place not offered changes nothing');
   assert.equal(P.allowLabel({ ...req, allowSession: { ...g, places: undefined } }, 'Claude Code', 'userSettings').text,
     'Yes, allow Bash(npm test:*) for this project (just you)', 'nor a request that offers no choice');
-  assert.match(PAGE, /if \(p\.k === 'u' && places\.length > 1\) \{\n\s*s\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); turnPlace\(entry, 1\); \}\);/, 'a click on the place turns it');
+  assert.match(PAGE, /if \(p\.k === 'u' && places\.length > 1\) \{\n\s*s\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openPlaces\(entry, s\); \}\);/, 'a click on the place opens the menu of places');
   assert.match(PAGE, /if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\) \{\n\s*e\.preventDefault\(\);\n\s*if \(!e\.repeat\) turnPlace\(at, e\.key === 'ArrowRight' \? 1 : -1\);/, 'so do Left and Right on the answer');
   assert.match(PAGE, /try \{ window\.localStorage\.setItem\(PLACE_KEY, entry\.place\); \}/, 'and the choice is kept for the next request');
   assert.match(PAGE, /const PLACE_KEY = 'agent-tower-claude-permission-destination';/, "with the rules box's, as on Claude Code's panel");

@@ -10,8 +10,11 @@
  * lists them, and its first message to each says it was handed over at the user's request; they leave the first
  * supervisor's list. A move with --auto takes one conversation New conversations brought, to a supervisor; a Codex
  * supervisor's request is refused. The command line is read back for the check that the supervisor made the call
- * (chat/src/host/shell-calls.js).
+ * (chat/src/host/shell-calls.js). Both lists are right after a move to a conversation that is a supervisor already, and
+ * after a move to the conversation the supervisor has just opened with --open, which is on its own list. The script
+ * the Claude Code plugin ships moves a conversation through the service end to end and prints what moved.
  */
+const cp = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +22,7 @@ const path = require('path');
 const id = (c) => `64${c.repeat(6)}-0000-4000-8000-0000000000${c}${c}`;
 const SUP = id('a'), OBS = id('b'), T = id('c'), M1 = id('d'), M2 = id('e');
 
-module.exports = async ({ eq, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
   const { relayRequest } = require(path.join(root, 'chat', 'src', 'host', 'shell-calls.js'));
@@ -69,4 +72,95 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(relayRequest(['--transfer', T, '--auto', M1], 'It belongs there.\n'), { kind: 'transfer', text: 'It belongs there.', fields: { to: T, ids: M1, auto: true } },
     'with --auto, its reason from standard input');
   eq(relayRequest(['--transfer', T, '--auto', M1, M2], 'x'), null, 'and --auto with more than one is not a request the script writes');
+
+  /* A world of its own for each move below: the five conversations, the supervisors' table in `name`, the service on the
+     clock `now`, and request(), which writes a request as the script does and returns the service's answer. */
+  const TITLES = { [SUP]: 'Day', [OBS]: 'Night', [T]: 'Weekend', [M1]: 'Build', [M2]: 'Docs' };
+  const world = (name, now, more = () => ({})) => {
+    const d = tmp(name);
+    const sessions = Object.keys(TITLES).map((k) => ({ key: k, title: TITLES[k], activity: 'stopped', running: true, open: true, lastUserAt: now() - 60000 }));
+    const told = [];
+    const svc = service.create(Object.assign({ dir: d, pid: process.pid, now, sessions: () => sessions, actsFor: () => true,
+      deliver: async (k, text) => { told.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true }, more(sessions)));
+    const request = async (req) => {
+      const rid = crypto.randomUUID();
+      fs.mkdirSync(path.join(d, 'relay'), { recursive: true });
+      fs.writeFileSync(path.join(d, 'relay', `${rid}.v4.json`), JSON.stringify(Object.assign({ id: rid, at: now(), seq: 1, steward: SUP, caller: SUP, via: 'command' }, req)));
+      await svc.take();
+      try { return JSON.parse(fs.readFileSync(path.join(d, 'relay', `${rid}.result.json`), 'utf8')); } catch (_) { return null; }
+    };
+    const transfer = (to, ids) => request({ action: 'transfer', to, ids, named: ids, text: '', saidAt: now() - 60000,
+      call: { tool: 'steward-relay.py', text: '', to, ids: ids.join(' '), auto: false } });
+    return { d, svc, told, sessions, request, transfer };
+  };
+  const outcomes = (r) => ((r && r.results) || []).map((x) => [x.key, x.outcome]);
+  const listOf = (d, k) => (table.read(d)[k] || { manages: [] }).manages;
+
+  /* To a conversation that is a supervisor already. */
+  {
+    const w = world('sup-transfer-to-supervisor', () => clock);
+    try {
+      table.setManaged(SUP, [M1, M2], {}, { dir: w.d, title: 'Day', now: clock });
+      await w.svc.pass();
+      table.setManaged(OBS, [T], {}, { dir: w.d, title: 'Night', now: clock });
+      await w.svc.pass();
+      const r = await w.transfer(OBS, [M1]);
+      eq([r && r.outcome, outcomes(r), listOf(w.d, SUP), listOf(w.d, OBS), table.state(w.d).leads[M1].lead,
+        w.told.filter(([k, x]) => k === OBS && /you now lead "Build"/.test(x)).length, /^"Night" \(.*\) leads it; Agent Tower sent it one notice/.test((r && r.targetLine) || '')],
+      ['submitted', [[M1, 'moved']], [M2], [T, M1], OBS, 1, true],
+      'a move to a supervisor: the conversation leaves the first list and joins the target\'s, which leads it and is told once');
+    } finally { w.svc.dispose(); }
+  }
+
+  /* To the conversation the supervisor has just opened in a project's folder, which --open ticked for it. */
+  {
+    const NEW = id('f');
+    const folder = tmp('sup-transfer-folder');
+    const w = world('sup-transfer-opened', () => clock, (sessions) => ({ open: async () => {
+      sessions.push({ key: NEW, title: 'Weekend supervisor', activity: 'stopped', running: true, open: true, lastUserAt: clock });
+      return { outcome: 'submitted', reason: '', sessionId: NEW, sessionKey: NEW };
+    } }));
+    try {
+      table.setManaged(SUP, [M1, M2], {}, { dir: w.d, title: 'Day', now: clock });
+      await w.svc.pass();
+      const o = await w.request({ action: 'open', to: folder, text: 'Supervise these.', temp: false,
+        call: { tool: 'steward-relay.py', text: 'Supervise these.', folder, temp: false } });
+      const opened = listOf(w.d, SUP);
+      clock += 1000;
+      const r = await w.transfer(NEW, [M1, M2]);
+      eq([o && o.outcome, o && o.sessionId, opened.includes(NEW), r && r.outcome, outcomes(r), listOf(w.d, NEW), listOf(w.d, SUP),
+        [M1, M2].map((k) => table.state(w.d).leads[k].lead), /is a supervisor now and leads them/.test((r && r.targetLine) || '')],
+      ['submitted', NEW, true, 'submitted', [[M1, 'moved'], [M2, 'moved']], [M1, M2], [], [NEW, NEW], true],
+      'a move to the conversation it opened: that one becomes a supervisor, leaves the first list and leads both, and the first list is empty');
+    } finally { w.svc.dispose(); }
+  }
+
+  /* The shipped script, run as the supervisor runs it, moves a conversation through the service and prints what moved. */
+  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  if (!python) { note('no Python 3.7 or later here, so steward-relay.py --transfer was not run'); return; }
+  {
+    const now = () => Date.now();
+    const w = world('sup-transfer-script', now);
+    const config = tmp('sup-transfer-config');
+    const data = claudeData(config);
+    try {
+      table.setManaged(SUP, [M1, M2], {}, { dir: w.d, title: 'Day', now: now() });
+      await w.svc.pass();
+      table.setManaged(OBS, [T], {}, { dir: w.d, title: 'Night', now: now() });
+      await w.svc.pass();
+      const script = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.py');
+      const kid = cp.spawn(python, ['-B', script, '--transfer', OBS, M2, data], { stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_TOWER_SUPERVISORS: w.d, CLAUDE_CODE_SESSION_ID: SUP } });
+      let out = '', ended = false;
+      kid.stdout.on('data', (x) => { out += x; });
+      kid.stderr.on('data', (x) => { out += x; });
+      const code = new Promise((resolve) => kid.on('close', (c) => { ended = true; resolve(c); }));
+      while (!ended) { await w.svc.take(); await wait(100); }
+      const lines = String(out).replace(/\r\n/g, '\n').trim().split('\n');
+      eq([await code, lines.includes(`Moved: "Docs" (${M2}).`), lines.includes(`"Night" (${OBS}) leads it; Agent Tower sent it one notice that lists it.`),
+        listOf(w.d, SUP), listOf(w.d, OBS), table.state(w.d).leads[M2].lead],
+      [0, true, true, [M1], [T, M2], OBS],
+      `steward-relay.py --transfer moves the conversation, prints Moved: and the target's line, and exits 0; both lists are right after it (${lines.join(' | ').slice(0, 300)})`);
+    } finally { w.svc.dispose(); }
+  }
 };

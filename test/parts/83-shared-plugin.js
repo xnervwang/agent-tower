@@ -78,6 +78,28 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
       + 'relay option a supervisor runs, and treats Codex conversations as it treats OpenCode ones: the codex: key, the list line, --close, '
       + '--resume and --archive by key, no SendMessage, and the chat page\'s own link to a title or session id');
+    /* Claude Code's skill has the supervisor move conversations itself with steward-relay.py --transfer, as the script
+       and Agent Tower do, and nowhere tells it not to or says that only the user can. */
+    const flat = made.claude.replace(/\s+/g, ' ');
+    const FORBIDS = ['Do not run `steward-relay.py --transfer`', 'does not move conversations from one supervisor to another',
+      'you cannot move one yourself', 'Untick those conversations in my Supervisor panel'];
+    eq([FORBIDS.filter((w) => flat.includes(w)),
+      missing(made.claude, ['handle the move yourself', 'steward-relay.py --transfer <session id> <session id or key>',
+        'steward-relay.py --transfer <session id> --said-at "<time>"', 'steward-relay.py --transfer <target session id> --auto <session id or key>',
+        'Moved: ...', 'Not moved: ...: <reason>', 'If the target was not a supervisor, it becomes one and leaves every list it was on'])],
+    [[], []], 'Claude Code\'s supervisor skill tells it to move conversations itself with --transfer, with --said-at and with --auto, '
+      + 'and nowhere tells it not to run --transfer or that only the user can move them');
+    {
+      const doc = fs.readFileSync(path.join(shared, 'claude', 'steward-relay.py'), 'utf8').split('"'.repeat(3))[1] || '';
+      const para = (doc.split('\n\n').find((p) => p.startsWith('--transfer <target session id> <session id or key>')) || '').replace(/\s+/g, ' ');
+      eq([!!para, /refuses both|does not move conversations from one supervisor/.test(doc), missing(para, ['asks Agent Tower to move up to 100 conversations',
+        'The script exits 0 only if all were moved'])], [true, false, []],
+      'steward-relay.py says --transfer asks Agent Tower to move the conversations, not that Agent Tower refuses it');
+    }
+    /* The Claude Code plugin the chat pages install is made from these files (build/claude-plugin.js): every made file,
+       this skill and steward-relay.py among them, is what the build would write. */
+    eq(require(path.join(root, 'build', 'claude-plugin.js')).check(root), [],
+      'every file of the Claude Code plugin is what node build/claude-plugin.js makes from the shared files');
     /* What each says has to be open for a request to be carried out, and the extensions it must not name. */
     const OPEN = { codex: 'at least one VS Code window with it open', opencode: 'this conversation open in Agent Tower in a VS Code window' };
     const UNNAMED = { codex: [], opencode: ['Claude Code Plus', 'Codex Plus', 'claude-code-plus'] };

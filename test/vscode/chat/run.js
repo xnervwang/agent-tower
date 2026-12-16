@@ -419,12 +419,14 @@ async function main() {
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
      folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
-     settings. Its ext() is the first window's for it; close() it when done. */
-  const second = async (settings = {}, name = '2') => {
+     settings. With `ownBuild` its Agent Tower is then made a build of its own (lib/own-build.js): installed from the same
+     package it would be the same build as the first window's. Its ext() is the first window's for it; close() it when done. */
+  const second = async (settings = {}, name = '2', { ownBuild = false } = {}) => {
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
     const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${vsix} for window ${name} failed: ${r.out}`);
+    if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
     writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
     const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
@@ -890,18 +892,20 @@ async function main() {
           const timeLine = reply && reply.querySelector(':scope > .meta');
           const shown = (e) => !!e && e.getClientRects().length > 0;
           return think && reply && tool && words && reply.matches('.msg.reply.tl') && tool.matches('.tool.tl') && user && user.matches('.msg.user')
-            ? { userToThink: dot(think) - at(user.querySelector('.user-box')).bottom, thinkToWords: at(words).top - at(think).bottom, wordsToTool: dot(tool) - at(words).bottom,
+            ? { userToThink: dot(think) - at(user.querySelector('.user-box')).bottom, thinkToRemark: dot(reply) - dot(think), thinkToWords: at(words).top - at(think).bottom,
+              wordsToTool: dot(tool) - at(words).bottom,
               replyDot: getComputedStyle(reply, '::before').display,
               timeLine: shown(timeLine) ? { float: getComputedStyle(timeLine).float, fromWords: Math.round(at(timeLine).top - at(words).top), time: timeLine.querySelector('.time').textContent,
                 beside: Math.round(at(words.firstElementChild).left - at(timeLine).right) } : null } : null;
         });
-        /* The reply's one line before its first call is a remark, a step with a dot as in the Claude Code panel's new look
-           (chat.js remarkRows), whose panel draws its words 15px below the thinking row and the call's dot 30.25px below
-           them. */
-        check(!!spacing && Math.abs(spacing.userToThink - 22.5) <= 1.5 && Math.abs(spacing.thinkToWords - 15) <= 2 && Math.abs(spacing.wordsToTool - 30.25) <= 3
+        /* The panel's new look puts a thinking row's dot 29.25px below your message's box. The reply's one line before
+           its first call is a remark, a step with a dot (chat.js remarkRows), whose panel draws that dot 40px below the
+           thinking row's, its words 15px below the thinking row and the call's dot 30.25px below them. */
+        check(!!spacing && Math.abs(spacing.userToThink - 29.25) <= 1.5 && Math.abs(spacing.thinkToRemark - 40) <= 1.5 && Math.abs(spacing.thinkToWords - 15) <= 2
+          && Math.abs(spacing.wordsToTool - 30.25) <= 3
           && spacing.replyDot === 'block' && !!spacing.timeLine && spacing.timeLine.float === 'left' && Math.abs(spacing.timeLine.fromWords) <= 1
           && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
-          "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's one-line remark before its call has a dot and its words 15px below the thinking row, and the call's dot about 30px below the words; the reply's time starts its first line", spacing);
+          "as in the Claude Code panel's new look, a thinking row's dot is 29.25px below your message's box, the reply's one-line remark before its call has a dot 40px below the thinking row's and its words 15px below the thinking row, and the call's dot about 30px below the words; the reply's time starts its first line", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
            your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
            Plus writes them. */
@@ -2868,13 +2872,16 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);
-            /* Enter sends the text as typed unless the highlight was moved to a command (chat.js slashEnter), as in
-               Claude Code's panel: Down and Up bring it back to /compact, moved. */
-            await chat.press('#input', 'ArrowDown');
-            await chat.press('#input', 'ArrowUp');
+            /* The words typed are a good match for /compact, so the menu lights it, and Enter takes the row lit
+               (chat.js slashEnter), as in Claude Code's panel: the command goes in the box rather than "/comp" to OpenCode. */
+            const lit = await chat.evaluate(() => [...document.querySelectorAll('#menu .menu-item.active .menu-name')].map((e) => e.textContent));
+            await shot('09a-slash-lit', { features: ['slash command list'],
+              expect: 'Right above the message box, which holds "/comp", the list narrowed to the commands matching it, /compact first and its row lit with the list\'s highlight; no other row is lit.',
+              part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Enter');
             const typed = await chat.inputValue('#input');
-            check(!!narrowed && typed === '/compact ', 'typing narrows the list, and Enter on the command the highlight was moved to puts it in the box', { narrowed, typed });
+            check(!!narrowed && lit.length === 1 && lit[0] === '/compact' && typed === '/compact ',
+              'typing narrows the list and lights /compact, and Enter takes the row lit: the command goes in the box', { narrowed, lit, typed });
             const beforeCompact = await figures();
             await chat.press('#input', 'Enter');
             await waitTurn(beforeCompact, '09b');

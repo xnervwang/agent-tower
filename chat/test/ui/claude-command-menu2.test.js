@@ -150,7 +150,7 @@ test('/mcp opens a dialog titled MCP servers with the MCP servers alone; with no
   assert.equal(p.box().querySelector('.cl-dialog-title').textContent, 'MCP servers');
   assert.equal(p.box().getAttribute('aria-label'), 'MCP servers');
   assert.equal(p.box().querySelector('.cl-dialog-message').textContent, 'Loading MCP servers…');
-  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeDialog').map(({ seq, ...m }) => m), [{ type: 'claudeDialog', kind: 'status' }], "it reads the Status dialog's data");
+  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeDialog').map(({ seq, ...m }) => m), [{ type: 'claudeDialog', kind: 'status', page: 'mcp' }], "it reads the Status dialog's MCP servers page");
   p.fill({ ...STATUS, mcpServers: [], mcpActions: true, mcpAdd: true });
   const text = p.box().textContent;
   assert.ok(text.includes('No MCP servers configured'));
@@ -164,14 +164,13 @@ test('/mcp opens a dialog titled MCP servers with the MCP servers alone; with no
   assert.deepEqual(p.links, ['https://code.claude.com/docs/en/mcp']);
 });
 
-test('a list of servers shows their state and what can be done to each, with Add server in the title bar; without the host\'s Add server there is none', () => {
+test('a list of servers shows each under its scope with its state, its buttons on its page, with Add server in the title bar; without the host\'s Add server there is none', () => {
   const p = page();
   p.cl.openMcp();
   p.fill({ ...STATUS, mcpServers: [{ name: 'docs-search', status: 'connected', scope: 'user', tools: 3 }, { name: 'tickets', status: 'failed', error: 'spawn ENOENT' }], mcpActions: true, mcpAdd: true });
-  const labels = p.box().querySelectorAll('.cl-label').map((n) => n.textContent);
-  assert.deepEqual(labels, ['docs-search', 'tickets']);
-  assert.ok(p.box().querySelectorAll('.cl-value').map((n) => n.textContent)[0].startsWith('Connected · user · 3 tools'));
-  assert.deepEqual(p.box().querySelectorAll('.cl-action').map((b) => b.textContent).filter((t) => t !== 'Add server'), ['Reconnect', 'Disable', 'Reconnect', 'Disable']);
+  assert.deepEqual(p.box().querySelectorAll('.cl-mcp-scope').map((n) => n.textContent), ['User (1)', 'Other (1)']);
+  assert.deepEqual(p.box().querySelectorAll('.cl-mcp-row').map((n) => n.textContent), ['docs-search ✓Connected', 'tickets ✗Failed']);
+  assert.deepEqual(p.box().querySelectorAll('.cl-action').map((b) => b.textContent).filter((t) => t !== 'Add server'), [], 'the buttons are on a server\'s page (claude-mcp-dialog.test.js)');
   assert.equal(p.box().querySelector('.cl-dialog-head-slot').querySelector('.cl-hook-add').textContent, 'Add server', 'beside the title, as the panel has it over a list');
   const q = page();
   q.cl.openMcp();
@@ -338,7 +337,7 @@ test('/continue and /resume sent with the menu closed open Resume session; an Op
 
 /* ---------- Hide Session History ---------- */
 
-test("the sidebar's history button is Hide Session History while its list is open, and Show Conversation History again once it closes", () => {
+test("the sidebar's history button is Hide Session History while its list is open, and Session History again once it closes", () => {
   const vscode = createFakeVscode();
   const ctx = () => vscode.rec.commands.filter((c) => c[0] === 'setContext' && c[1] === sidebarMod.HISTORY).map((c) => c[2]);
   const sb = sidebarMod.createChatSidebar({ vscode, editor: { resolveCustomEditor: async () => {} }, uriOf: (id) => vscode.Uri.file(`/${id}`), tabOf: () => null });
@@ -348,7 +347,7 @@ test("the sidebar's history button is Hide Session History while its list is ope
     visible: true, onDidChangeVisibility: () => ({ dispose() {} }), onDidDispose: (fn) => { gone = fn; return { dispose() {} }; }, show() {} };
   sb.provider.resolveWebviewView(view);
   const say = (m) => { for (const fn of [...heard]) fn(m); };
-  assert.deepEqual(ctx(), [], 'nothing is set before the list first opens: the history button is Show Conversation History');
+  assert.deepEqual(ctx(), [], 'nothing is set before the list first opens: the history button is Session History');
   say({ type: 'historyOpen' });
   assert.equal(sb.historyOpen(), true);
   say({ type: 'historyClose' });
@@ -363,6 +362,7 @@ test("the sidebar's history button is Hide Session History while its list is ope
 
   const c = PKG.contributes;
   assert.deepEqual(c.commands.filter((x) => x.command === 'agentTower.chat.hideHistory'), [{ command: 'agentTower.chat.hideHistory', title: 'Hide Session History', category: 'Agent Tower', icon: '$(history)' }]);
+  assert.deepEqual(c.commands.filter((x) => x.command === 'agentTower.chat.showHistory').map((x) => x.title), ['Session History'], 'and Session History while it is closed, as Claude Code\'s sidebar names it');
   const bar = (id) => c.menus['view/title'].filter((m) => m.command === id).map((m) => m.when);
   assert.deepEqual(bar('agentTower.chat.showHistory'), ['(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted']);
   assert.deepEqual(bar('agentTower.chat.hideHistory'), ['(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory == open && isWorkspaceTrusted']);

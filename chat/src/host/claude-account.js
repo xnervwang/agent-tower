@@ -11,11 +11,14 @@
  *                                            brought to the front ({ sessionId })
  *   agentTower.chat.logOutOfClaude           Log out: `claude auth logout` with a channel's program, as Claude Code's
  *                                            Logout runs it, without asking first and with "Signing out of Claude…"
- *                                            while it runs ({ channel?, stillSet? }); then it says how it went in Claude
- *                                            Code's words and has Account & usage read again. When the program would
- *                                            still sign in otherwise (a provider's switch such as
- *                                            CLAUDE_CODE_USE_BEDROCK, a key or token variable, an apiKeyHelper), it
- *                                            says that instead of "Signed out of Claude"
+ *                                            while it runs ({ channel?, cwd?, stillSet? }, `cwd` the folder it runs in);
+ *                                            then it says how it went in Claude Code's words and has Account & usage
+ *                                            read again. When the program would still sign in otherwise (a provider's
+ *                                            switch such as CLAUDE_CODE_USE_BEDROCK, a key or token variable, an
+ *                                            apiKeyHelper), it says that instead of "Signed out of Claude"
+ *
+ * accountActionsOffered() says whether a Claude Code page's command menu has Switch account and Sign out, as Claude
+ * Code's panel has them (src/host/claude-extras.js offers them).
  *
  * deps:
  *   vscode, log(line)
@@ -32,6 +35,7 @@
  */
 const cp = require('child_process');
 const os = require('os');
+const path = require('path');
 const brand = require('../brand');
 const noticeTime = require('../shared/notice-time');
 const { launchOf } = require('../../../src/engines/channels');
@@ -49,6 +53,28 @@ const NOT_FINISHED = 'Couldn’t finish signing out, so some credentials may rem
 /* After a program started through a wrapper logged out, which may have run elsewhere. */
 const THROUGH_WRAPPER = 'Signed out, but credentials may remain on this computer. If your process wrapper uses another machine or a container, run “claude auth logout” in a terminal on this computer.';
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
+const on = (v) => /^(1|true|yes|on)$/i.test(String(v === undefined || v === null ? '' : v).trim());
+
+/* The engine's names of the ways the program signs in to an Anthropic account (src/engines/claude/account.js): a
+   claude.ai account, an API key, an auth token, none found, and '' when a process wrapper decides. Any other is a
+   cloud provider's. */
+const ANTHROPIC_SIGN_INS = Object.freeze(['claudeAi', 'apiKey', 'authToken', 'none', '']);
+/* The variable with which Claude Code's panel leaves signing in to something else. */
+const SKIP_SIGN_IN = 'CLAUDE_CODE_SKIP_AUTH_LOGIN';
+
+/*
+ * Whether a Claude Code page's command menu offers Switch account and Sign out, as Claude Code's panel does: while the
+ * program signs in to an Anthropic account rather than through Amazon Bedrock, Google Vertex AI, Microsoft Foundry or
+ * another provider, and SKIP_SIGN_IN is not on in `env`. `method` is how the engine says the program signs in (the
+ * Account and usage dialog's signIn.method); not a string when the engine says nothing, which offers neither. With no
+ * sign-in found the panel shows its sign-in page in place of the session, so neither is offered then unless the
+ * prompt to sign in is turned off (`promptOff`).
+ */
+function accountActionsOffered({ method, env = {}, promptOff = false } = {}) {
+  if (typeof method !== 'string' || !ANTHROPIC_SIGN_INS.includes(method)) return false;
+  if (env && on(env[SKIP_SIGN_IN])) return false;
+  return method !== 'none' || promptOff === true;
+}
 
 /* The last line of `text` that is a JSON object, or null. */
 function lastJson(text) {
@@ -156,8 +182,10 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
     const name = await channelOf(e, arg);
     if (name === null) return false;
     const channel = (e.channels() || []).find((c) => c.name === name) || (e.channels() || [])[0];
+    /* The folder named (a conversation's, for its Sign out), else the window's first. */
     const folder = (vscode.workspace.workspaceFolders || []).find((f) => f.uri && f.uri.scheme === 'file');
-    const cwd = folder ? folder.uri.fsPath : undefined;
+    const named = arg && typeof arg === 'object' && typeof arg.cwd === 'string' && path.isAbsolute(arg.cwd) ? arg.cwd : '';
+    const cwd = named || (folder ? folder.uri.fsPath : undefined);
     const go = () => runLogout(e, channel, cwd);
     const r = typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation
       ? await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: SIGNING_OUT }, go)
@@ -194,4 +222,5 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
   };
 }
 
-module.exports = { createClaudeAccount, logoutResult, logoutNotice, lastJson, COMMANDS, SIGNING_OUT, SIGNED_OUT, NOT_FINISHED, THROUGH_WRAPPER, LOGOUT_MS };
+module.exports = { createClaudeAccount, logoutResult, logoutNotice, lastJson, accountActionsOffered, COMMANDS, SIGNING_OUT, SIGNED_OUT, NOT_FINISHED,
+  THROUGH_WRAPPER, LOGOUT_MS, ANTHROPIC_SIGN_INS, SKIP_SIGN_IN };

@@ -77,7 +77,7 @@ test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its
   assert.deepEqual(C.slashItems(AGENT, page, 'agents.md', { agentName: 'OpenCode' }).map((c) => c.label), ['Instructions'], 'found by the words of its own');
   const oc1 = (q) => C.slashItems(AGENT, PAGE, q, { agentName: 'OpenCode' });
   assert.equal(oc1('history')[0].label, 'Resume session', "an OpenCode page's action is found by its command's name too, as its own menu found it");
-  assert.deepEqual(C.slashEnter({ items: oc1('history'), index: -1, query: 'history', moved: false }), { pick: 0 }, 'so /history and Enter opens the list');
+  assert.deepEqual(C.slashEnter({ items: oc1('history'), index: -1, query: 'history', fills: true }), { pick: 0 }, 'so /history and Enter opens the list');
   const cx = C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' });
   assert.ok(cx.filter((c) => c.section === 'Codex').length && cx.filter((c) => c.section === 'Codex').every((c) => !c.panel), "a Codex page's own commands under Codex, as Codex draws them");
   assert.ok(cx.filter((c) => c.section !== 'Codex').every((c) => c.panel), "the panel's actions it shares as the panel's rows (codex-shared-menus.test.js)");
@@ -348,7 +348,7 @@ test('/workflows opens the agent map as /tasks does, in place of the program\'s,
   const page = [{ name: 'workflows', description: 'View running workflows', filterOnly: true, over: true, run() {} }];
   const shown = C.slashItems([{ name: 'workflows', description: "The program's" }], page, 'workflows', how);
   assert.deepEqual(shown.map((c) => [c.name, c.page]), [['workflows', true]], "the page's, not sent to the program");
-  assert.deepEqual(C.slashEnter({ items: shown, index: -1, query: 'workflows', moved: false }), { pick: 0 }, '/workflows and Enter runs it here');
+  assert.deepEqual(C.slashEnter({ items: shown, index: -1, query: 'workflows', fills: true }), { pick: 0 }, '/workflows and Enter runs it here');
 });
 
 test("Bookmarks under Session, MCP servers under Customize and the Account section's Account and usage, in their places and words, as on Claude Code's panel", () => {
@@ -380,12 +380,14 @@ test('/resume and /continue find Resume session and open it when typed in full, 
     const items = C.slashItems(AGENT, page, q, how);
     const at = items.findIndex((c) => c.label === 'Resume session');
     assert.ok(at >= 0, `/${q} lists Resume session`);
-    assert.deepEqual(C.slashEnter({ items, index: -1, query: q, moved: false }), { pick: at }, `/${q} and Enter opens it`);
+    assert.deepEqual(C.slashEnter({ items, index: -1, query: q, fills: true }), { pick: at }, `/${q} and Enter opens it`);
   }
   const undo = C.slashItems(AGENT, page, 'undo', how);
-  assert.deepEqual(C.slashEnter({ items: undo, index: -1, query: 'undo', moved: false }), { pick: undo.findIndex((c) => c.name === 'rewind') }, '/undo opens Rewind');
-  assert.deepEqual(C.slashEnter({ items: C.slashItems(AGENT, page, 'contin', how), index: -1, query: 'contin', moved: false }), { send: true }, 'part of a name runs nothing');
-  assert.deepEqual(C.slashEnter({ items: C.filterCommands([{ name: 'compact', aliases: ['squash'] }], 'squash'), index: 0, query: 'squash', moved: false }), { send: true },
+  assert.deepEqual(C.slashEnter({ items: undo, index: -1, query: 'undo', fills: true }), { pick: undo.findIndex((c) => c.name === 'rewind') }, '/undo opens Rewind');
+  const contin = C.slashItems(AGENT, page, 'contin', how);
+  assert.equal(C.slashLit(contin, 'contin', how), true, 'part of a name lights the first row, a good match');
+  assert.deepEqual(C.slashEnter({ items: contin, index: 0, query: 'contin', fills: true }), { pick: 0 }, 'and Enter takes it, as on the panel');
+  assert.deepEqual(C.slashEnter({ items: C.filterCommands([{ name: 'compact', aliases: ['squash'] }], 'squash'), index: 0, query: 'squash', fills: true }), { send: true },
     "an agent's command goes as typed");
   assert.match(PAGE_JS, /const resume = list\.find\(\(c\) => c\.name === 'history'\);\n\s*if \(resume && !resume\.aliases\) resume\.aliases = \['resume', 'continue'\];/, "a Claude Code page's Resume session has them");
 });

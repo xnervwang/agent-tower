@@ -499,6 +499,11 @@ function decideChange(thread, accept) {
   if (!ok) return say(thread ? CHANGE_NOTES.gone : CHANGE_NOTES.none);
   if (!accept) putDiffDoc(v.uri, v.review.text);
   publishDiffs();
+  /* The request's card says how many of Claude's changes were rejected and shows what is left of the change, as
+     Claude Code's card does (media/claude-request-card.js reviewOf). */
+  const total = createReview(v.review.before, v.review.proposal).changes().length;
+  const rejected = Math.max(0, total - v.review.changes().length);
+  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text) : null });
   const done = v.review.done();
   if (done) say(done, 5000);
   return '';
@@ -960,6 +965,7 @@ ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${rows('session-row.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
+<link rel="stylesheet" href="${media('claude-find.css')}">
 <link rel="stylesheet" href="${media('codex-timeline.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
 <link rel="stylesheet" href="${media('codex-mcp-reauth.css')}">
@@ -971,6 +977,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('claude-tool-notes.css')}">
 <link rel="stylesheet" href="${media('claude-cloud.css')}">
 <link rel="stylesheet" href="${media('claude-chrome.css')}">
+<link rel="stylesheet" href="${media('claude-export.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 <link rel="stylesheet" href="${media('mermaid-view.css')}">
@@ -1045,8 +1052,10 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('claude-cloud.js')}"></script>
 <script src="${media('claude-slash-dialog.js')}"></script>
 <script src="${media('claude-chrome.js')}"></script>
+<script src="${media('claude-export.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
+<script src="${media('claude-find.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
@@ -1055,6 +1064,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('view-state.js')}"></script>
 <script src="${media('focus-view.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
+<script src="${media('claude-request-card.js')}"></script>
 <script src="${media('mermaid-view.js')}"${mermaid}></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>

@@ -718,6 +718,25 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
 @keyframes pulse {
   50% { opacity: 0.35; }
 }
+/* A call whose command runs on in the background (chat.js bgRows) starts with a hollow ring in the colour of a running
+   call's dot, as the Claude Code panel's new look draws a background command's row; the other running calls keep
+   their dot. */
+body #log .tool.tl.bg-runs::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--bg-ring, var(--vscode-progressBar-background));
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--cc-orange);
+}
+body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--cc-clay);
+}
+body.vscode-high-contrast #log .tool.tl.bg-runs::before {
+  border-width: 2px;
+}
 /* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
    panel. */
 body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tl.state-running.waiting::before, body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool.asking::before {
@@ -1829,6 +1848,103 @@ body .permission.settled {
 }
 .question.cc-ask .prompt-hint {
   margin-top: 4px;
+}
+/* The Claude Code panel's new look (chat.js ccAskCard, cc-tabs): no title row; the questions' headers head the card
+   beside its fold and cancel buttons, the one shown underlined, each not yet answered after a small ring; one
+   question's header alone in bold and grey. The question is read in bold over its answers, which have no frames: the
+   one under the pointer and the one picked are filled. Other is a choice named Other, its box shown once it is picked. */
+.question.cc-ask.cc-tabs .q-card-title {
+  display: none;
+}
+.question.cc-ask.cc-tabs .q-card-head {
+  gap: 6px;
+  margin: -4px 0 10px;
+  font-weight: 400;
+}
+.question.cc-ask.cc-tabs .q-card-head .q-tabs {
+  display: flex;
+  flex: 1;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.question.cc-ask.cc-tabs .q-tab {
+  min-width: 0;
+  padding: 4px 2px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--vscode-foreground);
+  font-weight: 500;
+}
+.question.cc-ask.cc-tabs .q-tab.active {
+  border-bottom-color: var(--vscode-focusBorder);
+}
+.question.cc-ask.cc-tabs .q-tab.answered {
+  color: var(--at-ink-quiet, var(--muted));
+  font-weight: 400;
+}
+.question.cc-ask.cc-tabs .q-tab:not(.answered)::before {
+  content: '';
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 0.55em;
+  height: 0.55em;
+  margin: 0 0.2em;
+  border: 1px solid var(--at-ink-quiet, var(--muted));
+  border-radius: 50%;
+}
+.question.cc-ask.cc-tabs .q-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 16em;
+}
+.question.cc-ask.cc-tabs .q-tab.q-tab-one {
+  color: var(--at-ink-quiet, var(--muted));
+  font-weight: 600;
+  cursor: default;
+}
+.question.cc-ask.cc-tabs .q-tab.q-tab-one::before {
+  content: none;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field legend {
+  padding: 0;
+  margin-bottom: 8px;
+  border-bottom: none;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.question.cc-ask.cc-tabs.docked.q-one .q-field legend {
+  display: block;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option {
+  border-color: transparent;
+  border-radius: 4px;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
+  background: var(--at-fill-hover, var(--pill-hover));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) {
+  background: var(--at-fill, var(--pill));
+}
+.question.cc-ask.cc-tabs .q-other-row .q-other-name {
+  grid-column: 3;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-other-row:not(:has(input:checked)) .q-other {
+  display: none;
+}
+.question.cc-ask.cc-tabs .q-other-row .q-other {
+  margin-top: 4px;
+}
+/* How many are answered, at the right end of Next question, in the button's own colour. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
+  margin: 0 0 0 auto;
+  color: inherit;
+  opacity: 0.85;
+  font-weight: 400;
 }
 
 /* Questions: one row for each choice, as in the permission box. */
@@ -6737,11 +6853,17 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   font-weight: 600;
   color: var(--at-ink-strong);
 }
+/* Before the conversation has a title the header has no heading: an empty one is not drawn, so a screen reader finds
+   none there, and the buttons keep to the right without it. */
+#pageHead .page-title:empty {
+  display: none;
+}
 #pageHead .page-acts {
   flex: none;
   display: flex;
   gap: 6px;
   margin-right: -6px;
+  margin-left: auto;
 }
 #pageHead .head-btn {
   width: 24px;
@@ -7614,6 +7736,28 @@ body details.reasoning .elapsed:has(+ .call-figures) {
 body details.reasoning > summary > .call-figures {
   margin-right: 8px;
 }
+/* A thinking row where the new look puts one: its dot 29.25px below your message's box, 24px below an open call's box
+   (past a request answered on that call) and 30.25px below a reply's words. The row is 30px high, so the next call's
+   dot is 30px below its dot and a remark's 40px; a reply's words, which start 10px into their row, 30.25px. A Codex
+   page keeps Codex's room. */
+body:not([data-agent="Codex"]) details.reasoning.tl {
+  padding-bottom: 5.5px;
+}
+body:not([data-agent="Codex"]) details.reasoning.tl[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
+  padding-bottom: 10.25px;
+}
+body:not([data-agent="Codex"]) .msg.user + details.reasoning.tl {
+  margin-top: 6.75px;
+}
+body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] + details.reasoning.tl,
+body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] + [hidden] + details.reasoning.tl {
+  margin-top: -2.4px;
+}
+body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
+  margin-top: 7.8px;
+}
 /* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
 body .tool.tl:not(.msg.reply) > .meta {
   display: block;
@@ -8090,6 +8234,107 @@ body .perm-actions button .perm-more:hover {
 }
 .perm-grant[hidden] {
   display: none;
+}
+/* A place the user may change is underlined solid under the pointer, as on the Claude Code panel. */
+body .perm-actions button .perm-place.turns:hover, body .perm-actions button .perm-place[data-open] {
+  text-decoration-style: solid;
+}
+/* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey, what a write does to
+   the file under it and the lines added and removed after that, or at the right of the folder for an edit; then what a
+   review in the diff tab rejected, with Show Claude's version. */
+.cc-file-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  margin-top: 4px;
+}
+.cc-file-line[hidden], .cc-file-note[hidden], .cc-file-version[hidden] {
+  display: none;
+}
+.cc-file-dir {
+  min-width: 0;
+  color: var(--at-ink-quiet, var(--muted));
+  overflow-wrap: anywhere;
+}
+.cc-file-effect {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.cc-file-line.has-words .cc-file-effect {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+.cc-file-note {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.cc-file-version {
+  margin-left: 4px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: var(--small);
+  white-space: nowrap;
+  color: inherit;
+  border: 1px solid var(--at-float-border, var(--rule));
+  border-radius: 4px;
+  background: var(--at-fill, transparent);
+  cursor: pointer;
+}
+.cc-file-version:hover {
+  background: var(--at-fill-hover, var(--pill-hover));
+}
+/* A change that is not what Yes makes is drawn without its colours. */
+.perm-diff.not-applied .diff-row.d-add, .perm-diff.not-applied .diff-row.d-del {
+  background: transparent;
+}
+.perm-diff.not-applied .diff-sign {
+  color: var(--muted);
+}
+/* The menu of the places the second answer keeps its grant in, over the page under the underlined place, the place
+   chosen checked at its right (claude-request-card.js openPlaceMenu). */
+.cc-place-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+.cc-place-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-menu-border, var(--at-float-border, var(--rule)));
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--at-raised, var(--vscode-editorWidget-background)));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+.cc-place-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.cc-place-item:hover {
+  background: var(--vscode-menu-selectionBackground, var(--at-fill-hover));
+  color: var(--vscode-menu-selectionForeground, inherit);
+}
+.cc-place-item:focus {
+  outline: none;
+  border-color: var(--vscode-focusBorder);
+}
+.cc-place-check {
+  order: 2;
+  min-width: 16px;
+  margin-left: auto;
 }
 .perm-deny-row {
   display: flex;

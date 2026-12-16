@@ -1,0 +1,121 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Find in session on a Claude Code page (media/claude-find.js), laid out as the Claude Code panel lays out its own: a
+   row over the conversation with a box at its right, its right edge where the rows end; the field without a frame of
+   its own and the box's edge lit while the field has the focus; the icon, the field's words and the count quiet, the
+   arrows dimmed while nothing matches. The matches are lit in the theme's colour for a find match, the current one as
+   a button. */
+#claudeFind {
+  flex: none;
+  box-sizing: border-box;
+  padding: 8px calc(35px + var(--sb, 0px)) 8px max(20px, calc((100% - var(--dock)) / 2));
+}
+#claudeFind .cf-box {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  max-width: 320px;
+  min-height: max(36px, calc(var(--vscode-font-size, 13px) + 23px));
+  margin-left: auto;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 12px;
+  background: var(--at-raised);
+  color: var(--at-ink-strong);
+}
+#claudeFind .cf-box:has(> input:focus) {
+  border-color: var(--vscode-focusBorder);
+}
+#claudeFind .cf-box > .codicon {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+#claudeFind input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+#claudeFind input::placeholder {
+  color: var(--at-ink-quiet);
+}
+#claudeFind .cf-count {
+  flex: none;
+  padding-right: 4px;
+  color: var(--at-ink-quiet);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#claudeFind .cf-count:empty {
+  padding: 0;
+}
+#claudeFind button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--at-ink-read);
+  cursor: pointer;
+}
+#claudeFind button:hover:not([aria-disabled="true"]) {
+  background: var(--at-fill-hover);
+  color: var(--at-ink-strong);
+}
+#claudeFind button:focus-visible {
+  outline-offset: -2px;
+}
+#claudeFind button[aria-disabled="true"] {
+  color: var(--vscode-disabledForeground);
+  cursor: default;
+}
+/* Under the field when nothing matched: older messages not read yet are not looked in. */
+#claudeFind .cf-note {
+  flex-basis: 100%;
+  min-width: 0;
+  padding: 0 8px 6px 24px;
+  overflow: hidden;
+  color: var(--at-ink-quiet);
+  font-size: var(--small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A narrow page keeps the field: the count is still read out, the icon and the line under the field go. */
+@media (max-width: 280px) {
+  #claudeFind .cf-box > .codicon, #claudeFind .cf-note { display: none; }
+  #claudeFind .cf-count { position: absolute; width: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+}
+::highlight(claude-found) {
+  background-color: var(--vscode-editor-findMatchHighlightBackground);
+}
+::highlight(claude-found-now) {
+  background-color: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+body.vscode-high-contrast #claudeFind .cf-box:has(> input:focus) {
+  outline: 1px solid var(--vscode-contrastActiveBorder);
+  outline-offset: -1px;
+}
+/* High contrast themes have no such backgrounds: an underline for a match, the text's colours swapped for the current. */
+body.vscode-high-contrast ::highlight(claude-found) {
+  background-color: transparent;
+  text-decoration: underline 2px var(--vscode-contrastActiveBorder);
+}
+body.vscode-high-contrast ::highlight(claude-found-now) {
+  background-color: var(--vscode-editor-foreground);
+  color: var(--vscode-editor-background);
+}

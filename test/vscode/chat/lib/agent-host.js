@@ -15,8 +15,8 @@
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
  * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
  * no other by itself; nor does another window on the same home, opened and reloaded since, until a message sent there
- * starts it. A third window, Agent Tower installed into it after the other two and so of a build of its own, has the
- * host hand over to that build, and this window, reloaded since, leaves the host there. The setting goes back off.
+ * starts it. A third window, Agent Tower installed into it after the other two and then made a build of its own, has
+ * the host hand over to that build, and this window, reloaded since, leaves the host there. The setting goes back off.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -276,12 +276,13 @@ async function run(t) {
       check(!!fb && !!up && sent2 === 1 && !fs.existsSync(d.stopped), 'a message the user sends there starts the host, once, and the mark goes',
         { page: !!fb, hosts: hostProcesses(base), starts: sent2, mark: fs.existsSync(d.stopped) });
 
-      // H7. A third window on the same home, Agent Tower installed into its folder after the other two. VS Code's
-      //     install stamp is in the manifest, which a build includes, so each window runs a build of its own and the
-      //     third one's was installed last. Once nothing is busy the host hands over to it. Then this window, of the
-      //     build installed first, reloads and so loads after the others: the host stays on the build installed last.
+      // H7. A third window on the same home, Agent Tower installed into its folder after the other two. A build leaves
+      //     VS Code's install stamp out, so the same package would be the first window's build again: one of the files
+      //     the host copies gets a comment in that folder (lib/own-build.js), and the third window's build is the one
+      //     installed last. Once nothing is busy the host hands over to it. Then this window, of the build installed
+      //     first, reloads and so loads after the others: the host stays on the build installed last.
       const from = up ? up[0] : null;
-      c = await second({ 'agentTower.chat.runInBackground': true }, '3');
+      c = await second({ 'agentTower.chat.runInBackground': true }, '3', { ownBuild: true });
       await c.ext('return api.test.sessions();').catch(() => null);
       const moved = from ? await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== from.pid ? now : null; }, 30000) : null;
       const was = copyOf(from), last = copyOf(moved && moved[0]);

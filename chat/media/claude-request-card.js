@@ -1,0 +1,274 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Parts of Claude Code's request card as the Claude Code panel's new look draws them, for the chat page (media/chat.js,
+ * which wires them to its cards). The tests require this file; the page loads it as window.ClaudeRequestCard before
+ * chat.js.
+ *
+ * - A request to edit or write a file (fileCard). Its change keeps one unchanged line with text beside each change:
+ *   the unchanged lines before the first change and after the last are left out, and a longer run between two changes
+ *   is one row, "N unchanged lines" (cardRows). Under the question go the file's folder and, for a write, what it does
+ *   to the file: it creates the file, overwrites it or empties it, or, when the file could not be read, one of two
+ *   (fileEffect); then the lines it adds and removes, unless the change is a whole new file.
+ * - Changes of it rejected one at a time in its diff tab: the host says how many of Claude's changes there are
+ *   (`total`) and how many were rejected, with the change that is left (a 'diffReview' message, reviewOf). The card
+ *   then says so (reviewNote) and shows what is left, its own lines counted; Show Claude's version shows the change
+ *   Claude asked for, and Hide Claude's version goes back. Once all of it is rejected the card offers no Yes, and the
+ *   keys of the two Yes answers press No (rejectsAll, keyedButton).
+ * - Where the second answer keeps its grant: a menu of the places the request offers, in the panel's order and words,
+ *   the place chosen checked (menuPlaces, openPlaceMenu).
+ * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
+ *   answer (entersAnswer, highlighted).
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ClaudeRequestCard = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  /* The unchanged lines kept beside a change. */
+  const CONTEXT = 1;
+  const FILE_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
+  const unchanged = (r) => !!r && (r.k === ' ' || r.k === '~');
+  const hasText = (r) => r.k === ' ' && String(r.t == null ? '' : r.t).trim() !== '';
+  const hidden = (r) => (r.k === '~' ? Math.max(0, Number(r.count) || 0) : 1);
+
+  /* `rows` of a change ({ k: ' ' | '-' | '+' | '~' | '@' | 'f', t, count }) as the card shows them. */
+  function cardRows(rows) {
+    const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
+    if (!list.some((r) => r.k === '+' || r.k === '-')) return list.slice();
+    const out = [];
+    for (let i = 0; i < list.length;) {
+      if (!unchanged(list[i])) { out.push(list[i++]); continue; }
+      let j = i;
+      while (j < list.length && unchanged(list[j])) j++;
+      const run = list.slice(i, j);
+      const head = run.slice(0, CONTEXT).filter(hasText);
+      const tail = run.slice(-CONTEXT).filter(hasText);
+      if (i === 0) out.push(...tail);
+      else if (j === list.length) out.push(...head);
+      else {
+        const left = run.slice(head.length, run.length - tail.length).reduce((n, r) => n + hidden(r), 0);
+        if (left > 1) out.push(...head, { k: '~', count: left }, ...tail);
+        else out.push(...run);
+      }
+      i = j;
+    }
+    return out;
+  }
+
+  /* What a write does to its file. `known` says the file was read for the request (the request has its diff): `change`
+     of kind 'write' then means there was no file. Edits say nothing. */
+  function fileEffect(tool, change, known) {
+    if (tool !== 'Write') return '';
+    const rows = change && Array.isArray(change.rows) ? change.rows : [];
+    const empty = !(change && change.more > 0) && !rows.some((r) => r && (r.k === '+' || r.k === ' ' || r.k === '~'));
+    if (!known) return empty ? 'Creates the file or empties it.' : 'Creates the file or overwrites it.';
+    if (!change || change.kind === 'write') return 'Creates the file.';
+    return empty ? 'Empties the file.' : 'Overwrites the file.';
+  }
+
+  /* What the card says of a review that rejected some of Claude's changes; '' for none rejected. */
+  function reviewNote(review) {
+    const r = review && typeof review === 'object' ? review : null;
+    if (!r || !(r.total > 0) || !(r.rejected > 0)) return '';
+    if (r.rejected >= r.total) return 'You rejected this in the diff tab. Undo there to bring it back.';
+    return `You rejected ${r.rejected} of ${r.total} changes in the diff tab. Choosing Yes applies the rest.`;
+  }
+
+  /* A 'diffReview' message from the host as { requestId, total, rejected, change }, or null for anything else. */
+  function reviewOf(msg) {
+    if (!msg || msg.type !== 'diffReview' || typeof msg.requestId !== 'string' || !msg.requestId) return null;
+    const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+    const total = n(msg.total);
+    const change = msg.change && typeof msg.change === 'object' && Array.isArray(msg.change.rows) ? msg.change : null;
+    return { requestId: msg.requestId, total, rejected: Math.min(total, n(msg.rejected)), change };
+  }
+
+  /* The folder a file is in, as the card names it: within the conversation's folder relative to it (`inFolder` gives
+     the path the page shows), else in full; the folder in full for a file right in the conversation's folder. */
+  function folderOf(path, inFolder) {
+    const p = String(path || '');
+    const dir = (s) => {
+      const t = s.replace(/[\\/]+$/, '');
+      const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
+      return i < 0 ? '' : t.slice(0, i) || t.slice(0, 1);
+    };
+    const shown = typeof inFolder === 'function' ? String(inFolder(p) || '') : p;
+    return dir(shown) || dir(p);
+  }
+
+  /*
+   * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
+   * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
+   * has them; `counts` { added, removed } or null; `note` what it says of a review (`review`, reviewOf's), with
+   * `version` the words of its button ('' for none). After a review, Claude's change is not what Yes makes
+   * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
+   * the button asks for it. `claudes` says the button has asked for Claude's change.
+   */
+  function fileCard(req, change, review, claudes, inFolder) {
+    const r = req && typeof req === 'object' ? req : {};
+    const tool = String(r.tool || '');
+    if (!FILE_TOOLS.has(tool) || !r.path) return null;
+    const note = reviewNote(review);
+    const all = !!note && review.rejected >= review.total;
+    const rest = !!note && !all && !!review.change ? review.change : null;
+    const theirs = !rest || !!claudes;
+    const base = theirs ? change : rest;
+    const shown = base ? { ...base, rows: cardRows(base.rows) } : null;
+    const whole = !base || (tool === 'Write' && base.kind === 'write');
+    const counts = !whole && (!note || !theirs) && (base.added || base.removed) ? { added: base.added || 0, removed: base.removed || 0 } : null;
+    return {
+      change: shown,
+      folder: folderOf(r.path, inFolder),
+      effect: fileEffect(tool, change, r.hasDiff === true),
+      counts,
+      note,
+      version: note && change && change.rows && change.rows.length ? (claudes ? 'Hide Claude’s version' : 'Show Claude’s version') : '',
+      notApplied: !!note && theirs,
+      hidesChange: all && !claudes,
+    };
+  }
+
+  /* Whether every one of Claude's changes in file request `req` was rejected in the diff tab (`review`, reviewOf's).
+     The card then offers no Yes, as the panel's does: No is its highlighted answer. */
+  function rejectsAll(req, review) {
+    const r = req && typeof req === 'object' ? req : {};
+    return FILE_TOOLS.has(String(r.tool || '')) && !!review && review.total > 0 && review.rejected >= review.total;
+  }
+  /* The answer number key `key` presses among `buttons` (each with `dataset.key` and `dataset.decision`), or null. On a
+     card whose change was all rejected (`noYes`), the keys of the two Yes answers press No as No's own key does. */
+  function keyedButton(key, buttons, noYes) {
+    const list = (Array.isArray(buttons) ? buttons : []).filter((b) => b && b.dataset && !b.hidden && !b.disabled);
+    if (noYes && /^[123]$/.test(String(key))) return list.find((b) => b.dataset.decision === 'deny') || null;
+    return list.find((b) => b.dataset.key === String(key)) || null;
+  }
+
+  /* The pieces of `counts` as the card writes them: "+2" and "−2", each only when it is not nought. */
+  function countParts(counts) {
+    if (!counts) return [];
+    const out = [];
+    if (counts.added > 0) out.push({ k: 'add', t: `+${counts.added.toLocaleString('en-US')}` });
+    if (counts.removed > 0) out.push({ k: 'del', t: `−${counts.removed.toLocaleString('en-US')}` });
+    return out;
+  }
+
+  /* Whether Claude Code's second answer names only a switch of mode for this session, which the panel words plainly,
+     with no place to keep it. */
+  function plainGrant(req) {
+    const g = req && typeof req === 'object' && req.allowSession && typeof req.allowSession === 'object' ? req.allowSession : null;
+    if (!g) return false;
+    const some = (v) => Array.isArray(v) && v.some((x) => typeof x === 'string' && x);
+    return !some(g.rules) && !some(g.directories) && g.mode === 'acceptEdits';
+  }
+
+  /* The places of the menu, in the panel's order, with their words: [{ place, label, tip, checked }]. */
+  const MENU_ORDER = ['session', 'localSettings', 'projectSettings', 'userSettings'];
+  const MENU_WORDS = { session: 'This session', localSettings: 'This project (just you)', projectSettings: 'This project (shared)', userSettings: 'All projects' };
+  function menuPlaces(places, place, tips) {
+    const offered = Array.isArray(places) ? places : [];
+    return MENU_ORDER.filter((p) => offered.includes(p)).map((p) => ({ place: p, label: MENU_WORDS[p], tip: (tips && tips[p]) || '', checked: p === place }));
+  }
+  /* Where the menu goes: under `anchor` ({ left, top, bottom }), kept `gap` px inside the `view` ({ width, height });
+     above it when there is no room under it. */
+  function menuSpot(anchor, size, view, gap = 8) {
+    const left = Math.max(gap, Math.min(anchor.left, view.width - gap - size.width));
+    const under = anchor.bottom + 2;
+    const top = under + size.height <= view.height - gap ? under : Math.max(gap, anchor.top - 2 - size.height);
+    return { left, top };
+  }
+  /* The item the keys go to from `at` of `count`: Up and Down round the list, Home and End to its ends; -1 for a key
+     that moves nothing. */
+  function menuStep(at, key, count) {
+    if (!count) return -1;
+    if (key === 'ArrowDown') return at < 0 ? 0 : (at + 1) % count;
+    if (key === 'ArrowUp') return at < 0 ? count - 1 : (at - 1 + count) % count;
+    if (key === 'Home') return 0;
+    if (key === 'End') return count - 1;
+    return -1;
+  }
+
+  let openMenu = null;
+  /* Closes the open place menu, if any, picking nothing. */
+  function closePlaceMenu() {
+    if (openMenu) openMenu.close();
+  }
+  /*
+   * Opens the menu of `places` under `anchor`, `place` checked, in document `doc`. A click on an item, Enter or Space on
+   * it, calls onPick(place) for a place other than the one checked; a click beside the menu, Esc or Tab picks nothing.
+   * Then onClose() is called. `el(tag, cls, text)` makes its elements.
+   */
+  function openPlaceMenu({ doc, el, anchor, places, place, tips, onPick, onClose }) {
+    closePlaceMenu();
+    const view = doc.defaultView || { innerWidth: 800, innerHeight: 600 };
+    const cover = el('div', 'cc-place-cover');
+    const menu = el('div', 'cc-place-menu');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Where this is saved');
+    const items = menuPlaces(places, place, tips).map((p) => {
+      const b = el('button', 'cc-place-item');
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', p.checked ? 'true' : 'false');
+      if (p.tip) { b.title = p.tip; b.setAttribute('aria-description', p.tip); }
+      b.dataset.place = p.place;
+      b.append(el('span', `cc-place-check${p.checked ? ' codicon codicon-check' : ''}`), el('span', 'cc-place-label', p.label));
+      return b;
+    });
+    menu.append(...items);
+    cover.append(menu);
+    let done = false;
+    const close = (picked) => {
+      if (done) return;
+      done = true;
+      if (openMenu && openMenu.menu === menu) openMenu = null;
+      cover.remove();
+      if (typeof anchor.removeAttribute === 'function') anchor.removeAttribute('data-open');
+      if (picked && picked !== place && typeof onPick === 'function') onPick(picked);
+      if (typeof onClose === 'function') onClose();
+    };
+    cover.addEventListener('mousedown', (e) => { if (e.target === cover) e.preventDefault(); });
+    cover.addEventListener('click', (e) => { if (e.target === cover) close(''); });
+    menu.addEventListener('click', (e) => {
+      const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.cc-place-item') : null;
+      if (b) { e.stopPropagation(); close(b.dataset.place); }
+    });
+    /* The page's own keys (the numbers that answer the request, Esc that declines it) wait while the menu is open. */
+    menu.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(''); return; }
+      const at = items.indexOf(doc.activeElement);
+      const to = menuStep(at, e.key, items.length);
+      if (to >= 0) { e.preventDefault(); items[to].focus(); }
+    });
+    doc.body.append(cover);
+    anchor.setAttribute('data-open', '');
+    const rect = anchor.getBoundingClientRect();
+    const box = menu.getBoundingClientRect();
+    const spot = menuSpot(rect, { width: box.width, height: box.height }, { width: view.innerWidth, height: view.innerHeight });
+    menu.style.left = `${Math.round(spot.left)}px`;
+    menu.style.top = `${Math.round(spot.top)}px`;
+    (items.find((b) => b.getAttribute('aria-checked') === 'true') || items[0] || menu).focus();
+    openMenu = { menu, close };
+    return openMenu;
+  }
+
+  /* Whether key event `e` answers the open request: Enter with no modifier, not while composing, with the focus in the
+     empty message box `box`, or on the page's body or nowhere, and no list of the page open (`listOpen`). */
+  function entersAnswer(e, { active, box, body, listOpen } = {}) {
+    if (!e || e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (listOpen) return false;
+    if (!active || active === body) return true;
+    return !!box && active === box && !String(box.value == null ? '' : box.value).trim();
+  }
+  /* The highlighted answer of a request's `buttons`: the first one shown that can be pressed, or null. */
+  function highlighted(buttons) {
+    return (Array.isArray(buttons) ? buttons : []).find((b) => b && b.dataset && b.dataset.decision && !b.hidden && !b.disabled) || null;
+  }
+
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, fileCard, rejectsAll, keyedButton, countParts, plainGrant, menuPlaces, menuSpot,
+    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, MENU_ORDER, MENU_WORDS };
+}));

@@ -88,6 +88,10 @@ const CALLS_KEPT = 8;
 const ASKED_MS = 30 * 60 * 1000;
 const NOT_ASKED = 'the user typed nothing in this conversation in the 30 minutes before this rename, so it is not one the user asked for; '
   + 'rename it without asked, or suggest the title in your reply';
+/* When the latest of those messages is one a supervisor passed on, the reason says so: the user may have typed less
+   than 30 minutes ago, but not since. */
+const RELAYED = 'the latest message here before this rename that speaks for the user is one a supervisor passed on, so it is '
+  + 'not one the user asked for; rename it without asked, or suggest the title in your reply';
 
 /* When this window does not show a conversation, it waits OTHERS_WAIT_MS so a window showing it can take the
    rename request first. For a Claude Code conversation no window watches, as when it runs in a terminal or
@@ -129,11 +133,11 @@ function typedText(r) {
 }
 const typedByUser = (text) => !!String(text || '').trim() && !supervisorOf(text) && !notTyped(text) && !senderOf(text) && !taskNoticeOf(text);
 /* Going back from a call over messages' texts (`textAt(j)`, j down from `from`): when the user typed the latest one
-   that speaks for the user, or 0 when that is one a supervisor passed on or there is none. */
+   that speaks for the user, -1 when that is one a supervisor passed on, or 0 when there is none. */
 function typedBefore(from, textAt, timeAt) {
   for (let j = from; j >= 0; j--) {
     const text = textAt(j);
-    if (supervisorOf(text)) return 0;
+    if (supervisorOf(text)) return -1;
     if (typedByUser(text)) return timeAt(j) || 0;
   }
   return 0;
@@ -142,7 +146,7 @@ function typedBefore(from, textAt, timeAt) {
 /*
  * The Bash call in Claude Code transcript `file` that ran retitle.py for `want` ({ title, asked, suggest }), no older
  * than SEEN_MS and not in `used`: { id, at, typedAt }, typedAt when the user typed the latest message before it that
- * speaks for the user (typedBefore), or null.
+ * speaks for the user, or -1 or 0 as typedBefore gives it; or null.
  */
 function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {}) {
   const recs = tailRecords(file);
@@ -290,9 +294,12 @@ function createRetitles(deps) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const same = (c, w) => c.title === w.title && c.asked === w.asked && c.suggest === w.suggest;
 
-  /* When the user typed the latest message in conversation `id` that speaks for the user, or 0 when that is one a
-     supervisor passed on or there is none (typedBefore). */
-  const typedNow = (id) => { const t = lastTyped.get(id) || 0; return t > (lastRelayed.get(id) || 0) ? t : 0; };
+  /* When the user typed the latest message in conversation `id` that speaks for the user, -1 when that is one a
+     supervisor passed on, or 0 when there is none (typedBefore). */
+  const typedNow = (id) => {
+    const t = lastTyped.get(id) || 0, r = lastRelayed.get(id) || 0;
+    return r && r >= t ? -1 : t;
+  };
   function saw(id, call, into = calls, at = now()) {
     const list = (into.get(id) || []).filter((c) => now() - c.at < SEEN_MS);
     list.push({ ...call, at, typedAt: typedNow(id) });
@@ -403,6 +410,7 @@ function createRetitles(deps) {
       const tooWide = titles.checkWidth(title);
       if (tooWide) return refused(tooWide);
       const at = seen.typedAt;
+      if (at === -1) return refused(RELAYED);
       if (!at || now() - at > ASKED_MS) return refused(NOT_ASKED);
       if ((await stored(id)) === title) return { outcome: 'done', reason: '', title };
       return renamed(id, title, 'user');

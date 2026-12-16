@@ -72,7 +72,7 @@ test('New and Resume session wait for words, as on the panel; words find an acti
   assert.deepEqual(shown('resume'), ['Session:Resume session']);
   assert.deepEqual(shown('history'), ['Session:Resume session'], "by the command's own name");
   assert.equal(shown('chat')[0], 'Session:New session', "by its title on Codex's page, New chat");
-  assert.deepEqual(C.slashEnter({ items: C.slashItems(AGENT, PAGE, 'new', how), index: 0, query: 'new', moved: false }), { pick: 0 }, '/new and Enter opens a new conversation');
+  assert.deepEqual(C.slashEnter({ items: C.slashItems(AGENT, PAGE, 'new', how), index: 0, query: 'new' }), { pick: 0 }, '/new and Enter opens a new conversation');
   assert.deepEqual(shown('gooal'), ['Codex:goal'], "Codex's matcher for its own");
   assert.deepEqual(shown('comp'), ['Codex:compact']);
 });
