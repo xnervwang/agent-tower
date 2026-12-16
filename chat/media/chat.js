@@ -3485,7 +3485,9 @@
     if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
     if (item.name === 'WebSearch') return { name: 'Web search', summary: String(item.summary || '') };
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
-    return (CLOUD && CLOUD.ownRow(item)) || mcpRow(item);
+    const mcp = mcpRow(item);
+    if (mcp) return mcp;
+    return CLOUD ? CLOUD.ownRow(item) : null;
   }
   /* A call of an MCP tool named as the Claude Code panel names its row, "Importer MCP" and "import details" (O.mcpHead),
      marked `mcp`; null for any other call, and for the editor's problems, which have a row of their own
