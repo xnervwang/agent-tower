@@ -78,7 +78,8 @@
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
  * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
  * did not finish. A subagent started in the background (run_in_background) goes on after its call's result, which says
- * it was launched: it ends with the notice of its task (<task-notification>), done, failed or stopped as that says, its
+ * it was launched: it ends with the notice of its task (<task-notification>, its record or, for one the program took up
+ * while a turn ran and kept only as a queued_command attachment, that), done, failed or stopped as that says, its
  * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
  * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
  * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
@@ -845,8 +846,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const q = queuedUserOf(r);
       const own = !!q && !q.isSidechain && sentWhileRunning(r, q);
       const qo = q && !q.isSidechain ? originOf(q) : '';
-      /* A task's notice the program took up while a turn ran, often kept only so: the commands and monitors it ends. */
-      if (qo === 'task-notification') out.push(...noticedEnds(q));
+      /* A task's notice the program took up while a turn ran, often kept only so: the commands and monitors it ends, and
+         the background subagent it ends, unless the notice's own record, which gives that end, is in the transcript. */
+      if (qo === 'task-notification') {
+        out.push(...noticedEnds(q));
+        const done = recordIds.has(q.uuid) ? null : backgroundEnd(q);
+        if (done) out.push(done);
+      }
       if ((!own && !SPOKEN.has(qo)) || heard.has(q.uuid) || (q.uuid !== r.uuid && recordIds.has(q.uuid))) continue;
       heard.add(q.uuid);
       flushCompaction();

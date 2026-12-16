@@ -210,6 +210,33 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([at(shown, 'tb1'), at(shown, 'tb2')], [T0 + 13000, T0 + 16000], 'at the time of the record of its end');
 
   {
+    /* A background subagent whose end the program took up while a turn ran, its notice kept only as a queued command,
+       and one whose notice is kept both ways. */
+    const ASID = '9b8a7f6e-5d4c-4b3a-8f2e-1d0c9b8a7f6e';
+    const af = path.join(dir, `${ASID}.jsonl`);
+    const arec = (o) => JSON.stringify({ isSidechain: false, cwd: '/w', sessionId: ASID, timestamp: new Date(t0 += 1000).toISOString(), ...o });
+    const agentCall = (uuid, tool, title) => arec({ type: 'assistant', uuid, message: { id: `msg_${uuid}`, role: 'assistant', model: 'claude-fake-1',
+      content: [{ type: 'tool_use', id: tool, name: 'Agent', input: { description: title, prompt: 'look', run_in_background: true } }], usage: U, stop_reason: 'tool_use' } });
+    const launched = (uuid, tool, agent) => arec({ type: 'user', uuid, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tool, content: 'Async agent launched successfully.', is_error: false }] },
+      toolUseResult: { isAsync: true, status: 'async_launched', agentId: agent } });
+    const agentEnd = (agent, tool, title, report) => `<task-notification>\n<task-id>${agent}</task-id>\n<tool-use-id>${tool}</tool-use-id>\n<status>completed</status>\n<summary>Agent "${title}" finished</summary>\n<result>${report}</result>\n</task-notification>`;
+    const both = agentEnd('a2', 'ag2', 'Second look', 'Also fine.');
+    fs.writeFileSync(af, [
+      arec({ type: 'user', uuid: id(61), message: { role: 'user', content: [{ type: 'text', text: 'Look into it' }] } }),
+      agentCall(id(62), 'ag1', 'First look'), launched(id(63), 'ag1', 'a1'),
+      agentCall(id(64), 'ag2', 'Second look'), launched(id(65), 'ag2', 'a2'),
+      arec({ type: 'assistant', uuid: id(66), message: { id: 'msg_66', role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'Working.' }], usage: U, stop_reason: 'end_turn' } }),
+      arec({ type: 'user', uuid: id(67), message: { role: 'user', content: [{ type: 'text', text: 'Any news?' }] } }),
+      arec({ type: 'attachment', uuid: id(68), attachment: { type: 'queued_command', commandMode: 'task-notification', prompt: agentEnd('a1', 'ag1', 'First look', 'All fine.') } }),
+      arec({ type: 'attachment', uuid: id(69), attachment: { type: 'queued_command', commandMode: 'task-notification', prompt: both, source_uuid: id(70) } }),
+      arec({ type: 'user', uuid: id(70), origin: { kind: 'task-notification' }, message: { role: 'user', content: both } }),
+      arec({ type: 'assistant', uuid: id(71), message: { id: 'msg_71', role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'Both are done.' }], usage: U, stop_reason: 'end_turn' } }),
+    ].join('\n') + '\n');
+    const subs = (await H.historyOf(af)).filter((e) => e.type === 'subagent' && !e.event && e.status !== 'running').map((e) => [e.childId, e.status, e.summary || '']);
+    eq(subs, [['ag1', 'done', 'All fine.'], ['ag2', 'done', 'Also fine.']],
+      'replay: a background subagent whose notice was kept only as a queued command ends done with its report, not stopped at the end of the replay; one whose notice is kept both ways ends once');
+  }
+  {
     /* The same command's end, live and replayed, is the same event. */
     const m = mapper();
     m.startTurn('t1');
