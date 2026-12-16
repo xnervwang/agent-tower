@@ -9629,7 +9629,14 @@
     paintImplement();
   }
   /* Implement this plan? over the box, for the plan the last turn proposed in plan mode; only the log's rows after
-     your last message are read. */
+     your last message are read. While it asks, the plan's row has the ringed dot of a row that waits for your answer
+     (data-asked, an attribute, which the row's class drawn anew leaves), as the Claude Code panel's new look rings the
+     row of a plan it asks you to accept; and the plan opens beside the conversation, the focus left here, as that panel
+     opens it with the question: once for each plan, and only for one a turn proposed while the page was open
+     (T.opensPlanBeside). A sub-agent's page that takes no message shows no question. */
+  let askedPlanRow = null;
+  let implementSawWork = false;
+  const plansOpened = new Set();
   function paintImplement() {
     const tail = [];
     for (let i = ordered.length - 1; i >= 0; i--) {
@@ -9638,7 +9645,17 @@
       tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state });
       if (it.kind === 'user') break;
     }
+    if (head && head.status !== 'idle') implementSawWork = true;
     const id = caps.implementPlan ? T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered }) : '';
+    const row = id && !document.body.classList.contains('cx-child-ro') ? nodes.get(id) : null;
+    const rowEl = row && row.planRow ? row.el : null;
+    if (askedPlanRow && askedPlanRow !== rowEl) delete askedPlanRow.dataset.asked;
+    if (rowEl) rowEl.dataset.asked = 'true';
+    askedPlanRow = rowEl;
+    if (rowEl && T.opensPlanBeside(id, { live: implementSawWork, opened: plansOpened })) {
+      plansOpened.add(id);
+      if (row.item && row.item.text) api.postMessage({ type: 'cxShowPlan', text: row.item.text, beside: true });
+    }
     if (implementBox.dataset.plan === id && implementBox.hidden === !id) return;
     implementBox.dataset.plan = id;
     implementBox.hidden = !id;
