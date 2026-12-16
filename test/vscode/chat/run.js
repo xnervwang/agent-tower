@@ -3922,6 +3922,10 @@ async function main() {
     /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
        resolves to, on the stand-in claude program (lib/claude-default-label.js). */
     if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The knob of a switch that is off, in the model menu and the command menu, in the panel's quiet ink and drawn at four
+       fifths of its size outside a high contrast theme, whole once the switch is on, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-switch-off-knob.js). */
+    if (!real && step('claude-switch-off-knob')) await require('./lib/claude-switch-off-knob').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
