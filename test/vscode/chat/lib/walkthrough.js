@@ -8,7 +8,9 @@
  * opens it on its first step, Your AI coding partners, as the Claude Code panel's walkthrough opens on Your AI coding
  * partner: expanded and ticked at once, with no button, the picture of the New bar's agent menu beside it
  * (images/walkthrough/welcome.md) and under the picture a line on how to pick the agent. The three steps that follow
- * keep their buttons. Closed and opened again, the walkthrough still has its first step ticked.
+ * keep their buttons. Closed and opened again, the walkthrough still has its first step ticked. The chat tabs' group is
+ * locked, so the walkthrough opens in a group beside it, too narrow for VS Code to draw the picture: its group is
+ * maximized first, as a user widens it to see the picture.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 const TITLES = ['Your AI coding partners', 'Start a conversation', 'Chat with the agent', 'Find your conversations'];
@@ -31,7 +33,8 @@ async function run(t) {
       try {
         const m = await f.evaluate(() => {
           const img = document.querySelector('img[alt="Welcome to Agent Tower"]');
-          return img ? { loaded: img.complete && img.naturalWidth > 0, natural: [img.naturalWidth, img.naturalHeight], shown: img.clientWidth, text: document.body.innerText } : null;
+          const r = img ? img.getBoundingClientRect() : null;
+          return img ? { loaded: img.complete && img.naturalWidth > 0, natural: [img.naturalWidth, img.naturalHeight], shown: Math.round(r.width), text: document.body.innerText } : null;
         });
         if (m) return m;
       } catch (_) { /* a frame going away */ }
@@ -44,18 +47,21 @@ async function run(t) {
 
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await open();
+  /* With the walkthrough in front, its group takes the whole editor area. */
+  await until(async () => ((await steps()).length ? true : null), 30000);
+  await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizeEditorGroup"); return true;').catch(() => {});
   const shown = await until(async () => { const s = await steps(); return s.length === TITLES.length ? s : null; }, 30000) || await steps();
   check(shown.map((s) => s.title).join(' | ') === TITLES.join(' | '),
     'Open Walkthrough shows the four steps of Get started with Agent Tower, the first one introducing the agents', shown.map((s) => s.title));
   const first = shown[0] || {};
   check(first.expanded && first.ticked && !first.buttons.length && shown.slice(1).every((s) => !s.ticked && !s.expanded),
     'the first step, Your AI coding partners, opens expanded and ticked, with no button, and the others are not ticked', shown);
-  const pic = await until(async () => { const m = await picture(); return m && m.loaded ? m : null; }, 20000) || await picture();
-  check(!!pic && pic.loaded && pic.natural[0] === 696 && pic.natural[1] === 446 && pic.text.includes(UNDER_PICTURE),
-    'beside it the picture of the New bar\'s agent menu is loaded, with the line on choosing the agent under it', pic && { ...pic, text: pic.text.slice(0, 300) });
+  const pic = await until(async () => { const m = await picture(); return m && m.loaded && m.shown > 300 ? m : null; }, 20000) || await picture();
+  check(!!pic && pic.loaded && pic.natural[0] === 696 && pic.natural[1] === 446 && pic.shown > 300 && pic.text.includes(UNDER_PICTURE),
+    'beside it the picture of the New bar\'s agent menu is drawn, with the line on choosing the agent under it', pic && { ...pic, text: pic.text.slice(0, 300) });
   await page.mouse.move(2, 450);
   await shot('walkthrough-01-first-step', { part: EDITOR, features: ['walkthrough', 'walkthrough first step'],
-    expect: 'A Welcome tab with the walkthrough "Get started with Agent Tower". On the left four steps: "Your AI coding partners" open, a ticked circle before it and under it the line "Agent Tower runs conversations with Claude Code, Codex and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands." and no button; under it the closed steps "Start a conversation", "Chat with the agent" and "Find your conversations", each with an empty circle. On the right a picture of a side bar: the New bar at the top and an open menu listing OpenCode, Claude Code with a tick and Codex, each with its logo, and "No conversations yet" below; under the picture one line saying to click the logo at the left end of the New bar to choose the agent. Nothing cut off, no broken image.' });
+    expect: 'A Welcome tab across the whole editor area with the walkthrough "Get started with Agent Tower". On the left four steps: "Your AI coding partners" open, a ticked circle before it and under it the line "Agent Tower runs conversations with Claude Code, Codex and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands." and no button; under it the closed steps "Start a conversation", "Chat with the agent" and "Find your conversations", each with an empty circle. On the right a picture of a side bar: the New bar at the top and an open menu listing OpenCode, Claude Code with a tick and Codex, each with its logo, and "No conversations yet" below; under the picture one line saying to click the logo at the left end of the New bar to choose the agent. Nothing cut off, no broken image.' });
 
   /* The second step still has its button, which starts a conversation (not clicked here). */
   await page.locator('.getting-started-step', { hasText: TITLES[1] }).first().click().catch(() => {});
