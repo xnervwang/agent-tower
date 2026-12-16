@@ -628,6 +628,7 @@
  *     destination: string, where: string, file: string
  *   },
  *   places?: Array<{ destination: string, where: string, file: string, hint: string, label: string }>,
+ *   noAllowSession?: true,
  *   choices?: Array<{ id: string, label: string, description?: string }>,
  *   plan?: string,
  *   heading?: string,
@@ -656,11 +657,14 @@
  * "Bash(npm test *) for this project (just you)", for a button that reads "Allow <label>"; `rules` each rule as the
  * settings file writes it, `directories` the folders it opens, `mode` a permission mode it switches to; `destination`
  * the program's name for where it is kept (localSettings, projectSettings, userSettings, session), `where` that place in
- * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and a
- * page may leave that choice out. `places`, from Claude Code, when the grant names rules or folders the user may keep
+ * words and `file` the settings file ('' for the session). Without it, and without `noAllowSession`, the program offered
+ * something a page cannot name, and the answer keeps words of its own. `places`, from Claude Code, when the grant names rules or folders the user may keep
  * elsewhere: each place by the same names, in the order a page goes through them (Claude Code's own: localSettings,
  * userSettings, projectSettings, session), with `where` and `file` as above, `hint` the line Claude Code's prompt shows
  * for it and `label` allowSession's label were it kept there.
+ * `noAllowSession`, from Claude Code, marks a request its panel answers with no allowSession at all: the program
+ * suggested nothing to keep, as for a long chain of commands, or asked for no such answer. The request then has
+ * neither `allowSession` nor `places`, and a page leaves that answer out, as the panel does.
  * `cwd`, from Codex, is the folder of the command it asks about. Codex's `tool` is the name its hooks give the tool:
  * Bash or write_stdin for a command, request_permissions for permissions, mcp__<server>__<tool> for an MCP tool.
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:

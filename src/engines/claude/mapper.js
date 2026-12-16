@@ -36,7 +36,8 @@
  * call: from then until the call's result the conversation's runInBackground() can move it to the background.
  *
  * A permission request carries what allowing the call in the project grants (allowSessionOf()), from the program's
- * permission_suggestions: the rules and folders, and the settings file they are kept in.
+ * permission_suggestions: the rules and folders, and the settings file they are kept in; or, when the program suggests
+ * nothing, that there is no such answer (offersAllowSession()).
  *
  * Every turn ends with a result message, which carries the stop reason, the whole session's cost so far and the
  * figures of each model; its usage event has what the turn cost beyond what costReport() gave of it while it ran.
@@ -749,13 +750,28 @@ function allowSessionOf(suggestions, at = '') {
 }
 
 /*
+ * Whether Claude Code's panel offers its second answer, the one that allows the call from now on, for can_use_tool
+ * request `req`: only when the program suggests something to keep (permission_suggestions, of which it gives none for
+ * a long chain of commands) and does not ask for no such answer (suppress_always_allow_rule, or a plugin's request).
+ */
+function offersAllowSession(req) {
+  const list = req.permission_suggestions;
+  return Array.isArray(list) && list.length > 0 && req.suppress_always_allow_rule !== true && typeof req.plugin !== 'string';
+}
+
+/*
  * The PermissionRequest (src/engines/contract.js) of a can_use_tool request. When what allowing the call grants names
  * rules or folders, `places` says what allowSession would be for each place a page can keep it in instead, in PLACES
  * order: [{ destination, where, file, hint, label }], `hint` the line Claude Code's prompt shows for that place and
- * `label` allowSession's label for it. The page gives the one chosen back with its answer (respondPermission()).
+ * `label` allowSession's label for it. The page gives the one chosen back with its answer (respondPermission()). A
+ * request the panel offers no second answer for (offersAllowSession()) carries `noAllowSession: true` and neither.
  */
 function permissionOf(req) {
   const out = requestOf(req);
+  if (!offersAllowSession(req)) {
+    out.noAllowSession = true;
+    return out;
+  }
   const allowSession = allowSessionOf(req.permission_suggestions);
   if (allowSession) out.allowSession = allowSession;
   if (allowSession && (allowSession.rules.length || allowSession.directories.length)) {
@@ -1580,6 +1596,6 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf };

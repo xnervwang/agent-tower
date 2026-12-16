@@ -13,7 +13,8 @@
  *               out as typed. Esc there does nothing, and Tab leaves it for the answers.
  *   the answer  an allow sends the command as the box then reads (textOf) in place of the call's own (changedOf); the
  *               answer that allows it from now on stays only while every rule it grants covers the changed command
- *               (grantCovers), and No and the box for other words then move up a number (answerKeys)
+ *               (grantCovers), and No and the box for other words then move up a number (answerKeys), as they do on
+ *               any request that offers no such answer
  *   hidden characters  a command with a character that turns the direction of the text around it shows each as
  *               «U+XXXX» and cannot be changed: the box takes the focus and its text can be selected, and a line under
  *               the box says why
@@ -304,13 +305,14 @@
 
   /*
    * The answers of request card `entry` (chat.js: decide, denyRow) for request `requestId` asking `req`, an open one
-   * whose answers are its own three, as the panel numbers them once the command was changed: while what the second
-   * answer grants does not cover the changed command, that answer is hidden, No is 2 and the box for other words 3;
-   * else they are 2, 3 and 4 again. Returns whether it is hidden; the key of the box for other words is entry.denyKey.
+   * whose answers are its own three, as the panel numbers them: while the request offers no second answer
+   * (`noAllowSession`, src/engines/contract.js), or once the command was changed, while what that answer grants does
+   * not cover the changed command, that answer is hidden, No is 2 and the box for other words 3; else they are 2, 3
+   * and 4. Returns whether it is hidden; the key of the box for other words is entry.denyKey.
    */
   function answerKeys(entry, requestId, req) {
     const changed = changedOf(requestId, req);
-    const off = changed !== null && !grantCovers(req.allowSession, req.command, changed);
+    const off = req.noAllowSession === true || (changed !== null && !grantCovers(req.allowSession, req.command, changed));
     const [, always, no] = entry.decide || [];
     if (always) always.hidden = off;
     if (no) no.dataset.key = off ? '2' : '3';

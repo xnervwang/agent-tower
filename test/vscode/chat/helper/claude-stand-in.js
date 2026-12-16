@@ -28,7 +28,8 @@
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
  * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added,
  * `ask(request)`, which sends a control request to the engine and resolves with the
- * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call), and
+ * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
+ * what it suggests keeping as withSuggestions() gives it), and
  * `end(text, extra)`, which ends the turn with its result; a turn that returns without ending is ended with no words.
  * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
  * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
@@ -52,6 +53,18 @@ const path = require('path');
 const VERSION = '2.1.346';
 /* How long apart a short turn's steps come: the message taken, the answer, the result. */
 const SHORT_MS = 300;
+/* The permission_suggestions of a can_use_tool request a turn sends without any: one update that names nothing to keep,
+   so that its card has the second answer, as the program's requests nearly always do, in the words Claude Code's panel
+   gives one it cannot name. A request a turn sends with `permission_suggestions: null` goes without them, as the
+   program sends one for a long chain of commands, and its card has no second answer. */
+const UNNAMED = Object.freeze([Object.freeze({ type: 'addRules', rules: Object.freeze([]), behavior: 'allow', destination: 'session' })]);
+function withSuggestions(request) {
+  if (!request || request.subtype !== 'can_use_tool') return request;
+  if (!('permission_suggestions' in request)) return { ...request, permission_suggestions: UNNAMED };
+  if (request.permission_suggestions !== null) return request;
+  const { permission_suggestions: none, ...rest } = request;
+  return rest;
+}
 
 /* The reply alone of a message that asks for a quiet reply or for one word, or null for the full turn. */
 function shortReply(text) {
@@ -164,7 +177,7 @@ function main() {
   const ask = (request) => new Promise((resolve) => {
     const requestId = id('req');
     asked.set(requestId, resolve);
-    out({ type: 'control_request', request_id: requestId, request });
+    out({ type: 'control_request', request_id: requestId, request: withSuggestions(request) });
   });
   /* The turn a message names, `[turn:<name>] words`, or null for TURN. */
   const named = (words) => {
@@ -308,4 +321,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, shortReply, transcriptOf };
+module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, shortReply, transcriptOf, withSuggestions };
