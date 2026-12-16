@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Codex page's side of Codex's approvals, questions and stopping (media/codex-composer.js, src/host/codex-composer.js):
- * the Open link of a server's Action required card, and how chat.js hands them to the part.
+ * the address a server asks you to open, which the host opens only over https, and how chat.js hands them to the part.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -78,32 +78,6 @@ test('only an https address is opened from a server\'s card', () => {
   }
 });
 
-test('Open link opens the page first and becomes Continue, whose press answers', () => {
-  const { part, posted } = makePart();
-  const open = el('button', 'primary', 'Open link');
-  open.dataset.decision = 'open';
-  const later = el('button', '', 'Not now');
-  later.dataset.decision = 'decline';
-  const entry = { item: { requestId: 'r1', request: { url: 'https://ledger.example.com/login', choices: [{ id: 'open' }, { id: 'decline' }] } }, decide: [open, later] };
-  assert.equal(part.openFirst(entry, 'decline'), false, 'Not now answers at once');
-  assert.equal(part.openFirst(entry, 'open'), true, 'the first press opens the page');
-  assert.deepEqual(posted.filter((m) => m.type === 'codexOpenUrl'), [{ type: 'codexOpenUrl', url: 'https://ledger.example.com/login' }]);
-  assert.equal(open.textContent, 'Continue');
-  assert.equal(part.openFirst(entry, 'open'), false, 'Continue answers');
-  assert.equal(posted.filter((m) => m.type === 'codexOpenUrl').length, 1, 'and opens nothing more');
-  assert.equal(part.openFirst({ item: { request: { choices: [{ id: 'open' }] } }, decide: [] }, 'open'), false, 'a card without a page to open answers at once');
-});
-
-test('an address that is not https is not opened, and the page says so', () => {
-  const { part, posted, notes } = makePart();
-  const open = el('button', 'primary', 'Open link');
-  open.dataset.decision = 'open';
-  assert.equal(part.openFirst({ item: { request: { url: 'http://ledger.example.com' } }, decide: [open] }, 'open'), true);
-  assert.equal(posted.filter((m) => m.type === 'codexOpenUrl').length, 0);
-  assert.match(notes[0], /not https/);
-  assert.equal(open.textContent, 'Continue');
-});
-
 test('the host opens only an https page in the browser', async () => {
   const opened = [];
   const vscode = { env: { openExternal: async (u) => { opened.push(String(u)); return true; } }, Uri: { parse: (s) => ({ toString: () => s }) }, window: {} };
@@ -114,10 +88,6 @@ test('the host opens only an https page in the browser', async () => {
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(opened, ['https://ledger.example.com/login']);
   part.dispose();
-});
-
-test('chat.js lets the part open a card\'s page before it answers', () => {
-  assert.match(PAGE, /function answer\(entry, decision\) \{\n {4}if \(entry\.approvalCard\) \{ answerApproval\(entry, decision\); return; \}\n.*\n {4}if \(CX && CX\.openFirst\(entry, decision\)\) return;/);
 });
 
 /* The suggestion's card, in the message box's place in the dock. */
