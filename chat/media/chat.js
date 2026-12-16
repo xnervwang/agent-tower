@@ -10229,13 +10229,13 @@
         row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
       } else {
-        /* A file or folder by its name, then the folder it is in ("expenses/"), as Claude Code's panel lists them; none
-           for one at the top of the folder. Its name marks the words typed after the last /, \ or : letter by
-           letter, as the panel marks them. */
+        /* A file or folder by its name, a folder's with a / after it ("artifacts/"), then the folder it is in
+           ("expenses/"), as Claude Code's panel lists them; none for one at the top of the folder. Its name marks the
+           words typed after the last /, \ or : letter by letter, as the panel marks them. */
         const rel = String(it.rel || '');
         const dir = rel.slice(0, Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
         const typed = String(menu.token.query || '').replace(/^.*[/\\:]/, '');
-        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
+        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.folder ? `${it.name}/` : it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
       }
       rows.push(row);
     });
