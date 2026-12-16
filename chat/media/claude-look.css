@@ -25,8 +25,17 @@
    --cc-well, --cc-card-well   the dark well of a control on the page, and of a command or a box on a card
    --cc-card-edge the edge of a card with the focus in it: Claude's orange (--cc-edge), else the text colour a third of
                   the way over the raised surface, the contrast border in a high contrast theme
-   --cc-main-button-border   the edge of a main button: the theme's, else its fill */
+   --cc-main-button-border   the edge of a main button: the theme's, else its fill
+   --cc-main-hover   a main button's fill under the pointer in a high contrast theme: its words' colour 14% into its fill
+                  in a dark one, the button's words 12% into the button's colour in a light one
+   --cc-theme-accent   the page's accent with no see-through left in it, the ring round an answer with the focus
+   --cc-success-mark   Claude's green for what went well: lighter in a dark theme, darker in a light one, darker still
+                  in a light high contrast one
+   --cc-icon      the size of a mark drawn in lines: the words' size and 3px, down to an even number, from 16 to 20px */
 body:not([data-agent="Codex"]) {
+  --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
+  --cc-theme-accent: oklab(from var(--at-accent) l a b / 1);
+  --cc-success-mark: #5fb983;
   --cc-primary: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
   --cc-faded: color-mix(in oklab, var(--cc-primary) 80%, var(--at-bg));
   --cc-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
@@ -65,6 +74,7 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-scrim: color-mix(in srgb, color-mix(in srgb, var(--at-bg) 50%, black) 36%, transparent);
   --cc-well: #00000008;
   --cc-card-well: #00000008;
+  --cc-success-mark: #2b9459;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-primary: var(--vscode-foreground);
@@ -83,6 +93,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-scrim: #000000bf;
   --cc-main-fill: oklab(from var(--cc-primary) max(l, .9) a b / 1);
   --cc-main-text: oklab(from var(--at-bg) min(l, .2) a b / 1);
+  --cc-main-hover: color-mix(in srgb, var(--cc-main-text) 14%, var(--cc-main-fill));
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --cc-main-hover: color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background));
+  --cc-success-mark: #1f7a47;
 }
 
 /* ---------- a request card ---------- */
@@ -845,6 +860,15 @@ body:not([data-agent="Codex"]) .cl-cover .cl-section {
 body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary {
   box-shadow: inset 0 0 0 1px var(--cc-main-button-border);
 }
+/* The answer with the focus ringed 1px wide, 1px out, in the page's accent with nothing of the page showing through it,
+   however the focus came to it; under the pointer the main answer's edge takes its hover colour along with its fill. */
+body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus {
+  outline: 1px solid var(--cc-theme-accent);
+  outline-offset: 1px;
+}
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--at-main-button-hover);
+}
 /* Slash commands: 600px wide as the panel's; its filter in the page's well, 29px in for the glass, an accent edge with
    the focus; each command 4px over and under, its name in a medium weight in the read ink, its line at 12/13 of the
    words on lines 1.4 high in the dialog's quiet ink. */
@@ -945,6 +969,20 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:n
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after {
   background: none;
+}
+/* A dialog's answers: the ring round the one with the focus 2px wide, the edge of the one under the pointer in the
+   accent, the main one then on its hover fill and the other left unfilled. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover {
+  --at-main-button-hover: var(--cc-main-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus-visible {
+  outline-width: 2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--cc-theme-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:not(.primary):hover:not(:disabled) {
+  background: var(--at-quiet-button-fill);
 }
 
 /* ---------- the sign-in page ---------- */

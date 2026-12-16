@@ -416,13 +416,32 @@
     save: 'Save to file',
   });
 
+  /* The two marks the dialog draws as the panel's new look draws its marks, in lines rather than the icon font's glyphs:
+     the check before "Copied to clipboard" and the close button's cross, each a path in a 16-unit square;
+     claude-export.css sizes, strokes and colours them. */
+  const SIGNS = Object.freeze({
+    check: 'M2.625 8 6.75 12.375 13.375 3.625',
+    close: 'M3.625 3.625 12.375 12.375M12.375 3.625 3.625 12.375',
+  });
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function sign(name) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', `cl-sign cl-sign-${name}`);
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(SVG_NS, 'path');
+    line.setAttribute('d', SIGNS[name]);
+    svg.append(line);
+    return svg;
+  }
+
   /*
-   * deps: api (postMessage), el(tag, cls, text), icon(name), items() the page's rows in order, head() the conversation's
-   * head (its `earlier` says the page holds only the latest turns), input (the message box, focused again when the
-   * dialog closes), now() the time the file's name takes.
+   * deps: api (postMessage), el(tag, cls, text), items() the page's rows in order, head() the conversation's head (its
+   * `earlier` says the page holds only the latest turns), input (the message box, focused again when the dialog
+   * closes), now() the time the file's name takes.
    */
   function create(deps) {
-    const { el, icon, api } = deps;
+    const { el, api } = deps;
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
     let dialog = null;
     let seq = 0;
@@ -441,7 +460,7 @@
     }
     function status(text, failed) {
       if (!dialog) return;
-      dialog.status.replaceChildren(...(failed ? [] : [icon('check')]), text);
+      dialog.status.replaceChildren(...(failed ? [] : [sign('check')]), text);
       dialog.status.className = `cl-export-status${failed ? ' warn' : ''}`;
       dialog.status.setAttribute('role', failed ? 'alert' : 'status');
       dialog.size.hidden = !failed;
@@ -459,7 +478,7 @@
       x.type = 'button';
       x.title = 'Close';
       x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
+      x.append(sign('close'));
       x.addEventListener('click', close);
       head.append(el('h2', 'cl-dialog-title', WORDS.title), x);
       const lines = el('div', 'cl-export-lines');
@@ -532,5 +551,5 @@
     };
   }
 
-  return { exportText, defaultFilename, typedFilename, markdownLines, wrapLine, textWidth, inlinePlain, foldOf, WORDS, WIDTH, create };
+  return { exportText, defaultFilename, typedFilename, markdownLines, wrapLine, textWidth, inlinePlain, foldOf, WORDS, WIDTH, SIGNS, create };
 }));

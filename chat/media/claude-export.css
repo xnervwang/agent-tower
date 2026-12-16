@@ -22,11 +22,26 @@
   margin: 0;
 }
 .cl-export-status {
-  display: flex;
-  align-items: center;
-  gap: 4px;
   margin: 0;
   line-height: 1.5;
+}
+/* The check and the close button's cross (claude-export.js sign()): the panel's icon size, stroked 1.25 of their 16
+   units in the colour of the words around them, with round ends. The check is Claude's success green, from the top of
+   its line down by half the line less half the icon, 1px left of the line's start and 4px before the words. */
+.cl-sign {
+  flex: none;
+  width: var(--cc-icon, 16px);
+  height: var(--cc-icon, 16px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cl-export-status > .cl-sign-check {
+  margin: round(.5lh - var(--cc-icon, 16px) / 2, 1px) 4px 0 -1px;
+  vertical-align: top;
+  color: var(--cc-success-mark);
 }
 .cl-export-status:empty {
   display: none;

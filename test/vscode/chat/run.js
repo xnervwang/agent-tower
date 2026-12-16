@@ -3998,6 +3998,31 @@ async function main() {
     /* An OpenCode page's call rows counting their lines and marking a removed one as the Claude Code panel's new look
        does, "+1 −1" with a minus sign and a new file's "+3", in a dark and a light theme (lib/claude-opencode-change-marks.js). */
     if (!real && step('claude-opencode-change-marks')) await require('./lib/claude-opencode-change-marks').run({ page, call, check, shot, until, sleep, frameWith });
+    /* The rows of a Claude Code page's command menu across the list and its scroll bar, as the panel's new look lays
+       them out with only the slash typed and with words after it, in a dark, a light and a high contrast theme, on the
+       stand-in claude program (lib/claude-command-rows.js). */
+    if (!real && step('claude-command-rows')) await require('./lib/claude-command-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a screen reader calls a change's lines on Claude Code's request cards and on the calls' rows: the card's box
+       "Proposed change" and its lines named for the file, each row's change named for its file with "Not applied: " or
+       "Stopped: " before it for a call that did not make it, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-diff-name.js). */
+    if (!real && step('claude-diff-name')) await require('./lib/claude-diff-name').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Export session's check and cross drawn in lines, its answers' focus ring and their edges under the pointer, and the
+       same for "Switch to bypass permissions?", in dark, light and high contrast themes, on the stand-in claude program
+       (lib/claude-export-marks.js). */
+    if (!real && step('claude-export-marks')) await require('./lib/claude-export-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The left edge of a change's lines on Claude Code's request card and on its row: 10px before every line's text, a
+       clear 2px edge for a line added or removed, in a high contrast theme a green or red bar and a red line over and
+       under a run of removed lines in one column, none for a whole file or a declined edit, in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-diff-edge.js). */
+    if (!real && step('claude-diff-edge')) await require('./lib/claude-diff-edge').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The number and sign columns of an edit's and a write's lines in their rows, a declined edit's unnumbered lines
+       keeping the numbers' room, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-columns.js). */
+    if (!real && step('claude-diff-columns')) await require('./lib/claude-diff-columns').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The room between a call's name and the file's name on a Read's and an Edit's row, a space of the name's font and
+       3px as the Claude Code panel leaves it, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-name-gap.js). */
+    if (!real && step('claude-name-gap')) await require('./lib/claude-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
