@@ -32,7 +32,7 @@ If Agent Tower finds a copy older than 1.19.6, the **Conversations** sidebar sho
 
 In the OpenCode Agent Plus folder, Agent Tower looks only for version 2.4.1. It uses that version without asking you to download it again.
 
-After you uninstall the old extensions, Agent Tower makes [one last copy of their data](migrate.md#after-the-old-extensions-are-gone) the next time it starts. It copies each version folder from the OpenCode Agent Plus `opencode/` folder to `~/.agent-tower-chat/opencode/` unless Agent Tower already has that version. The original folders stay in place. Agent Tower then runs the copy in its own folder.
+After you uninstall the old extensions, Agent Tower makes [one last copy of their data](migrate.md#after-the-old-extensions-are-gone) the next time it starts. It copies each version folder from the OpenCode Agent Plus `opencode/` folder to `~/.agent-tower-chat/opencode/` unless Agent Tower already has that version. Agent Tower then runs the copy in its own folder.
 
 ## Connect OpenCode to a model provider
 

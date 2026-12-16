@@ -46,7 +46,7 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | [What stays in your settings and in VS Code](#what-stays-in-your-settings-and-in-vs-code) |
 
-VS Code removes Agent Tower's own storage folder with the extension. That folder holds the conversation list icons and Agent Tower's records of interrupted turns and unsent messages.
+VS Code removes Agent Tower's own storage folder, which holds the conversation list icons and the records of interrupted turns and unsent messages, when it removes the extension.
 
 Temporary and archived conversations stay in their agent's storage, since Agent Tower is no longer there to delete them.
 

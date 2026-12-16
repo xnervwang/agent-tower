@@ -3,7 +3,7 @@
 ## Start here
 
 - [Getting started](getting-started.md): from installing to your first conversation
-- [Coming from another extension](migrate.md): moving over from Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
+- [Coming from another extension](migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
 
 ## The three agents
 

@@ -25,7 +25,7 @@ With Remote-SSH, install Agent Tower on the remote machine, where the agent prog
 
 1. Make sure you have VS Code 1.96 or later. Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower).
 2. Install `claude` for Claude Code or `codex` for Codex yourself if you use those agents. The first time you start or open an OpenCode conversation in a window, if Agent Tower cannot find OpenCode, you can select **Download OpenCode** in the notification to get OpenCode 2.4.1 from GitHub. See [What you need](docs/getting-started.md#what-you-need).
-3. Click **Agent Tower - Conversations** in the activity bar, then select **New in tab** or **New in sidebar** in the **New** bar at the top of the list to start a conversation. For a walkthrough, see [Getting started](docs/getting-started.md).
+3. Click **Agent Tower - Conversations** in the activity bar, then select **New in tab** or **New in sidebar** in the **New** bar at the top of the list to start a conversation.
 
 ## Coming from another extension
 
