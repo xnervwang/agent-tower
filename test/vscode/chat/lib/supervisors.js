@@ -464,10 +464,21 @@ async function run(t) {
       // script runs as Release lead's Bash call runs it, with its session id. A real Claude Code supervisor deciding to
       // run it, and its source confirming it from its own Bash call, are left to the Claude Code steps.
       const RELEASE_LEAD = 'eeeeeeee-2222-4333-8444-555555555555', NIGHT_LEAD = 'ffffffff-2222-4333-8444-555555555555';
+      /* The window entry of a VS Code window showing the two (src/session-windows.js), kept fresh as such a window
+         keeps it, so that Agent Tower counts them open. */
+      const moveDir = path.join(t.home, 'move-stand-in-plans');
+      const moveEntry = path.join(moveDir, 'windows', `${process.pid}.json`);
+      const showMoved = () => {
+        fs.mkdirSync(path.dirname(moveEntry), { recursive: true });
+        fs.writeFileSync(moveEntry, JSON.stringify({ pid: process.pid, at: Date.now(), name: 'stand-in window', sessions: [RELEASE_LEAD, NIGHT_LEAD] }));
+      };
+      showMoved();
+      const showingMoved = setInterval(showMoved, 20000);
+      if (showingMoved.unref) showingMoved.unref();
       const moveStandIn = await call(`${CORE}
         const g = globalThis.__agentTowerChatMoveStandIn = { asked: [], got: [] };
         const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', extensionId: 'agent-tower-chat-tests.agent-tower-chat-ui-helper',
-          features: ['shows', 'supervise'], shows: () => true, planPath: () => null, sessionForTab: () => null,
+          features: ['shows', 'supervise'], shows: () => true, planDir: () => arg.dir, planPath: () => null, sessionForTab: () => null,
           onDidFocus: new vscode.EventEmitter().event, onDidChangeConversations: new vscode.EventEmitter().event,
           listConversations: async () => [[arg.release, 'Release lead'], [arg.night, 'Night lead']].map(([sessionId, title]) => ({ sessionId, title, cwd: arg.folder,
             state: 'idle', activity: 'stopped', running: true, lastActiveAt: Date.now(), lastUserAt: arg.typed })),
@@ -478,7 +489,7 @@ async function run(t) {
           canDeliver: (id) => id === arg.release || id === arg.night,
           deliverAnswer: async (sessionId, text) => { g.got.push({ sessionId, text }); return { outcome: 'submitted' }; } });
         g.registration = r.registration;
-        return { accepted: r.accepted, reason: r.reason || '' };`, { release: RELEASE_LEAD, night: NIGHT_LEAD, folder: t.folder, typed: Date.now() - 60000 });
+        return { accepted: r.accepted, reason: r.reason || '' };`, { release: RELEASE_LEAD, night: NIGHT_LEAD, folder: t.folder, typed: Date.now() - 60000, dir: moveDir });
       const docsPlan = path.join(plans, `${Y}.json`);
       fs.writeFileSync(docsPlan, JSON.stringify({ format: 1, nodes: [{ title: 'Write the docs page', state: 'doing' }] }));
       writeTable({ version: 5,
@@ -536,10 +547,10 @@ async function run(t) {
         check(move.asked.some((a) => a.sessionId === RELEASE_LEAD && a.kind === 'transfer' && a.details.via === 'command' && a.details.to === NIGHT_LEAD && docsIs(a.details.ids))
           && move.got.filter((g) => g.sessionId === NIGHT_LEAD).length === 1 && move.got.some((g) => g.sessionId === NIGHT_LEAD && g.text.includes(docsTitle)),
         'Agent Tower asks the Claude Code source whether Release lead ran that command, and Night lead gets one notice naming Docs pass', move);
-        const ledNow = await until(async () => { const l = await docsLabel(); return l && /Night lead/.test(l) ? l : null; }, 30000);
-        check(!!ledNow, "Docs pass's plan bar now names Night lead", ledNow || await docsLabel());
+        const ledNow = await until(async () => { const l = await docsLabel(); return l && /Night lead/.test(l) && !/not open/.test(l) ? l : null; }, 30000);
+        check(!!ledNow, "Docs pass's plan bar now names Night lead, open in a window", ledNow || await docsLabel());
         await picture('sv11-moved-plan-bar', { features: ['supervisor transfer', 'plan bar', 'supervisor label'],
-          expect: `The "${docsTitle}" chat tab. Right above the message box, the plan bar: a list icon, "Plan", a bubble with a play mark and "1" for the row being worked on, and at the right end a small compass and "Supervisor: Night lead" (possibly cut short), followed by an arrow. No "Release lead" anywhere in the bar. No error notice.` });
+          expect: `The "${docsTitle}" chat tab. Right above the message box, the plan bar: a list icon, "Plan", a bubble with a play mark and "1" for the row being worked on, and at the right end a small compass and "Supervisor: Night lead", without "not open", followed by an arrow. No "Release lead" anywhere in the bar. No error notice.` });
         /* The Supervisor panel, with Night lead chosen in its Supervisor box: Docs pass ticked, its lead. */
         await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
         const panel = await until(async () => {
@@ -561,8 +572,10 @@ async function run(t) {
         if (panel) await panel.selectOption('select[data-subject]', '').catch(() => {});
         await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       }
+      clearInterval(showingMoved);
       await call('const g = globalThis.__agentTowerChatMoveStandIn; if (g && g.registration) g.registration.dispose(); globalThis.__agentTowerChatMoveStandIn = null; return true;').catch(() => {});
       writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
+      fs.rmSync(moveDir, { recursive: true, force: true });
       fs.rmSync(docsPlan, { force: true });
     }
   } finally {

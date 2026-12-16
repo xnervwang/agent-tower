@@ -204,12 +204,15 @@ async function run(t) {
   check(handed.test(logged) && took.test(logged) && fromWindow.length > 0 && fromWindow.every((l) => !l.includes('after the restart')),
     "Show Logs puts the conversation host's log in the chat pages' log: a line for the message the page handed the host, with its length and not its words, and one for when the conversation took it",
     { fromWindow, took: (logged.match(took) || [])[0] || '' });
-  /* The panel as tall as the window, so that the host's lines show above the ones logged after them. */
-  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.toggleMaximizedPanel"); return true;').catch(() => {});
-  await sleep(800);
+  /* The Output view's filter box narrowed to the conversation's key, as the user would look for its lines. */
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  const filter = page.locator('#workbench\\.parts\\.panel input[placeholder^="Filter"]').first();
+  await filter.fill(key).catch(() => {});
+  await sleep(1000);
   await shot('ah1b-host-log', { part: '#workbench\\.parts\\.panel', features: ['background conversations', 'show logs', 'host log'],
-    expect: 'The Output panel, as tall as the window, shows the channel "Agent Tower Chat": lines with a time and [info]. Among them, one ending "opencode:ses_…: message … from a window, 22 characters" and, right after it, one ending "opencode:ses_…: the conversation took a message (sent) … ms after it was handed". No line shows the words "after the restart" after "from a window". Lines logged after them, such as ones saying Codex is not installed, may follow.' });
-  await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizedPanel"); await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+    expect: `The Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding ${key.slice(0, 16)}…, and only lines naming that conversation, each with a time and [info]. Among them, one ending "message … from a window, 22 characters" and, after it, one ending "the conversation took a message (sent) … ms after it was handed". No line shows the words "after the restart".` });
+  await filter.fill('').catch(() => {});
+  await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
   // H3c. Its tab closed and the window reloaded: the host still holds it once and no window shows it, and the list
   //      has one row of it besides Recently closed.
