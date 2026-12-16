@@ -446,6 +446,30 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.
   color: inherit;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
+/* The arrow itself drawn in lines, as the panel's new look draws its small icons, in place of the icon font's chevron
+   (chat.css): 1px less than the chat's text rounded down to an even size, so 12px at its 13px, a caret 1.67 units wide
+   in a 16-unit square with round ends and joins, in the answer's own colour; pointing up while the list it opens is
+   open. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more::before {
+  --cc-more-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  content: '';
+  flex: none;
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  background: currentColor;
+  -webkit-mask: var(--cc-more-sign) center / 100% 100% no-repeat;
+  mask: var(--cc-more-sign) center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.grant-open[data-decision] > .perm-more::before {
+  --cc-more-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10l4-4 4 4'/%3E%3C/svg%3E");
+}
+/* With the system's colours forced, a background is forced too: the arrow keeps the button's text colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
 /* The box for other words: 28px high, 8px under No (the answers' 4px and its own 4px), in the card's dark well with no
    edge until it has the focus, its number where the answers have theirs and its words 30px in, in the strong ink, the
    placeholder in the quiet ink; the hover fill under the pointer; with the focus, the input's own background inside a
@@ -481,6 +505,48 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-ke
    hides the number it draws before the box. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within .perm-key {
   visibility: hidden;
+}
+/* With words in it the box keeps room at its right for the key that sends them, which is written there while the focus
+   is in it: "Enter" in the quiet ink at .85 of the words, 7px in from its right and 4px up from its bottom, "Enter to
+   send" and more room once the page is wider than 35em, as the panel's new look writes it in its box for other words. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
+  position: relative;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny:not(:placeholder-shown) {
+  padding-right: var(--cc-send-room, 3.2em);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after {
+  content: var(--cc-send, "Enter") / "Enter to send";
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 5px);
+  color: var(--cc-quiet);
+  pointer-events: none;
+}
+@container middle (width > 35em) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
+    --cc-send: "Enter to send";
+    --cc-send-room: 6.5em;
+  }
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after {
+  color: var(--cc-primary);
+  opacity: .7;
+}
+/* The box lit as the card's fourth answer once the focus has left it (chat.js paintLit): its edge in the control
+   border, in the focus colour in a high contrast theme, as the panel's new look frames it. */
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within) {
+  border-color: var(--cc-control-border);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within) {
+  border-color: var(--vscode-focusBorder);
+}
+/* While the focus is in the box, No says what Esc does from there, as the panel's new look words it: it declines the
+   request and leaves the box's words to the message box (chat.js escapeFromDeny), on a Claude Code page. */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after {
+  content: "Esc to cancel";
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny {
   padding: 0;

@@ -278,6 +278,16 @@ const NEEDS = {
   'claude-read-lines': [],
   'claude-command-view': [],
   'claude-ended-fold': [],
+  'claude-long-lines': [],
+  'claude-step-leftovers': [],
+  'claude-call-cost': [],
+  'claude-deny-box-lit': [],
+  'claude-suggestion-key': [],
+  'claude-shell-ink': [],
+  'claude-switch-reload': [],
+  'claude-answer-arrow': [],
+  'claude-request-view': [],
+  'claude-wait-dot': [],
   'claude-switch-line': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

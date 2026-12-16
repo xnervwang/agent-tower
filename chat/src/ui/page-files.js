@@ -101,6 +101,9 @@ const STYLES = Object.freeze([
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
      replaces. */
   ['media', 'claude-diff-fold.css'],
+  /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
+     claude-diff-fold.css, whose rules for its lines it adds to. */
+  ['media', 'claude-line-cut.css'],
   /* The icon of the button at the right of a write's row that opens its whole text, after claude-row-look.css, whose
      button it is. */
   ['media', 'claude-write-open.css'],
@@ -137,6 +140,9 @@ const STYLES = Object.freeze([
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
+  /* A prompt suggestion's words and its Tab key in the empty message box of a Claude Code or OpenCode page, after
+     chat.css, whose placeholder over the box it draws them in, and claude-look.css, whose control edge it uses. */
+  ['media', 'claude-suggestion-key.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
   /* A failed edit's or write's row on a Claude Code or OpenCode page, after chat.css, claude-tool-notes.css and
@@ -232,6 +238,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
+  /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
+  ['media', 'claude-line-cut.js'],
   ['media', 'claude-diff-fold.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-odd.js'],

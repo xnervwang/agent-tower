@@ -7,7 +7,8 @@
  * How much of a change Claude Code's request card and the call's row show, as the Claude Code panel's new look holds
  * them, for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-diff-cap.js;
  * chat/media/claude-box-cap.js and .css, claude-diff-fold.js and .css). The card's view is worked out here from the
- * page: the log's height and the 35px over it, at most the page's, less the bar under the log.
+ * page: the log's height and the 35px over it, at most the page's, less the blocks the bar under the log shows in its
+ * flow and the panel's 26px for its button to the latest message, as for a card with a command.
  *   the Write of a new file of 24 lines, its card   the change's box, a long one, held to 11 of the chat's lines or 40%
  *       of the view when that is less (data-full, the 1.85 lines more given up), scrolling, a row joined under it
  *       saying "N more lines" with an arrow down, N the lines that reach under the box; the box takes the focus, its edge
@@ -48,12 +49,14 @@ function readCard() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const log = document.getElementById('log');
   const bar = document.getElementById('bottom');
+  const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
+  const under = bar ? [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) + 26 : 0;
   const k = getComputedStyle(card);
   const out = {
     label: text(card.querySelector('.perm-title .perm-label')),
     request: (card.querySelector('button[data-decision="allowOnce"]') || {}).dataset ? card.querySelector('button[data-decision="allowOnce"]').dataset.request : '',
     chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
-    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - (bar ? bar.offsetHeight : 0)),
+    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - under),
     viewSet: parseFloat(card.style.getPropertyValue('--view')),
     cardMax: parseFloat(k.maxHeight), cardOverflow: k.overflowY, card: rect(card),
     hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
@@ -293,7 +296,7 @@ async function run(t) {
     await rowIn('item 1', 'list', (x) => x.rows === 6);
     await page.mouse.move(5, 5);
     await shot('claude-diff-cap-03-row-dark', { features: ['claude-diff-cap'], part: C.EDITOR,
-      expect: 'In the conversation the row "Write list.txt" with "+24" at its right, open: six lines "item 1" to "item 6" with their numbers 1 to 6 at the left, and under them, small and grey, "18 more lines" with a chevron pointing down; under it the row "Edit plan.txt" open to its first lines ("step two", the removed "step three", then "part 1" onward) and "N more lines" under them. Not: all 24 lines of the list, a scroll bar beside the lines, or the other lines\' text showing.' });
+      expect: 'In the conversation the row "Write list.txt" with "+24" at its right, open: six lines "item 1" to "item 6" with their numbers 1 to 6 at the left, and under them, small and grey, "18 more lines" with a chevron pointing down and "Open diff" underlined at the far right; under it the row "Edit plan.txt" open to its first lines ("step two", the removed "step three", then "part 1" onward) and "N more lines" under them. Not: all 24 lines of the list, a scroll bar beside the lines, or the other lines\' text showing.' });
 
     // DC4. The Edit's row: 10 lines in a wide box, all of them on the button, 6 once the page narrows.
     await f.evaluate(bringIn, 'part 1');
@@ -315,7 +318,7 @@ async function run(t) {
       check(!!n && n.rows === 6 && n.buttons[0].text === `${total - 6} more lines`, 'once the page narrows the box under 448px, the row shows its first 6 lines', n && { width: n.width, rows: n.rows, buttons: n.buttons });
       await page.mouse.move(5, 5);
       await shot('claude-diff-cap-04-row-narrow', { features: ['claude-diff-cap'], part: C.EDITOR,
-        expect: `The chat narrowed beside an empty editor group. The row "Edit plan.txt", open: six lines, the removed "step three" and "part 1" to "part 5" added, and under them, small and grey, "${total - 6} more lines" with a chevron down. Not: more than six lines, or a scroll bar beside them.` });
+        expect: `The chat narrowed beside an empty editor group. The row "Edit plan.txt", open: six lines, the removed "step three" and "part 1" to "part 5" added, and under them, small and grey, "${total - 6} more lines" with a chevron down and "Open diff" underlined at the right. Not: more than six lines, or a scroll bar beside them.` });
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     }
   } finally {

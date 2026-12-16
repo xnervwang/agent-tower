@@ -11,7 +11,7 @@
  *                      read ink of the card at .8, while the focus is elsewhere, and hidden while the focus is in the box;
  *                      hidden, it keeps its place and the box's words stay where they were. In Dark Modern also by the
  *                      keys: 4 takes the focus to the box, whose 4 then hides; a 4 typed there is typed into it and
- *                      answers nothing; Esc gives the focus back to the message box and the 4 shows again
+ *                      answers nothing; the focus taken to the message box, the 4 shows again
  *   the question card  (helper/stand-in-turns/claude-other-box.js) every answer's number, Other's too, is shown while the
  *                      focus is elsewhere or on another answer, and hidden while the focus is on Other or in Other's box,
  *                      each number keeping its place. In Dark Modern also by the keys: Down from the first answer to
@@ -124,9 +124,10 @@ async function run(t) {
         const typed = await read('deny', (r) => r.value === '4');
         check(!!typed && typed.focused && !typed.settled && hiddenAll(typed), 'a 4 typed in the box goes into it and answers nothing, the 4 before it still hidden', typed);
         await field.fill('');
-        await page.keyboard.press('Escape');
+        /* Esc in the box declines the request (claude-deny-box-lit.js), so the focus goes to the message box by itself. */
+        await c.f.locator('#input').focus();
         const left = await read('deny', (r) => !r.focused && r.inInput);
-        check(!!left && shownAll(left) && kept(left, away), 'Esc in the box gives the focus to the message box and the 4 shows again where it was', left && { ...place(left), inInput: left.inInput });
+        check(!!left && shownAll(left) && kept(left, away), 'the focus gone from the box to the message box, the 4 shows again where it was', left && { ...place(left), inInput: left.inInput });
       } else if (name === 'hc') {
         await shot('claude-focus-hides-number-03-deny-high-contrast', { features: ['claude-focus-hides-number'], part: EDITOR,
           expect: 'The same request card in Default High Contrast on a black page, the focus in the box for other words, which has the focus ring of the theme: before its placeholder the box is empty, no 4. The answers 1, 2 and 3 above it keep their numbers. Not: a 4 at the left of the box.' });

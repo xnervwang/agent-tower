@@ -810,6 +810,9 @@
  *                    has none. `model`, where the agent gives it, is the model the call came from (Claude Code's with its
  *                    [1m] mark, named as turnStart's `modelId`). A Claude Code usage may also come outside any turn,
  *                    with the newest reply's context and the window learned after that reply, which gives it its share.
+ *                    One may also come during a turn with no tokens and only `costUsd`: what the turn has cost so far
+ *                    beyond the usage events before it, as the program counts it when a request of the turn was
+ *                    answered; the usage of the turn's result then has the rest.
  *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
  *                    is not known.
  *   toolCall         Codex's file change (apply_patch) gives `input.offset`, the line its first file opens at: the first

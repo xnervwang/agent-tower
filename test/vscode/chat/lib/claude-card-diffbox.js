@@ -86,7 +86,7 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-card-diffbox]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-card-diffbox]'))), 'the message goes to the stand-in program', sentIn(log));
 
     /* The card's box whose title names `tool`, once it is drawn. */
     const boxOf = (tool) => until(async () => {
