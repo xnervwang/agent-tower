@@ -4831,7 +4831,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       /* Another supervisor chosen in the box: the panel is about it, and its ticks are its own. */
       const heading = () => f.evaluate(() => (document.querySelector('#body .who .t') || { textContent: '' }).textContent);
       await f.selectOption('select[data-subject]', 'codex:svp-b');
-      const chosen = await until(async () => { const r = await rows(); return (await heading()) === 'Docs pass' && r.length === 2 && r; }, 15000, 300);
+      /* The heading first: the rows read after it are of the same list or a later one. */
+      const chosen = await until(async () => { if ((await heading()) !== 'Docs pass') return null; const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!chosen && sameList(chosen.map((r) => r.title).sort(), ['Port the parser', 'Release supervisor']),
         'choosing Docs pass there shows its list, with the conversation in front one of the rows', chosen);
       await f.click('input[data-key="codex:svp-a"]');
