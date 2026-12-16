@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Find in session, on a Claude Code page as on the Claude Code panel. Ctrl+F (Cmd+F on a Mac) opens a bar over the
- * conversation in place of VS Code's find box, which the page never shows: the page takes the key before VS Code hears
- * of it. The words typed are looked for in the conversation, case aside; the matches are lit and counted ("3 of 12",
+ * Find in session, on a Claude Code or OpenCode page as on the Claude Code panel. Ctrl+F (Cmd+F on a Mac) opens a bar
+ * over the conversation in place of VS Code's find box, which the page never shows: the page takes the key before VS
+ * Code hears of it. The words typed are looked for in the conversation, case aside; the matches are lit and counted ("3 of 12",
  * "No results"), Enter goes to the next and Shift+Enter to the one before, round from the last to the first, and Esc
  * closes the bar, giving the keyboard back where it was. Words selected on one line are looked for when the bar opens,
  * from where they are.

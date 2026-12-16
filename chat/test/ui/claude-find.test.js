@@ -466,8 +466,23 @@ test('a page that cannot light words keeps VS Code\'s find box: no bar and the k
 
 /* ---------- the wiring ---------- */
 
-test('only a Claude Code page turns the bar on; the page loads it before chat.js, with its style', () => {
-  assert.match(PAGE, /if \(AGENT === 'Claude Code' && window\.ClaudeFind\) window\.ClaudeFind\.create\(\{ log, item: \(id\) => \(nodes\.get\(id\) \|\| \{\}\)\.item \|\| null, back: \(\) => input\.focus\(\) \}\);/);
+/* Whether the page's line that turns the bar on does so on `agent`'s page, and what it gives the bar. */
+function turnsOn(agent) {
+  const m = /\n {2}if \([^\n]*window\.ClaudeFind\) window\.ClaudeFind\.create\([^\n]*\);\n/.exec(PAGE);
+  assert.ok(m, 'the line in chat.js');
+  const made = [];
+  const win = { ClaudeFind: { create: (o) => { made.push(o); return null; } } };
+  new Function('AGENT', 'window', 'log', 'nodes', 'input', m[0])(agent, win, { id: 'log' }, new Map([['r-1', { item: { id: 'r-1', kind: 'tool' } }]]), { focus() {} });
+  return made;
+}
+
+test('a Claude Code or an OpenCode page turns the bar on and a Codex page does not; the page loads it before chat.js, with its style', () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const made = turnsOn(agent);
+    assert.equal(made.length, 1, `${agent}: the bar is made`);
+    assert.deepEqual([made[0].log, made[0].item('r-1'), made[0].item('gone')], [{ id: 'log' }, { id: 'r-1', kind: 'tool' }, null], `${agent}: over the log, with the items of its rows`);
+  }
+  assert.deepEqual(turnsOn('Codex'), [], "a Codex page keeps VS Code's find box");
   assert.equal((PAGE.match(/ClaudeFind\.create\(/g) || []).length, 1);
   const at = (f) => PANEL.indexOf(`media('${f}')`);
   assert.ok(at('claude-find.js') > 0 && at('claude-find.js') < at('chat.js'));
