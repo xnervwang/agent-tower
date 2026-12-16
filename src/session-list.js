@@ -1019,12 +1019,49 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     });
   }
 
+  /* A conversation's title as the Claude Code panel's dialogs give it: in curly quotes, each run of white space one space,
+     cut at a word to at most TITLE_MAX characters, with an ellipsis. */
+  const TITLE_MAX = 60;
+  function quoted(r) {
+    const t = String(withoutMarks(r.title) || r.sessionId || '').replace(/\s+/g, ' ').trim();
+    const chars = Array.from(t);
+    if (chars.length <= TITLE_MAX) return `“${t}”`;
+    const cut = chars.slice(0, TITLE_MAX - 1).join('');
+    const space = cut.search(/\s\S*$/);
+    const word = space < 0 ? '' : cut.slice(0, space).trimEnd();
+    return `“${Array.from(word).length > TITLE_MAX / 2 ? word : cut.trimEnd()}…”`;
+  }
+  /* The agent's name where the Claude Code panel's words say Claude: Claude for Claude Code, the agent's own name for the
+     others, as the chat pages' "Ask Claude" and "Ask Codex". */
+  const agentWord = (sourceId) => { const e = entryOf(sourceId); return sourceId === 'claude-code' ? 'Claude' : e ? sources.labelOf(e.source) : sourceId; };
+  const listed = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] || '');
+  /* Why Delete waits for this conversation, in the words of the Claude Code panel's, or '' when nothing has it open. */
+  function heldWords(r) {
+    if (r.here) return 'A chat has it open. Close that chat, or start a new session there.';
+    const x = r.elsewhere[0];
+    if (x && x.kind === 'terminal') return 'It’s open in a terminal. Close it there first.';
+    if (x && x.kind === 'desktop') return `It’s open in ${x.label}. Archive it there first.`;
+    if (x) return `It’s open in ${x.label || 'another program'}. Close it there first.`;
+    if (rules.busy(r)) return 'It’s still running. Delete it once it stops.';
+    return '';
+  }
+
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
+    /* As in the Claude Code panel, nothing is deleted while any of them is open; the dialog names the first such. */
+    const held = want.find((r) => heldWords(r));
+    if (held) {
+      try { await vscode.window.showWarningMessage(`Can’t delete ${quoted(held)} yet`, { modal: true, detail: heldWords(held) }); } catch (_) { /* dismissed */ }
+      return 'held';
+    }
     const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
     const go = want.filter((r) => !rules.deleteBlocker(r));
-    if (!go.length) { if (blocked.length) tell(`Not deleted: "${blocked[0][0].title}": ${blocked[0][1]}.`); return 'nothing'; }
-    const lines2 = [];
+    if (!go.length) { if (blocked.length) notDeleted([[blocked[0][0], blocked[0][1]]]); return 'nothing'; }
+    const one = go.length === 1;
+    const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
+      + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
+    /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title. */
+    const whatLines = [];
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id);
       if (!mine.length) continue;
@@ -1032,30 +1069,45 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const fn = sources.get(e.source, 'describeDeletion');
       if (typeof fn === 'function') { try { what = await settle(fn.call(e.source, mine.map((r) => r.sessionId)), pageMs, null); } catch (_) { what = null; } }
       const said = new Map((Array.isArray(what) ? what : []).map((w) => [sources.get(w, 'sessionId'), str(sources.get(w, 'what'), 300)]));
-      for (const r of mine) lines2.push(`"${r.title || r.sessionId}" (${sources.labelOf(e.source)})${said.get(r.sessionId) ? `: ${said.get(r.sessionId)}` : ''}`);
+      for (const r of mine) {
+        const w = said.get(r.sessionId);
+        if (!one) whatLines.push(`${quoted(r)} (${sources.labelOf(e.source)})${w ? `: ${w}` : ''}`);
+        else if (w) whatLines.push(`${sources.labelOf(e.source)}: ${w}`);
+      }
     }
-    if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: "${r.title}": ${why}`));
-    lines2.push('', 'This cannot be undone.');
+    if (whatLines.length) lines2.push('', ...whatLines);
+    if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
     let pick;
     try {
-      pick = await vscode.window.showWarningMessage(go.length === 1 ? `Delete "${go[0].title || go[0].sessionId}" from disk?` : `Delete ${go.length} conversations from disk?`,
+      pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
         { modal: true, detail: lines2.join('\n') }, 'Delete');
     } catch (_) { pick = undefined; }
     if (pick !== 'Delete') return 'cancelled';
     const failed = [];
     /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
-    for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push(`"${r.title || r.sessionId}": ${why}`); }
+    for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push([r, why]); }
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
       if (!mine.length) continue;
       const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), {});
       /* An agent's own refusal may already begin with the words the message begins with. */
-      for (const res of results) if (res.outcome !== 'done') failed.push(`"${(rows.get(keyOf(e.id, res.sessionId)) || {}).title || res.sessionId}": ${String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')}`);
+      for (const res of results) if (res.outcome !== 'done') failed.push([rows.get(keyOf(e.id, res.sessionId)) || { sessionId: res.sessionId }, String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')]);
       dropDeleted(e, results);
     }
-    if (failed.length) warn(`Not deleted: ${failed.join('; ')}`);
+    if (failed.length) notDeleted(failed);
     schedule();
     return failed.length ? 'partly' : 'done';
+  }
+  /*
+   * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
+   * "Couldn't delete <title>: <reason>"; several, as Codex Plus tells a batch, in one error that counts them, with each
+   * and its reason in the Agent Tower output channel, so that the notification stays short.
+   */
+  function notDeleted(failed) {
+    const each = failed.map(([r, why]) => `${quoted(r)}: ${why}`);
+    for (const line of each) say(`session list: couldn’t delete ${line}`);
+    const text = each.length === 1 ? `Couldn’t delete ${each[0]}` : `Couldn’t delete ${each.length} conversations. The Agent Tower output channel lists them with the reasons.`;
+    try { noticeTime.error(vscode, text); } catch (_) { /* nothing to show it in */ }
   }
 
   /* Make Temporary on open, ordinary conversations: once the user confirms, they leave the list. */
@@ -1082,6 +1134,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const pairs = list.map((k) => JSON.parse(k));
     const ro = host.trusted && !host.trusted();
     switch (name) {
+      case 'switchTo': case 'resume': return list[0] && openRow(list[0]);
       case 'openTab': return list[0] && openRow(list[0], 'tab');
       case 'openSidebar': return list[0] && openRow(list[0], 'sidebar');
       case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentTower.chat.openConversation', { id: rows.get(list[0]).sessionId, fromList: true }))
@@ -1175,6 +1228,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
     }
     return [
+      /* As the Claude Code panel's Sessions view: Switch to Session for one open in a VS Code window, Resume Session for
+         one that is not, for one row at a time (the page's `single`); both do what a click on the row does. */
+      { name: 'switchTo', title: 'Switch to Session', group: '1_open', when: 'row && single && opened' },
+      { name: 'resume', title: 'Resume Session', group: '1_open', when: 'row && single && !opened && canOpen' },
       { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
       { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
       { name: 'openChat', title: 'Open in Agent Tower Chat', group: '1_open', when: 'row && !here && chatOpen' },
@@ -1192,7 +1249,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'makeTemp', title: 'Make Temporary...', group: '8_archive', when: 'row && tempable', rows: 'tempable', plural: 'Make {n} Conversations Temporary...' },
       { name: 'archive', title: 'Archive', group: '8_archive', when: 'row && !archived', rows: 'archivable', plural: 'Archive {n} Conversations' },
       { name: 'unarchive', title: 'Unarchive', group: '8_archive', when: 'row && archived', rows: 'archived', plural: 'Unarchive {n} Conversations' },
-      { name: 'delete', title: 'Delete...', group: '9_delete', when: 'row && archived', rows: 'deletable', plural: 'Delete {n} Conversations...' },
+      { name: 'delete', title: 'Delete...', group: '9_delete', when: 'row', rows: 'deletable', plural: 'Delete {n} Conversations...' },
       { name: 'newInGroup', title: 'New Conversation in This Group', group: '1_new', when: 'group && made', submenu: 'agent' },
       { name: 'newGroup', title: 'New Group', group: '1_new', when: 'group' },
       { name: 'renameGroup', title: 'Rename Group', group: '2_group', when: 'group && made' },
@@ -1243,11 +1300,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
-      ctx: { row: true, here: r.here, archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
+      ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
+        archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
       copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
-      deletable: !why && caps.delete, deleteWhy: why,
+      /* One that something has open keeps Delete..., which then says why it waits (remove()), as in the Claude Code panel. */
+      deletable: caps.delete && !r.pinned, deleteWhy: why,
     };
   }
 

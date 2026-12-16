@@ -307,7 +307,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 
-/* Load earlier messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
+/* The top of a long conversation's log: after a failure Show older messages, a quiet button like a call's "show more",
+   centred, with a line under it that says what became of its older messages. */
+.earlier[hidden] {
+  display: none;
+}
 .earlier {
   display: flex;
   flex-direction: column;
@@ -338,6 +342,11 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
 .earlier-note {
   font-size: var(--small);
   color: var(--vscode-errorForeground);
+}
+/* Reading them, or finding none, is no error: a quiet line, as Claude Code's panel says it. */
+.earlier-note.earlier-quiet {
+  color: var(--muted);
+  font-style: italic;
 }
 /* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
 #log.holding {
@@ -3953,6 +3962,51 @@ body.vscode-high-contrast .att-banner {
 .att-banner-close > .codicon {
   font-size: 16px;
 }
+/* The notices over the box that take turns (notice-queue.js), as Claude Code's panel draws its queue: those waiting are
+   not drawn, and the one shown has "N of M" with a caret in the quiet ink before its ×, its words running under both. */
+.notice-waits {
+  display: none !important;
+}
+.next-notice {
+  flex: none;
+  position: sticky;
+  top: 0;
+  width: 4.5em;
+  margin-inline-end: -7px;
+}
+.next-notice-btn {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  margin: calc(0.5lh - 12px) 0 calc(0.5lh - 12px) auto;
+  padding: 0 2px 0 6px;
+  border: none;
+  border-radius: 4px;
+  color: var(--at-ink-quiet);
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.next-notice-btn:hover {
+  color: var(--at-fg);
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+.next-notice-btn > .codicon {
+  font-size: 12px;
+}
+.att-banner:has(> .next-notice) > .att-banner-text {
+  margin-inline-end: calc(-30px - 4.5em);
+}
+.att-banner:has(> .next-notice) > .att-banner-text::before {
+  width: calc(24px + 4.5em);
+}
 
 #composer {
   margin: 0;
@@ -5760,10 +5814,11 @@ body[data-agent="Codex"] .map-full-wrap > .map-full {
 body.focus-view .focus-out {
   display: none !important;
 }
-/* A turn's line in Focus view (chat.js placeFocusLines) is drawn as the Claude Code panel draws the row of a turn's
-   folded calls: on the reply's line with a dot for how they went, the count, a chevron, and a click opens them. After
-   the count it names the latest call as its own row does, and how long it has run or took. */
-.focus-line {
+/* A turn's line in Focus view (chat.js placeFocusLines, media/focus-view.js rows()) is drawn as the Claude Code panel's
+   new look draws the row of a turn's folded calls: on the reply's line with a dot for how they went, what the call
+   running does or what they did, in the text's colour, and a chevron pointing right, down while they show; a click
+   opens them. The Collapse row after them has its chevron pointing up. */
+.focus-line, .focus-end {
   display: flex;
   align-items: baseline;
   gap: 4px;
@@ -5771,39 +5826,107 @@ body.focus-view .focus-out {
   cursor: pointer;
   user-select: none;
 }
-body:not(.focus-view) .focus-line {
+body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
   display: none;
 }
-.focus-line:hover {
+.focus-line:hover, .focus-end:hover {
   opacity: 0.8;
 }
-.focus-line:focus-visible {
+.focus-line:focus-visible, .focus-end:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
   border-radius: 6px;
 }
-.focus-count {
-  flex: none;
-  white-space: nowrap;
+.focus-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.focus-sep, .focus-time {
+/* After what the call running does, the number of calls in grey. */
+.focus-rest {
   flex: none;
   white-space: nowrap;
   color: var(--muted);
 }
-.focus-time {
-  font-size: var(--small);
+.focus-lines, .focus-state {
+  font-style: normal;
+  white-space: nowrap;
 }
-/* Down while the calls are folded and up once they show, as on the panel's row. */
-.focus-line .chev::before {
+.focus-added {
+  font-style: normal;
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+.focus-removed {
+  font-style: normal;
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+}
+.focus-state.failed {
+  color: var(--vscode-errorForeground);
+}
+.focus-line .chev::before, .focus-end .chev::before {
   font-family: codicon;
   font-size: 12px;
   vertical-align: -1px;
-  content: '\eab4';
+  content: '\eab6';
   color: var(--muted);
 }
 .focus-line.open .chev::before {
+  content: '\eab4';
+}
+.focus-end .chev::before {
   content: '\eab7';
+}
+/* Run in background under the line while a call that can move there runs, as the Claude Code panel's new look keeps
+   it under its folded row: a framed button at the right, the line's dot left out. */
+.focus-bg {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.focus-bg::before {
+  display: none;
+}
+.focus-bg-btn {
+  min-height: 24px;
+  margin: 2px 0;
+  padding: 0 8px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--vscode-foreground);
+  background: var(--vscode-button-secondaryBackground, transparent);
+  border: 1px solid var(--vscode-widget-border, var(--muted));
+  border-radius: 6px;
+  cursor: pointer;
+}
+.focus-bg-btn:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
+}
+.focus-bg-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* The working line's right end in Focus view (chat.js paintWorking), as Claude Code Plus places its clock beside the
+   panel's spinner: small grey words at the line's right edge. */
+body #status.working .tool-clock.focus-clock {
+  flex: none;
+  margin-left: auto;
+  padding: 0 8px 0 12px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+/* On a Claude Code page the line of a call that runs has a running call's dot: Claude's orange with a faint ring. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before {
+  background: var(--cc-orange);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-orange) 35%, transparent);
+  animation: none;
+}
+body.vscode-light[data-agent="Claude Code"] .focus-line.state-running:not(.waiting)::before {
+  background: var(--cc-clay);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-clay) 30%, transparent);
 }
 /* Lit in the same grey as a hovered button, which is how Claude Code Plus lights its own. */
 #focusBtn[aria-pressed="true"] {
@@ -6475,25 +6598,10 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 #toBottom:hover {
   background: var(--vscode-list-hoverBackground);
 }
-/* On Codex's page it is Codex's: a 32px round button over the middle of the log, 24px above the bottom bar, coming in
-   over 120ms; while a turn runs a 40px pill of three dots, the arrow back under the pointer. */
-body[data-agent="Codex"] #toBottom {
-  right: auto;
-  left: 50%;
-  bottom: calc(var(--float-h, 0px) - var(--fade, 0px) + 24px);
-  width: 32px;
-  height: 32px;
-  transform: translateX(-50%);
-  animation: to-bottom-in 120ms ease-out;
-}
-@keyframes to-bottom-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-/* On a Claude Code or OpenCode page it is the Claude Code panel's new look's: a 28px round button over the middle of
-   the message box, 8px above it, raised over the log with a grey ring, and with an orange dot at its top right while
-   rows came in below (chat.js paintToBottom). */
-body:not([data-agent="Codex"]) #toBottom {
+/* On every agent's page it is the Claude Code panel's new look's: a 28px round button over the middle of the message
+   box, 8px above it, raised over the log with a grey ring, and with an orange dot at its top right, ringed in the
+   page's background, while rows came in below (chat.js paintToBottom). */
+body #toBottom {
   right: auto;
   left: 50%;
   bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);
@@ -6505,10 +6613,10 @@ body:not([data-agent="Codex"]) #toBottom {
   color: var(--at-ink-strong);
   box-shadow: none;
 }
-body:not([data-agent="Codex"]) #toBottom:hover {
+body #toBottom:hover {
   background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised);
 }
-body:not([data-agent="Codex"]) #toBottom.has-new::after {
+body #toBottom.has-new::after {
   content: '';
   position: absolute;
   top: -1px;
@@ -6517,26 +6625,7 @@ body:not([data-agent="Codex"]) #toBottom.has-new::after {
   height: 7px;
   border-radius: 50%;
   background: #d97757;
-}
-#toBottom .tb-dots {
-  display: none;
-  gap: 3px;
-}
-#toBottom .tb-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom {
-  width: 40px;
-  border-radius: 16px;
-}
-body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) .tb-dots {
-  display: inline-flex;
-}
-body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) > .codicon {
-  display: none;
+  box-shadow: 0 0 0 2px var(--page-bg);
 }
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
@@ -8356,54 +8445,5 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   overflow-wrap: anywhere;
 }
 
-/* Codex's page's notifications (chat.js toast): at the top of the page, in the middle, at most three, 8px apart. */
-.cx-toasts {
-  position: fixed;
-  top: 8px;
-  left: 50%;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(360px, calc(100vw - 16px));
-  transform: translateX(-50%);
-  pointer-events: none;
-  outline: none;
-}
-.cx-toast {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 12px;
-  border: 1px solid var(--vscode-widget-border, var(--rule));
-  border-radius: 8px;
-  background: var(--vscode-editorWidget-background, var(--page-bg));
-  color: var(--vscode-foreground);
-  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
-  pointer-events: auto;
-  animation: to-bottom-in 120ms ease-out;
-}
-.cx-toast-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.cx-toast-close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--vscode-icon-foreground, var(--vscode-foreground));
-  cursor: pointer;
-}
-.cx-toast-close:hover {
-  background: var(--vscode-toolbar-hoverBackground);
-}
 /* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }

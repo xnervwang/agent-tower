@@ -99,6 +99,7 @@ const { heldMessageOf } = require('./mapper');
 const ops = require('./plugin-ops');
 const cfg = require('./config-dialogs');
 const { createFeedback, SUBMIT_MS: FEEDBACK_MS } = require('./feedback');
+const { createChrome } = require('./chrome');
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
 const AUTO_FILE = 'claude-auto-mode.json';
@@ -143,6 +144,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
   const states = new WeakMap();
   /* Claude Code's Report a problem (feedback.js). */
   const feedback = createFeedback();
+  /* Claude in Chrome (chrome.js), whose Enabled by default reaches the conversations open here. */
+  const chrome = createChrome({ log, run, conversations });
   /* The dialog kinds the pages draw, and whether they show the messages programs hold from other sessions. */
   let userDialogs = [];
   let showsHeld = false;
@@ -534,6 +537,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         return true;
       };
       cfg.attach(c, { ask: (subtype) => ask(c, subtype), queued: (fn) => queued(c, fn), launch: () => launcher(c.channel(), c.cwd), run, configHome: () => homeOf(c), log });
+      chrome.attach(c, { ask: (subtype, fields) => ask(c, subtype, fields), proto: () => s.proto, launch: () => launcher(c.channel(), c.cwd) });
       /* `ready` is c.start(), which settles once the program has answered initialize, where the report's mode is said;
          asker() settles as soon as the control channel is there. */
       feedback.attach(c, { ask: (subtype, fields) => asker(c).then((p) => p.request(subtype, fields, { timeout: FEEDBACK_MS })),

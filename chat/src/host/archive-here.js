@@ -43,13 +43,43 @@ function archiveWords(r, title) {
   return { error: !!(r && r.outcome === 'failed'), text: `Not archived: ${why}.` };
 }
 
-/* Codex's panel archives an idle chat at once and asks to stop it first only while a turn of it runs: that question
-   for a running Codex conversation, { question, detail, button }, or null when nothing is asked. */
-function archiveQuestion(engine, running) {
+/* Codex's panel archives an idle chat at once. It asks first while a turn of the chat runs, to stop it, and while the
+   chat has a scheduled task, which archiving removes; a running chat is asked the running question either way, told
+   that its task goes too. Agent Tower's counterpart of that task is the conversation's wake-up
+   (src/engines/codex/wakeup.js), which has no name, so the words are those for a task without one. Codex points to its
+   settings for archived chats; here they are in the conversation list. The question for a Codex conversation that
+   `running` says runs and `wakeup` says has a wake-up, { question, detail, button }, or null when nothing is asked. */
+function archiveQuestion(engine, running, wakeup = false) {
   if (engine !== 'codex') return null;
-  return running
-    ? { question: 'Stop and archive this chat?', detail: 'Archiving will stop any ongoing work. You can find it later in your archived chats.', button: 'Stop and archive' }
+  const later = 'You can find it later in your archived chats.';
+  if (running) {
+    return { question: 'Stop and archive this chat?', button: 'Stop and archive',
+      detail: wakeup ? `Archiving will stop ongoing work and remove the scheduled task, preventing future runs. ${later}` : `Archiving will stop any ongoing work. ${later}` };
+  }
+  return wakeup
+    ? { question: 'Archive chat and remove scheduled task?', detail: 'This chat has an active scheduled task. Archiving the chat will also remove it and stop future runs.', button: 'Archive and remove' }
     : null;
 }
 
-module.exports = { canArchive, archiveHere, archiveWords, archiveQuestion };
+/* Whether Codex conversation `id` has a wake-up that the Codex engine `codex` can remove: one its wakeups(id) lists,
+   paused or not (an expired one is not listed), as Codex counts a paused scheduled task. False when the engine cannot
+   list or remove wake-ups or the list cannot be read, as Codex's panel then archives without asking. An engine in the
+   conversation host answers with a promise. */
+async function hasWakeup(codex, id) {
+  const want = String(id || '').toLowerCase();
+  if (!want || !codex || typeof codex.wakeups !== 'function' || typeof codex.removeWakeup !== 'function') return false;
+  try {
+    const list = await codex.wakeups(String(id));
+    return Array.isArray(list) && list.some((w) => !!w && String(w.sessionId || '').toLowerCase() === want);
+  } catch (_) { return false; }
+}
+
+/* Removes the wake-up of Codex conversation `id` through the Codex engine `codex`. Resolves { error }: '' once there is
+   none (also when there was none to remove), else why it could not be removed. Never rejects. */
+async function removeWakeup(codex, id) {
+  if (!codex || typeof codex.removeWakeup !== 'function') return { error: 'this Codex cannot remove wake-ups' };
+  try { await codex.removeWakeup(String(id || '')); } catch (e) { return { error: String((e && e.message) || e).slice(0, 300) }; }
+  return { error: '' };
+}
+
+module.exports = { canArchive, archiveHere, archiveWords, archiveQuestion, hasWakeup, removeWakeup };

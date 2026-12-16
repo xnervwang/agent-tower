@@ -26,7 +26,7 @@ test('an engine toast reaches the Codex page as a note, which it shows in its no
   const text = 'Moving this conversation to channel Two. Codex on channel One lets go of it within about a minute; a message sent meanwhile goes once it has moved.';
   for (const fn of listeners) { fn({ type: 'toast', level: 'info', text, at: 1 }); fn({ type: 'toast', level: 'info', text: '', at: 2 }); fn({ type: 'text', delta: 'x' }); }
   assert.deepEqual(notes, [text], 'each toast with words goes to the page once, and nothing else does');
-  assert.match(PAGE, /function showNote\(text\) \{\n    if \(AGENT === 'Codex'\) \{ if \(text\) toast\(text\); return; \}/, 'the Codex page shows a note in its notifications');
-  assert.match(PAGE, /\} else if \(m\.type === 'note'\) \{\n      showNote\(/, 'and a note from the host is shown as one');
+  assert.match(PAGE, /function showNote\(text, level\) \{\n    if \(AGENT === 'Codex' && window\.CodexMcpReauth\) \{ window\.CodexMcpReauth\.notify\(\{ el, icon \}, text, level\); return; \}/, 'the Codex page shows a note in its notifications');
+  assert.match(PAGE, /\} else if \(m\.type === 'note'\) \{\n      showNote\(typeof m\.text === 'string' \? m\.text : '', m\.level\);/, 'and a note from the host is shown as one, at the level it gives');
   c.dispose();
 });

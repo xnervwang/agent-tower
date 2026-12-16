@@ -73,17 +73,21 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .vscode-high-contrast .sl-new-temp:focus-visible, .vscode-high-contrast-light .sl-new-temp:focus-visible { outline-offset: 2px; }
 .sl-new-temp svg.sl-icon { width: 14px; height: 14px; }
 
-/* The filter chips, with their counts. */
-.sl-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.sl-chip {
-  display: flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: .9em;
-  border: 1px solid var(--vscode-contrastBorder, transparent); background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
-  color: var(--vscode-foreground);
+/* The filter button at the right, as in Claude Code's Sessions view: an icon with no fill of its own. While a choice is
+   on, its funnel is filled and it has the colours of VS Code's toggles that are on. */
+.sl-tools { display: flex; justify-content: flex-end; }
+.sl-tool {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 22px; height: 22px; padding: 0; cursor: pointer;
+  border: 1px solid transparent; border-radius: 5px; background: none; color: var(--vscode-icon-foreground, var(--vscode-foreground));
 }
-.sl-chip-n { opacity: .7; font-variant-numeric: tabular-nums; }
-.sl-chip:hover { background: color-mix(in srgb, var(--vscode-foreground) 18%, transparent); }
-.sl-chip.sl-on { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: var(--vscode-contrastActiveBorder, transparent); }
-.sl-chip:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+.sl-tool:hover, .sl-tool[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 12%, transparent)); }
+.sl-tool.sl-on {
+  background: var(--vscode-inputOption-activeBackground, color-mix(in srgb, var(--vscode-focusBorder) 30%, transparent));
+  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder)); color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+}
+.sl-tool.sl-on svg.sl-icon path { fill: currentColor; }
+.sl-tool:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.sl-tool.sl-on:focus-visible { outline-offset: 1px; }
 
 .sl-search { position: relative; display: flex; }
 .sl-search svg { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; opacity: .6; pointer-events: none; }
@@ -162,6 +166,9 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
   text-overflow: ellipsis; background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground);
 }
 .sl-empty { padding: 16px; text-align: center; opacity: .65; }
+/* What the filter left out everything: the words, then the button that clears the filter under them. */
+.sl-unmatched { display: flex; flex-direction: column; align-items: center; padding-bottom: 16px; }
+.sl-unmatched > .sl-empty { padding-bottom: 8px; }
 
 /* The hover box. */
 .sl-hover {
@@ -191,3 +198,21 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-check.sl-checked svg { visibility: visible; }
 .sl-swatch { flex: none; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
 .sl-swatch-none { border: 1px solid currentColor; }
+/* The filter menu, as Claude Code's: a heading over Status and over Tabs, a square box on each choice, filled with the
+   button colour and ticked while the choice is on, and the choice's count at the end, in the colour of secondary text,
+   after a dot of the rows' colours while some conversation needs the user or runs. */
+.sl-ctx-head { padding: 4px 12px 3px; font-size: .9em; color: var(--vscode-descriptionForeground); cursor: default; }
+.sl-ctx-count { display: inline-flex; align-items: center; gap: 6px; margin-left: 20px; font-size: .9em; font-variant-numeric: tabular-nums; color: var(--vscode-descriptionForeground); }
+.sl-ctx-item:hover .sl-ctx-count, .sl-ctx-item:focus .sl-ctx-count { color: inherit; opacity: .8; }
+.sl-ctx-dot { width: 8px; height: 8px; border-radius: 50%; }
+.sl-ctx-dot.d-red { background: #ef4444; }
+.sl-ctx-dot.d-green { background: #22c55e; }
+.sl-ctx-filter .sl-check {
+  box-sizing: border-box; align-items: center; justify-content: center; width: 14px; height: 14px; margin: 0 1px; border-radius: 3px;
+  border: 1px solid var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 40%, transparent)); background: transparent;
+}
+.sl-ctx-filter .sl-check svg.sl-icon { width: 12px; height: 12px; stroke-width: 2; }
+.sl-ctx-filter .sl-check.sl-checked { background: var(--vscode-button-background); border-color: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+/* On the item under the pointer or the keys, whose colour may be the button colour too, a ticked box keeps an edge in
+   that item's text colour. */
+.sl-ctx-filter .sl-ctx-item:is(:hover, :focus) .sl-check { border-color: var(--vscode-menu-selectionForeground, currentColor); }

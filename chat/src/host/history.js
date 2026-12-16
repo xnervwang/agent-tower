@@ -10,7 +10,7 @@
  * messages (contracts.js Message, optionally with `at`) are turned into message records.
  *
  * A long transcript's replay holds its latest turns and begins with an earlierHistory event; withEarlier() puts the
- * turns before it in front of such events, for the chat page's Load earlier messages.
+ * turns before it in front of such events, for the chat page's older messages.
  */
 function historyFor(history) {
   const records = [], events = [];

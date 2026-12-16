@@ -92,7 +92,8 @@
  * own (compactSummaryOf()). A tool's result says what became of the call (`outcome`, resultOutcome()) when the user
  * declined or stopped it, or accepted a plan or kept the model planning; a WebFetch call's says whether it got the page
  * (`fetched`, fetchedOf()); an Edit's gives the lines it changed, numbered as in the file (`display.patch`,
- * edit-patch.js).
+ * edit-patch.js); a failed call's says when its words are advice to the model or its input did not fit the tool
+ * (`forClaude`, `invalidInput`, forClaudeOf()).
  *
  * The blocks of the editor's own that Claude Code's panel puts before the user's words (the file open in the editor,
  * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
@@ -217,6 +218,50 @@ function resultOutcome(text, { isError = false, meta = null, tool = '' } = {}) {
   const i = t.indexOf(DECLINED_REASON);
   const reason = i >= 0 ? t.slice(i + DECLINED_REASON.length).trim() : '';
   return { outcome: tool === PLAN_TOOL ? 'kept' : 'declined', ...(reason ? { reason } : {}) };
+}
+
+/* The shell tools, whose advice to the model is a failure of their own unless the call's input was invalid. */
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
+
+/* The entry of the program's tool_result_meta (a list on the message that holds the results) for result `id`, or null. */
+function resultMetaOf(list, id) {
+  const found = [list].flat().find((x) => !!x && typeof x === 'object' && x.id === id);
+  return found || null;
+}
+
+/*
+ * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
+ * makes it: the transcript keeps the remedy as toolResultRemedy, the invalid input as toolInputInvalid, a plugin's
+ * rewrite as toolResultRewritten and changed input as executedInput. null when the record says none of these.
+ */
+function transcriptResultMeta(r) {
+  const rec = r && typeof r === 'object' ? r : {};
+  const rewritten = !!rec.toolResultRewritten;
+  const remedy = !rewritten && rec.toolResultRemedy && typeof rec.toolResultRemedy === 'object' ? rec.toolResultRemedy : null;
+  const entry = {
+    ...(remedy ? { remedy } : {}),
+    ...(rec.toolInputInvalid === true && !rewritten ? { input_invalid: true } : {}),
+    ...(rewritten ? { rewritten_by_plugin: true } : {}),
+    ...(rec.executedInput !== undefined && rec.executedInput !== null ? { input_changed: true } : {}),
+  };
+  return Object.keys(entry).length ? entry : null;
+}
+
+/*
+ * What a failed call's result is to the person, by the program's entry for it in tool_result_meta (`entry`), for a page
+ * to fold the words under a line as Claude Code's panel does: { forClaude: true } when the error is advice to the model
+ * on what to do next (remedy kind advice_to_claude) and asks nothing of the person, which for a shell tool holds only
+ * when its input was invalid; { invalidInput: true } when the call's input did not fit the tool. Neither where a plugin
+ * rewrote the result or the call ran with input other than its own. null for anything else, and for a result that did
+ * not fail.
+ */
+function forClaudeOf(entry, { tool = '', isError = false } = {}) {
+  const e = entry && typeof entry === 'object' ? entry : null;
+  if (!isError || !e || !tool || e.rewritten_by_plugin || e.input_changed) return null;
+  const invalid = e.input_invalid === true;
+  const advice = !!e.remedy && typeof e.remedy === 'object' && e.remedy.kind === 'advice_to_claude' && (invalid || !SHELL_TOOLS.has(tool));
+  if (!advice && !invalid) return null;
+  return { ...(advice ? { forClaude: true } : {}), ...(invalid ? { invalidInput: true } : {}) };
 }
 
 /*
@@ -1110,6 +1155,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '' });
         if (how) Object.assign(ev, how);
       }
+      /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
+      const notes = forClaudeOf(resultMetaOf(msg.tool_result_meta, id), { tool: toolNames.get(id) || '', isError: ev.isError });
+      if (notes) Object.assign(ev, notes);
       /* Whether a WebFetch call got the page (fetchedOf()), which its row says. */
       if (toolNames.get(id) === 'WebFetch' && !ev.isError) {
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
@@ -1436,4 +1484,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, failedCall, PLACES, PLACE_HINTS };
+  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta };

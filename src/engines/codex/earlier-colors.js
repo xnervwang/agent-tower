@@ -24,7 +24,9 @@
 const fs = require('fs');
 const path = require('path');
 const { query } = require('./state-db');
-const { COLORS } = require('../../session-store');
+/* The title colours the shared session list knows (src/session-store.js COLORS), named here rather than required from
+   there: the conversation host copies the engine's files, and that one is not among them. A check keeps the two equal. */
+const COLORS = Object.freeze(['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan']);
 
 const EXTENSION = 'xnervwang.codex-plus';
 const KEY = 'codexPlus.titleColors';
@@ -75,4 +77,4 @@ function colorsBefore(storageDir) {
   return Promise.race([read(storageDir).catch(() => ({})), late]).finally(() => clearTimeout(timer));
 }
 
-module.exports = { colorsBefore, databasesOf, colorsIn, EXTENSION, KEY };
+module.exports = { colorsBefore, databasesOf, colorsIn, EXTENSION, KEY, COLORS };

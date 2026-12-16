@@ -132,7 +132,7 @@
  * takes its place. The page puts the time in front of a notice that has an `origin`.
  *
  * The replay of a long transcript holds only its latest turns and begins with { type: 'earlierHistory', before }: the
- * state keeps it as `earlier` ({ before }), and head().earlier is true while it has one, for the page's Load earlier
+ * state keeps it as `earlier` ({ before }), and head().earlier is true while it has one, for the page's older
  * messages. Only an earlierHistory event that comes before any item counts; the panel builds the view again from the
  * turns before `before` followed by the events it had (src/host/history.js withEarlier).
  *
@@ -2161,6 +2161,10 @@ function reduce(s, ev, now) {
       }
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
       if (typeof ev.fetched === 'boolean') patch.fetched = ev.fetched;
+      /* A failed call whose words are for the model, or whose input did not fit the tool (Claude Code's `forClaude`,
+         `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
+      if (ev.forClaude === true) patch.forClaude = true;
+      if (ev.invalidInput === true) patch.invalidInput = true;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);

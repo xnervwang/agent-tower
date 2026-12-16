@@ -44,6 +44,7 @@
         "agentTower.chat.claude.channels",
         "agentTower.chat.claude.initialPermissionMode",
         "agentTower.chat.claude.allowDangerouslySkipPermissions",
+        "agentTower.chat.claude.processWrapper",
         "agentTower.chat.codex.channels"
       ]
     }
@@ -150,9 +151,18 @@
         "icon": "$(filter)"
       },
       {
+        "command": "agentTower.newSession",
+        "title": "New Session",
+        "category": "Agent Tower",
+        "icon": "$(add)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "agentTower.newSessionGroup",
-        "title": "Agent Tower: New Group",
-        "icon": "$(new-folder)"
+        "title": "New Group",
+        "category": "Agent Tower",
+        "icon": "$(new-folder)",
+        "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "agentTower.reopenClosedConversation",
@@ -742,9 +752,14 @@
           "group": "navigation@1"
         },
         {
+          "command": "agentTower.newSession",
+          "when": "view == agentTower.sessions",
+          "group": "navigation@2"
+        },
+        {
           "command": "agentTower.newSessionGroup",
           "when": "view == agentTower.sessions",
-          "group": "1_groups@0"
+          "group": "navigation@3"
         },
         {
           "command": "agentTower.reopenClosedConversation",
@@ -790,6 +805,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "agentTower.newSession",
+          "when": "false"
+        },
         {
           "command": "agentTower.chat.addToGroup",
           "when": "activeCustomEditorId == agentTower.chat.chat && !agentTower.alone && isWorkspaceTrusted"
@@ -1763,6 +1782,17 @@
           "scope": "machine",
           "description": "Allow the Bypass permissions mode in Claude Code conversations, in which Claude can run dangerous commands without asking. Use it only in a sandbox with no internet access."
         },
+        "agentTower.chat.claude.processWrapper": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Start Claude Code through the program at this path, for example to run it in a container or to sign it in your own way. A channel of `#agentTower.chat.claude.channels#` that names no program starts this one instead, with the path of the claude program it would have started as the first argument, if one was found. When this is empty, Claude Code's own `claudeCode.claudeProcessWrapper` setting is used, except in a remote window without Claude Code's extension."
+        },
+        "agentTower.chat.claude.disableLoginPrompt": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Never show the card that asks you to sign in to Claude Code. Use this when Claude Code signs in another way, such as through a cloud provider. When you have not set this, Claude Code's own `claudeCode.disableLoginPrompt` setting is used."
+        },
         "agentTower.chat.codex.channels": {
           "type": "array",
           "items": {
@@ -2337,7 +2367,7 @@
           "**/ClaudeCode/managed-settings.json",
           "**/claude-code/managed-settings.json"
         ],
-        "url": "https://www.schemastore.org/claude-code-settings.json"
+        "url": "./schemas/claude-code-settings.json"
       }
     ],
     "languages": [
@@ -2346,14 +2376,38 @@
         "aliases": ["Codex Rules"],
         "extensions": [".rules"],
         "configuration": "./chat/syntaxes/codex-rules.configuration.json"
+      },
+      {
+        "id": "claude-wrapped-text",
+        "aliases": ["Plain Text (wrapped)"]
+      },
+      {
+        "id": "claude-changed-parts",
+        "aliases": []
       }
     ],
+    "configurationDefaults": {
+      "[claude-wrapped-text]": {
+        "editor.wordWrap": "on",
+        "editor.unicodeHighlight.ambiguousCharacters": false,
+        "editor.unicodeHighlight.invisibleCharacters": false
+      },
+      "[claude-changed-parts]": {
+        "editor.lineNumbers": "off"
+      }
+    },
     "walkthroughs": [
       {
         "id": "agentTower.chatWalkthrough",
         "title": "Get started with Agent Tower",
         "description": "Talk to Claude Code, Codex and OpenCode in chat tabs, and keep track of every conversation.",
         "steps": [
+          {
+            "id": "agentTower.chatWalkthrough.welcome",
+            "title": "Your AI coding partners",
+            "description": "Agent Tower runs conversations with Claude Code, Codex and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands.",
+            "media": { "markdown": "images/walkthrough/welcome.md" }
+          },
           {
             "id": "agentTower.chatWalkthrough.start",
             "title": "Start a conversation",
@@ -2387,6 +2441,7 @@
   },
   "dependencies": {
     "@highlightjs/cdn-assets": "11.12.0",
+    "@mermaid-js/tiny": "12.4.1",
     "@vscode/codicons": "0.0.45",
     "markdown-it": "15.0.3"
   }

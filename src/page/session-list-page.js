@@ -15,10 +15,10 @@
  * somewhere else has an envelope, all such rows leave room for one, so that their window and terminal icons line up
  * too.
  *
- * Collapsed sections, the filter, the agents hidden and the search are saved with setState, so they survive VS Code
- * dropping the page while the view is hidden. VS Code also keeps that state across a reload or a restart; the search
- * is restored only for a page drawn by the same extension host (searchToRestore()), so after either it starts empty.
- * Account & usage, Recently closed and Archived start collapsed.
+ * Collapsed sections, the filter menu's choices, the agents hidden and the search are saved with setState, so they
+ * survive VS Code dropping the page while the view is hidden. VS Code also keeps that state across a reload or a
+ * restart; the search is restored only for a page drawn by the same extension host (searchToRestore()), so after
+ * either it starts empty. Account & usage, Recently closed and Archived start collapsed.
  *
  * While the pointer is on the sections, a menu of the list is open, or the arrow keys are on a row, the rows of each
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
@@ -36,22 +36,56 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
-/* The test each chip applies to the flags the host gives a row, the same as passes() in src/session-rules.js. */
-const CHIP_KEEPS = { all: () => true, open: (r) => !!r.here, running: (r) => !!r.runs, needs: (r) => !!r.needs, pinned: (r) => !!r.pinned };
-/* Each chip's number is how many conversations the list would show if that chip were chosen. While the list hides an
-   agent or a search is on, the numbers are counted here: over `rows`, the rows of every section but Recently closed
-   (which only repeats rows of other sections), each conversation once, and only where `shown(row)` is true. Otherwise
-   they are the host's `counts`, the same numbers as the session list's badge in the activity bar. */
-function chipCounts(rows, shown, narrowed, counts) {
-  const out = {};
-  for (const k of Object.keys(CHIP_KEEPS)) out[k] = narrowed ? 0 : Number((counts || {})[k]) || 0;
-  if (!narrowed) return out;
+/*
+ * The filter menu, as Claude Code's Sessions view has it: Active, then Status, then Tabs, any of them chosen at once,
+ * and this list's Pinned after them. A conversation has one status: Needs input while it waits on the user (a red dot
+ * or ring), else Working while a turn or background work runs (a green dot or ring), else Completed. Active is Needs
+ * input, Working or a reply not read yet. Open is open in this window. The flags are the ones the host gives a row:
+ * `needs` and `runs` as passes(row, 'needs') and runs() in src/session-rules.js have them, `unread` and `here`.
+ */
+const STATUSES = [['needs', 'Needs input'], ['working', 'Working'], ['completed', 'Completed']];
+const TABS = [['open', 'Open'], ['closed', 'Closed']];
+function statusOf(r) { return r.needs ? 'needs' : r.runs ? 'working' : 'completed'; }
+function isActive(r) { return !!r.unread || statusOf(r) !== 'completed'; }
+/* A filter saved as a single name, 'open', 'running', 'needs' or 'pinned', is the same choice in the menu. */
+const CHIP_CHOICE = { open: { tabs: ['open'] }, running: { statuses: ['working'] }, needs: { statuses: ['needs'] }, pinned: { pinned: true } };
+/* The filter saved with setState, checked, its choices in the menu's order. */
+function filterOf(saved) {
+  const f = typeof saved === 'string' ? CHIP_CHOICE[saved] || {} : saved && typeof saved === 'object' ? saved : {};
+  const pick = (v, all) => (Array.isArray(v) ? all.map(([k]) => k).filter((k) => v.includes(k)) : []);
+  return { active: f.active === true, statuses: pick(f.statuses, STATUSES), tabs: pick(f.tabs, TABS), pinned: f.pinned === true };
+}
+/* How many choices are on. */
+function chosenOf(f) { return (f.active ? 1 : 0) + f.statuses.length + f.tabs.length + (f.pinned ? 1 : 0); }
+/* What the list says when the filter leaves out every row that the agents shown and the search leave, in Claude Code's
+   words: "No active" while Active is the only choice and there is no search. */
+function unmatchedWords(f, searching) { return chosenOf(f) === 1 && f.active && !searching ? 'No active conversations' : 'No conversations match the filter'; }
+/* Whether the filter keeps a row. With nothing chosen it keeps every row, and otherwise no archived one. Active keeps
+   what it counts and the conversation in front (`front`), whatever else is chosen. The other choices keep a row with
+   one of the statuses chosen, if any are, one of the tabs chosen, if any are, and a pin, if Pinned is. */
+function keeps(r, f, front) {
+  if (!chosenOf(f)) return true;
+  if (r.archived) return false;
+  if (f.active && (front || isActive(r))) return true;
+  if (!f.statuses.length && !f.tabs.length && !f.pinned) return false;
+  if (f.statuses.length && !f.statuses.includes(statusOf(r))) return false;
+  if (f.tabs.length && !f.tabs.includes(r.here ? 'open' : 'closed')) return false;
+  return !f.pinned || !!r.pinned;
+}
+/* The menu's counts, over `rows` (those of every section but Recently closed, which only repeats rows of the others),
+   each conversation once, leaving out archived ones and those of an agent hidden (`shown(row)` false). A search does
+   not change them, as in Claude Code's view. */
+function filterCounts(rows, shown) {
+  const out = { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0 };
   const seen = new Set();
   for (const r of rows) {
     if (!r || seen.has(r.key)) continue;
     seen.add(r.key);
-    if (!shown(r)) continue;
-    for (const k of Object.keys(CHIP_KEEPS)) if (CHIP_KEEPS[k](r)) out[k]++;
+    if (r.archived || !shown(r)) continue;
+    out[statusOf(r)]++;
+    out[r.here ? 'open' : 'closed']++;
+    if (isActive(r)) out.active++;
+    if (r.pinned) out.pinned++;
   }
   return out;
 }
@@ -88,7 +122,7 @@ function dimShare(fg, bg, least) {
   const search = searchToRestore(saved, boot);
   const ui = {
     collapsed: Object.assign({ account: true, closed: true, archived: true }, saved.collapsed || {}),
-    filter: ['all', 'open', 'running', 'needs', 'pinned'].includes(saved.filter) ? saved.filter : 'all',
+    filter: filterOf(saved.filter),
     hidden: Object.assign({}, saved.hidden || {}),
     search,
     searchOpen: search !== '',
@@ -161,6 +195,14 @@ function dimShare(fg, bg, least) {
   newTemp.setAttribute('aria-pressed', 'false');
   let tempOn = false;
   const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
+  /* A conversation from a half of the New bar, in the agent the bar shows: a click on the half, or New Session in the
+     view's title bar. */
+  function startNew(half) {
+    if (!model || !half || half.disabled) return;
+    send({ kind: 'create', sourceId: model.newSource, where: half.dataset.where, temporary: tempOn });
+    setTempOn(false);
+    drawTop();
+  }
   newBar.append(newAgent, newTab, newSide);
   newRow.append(newBar, newTemp);
   /* A webview's native tooltip does not show in every VS Code, and where it does it would be drawn over the list's
@@ -222,14 +264,15 @@ function dimShare(fg, bg, least) {
   fitTheme();
   new MutationObserver(fitTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
   new MutationObserver(fitTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  const chips = el('div', 'sl-chips');
-  const CHIPS = [['all', 'All'], ['open', 'Open'], ['running', 'Running'], ['needs', 'Needs you'], ['pinned', 'Pinned']];
-  const chipEls = new Map(CHIPS.map(([k, label]) => {
-    const b = button('sl-chip', '', el('span', '', label), el('span', 'sl-chip-n', '0'));
-    b.dataset.chip = k;
-    chips.appendChild(b);
-    return [k, b];
-  }));
+  /* The filter button, at the right of a row of its own, as in Claude Code's Sessions view. It names itself in the
+     hover box, as the New bar's buttons do. */
+  const tools = el('div', 'sl-tools');
+  const filterBtn = button('sl-tool', 'Filter by status', icon('filter'));
+  filterBtn.removeAttribute('title');
+  filterBtn.dataset.tool = 'statusFilter';
+  filterBtn.setAttribute('aria-haspopup', 'menu');
+  filterBtn.setAttribute('aria-expanded', 'false');
+  tools.append(filterBtn);
   const searchBox = el('div', 'sl-search sl-hidden');
   const searchInput = el('input');
   searchInput.type = 'text';
@@ -240,12 +283,19 @@ function dimShare(fg, bg, least) {
   clearBtn.dataset.tool = 'clear';
   searchBox.append(icon('search'), searchInput, clearBtn);
   const notes = el('div', 'sl-notes');
-  top.append(newRow, chips, searchBox, notes);
+  top.append(newRow, tools, searchBox, notes);
   const body = el('div', 'sl-body');
   const nullText = el('div', 'sl-empty sl-hidden', 'No conversations yet');
   const noneText = el('div', 'sl-empty sl-hidden', 'No conversations match');
+  /* When the filter leaves out every row that the agents shown and the search leave, it says so, with a button that
+     clears the filter, as Claude Code's view does. */
+  const unmatched = el('div', 'sl-unmatched sl-hidden');
+  const unmatchedText = el('div', 'sl-empty', '');
+  const clearFilterBtn = button('sl-note-btn', '', 'Clear filter');
+  clearFilterBtn.dataset.tool = 'clearFilter';
+  unmatched.append(unmatchedText, clearFilterBtn);
   const hoverBox = el('div', 'sl-hover sl-hidden');
-  root.append(top, body, nullText, noneText, hoverBox);
+  root.append(top, body, nullText, noneText, unmatched, hoverBox);
 
   /* ── sections ── */
   /* Ungrouped and Archived have no icon; a blank as wide as one takes its place, so that every section's label starts
@@ -488,28 +538,29 @@ function dimShare(fg, bg, least) {
     if (row.title.toLowerCase().includes(s) || (row.branch && row.branch.toLowerCase().includes(s))) return true;
     return s.length >= 4 && !/\s/.test(s) && row.id.toLowerCase().includes(s);
   }
-  /* Whether a row is shown with the All chip: its agent is not hidden and it matches the search. */
+  /* Whether a row is shown with nothing chosen in the filter: its agent is not hidden and it matches the search. */
   function inView(row) {
     if (ui.hidden[row.s]) return false;
     const q = term();
     return !q || matches(row, q);
   }
-  const passes = (row) => inView(row) && (CHIP_KEEPS[ui.filter] || CHIP_KEEPS.all)(row);
+  const passes = (row) => inView(row) && keeps(row, ui.filter, !!model && row.key === model.front);
   const narrowing = () => !!(term() || Object.keys(ui.hidden).some((k) => ui.hidden[k]));
-  const filtering = () => narrowing() || ui.filter !== 'all';
+  const filtering = () => narrowing() || chosenOf(ui.filter) > 0;
+  /* The rows the filter menu counts: those of every section but Recently closed. */
+  const listedRows = () => [...sectionEls.values()].filter((se) => se.dataset.key !== 'closed').flatMap((se) => [...se._p.rows.values()].map((r) => r._row));
   function filter() {
     if (!model) return;
     const on = filtering();
-    let shown = 0;
-    const listed = [];
+    let shown = 0, viewed = 0;
     for (const se of sectionEls.values()) {
-      if (se.dataset.key !== 'closed') for (const r of se._p.rows.values()) listed.push(r._row);
       let n = 0;
       for (const r of se._p.rows.values()) {
         const ok = passes(r._row);
         if (r._shown !== ok) { r._shown = ok; r.classList.toggle('sl-hidden', !ok); }
         if (!r._editing) markTitle(r);
         if (ok) n++;
+        if (se.dataset.key !== 'closed' && inView(r._row)) viewed++;
       }
       if (se.dataset.key !== 'closed') shown += n;
       setText(se._p.count, String(n));
@@ -519,17 +570,19 @@ function dimShare(fg, bg, least) {
       se.classList.toggle('sl-hidden', empty);
       se.classList.toggle('sl-empty-group', kind === 'group' && n === 0);
     }
-    const counted = chipCounts(listed, inView, narrowing(), model.counts);
-    for (const [k, b] of chipEls) {
-      b.classList.toggle('sl-on', ui.filter === k);
-      b.setAttribute('aria-pressed', ui.filter === k ? 'true' : 'false');
-      setText(b.lastChild, String(counted[k] || 0));
-    }
+    const chosen = chosenOf(ui.filter);
+    tools.classList.toggle('sl-hidden', !!model.empty);
+    filterBtn.classList.toggle('sl-on', chosen > 0);
+    nameButton(filterBtn, chosen ? `Filter by status, ${chosen} selected` : 'Filter by status');
+    if (cm && cm.opener === filterBtn) setStatusCounts();
     searchBox.classList.toggle('sl-hidden', !ui.searchOpen);
     clearBtn.classList.toggle('sl-hidden', !ui.search);
     if (searchInput.value !== ui.search) searchInput.value = ui.search;
     nullText.classList.toggle('sl-hidden', !model.empty || on);
-    noneText.classList.toggle('sl-hidden', !(on && shown === 0 && !model.empty));
+    const byFilter = on && shown === 0 && !model.empty && chosen > 0 && viewed > 0;
+    setText(unmatchedText, unmatchedWords(ui.filter, !!term()));
+    unmatched.classList.toggle('sl-hidden', !byFilter);
+    noneText.classList.toggle('sl-hidden', !(on && shown === 0 && !model.empty) || byFilter);
     wantDetail();
   }
 
@@ -578,7 +631,7 @@ function dimShare(fg, bg, least) {
     let last = '';
     for (const m of model.menu || []) {
       if (!holds(m.when, ctx)) continue;
-      if (model.restricted && !['openTab', 'openSidebar', 'markUnread', 'markRead'].includes(m.name)) continue;
+      if (model.restricted && !['openTab', 'openSidebar', 'switchTo', 'resume', 'markUnread', 'markRead'].includes(m.name)) continue;
       const sub = m.submenu === 'color' ? colorItems(keys) : m.submenu === 'group' ? groupItems(keys) : m.submenu === 'agent' ? agentItems() : null;
       if (sub && !sub.length) continue;
       let label = m.title;
@@ -617,20 +670,45 @@ function dimShare(fg, bg, least) {
     const b = el('button', 'sl-ctx-item');
     b.type = 'button';
     b.setAttribute('role', it.checkbox ? 'menuitemcheckbox' : 'menuitem');
+    if (it.checkbox) b.setAttribute('aria-checked', it.checked ? 'true' : 'false');
     const label = el('span', 'sl-ctx-label');
     if (ticks) { const c = el('span', it.checked ? 'sl-check sl-checked' : 'sl-check'); c.appendChild(icon('check')); label.append(c); }
     if (typeof it.swatch === 'string') { const s = el('span', it.swatch ? 'sl-swatch' : 'sl-swatch sl-swatch-none'); if (it.swatch) s.style.background = it.swatch; label.append(s); }
     if (it.logo) { const img = el('img', 'sl-logo-img'); setLogo(img, it.logo); label.append(img); }
     label.append(it.label);
     b.append(label);
+    if (it.filter) b.dataset.filter = it.filter;
+    if (typeof it.count === 'number') { const n = el('span', 'sl-ctx-count'); b.append(n); countInto(n, it.count, it.dot); }
     if (it.submenu) { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.append(el('span', 'sl-ctx-chevron', '›')); }
     return b;
   }
-  function menuBox(items, sub) {
-    const box = el('div', sub ? 'sl-ctx sl-ctx-sub' : 'sl-ctx');
+  /* An item's count at its end, after a dot like the rows' (`dot`, 'red' or 'green') while the count is not 0. */
+  function countInto(n, count, dot) {
+    const kids = dot && count > 0 ? [el('span', `sl-ctx-dot d-${dot}`), el('span', '', String(count))] : [el('span', '', String(count))];
+    if (n.textContent !== String(count) || n.childNodes.length !== kids.length) n.replaceChildren(...kids);
+  }
+  /* `kind` names a menu of its own look, as the filter menu's square boxes. An item with a `heading` starts a group
+     under that heading, after its separator; a separator ends a group. */
+  function menuBox(items, sub, kind = '') {
+    const box = el('div', `${sub ? 'sl-ctx sl-ctx-sub' : 'sl-ctx'}${kind ? ` sl-ctx-${kind}` : ''}`);
     box.setAttribute('role', 'menu');
     const ticks = items.some((it) => it.checkbox || it.checked);
-    const buttons = items.map((it) => { if (it.separatorBefore) box.append(el('div', 'sl-ctx-sep')); const b = itemButton(it, ticks); box.append(b); return b; });
+    let group = box;
+    const buttons = items.map((it, i) => {
+      if (it.separatorBefore) { box.append(el('div', 'sl-ctx-sep')); group = box; }
+      if (it.heading) {
+        group = el('div', 'sl-ctx-group');
+        group.setAttribute('role', 'group');
+        const head = el('div', 'sl-ctx-head', it.heading);
+        head.id = `sl-ctx-head-${i}`;
+        group.setAttribute('aria-labelledby', head.id);
+        group.append(head);
+        box.append(group);
+      }
+      const b = itemButton(it, ticks);
+      group.append(b);
+      return b;
+    });
     /* The item under the pointer takes the focus, so only one item at a time looks chosen. */
     box.addEventListener('mouseover', (e) => { const b = e.target.closest('.sl-ctx-item'); if (b && document.activeElement !== b) b.focus({ preventScroll: true }); });
     return { box, buttons };
@@ -639,11 +717,13 @@ function dimShare(fg, bg, least) {
      items would look chosen; any other menu opens on its first item. */
   const startOf = (items, buttons) => buttons[items.findIndex((it) => it.checked && !it.checkbox)] || buttons[0];
   const rectOf = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.left + b.width, top: b.top, bottom: b.top + b.height }; };
-  /* A menu given `rebuild` stays open after a pick and is drawn again from it, as the agents' checkboxes are. */
-  function openCtx(x, y, items, run, { rebuild = null } = {}) {
+  /* A menu given `rebuild` stays open after a pick and is drawn again from it, as the agents' checkboxes are. One given
+     `right` ends there instead of starting at `x`. `opener`, the button that opened the menu, reads as expanded while
+     it is open. */
+  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '' } = {}) {
     closeCtx();
     hideHover();
-    const { box, buttons } = menuBox(items, false);
+    const { box, buttons } = menuBox(items, false, kind);
     buttons.forEach((b, i) => { b.addEventListener('mouseenter', () => hoverItem(i)); b.addEventListener('mouseleave', (e) => leaveSub(e, i)); });
     box.addEventListener('scroll', () => closeSub(false));
     /* A menu opened by a right-click appears under a still pointer, and the item there must not open its submenu over
@@ -655,9 +735,10 @@ function dimShare(fg, bg, least) {
       if (i >= 0) hoverItem(i);
     });
     root.appendChild(box);
-    cm = { box, buttons, items, run, rebuild, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
+    cm = { box, buttons, items, run, rebuild, right, opener, kind, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
       moved: false, opening: -1, openTimer: 0 };
-    box.style.left = `${mainLeft(x, box.offsetWidth, items.some((it) => it.submenu))}px`;
+    if (opener) opener.setAttribute('aria-expanded', 'true');
+    box.style.left = `${mainLeft(right === null ? x : right - box.offsetWidth, box.offsetWidth, items.some((it) => it.submenu))}px`;
     box.style.top = `${fitTop(y, box.offsetHeight)}px`;
     const first = startOf(items, buttons);
     if (first) first.focus();
@@ -755,6 +836,7 @@ function dimShare(fg, bg, least) {
     const had = !a || a === document.body || was.box.contains(a) || (!!was.sub && was.sub.contains(a));
     if (was.sub) was.sub.remove();
     was.box.remove();
+    if (was.opener) was.opener.setAttribute('aria-expanded', 'false');
     cm = null;
     if (had && was.back && was.back.isConnected) was.back.focus({ preventScroll: true });
     letGoAim();
@@ -771,8 +853,8 @@ function dimShare(fg, bg, least) {
     const run = cm.run, pick = j >= 0 ? it.submenu[j].pick : undefined;
     if (cm.rebuild) {
       run(it, pick);
-      const { x, y, rebuild, back } = cm;
-      openCtx(x, y, rebuild(), run, { rebuild });
+      const { x, y, rebuild, back, right, opener, kind } = cm;
+      openCtx(x, y, rebuild(), run, { rebuild, right, opener, kind });
       cm.back = back;
       if (cm.buttons[i]) cm.buttons[i].focus();
       return;
@@ -808,7 +890,7 @@ function dimShare(fg, bg, least) {
   function openRowMenu(r, e) {
     if (!model || !r._row || r._editing) return false;
     const keys = keysFor(r);
-    const items = itemsFor(r._row.ctx || {}, keys);
+    const items = itemsFor({ ...(r._row.ctx || {}), single: keys.length === 1 }, keys);
     if (!items.length) return false;
     /* Delete... left out of an archived row's menu goes to the Agent Tower output channel with the reason this page was
        given, so that a missing one can be told apart from a stale one afterwards. */
@@ -848,6 +930,48 @@ function dimShare(fg, bg, least) {
     const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
     openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
+  }
+  /* The filter button's menu: each choice ticks on and off and the menu stays open, as in Claude Code's view. Needs
+     input and Working have the dot of their rows before a count that is not 0. */
+  const statusCounts = () => filterCounts(listedRows(), (r) => !ui.hidden[r.s]);
+  function statusItems() {
+    const c = statusCounts(), f = ui.filter;
+    const item = (k, label, checked, more) => Object.assign({ label, filter: k, checkbox: true, checked, count: c[k] }, more);
+    return [item('active', 'Active', f.active, {}),
+      ...STATUSES.map(([k, label], i) => item(k, label, f.statuses.includes(k), { separatorBefore: i === 0, heading: i === 0 ? 'Status' : '',
+        dot: k === 'needs' ? 'red' : k === 'working' ? 'green' : '' })),
+      ...TABS.map(([k, label], i) => item(k, label, f.tabs.includes(k), { separatorBefore: i === 0, heading: i === 0 ? 'Tabs' : '' })),
+      item('pinned', 'Pinned', f.pinned, { separatorBefore: true })];
+  }
+  function toggleChoice(k) {
+    const f = ui.filter;
+    const flip = (list) => (list.includes(k) ? list.filter((x) => x !== k) : list.concat(k));
+    if (k === 'active') f.active = !f.active;
+    else if (k === 'pinned') f.pinned = !f.pinned;
+    else if (STATUSES.some(([s]) => s === k)) f.statuses = flip(f.statuses);
+    else f.tabs = flip(f.tabs);
+    ui.filter = filterOf(f);
+    keep();
+    filter();
+  }
+  function openStatusMenu() {
+    const at = rectOf(filterBtn);
+    openCtx(at.left, at.bottom + 2, statusItems(), (it) => toggleChoice(it.filter), { rebuild: statusItems, right: at.right, opener: filterBtn, kind: 'filter' });
+  }
+  /* The open menu's counts, kept current as the list changes under it. */
+  function setStatusCounts() {
+    const c = statusCounts();
+    for (const b of cm.buttons) {
+      const n = b.querySelector('.sl-ctx-count');
+      const it = cm.items[cm.buttons.indexOf(b)];
+      if (n && it && it.filter) countInto(n, c[it.filter], it.dot);
+    }
+  }
+  function clearFilter() {
+    ui.filter = filterOf(null);
+    keep();
+    filter();
+    filterBtn.focus();
   }
   /* Which agents' conversations the list shows: the filter tool in the view's title bar. */
   function openSourceMenu() {
@@ -1050,9 +1174,9 @@ function dimShare(fg, bg, least) {
     if (t.closest('[data-tool="agent"]')) { openAgentMenu(); return; }
     if (t.closest('[data-tool="temp"]')) { if (!newTemp.disabled) { setTempOn(!tempOn); drawTop(); } return; }
     const half = t.closest('[data-where]');
-    if (half && !half.disabled) { send({ kind: 'create', sourceId: model.newSource, where: half.dataset.where, temporary: tempOn }); setTempOn(false); drawTop(); return; }
-    const chip = t.closest('[data-chip]');
-    if (chip) { const k = chip.dataset.chip; ui.filter = ui.filter === k && k !== 'all' ? 'all' : k; keep(); filter(); return; }
+    if (half && !half.disabled) { startNew(half); return; }
+    if (t.closest('[data-tool="statusFilter"]')) { openStatusMenu(); return; }
+    if (t.closest('[data-tool="clearFilter"]')) { clearFilter(); return; }
     if (t.closest('[data-tool="clear"]')) { ui.search = ''; keep(); filter(); searchInput.focus(); return; }
     const head = t.closest('[data-toggle]');
     if (head && !t.closest('.sl-editing')) { toggle(head.dataset.toggle); return; }
@@ -1096,7 +1220,7 @@ function dimShare(fg, bg, least) {
   });
   root.addEventListener('wheel', (e) => { if (cm && (e.deltaX || e.deltaY) && !inCtx(e.target)) closeCtx(); }, { passive: true });
   root.addEventListener('mouseover', (e) => {
-    const act = e.target.closest('.sl-row .sl-act, .sl-new > button, .sl-new-row > button');
+    const act = e.target.closest('.sl-row .sl-act, .sl-new > button, .sl-new-row > button, .sl-tools > button');
     if (act) { if (act !== hoverRow) showTip(act); return; }
     const r = e.target.closest('.sl-row');
     if (r && r !== hoverRow && !r._editing) showHover(r);
@@ -1202,6 +1326,7 @@ function dimShare(fg, bg, least) {
     if (msg.type === 'model') apply(msg.model);
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
+    else if (msg.type === 'newSession') startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled));
     else if (msg.type === 'startRename' && typeof msg.key === 'string') startRename(rowFor(msg.key));
     else if (msg.type === 'startRenameGroup' && typeof msg.groupId === 'string') startRenameGroup(msg.groupId);
   });
