@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const css = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-model-pill.css'), 'utf8');
@@ -24,73 +25,11 @@ const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
-/* The parts of selector list `head` between its commas outside brackets. */
-function topLevel(head) {
-  const out = [];
-  let depth = 0, cur = '';
-  for (const ch of head) {
-    if (ch === '(' || ch === '[') depth++;
-    if (ch === ')' || ch === ']') depth--;
-    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
-  }
-  return cur.trim() ? [...out, cur] : out;
-}
-/* A style sheet's rules outside @media blocks, in order: { selector, decl } for each selector of each rule, `decl` its
-   declarations by property. */
-function rulesOf(css) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const out = [];
-  let i = 0;
-  while (i < text.length) {
-    const open = text.indexOf('{', i);
-    if (open < 0) break;
-    const head = text.slice(i, open).trim();
-    let depth = 1, j = open + 1;
-    while (j < text.length && depth) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
-    if (!head.startsWith('@')) {
-      const decl = {};
-      for (const part of text.slice(open + 1, j - 1).split(';')) {
-        const c = part.indexOf(':');
-        if (c > 0) decl[part.slice(0, c).trim()] = part.slice(c + 1).trim().replace(/\s+/g, ' ');
-      }
-      for (const selector of topLevel(head).map((s) => s.trim().replace(/\s+/g, ' '))) out.push({ selector, decl });
-    }
-    i = j;
-  }
-  return out;
-}
-const RULES = rulesOf(CSS);
-const CHAT_RULES = rulesOf(CHAT_CSS);
+const RULES = css.rulesOf(CSS);
+const CHAT_RULES = css.rulesOf(CHAT_CSS);
 /* What the rules for `selector` set, the later over the earlier. */
-const of = (selector, rules = RULES) => Object.assign({}, ...rules.filter((r) => r.selector === selector).map((r) => r.decl));
-
-/* A selector's specificity [ids, classes, types], as the browser counts it: :is(), :not() and :has() count their most
-   specific argument, :where() nothing. */
-function specificity(sel) {
-  let a = 0, b = 0, c = 0, i = 0;
-  const word = () => { let w = ''; while (i < sel.length && /[\w-]/.test(sel[i])) w += sel[i++]; return w; };
-  while (i < sel.length) {
-    const ch = sel[i];
-    if (ch === '#') { i++; word(); a++; } else if (ch === '.') { i++; word(); b++; } else if (ch === '[') { i = sel.indexOf(']', i) + 1; b++; } else if (ch === ':' && sel[i + 1] === ':') {
-      i += 2; word(); c++;
-    } else if (ch === ':') {
-      i++;
-      const name = word();
-      if (sel[i] !== '(') { b++; continue; }
-      let depth = 1, j = i + 1;
-      while (depth) { if (sel[j] === '(') depth++; else if (sel[j] === ')') depth--; j++; }
-      const inner = sel.slice(i + 1, j - 1);
-      i = j;
-      if (name === 'where') continue;
-      if (['is', 'not', 'has'].includes(name)) {
-        const most = topLevel(inner).map((s) => specificity(s.trim())).sort(compare).pop();
-        a += most[0]; b += most[1]; c += most[2];
-      } else b++;
-    } else if (/[a-zA-Z]/.test(ch)) { word(); c++; } else i++;
-  }
-  return [a, b, c];
-}
-function compare(x, y) { return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }
+const of = (selector, rules = RULES) => css.of(rules, selector);
+const { specificity, compare } = css;
 
 const P = 'body:not([data-agent="Codex"])';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';

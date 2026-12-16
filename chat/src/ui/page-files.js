@@ -72,6 +72,9 @@ const STYLES = Object.freeze([
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
+  /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
+     them it replaces. */
+  ['media', 'claude-composer-rows.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

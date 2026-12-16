@@ -21,6 +21,8 @@
  *                        in a high contrast theme, nothing in the others), the high contrast theme's dashed ring; the
  *                        menu's left edge on the button's
  *   closed with Esc      the pointer away: unfilled again, the effort back in the quiet ink
+ *   the message box      the text 12px under its top edge and 10px over the buttons, a row 41.5px high at 13px, the
+ *                        placeholder where the text starts; the row of buttons 1px under it and 32px high (Dark Modern)
  *   an OpenCode page     the same box, and the same fill under the pointer (Dark Modern)
  *
  * The theme and the channel setting are put back as they were.
@@ -58,6 +60,10 @@ function readPill() {
   const name = btn.querySelector('.model-name'), effort = btn.querySelector('.model-effort');
   const words = (() => { const w = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.data.trim()) { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().left; } return null; })();
   const menu = document.getElementById('modelMenu');
+  const input = document.getElementById('input'), tools = document.getElementById('tools'), composer = document.getElementById('composer');
+  const hint = document.querySelector('#input + .input-hint');
+  const rows = { input: box(input), tools: box(tools), composer: box(composer), toolsTop: parseFloat(getComputedStyle(tools).paddingTop),
+    em: parseFloat(getComputedStyle(input).fontSize), hint: hint && hint.getClientRects().length ? box(hint) : null };
   let before = pill.previousElementSibling;
   while (before && !before.getClientRects().length) before = before.previousElementSibling;
   return { agent: document.body.dataset.agent, kind: document.body.className, hover: btn.matches(':hover'), open: btn.getAttribute('aria-expanded'),
@@ -66,7 +72,7 @@ function readPill() {
     bg: rgba(c.backgroundColor), pillBg: rgba(pc.backgroundColor), pillPad: [pc.paddingLeft, pc.paddingRight].map(parseFloat), ring,
     outline: { style: c.outlineStyle, width: parseFloat(c.outlineWidth), offset: parseFloat(c.outlineOffset), color: rgba(c.outlineColor) },
     name: name ? rgba(getComputedStyle(name).color) : null, effort: effort ? rgba(getComputedStyle(effort).color) : null, effortText: effort ? effort.textContent.trim() : '',
-    menu: menu && !menu.hidden && menu.getClientRects().length ? box(menu) : null };
+    menu: menu && !menu.hidden && menu.getClientRects().length ? box(menu) : null, rows };
 }
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most; two fully clear colours are the
@@ -118,6 +124,14 @@ async function run(t) {
         `${name}: the pill round it is the same box, 2px after the context ring`, { pill: rest.pill, btn: rest.btn, prev: rest.prev, pillPad: rest.pillPad });
       check(same(rest.bg, CLEAR) && same(rest.pillBg, CLEAR) && !rest.ring && rest.outline.style === 'none', `${name}: at rest it is unfilled, with no edge or ring`, rest);
       check(same(rest.name, want.P) && same(rest.effort, want.quiet), `${name}: the name in the panel's text colour and the effort in its quiet ink`, { name: rest.name, effort: rest.effort, want });
+      if (name === 'dark') {
+        /* The message box's rows: the text 12px under its top edge and 10px over the buttons, one line 1.5 high; the
+           buttons 1px under it, 32px high with 5px at their foot; the placeholder on the text's first line. */
+        const R = rest.rows, line = 12 + 10 + R.em * 1.5;
+        check(near(R.input.h, line) && near(R.input.y - R.composer.y, 1) && near(R.tools.y, R.input.y + R.input.h) && near(R.toolsTop, 1)
+          && near(rest.btn.y - R.tools.y, 1) && near(R.tools.h, 1 + 26 + 5), `the text's row is ${line}px high, 41.5px at 13px, and the row of buttons 32px, its buttons 1px under the text, as the panel's`, R);
+        check(!!R.hint && near(R.hint.y - R.input.y, 12), "the placeholder 12px under the box's top edge, where the text starts", R.hint);
+      }
 
       await f.hover('#model');
       const over = await reach(f, (x) => x.hover && same(x.bg, want.fill));
