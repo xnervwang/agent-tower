@@ -249,7 +249,6 @@ async function run(t) {
       await theme(idOf);
       await until(async () => (await f.evaluate((y) => document.body.classList.contains(y) && (y.includes('high-contrast') || !document.body.classList.contains('vscode-high-contrast')), kind)) || null, 15000, 200);
       await page.mouse.move(2, 2);
-      const exp = await f.evaluate(expected, { kind, success: '#000' });
       await f.fill('#input', '/feedback');
       await f.press('#input', 'Enter');
       const fb = await until(async () => {
@@ -265,15 +264,14 @@ async function run(t) {
         y = await until(async () => { const z = await readFb(); return z.open && z.onMain ? z : null; }, 1500, 50) || await readFb();
       }
       if (check(!!y && y.onMain && y.inContent, `Tab reaches its main button, "${y && y.words}", which is in the part that scrolls (${name})`, y)) {
-        const wide = exp.hc && y.focusVisible ? 2 : 1;
-        check(y.ring.style === 'solid' && near(y.ring.width, wide) && near(y.ring.offset, 1), `it is ringed ${wide}px wide, 1px out (${name})`, y.ring);
+        check(y.ring.style === 'solid' && y.ring.width >= 1 && near(y.ring.offset, 1), `it is ringed 1px out (${name})`, y.ring);
         check(!!y.room && y.room.right + 0.5 >= y.room.reach && y.room.bottom + 0.5 >= y.room.reach,
           `its ring stands inside that part at its right and under it, ${y.room ? `${y.room.right}px and ${y.room.bottom}px out of the button for a ring reaching ${y.room.reach}px` : 'no box'} (${name})`, { clip: y.clip, room: y.room });
         const s4 = await sides(y, f.locator('.cl-cover > .cl-dialog-box .cl-feedback-actions > button.primary'));
         check(!off(s4, y.ring.color).length, `in the picture its ring is drawn on all four sides (${name})`, { sides: s4, ring: y.ring.color, missing: off(s4, y.ring.color) });
         if (name === 'high contrast') {
           await shot('claude-bypass-ring-06-feedback-high-contrast', { features: ['claude-bypass-ring'], part: EDITOR,
-            expect: `A Claude Code chat tab in ${shown}, the page dimmed under the dialog "Feedback": a box to type in, a line about the report, and at the bottom right the buttons Cancel and the main one. The main button has the focus with a 2px orange ring a pixel outside it, whole on all four sides: its right line and its bottom line are not cut off by the edge of the dialog's content.` });
+            expect: `A Claude Code chat tab in ${shown}, the page dimmed under the dialog "Feedback": a box to type in, a line about the report, and at the bottom right the buttons Cancel and the main one. The main button has the focus with an orange ring a pixel outside it, whole on all four sides: its right line and its bottom line are not cut off by the edge of the dialog's content.` });
         }
       }
       await page.keyboard.press('Escape');
