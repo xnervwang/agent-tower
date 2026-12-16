@@ -568,7 +568,7 @@ async function run(t) {
         const docsRow = (nightRows || []).find((r) => r.title === docsTitle);
         check(!!docsRow && docsRow.ticked && docsRow.role === 'Lead', 'the Supervisor panel, with Night lead chosen in its Supervisor box, has Docs pass ticked as Night lead\'s, its Lead', nightRows);
         await shot('sv11b-moved-supervisor-panel', { part: '#workbench\\.parts\\.panel', features: ['supervisor transfer', 'supervisor panel'],
-          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead 👑: 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its dot; other rows, such as OpenCode lead, are unticked. No error.` });
+          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead 👑: 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
         if (panel) await panel.selectOption('select[data-subject]', '').catch(() => {});
         await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       }

@@ -334,6 +334,14 @@ async function run(t) {
       check(!!answered7 && (await held(after7)).length === 1 && !!moved && still7.length === 1 && still7[0].pid === moved[0].pid,
         'a conversation started in this window afterwards runs in that host: its message is answered, the host holds it once, and the host is still the one on the build installed last',
         { after7, answered: !!answered7, held: await held(after7), still7, moved });
+      /* Read in front, its reply leaves no envelope on its session list row once the list has seen it shown a moment. */
+      const rowUnread = () => list.sl.evaluate((id) => {
+        const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, id])}']`)).find(Boolean);
+        return r ? !!r.querySelector('.sl-unread') : null;
+      }, after7).catch(() => null);
+      await list.show().catch(() => null);
+      const read7 = after7 ? await until(async () => ((await rowUnread()) === false ? true : null), 20000) : null;
+      check(!!read7, 'and with its reply read in front, its session list row has no envelope', { unread: await rowUnread() });
       await page.mouse.move(2, 450);
       await shot('ah3-after-handover', { part: EDITOR, features: ['background conversations', 'host handover'],
         expect: 'A chat tab in front (tabs of earlier steps may be beside it), its page holding the user\'s "Say: after the handover" and under it the reply "after the handover". No error notice and no notification.' });
