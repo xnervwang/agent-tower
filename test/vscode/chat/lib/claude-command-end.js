@@ -13,8 +13,9 @@
  *       high contrast theme), in Dark Modern, Light Modern and Default High Contrast
  *   30 make lines and three comments   counted by its lines, its end the last make line, "… +2 lines" and the last
  *       comment
- *   a chain too tall with its steps whole and short enough with them wrapping, sized from the page   given the rows
- *       (data-command-takes "room top rows"), every step wrapping as its line does, the command whole with no row
+ *   a chain too tall with its steps whole and short enough with them wrapping, sized from the page and the box's
+ *       font, its steps 20 characters long or a few more   given the rows (data-command-takes "room top rows"), every
+ *       step wrapping as its line does, the command whole with no row
  * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const path = require('path');
@@ -182,35 +183,43 @@ async function run(t) {
       'the end is the last make line, how many comments are between, and the last comment', ends.map((v) => ({ text: v.text, cls: v.cls, words: v.words })));
 
     /* A chain too tall with its steps whole and short enough with them wrapping: the box's height given room and the
-       card's room once its margin is 90px, both from the page, decide its steps and the short lines under it, measured
-       while a command card is open. */
+       card's room once its margin is 90px, both from the page, decide its steps, how long each is and the short lines
+       under it, measured while a command card is open. Steps of 20 characters are tried first; where the box's rows
+       take a whole number of them with little to spare, as the fonts of some systems make them, steps a few
+       characters longer leave more of each row empty while they are whole. */
     const x = first;
     const boxMax = x.view * 0.5 + 1.85 * x.chat;
     const around = x.card.height - x.box.height - (x.row.rect.height + 6 - 1);
     const cardRoom = Math.max(0.7 * x.view, x.view - 90) + 22;
     let plan = null;
-    for (let n = 23; n >= 6 && !plan; n--) {
-      const m = await f.evaluate(measureSteps, END.steps(n, 0));
-      if (!m) break;
-      for (let pad = 0; pad <= 20; pad++) {
-        const add = pad * x.line;
-        if (m.whole + add >= boxMax + 10 && m.rows + add + 2 <= boxMax - 10 && around + m.rows + add + 2 <= cardRoom - 20) { plan = { n, pad, ...m }; break; }
+    const most = [];
+    for (let wide = 0; wide <= 12 && !plan; wide++) {
+      let gap = -Infinity;
+      for (let n = 23; n >= 6 && !plan; n--) {
+        const m = await f.evaluate(measureSteps, END.steps(n, 0, wide));
+        if (!m) break;
+        gap = Math.max(gap, m.whole - m.rows);
+        for (let pad = 0; pad <= 20; pad++) {
+          const add = pad * x.line;
+          if (m.whole + add >= boxMax + 10 && m.rows + add + 2 <= boxMax - 10 && around + m.rows + add + 2 <= cardRoom - 20) { plan = { n, pad, wide, ...m }; break; }
+        }
       }
+      most.push({ wide, gap });
     }
-    if (!check(!!plan, `a chain is found that overflows the box given room (${Math.round(boxMax)}px) with its steps whole and fits with them wrapping`, { view: x.view, boxMax, around, cardRoom })) return;
+    if (!check(!!plan, `a chain is found that overflows the box given room (${Math.round(boxMax)}px) with its steps whole and fits with them wrapping`, { view: x.view, boxMax, around, cardRoom, most })) return;
     await deny(f);
     check(!!(await idle(f)), 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
-    const went2 = await k.send(f, log, `${TURN} steps=${plan.n} pad=${plan.pad}`);
+    const went2 = await k.send(f, log, `${TURN} steps=${plan.n} pad=${plan.pad} wide=${plan.wide}`);
     check(went2, 'the second message goes to the stand-in program', sentIn(log));
-    const command = END.steps(plan.n, plan.pad);
+    const command = END.steps(plan.n, plan.pad, plan.wide);
     const given = await until(async () => { const y = await f.evaluate(readEnd); return y && y.text === command && y.steps.length === plan.n ? y : null; }, 30000, 300);
-    if (!check(!!given, `the turn asks to run a chain of ${plan.n} steps and ${plan.pad} short lines`, await f.evaluate(readEnd))) return;
+    if (!check(!!given, `the turn asks to run a chain of ${plan.n} steps of ${20 + plan.wide} characters and ${plan.pad} short lines`, await f.evaluate(readEnd))) return;
     const settled = await until(async () => { const y = await f.evaluate(readEnd); return y && y.takes ? y : null; }, 5000, 100) || given;
     check(settled.takes === 'room top rows' && settled.steps.every((v) => v === 'pre-wrap') && !settled.full && !settled.row && settled.scroll.height <= settled.scroll.client + 1,
       `with its steps whole ${plan.whole + plan.pad * x.line}px, over the box given room, the command is given its rows, every step wrapping, and shows whole with no row`,
       { takes: settled.takes, steps: [...new Set(settled.steps)], full: settled.full, row: !!settled.row, scroll: settled.scroll, plan });
     await shot('claude-command-end-03-rows', { features: ['claude-command-end'], part: EDITOR,
-      expect: `A Claude Code chat tab about ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?". Its command box shows the whole of a chain "mkdir -p notes/q/a00 && touch notes/q/a01 && touch ..." up to "notes/q/a${String(plan.n - 1).padStart(2, '0')}"${plan.pad ? ` and ${plan.pad} short "touch notes/q/b.." lines under it` : ''}, its rows filled: a row may end inside a step, before "notes/q/a..", with a grey ↳ before every row the chain wraps onto. The box has no scrollbar and no row under it, the card's answers under the box. Not wanted: each step alone on its own row, or a "More" row under the box.` });
+      expect: `A Claude Code chat tab about ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?". Its command box shows the whole of a chain "mkdir -p notes/q/a00${'x'.repeat(plan.wide)} && touch notes/q/a01${'x'.repeat(plan.wide)} && touch ..." up to "notes/q/a${String(plan.n - 1).padStart(2, '0')}${'x'.repeat(plan.wide)}"${plan.pad ? ` and ${plan.pad} short "touch notes/q/b.." lines under it` : ''}, its rows filled: a row may end inside a step, before "notes/q/a..", with a grey ↳ before every row the chain wraps onto. The box has no scrollbar and no row under it, the card's answers under the box. Not wanted: each step alone on its own row, or a "More" row under the box.` });
     await deny(f);
     check(!!(await idle(f)), 'the second turn ends once its command is denied', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {

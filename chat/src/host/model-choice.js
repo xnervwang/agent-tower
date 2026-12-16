@@ -144,7 +144,8 @@ function withModelChoice(inner, deps) {
      messages from other sessions it holds, turning an MCP server on, off or connecting it again, the switch back to
      Bypass permissions, its plan, spend tags and output styles, Report a problem (src/engines/claude/extras.js), and
      handing it over to the window that takes it over; its taking a queued message back or sending it at once; OpenCode's stopping one
-     subagent. Absent when the engine's conversation has none. Every call and field an engine's conversation names for
+     subagent; the version of the agent's program, for the foot of the command menu. Absent when the engine's
+     conversation has none. Every call and field an engine's conversation names for
      the conversation host (its remoteCalls and remoteFields) is here: test/parts/97j-forwarded-calls.js fails on one
      left out. */
   /* A Claude Code conversation's program, started before the first message (its start()). */
@@ -211,6 +212,7 @@ function withModelChoice(inner, deps) {
     'pendingItems',
     'permissionRulesInfo',
     'policy',
+    'programVersion',
     'promptCache',
     'queueActions',
     'queued',

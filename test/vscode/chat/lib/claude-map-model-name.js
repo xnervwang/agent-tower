@@ -13,8 +13,9 @@
  *   Sonnet picked          "Main agent · Sonnet 5.5"
  *   Default picked again   "Main agent · Opus 5.5" again, not "Main agent · Default"
  * The map is opened with /tasks each time and closed with its close button. With Default picked again it is drawn in a
- * dark theme and then a light one: the model's name in the ink of the theme's descriptionForeground, as the rest of the
- * card's second line. The channel setting, the theme and the tab are put back as they were.
+ * dark theme and then a light one: the model's name in the dialog's quiet ink (--cc-dialog-quiet), as the rest of the
+ * card's second line and as the Claude Code panel's new look draws that line. The channel setting, the theme and the tab
+ * are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +29,7 @@ const DEFAULT = 'claude/default';
 const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
 
 /* In the page: the map's dialog, this conversation's card in it, the parts of the card's second line (without the dots
-   between them), the ink of its model part and the ink the theme's descriptionForeground resolves to. */
+   between them), the ink of its model part and the ink the dialog's quiet ink resolves to. */
 function readCard() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const bg = document.getElementById('background');
@@ -38,7 +39,7 @@ function readCard() {
   const parts = meta ? [...meta.querySelectorAll(':scope > .map-part')] : [];
   const partText = (p) => [...p.childNodes].filter((n) => !(n.classList && n.classList.contains('map-sep'))).map((n) => n.textContent).join('').trim();
   const probe = document.createElement('span');
-  probe.style.color = 'var(--vscode-descriptionForeground)';
+  probe.style.color = 'var(--cc-dialog-quiet)';
   document.body.append(probe);
   const want = getComputedStyle(probe).color;
   probe.remove();
@@ -116,9 +117,9 @@ async function run(t) {
       await page.mouse.move(2, 2);
       const got = await when(card, (r) => r.theme === tag && r.open && r.parts[1] === 'Opus 5.5' && !!r.want);
       inks[tag] = got ? got.ink : '';
-      check(!!got && got.ink === got.want, `${tag}: the card's model name is in the ink of the theme's descriptionForeground, ${got ? got.want : '?'}`, got || await card());
+      check(!!got && got.ink === got.want, `${tag}: the card's model name is in the dialog's quiet ink, ${got ? got.want : '?'}`, got || await card());
       const opts = { features: ['claude-map-model-name'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme, dimmed, with the Agent map open over it: the title "Agent map" and a close cross, and a section "This conversation" with one card. The card's second line, in quieter grey words than its title, reads "Main agent · Opus 5.5". It does not read "Main agent · Default", "Default model" or "claude-stand-in-1", and no model list is open.` };
+        expect: `A Claude Code chat tab in a ${tag} theme, dimmed, with the Agent map open near the top of it: the title "Agent map" and a close cross, and with no section heading this conversation's row. Its second line, in quieter grey words than its title, reads "Main agent · Opus 5.5 · 0 tokens in context". It does not read "Main agent · Default", "Default model" or "claude-stand-in-1", and no model list is open.` };
       if (which === DARK) await shot('claude-map-model-name-01-dark', opts);
       else await shot('claude-map-model-name-02-light', opts);
     }

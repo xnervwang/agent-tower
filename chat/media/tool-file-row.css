@@ -54,6 +54,26 @@ body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool
 body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-summary {
   white-space: normal;
 }
+/* The same space and 3px on a Read's, an Edit's, a Write's or a NotebookEdit's row that draws no folder (a file at the
+   top of the conversation's folder), where the panel leaves them too. Its name and file's name are then a box of their
+   own with no gap between them, rather than two parts of the row 6px apart; the file's name keeps chat.css's one line,
+   cut at its end. In that box the space ends the name's own line, where a space that may collapse is dropped, so it is
+   kept as written. The row is known by its tool (data-tool, set with the row's class), not by its file's link, which
+   comes once the file is found to exist, so the file's name does not move then. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="Read" i], [data-tool="Edit" i], [data-tool="Write" i], [data-tool="NotebookEdit" i]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Read" i], [data-tool="Edit" i], [data-tool="Write" i], [data-tool="NotebookEdit" i]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > .tool-name {
+  margin-right: 3px;
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Read" i], [data-tool="Edit" i], [data-tool="Write" i], [data-tool="NotebookEdit" i]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > .tool-name::after {
+  content: " ";
+  white-space: pre;
+}
 
 /* The folder takes the rest of the row, one line high; its words are cut at their start (direction: rtl) and stay in
    the path's order inside their isolate. A zero-width space before them gives the box its baseline when they have no

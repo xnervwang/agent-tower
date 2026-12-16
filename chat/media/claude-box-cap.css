@@ -1,0 +1,217 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The boxes of a Claude Code or OpenCode request card held as the Claude Code panel's new look holds them
+   (claude-box-cap.js gives a card without a command its view, the change's box data-long and data-full, and the row
+   under it). After claude-look.css and claude-command-cap.css, whose rules for the card and the change's box these add
+   to. A Codex page keeps its own. */
+
+/* A file's change: at most 40% of the view, or 13.5 of the chat's lines when that is less (11 for a long change), and
+   1.85 lines more while its lines fit; without those once they do not, when it scrolls. Its lines are its own, not a
+   box of their own that scrolls. On the card it is what gives way, keeping 5.25 of its lines; its 8px scrollbar, inset
+   4px at its ends with the thumb 2px in, shows only with the row under the box. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff {
+  --spare: calc(var(--vscode-chat-font-size, 13px) * 1.85);
+  max-height: calc(min(var(--view, 100vh) * .4, var(--vscode-chat-font-size, 13px) * var(--cap, 13.5)) + var(--spare));
+  overflow-x: hidden;
+  overflow-y: auto;
+  flex-shrink: 1;
+  min-height: calc-size(max-content, min(size, 5.25em));
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff[data-long] {
+  --cap: 11;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff[data-full] {
+  --spare: 0px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff > .diff-rows {
+  max-height: none;
+  overflow: visible;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-diff:not([hidden])) > :not(.perm-diff) {
+  flex-shrink: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff::-webkit-scrollbar-track {
+  margin: 4px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:not(:has(+ .box-row:not([hidden])))::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+/* With the row under it, it has no corners at its foot and its edge meets the row's. Focused from the keyboard, it has
+   a 1px outline of the focus ring inside its edge (2px in a high contrast theme), and its edge is the ring too but in a
+   high contrast theme; the ring goes on down the sides and foot of the row, joined to the box at the row's top
+   corners, the row's top edge staying clear. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:has(+ .box-row:not([hidden])) {
+  margin-bottom: -1px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible {
+  border-color: var(--at-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible {
+  outline-width: 2px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible + .box-row {
+  border-color: color-mix(in srgb, var(--at-accent) 99%, transparent);
+  border-top-color: transparent;
+  background:
+    linear-gradient(var(--at-accent) 0 0) 0 0 / 2px 1px no-repeat border-box,
+    linear-gradient(var(--at-accent) 0 0) 100% 0 / 2px 1px no-repeat border-box,
+    linear-gradient(var(--cc-card-well), var(--cc-card-well)), var(--at-raised);
+  box-shadow: inset 1px -1px var(--at-accent), inset -1px -1px var(--at-accent);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible + .box-row::before {
+  left: 1px;
+  right: 1px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible + .box-row::before,
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible + .box-row > .box-top-fade {
+  background-size: 0, 0, auto, auto;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible + .box-row {
+  border-top-color: var(--vscode-contrastBorder);
+}
+
+/* The row under a box that scrolls: the box's well carried on, on the card's ground so that it stays opaque, in the box
+   edge's colour at its sides and foot with corners of 8px there, 6px over what follows, its line 1.5 of 1.1 of the
+   chat's size high, as the card's words are on the panel. While lines are below, the line over the row fades into it; a
+   line cut at the box's top fades out there. */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .box-row {
+  position: relative;
+  flex: none;
+  margin-bottom: 6px;
+  border: 1px solid var(--at-box-border);
+  border-top-color: transparent;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(var(--cc-card-well), var(--cc-card-well)), var(--at-raised);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 1.1);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .box-row[hidden],
+body:not([data-agent="Codex"]) .permission.folded > .box-row {
+  display: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .box-row[data-below]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(100% + 1px);
+  height: clamp(0px, var(--in-view) - 1.8em, 1.2em);
+  background: inherit;
+  mask-image: linear-gradient(transparent, #000);
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .box-row > .box-top-fade {
+  --height: 1.2em;
+  --edge: 0px;
+  position: absolute;
+  inset: auto var(--edge) calc(100% + var(--in-view) - 1px - var(--edge) - var(--height));
+  height: var(--height);
+  border-radius: calc(7px - var(--edge)) calc(7px - var(--edge)) 0 0;
+  background: inherit;
+  mask-image: linear-gradient(#000, transparent min(var(--left), 100%));
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible + .box-row > .box-top-fade {
+  --edge: 1px;
+}
+/* The button in the meta size and a medium weight on the font's own line height, in the read ink, 6px in and 2px out; its
+   arrow 12px in the quiet ink; its hover fill on a pointer over a larger area than it. With nothing to scroll to, it is
+   quiet and cannot be pressed. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .box-more {
+  position: relative;
+  margin: 2px;
+  padding: 1px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--cc-ink-read);
+  font-family: var(--vscode-chat-font-family, inherit);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: normal;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .box-more::after {
+  content: "";
+  position: absolute;
+  inset: -7px -2px -2px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .box-more:hover {
+  background: var(--at-fill-hover);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .box-more:focus-visible {
+  outline-offset: -2px;
+  margin-block: 1px;
+  padding-block: 2px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .box-more[aria-disabled] {
+  color: var(--cc-quiet);
+  font-weight: 400;
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .box-more > .box-more-arrow.codicon {
+  margin: 0 -1px 0 3px;
+  color: var(--cc-quiet);
+  font-size: 12px;
+  vertical-align: round(var(--vscode-chat-font-size, 13px) * .85 * .3 - 6px, 1px);
+  translate: 0 -1px;
+}
+
+/* The words of what else a request is about (an address, a query, a host) and its other text: at most 40% of the view
+   and 1.85 lines more while they fit, the 40% once they do not, when they scroll, with the same 8px scrollbar. */
+body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail) {
+  --spare: calc(var(--vscode-chat-font-size, 13px) * 1.85);
+  box-sizing: border-box;
+  max-height: calc(var(--view, 100vh) * .4 + var(--spare));
+  overflow-y: auto;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail)[data-full] {
+  --spare: 0px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail)::-webkit-scrollbar-track {
+  margin: 4px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail)::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+
+/* A high contrast theme draws the row's top edge with its contrast border and no fades, and underlines the button, with
+   a dashed outline under the pointer. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .box-row {
+  border-top-color: var(--vscode-contrastBorder);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .box-row::before,
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .box-row > .box-top-fade {
+  display: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .box-more:not([aria-disabled]) {
+  text-decoration: underline;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .box-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-focusBorder);
+  outline-offset: -1px;
+}

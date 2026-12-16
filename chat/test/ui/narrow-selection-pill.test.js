@@ -17,9 +17,9 @@ const path = require('path');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
 const CSS = read('media', 'chat.css');
-/* The rules of the narrow box, @container composer (max-width: 400px). */
+/* The rules of the narrow box, @container composer (max-width: 400px) or style(--fit-lines: 1). */
 const narrow = (() => {
-  const at = CSS.indexOf('@container composer (max-width: 400px) {');
+  const at = CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');
   return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
 })();
 

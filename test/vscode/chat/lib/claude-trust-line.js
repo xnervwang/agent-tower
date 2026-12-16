@@ -38,7 +38,7 @@ function readLine() {
   const ink = (expr) => { probe.style.color = ''; probe.style.color = expr; return getComputedStyle(probe).color; };
   const fill = (expr) => { probe.style.backgroundColor = ''; probe.style.backgroundColor = expr; return getComputedStyle(probe).backgroundColor; };
   const welcome = document.getElementById('welcome');
-  const words = welcome && welcome.querySelector(':scope > p');
+  const words = welcome && welcome.querySelector(':scope > .welcome-words > p');
   const mark = welcome && welcome.querySelector('.wordmark');
   const line = document.querySelector('#dock > .trust-line');
   const form = document.getElementById('composer');

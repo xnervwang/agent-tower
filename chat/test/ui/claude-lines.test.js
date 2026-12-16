@@ -78,7 +78,7 @@ test('a model the model box switched to between turns is a line across the log n
   assert.equal(typed.switchedTo, undefined);
   assert.equal(O.otherStyle(typed), 'line');
   assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'day-line model-switch'\);\n\s*entry\.lineLabel = el\('span', 'day-label'\);\n\s*entry\.el\.append\(el\('span', 'day-wave'\), entry\.lineLabel, el\('span', 'day-wave'\)\);/);
-  assert.match(PAGE, /put\(entry\.lineLabel, `Switched to \$\{\(known && listedName\(known\)\) \|\| P\.modelLabel\(id\)\}`\);/);
+  assert.match(PAGE, /put\(entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| P\.modelLabel\(id\)\}`\);/);
   assert.match(PAGE, /const listedName = \(m\) => \(m\.description \? C\.modelWords\(m\.name, m\.description\)\.name : m\.name\);/, 'named as its row in the model list names it');
   const C = require('../../media/composer.js');
   assert.equal(C.modelWords('Sonnet', 'Sonnet 5.5 · Most efficient for simpler tasks').name, 'Sonnet 5.5');

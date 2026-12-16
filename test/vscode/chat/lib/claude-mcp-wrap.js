@@ -11,7 +11,8 @@
  * (media/claude-name-breaks.js, media/claude-look.css):
  *   the question    the tool, and "from" with the server, are each one box (an inline block, its lines balanced): a box
  *                   goes on the line of the words before it when it fits there, and otherwise starts the next line at
- *                   the title's left; "from" never ends a line
+ *                   the title's left; "from" never ends a line: "from claude-vscode?" is one line, as high as a line of
+ *                   its fonts (oneLineBox), which is a pixel over the title's line height on Windows
  *   the answer      the rule's name may wrap after each "__" (a <wbr> a screen reader skips) or after a hyphen, and
  *                   nowhere else; no line of the answer's words runs past its words' right edge, and the name stops
  *                   short of the arrow at the answer's end; at 230 the name takes more than one line
@@ -68,9 +69,19 @@ function readWrap() {
     leadBox = rects.length ? at(rects[rects.length - 1]) : null;
     if (lead.data.length > words) { r.setStart(lead, words); r.setEnd(lead, words + 1); space = r.getBoundingClientRect().width; }
   }
+  /* A copy of box `b` that may not wrap, out of the flow in the title: the height of one line of the box's fonts. */
+  const oneLine = (b) => {
+    const copy = b.cloneNode(true);
+    copy.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;text-wrap:nowrap;left:0;top:0';
+    title.appendChild(copy);
+    const h = copy.getBoundingClientRect().height;
+    copy.remove();
+    return h;
+  };
   const blocks = [...title.querySelectorAll('[data-tool-name]')].map((b) => {
     const c = getComputedStyle(b);
-    return { text: b.textContent, display: c.display, wrap: c.textWrap || c.textWrapStyle || '', rects: b.getClientRects().length, ...at(b.getBoundingClientRect()) };
+    return { text: b.textContent, display: c.display, wrap: c.textWrap || c.textWrapStyle || '', rects: b.getClientRects().length, ...at(b.getBoundingClientRect()),
+      lines: linesOf(b).map((l) => l.text), oneLine: oneLine(b) };
   });
   const answer = card.querySelectorAll('.perm-actions > button[data-decision]')[1];
   const ac = answer ? getComputedStyle(answer) : null;
@@ -110,6 +121,20 @@ function placed(x) {
     const fits = prev.right + x.space + cur.width <= x.title.right + 0.5;
     if (!near(cur.left, x.title.left) || fits) out.push({ i, left: r2(cur.left), titleLeft: r2(x.title.left), prevRight: r2(prev.right), width: r2(cur.width), titleRight: r2(x.title.right), fits });
   }
+  return out;
+}
+
+/* What keeps box `b` of the question (readWrap's blocks) from being one line under title `title`: [] when its words
+   are all on one line, which is the box's text, the box is no wider than the title and as high as one line of its own
+   fonts (`oneLine`, a copy that may not wrap), else what each failing part shows. Not the title's line height: where
+   the title's font and the editor's font put their baselines at different heights in a line of that height (Segoe UI
+   and Consolas on Windows), a line holding both is a pixel taller, in the Claude Code panel's box as in this one. */
+function oneLineBox(b, title) {
+  const out = [];
+  if (!b) return ['no box'];
+  if (!Array.isArray(b.lines) || b.lines.length !== 1 || b.lines[0] !== b.text.trim()) out.push({ lines: b.lines });
+  if (!(b.width <= title.right - title.left + 0.5)) out.push({ width: r2(b.width), titleWidth: r2(title.right - title.left) });
+  if (!near(b.height, b.oneLine)) out.push({ height: r2(b.height), oneLine: r2(b.oneLine) });
   return out;
 }
 
@@ -166,8 +191,8 @@ async function run(t) {
         if (!check(!!x && near(x.card.width, w, 1), `${at}: the card is ${w} pixels wide`, x && { card: x.card.width, innerWidth: x.innerWidth })) continue;
         check(x.blocks.map((b) => b.text).join('|') === 'getDiagnostics|from claude-vscode?' && x.blocks.every((b) => b.display === 'inline-block' && /balance/.test(b.wrap) && b.rects === 1),
           `${at}: the question's tool, and "from" with the server, are each one inline block, its lines balanced`, x.blocks.map((b) => ({ text: b.text, display: b.display, wrap: b.wrap, rects: b.rects })));
-        check(x.blocks[1].width < x.title.right - x.title.left && near(x.blocks[1].height, x.title.lineHeight),
-          `${at}: "from claude-vscode?" is on one line of ${x.title.lineHeight}px, so "from" does not end a line`, { block: x.blocks[1], title: x.title });
+        check(oneLineBox(x.blocks[1], x.title).length === 0,
+          `${at}: "from claude-vscode?" is on one line, as high as one line of its fonts, so "from" does not end a line`, { off: oneLineBox(x.blocks[1], x.title), block: x.blocks[1], title: x.title });
         const off = placed(x);
         check(off.length === 0, `${at}: each box of the question follows the words before it on their line when it fits, and otherwise starts the next line at the title's left`, off);
         check(x.bold.breaks === 3 && x.bold.hidden === 3, `${at}: the rule's name has a place to wrap after each "__" and at its end, each hidden from a screen reader`, { breaks: x.bold.breaks, hidden: x.bold.hidden });
@@ -181,11 +206,11 @@ async function run(t) {
           { title: x.title.color, bold: x.bold.color, strong: x.strong });
         if (name === 'dark' && w === 230) {
           await shot('claude-mcp-wrap-01-230-dark', { features: ['claude-mcp-wrap'], part: EDITOR,
-            expect: 'A Claude Code chat tab in Dark Modern, its request card about 230 pixels wide over the message box. The card\'s bold title is three lines: "Allow MCP tool", then "getDiagnostics" in a monospace font, then "from claude-vscode?" with claude-vscode in monospace; "from" is at the start of the third line, not at the end of the second. Under it the answers 1 Yes (highlighted), 2 and 3 No. Answer 2 reads "Yes, allow mcp__", "claude-vscode__", "getDiagnostics for", "this project (just you)" on four lines, the name in bold, each of its lines ending after "__"; a small down arrow sits at the right end of answer 2, clear of the words. No word runs under the arrow or past the card\'s right side.' });
+            expect: 'A Claude Code chat tab in Dark Modern, its request card about 230 pixels wide over the message box. The card\'s bold title is three lines: "Allow MCP tool", then "getDiagnostics" in a monospace font, then "from claude-vscode?" with claude-vscode in monospace; "from" is at the start of the third line, not at the end of the second, and "from claude-vscode?" is not split over two lines. Under it the answers 1 Yes (highlighted), 2 and 3 No. Answer 2 names mcp__claude-vscode__getDiagnostics in bold over more than one line, each line of the name ending after "__" or a hyphen (on Linux "Yes, allow mcp__", "claude-vscode__", "getDiagnostics for", "this project (just you)"; on Windows "Yes, allow mcp__claude-", "vscode__getDiagnostics", "for this project (just you)"), never in the middle of a word; a small down arrow sits at the right end of answer 2, clear of the words. No word runs under the arrow or past the card\'s right side.' });
         }
         if (name === 'light' && w === 393) {
           await shot('claude-mcp-wrap-02-393-light', { features: ['claude-mcp-wrap'], part: EDITOR,
-            expect: 'A Claude Code chat tab in Light Modern, its request card about 393 pixels wide. The bold title is two lines, "Allow MCP tool getDiagnostics" then "from claude-vscode?", the tool and the server in monospace, in dark ink. Answer 2 is two lines, "Yes, allow mcp__claude-vscode__" then "getDiagnostics for this project (just you)", the name in bold, with a small down arrow at its right end that no word reaches.' });
+            expect: 'A Claude Code chat tab in Light Modern, its request card about 393 pixels wide. The bold title is two lines, "Allow MCP tool getDiagnostics" then "from claude-vscode?", the tool and the server in monospace, in dark ink, "from claude-vscode?" whole on the second line. Answer 2 is two lines, the name in bold and broken, if at all, only after "__" (on Linux "Yes, allow mcp__claude-vscode__" then "getDiagnostics for this project (just you)"; on Windows "Yes, allow mcp__claude-vscode__getDiagnostics for" then "this project (just you)"), with a small down arrow at its right end that no word reaches.' });
         }
       }
     }
@@ -203,4 +228,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readWrap, placed };
+module.exports = { run, readWrap, placed, oneLineBox };

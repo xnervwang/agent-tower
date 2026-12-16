@@ -451,8 +451,9 @@ test("the bars are the panel's green and red: the theme's added files' colour tu
   const P = 'body:not([data-agent="Codex"])';
   assert.equal(decl(P, '--cc-diff-add'), 'oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)))');
   assert.match(decl(P, '--cc-diff-del'), /^var\(--vscode-gitDecoration-deletedResourceForeground, /);
-  /* Only a dark theme's page turns its red; a high contrast page is not given vscode-dark. */
+  /* Only a dark theme's page turns its red, a high contrast page not being given vscode-dark; and a page drawn on the
+     editor's background or by the other kind's rules (body[data-ground]) takes the success and error marks. */
   const all = SHEETS.map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
-  const setters = [...all.matchAll(/([^{}]+)\{[^{}]*--cc-diff-(?:add|del):/g)].map((m) => m[1].trim());
-  assert.deepEqual(setters, [P, `body.vscode-dark${P.slice(4)}`], 'no other rule sets them');
+  const setters = [...all.matchAll(/([^{}]+)\{[^{}]*--cc-diff-(?:add|del):/g)].map((m) => m[1].trim().replace(/\s+/g, ' '));
+  assert.deepEqual(setters, [P, `body.vscode-dark${P.slice(4)}`, `body[data-ground="editor"]${P.slice(4)}, body[data-ground="both"]${P.slice(4)}`], 'no other rule sets them');
 });

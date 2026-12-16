@@ -164,8 +164,8 @@ test("the tokens for the marks and the answers are the panel's: icon size, succe
   assert.ok(look.indexOf('body.vscode-high-contrast-light:not([data-agent="Codex"]) {') > look.indexOf('body.vscode-high-contrast:not([data-agent="Codex"]) {'));
   /* The accent the opaque one is made from: the focus colour held to a lightness the panel's is held to. */
   const chat = read('chat.css');
-  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b\);/);
-  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.4, l, 0\.56\) a b\);/);
+  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b \/ var\(--at-accent-alpha\)\);/);
+  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.4, l, 0\.56\) a b \/ var\(--at-accent-alpha\)\);/);
 });
 
 test("a dialog's answers: the focus ring in the opaque accent, the main one's edge in its hover colour; 2px and accent edges in high contrast", () => {

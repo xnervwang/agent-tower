@@ -50,10 +50,12 @@ function fillBox() {
   const code = PAGE.slice(a, b);
   assert.match(code, /if \(lines\.mono && req\.tool === 'PowerShell'\) entry\.what\.dataset\.shell = 'PowerShell';\n\s*else delete entry\.what\.dataset\.shell;/,
     'the box is marked as PowerShell\'s for a PowerShell command, and unmarked for anything else');
-  const run = vmod.runInNewContext(`(function (entry, lines, req, AGENT, window, inFolder) {\n${code}\n})`, {});
+  /* CE is the part that lets a Claude Code command be changed on its card (claude-command-edit.js): none here, so the box
+     is filled as on any page. */
+  const run = vmod.runInNewContext(`(function (entry, lines, req, AGENT, window, inFolder, CE) {\n${code}\n})`, {});
   return (what, req, decided, agent = 'Claude Code') => {
     const lines = P.requestLines(req, decided);
-    run({ what }, lines, req, agent, { CommandLines: { fill: (box, text) => { box.textContent = text; } } }, (s) => s);
+    run({ what }, lines, req, agent, { CommandLines: { fill: (box, text) => { box.textContent = text; } } }, (s) => s, null);
     return what;
   };
 }

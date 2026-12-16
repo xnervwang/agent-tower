@@ -1344,7 +1344,9 @@ function textLines(s) {
   return lines;
 }
 
-/* Rows { k: ' ' | '-' | '+', t, o?, n? } turning lines `a` into `b`; o and n are 1-based line numbers in each. */
+/* Rows { k: ' ' | '-' | '+', t, o?, n? } turning lines `a` into `b`; o and n are 1-based line numbers in each. The rows
+   have `rough` set when the lines between the first and last difference were too many to compare and some line is on
+   both sides there: some of the lines shown removed and added may then be unchanged. */
 function lineOps(a, b) {
   let p = 0;
   while (p < a.length && p < b.length && a[p] === b[p]) p++;
@@ -1375,6 +1377,8 @@ function lineOps(a, b) {
   } else {
     for (const t of A) del(t);
     for (const t of B) add(t);
+    const inB = new Set(B);
+    if (A.some((t) => inB.has(t))) out.rough = true;
   }
   for (let i = a.length - q; i < a.length; i++) same(a[i]);
   return out;
@@ -1422,13 +1426,14 @@ function patchOps(text) {
   return { rows, path: files[0] || '' };
 }
 
-/* { kind, path, rows, added, removed, more } for the page, `more` being the rows past DIFF_ROWS. */
-function changeView(kind, path, rows) {
+/* { kind, path, rows, added, removed, more } for the page, `more` being the rows past DIFF_ROWS; `rough` set when the
+   rows are lineOps' rough ones, whose counts are then the most the change may add and remove. */
+function changeView(kind, path, rows, rough = false) {
   let added = 0;
   let removed = 0;
   for (const r of rows) { if (r.k === '+') added++; else if (r.k === '-') removed++; }
   const shown = rows.slice(0, DIFF_ROWS).map((r) => (typeof r.t === 'string' && r.t.length > DIFF_LINE ? { ...r, t: `${r.t.slice(0, DIFF_LINE)}…` } : r));
-  return { kind, path: String(path || ''), rows: shown, added, removed, more: Math.max(0, rows.length - DIFF_ROWS) };
+  return { kind, path: String(path || ''), rows: shown, added, removed, more: Math.max(0, rows.length - DIFF_ROWS), ...(rough ? { rough: true } : {}) };
 }
 
 const pick = (o, keys) => { for (const k of keys) if (typeof o[k] === 'string') return o[k]; return undefined; };
@@ -1443,18 +1448,24 @@ function changeOf(name, input) {
   const where = pick(input, PATH_KEYS) || '';
   const before = pick(input, ['oldString', 'old_string', 'old_str']);
   const after = pick(input, ['newString', 'new_string', 'new_str']);
-  if (before !== undefined && after !== undefined) return changeView('edit', where, foldUnchanged(lineOps(textLines(before), textLines(after))).map(({ k, t, count }) => (k === '~' ? { k, count } : { k, t })));
+  if (before !== undefined && after !== undefined) {
+    const ops = lineOps(textLines(before), textLines(after));
+    return changeView('edit', where, foldUnchanged(ops).map(({ k, t, count }) => (k === '~' ? { k, count } : { k, t })), !!ops.rough);
+  }
   if (Array.isArray(input.edits) && input.edits.length) {
     const rows = [];
+    let rough = false;
     for (const e of input.edits) {
       if (!e || typeof e !== 'object') continue;
       const o = pick(e, ['oldString', 'old_string', 'old_str']);
       const n = pick(e, ['newString', 'new_string', 'new_str']);
       if (o === undefined || n === undefined) continue;
       if (rows.length) rows.push({ k: '@', t: '' });
-      rows.push(...foldUnchanged(lineOps(textLines(o), textLines(n))).map(({ k, t, count }) => (k === '~' ? { k, count } : { k, t })));
+      const ops = lineOps(textLines(o), textLines(n));
+      rough = rough || !!ops.rough;
+      rows.push(...foldUnchanged(ops).map(({ k, t, count }) => (k === '~' ? { k, count } : { k, t })));
     }
-    return rows.length ? changeView('edit', where, rows) : null;
+    return rows.length ? changeView('edit', where, rows, rough) : null;
   }
   const patch = pick(input, ['patchText', 'patch_text', 'patch']);
   if (patch !== undefined) {
@@ -1468,7 +1479,8 @@ function changeOf(name, input) {
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
 
-/* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. */
+/* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. A Write's whole
+   text in place of its lines changed keeps `whole`, `lines` and `uncounted` (src/engines/claude/edit-patch.js). */
 function changeOfPatch(display) {
   const p = display && typeof display === 'object' ? display.patch : null;
   if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) return null;
@@ -1480,13 +1492,17 @@ function changeOfPatch(display) {
   if (Number.isInteger(p.added) && p.added >= 0) view.added = p.added;
   if (Number.isInteger(p.removed) && p.removed >= 0) view.removed = p.removed;
   if (Number.isInteger(p.more) && p.more > 0) view.more += p.more;
+  if (p.whole === true && Number.isInteger(p.lines) && p.lines > 0 && rows.every((r) => r.k === ' ')) {
+    Object.assign(view, { whole: true, lines: p.lines, ...(p.uncounted === true ? { uncounted: true, added: 0, removed: 0 } : {}) });
+  }
   return view;
 }
 
 /* A permission request's whole before and after texts, with line numbers and the unchanged runs folded. */
 function changeOfTexts(path, before, after) {
   const b = typeof before === 'string' ? before : '';
-  return changeView(b ? 'edit' : 'write', path, foldUnchanged(lineOps(textLines(b), textLines(after))));
+  const ops = lineOps(textLines(b), textLines(after));
+  return changeView(b ? 'edit' : 'write', path, foldUnchanged(ops), !!ops.rough);
 }
 
 const TODO_STATES = new Set(['pending', 'in_progress', 'completed', 'cancelled']);
@@ -2193,9 +2209,11 @@ function reduce(s, ev, now) {
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
       const numbered = patch.state !== 'error' ? changeOfPatch(ev.display) : null;
       if (numbered) patch.change = numbered;
-      /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave. */
+      /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave;
+         a call stopped while its request waited is stopped before it ran (`beforeRun`). */
       if (TOOL_OUTCOMES.includes(ev.outcome)) {
         patch.outcome = ev.outcome;
+        if (ev.outcome === 'interrupted' && ev.beforeRun === true) patch.beforeRun = true;
         if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
       }
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
@@ -2204,6 +2222,15 @@ function reduce(s, ev, now) {
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;
       if (ev.invalidInput === true) patch.invalidInput = true;
+      /* Why a file tool turned the call down, and whether the call ran with input other than its own (Claude Code's
+         `fileRefusal`, `inputChanged`), which its row says in a sentence (media/claude-edit-failure.js). */
+      const refusal = ev.fileRefusal && typeof ev.fileRefusal === 'object' && typeof ev.fileRefusal.reason === 'string' ? ev.fileRefusal : null;
+      if (refusal) {
+        patch.fileRefusal = { reason: refusal.reason };
+        for (const k of ['matches', 'bytes']) if (Number.isSafeInteger(refusal[k])) patch.fileRefusal[k] = refusal[k];
+        if (typeof refusal.suggestion === 'string') patch.fileRefusal.suggestion = clip(refusal.suggestion, 1000);
+      }
+      if (ev.inputChanged === true) patch.inputChanged = true;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
@@ -2471,6 +2498,10 @@ function reduce(s, ev, now) {
             /* Whether the reply came in fast mode, as the Claude engine says on its usage (`fast`). */
             fast: ev.fast === true,
           },
+          /* The model the newest reply came from, with the model the conversation was on then and a count that tells
+             one reply's from the next, which a Claude Code page's model button names it by until the conversation is
+             on another (media/claude-model-name.js). */
+          ...(replied ? { served: { model: replied, on: s.turn.modelId || (s.model ? s.model.id : ''), n: ((s.served && s.served.n) || 0) + 1 } } : {}),
         };
         /* The calls made since the last usage came from the reply this usage is of, and take its figures. */
         const since = s.turn.sinceUsage || [];
@@ -2772,6 +2803,7 @@ function head(s) {
     sending: sendingNow,
     title: s.title,
     model: s.model ? { id: s.model.id, name: s.model.name, short: shortModel(s.model.id) } : null,
+    ...(s.served && s.served.model ? { served: { model: s.served.model, on: s.served.on || '', n: s.served.n || 0 } } : {}),
     contextUsed: s.contextUsed,
     contextWindow: window,
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,

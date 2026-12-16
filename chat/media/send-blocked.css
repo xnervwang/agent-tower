@@ -61,7 +61,7 @@
 }
 .sb-ok:focus-visible,
 .sb-close:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 2px;
 }
 .sb-close {

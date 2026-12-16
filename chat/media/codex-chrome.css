@@ -558,6 +558,11 @@ body.cx-chrome #model .cx-model-tier svg {
   width: 14px;
   height: 14px;
 }
+/* The effort after the model's name in the quiet ink, as the Claude Code panel draws its model button and a Claude Code
+   page has it (claude-model-pill.css), over chat.css's grey. */
+body[data-agent="Codex"] #tools .model-pill #model .model-effort {
+  color: var(--at-ink-quiet);
+}
 
 /* The meter's box: the model and the share, a bar with the mark where Codex compacts, then the rows. */
 #ctxBox.cx-meter {
