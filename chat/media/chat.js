@@ -2516,7 +2516,7 @@
   const PM = AGENT === 'Claude Code' && window.ClaudePermissionMode ? window.ClaudePermissionMode.create({ el, icon, form,
     mode: () => (optionSels.mode ? optionSels.mode.value : ''), focus: () => input.focus(),
     empty: () => drawnOnce && !!welcomeEl && !welcomeEl.classList.contains('log-has-rows'),
-    openLink: (href) => api.postMessage({ type: 'openLink', href }),
+    openLink: (href) => api.postMessage({ type: 'openLink', href }), told: (kind) => api.postMessage({ type: 'claudeAutoNoticeClosed', kind }),
     store: (() => { try { return window.localStorage; } catch (_) { return null; } })(),
     media: (q) => (typeof window.matchMedia === 'function' ? window.matchMedia(q) : null),
     observe: (fn) => { if (welcomeEl && typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] }); } }) : null;
