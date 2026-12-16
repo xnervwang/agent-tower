@@ -243,6 +243,7 @@ const NEEDS = {
   'claude-place-keys': [],
   'claude-count-lead': [],
   'claude-file-rows': [],
+  'claude-channel-options': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

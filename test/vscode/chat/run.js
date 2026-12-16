@@ -4208,6 +4208,10 @@ async function main() {
        and with enough to scroll, in a dark, a light and two high contrast themes, on the stand-in claude program
        (lib/claude-file-rows.js). */
     if (!real && step('claude-file-rows')) await require('./lib/claude-file-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The channel button of a Claude Code conversation left open while agentTower.chat.claude.channels changes: it comes
+       up, lists the channels now set on the one the conversation runs on, and goes with one channel left, whose program
+       the next message starts, on the stand-in claude program (lib/claude-channel-options.js). */
+    if (!real && step('claude-channel-options')) await require('./lib/claude-channel-options').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
