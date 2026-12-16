@@ -76,8 +76,10 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(pack.ignored(rules, 'src/engines/codex/protocol-known.js'), true, 'the Codex engine\'s protocol lists stay out of the package');
   const ids = JSON.stringify(pkg.contributes).match(/"(?:command|id|view)":"[^"]+"/g) || [];
   /* VS Code's own runCommands, which a key binding in the terminal wraps around a command of ours, as the Claude Code
-     panel's do, is no id of ours; what it runs is. */
-  const foreign = ids.filter((s) => !/"(agentTower[.A-Za-z]*)"/.test(s) && s !== '"command":"runCommands"');
+     panel's do, is no id of ours; what it runs is. Nor are the Claude Code panel's two languages, contributed under
+     its own ids so that the two extensions installed together give one of each (chat/src/host/open-content.js). */
+  const shared = new Set(['"id":"claude-wrapped-text"', '"id":"claude-changed-parts"']);
+  const foreign = ids.filter((s) => !/"(agentTower[.A-Za-z]*)"/.test(s) && s !== '"command":"runCommands"' && !shared.has(s));
   eq(foreign, [], 'every container, view and command id is in the agentTower namespace');
   const wrapped = (pkg.contributes.keybindings || []).filter((k) => k.command === 'runCommands')
     .flatMap((k) => ((k.args && k.args.commands) || []).map((c) => (typeof c === 'string' ? c : c && c.command)));
