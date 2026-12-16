@@ -890,10 +890,13 @@ async function main() {
               timeLine: shown(timeLine) ? { float: getComputedStyle(timeLine).float, fromWords: Math.round(at(timeLine).top - at(words).top), time: timeLine.querySelector('.time').textContent,
                 beside: Math.round(at(words.firstElementChild).left - at(timeLine).right) } : null } : null;
         });
-        check(!!spacing && Math.abs(spacing.userToThink - 22.5) <= 1.5 && Math.abs(spacing.thinkToWords - 10) <= 2 && Math.abs(spacing.wordsToTool - 22.5) <= 3
-          && spacing.replyDot === 'none' && !!spacing.timeLine && spacing.timeLine.float === 'left' && Math.abs(spacing.timeLine.fromWords) <= 1
+        /* The reply's one line before its first call is a remark, a step with a dot as in the Claude Code panel's new look
+           (chat.js remarkRows), whose panel draws its words 15px below the thinking row and the call's dot 30.25px below
+           them. */
+        check(!!spacing && Math.abs(spacing.userToThink - 22.5) <= 1.5 && Math.abs(spacing.thinkToWords - 15) <= 2 && Math.abs(spacing.wordsToTool - 30.25) <= 3
+          && spacing.replyDot === 'block' && !!spacing.timeLine && spacing.timeLine.float === 'left' && Math.abs(spacing.timeLine.fromWords) <= 1
           && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
-          "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's words, without a dot, 10px below the thinking row, and the next call's dot about 22.5px below the words; the reply's time starts its first line", spacing);
+          "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's one-line remark before its call has a dot and its words 15px below the thinking row, and the call's dot about 30px below the words; the reply's time starts its first line", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
            your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
            Plus writes them. */
@@ -922,7 +925,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with nothing at its right, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with nothing at its right, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -989,8 +992,8 @@ async function main() {
         const stopIcon = await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return /tab-stopped-dark-/.test(i) ? i : null; }, 10000);
         check(!!stopIcon, "once the turn is over, the chat tab's icon is the plain logo", stopIcon);
         /* The rows of the first reply, from the row after your message to the last row before anything else. */
-        /* The steps of the first reply that follow one another (calls, requests), which share a line in the Claude Code
-           panel's new look; its words have no dot and no line. */
+        /* The steps of the first reply that follow one another (its thinking, its remark before a call, calls, requests),
+           which share a line in the Claude Code panel's new look; its other words have no dot and no line. */
         const replyLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const rows = [];
@@ -1003,13 +1006,13 @@ async function main() {
           const a = getComputedStyle(first, '::after'), z = getComputedStyle(last, '::after');
           return { rows: rows.length, firstStart: px(a.top), firstDot: dotMiddle(first), lastEnd: px(z.top) + px(z.height), lastDot: dotMiddle(last),
             lastHeight: Math.round(last.getBoundingClientRect().height),
-            replyLines: rows.filter((r) => r.matches('.msg.reply')).map((r) => getComputedStyle(r, '::after').display) };
+            replyLines: rows.filter((r) => r.matches('.msg.reply')).map((r) => ({ remark: r.classList.contains('remark'), line: getComputedStyle(r, '::after').display })) };
         });
         check(!!replyLine && Math.abs(replyLine.firstStart - replyLine.firstDot) <= 1 && Math.abs(replyLine.lastEnd - replyLine.lastDot) <= 1 && replyLine.lastHeight > replyLine.lastEnd + 10
-          && replyLine.replyLines.every((d) => d === 'none'),
-          "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and its words have none, as in the Claude Code panel's new look", replyLine);
+          && replyLine.replyLines.some((d) => d.remark) && replyLine.replyLines.every((d) => d.line === (d.remark ? 'block' : 'none')),
+          "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and of its words only the remark before a call is on it, as in the Claude Code panel's new look", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought" (the page was reloaded while the request waited, and the reloaded page has no number of seconds for it), the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
+          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought" (the page was reloaded while the request waited, and the reloaded page has no number of seconds for it), the reply "I\'ll look at the test first." with a grey dot of its own and its time, delay and the model in small grey type before its words, then the read_file and edit_file rows, each with a dot, the four dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -1562,10 +1565,11 @@ async function main() {
               const runs = [];
               let run = [];
               const bad = [];
-              /* As in the Claude Code panel's new look, steps that follow one another share a line; a reply has none. */
+              /* As in the Claude Code panel's new look, steps that follow one another share a line, a reply's remark before
+                 a call among them; any other reply has none. */
               for (const n of document.getElementById('log').children) {
                 if (!n.getClientRects().length) continue;
-                if (n.classList.contains('tl') && !n.matches('.msg.reply')) run.push(n);
+                if (n.classList.contains('tl') && (!n.matches('.msg.reply') || n.classList.contains('remark'))) run.push(n);
                 else {
                   if (run.length) runs.push(run);
                   run = [];
@@ -1582,7 +1586,7 @@ async function main() {
               }
               return { runs: runs.length, bad };
             });
-            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each run of steps still has its line from its first shown dot to its last, and a reply none", hiddenLines);
+            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each run of steps still has its line from its first shown dot to its last, a remark before a call among them, and any other reply none", hiddenLines);
             /* With the subagents hidden, a folded call's row ends with its box. */
             const foldGaps = await chat.evaluate(() => [...document.querySelectorAll('#log .tool.sub-fold')].filter((t) => t.getClientRects().length).map((t) => {
               let n = t.nextElementSibling;

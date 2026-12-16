@@ -964,6 +964,33 @@
     if (typeof text !== 'string' || !text.trim() || text.length > REMARK_MAX) return false;
     return !text.trim().includes('\n') && !REMARK_BLOCK.test(text);
   }
+  /* Which of `rows`, the rows of a page shown in order, are remarks: their indexes. Each row is { call, reply, turn,
+     remark }: `call` for a call or a question, `reply` the reply of the model it came from (view-model replyId) or '',
+     `remark` for a reply's text written out and of a remark's shape. As the Claude Code panel's new look reads one, such
+     a text is a remark when the same reply goes on to call a tool: a call or a question of its reply comes after it,
+     with only that reply's other words and thinking between them. A row of no reply goes by its turn instead: a text is
+     a remark when the next row is a call or a question of its turn. */
+  function remarkPicks(rows) {
+    const out = [];
+    let open = [];
+    rows.forEach((r, i) => {
+      if (open.length) {
+        const first = rows[open[0]];
+        if (first.reply && r.reply) {
+          if (r.reply !== first.reply) open = [];
+          else if (r.call) { out.push(...open); open = []; }
+        } else {
+          if (r.call && r.turn === first.turn) out.push(...open);
+          open = [];
+        }
+      }
+      if (r.remark) {
+        if (!(open.length && r.reply && rows[open[0]].reply === r.reply)) open = [];
+        open.push(i);
+      }
+    });
+    return out;
+  }
 
   /* A map that holds at most `count` entries and `chars` characters of keys and values together, `sizeOf` giving a
      value's. Setting an entry forgets the oldest ones past either limit, never the one just set. */
@@ -1967,7 +1994,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks, remarkPicks };
 }));
 
 (function () {
@@ -2777,21 +2804,20 @@
      ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
      (remarkRows). */
   const NEW_LOOK = !CH;
-  const turnOf = (n) => { const e = nodes.get(n.dataset.id); return e && e.item ? e.item.turn : undefined; };
   /* The replies' texts that are remarks on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
-     one with a dot on the line of the calls: written out, of a remark's shape (P.remarkShape), and right before a call
-     or a question of their turn among the rows shown, where the model went on in the same answer to call a tool. */
+     one with a dot on the line of the calls (P.remarkPicks of the rows shown). */
   function remarkRows(shown) {
-    const out = new Set();
-    let reply = null;
+    const list = [];
+    const rows = [];
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
-      if (reply && n.matches('.tool, .question') && turnOf(n) === turnOf(reply)) out.add(reply);
-      reply = null;
-      const e = n.classList.contains('reply') ? nodes.get(n.dataset.id) : null;
-      if (e && e.item && e.item.kind === 'text' && e.item.quiet !== true && !streaming(e) && P.remarkShape(e.item.text)) reply = n;
+      const e = nodes.get(n.dataset.id);
+      const item = e && e.item;
+      list.push(n);
+      rows.push({ call: n.matches('.tool, .question'), reply: (item && item.replyId) || '', turn: item ? item.turn : undefined,
+        remark: !!item && n.classList.contains('reply') && item.kind === 'text' && item.quiet !== true && !streaming(e) && P.remarkShape(item.text) });
     }
-    return out;
+    return new Set(P.remarkPicks(rows).map((i) => list[i]));
   }
   function markLines() {
     const b = document.body.classList;
