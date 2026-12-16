@@ -2,7 +2,7 @@
 
 In the **Conversations** sidebar, you can use a row's buttons and right-click menu to pin, colour and group conversations from any agent. Your changes apply across the project's windows.
 
-![A row's menu in the Conversations sidebar with the Title Color submenu open](../images/shots/conversations-menu.png)
+![A row's right-click menu in the Conversations sidebar](../images/shots/conversations-menu.png)
 
 ## Pin a conversation
 
@@ -10,11 +10,11 @@ Click the pin button on the row or choose `Pin` from its menu. The row buttons r
 
 A pinned conversation is never archived or deleted automatically, and you can't delete it by hand while it's pinned. You can remove the pin with `Unpin` or by [archiving the conversation by hand](archive-and-delete.md).
 
-Pinning a row doesn't move it in the list (see [how rows are ordered](conversations.md#how-rows-are-ordered)). Select the [`Pinned` chip](conversations.md#narrow-the-list) to see only pinned conversations.
+Pinning a row doesn't move it in the list (see [how rows are ordered](conversations.md#how-rows-are-ordered)). Click the filter button (the funnel) and tick `Pinned` in the [filter menu](conversations.md#narrow-the-list) to see only pinned conversations.
 
 ## Rename a conversation
 
-If the agent's extension supports renaming, click the rename button, choose `Rename` from the row menu or press F2 on a highlighted row. You can also rename archived conversations.
+You can rename Claude Code and Codex conversations. You can also rename OpenCode conversations if you use OpenCode 2. If another extension adds a conversation to the list, you can rename it if that extension supports renaming. Click the rename button, choose `Rename` from the row menu or press F2 on a highlighted row. You can also rename archived conversations.
 
 The title becomes an editable field with all its text selected. Press Enter or click away to save, or press Escape to cancel. If you leave the title empty, the conversation keeps its old title.
 
@@ -28,13 +28,13 @@ Choose `Title Color` from the row menu. The current choice has a tick beside it.
 
 Choose `Mark as Unread` or `Mark as Read` from the row menu. Unread rows show an envelope.
 
-If you mark the conversation in front unread, it stays unread until you switch to another conversation or open that conversation from the list. If you mark the one in the open Agent Tower Chat view unread, it stays unread until the view is hidden or shows another conversation, or until you open it from the list.
+If you mark the conversation in front unread, it stays unread until you switch to another conversation or open it from the list. In the open Agent Tower Chat view, it stays unread until you hide the view, switch it to another conversation or open the unread conversation from the list. In either case, if the VS Code window loses focus, the conversation counts as read again after you return to the window and the conversation has been in front for 1.5 seconds.
 
 ## Select several conversations
 
 Ctrl+click a row (Cmd+click on macOS) to add it to or remove it from your selection. Shift+click another row to select the range between the two rows. Press Escape to clear the selection.
 
-Right-click a selected row to act on the whole selection. Menu items include the number of selected conversations, for example `Pin 3 Conversations` and `Archive 3 Conversations`. Dragging a selected row onto a [group](#group-conversations) or **Ungrouped** moves all selected rows together.
+Right-click a selected row to act on the whole selection. A menu item shows a count only when it applies to more than one selected conversation. If you select three conversations and one is already pinned, the item reads `Pin 2 Conversations`. Dragging a selected row onto a [group](#group-conversations) or **Ungrouped** moves all selected rows together.
 
 ## Use the keyboard
 
@@ -72,7 +72,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 | `Switch to Session` | One row is selected and it is open in this or another VS Code window; it comes to the front there |
 | `Resume Session` | One row is selected, it is not open in a VS Code window, and its agent can open it from the list; it opens as a click on the row opens it |
 | `Open in Tab`, `Open in Sidebar` | The conversation is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
-| `Open in Agent Tower Chat` | It is a Claude Code or Codex conversation that is not open in this window; it opens in a [chat page](chat.md) |
+| `Open in Agent Tower Chat` | It is a Claude Code or Codex conversation that is not open in this window; it opens on its [chat page](chat.md) in a tab, as `Open in Tab` does |
 | `Rename` | Its agent can rename conversations |
 | `Title Color` | Always, except in Restricted Mode |
 | `Pin`, `Unpin` | `Pin` when it is neither pinned nor archived; `Unpin` when it is pinned |
@@ -81,7 +81,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 | `Remove from Group` | It is in a group |
 | `Mark as Unread`, `Mark as Read` | Whichever it is not |
 | `Copy Session ID` | Always, except in Restricted Mode. With several rows selected it copies each one's ID, one per line |
-| Its agent's own items | When its agent's extension adds them |
+| `Fork Conversation`; on a Codex conversation with a goal, `Pause Goal`, `Resume Goal` or `Clear Goal` | The conversation can be forked, or its goal can be paused, resumed or cleared ([Codex conversations](codex.md)). A conversation another extension adds can have that extension's own items here |
 | `Make Temporary...` | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | `Archive`, `Unarchive` | Whichever applies |
 | `Delete...` | It is not pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |
@@ -90,7 +90,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 
 To include them in the list, turn off `agentTower.sessions.hideBackground`. These conversations appear indented beneath the conversation that started them when both are in the same section. The list shows up to three levels of indentation.
 
-By default the setting is on, and these conversations don't appear in any section, chip or **Find Conversation** result. Counts and badges exclude them, and so does the status bar in every other window.
+The setting is on by default. These conversations do not appear in any section or **Find Conversation** result, and the filter menu excludes them from its counts. Counts and badges exclude them, and so does the status bar in every other window.
 
 ## Settings
 
