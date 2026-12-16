@@ -214,8 +214,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
-  /* ── A supervisor's message to one whose agent goes on in the host with no window opens its tab here first ── */
-  {
+  /* ── A supervisor's message to one whose agent goes on in the host with no window opens its tab here first, also
+     right after this window let go of it, its own entry still listing it ── */
+  for (const stale of [false, true]) {
     const crypto = require('crypto');
     const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
     let views = null;
@@ -227,7 +228,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
       listConversations: async () => [{ sessionId: SUP, title: 'Codex supervisor', cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' }],
       shows: (x) => x === SUP, canDeliver: () => false, deliverAnswer: async () => ({ outcome: 'notReceived' }), madeRequest: () => true });
-    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['openHere', 'messages'], listConversations: async () => [],
+    const planDir = tmp('alive-relay-entries');
+    if (stale) {
+      const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+      const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+      windowEntries.publisher(planDir, () => ({ name: 'w', sessions: [OC] }), { pid: process.pid, domain: ownDomain() })();
+    }
+    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['openHere', 'messages'], planDir: () => planDir, listConversations: async () => [],
       openHere: async (x) => { order.push(['openHere', x]); return true; }, canDeliver: (x) => x === OC,
       deliverAnswer: async (x, text) => { order.push(['deliver', x, text.split('\n').pop()]); return { outcome: 'submitted' }; }, madeRequest: () => false });
     const listen = h.b.api.onDidChangeAllConversations(() => {});
@@ -246,8 +253,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await svc.take();
     await until(() => fs.existsSync(path.join(svc.dir, 'relay', `${id}.result.json`)));
     const answer = JSON.parse(fs.readFileSync(path.join(svc.dir, 'relay', `${id}.result.json`), 'utf8'));
-    eq([answer.outcome, order.map((o) => o.slice(0, 2))], ['submitted', [['openHere', OC], ['deliver', OC]]],
-      "a supervisor's message, carried out in a window, to a conversation whose agent goes on in the host with no window opens its tab here first, then goes to it");
+    eq([answer.outcome, order.map((o) => o.slice(0, 2))], ['submitted', [['openHere', OC], ['deliver', OC]]], stale
+      ? "and so it does while this window's own entry still lists the conversation, which it let go of a moment before"
+      : "a supervisor's message, carried out in a window, to a conversation whose agent goes on in the host with no window opens its tab here first, then goes to it");
     listen.dispose();
     h.close();
   }
