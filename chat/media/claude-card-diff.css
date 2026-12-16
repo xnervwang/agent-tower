@@ -119,6 +119,24 @@ body:not([data-agent="Codex"]) .md pre code {
 body[data-cc-bold-keywords] :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) :is(.cc-code-declaration, .cc-code-modifier) {
   font-weight: 700;
 }
+/* Where a colour can be worked out from the text's own, a change's text is drawn as the Claude Code panel's new look
+   draws it, each piece from its own colour: in a light theme all of it, code, numbers and marks, at a lightness of at
+   most .48; in a dark theme the code of a line added or removed at a lightness of at least .78 and a chroma of at most
+   .15, but not in a whole file's text, and every line on a request card at a lightness of at least .76 with the same
+   chroma. */
+@media (forced-colors: none) {
+  @supports (writing-mode: sideways-lr) {
+    body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows {
+      -webkit-text-fill-color: oklab(from currentColor min(l, .48) a b / alpha);
+    }
+    body.vscode-dark:not([data-agent="Codex"]) .tool-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text {
+      -webkit-text-fill-color: oklab(from currentColor max(l, .78) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha);
+    }
+    body.vscode-dark:not([data-agent="Codex"]) .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx) {
+      -webkit-text-fill-color: oklab(from currentColor max(l, .76) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha);
+    }
+  }
+}
 
 /* The characters a changed line changed, their fill rounded at the ends of the change: in a line that wraps, a change
    cut by the wrap is square where it is cut. */

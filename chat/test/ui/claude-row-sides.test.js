@@ -188,7 +188,7 @@ test('without a ResizeObserver a box keeps the width it was first taken to have'
 /* The page's code that draws a call's row's change, run with stand-ins for what it calls. */
 const blockFrom = PAGE.indexOf('        if (entry.change !== change) {\n          entry.change = change;\n          const split = SIDES');
 const blockTo = PAGE.indexOf('\n        }\n', blockFrom) + 10;
-function rowBlock({ SIDES, RC = null, painter = null, seen = true }) {
+function rowBlock({ SIDES, MARKS = null, painter = null, seen = true }) {
   assert.ok(blockFrom > 0 && blockTo > blockFrom, "the page draws a row's change");
   const drawn = [];
   const painted = [];
@@ -197,9 +197,9 @@ function rowBlock({ SIDES, RC = null, painter = null, seen = true }) {
   const rowPainter = () => (painter ? (rows) => { painted.push(rows); return painter; } : null);
   const drawChange = (b, change, split, signOf, p) => drawn.push({ change, split, signOf, paint: p ? p(change.rows) : null });
   const follow = SIDES ? { of: SIDES.of, follow: (b, flip) => { flips.push(flip); SIDES.follow(b, flip); } } : null;
-  const run = new Function('entry', 'change', 'SIDES', 'RC', 'CD', 'rowPainter', 'drawChange', 'window',
+  const run = new Function('entry', 'change', 'SIDES', 'MARKS', 'CD', 'rowPainter', 'drawChange', 'window',
     `${PAGE.slice(blockFrom, blockTo)}`);
-  return { drawn, painted, flips, draw: (entry, change) => run(entry, change, follow, RC, CD, rowPainter, drawChange, { IntersectionObserver: function () {} }) };
+  return { drawn, painted, flips, draw: (entry, change) => run(entry, change, follow, MARKS, CD, rowPainter, drawChange, { IntersectionObserver: function () {} }) };
 }
 
 test("a row's change is drawn side by side in a wide box, drawn again in one column when the box narrows, its colours worked out once", () => {

@@ -187,6 +187,9 @@ const NEEDS = {
   'claude-place-menu-close': [],
   'claude-status-breaks': [],
   'claude-row-above': [],
+  'claude-switch-off-knob': [],
+  'claude-diff-code-fill': [],
+  'claude-opencode-change-marks': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
