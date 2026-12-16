@@ -106,7 +106,10 @@ async function run(t) {
     && (!before || (r.nameLook.size === before.nameLook.size && r.nameLook.weight === before.nameLook.weight && r.effortLook.size === before.effortLook.size));
   try {
     await when((r) => r.agent === 'Claude Code' && !!r.name && r.name !== 'Loading models…');
-    // SL1. Default picked: the button names the model the Default resolves to.
+    // SL1. Default picked: the button names the model the Default resolves to. Sonnet goes first, as the list checks
+    // Default while no model was picked and a pick of the row in use sends nothing.
+    await openMenu();
+    await pick(SONNET, 'Sonnet 5.5');
     await openMenu();
     const onDefault = await pick(DEFAULT, 'Opus 5.5');
     check(!!onDefault && moved().slice(-1)[0] === 'default' && inked(onDefault),
