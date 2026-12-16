@@ -143,16 +143,25 @@ html, body {
   height: 100%;
 }
 
+/* The page's text is in its font (--at-page-font), which a rule takes again inside code. A Codex page's is the
+   workbench's font and size, as Codex's own page has. */
 body {
   position: relative;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  font-family: var(--vscode-font-family);
+  --at-page-font: var(--vscode-font-family);
+  font-family: var(--at-page-font);
   font-size: var(--vscode-font-size);
   color: var(--vscode-foreground);
   background: var(--page-bg);
+}
+/* A Claude Code or OpenCode page's is VS Code's chat font and size, as the Claude Code panel's: chat.fontFamily and
+   chat.fontSize, which the host writes into the page (src/ui/chat-fonts.js). */
+body:not([data-agent="Codex"]) {
+  --at-page-font: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: var(--vscode-chat-font-size, 13px);
 }
 
 button {
@@ -1446,7 +1455,7 @@ body.vscode-high-contrast .exit-code {
 /* What keep planning sent, on the plan call's row (chat.js showPlanFeedback): its words, then its comments, in the
    page's own font. */
 .tool-out .plan-reason, .tool-out .plan-feedback {
-  font-family: var(--vscode-font-family);
+  font-family: var(--at-page-font);
 }
 .tool-out .plan-feedback {
   margin-top: 4px;
@@ -7447,7 +7456,7 @@ body #toBottom.has-new::after {
   top: 6px;
   left: 10px;
   right: auto;
-  font-family: var(--vscode-font-family);
+  font-family: var(--at-page-font);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -8831,7 +8840,7 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   text-overflow: ellipsis;
 }
 .perm-diff.cc-card .diff-row.d-gap {
-  font-family: var(--vscode-font-family);
+  font-family: var(--at-page-font);
   font-style: normal;
 }
 .perm-diff.cc-card .diff-row.d-gap::before {
