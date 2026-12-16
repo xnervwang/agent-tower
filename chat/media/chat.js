@@ -2645,6 +2645,9 @@
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
      (rowPainter) and a reply's code blocks there; the theme's colours are asked for once the first of them is drawn. */
   const CD = AGENT !== 'Codex' && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
+  /* Whether such a row draws its change side by side, as the new look decides it by the width of the row's box, on a
+     Claude Code or OpenCode page (claude-row-sides.js). */
+  const SIDES = AGENT !== 'Codex' && window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
   let codeColors = null;
   function themeColors() {
     if (!codeColors) {
@@ -6616,13 +6619,19 @@
         entry.el.classList.toggle('tool-card', AGENT !== 'Codex' && ((!!problems && problems.rows.length > 0) || (!!review && !!review.view)));
         /* Its lines in the colours of their code, the characters a changed line changed marked, a line removed marked
            with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
-           it for a call that ended in an error (claude-card-diff.js). */
+           it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
+           removes some and its box is wide enough, drawn again as the box's width crosses that, on a Claude Code or
+           OpenCode page (SIDES); whenever it removes lines on a Codex page. The colours worked out once are kept for
+           drawing it again. */
         if (entry.change !== change) {
           entry.change = change;
-          const split = !!change && change.rows.some((r) => r.k === '-');
-          drawChange(entry.diffBox, change, split, RC ? RC.signOf : null);
+          const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
           const painter = rowPainter(change);
-          if (painter) CD.whenSeen(entry.diffBox, () => { if (entry.change === change) drawChange(entry.diffBox, change, split, RC ? RC.signOf : null, painter); }, window.IntersectionObserver);
+          let paint = null;
+          const draw = () => drawChange(entry.diffBox, change, split(), RC ? RC.signOf : null, paint && (() => paint));
+          draw();
+          if (painter) CD.whenSeen(entry.diffBox, () => { if (entry.change === change) { paint = painter(change.rows); draw(); } }, window.IntersectionObserver);
+          if (SIDES && change) SIDES.follow(entry.diffBox, () => { if (entry.change === change) draw(); });
         }
         entry.diffBox.classList.toggle('cc-row', !!CD);
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
