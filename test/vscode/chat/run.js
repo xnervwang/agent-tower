@@ -3726,6 +3726,7 @@ async function main() {
     if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

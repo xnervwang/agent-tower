@@ -481,4 +481,6 @@
   { "id": "codex-document-names", "what": "A text file attached to a Codex message is written to the conversation's folder under a name with none of the characters Windows cannot have in one (< > : \" | ? *), its card keeping the name as given",
     "steps": [], "looks": [], "settings": [], "commands": [], "views": [],
     "notInWindow": "No window step attaches a text file to a Codex message. test/parts/96zp-tl3-document-names.js covers the names and writes the files, so that on Windows it writes them where Windows refuses those characters, and test/parts/96zzq-codex-documents.js covers the card's name as sent and as reopened." }
+,{ "id": "claude-quiet-closed", "what": "A Claude Code conversation in the conversation host whose tab is closed while a turn runs and opened again from the session list: a reply that comes with its tab closed marks its row unread within seconds, a turn that answers [[quiet]] with its tab closed leaves the row read and puts up no finished notification, and a reply after it that comes with its tab behind another marks the row unread within seconds and puts the envelope on its tab",
+  "steps": ["claude-quiet-closed"], "looks": ["qc1-reply-after-quiet"], "settings": ["agentTower.chat.runInBackground", "agentTower.chat.claude.channels"], "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
