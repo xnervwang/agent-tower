@@ -3751,13 +3751,26 @@
       const to = choices.find((i) => i.checked) || choices[0];
       if (to) to.focus();
     }
+    /* Shows question `n` for Left, Right and Next question, the focus going on to its answer (focusAnswer) as the Claude
+       Code panel's does once the question shown changes: not on a Codex page, nor while the page has no focus, nor
+       while the focus is in a text box or the find bar that is still shown. */
+    function turnTo(n) {
+      const from = entry.qPage;
+      show(n);
+      const doc = entry.el.ownerDocument;
+      if (entry.qPage === from || !doc || AGENT === 'Codex' || !doc.hasFocus()) return;
+      const at = doc.activeElement;
+      const typing = !!at && ((at.tagName === 'INPUT' && at.type !== 'radio' && at.type !== 'checkbox') || at.tagName === 'TEXTAREA' || at.isContentEditable === true || (typeof at.closest === 'function' && !!at.closest('[data-find-in-chat]')));
+      if (typing && (typeof at.checkVisibility !== 'function' || at.checkVisibility())) return;
+      focusAnswer(entry.qPage);
+    }
     /* The question Next question goes to: the first unanswered one after this one, else before it. */
     entry.nextQuestion = () => {
       const open = boxes.map((_, i) => i).filter((i) => i !== entry.qPage && !isAnswered(i));
       const n = open.find((i) => i > entry.qPage);
       return n !== undefined ? n : open.length ? open[0] : -1;
     };
-    entry.showQuestion = show;
+    entry.showQuestion = turnTo;
     function paintPages() {
       const done = boxes.filter((_, i) => isAnswered(i)).length;
       tabList.forEach((t, i) => {
@@ -3820,7 +3833,7 @@
       if (n < 0 || n >= boxes.length) return;
       e.preventDefault();
       e.stopPropagation();
-      show(n);
+      turnTo(n);
     });
     show(0);
   }
