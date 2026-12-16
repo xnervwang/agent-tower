@@ -1,0 +1,449 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The lines of the change in Claude Code's request card for a file, as the Claude Code panel's new look draws them, for
+ * the chat page (media/chat.js drawChange, for the card media/claude-request-card.js fileCard gives). The tests require
+ * this file; the page loads it as window.ClaudeCardDiff before chat.js.
+ *
+ * - The characters a changed line changed (changedIn): a removed line and an added line of the same run are paired
+ *   when they look alike (partners), the two are cut into words, runs of spaces and single other characters, and the
+ *   pieces of one that the other lacks are marked, the marks between which only spaces lie joined. A single word
+ *   changed into another that keeps most of its letters marks the letters that differ. Two lines that keep less than
+ *   half of what they say are not alike enough, and none of theirs is marked.
+ * - Its code in colour (codeOf): the lines of each side, the old one without the added lines and the new one without
+ *   the removed ones, are coloured by highlight.js in the language the file's name gives (languageOf), as one text so
+ *   that what runs over a line end is coloured on both; each piece takes the kind of code it is (kindOf), drawn in that
+ *   kind's colour (media/claude-card-diff.css). A side over SIDE_LINES lines or SIDE_CHARS characters is coloured
+ *   that far, one with a line over LINE_CHARS characters not at all. Notes and plain text stay plain.
+ * - The theme's colours for those kinds (followThemeColors): asked of the extension for the theme the page is drawn in
+ *   (src/host/claude-code-colors.js), again whenever the theme changes, and set on the page.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ClaudeCardDiff = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  /* ---------- the characters a line changed ---------- */
+
+  /* A word (letters, marks, digits, underscores; a letter of a script written without spaces between its words stands
+     alone), a run of spaces, or any other character with the marks over it. */
+  const UNSPACED = '\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Bopomofo}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}\\u30fc\\uff70';
+  const PIECE = new RegExp(`(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{Nd}_\\u00ad])+|[^\\S\\r\\n]+|[^]\\p{M}*`, 'gu');
+  const piecesOf = (s) => String(s).match(PIECE) || [];
+  /* The most pieces two lines are compared by, multiplied: past it their characters are not marked. */
+  const DIFF_CELLS = 250000;
+  /* How far down the longer run a removed line looks for the added one like it, or the other way round. */
+  const LOOK_AHEAD = 8;
+  /* The letters two changed words have between them before only the letters that differ are marked. */
+  const NARROW_MIN = 11;
+
+  const textOf = (r) => String(r && r.t != null ? r.t : '');
+  const numbered = (r) => !!r && (r.o != null || r.n != null);
+
+  /* Pieces `a` turned into pieces `b`, as parts { value: pieces, added, removed } in order, a run of changes giving
+     what it removes before what it adds; null when the two are too long to compare. */
+  function diffPieces(a, b) {
+    let p = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    let q = 0;
+    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    const A = a.slice(p, a.length - q);
+    const B = b.slice(p, b.length - q);
+    if (A.length * B.length > DIFF_CELLS) return null;
+    const w = B.length + 1;
+    const L = new Uint32Array((A.length + 1) * w);
+    for (let i = A.length - 1; i >= 0; i--) {
+      for (let j = B.length - 1; j >= 0; j--) L[i * w + j] = A[i] === B[j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+    }
+    const parts = [];
+    const put = (kind, x) => {
+      const last = parts[parts.length - 1];
+      if (last && last.kind === kind) last.value.push(x);
+      else parts.push({ kind, value: [x] });
+    };
+    for (const x of a.slice(0, p)) put('same', x);
+    let i = 0;
+    let j = 0;
+    while (i < A.length || j < B.length) {
+      if (i < A.length && j < B.length && A[i] === B[j]) { put('same', A[i]); i++; j++; } else if (j >= B.length || (i < A.length && L[(i + 1) * w + j] >= L[i * w + j + 1])) put('removed', A[i++]);
+      else put('added', B[j++]);
+    }
+    for (const x of a.slice(a.length - q)) put('same', x);
+    /* Within a run of changes, what is removed goes first. */
+    const out = [];
+    for (let k = 0; k < parts.length;) {
+      if (parts[k].kind === 'same') { out.push({ value: parts[k].value }); k++; continue; }
+      const gone = [];
+      const come = [];
+      while (k < parts.length && parts[k].kind !== 'same') { (parts[k].kind === 'removed' ? gone : come).push(...parts[k].value); k++; }
+      if (gone.length) out.push({ value: gone, removed: true });
+      if (come.length) out.push({ value: come, added: true });
+    }
+    return out;
+  }
+
+  /* Whether lines `a` and `b` (their spaces at the ends left out) look alike: what they start and end with in common is
+     half the longer at least. */
+  function alike(a, b) {
+    const n = Math.min(a.length, b.length);
+    let o = 0;
+    while (o < n && a[o] === b[o]) o++;
+    for (let r = 1; o < n && a[a.length - r] === b[b.length - r]; r++) o++;
+    return o >= 0.5 * Math.max(a.length, b.length);
+  }
+
+  /* The partner of each removed and added row of `rows` ({ k, t }), by index both ways: in each run of removed rows
+     followed by added ones, each row of the shorter list goes with the first row of the other, a few rows ahead at
+     most, that looks alike, else with the next one. */
+  function partners(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const out = new Map();
+    for (let t = 0; t < list.length;) {
+      const take = (k) => { const s = t; while (t < list.length && list[t] && list[t].k === k) t++; return Array.from({ length: t - s }, (_, i) => s + i); };
+      const dels = take('-');
+      const adds = take('+');
+      if (!dels.length && !adds.length) { t++; continue; }
+      const [few, many] = dels.length <= adds.length ? [dels, adds] : [adds, dels];
+      let at = 0;
+      few.forEach((i, s) => {
+        const slack = many.length - at - (few.length - s);
+        const found = many.slice(at, at + 1 + Math.min(slack, LOOK_AHEAD)).findIndex((j) => alike(textOf(list[i]).trim(), textOf(list[j]).trim()));
+        at += Math.max(0, found);
+        const j = many[at++];
+        if (j === undefined) return;
+        out.set(i, j);
+        out.set(j, i);
+      });
+    }
+    return out;
+  }
+
+  /* For one word `e` changed into `t`: [letters they start with in common, letters they end with] when those are two
+     thirds of the two together, else null. A change of a capital letter between two words joined in camel case keeps
+     the small letters after it with it. */
+  function letterTrim(e, t) {
+    const n = /^\w+$/.test(e + t) ? Math.min(e.length, t.length) : 0;
+    let o = 0;
+    while (o < n && e[o] === t[o]) o++;
+    let r = 0;
+    while (o + r < n && e[e.length - 1 - r] === t[t.length - 1 - r]) r++;
+    const back = /^[A-Z]{2}$/.test(e.charAt(o) + t.charAt(o)) ? e.slice(e.length - r).search(/[^a-z]|$/) : 0;
+    return 2 * (o + r) >= (2 / 3) * (e + t).length ? [o, r - back] : null;
+  }
+
+  /* The characters row `row` changed against its partner `partner` (both { k, t, o?, n? }), as [start, end] ranges of
+     its text in order; [] for two lines not alike enough. */
+  function changedIn(row, partner) {
+    if (!row || !partner || (row.k !== '-' && row.k !== '+')) return [];
+    const mine = textOf(row);
+    const theirs = textOf(partner);
+    const del = row.k === '-' ? mine : theirs;
+    const add = row.k === '-' ? theirs : mine;
+    const parts = diffPieces(piecesOf(del), piecesOf(add));
+    if (!parts) return [];
+    const changes = parts.filter((x) => x.added || x.removed);
+    const [g = '', k = ''] = changes.map((x) => x.value.join(''));
+    const swap = changes.length === 2 && parts.some((x, i) => x.removed && parts[i + 1] && parts[i + 1].added);
+    const trimmed = swap ? letterTrim(g, k) : null;
+    const [pre, suf] = trimmed || [0, 0];
+    /* A number changed is narrowed to its digits only when the two have as many digits, before and after its first
+       character that is not a digit. */
+    const digits = (s) => [s, s.replace(/[^\d_].*/, '')].map((u) => u.replaceAll('_', '').length).join();
+    const narrow = g.length + k.length >= NARROW_MIN && (!/^\d/.test(g) || digits(g) === digits(k));
+    const isAdd = row.k === '+';
+    const out = [];
+    let at = 0;
+    let kept = 0;
+    for (const x of parts) {
+      const s = x.value.join('');
+      if (!x.added && !x.removed) kept += s.trim().length;
+      else if (!!x.added !== isAdd) continue;
+      else {
+        const whole = !narrow || (s.length - pre - suf <= 1 && s.length < Math.max(g.length, k.length));
+        const a = at + (whole ? 0 : pre);
+        const b = at + s.length - (whole ? 0 : suf);
+        const last = out[out.length - 1];
+        if (last && mine.slice(last[1], a).trim() === '') last[1] = b;
+        else out.push([a, b]);
+      }
+      at += s.length;
+    }
+    /* A line of a file that only gained or lost indentation marks what it has more, not its whole indentation. */
+    if (numbered(row) && numbered(partner) && out.length && out[0][0] === 0) {
+      const lead = (t) => /^[ \t]*/.exec(t)[0];
+      const M = lead(mine);
+      const D = lead(theirs);
+      if (out[0][1] <= M.length) {
+        if (D.startsWith(M)) out.shift();
+        else if (M.startsWith(D)) out[0][0] = D.length;
+      }
+    }
+    for (const r of out) {
+      const n = mine.slice(r[0], r[1]).trimEnd().length;
+      if (n > 0 && r[1] < mine.length) r[1] = r[0] + n;
+    }
+    const solid = (t) => t.replace(/\s/g, '').length;
+    if (!(kept >= 0.5 * Math.max(solid(del), solid(add)) || !!trimmed)) return [];
+    return out.filter(([a, b]) => a < mine.length && b > a).map(([a, b]) => [a, Math.min(b, mine.length)]);
+  }
+
+  /* The characters each changed row of `rows` changed, by index: { index: [[start, end], …] }. */
+  function marksOf(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const out = new Map();
+    for (const [i, j] of partners(list)) {
+      const r = changedIn(list[i], list[j]);
+      if (r.length) out.set(i, r);
+    }
+    return out;
+  }
+
+  /* ---------- code in colour ---------- */
+
+  /* The kinds of code the card colours, each with a colour of its own (media/claude-card-diff.css). */
+  const KINDS = ['control', 'declaration', 'modifier', 'keyword', 'constant', 'self', 'primitive', 'type', 'function', 'variable', 'property', 'string', 'number',
+    'regexp', 'comment', 'operator', 'wordOperator', 'tag', 'attribute', 'selector', 'style', 'key', 'inserted', 'deleted', 'header', 'styleValue', 'foreground'];
+  /* The kind of each of highlight.js's scopes; one not listed takes the kind of the scope it is part of
+     ("title.function" that of "title"), or of the piece it is in. */
+  const SCOPE_KINDS = new Map([
+    ['built_in', 'function'], ['type', 'type'], ['literal', 'constant'], ['symbol', 'constant'], ['number', 'number'], ['regexp', 'regexp'], ['string', 'string'],
+    ['subst', 'foreground'], ['title', 'function'], ['title.class', 'type'], ['comment', 'comment'], ['meta', 'control'], ['section', 'tag'], ['name', 'tag'],
+    ['attr', 'variable'], ['attribute', 'style'], ['property', 'property'], ['variable', 'variable'], ['variable.language', 'self'], ['template-variable', 'variable'],
+    ['operator', 'operator'], ['selector-tag', 'selector'], ['selector-id', 'selector'], ['selector-class', 'selector'], ['selector-pseudo', 'selector'],
+    ['addition', 'inserted'], ['deletion', 'deleted'],
+  ]);
+  /* A keyword's kind by the word it is, the first that fits; any other keyword is of the kind "keyword". */
+  const WORDS = (list) => new RegExp(`^(?:${list.join('|')})$`);
+  const KEYWORD_KINDS = [
+    ['control', WORDS(['if', 'else', 'elif', 'elsif', 'elseif', 'unless', 'guard', 'for', 'foreach', 'while', 'until', 'do', 'loop', 'repeat', 'switch', 'case', 'default',
+      'when', 'match', 'select', 'break', 'continue', 'next', 'fallthrough', 'return', 'throw', 'raise', 'try', 'catch', 'except', 'rescue', 'finally', 'ensure', 'await',
+      'yield', 'with', 'pass', 'assert', 'del', 'goto', 'defer', 'go', 'range', 'then', 'fi', 'done', 'esac', 'begin', 'end', 'import', 'export', 'from', 'as', 'use',
+      'using', 'package'])],
+    ['constant', WORDS(['true', 'false', 'null', 'undefined', 'nil', 'nullptr', 'None', 'True', 'False'])],
+    ['self', WORDS(['this', 'self', 'super'])],
+    ['wordOperator', WORDS(['new', 'delete', 'typeof', 'keyof', 'instanceof', 'in', 'of', 'is', 'and', 'or', 'not'])],
+    ['primitive', WORDS(['string', 'number', 'boolean', 'any', 'unknown', 'never', 'void', 'object', 'symbol', 'bigint', 'u?int\\d*', 'float\\d*', 'double', 'bool',
+      'char', 'long', 'short', 'byte', 'rune', 'error', 'str', 'list', 'dict', 'tuple'])],
+    ['declaration', WORDS(['const', 'let', 'var', 'val', 'function', 'func', 'fun', 'fn', 'def', 'lambda', 'class', 'interface', 'struct', 'enum', 'type', 'trait',
+      'impl', 'namespace', 'module', 'constructor'])],
+    ['modifier', WORDS(['public', 'private', 'protected', 'internal', 'static', 'readonly', 'async', 'abstract', 'extends', 'implements', 'final', 'override',
+      'virtual', 'declare', 'pub', 'mut', 'global', 'nonlocal'])],
+  ];
+  const PRIMITIVE = KEYWORD_KINDS.find(([k]) => k === 'primitive')[1];
+  /* The kind of a key in the languages whose keys are not variables, by highlight.js's name of the language. */
+  const KEY_KINDS = new Map([['JSON', 'key'], ['YAML', 'tag'], ['TOML, also INI', 'tag'], ['HTML, XML', 'attribute']]);
+
+  /* The kind of a piece of code of highlight.js's scope `scope` whose text is `text`, in language `language`
+     (highlight.js's name of it); '' for none of its own. */
+  function kindOf(scope, text, language) {
+    const s = String(scope || '');
+    if (!s) return '';
+    if (s === 'attr' && KEY_KINDS.has(language)) return KEY_KINDS.get(language);
+    if (s === 'keyword') { const hit = KEYWORD_KINDS.find(([, re]) => re.test(text)); return hit ? hit[0] : 'keyword'; }
+    if (s === 'built_in' && PRIMITIVE.test(text)) return 'primitive';
+    if (s === 'string' && String(text).startsWith('{')) return '';
+    if (SCOPE_KINDS.has(s)) return SCOPE_KINDS.get(s);
+    const dot = s.lastIndexOf('.');
+    return dot < 0 ? '' : kindOf(s.slice(0, dot), text, language);
+  }
+
+  /* highlight.js's scope of a span of its HTML by its classes: "hljs-title function_" is "title.function". */
+  function scopeOf(cls) {
+    const [first = '', ...rest] = String(cls || '').split(/\s+/).filter(Boolean);
+    if (!first.startsWith('hljs-')) return '';
+    return [first.slice(5), ...rest.map((x) => x.replace(/_+$/, ''))].join('.');
+  }
+  const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'" };
+  const unescape = (s) => s.replace(/&(?:amp|lt|gt|quot|#x27|#39);/g, (m) => ENTITIES[m]);
+  /* The tree of highlight.js's HTML `html`: { scope, children }, a child being text or another such node. */
+  function treeOf(html) {
+    const root = { scope: '', children: [] };
+    const stack = [root];
+    const re = /<span class="([^"]*)">|<\/span>|([^<]+)/g;
+    let m;
+    while ((m = re.exec(String(html || '')))) {
+      const top = stack[stack.length - 1];
+      if (m[1] !== undefined) { const n = { scope: scopeOf(m[1]), children: [] }; top.children.push(n); stack.push(n); } else if (m[2] !== undefined) top.children.push(unescape(m[2]));
+      else if (stack.length > 1) stack.pop();
+    }
+    return root;
+  }
+  /* The lines of the text of tree `tree`, each a list of pieces { text, kind }, in language `language`. */
+  function linesOf(tree, language) {
+    const lines = [[]];
+    const whole = (n) => (typeof n === 'string' ? n : n.children.map(whole).join(''));
+    const walk = (n, kind) => {
+      for (const c of n.children) {
+        if (typeof c !== 'string') { walk(c, kindOf(c.scope, whole(c), language) || kind); continue; }
+        c.split('\n').forEach((t, i) => {
+          if (i) lines.push([]);
+          if (t) lines[lines.length - 1].push({ text: t, kind });
+        });
+      }
+    };
+    walk(tree, '');
+    return lines;
+  }
+
+  /* The lines of a side coloured, the characters of them, and the longest a line coloured may be. */
+  const SIDE_LINES = 900;
+  const SIDE_CHARS = 12000;
+  const LINE_CHARS = 500;
+  /* File types that are words, not code: their lines stay plain. */
+  const PLAIN = /^(?:text|txt|plain|plaintext|log|out|output|none|md|markdown|mdx|rmd|m|cfg|config)$/;
+
+  /* The name highlight.js knows the language of file `path` by, from what its name ends with; '' for none. */
+  function languageOf(hl, path) {
+    const name = String(path || '').split(/[\\/]/).pop() || '';
+    const end = name.split('.').pop().toLowerCase();
+    if (!hl || typeof hl.getLanguage !== 'function' || !end || PLAIN.test(end)) return '';
+    try { return hl.getLanguage(end) ? end : ''; } catch (_) { return ''; }
+  }
+
+  /* The coloured pieces of each row of `rows` ({ k, t }) with text, by index, in language `language` (languageOf's),
+     coloured by highlight.js `hl`: a removed row from the old side, any other from the new one. */
+  function codeOf(hl, rows, language) {
+    const list = Array.isArray(rows) ? rows : [];
+    const out = new Map();
+    if (!hl || !language || typeof hl.highlight !== 'function') return out;
+    let name = '';
+    try { const l = hl.getLanguage(language); name = (l && l.name) || ''; } catch (_) { return out; }
+    for (const side of ['-', '+']) {
+      const at = [];
+      list.forEach((r, i) => { if (r && (r.k === ' ' || r.k === side)) at.push(i); });
+      const shown = at.slice(0, SIDE_LINES);
+      const text = shown.map((i) => textOf(list[i]).replaceAll('\r', ' ')).join('\n').slice(0, SIDE_CHARS);
+      if (!text.trim() || text.split('\n').some((l) => l.length > LINE_CHARS)) continue;
+      let html;
+      try { html = hl.highlight(text, { language, ignoreIllegals: true }).value; } catch (_) { continue; }
+      const lines = linesOf(treeOf(html), name);
+      shown.forEach((i, n) => {
+        if (!lines[n] || !lines[n].some((x) => x.kind)) return;
+        if (list[i].k === side || (side === '+' && list[i].k === ' ')) out.set(i, lines[n]);
+      });
+    }
+    return out;
+  }
+
+  /* ---------- drawing a line ---------- */
+
+  /* Text `text` cut where its coloured pieces `tokens` ({ text, kind }) and its marks `marks` ([start, end]) begin and
+     end: [{ kind, parts: [{ text, mark, start, end }] }], `mark` saying the part is marked, `start` and `end` that it
+     begins or ends its mark. What the pieces do not reach is plain. */
+  function pieces(text, tokens, marks) {
+    const s = String(text == null ? '' : text);
+    const spans = [];
+    let at = 0;
+    for (const t of Array.isArray(tokens) ? tokens : []) {
+      if (at >= s.length) break;
+      const len = String(t && t.text != null ? t.text : '').length;
+      const end = Math.min(s.length, at + len);
+      if (end > at) spans.push({ a: at, b: end, kind: (t && t.kind) || '' });
+      at += len;
+    }
+    if (at < s.length) spans.push({ a: at, b: s.length, kind: '' });
+    const ranges = (Array.isArray(marks) ? marks : []).filter((m) => Array.isArray(m) && m[1] > m[0]);
+    return spans.map(({ a, b, kind }) => {
+      const cuts = [...new Set([a, b, ...ranges.flat().filter((x) => x > a && x < b)])].sort((x, y) => x - y);
+      const parts = [];
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const p = cuts[i];
+        const q = cuts[i + 1];
+        const m = ranges.find(([x, y]) => x <= p && q <= y);
+        parts.push({ text: s.slice(p, q), mark: !!m, start: !!m && p === m[0], end: !!m && q === m[1] });
+      }
+      return { kind, parts };
+    });
+  }
+
+  /* Fills `span`, the text of a row of kind `k` ('-' or '+' for a changed one), with `text` in its coloured pieces
+     (span.cc-code-<kind>) and its marked characters in ins or del (.cc-word, data-start and data-end at the ends of a
+     mark), with document `doc`. Nothing to colour or mark leaves the span as it is. */
+  function paintText(doc, span, text, tokens, marks, k) {
+    const hasTokens = Array.isArray(tokens) && tokens.some((t) => t && t.kind);
+    const hasMarks = Array.isArray(marks) && marks.length > 0 && (k === '-' || k === '+');
+    if (!hasTokens && !hasMarks) return;
+    const tag = k === '-' ? 'del' : 'ins';
+    const nodes = [];
+    for (const p of pieces(text, hasTokens ? tokens : [], hasMarks ? marks : [])) {
+      const kids = p.parts.map((x) => {
+        if (!x.mark) return doc.createTextNode(x.text);
+        const w = doc.createElement(tag);
+        w.className = 'cc-word';
+        if (x.start) w.setAttribute('data-start', '');
+        if (x.end) w.setAttribute('data-end', '');
+        w.textContent = x.text;
+        return w;
+      });
+      if (!p.kind) { nodes.push(...kids); continue; }
+      const c = doc.createElement('span');
+      c.className = `cc-code-${p.kind}`;
+      c.append(...kids);
+      nodes.push(c);
+    }
+    span.replaceChildren(...nodes);
+  }
+
+  /* What draws the rows of a change of file `path` (media/chat.js drawChange): given the change's rows, a function that
+     fills the text span of row `i`. */
+  function painter(hl, path, doc) {
+    const language = languageOf(hl, path);
+    return (rows) => {
+      const list = Array.isArray(rows) ? rows : [];
+      const marks = marksOf(list);
+      const code = language ? codeOf(hl, list, language) : new Map();
+      return (i, span) => { const r = list[i]; if (r) paintText(doc, span, textOf(r), code.get(i) || [], marks.get(i) || [], r.k); };
+    };
+  }
+
+  /* ---------- the theme's colours ---------- */
+
+  const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+  /*
+   * Sets the theme's colours of code on the page (`doc`'s body, as --cc-code-<kind>): asks the extension (`post`) for
+   * those of the theme the page is drawn in (the body's data-vscode-theme-id) when called and whenever that or the
+   * theme's kind changes (`Observer`, a MutationObserver), and takes the answer it gives last (`listen`, a 'codeColors'
+   * message). A kind the
+   * theme gives no colour is drawn in the colour of the text around it; one the answer does not name keeps the
+   * page's own (Visual Studio Code's Dark+ or Light+). A theme whose modifiers are bold sets data-cc-bold-keywords.
+   */
+  function followThemeColors({ doc, post, listen, Observer }) {
+    const body = doc && doc.body;
+    if (!body || typeof post !== 'function' || typeof listen !== 'function') return null;
+    let ask = 0;
+    let set = [];
+    const clear = () => {
+      for (const k of set) body.style.removeProperty(`--cc-code-${k}`);
+      set = [];
+      body.removeAttribute('data-cc-bold-keywords');
+    };
+    const request = () => {
+      ask++;
+      post({ type: 'codeColors', themeId: (body.dataset && body.dataset.vscodeThemeId) || '', ask });
+    };
+    listen((m) => {
+      if (!m || m.type !== 'codeColors' || m.ask !== ask) return;
+      clear();
+      const colors = m.colors && typeof m.colors === 'object' ? m.colors : {};
+      for (const k of KINDS) {
+        if (!Object.prototype.hasOwnProperty.call(colors, k)) continue;
+        body.style.setProperty(`--cc-code-${k}`, typeof colors[k] === 'string' && HEX.test(colors[k]) ? colors[k] : 'currentColor');
+        set.push(k);
+      }
+      if (m.boldKeywords === true) body.setAttribute('data-cc-bold-keywords', '');
+    });
+    request();
+    let watch = null;
+    if (typeof Observer === 'function') {
+      watch = new Observer(() => { clear(); request(); });
+      watch.observe(body, { attributes: true, attributeFilter: ['data-vscode-theme-id', 'data-vscode-theme-kind'] });
+    }
+    return { ask: () => ask, stop: () => { if (watch) watch.disconnect(); } };
+  }
+
+  return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, codeOf, pieces, paintText,
+    painter, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS, DIFF_CELLS };
+}));

@@ -1057,6 +1057,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('mermaid-view.css')}">
 <link rel="stylesheet" href="${media('agent-map-detail.css')}">
 <link rel="stylesheet" href="${media('context-usage.css')}">
+<link rel="stylesheet" href="${media('claude-card-diff.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -1145,6 +1146,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('focus-view.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
 <script src="${media('claude-request-card.js')}"></script>
+<script src="${media('claude-card-diff.js')}"></script>
 <script src="${media('mermaid-view.js')}"${mermaid}></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
@@ -3156,6 +3158,11 @@ ${hl}<script src="${media('kit.js')}"></script>
          conversation's group when it is in a tab. */
       case 'openDiagram':
         try { require('../host/diagram-tab').open(this.vscode, msg, this.panel && this.panel.viewColumn); } catch (err) { this.logLine(`the diagram's tab did not open: ${err && err.message}`); }
+        break;
+      /* The colours the theme gives code, for the lines of Claude Code's request card for a file
+         (media/claude-card-diff.js followThemeColors). */
+      case 'codeColors':
+        require('../host/claude-code-colors').answer(this.vscode, msg, (m) => this.post(m));
         break;
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);

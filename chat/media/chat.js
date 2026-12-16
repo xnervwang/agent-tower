@@ -2581,6 +2581,18 @@
      kept by request until the request is answered. */
   const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   const diffReviews = new Map();
+  /* That card's lines in the colours of their code, with the characters a changed line changed marked
+     (claude-card-diff.js); the theme's colours are asked for once the first such card is drawn. */
+  const CD = RC && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
+  let codeColors = null;
+  function cardPainter(path) {
+    if (!CD) return null;
+    if (!codeColors) {
+      codeColors = CD.followThemeColors({ doc: document, post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)),
+        Observer: window.MutationObserver }) || {};
+    }
+    return CD.painter(HL, path, document);
+  }
   if (RC) {
     window.addEventListener('message', (e) => {
       const r = RC.reviewOf(e.data);
@@ -3929,19 +3941,23 @@
     }
     return out;
   }
-  /* `signOf(k)` gives the mark of a row of kind `k`; by default the kind itself. */
-  function drawChange(box, change, split = false, signOf = null) {
+  /* `signOf(k)` gives the mark of a row of kind `k`; by default the kind itself. `painter`, given the rows, gives what
+     fills the text of row i in colour (claude-card-diff.js painter). */
+  function drawChange(box, change, split = false, signOf = null, painter = null) {
     if (!change) { box.replaceChildren(); return; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
+    const paint = !split && painter ? painter(change.rows) : null;
     if (split) rows.push(...splitRows(change, numbered));
-    else for (const r of change.rows) {
+    else for (const [i, r] of change.rows.entries()) {
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
       if (r.k === 'f') { rows.push(fileHead(r)); continue; }
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
       const row = el('div', `diff-row ${r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
       if (numbered) row.append(el('span', 'diff-n', String((r.k === '-' ? r.o : r.n) || '')));
-      row.append(el('span', 'diff-sign', signOf ? signOf(r.k) : r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
+      const text = el('span', 'diff-text', r.t);
+      if (paint) paint(i, text);
+      row.append(el('span', 'diff-sign', signOf ? signOf(r.k) : r.k === ' ' ? '' : r.k), text);
       rows.push(row);
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
@@ -6691,7 +6707,7 @@
         const shown = file ? file.change : change;
         /* That card marks a line removed with a minus sign and keeps an unchanged line on one row (chat.css .cc-card). */
         entry.cardDiff.classList.toggle('cc-card', !!file);
-        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null); }
+        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null); }
         entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
         entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
         paintFileCard(entry, file);
