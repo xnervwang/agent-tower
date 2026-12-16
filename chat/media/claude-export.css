@@ -8,6 +8,12 @@
 .cl-cover.cl-export-cover {
   align-items: center;
 }
+/* In a view less than 600px high it stays near the top, as the panel's does there. */
+@media (max-height: 599px) {
+  .cl-cover.cl-export-cover {
+    align-items: flex-start;
+  }
+}
 .cl-dialog-box.cl-export-box {
   width: min(440px, calc(100vw - 32px));
 }

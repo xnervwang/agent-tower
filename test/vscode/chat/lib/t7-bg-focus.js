@@ -10,9 +10,10 @@
  * and the row says "Running a command…" with a Run in background button under it; the button, pressed from the
  * keyboard, moves the tests to the background, the button goes and the keyboard's focus moves on to the turn's row.
  * Once the turn has ended with the tests still running the row says "Read a file, started a command" and its dot is a
- * hollow ring; when they end it says "Read a file, ran a command" with a filled dot. The next turn, t7-bg-lint, lints
- * in the foreground, and Claude Code says it could not move that call: the row gives the reason beside where the
- * button was, the button gone, until the call ends.
+ * hollow ring; when they end it says "Read a file, ran a command" with a filled dot. Enter on the row shows the turn's
+ * calls and Enter on their Collapse row folds them again, the focus moving from that row to the turn's row. The next
+ * turn, t7-bg-lint, lints in the foreground, and Claude Code says it could not move that call: the row gives the reason
+ * beside where the button was, the button gone, until the call ends.
  */
 const path = require('path');
 const kit = require('./t7-bg-kit');
@@ -35,10 +36,11 @@ function readFocus() {
     const s = getComputedStyle(l, '::before');
     return { classes: l.className, words: text(l.querySelector('.focus-words')), rest: text(l.querySelector('.focus-rest')), restShown: shown(l.querySelector('.focus-rest')),
       bg: shown(bg), button: shown(btn), note: bg ? text(bg.querySelector('.focus-bg-note')) : '', focused: document.activeElement === l,
-      after: l.previousElementSibling ? text(l.previousElementSibling).slice(0, 80) : '',
+      expanded: l.getAttribute('aria-expanded') === 'true', after: l.previousElementSibling ? text(l.previousElementSibling).slice(0, 80) : '',
       dot: { borderWidth: s.borderTopWidth, borderStyle: s.borderTopStyle, borderColor: s.borderTopColor, background: s.backgroundColor } };
   });
-  return { on: document.body.classList.contains('focus-view'), lines, status: document.body.dataset.status || '', hasFocus: document.hasFocus(),
+  const ends = [...document.querySelectorAll('#log .focus-end')].filter(shown).length;
+  return { on: document.body.classList.contains('focus-view'), lines, ends, status: document.body.dataset.status || '', hasFocus: document.hasFocus(),
     active: document.activeElement ? `${document.activeElement.tagName}.${document.activeElement.className}` : '', log: text(document.getElementById('log')) };
 }
 
@@ -103,7 +105,19 @@ async function run(t) {
     const ran = await until(async () => { const l = last(await read()); return l && l.words === 'Read a file, ran a command' && !/\bgoes-on\b/.test(l.classes) ? l : null; }, 30000, 200);
     check(!!ran && kit.filled(ran.dot), 'once the tests end the row says "Read a file, ran a command", with a filled dot', ran || last(await read()));
 
-    // F5. A call Claude Code says it could not move: the reason beside where the button was, the button gone.
+    // F5. The turn's calls opened and folded again from the keyboard: Enter on the row shows them, ended by a Collapse
+    // row; Enter on that row folds them, the row goes and the keyboard's focus moves on to the turn's row.
+    await c.f.press('#log .focus-line', 'Enter');
+    const opened = await until(async () => { const v = await read(); return v.ends === 1 && v.lines.length === 1 && v.lines[0].expanded ? v : null; }, 10000, 200);
+    if (check(!!opened, 'Enter on the turn\'s row shows its calls, ended by a Collapse row', opened || await read())) {
+      await c.f.press('#log .focus-end', 'Enter');
+      const folded = await until(async () => { const v = await read(); return v.ends === 0 && v.lines.length === 1 && !v.lines[0].expanded ? v : null; }, 10000, 200);
+      const vf = folded || await read();
+      check(!!folded && (!vf.hasFocus || vf.lines[0].focused), 'Enter on the Collapse row folds the calls again, and the keyboard\'s focus, on that row as it went, is on the turn\'s row',
+        { folded: !!folded, hasFocus: vf.hasFocus, active: vf.active, row: vf.lines[0] });
+    }
+
+    // F6. A call Claude Code says it could not move: the reason beside where the button was, the button gone.
     await c.send(LINT_ASK);
     const lint = await until(async () => { const v = await read(); const l = last(v); return v.lines.length >= 2 && l.button && /^Running a command/.test(l.words) ? v : null; }, 60000, 200);
     if (!check(!!lint, 'the next turn\'s row has Run in background while its lint runs in the foreground', lint || await read())) return;

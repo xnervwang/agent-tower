@@ -457,6 +457,18 @@ function diffTabOf(vscode, right) {
   return vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .find((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.toString() === key) || null;
 }
+/* The column of an editor group, other than the conversation's (`own`), that holds a diff of this page's scheme, one
+   with such a diff in front first and then the leftmost: a diff with no tab yet opens there, as Claude Code's panel
+   opens the next request's diff in the group its other diffs are in rather than in a new one beside it. Undefined when
+   no group holds one. */
+function diffGroupColumn(vscode, own) {
+  if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return undefined;
+  const ours = (t) => !!t && t.input instanceof vscode.TabInputTextDiff && !!t.input.modified && t.input.modified.scheme === DIFF_SCHEME;
+  const groups = vscode.window.tabGroups.all.filter((g) => g && Number.isInteger(g.viewColumn) && g.viewColumn > 0 && g.viewColumn !== own && (g.tabs || []).some(ours));
+  const first = (list) => list.reduce((a, g) => (!a || g.viewColumn < a.viewColumn ? g : a), null);
+  const pick = first(groups.filter((g) => ours(g.activeTab))) || first(groups);
+  return pick ? pick.viewColumn : undefined;
+}
 /* The vscode.diff calls still running, by their right side's path, so that a second call for a diff waits for the tab
    the first one opens instead of opening another beside it. */
 const diffsOpening = new Map();
@@ -725,8 +737,9 @@ class ChatPanel {
     this.lastKey = '';
     this.options = this.readOptions();
     this.commands = this.read('commands', []);
-    /* Before its program lists them (Claude Code does once it runs), the commands its agent listed last, so that the
-       slash menu has them from the start, as Claude Code's panel: `commandsStore` { get(engine), set(engine, list) }. */
+    /* Before its program lists them (Claude Code does once it runs), the commands its agent listed last in this folder on
+       this channel, so that the slash menu has them from the start, as Claude Code's panel: `commandsStore`
+       { get(engine, where), set(engine, list, where) }, `where` as commandsPlace gives it (src/host/known-commands.js). */
     this.commandsStore = opts.commandsStore && typeof opts.commandsStore.get === 'function' ? opts.commandsStore : null;
     if (!(Array.isArray(this.commands) && this.commands.length)) this.commands = this.knownCommands();
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
@@ -1325,7 +1338,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     if (ev && ev.type === 'commands') {
       this.commands = Array.isArray(ev.commands) ? ev.commands : [];
-      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS)); } catch (_) { /* not kept */ } }
+      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
       if (this.ready) this.postCommands();
       return;
     }
@@ -2072,10 +2085,17 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
-  /* The commands the store keeps for this conversation's agent, [] for none. */
+  /* Where this conversation's program lists its commands, as the store keeps them: its folder, and its channel where it
+     offers a choice of channels ('' with one). */
+  commandsPlace() {
+    const o = (Array.isArray(this.options) ? this.options : []).find((x) => x && x.id === 'channel');
+    return { folder: typeof this.conversation.cwd === 'string' ? this.conversation.cwd : '', channel: o ? String(o.value || '') : '' };
+  }
+
+  /* The commands the store keeps for this conversation's agent in its folder on its channel, [] for none. */
   knownCommands() {
     let list = [];
-    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode') : []; } catch (_) { list = []; }
+    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode', this.commandsPlace()) : []; } catch (_) { list = []; }
     return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name).slice(0, KNOWN_COMMANDS)
       .map((c) => ({ name: c.name, description: String(c.description || '') }));
   }
@@ -3407,12 +3427,16 @@ ${hl}<script src="${media('kit.js')}"></script>
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
-    /* Opens beside the conversation, or in the group of the tab it has already. */
+    /* Opens in the group of the tab it has already, else beside the conversation. A Claude Code request's diff with
+       no tab yet opens in the group another diff is in, as a tab of its own rather than a preview one, which the next
+       diff opened there would take the place of, as Claude Code's panel opens its diffs. */
+    const claude = this.state.engine === 'claude';
     const shown = diffTabOf(this.vscode, right);
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
-    const column = shown && shown.group && shown.group.viewColumn ? shown.group.viewColumn : beside;
-    const title = this.state.engine === 'claude' ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
-    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title, { preview: true, preserveFocus: !focus, ...(column !== undefined ? { viewColumn: column } : {}) }));
+    const column = shown && shown.group && shown.group.viewColumn ? shown.group.viewColumn
+      : (claude && diffGroupColumn(this.vscode, this.panel && this.panel.viewColumn)) || beside;
+    const title = claude ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
+    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title, { preview: !claude, preserveFocus: !focus, ...(column !== undefined ? { viewColumn: column } : {}) }));
     const done = run.then(() => {}, () => {});
     diffsOpening.set(right.path, done);
     try {

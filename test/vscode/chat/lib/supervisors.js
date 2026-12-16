@@ -383,9 +383,242 @@ async function run(t) {
       || await crowns();
     check(!!plain.lead && !plain.lead.steward && !plain.lead.title.includes(CROWN) && plain.tabs[0].startsWith('OpenCode lead') && !plain.tabs[0].includes(CROWN) && plain.rows[0] === false,
       "once the table no longer names it, Agent Tower lists OpenCode lead without steward or crown, and its tab and row have no crown", plain);
+
+    {
+      /* The supervisors service's own notices and moves, on the table set again as at V2: a turn of Docs pass's that
+         OpenCode lead started and whose whole reply is [[quiet]]; a stand-in Claude Code conversation stopped half an
+         hour before it is ticked, while OpenCode lead waits at a permission request; and a move with the shipped
+         steward-relay.py --transfer, run as a stand-in Claude Code supervisor runs it. Docs pass is named by the title it
+         has now, which an earlier part of the step may have changed. */
+      const docsTitle = ((await listed(Y)) || {}).title || 'Docs pass';
+      writeTable(leadOnly());
+      await until(async () => { const c = await crowns(); return c.lead && c.lead.steward ? c : null; }, 40000);
+      /* What the fake backend recorded of a conversation: the messages it got, and its tools' results. */
+      const eventsOf = (id) => { try { return ((JSON.parse(fs.readFileSync(path.join(t.home, 'fake-backend.json'), 'utf8')).sessions[id] || {}).events) || []; } catch (_) { return []; } };
+      const gotMessages = (id, re) => eventsOf(id).filter((e) => e.type === 'userMessage' && re.test(String(e.text || ''))).map((e) => String(e.text));
+      const resultsOf = (id, re) => eventsOf(id).filter((e) => e.type === 'toolResult' && re.test(String(e.content || ''))).map((e) => String(e.content));
+      const nextResult = (id, re, after) => until(() => { const r = resultsOf(id, re); return r.length > after ? r[r.length - 1] : null; }, 90000);
+      const RELAY_SAID = /^(Sent|Not sent|Not done|Unclear)/;
+      const SENT = "Sent: it reached the conversation as the user's message.";
+      /* OpenCode lead passes Docs pass `text` with supervise_relay; what the tool said. */
+      const relay = async (text) => {
+        lf = await frameOf(X);
+        const n = resultsOf(X, RELAY_SAID).length;
+        await lf.fill('#input', `Use the supervise_relay tool to pass ${docsKey} this message: ${text}`);
+        await lf.press('#input', 'Enter');
+        const said = await nextResult(X, RELAY_SAID, n);
+        await idle(lf);
+        return said;
+      };
+      const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      /* The last of the program's lines in a page's log (a notice Agent Tower sent it, src/ui/view-model.js), as text. */
+      const lastSysLine = (f) => f.evaluate(() => { const l = [...document.querySelectorAll('#log .sys-line')].pop(); return l ? l.textContent : ''; }).catch(() => '');
+
+      // V9. A turn of Docs pass's that OpenCode lead's message started and whose whole reply is [[quiet]]. The fake backend
+      // starts and ends it between two passes of the supervisors service, which knows of that turn only from the end the
+      // window reports for a turn of quiet replies only (quietAt). OpenCode lead is told that Docs pass finished its turn,
+      // as after a turn with words in its reply.
+      const finished = new RegExp(`^- "${escaped(docsTitle)}" \\(${escaped(docsKey)}\\) finished its turn\\.`, 'm');
+      const toldBefore = gotMessages(X, finished).length;
+      const docsFrom = await listed(Y);
+      const quietSent = await relay('Reply with exactly this line and nothing else: [[quiet]]');
+      const docsDone = await until(async () => { const r = await listed(Y); return r && r.activity === 'stopped' && r.lastActiveAt > ((docsFrom || {}).lastActiveAt || 0) ? r : null; }, 30000);
+      const toldQuiet = await until(() => { const g = gotMessages(X, finished); return g.length > toldBefore ? g[g.length - 1] : null; }, 120000);
+      let toldAt = Date.now();
+      const dq = await frameOf(Y);
+      const docsQuiet = await dq.evaluate(() => [...document.querySelectorAll('#log .msg.reply')].some((r) => r.getClientRects().length > 0 && r.textContent.includes('[[quiet]]'))).catch(() => null);
+      check(quietSent === SENT && !!docsDone && docsQuiet === false && !!toldQuiet && toldQuiet.startsWith('Supervisor notice from Agent Tower, not a message from the user.'),
+        'after a turn of Docs pass\'s that OpenCode lead started and that replied only [[quiet]], which its page does not show, OpenCode lead gets the notice that Docs pass finished its turn',
+        { quietSent, docsDone: !!docsDone, docsQuiet, toldQuiet });
+      lf = await frameOf(X);
+      const quietLine = await until(async () => { const l = await lastSysLine(lf); return l.includes(`"${docsTitle}"`) && /finished its turn/.test(l) ? l : null; }, 20000) || await lastSysLine(lf);
+      check(quietLine.includes(`"${docsTitle}"`) && /finished its turn/.test(quietLine), "OpenCode lead's page shows that notice as a line of the program's", quietLine);
+      await idle(lf);
+      await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
+      await picture('sv9-quiet-turn-notice', { features: ['supervisor of any agent', 'supervisor notices', 'quiet reply'],
+        expect: `The OpenCode lead chat tab. Near the end of its log the user's "Use the supervise_relay tool to pass ${OC}:ses_… this message: Reply with exactly this line and nothing else: [[quiet]]", a supervise_relay tool row and the reply "Passed on."; after them, a small line of the program's across the log, from Supervisor notice from Agent Tower, saying that "${docsTitle}" finished its turn, and a short reply of OpenCode lead's under it. No error notice.` });
+
+      // V10. A Claude Code conversation (a stand-in source's) stopped half an hour ago with a row of its plan in progress,
+      // seen stopped by the supervisors service before anyone ticks it, is ticked for OpenCode lead while OpenCode lead
+      // waits at a permission request of its own. Its notice is due at once, timed from when it was last active rather
+      // than from the tick, and OpenCode lead takes no message while it waits; the notice reaches it once the request is
+      // answered.
+      const STALLED = 'dddddddd-2222-4333-8444-555555555555';
+      const stoppedAt = Date.now() - 30 * 60000;
+      const stallDir = path.join(t.home, 'stall-stand-in-plans');
+      const stallPlan = path.join(stallDir, `${STALLED}.json`);
+      fs.mkdirSync(stallDir, { recursive: true });
+      fs.writeFileSync(stallPlan, JSON.stringify({ format: 1, nodes: [{ title: 'Check the release notes', state: 'doing' }] }));
+      const stallStandIn = await call(`${CORE}
+        const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code (stand-in)', extensionId: 'agent-tower-chat-tests.agent-tower-chat-ui-helper',
+          features: ['shows'], shows: () => true, planDir: () => arg.dir, planPath: (id) => (id === arg.id ? arg.plan : null), sessionForTab: () => null,
+          onDidFocus: new vscode.EventEmitter().event, onDidChangeConversations: new vscode.EventEmitter().event,
+          listConversations: async () => [{ sessionId: arg.id, title: 'Release notes', cwd: arg.folder, state: 'idle', activity: 'stopped', running: true, lastActiveAt: arg.at }] });
+        globalThis.__agentTowerChatStallStandIn = r.registration;
+        return { accepted: r.accepted, reason: r.reason || '' };`, { id: STALLED, plan: stallPlan, dir: stallDir, at: stoppedAt, folder: t.folder });
+      const seenStalled = await until(() => call(`${CORE} return ap.allConversations().some((c) => c.sessionId === arg) || null;`, STALLED), 20000);
+      /* Two passes of the supervisors service see it stopped and nobody's. */
+      await sleep(7000);
+      lf = await frameOf(X);
+      await lf.fill('#input', 'Run the command `echo stall` with the shell tool, then reply with only the word ran.');
+      await lf.press('#input', 'Enter');
+      const card = await until(() => lf.$('#log .permission:not(.settled) button[data-decision="allowOnce"]'), 30000);
+      const withStalled = leadOnly();
+      withStalled.stewards[leadKey].manages.push(STALLED);
+      withStalled.stewards[leadKey].names[STALLED] = 'Release notes';
+      withStalled.leads[STALLED] = { lead: leadKey, term: 1, at: Date.now(), why: 'first' };
+      writeTable(withStalled);
+      const stalledRe = new RegExp(`^- "Release notes" \\(${STALLED}\\) has been stopped for (\\d+) minutes, since (\\d\\d:\\d\\d) UTC, with rows of its plan still in progress: `
+        + '1 "Check the release notes"\\. Its turn has ended, it is not waiting for the user and runs no background work; see whether it is stuck\\.$', 'm');
+      /* Past the minute after the last notice, before which OpenCode lead gets no other (notices.js GAP_MS). */
+      while (Date.now() < toldAt + 70000) await sleep(1000);
+      const whileWaiting = gotMessages(X, stalledRe).length;
+      const stillAsks = await lf.$('#log .permission:not(.settled) button[data-decision="allowOnce"]');
+      if (stillAsks) await stillAsks.click().catch(() => {});
+      const stall = await until(() => { const g = gotMessages(X, stalledRe); return g.length ? g[g.length - 1] : null; }, 120000);
+      toldAt = Date.now();
+      const stallParts = stall ? stalledRe.exec(stall) : null;
+      check(!!stallStandIn && stallStandIn.accepted && !!seenStalled && !!card && !!stillAsks && whileWaiting === 0,
+        'a stand-in Claude Code conversation stopped half an hour ago is ticked for OpenCode lead while OpenCode lead waits at a permission request, and nothing reaches OpenCode lead while it waits there, past the time the notice was due',
+        { stallStandIn, seenStalled: !!seenStalled, card: !!card, stillAsks: !!stillAsks, whileWaiting });
+      check(!!stallParts && Number(stallParts[1]) >= 30 && Number(stallParts[1]) <= 35 && stallParts[2] === new Date(stoppedAt).toISOString().slice(11, 16),
+        'once the request is answered OpenCode lead is told that it has been stopped for 30 minutes, since it was last active, with its row in progress', { stall, stoppedAt: new Date(stoppedAt).toISOString() });
+      const stallLine = await until(async () => { const l = await lastSysLine(lf); return /Release notes/.test(l) && /has been stopped for/.test(l) ? l : null; }, 20000) || await lastSysLine(lf);
+      check(/has been stopped for \d+ minutes/.test(stallLine), "OpenCode lead's page shows that notice as a line of the program's", stallLine);
+      await idle(lf);
+      await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
+      await picture('sv10-stalled-notice', { features: ['supervisor notices', 'stalled conversation'],
+        expect: 'The OpenCode lead chat tab. Near the end of its log, the user\'s "Run the command `echo stall` with the shell tool, then reply with only the word ran." with a shell tool row, its permission request answered (no open request box above the message box) and the reply "ran"; after them, a small line of the program\'s across the log, from Supervisor notice from Agent Tower, saying that "Release notes" has been stopped for about 30 minutes with a row of its plan in progress, and a short reply of OpenCode lead\'s under it. No error notice.' });
+      await call('const r = globalThis.__agentTowerChatStallStandIn; if (r) r.dispose(); globalThis.__agentTowerChatStallStandIn = null; return true;').catch(() => {});
+      writeTable(leadOnly());
+      fs.rmSync(stallDir, { recursive: true, force: true });
+
+      // V11. A Claude Code supervisor moves Docs pass to another Claude Code conversation with the shipped
+      // steward-relay.py --transfer, as its supervisor skill runs it when the user asks. A stand-in for the Claude Code
+      // source lists Release lead, which leads Docs pass and where the user typed a minute ago, and Night lead, both shown
+      // in this window; it confirms the command as Release lead's own and keeps the notices delivered to either. The
+      // script runs as Release lead's Bash call runs it, with its session id. A real Claude Code supervisor deciding to
+      // run it, and its source confirming it from its own Bash call, are left to the Claude Code steps.
+      const RELEASE_LEAD = 'eeeeeeee-2222-4333-8444-555555555555', NIGHT_LEAD = 'ffffffff-2222-4333-8444-555555555555';
+      /* The window entry of a VS Code window showing the two (src/session-windows.js), kept fresh as such a window
+         keeps it, so that Agent Tower counts them open. */
+      const moveDir = path.join(t.home, 'move-stand-in-plans');
+      const moveEntry = path.join(moveDir, 'windows', `${process.pid}.json`);
+      const showMoved = () => {
+        fs.mkdirSync(path.dirname(moveEntry), { recursive: true });
+        fs.writeFileSync(moveEntry, JSON.stringify({ pid: process.pid, at: Date.now(), name: 'stand-in window', sessions: [RELEASE_LEAD, NIGHT_LEAD] }));
+      };
+      showMoved();
+      const showingMoved = setInterval(showMoved, 20000);
+      if (showingMoved.unref) showingMoved.unref();
+      const moveStandIn = await call(`${CORE}
+        const g = globalThis.__agentTowerChatMoveStandIn = { asked: [], got: [] };
+        const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', extensionId: 'agent-tower-chat-tests.agent-tower-chat-ui-helper',
+          features: ['shows', 'supervise'], shows: () => true, planDir: () => arg.dir, planPath: () => null, sessionForTab: () => null,
+          onDidFocus: new vscode.EventEmitter().event, onDidChangeConversations: new vscode.EventEmitter().event,
+          listConversations: async () => [[arg.release, 'Release lead'], [arg.night, 'Night lead']].map(([sessionId, title]) => ({ sessionId, title, cwd: arg.folder,
+            state: 'idle', activity: 'stopped', running: true, lastActiveAt: Date.now(), lastUserAt: arg.typed })),
+          madeRequest: async (sessionId, kind, text, details) => {
+            g.asked.push({ sessionId, kind, text, details: Object.assign({}, details) });
+            return sessionId === arg.release && kind === 'transfer' && !!details && details.via === 'command' && details.to === arg.night;
+          },
+          canDeliver: (id) => id === arg.release || id === arg.night,
+          deliverAnswer: async (sessionId, text) => { g.got.push({ sessionId, text }); return { outcome: 'submitted' }; } });
+        g.registration = r.registration;
+        return { accepted: r.accepted, reason: r.reason || '' };`, { release: RELEASE_LEAD, night: NIGHT_LEAD, folder: t.folder, typed: Date.now() - 60000, dir: moveDir });
+      const docsPlan = path.join(plans, `${Y}.json`);
+      fs.writeFileSync(docsPlan, JSON.stringify({ format: 1, nodes: [{ title: 'Write the docs page', state: 'doing' }] }));
+      writeTable({ version: 5,
+        stewards: { [RELEASE_LEAD]: { manages: [docsKey], at: Date.now(), title: 'Release lead', names: { [docsKey]: docsTitle }, paths: { [docsKey]: docsPlan } } },
+        leads: { [docsKey]: { lead: RELEASE_LEAD, term: 1, at: Date.now(), why: 'first' } }, tickets: {} });
+      const dm = await frameOf(Y);
+      const docsLabel = () => dm.evaluate(() => {
+        const bar = document.querySelector('[data-agent-tower-plan-bar]');
+        const words = bar && bar.querySelector('.apb-sup .apb-text');
+        return words && bar.style.display !== 'none' ? words.textContent : null;
+      }).catch(() => null);
+      const ledFirst = await until(async () => { const l = await docsLabel(); return l && /Release lead/.test(l) ? l : null; }, 30000);
+      check(!!moveStandIn && moveStandIn.accepted && !!ledFirst, 'a stand-in Claude Code source lists Release lead and Night lead, and Docs pass\'s plan bar names Release lead, its lead',
+        { moveStandIn, label: ledFirst || await docsLabel() });
+      /* The window's report on the conversations it shows (src/attention.js) carries when the user last typed in Release
+         lead, which a move needs; the supervisors service reads it on its next pass. */
+      const attentionDir = path.join(path.dirname(data), 'attention');
+      const reported = await until(() => {
+        let names = [];
+        try { names = fs.readdirSync(attentionDir).filter((n) => n.endsWith('.json')); } catch (_) { return null; }
+        for (const n of names) {
+          try { if ((JSON.parse(fs.readFileSync(path.join(attentionDir, n), 'utf8')).items || []).some((it) => it.sessionId === RELEASE_LEAD && it.lastUserAt > 0)) return n; } catch (_) { /* being written */ }
+        }
+        return null;
+      }, 30000);
+      check(!!reported, "the window's report on the conversations it shows has when the user last typed in Release lead", { attentionDir, reported });
+      await sleep(4000);
+      const cp = require('child_process');
+      const python = ['python3', 'python'].find((p) => { try { return cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0; } catch (_) { return false; } });
+      if (!python) console.log('  note  no Python 3.7 or later here: steward-relay.py --transfer was not run');
+      else {
+        const pluginData = path.join(t.home, 'transfer-plugin-data');
+        fs.mkdirSync(pluginData, { recursive: true });
+        const script = path.join(__dirname, '..', '..', '..', '..', 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.py');
+        const ran = await new Promise((resolve) => {
+          const kid = cp.spawn(python, ['-B', script, '--transfer', NIGHT_LEAD, docsKey, pluginData], { cwd: t.folder, stdio: ['ignore', 'pipe', 'pipe'],
+            env: { ...process.env, HOME: t.home, USERPROFILE: t.home, CLAUDE_CONFIG_DIR: path.join(t.home, '.claude'), AGENT_TOWER_SUPERVISORS: data,
+              CLAUDE_CODE_SESSION_ID: RELEASE_LEAD, PYTHONDONTWRITEBYTECODE: '1' } });
+          let out = '';
+          kid.stdout.on('data', (x) => { out += x; });
+          kid.stderr.on('data', (x) => { out += x; });
+          const timer = setTimeout(() => kid.kill(), 90000);
+          kid.on('close', (code) => { clearTimeout(timer); resolve({ code, lines: out.replace(/\r\n/g, '\n').trim().split('\n') }); });
+        });
+        const moved = JSON.parse(fs.readFileSync(tableFile, 'utf8'));
+        const move = (await call('const g = globalThis.__agentTowerChatMoveStandIn; return g ? { asked: g.asked, got: g.got } : null;')) || { asked: [], got: [] };
+        /* The shared scripts may name Docs pass under the other OpenCode source id (source_ids.py). */
+        const docsIs = (k) => typeof k === 'string' && /^opencode(-plus)?:/.test(k) && k.endsWith(`:${Y}`);
+        const docsIn = (o) => Object.keys(o || {}).find(docsIs);
+        check(ran.code === 0 && ran.lines.some((l) => new RegExp(`^Moved: "${escaped(docsTitle)}" \\(opencode(-plus)?:${Y}\\)\\.$`).test(l)) && ran.lines.some((l) => l.startsWith(`"Night lead" (${NIGHT_LEAD})`)),
+          'steward-relay.py --transfer, run as Release lead, moves Docs pass to Night lead, prints Moved: and Night lead\'s line, and exits 0', ran);
+        check(((moved.leads || {})[docsIn(moved.leads)] || {}).lead === NIGHT_LEAD && ((moved.stewards || {})[NIGHT_LEAD] || { manages: [] }).manages.some(docsIs)
+          && !((moved.stewards || {})[RELEASE_LEAD] || { manages: [] }).manages.some(docsIs),
+        'Night lead now leads Docs pass and has it on its list, and Release lead does not', { leads: moved.leads, stewards: Object.keys(moved.stewards || {}) });
+        check(move.asked.some((a) => a.sessionId === RELEASE_LEAD && a.kind === 'transfer' && a.details.via === 'command' && a.details.to === NIGHT_LEAD && docsIs(a.details.ids))
+          && move.got.filter((g) => g.sessionId === NIGHT_LEAD).length === 1 && move.got.some((g) => g.sessionId === NIGHT_LEAD && g.text.includes(docsTitle)),
+        'Agent Tower asks the Claude Code source whether Release lead ran that command, and Night lead gets one notice naming Docs pass', move);
+        const ledNow = await until(async () => { const l = await docsLabel(); return l && /Night lead/.test(l) && !/not open/.test(l) ? l : null; }, 30000);
+        check(!!ledNow, "Docs pass's plan bar now names Night lead, open in a window", ledNow || await docsLabel());
+        await picture('sv11-moved-plan-bar', { features: ['supervisor transfer', 'plan bar', 'supervisor label'],
+          expect: `The "${docsTitle}" chat tab. Right above the message box, the plan bar: a list icon, "Plan", a bubble with a play mark and "1" for the row being worked on, and at the right end a small compass and "Supervisor: Night lead", without "not open", followed by an arrow. No "Release lead" anywhere in the bar. No error notice.` });
+        /* The Supervisor panel, with Night lead chosen in its Supervisor box: Docs pass ticked, its lead. */
+        await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
+        const panel = await until(async () => {
+          for (const f of page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('#body select[data-subject]'))) return f; } catch (_) { /* not that frame */ } }
+          return null;
+        }, 20000);
+        if (panel) await panel.selectOption('select[data-subject]', NIGHT_LEAD).catch(() => {});
+        const nightRows = panel ? await until(() => panel.evaluate(() => {
+          const head = document.querySelector('#body .who .t');
+          if (!head || head.textContent !== 'Night lead') return null;
+          const rows = [...document.querySelectorAll('li.row')].map((li) => ({ title: li.querySelector('.name').textContent, ticked: li.querySelector('input[data-key]').checked,
+            role: (li.querySelector('.role') || { textContent: '' }).textContent }));
+          return rows.length ? rows : null;
+        }), 20000) : null;
+        const docsRow = (nightRows || []).find((r) => r.title === docsTitle);
+        check(!!docsRow && docsRow.ticked && docsRow.role === 'Lead', 'the Supervisor panel, with Night lead chosen in its Supervisor box, has Docs pass ticked as Night lead\'s, its Lead', nightRows);
+        await shot('sv11b-moved-supervisor-panel', { part: '#workbench\\.parts\\.panel', features: ['supervisor transfer', 'supervisor panel'],
+          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead 👑: 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
+        if (panel) await panel.selectOption('select[data-subject]', '').catch(() => {});
+        await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+      }
+      clearInterval(showingMoved);
+      await call('const g = globalThis.__agentTowerChatMoveStandIn; if (g && g.registration) g.registration.dispose(); globalThis.__agentTowerChatMoveStandIn = null; return true;').catch(() => {});
+      writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
+      fs.rmSync(moveDir, { recursive: true, force: true });
+      fs.rmSync(docsPlan, { force: true });
+    }
   } finally {
     await ext('const g = globalThis.__agentTowerChatMadeTest; if (g) api.test.source.madeRequest = g.orig; globalThis.__agentTowerChatMadeTest = null; return true;').catch(() => {});
     await call('const r = globalThis.__agentTowerChatOwnLabelStandIn; if (r) r.dispose(); globalThis.__agentTowerChatOwnLabelStandIn = null; return true;').catch(() => {});
+    await call('const r = globalThis.__agentTowerChatStallStandIn; if (r) r.dispose(); globalThis.__agentTowerChatStallStandIn = null; return true;').catch(() => {});
+    await call('const g = globalThis.__agentTowerChatMoveStandIn; if (g && g.registration) g.registration.dispose(); globalThis.__agentTowerChatMoveStandIn = null; return true;').catch(() => {});
     await call(UNLISTEN);
     try { writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} }); } catch (_) { /* written next time */ }
   }

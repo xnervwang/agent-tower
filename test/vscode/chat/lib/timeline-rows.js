@@ -1,0 +1,193 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Rows of the chat page's timeline that Claude Code and OpenCode pages share, for test/vscode/chat/run.js on the fake
+ * backend, whose demo turns (chat/test/vscode/fake-backend.js page-*) play what an engine reports:
+ *   - commands moved to the background: a hollow ring while one runs, and once each ended a red dot for one that
+ *     failed, a grey hollow ring for one stopped and the row's own dot for one that completed; the ring goes when the
+ *     running one ends;
+ *   - a reply's one-line text is a remark (a step with a dot) when the same reply of the model goes on with a call,
+ *     and not when its reply ends there and the next reply starts with a call; each row of reply text has the model
+ *     after its time;
+ *   - a thinking row's room after a reply's text and after an open call, and before a call and a reply's text, as in
+ *     the Claude Code panel's new look;
+ *   - the subagent filter's pill is named and hovered in the same words whichever view it shows, and a subagent that
+ *     ended with none of its steps says in the agent map that its transcript isn't available.
+ */
+const EDITOR = '#workbench\\.parts\\.editor';
+const SUB_FILTER = 'Whose messages to show: the main conversation, or one of the subagents it ran';
+
+/* t: { page, call, check, shot, until, sleep, frameWith } */
+async function run(t) {
+  const { page, call, check, until, sleep, frameWith } = t;
+  const shot = async (name, opts) => { await page.mouse.move(2, 450); await t.shot(name, opts); };
+  const parts = [];
+  const part = async (what, body) => {
+    try { await body(); } catch (e) { check(false, `${what} ran to its end`, (e && e.stack) || String(e)); }
+    parts.push(what);
+  };
+  const openNew = async () => {
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const id = await until(() => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? t.input.uri.path.split("/")[1] : null;'), 30000);
+    const f = id ? await frameWith(page, '#input', 30000, id) : null;
+    if (f) await until(() => f.evaluate(() => !!document.body.dataset.status).catch(() => false), 20000);
+    check(!!f, 'a new conversation opens in a tab for the timeline checks', { id });
+    return f;
+  };
+  const users = (f) => f.evaluate(() => document.querySelectorAll('#log .msg.user').length);
+  const idle = (f, ms = 30000) => until(() => f.evaluate(() => document.body.dataset.status === 'idle' || null).catch(() => null), ms);
+  const send = async (f, text) => {
+    const before = await users(f);
+    await f.fill('#input', text);
+    await f.press('#input', 'Enter');
+    const went = await until(async () => ((await users(f)) > before ? true : null), 20000);
+    await sleep(300);
+    return !!went && !!(await idle(f));
+  };
+  /* Scrolls the log so that your last message is at its top. */
+  const toLast = (f) => f.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); const l = document.getElementById('log');
+    if (u) l.scrollTop += u.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
+
+  // TT1. Commands moved to the background, and how each ended.
+  await part('the background row checks', async () => {
+    const f = await openNew();
+    if (!f) return;
+    const went = await send(f, 'Demo: page-bg-ends');
+    const read = () => f.evaluate(() => {
+      const probe = (css) => { const d = document.createElement('div'); d.style.color = css; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; };
+      const row = (words) => {
+        const r = [...document.querySelectorAll('#log .tool.tl')].find((x) => (x.querySelector('.tool-summary') || x).textContent.includes(words));
+        if (!r) return null;
+        const d = getComputedStyle(r, '::before');
+        return { runs: r.classList.contains('bg-runs'), failed: r.classList.contains('bg-failed'), stopped: r.classList.contains('bg-stopped'), done: r.classList.contains('state-done'),
+          background: d.backgroundColor, style: d.borderTopStyle, width: parseFloat(d.borderTopWidth) || 0, colour: d.borderTopColor };
+      };
+      return { fail: probe('var(--fail)'), muted: probe('var(--muted)'), watch: row('npm run watch'), test: row('npm test'), sleep: row('sleep 900'), docs: row('make docs') };
+    });
+    const clear = 'rgba(0, 0, 0, 0)';
+    const r = await read();
+    const ring = (x, colour) => !!x && x.style === 'solid' && x.width >= 1 && x.width <= 2 && x.background === clear && (!colour || x.colour === colour);
+    check(went && !!r.watch && r.watch.runs && ring(r.watch), 'a command still running in the background starts its row with a hollow ring', r.watch);
+    check(!!r.test && r.test.done && r.test.failed && !r.test.runs && r.test.background === r.fail && r.test.width === 0,
+      'once a background command failed, its row has the red dot of a failed call, as in the Claude Code panel\'s new look', { row: r.test, fail: r.fail });
+    check(!!r.sleep && r.sleep.done && r.sleep.stopped && !r.sleep.runs && ring(r.sleep, r.muted),
+      'once one was stopped, its row has a grey hollow ring', { row: r.sleep, muted: r.muted });
+    check(!!r.docs && r.docs.done && !r.docs.failed && !r.docs.stopped && !r.docs.runs && r.docs.width === 0 && r.docs.background !== clear && r.docs.background !== r.fail,
+      'one that completed keeps the row\'s own dot', r.docs);
+    await toLast(f);
+    await shot('tt01-background-ends', { features: ['background row ends'], part: EDITOR,
+      expect: 'A turn of four bash rows, each opened to its command and "Started in the background.": "Start npm run watch in the background" starts with a small hollow ring in the running blue (a circle line with the page\'s background inside), "Start npm test in the background" with a solid red dot, "Start sleep 900 in the background" with a grey hollow ring, "Start make docs in the background" with the solid green dot of a finished call; a line joins the four dots. The reply under them says npm run watch is still running, and the pill under the box reads "1 command".' });
+    await send(f, 'Demo: page-bg-last');
+    const ended = await until(async () => { const x = await read(); return x.watch && !x.watch.runs ? x.watch : null; }, 10000);
+    check(!!ended && ended.width === 0 && ended.background !== clear, 'when the running one ends, its ring gives way to the row\'s own dot', ended);
+  });
+
+  // TT2. Remarks, by the reply of the model each text belongs to.
+  await part('the remark checks', async () => {
+    const f = await openNew();
+    if (!f) return;
+    const went = await send(f, 'Demo: page-remarks');
+    const rows = await f.evaluate(() => [...document.querySelectorAll('#log .msg.reply.tl')].map((n) => {
+      const meta = n.querySelector(':scope > .meta');
+      return { text: (n.querySelector(':scope > .md') || n).innerText.trim(), remark: n.classList.contains('remark'), dot: getComputedStyle(n, '::before').display, steps: n.dataset.steps || '',
+        meta: meta && meta.getClientRects().length ? meta.innerText.replace(/\s+/g, ' ').trim() : '' };
+    }));
+    /* The id of the model the conversation runs on, as the page writes it after a row's time. */
+    const model = await f.evaluate(() => String((document.getElementById('model') || { dataset: {} }).dataset.current || '').split('/').pop());
+    const of = (words) => rows.find((r) => r.text.startsWith(words)) || null;
+    const first = of('Checking the test first.'), ends = of('That is all this reply says.'), last = of('Both are read');
+    check(went && !!first && first.remark && first.dot === 'block' && !!first.steps,
+      'a one-line text before a call of the same reply of the model is a remark: a step with a dot, on the line of the calls', first);
+    check(!!ends && !ends.remark && ends.dot === 'none' && !ends.steps && !!last && !last.remark,
+      'a one-line text that ends its reply is not, though the next reply starts with a call, as the Claude Code panel judges it', { ends, last });
+    check(!!model && [first, ends, last].every((r) => !!r && /\d\d:\d\d:\d\d/.test(r.meta) && r.meta.endsWith(model)),
+      'each row of reply text has its time and the model after it', { model, rows: [first, ends, last] });
+    await toLast(f);
+    await shot('tt02-remarks', { features: ['reply remarks'], part: EDITOR,
+      expect: 'A turn whose first line "Checking the test first." has a small grey dot and joins the line down to the read row under it; the next line "That is all this reply says." has no dot and stands apart, though a bash row follows it; then the bash row and the last reply "Both are read: the notes and the source folder." Each line of reply text starts with its time and the model\'s id (fake-small); the first two with their delay ("0s ·") between them, the last, which ends the turn, with the turn\'s figures there instead, which leave out a duration under a second.' });
+  });
+
+  // TT3. A thinking row's room after a reply's text and after an open call.
+  await part('the thinking row checks', async () => {
+    const f = await openNew();
+    if (!f) return;
+    const went = await send(f, 'Demo: page-think-rows');
+    await f.evaluate(() => { const c = [...document.querySelectorAll('#log .tool.tl')].pop(); if (c && !c.classList.contains('open')) c.querySelector('.tool-head').click(); });
+    await sleep(500);
+    const m = await f.evaluate(() => {
+      const at = (e) => e.getBoundingClientRect();
+      const dot = (e) => at(e).top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
+      const shown = (e) => !!e && e.getClientRects().length > 0;
+      const near = (e, way) => { let n = e && e[way]; while (n && !shown(n)) n = n[way]; return n; };
+      const [t1, t2] = [...document.querySelectorAll('#log details.reasoning.tl')].slice(-2);
+      const words = near(t1, 'previousElementSibling'), call = near(t1, 'nextElementSibling'), reply = near(t2, 'nextElementSibling');
+      const md = (e) => e && e.querySelector(':scope > .md');
+      const lastPart = (e) => { const x = md(e); return x ? x.lastElementChild || x : null; };
+      const firstPart = (e) => { const x = md(e); return x ? x.firstElementChild || x : null; };
+      if (!t1 || !t2 || !words || !call || !reply || !words.matches('.msg.reply.tl') || !call.matches('.tool.tl.open') || !reply.matches('.msg.reply.tl')
+        || near(call, 'nextElementSibling') !== t2) return { rows: [...document.querySelectorAll('#log > *')].map((e) => e.className) };
+      return { wordsToThink: dot(t1) - at(lastPart(words)).bottom, thinkToCall: dot(call) - dot(t1), callToThink: dot(t2) - at(call.querySelector('.tool-body')).bottom,
+        thinkToWords: at(firstPart(reply)).top - dot(t2) };
+    });
+    const near = (v, want) => typeof v === 'number' && Math.abs(v - want) <= 1.5;
+    check(went && near(m.wordsToThink, 30.3) && near(m.thinkToCall, 30) && near(m.callToThink, 24.1) && near(m.thinkToWords, 30.3),
+      'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s words and 24px below an open call\'s box, and the call after it and the reply\'s words are 30px below its dot', m);
+    await toLast(f);
+    await shot('tt03-thinking-rows', { features: ['thinking row spacing'], part: EDITOR,
+      expect: 'A turn: the reply line "The folder holds README.md, notes.txt and src with sum.js in it.", then a thinking row with a grey dot ("Thought for 1s" and an arrow), a bash row "Show the sum" with a green dot, opened to its box with "$ cat src/sum.js" and its output, a second thinking row under that box, and the reply "The sum adds its two numbers and returns the total." Spaced as in the Claude Code panel\'s new look: each thinking row\'s dot is about 30px below the reply\'s words above it, and about 24px below the bash row\'s open box; the bash row\'s dot and the last reply\'s words are about 30px below the thinking row\'s dot over them. So the empty room above a thinking row is not the same as below it.' });
+  });
+
+  // TT4. The subagent filter's pill, and a subagent whose transcript was not read.
+  await part('the subagent checks', async () => {
+    const f = await openNew();
+    if (!f) return;
+    await send(f, 'Demo: subagent');
+    const pill = () => f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden ? { text: b.textContent.trim(), title: b.title, label: b.getAttribute('aria-label') } : null; });
+    const pick = async (view) => {
+      await f.click('#subBtn');
+      const entries = await until(() => f.evaluate(() => { const m = document.getElementById('subMenu'); return m && !m.hidden ? [...m.querySelectorAll('.menu-item')].map((r) => r.dataset.view) : null; }), 5000);
+      const target = view === 'child' ? (entries || []).find((v) => v !== 'all' && v !== 'main') : view;
+      if (target) await f.click(`#subMenu .menu-item[data-view="${target}"]`);
+      await sleep(300);
+      return { view: target, entries, pill: await pill() };
+    };
+    const all = await until(pill, 10000);
+    const main = await pick('main');
+    const child = await pick('child');
+    const back = await pick('all');
+    const named = (p) => !!p && p.title === SUB_FILTER && p.label === SUB_FILTER;
+    check(named(all) && named(main.pill) && named(child.pill) && named(back.pill) && !!child.view,
+      'the subagent filter\'s pill is named and hovered "Whose messages to show: …" whether it shows All, Main or one subagent, as the Claude Code panel\'s filter is', { all, main, child, back });
+    await f.click('#subBtn');
+    await shot('tt04-subagent-pill', { features: ['subagent filter'], part: EDITOR,
+      expect: 'Under the message box the subagent filter\'s pill reads "All · 1" (or with the count of subagents), and its menu is open above it, listing All, Main and the subagent "Look through the notes".' });
+    await f.press('#input', 'Escape').catch(() => {});
+    await f.evaluate(() => { const m = document.getElementById('subMenu'); if (m && !m.hidden) document.getElementById('subBtn').click(); });
+
+    await send(f, 'Demo: page-sub-empty');
+    const map = await until(() => f.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden ? b.querySelector('summary').textContent : null; }), 10000);
+    if (map) await f.click('#background summary');
+    const card = await until(() => f.evaluate(() => {
+      const c = [...document.querySelectorAll('#background .map-card[data-detail]')].find((x) => x.textContent.includes('Count the notes'));
+      if (!c) return null;
+      c.click();
+      return c.textContent.replace(/\u00a0/g, ' ');
+    }), 10000);
+    const none = await until(() => f.evaluate(() => {
+      const n = document.querySelector('#background .map-sub .map-sub-none');
+      return n ? { text: n.textContent, role: n.getAttribute('role'), details: document.querySelector('#background .map-sub').innerText.replace(/\s+/g, ' ').slice(0, 300) } : null;
+    }), 5000);
+    check(!!map && !!card && !!none && none.text === 'This agent’s transcript isn’t available.' && none.role === 'status',
+      'a subagent that ended with none of its steps in the log says in its agent map details that its transcript isn\'t available, as the Claude Code panel does', { map, card, none });
+    await shot('tt05-transcript-unavailable', { features: ['subagent transcript unread'], part: EDITOR,
+      expect: 'The agent map dialog over the darkened page shows the details of the subagent "Count the notes": a state line starting "Finished", its kind "general", its report "notes.txt has one line." in a box, the Prompt opened to "Count the lines of notes.txt.", then the line "This agent’s transcript isn’t available." in small grey type, and a "Show in conversation" button. In the log behind it, that subagent\'s card says Finished with no list of its steps.' });
+    await f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); });
+  });
+
+  return parts;
+}
+
+module.exports = { run };

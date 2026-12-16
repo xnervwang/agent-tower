@@ -26,7 +26,7 @@ If OpenCode is somewhere else, set `agentTower.chat.opencode.path` to its path i
 
 The first time you start or open an OpenCode conversation in a window, Agent Tower asks whether to download OpenCode 2.4.1 from GitHub if it cannot find OpenCode. The notification shows the download size and has a **Download OpenCode** button. Agent Tower asks only once in that window. You get no prompt if you never open an OpenCode conversation there, or if `agentTower.chat.opencode.path` points to a file that is not a program.
 
-If Agent Tower finds a version older than 1.19.6, the Conversations sidebar shows this message above the list: `OpenCode <version> is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest and reload the window.` If `agentTower.chat.opencode.path` is empty and a download is available for your machine, the message adds `Or download it with the button here.` and a **Download OpenCode** button.
+If Agent Tower finds a version older than 1.19.6, the Conversations sidebar shows this message above the list: `OpenCode <version> is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest.` If `agentTower.chat.opencode.path` is empty and a download is available for your machine, the message adds `Or download it with the button here.` and a **Download OpenCode** button.
 
 ### A copy downloaded with OpenCode Agent Plus
 

@@ -272,6 +272,17 @@
   margin: 0;
   line-height: 1.5;
 }
+/* "Switch to bypass permissions?" stands in the middle of the page, as the Claude Code panel's new look stands a dialog
+   that ends in answers, where one without them (Status, Slash commands) stays near the top; in a view less than 600px
+   high, near the top too, as there. */
+.cl-cover.cl-switch-cover {
+  align-items: center;
+}
+@media (max-height: 599px) {
+  .cl-cover.cl-switch-cover {
+    align-items: flex-start;
+  }
+}
 /* "Switch to bypass permissions?": a narrow box, its answers one under another, the one in focus lit. */
 .cl-dialog-box.cl-switch-box {
   width: min(400px, calc(100vw - 32px));

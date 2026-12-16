@@ -4810,9 +4810,9 @@ button.pill:hover, .pill:hover {
 
 /* The model list as the Claude Code panel's new look has it, on every agent's page: a narrow box over the model pill
    (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the one in use
-   are filled. */
+   are filled. "Model" is padded as the panel pads the header at the top of its list (chat.js modelTitle). */
 .model-menu-title {
-  padding: 6px 12px 2px;
+  padding: 4px 12px 3px;
   font-size: var(--small);
   color: var(--at-ink-quiet);
 }
@@ -4824,6 +4824,18 @@ body[data-agent="Claude Code"] #modelMenu:focus, body[data-agent="Codex"] #model
 .model-effort-box {
   justify-content: space-between;
   border-top-color: var(--at-hairline);
+}
+/* Under the list, as the panel's section under its list: the line straight after the list, 4px under it to the Effort
+   row and the switch rows, each 26px high at the usual font size, and 5px under the last of them. */
+#modelMenu > .model-effort-box {
+  margin-top: 0;
+}
+#modelMenu > .model-effort-box:has(+ .model-switch-box[hidden]) {
+  padding-bottom: 9px;
+}
+#modelMenu > .model-switch-box {
+  padding-top: 0;
+  padding-bottom: 5px;
 }
 .model-effort-steps {
   flex-wrap: nowrap;
@@ -5071,12 +5083,20 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   color: var(--muted);
   opacity: 1;
 }
-/* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is. */
+/* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is, and as
+   high as that popup: 60% of the view, at least 34em and at most 44em, within the room above the message box, which
+   the / menu has too; its lines 1em + 5px high. The list of models takes what the other parts leave of that and
+   scrolls, at least 6em high. */
 #modelMenu {
   box-sizing: border-box;
   width: min(100%, 376px);
   margin-bottom: 4px;
-  padding: 4px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: min(max(34em, 60vh), 44em, max(3em, 100vh - 180px));
+  overflow-y: auto;
+  line-height: calc(1em + 5px);
   border: 1px solid var(--at-float-border);
   border-radius: 8px;
   background: var(--at-raised);
@@ -5104,11 +5124,30 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   margin-bottom: 2px;
   border-bottom: 1px solid var(--rule);
 }
-/* The list scrolls on its own, so the filter and the two actions above it stay in view. */
+/* The list scrolls on its own, so the filter and the two actions above it and the efforts under it stay in view; 4px
+   over its first row and 5px under its last, as the panel pads its list. */
+#modelMenu > * {
+  flex: none;
+}
+#modelMenu > .model-list {
+  flex: 0 1 auto;
+  min-height: 6em;
+}
 .model-list {
   position: relative;
-  max-height: min(300px, 40vh);
   overflow-y: auto;
+  padding-block: 4px 5px;
+}
+/* A row of the list as high as the panel's: 4px over and under its name at the usual font size, the smaller the font
+   the more, and 5px around a name with its line under it, that line 2px higher than the font. */
+#modelMenu .menu-item {
+  padding-block: max(.5em - 2.5px, 9.5px - .5em);
+}
+#modelMenu .menu-item.model-row.described {
+  padding-block: calc(.5em - 1.5px);
+}
+#modelMenu .menu-item.model-row.described .menu-desc {
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 2px);
 }
 .model-group-label {
   padding: 6px 12px 2px;
@@ -5233,6 +5272,27 @@ body[data-agent="Claude Code"] #menu[data-kind="slash"] .menu-name {
 }
 .menu-item.active .menu-trail {
   color: inherit;
+}
+/* The command menu's words at the sizes Claude Code's panel's new look gives its own, on a Claude Code or OpenCode
+   page: a section's name at 12/13 of the rows' text in a medium weight (heavier in a high contrast theme), the words
+   beside a row's name at .85 of it, and what an action shows at its right (Switch model's model) at 12/13 of it. */
+body:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+  font-size: calc(1em * 12 / 13);
+  font-weight: 500;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc {
+  font-size: .85em;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
+  font-size: calc(1em * 12 / 13);
+}
+/* On a Codex page as Codex's composer sizes its list: a section's name and the words beside a row's name at 12px, its
+   text size, the name in the usual weight. */
+body[data-agent="Codex"] #menu[data-kind="slash"] :is(.model-group-label.panel-section, .menu-item.slash .menu-desc) {
+  font-size: calc(1em * 12 / 13);
 }
 
 #attachments:empty {
@@ -5583,7 +5643,16 @@ button.ctx-compact {
 #background > summary::-webkit-details-marker {
   display: none;
 }
-/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box. */
+/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box: the pill, which
+   holds the map, takes no room in the row and draws nothing there, as Claude Code's panel shows no pill then. */
+#background.solo {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
 #background.solo > summary {
   display: none;
 }
@@ -8283,6 +8352,13 @@ body .tool.diag-row .tool-out > .tool-row-label {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* The box of a Claude Code call of an MCP tool, the editor's problems' too, in 12px at the usual font size, where any
+   other call's box is in .85em, as the Claude Code panel's new look sizes an MCP call's box (chat.js mcp-call). */
+body .tool.mcp-call .tool-row-label,
+body .tool.mcp-call .tool-row pre,
+body .tool.mcp-call .tool-row code {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 /* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
 body .tool.shut-row:not(.open) > .tool-head .chev::before {

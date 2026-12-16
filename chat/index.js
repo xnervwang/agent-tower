@@ -75,7 +75,7 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels } = require('./src/host/models');
-const { withModelChoice, hadTurn } = require('./src/host/model-choice');
+const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
@@ -694,8 +694,10 @@ function start(context, log, gate, channel, core) {
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
   const memo = context.globalState && typeof context.globalState.get === 'function' ? context.globalState : null;
-  /* The slash commands each agent listed last (ChatPanel's commandsStore), under this key and the engine's id. */
-  const COMMANDS_KEY = 'chat.knownCommands';
+  /* The slash commands each agent listed last, for its folder and channel (ChatPanel's commandsStore). */
+  const knownCommands = require('./src/host/known-commands');
+  const commandsStore = context.workspaceState && typeof context.workspaceState.get === 'function' ? knownCommands.createCommandsStore({ state: context.workspaceState }) : null;
+  if (memo) knownCommands.forgetGlobalLists(memo);
   let timeZone = memo ? String(memo.get(ZONE_KEY, '') || '') : '';
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
@@ -989,7 +991,7 @@ function start(context, log, gate, channel, core) {
       extensionUri: context.extensionUri,
       conversation: conv,
       trustGate: conv.engine === 'claude' ? folderTrust : null,
-      commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
+      commandsStore,
       recent: () => recentConversations(conv.id),
       worktreeOf: (cwd) => worktreeOf(cwd),
       /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
@@ -1072,7 +1074,7 @@ function start(context, log, gate, channel, core) {
       modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
       respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts)
-        : saveEdited().then(() => (opts && opts.input ? conv.respond(requestId, decision, { input: opts.input }) : conv.respond(requestId, decision)))),
+        : saveEdited().then(() => { const extras = allowExtras(opts); return extras ? conv.respond(requestId, decision, extras) : conv.respond(requestId, decision); })),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
       /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */

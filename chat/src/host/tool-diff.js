@@ -8,7 +8,8 @@
  * panel has it), from the call's input (`item.input`, the JSON view-model.js keeps) and the file as it is now:
  *   - an edit whose new text is in the file once per piece: the whole file before and after it (`whole`);
  *   - else the changed parts alone: the old pieces against the new ones, one piece after another;
- *   - a write: the file as it was against what it wrote (writeSides());
+ *   - a write: the file as it was against what it wrote (writeSides()), what it wrote being the text Claude Code's
+ *     account of the call gives (`display.patch.written`), as Claude Code's panel opens it, else the call's input;
  *   - an input cut short or not JSON: the parts its change rows (`item.change`) show.
  * Null for a row that changed nothing that can be shown.
  */
@@ -107,8 +108,17 @@ function writeSides(change, after) {
   return { before: '', after, whole: true };
 }
 
+/* The text a write's result says it wrote (edit-patch.js `written`), or null. A change rejected in the write's diff is
+   not in it, though it is in the call's input. */
+function writtenOf(item) {
+  const p = item.display && typeof item.display === 'object' ? item.display.patch : null;
+  return p && typeof p === 'object' && typeof p.written === 'string' ? p.written : null;
+}
+
 function toolDiffSides(item, now) {
   if (!item || item.kind !== 'tool') return null;
+  const written = WRITES.test(String(item.name || '')) ? writtenOf(item) : null;
+  if (written !== null) return writeSides(item.change, written);
   let input = null;
   try { input = JSON.parse(String(item.input || '')); } catch (_) { input = null; }
   if (input && typeof input === 'object') {

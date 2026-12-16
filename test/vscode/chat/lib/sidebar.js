@@ -218,8 +218,17 @@ async function run(t) {
     const closeButtons = await page.locator(`${part} .title-actions .action-label[aria-label="Close the Sidebar's Conversation"]`).count();
     check(closeButtons === 0, 'the view has no Close button for it', closeButtons);
     if (sf) {
+      /* No program is signed in here, so the page is Claude Code's sign-in page over the conversation (the step
+         claude-sidebar-signin looks at it): its Cancel shows the conversation's page. */
+      const signInCancel = sf.locator('#clSignIn:not([hidden]) .signin-button', { hasText: 'Cancel' });
+      if (await until(async () => ((await signInCancel.count()) > 0) || null, 15000)) {
+        await signInCancel.first().click();
+        check(!!await until(() => sf.evaluate(() => { const b = document.getElementById('clSignIn'); return !b || b.hidden; }), 5000), "Cancel puts Claude Code's sign-in page in the view away");
+        /* The pointer off the row the page now draws where Cancel was. */
+        await sf.hover('body', { position: { x: 4, y: 4 } }).catch(() => {});
+      }
       await shot('sidebar-03-standby', { features: ['sidebar chat'], part,
-        expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box. The title bar has a plus button and no close button.' });
+        expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box, and no sign-in page over the page (the step put it away with its Cancel). The title bar has a plus button and no close button.' });
     }
   }
   await setEngine('opencode');

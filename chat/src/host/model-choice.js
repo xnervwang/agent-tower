@@ -106,12 +106,12 @@ function withModelChoice(inner, deps) {
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
     /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission).
-       The page hands it over as { message }; the conversation gets the string, or { message, input } when an allow
-       changes the call's input (a part of an edit accepted). */
+       The page hands it over as { message }; the conversation gets the string, or an object with what an allow passes
+       on as well (allowExtras). */
     respond(requestId, decision, message) {
       const words = message && typeof message === 'object' ? message.message : message;
-      const input = message && typeof message === 'object' && message.input && typeof message.input === 'object' && !Array.isArray(message.input) ? message.input : null;
-      const more = input ? [{ ...(typeof words === 'string' ? { message: words } : {}), input }] : typeof words === 'string' ? [words] : [];
+      const extras = allowExtras(message);
+      const more = extras ? [{ ...(typeof words === 'string' ? { message: words } : {}), ...extras }] : typeof words === 'string' ? [words] : [];
       if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision, ...more);
       return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },
@@ -275,10 +275,23 @@ function withModelChoice(inner, deps) {
   return facade;
 }
 
+/* What an answer to a permission request passes on to the conversation besides its decision (src/engines/contract.js
+   respondPermission), from the options the chat page answered with: the call's input changed before it runs (a part of
+   an edit accepted), where the second answer keeps its grant (`destination`, the place picked on Claude Code's card),
+   and that the user read the request's message to its end (`readToEnd`). null when it passes on none of them. */
+function allowExtras(opts) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const out = {};
+  if (o.input && typeof o.input === 'object' && !Array.isArray(o.input)) out.input = o.input;
+  if (typeof o.destination === 'string' && o.destination) out.destination = o.destination;
+  if (o.readToEnd === true) out.readToEnd = true;
+  return Object.keys(out).length ? out : null;
+}
+
 /* Whether a conversation's history has a turn or a message in it: one that has not asks for a model before its first
    message, whatever else its history holds, such as its options or its model. */
 function hadTurn(events) {
   return Array.isArray(events) && events.some((ev) => !!ev && (ev.type === 'turnStart' || ev.type === 'userMessage'));
 }
 
-module.exports = { withModelChoice, hadTurn };
+module.exports = { withModelChoice, hadTurn, allowExtras };

@@ -97,6 +97,8 @@ const NEEDS = {
   'claude-switch-account': [],
   'claude-transcripts': [],
   'claude-export': [],
+  'claude-signin-forced': [],
+  'claude-sidebar-signin': [],
   'claude-questions': [],
   'claude-editor-cards': [],
   'claude-peer-message': [],
@@ -105,8 +107,11 @@ const NEEDS = {
   't4-context-quiet': [],
   'part-broken': [],
   'opencode-find': [],
+  'claude-look-sizes': [],
   walkthrough: [],
   'old-settings': [],
+  'shared-page': [],
+  'timeline-rows': [],
   'kept-state': [],
   'cx-winsandbox': [],
   'cx-safety': [],
@@ -126,6 +131,7 @@ const NEEDS = {
   'cx-tl-requests': [],
   'cx-tl-thinking': [],
   'claude-quiet-closed': [],
+  'host-autostop': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

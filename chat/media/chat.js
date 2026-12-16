@@ -2994,16 +2994,20 @@
      ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
      (remarkRows). */
   const NEW_LOOK = !CH;
+  /* The row each card of a part that could not be drawn stands for, by the card (hideTurn). */
+  const cardRows = new WeakMap();
   /* The replies' texts that are remarks on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
-     one with a dot on the line of the calls (P.remarkPicks of the rows shown). */
+     one with a dot on the line of the calls (P.remarkPicks of the rows shown). A card is read as the row it hides, so
+     that it is a remark where that row would be one. */
   function remarkRows(shown) {
     const list = [];
     const rows = [];
-    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
-      if (n === earlierEl || !shown(n)) continue;
+    for (let at = log.firstElementChild; at; at = at.nextElementSibling) {
+      if (at === earlierEl || !shown(at)) continue;
+      const n = cardRows.get(at) || at;
       const e = nodes.get(n.dataset.id);
       const item = e && e.item;
-      list.push(n);
+      list.push(at);
       rows.push({ call: n.matches('.tool, .question'), reply: (item && item.replyId) || '', turn: item ? item.turn : undefined,
         remark: !!item && n.classList.contains('reply') && item.kind === 'text' && item.quiet !== true && !streaming(e) && P.remarkShape(item.text) });
     }
@@ -3015,7 +3019,7 @@
       && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
       && !(b.contains('focus-view') && n.classList.contains('focus-out'))
       && !(b.contains('cx-tl') && n.classList.contains('cx-unshown')) && !n.classList.contains('cx-in-banner')
-      /* A row that could not be drawn is hidden behind its card (turnBroke), and is no step of its turn's line. */
+      /* A row that could not be drawn is hidden behind its card (turnBroke), which takes its place on its turn's line. */
       && !n.classList.contains('turn-hidden');
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
@@ -3040,6 +3044,14 @@
     const remarks = AGENT === 'Codex' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
+      /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
+         lines are drawn, since that call may come after the card; on a Codex page it is a box at the column's edge. */
+      const hid = cardRows.get(n);
+      if (hid) {
+        const step = AGENT !== 'Codex' && hid.classList.contains('tl') && (!hid.classList.contains('reply') || remarks.has(n));
+        n.classList.toggle('tl', step);
+        n.classList.toggle('part-broken-step', step);
+      }
       const row = n.classList.contains('tl');
       if (before) next(before, row ? (n.classList.contains('reply') ? 'reply' : 'row') : '');
       before = n;
@@ -6346,6 +6358,9 @@
         const mcp = !!own && own.mcp === true && !asking;
         entry.el.classList.toggle('mcp-row', mcp);
         if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
+        /* Any call of an MCP tool, the editor's problems among them, has its box's text a size larger than other calls',
+           as the Claude Code panel's new look sets it (chat.css .tool.mcp-call). */
+        entry.el.classList.toggle('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && /^mcp__/.test(String(item.name || '')));
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
         const viewed = O.viewedImage(AGENT, item.name, item.file);
@@ -6801,6 +6816,8 @@
     /* A row that grows can still move where a turn ends under the pinned prompt. */
     if (side) scheduleSide();
     else if (view.pin) schedulePin();
+    /* A subagent's request asked or answered draws again the call that started the subagent (refillChildCalls()). */
+    refillChildCalls(item);
   }
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
@@ -7605,9 +7622,10 @@
   }
   /* The broken row hidden, and its card in its place. As in the Claude Code panel's new look, where a part that could
      not be shown stays in its row: in place of a step of its turn's line (a call, or a reply's remark on the call after
-     it, which markLines marked .remark) the card is that step, with a red dot; in place of a reply's words it is a box
-     at the column's edge. A reply can throw only when its words are drawn, a frame after the update that brought it
-     drew the lines of the turns' steps, so they are drawn again without it. */
+     it) the card is that step, with a red dot; in place of a reply's words it is a box at the column's edge. markLines
+     tells the two apart each time it draws the lines (cardRows), since a reply is a remark only once its call has come,
+     which is often after its words threw. A reply can throw only when its words are drawn, a frame after the update
+     that brought it drew the lines of the turns' steps, so they are drawn again without it. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
     const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
@@ -7615,10 +7633,8 @@
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
     else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
-    const step = AGENT !== 'Codex' && !!first && first.el.classList.contains('tl')
-      && (!first.el.classList.contains('reply') || first.el.classList.contains('remark'));
-    broken.card.classList.toggle('tl', step);
-    broken.card.classList.toggle('part-broken-step', step);
+    if (first) cardRows.set(broken.card, first.el);
+    else { cardRows.delete(broken.card); broken.card.classList.remove('tl', 'part-broken-step'); }
     if (!resetting) keepQueuedLast();
     if (!resetting) markLines();
   }
@@ -9162,6 +9178,18 @@
     return !!childId && [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
       && n.item.subagent && n.item.subagent.childId === childId);
   }
+  /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
+     drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
+     row before the request's, which is shown below it. */
+  function refillChildCalls(item) {
+    const childId = AGENT === 'Claude Code' && item && (item.kind === 'permission' || item.kind === 'question') && item.subagent ? item.subagent.childId : '';
+    if (!childId) return;
+    for (const entry of nodes.values()) {
+      const it = entry.item;
+      if (!it || it.kind !== 'tool' || !it.child || it.child.childId !== childId) continue;
+      try { fill(entry, it); } catch (err) { turnBroke(it, err); }
+    }
+  }
   /* Whether subagent `e` waits on a request of its own that is not answered yet (a request's `subagent`). */
   const subWaiting = (e) => [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
     && n.item.subagent && n.item.subagent.childId === e.id);
@@ -10303,6 +10331,9 @@
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
      keys. */
   if (AGENT === 'Claude Code' || AGENT === 'Codex') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
+  /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
+  const modelTitle = el('div', 'model-menu-title', 'Model');
+  const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
   /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
      (composer.js claudeCurrent). */
   const menuCurrent = () => {
@@ -10519,7 +10550,7 @@
         if (r.title) row.title = r.title;
         return row;
       };
-      modelList.replaceChildren(...CH.listRows({ list: models.list, current, error: models.error }).map(own));
+      modelList.replaceChildren(...titled(CH.listRows({ list: models.list, current, error: models.error }).map(own)));
       renderEffort();
       renderSwitches();
       markModel();
@@ -10544,7 +10575,7 @@
     }
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
-    modelList.replaceChildren(...out);
+    modelList.replaceChildren(...titled(out));
     renderEffort();
     renderSwitches();
     markModel();
@@ -10559,15 +10590,17 @@
     rows.forEach((r, i) => r.classList.toggle('active', i === modelIndex));
     const a = rows[modelIndex];
     if (!a || !modelList.contains(a)) return;
-    const top = a.offsetTop;
+    /* The first row lit shows the list from its top, with what heads it. */
+    const top = a === rows[0] ? 0 : a.offsetTop;
     const bottom = top + a.offsetHeight;
     if (top < modelList.scrollTop) modelList.scrollTop = top;
     else if (bottom > modelList.scrollTop + modelList.clientHeight) modelList.scrollTop = bottom - modelList.clientHeight;
   }
 
   /* Every agent's page has its list in a narrow box over the pill, under the word "Model", as in the Claude Code panel's
-     new look. */
-  modelMenu.prepend(el('div', 'model-menu-title', 'Model'));
+     new look; on a page with no box to filter the list the word heads the list and scrolls with it, as the panel's
+     header does (modelTitle), and on any other page it stays over the box. */
+  if (!modelFilter.hidden) modelMenu.prepend(modelTitle);
   function openModels() {
     closeMenu();
     closeModeMenu(false);
@@ -11481,6 +11514,7 @@
     menuEl.hidden = true;
     menuEl.replaceChildren();
     delete menuEl.dataset.kind;
+    delete menuEl.dataset.words;
   }
 
   /* The slash commands this page runs itself. The host names the ones it carries out (the `page` list of the
@@ -11595,7 +11629,7 @@
     }
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
-  const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
+  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, box });
   /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
      words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
   const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })
@@ -11744,16 +11778,27 @@
       }
     }
     if (!rows.length) { closeMenu(); return; }
+    /* A list opened anew starts at its top, and so does the command menu for other words typed, as Claude Code's panel
+       draws its command menu and Codex's composer its list; drawn again for the same words it stays where it was. */
+    const words = menu.kind === 'slash' ? String(menu.token.query || '') : '';
+    const anew = menuEl.hidden || menuEl.dataset.kind !== menu.kind || (menuEl.dataset.words || '') !== words;
+    menuEl.dataset.words = words;
     /* The kind of list sets how wide it is drawn (chat.css #menu[data-kind]). */
     menuEl.dataset.kind = menu.kind;
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
-    /* Only the list scrolls: scrollIntoView would move the page too. */
+    if (anew) menuEl.scrollTop = 0;
+    /* The lit row comes into view the least way, a section's first row with the section's name over it, as the panel
+       keeps room for the name and Codex's composer keeps its names in view, and the list's first row with the list at
+       its top. Only the list scrolls: scrollIntoView would move the page too. */
     const active = menuEl.querySelector('.menu-item.active');
     if (active) {
-      const top = active.offsetTop;
-      const bottom = top + active.offsetHeight;
-      if (top < menuEl.scrollTop) menuEl.scrollTop = top;
+      const from = menuEl.getBoundingClientRect().top + (menuEl.clientTop || 0) - menuEl.scrollTop;
+      const head = active.previousElementSibling;
+      const room = head && head.classList.contains('model-group-label') ? head : active;
+      const top = room.previousElementSibling ? room.getBoundingClientRect().top - from : 0;
+      const bottom = active.getBoundingClientRect().bottom - from;
+      if (top < menuEl.scrollTop) menuEl.scrollTop = Math.max(0, top);
       else if (bottom > menuEl.scrollTop + menuEl.clientHeight) menuEl.scrollTop = bottom - menuEl.clientHeight;
     }
   }
@@ -11772,18 +11817,20 @@
       }
       closeMenu();
     }
-    const slash = C.slashToken(text, caret);
+    /* A slash after words counts too, as each agent's menu takes it (C.slashToken). */
+    const slash = C.slashToken(text, caret, { agentName: AGENT });
     if (slash) {
       /* With nothing matching, the menu stays to say so (renderMenu): in the Claude Code panel's words in Claude Code's and
          OpenCode's conversations, in Codex's composer's in Codex's. */
-      const items = slashCommands(slash.query);
+      const items = slashCommands(slash.query, text);
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
-         Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
-         lights it. Enter takes the row lit (C.slashEnter). */
+         Code's and OpenCode's conversations only when it is a good match for them and the box holds no other words
+         (C.slashLit), as Claude Code's panel lights it. Enter takes the row lit (C.slashEnter). */
       const keep = menu && menu.kind === 'slash' && menu.token.query === slash.query ? menu.items[menu.index] : null;
       const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
-      const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT }) ? 0 : -1;
-      menu = { kind: 'slash', items, index, token: slash };
+      const around = C.slashAround(text, slash);
+      const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT, around }) ? 0 : -1;
+      menu = { kind: 'slash', items, index, token: slash, around };
       renderMenu();
       return;
     }
@@ -11917,10 +11964,12 @@
       else startMention();
       return;
     }
+    /* The box without the command typed: the words before the slash and after it, as Claude Code's panel and Codex's
+       composer leave it when the row picked runs. */
+    const unslashed = () => input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
     /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
     if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
-      const rest = input.value.slice(menu.token.end).replace(/^ /, '');
-      input.value = rest;
+      input.value = unslashed();
       closeMenu();
       setGoalMode(true);
       return;
@@ -11930,7 +11979,7 @@
     let r;
     /* Branch chat and MCP open their own lists on a Codex page (codex-chrome.js), the slash left out of the box. */
     if (menu.kind === 'slash' && CH && CH.slashPick(it)) {
-      input.value = input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
+      input.value = unslashed();
       closeMenu();
       saveDraft();
       paintSend();
@@ -11948,11 +11997,14 @@
       keepSlashOpen = true;
       return;
     }
+    /* On a Claude Code or OpenCode page a row named with its slash (the page's /help, not an action as Export session)
+       picked after words goes in the box after them, as the panel puts a slash command there. */
+    const fillsAfterWords = menu.kind === 'slash' && AGENT !== 'Codex' && !it.action && !!input.value.slice(0, menu.token.start).trim();
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
        (claude-export.js); the box is left as it was before the slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
-      input.value = input.value.slice(menu.token.end).replace(/^ /, '');
-      input.setSelectionRange(0, 0);
+      input.value = unslashed();
+      input.setSelectionRange(menu.token.start, menu.token.start);
       closeMenu();
       saveDraft();
       paintSend();
@@ -11960,11 +12012,10 @@
       return;
     }
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
-    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
+    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands) && !fillsAfterWords) {
       /* The command runs here and leaves the box as it was before the slash. */
-      const rest = input.value.slice(menu.token.end).replace(/^ /, '');
-      input.value = rest;
-      input.setSelectionRange(0, 0);
+      input.value = unslashed();
+      input.setSelectionRange(menu.token.start, menu.token.start);
       closeMenu();
       saveDraft();
       paintSend();
@@ -12337,7 +12388,7 @@
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
         /* Taking an agent's command only puts it in the box in an OpenCode conversation (accept). */
-        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: AGENT === 'OpenCode' });
+        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: AGENT === 'OpenCode', around: !!menu.around });
         if (how.stay) return;
         if (how.send) { closeMenu(); submit(); return; }
         accept(how.pick);

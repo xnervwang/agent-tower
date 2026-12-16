@@ -40,9 +40,8 @@ function node(tag = 'div', cls = '', text) {
 }
 
 /* The page's rows, from upsert to redrawRow, over a fake log. A row whose text is BOOM throws while it is filled, as
-   a row the page cannot draw does; `posted` has what the page sends the extension. A reply is a row of the turn's
-   line of steps only as a remark on the call after it, which markLines marks .remark; `remark` on an item stands for
-   that mark. */
+   a row the page cannot draw does; `posted` has what the page sends the extension, `cardRows` the row each card stands
+   for. Whether a card is a step of its turn's line is markLines' to say (part-broken-order.test.js). */
 function page() {
   const from = PAGE.indexOf('  function upsert(item) {');
   const to = PAGE.indexOf('  /* ---------- links to other conversations ---------- */');
@@ -54,7 +53,7 @@ function page() {
   /* What the log showed each time the page drew the lines of the turns' steps (markLines). */
   const lined = [];
   const create = (item) => {
-    const cls = item.kind === 'user' ? 'msg user' : item.kind === 'text' ? `msg reply tl${item.remark ? ' remark' : ''}` : 'tl tool';
+    const cls = item.kind === 'user' ? 'msg user' : item.kind === 'text' ? 'msg reply tl' : 'tl tool';
     const e = { item: null, text: null, rendered: null, el: node('div', cls) };
     e.el.dataset.id = item.id;
     return e;
@@ -65,16 +64,16 @@ function page() {
     entry.el.textContent = item.text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT'];
+    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT', 'cardRows'];
   const values = [new Map(), [], [], new Map(), new Set(), new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode'];
+    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode', new WeakMap()];
   const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert, turnBroke };`)(...values);
   /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>",
      "step card: <its words>" when it stands in its turn's line of steps. */
   const shown = () => log.children.map((c) => (/\bturn-broken\b/.test(c.className) ? `${/\bpart-broken-step\b/.test(c.className) ? 'step ' : ''}card: ${c.textContent}`
     : /\bturn-hidden\b/.test(c.className) ? `[${c.dataset.id}]` : c.dataset.id));
-  return { upsert: rows.upsert, turnBroke: rows.turnBroke, log, posted, errors, shown, lined };
+  return { upsert: rows.upsert, turnBroke: rows.turnBroke, log, posted, errors, shown, lined, cardRows: values[values.length - 1] };
 }
 
 const item = (id, turn, text, kind = 'text') => ({ id, kind, turn, text, at: 1000 });
@@ -99,13 +98,12 @@ test('a row that throws while drawn gives way to its card alone, the rows before
   assert.deepEqual(p.posted.filter((m) => m.type === 'showLogs'), [{ type: 'showLogs' }]);
 });
 
-test('a call or a remark that throws leaves its card in its place on the turn\'s line of steps; a reply\'s words do not', () => {
+test('each card stands in its place for the row it hides, which the turn\'s line of steps reads it as', () => {
   const p = page();
-  for (const it of [item('u2', 2, 'Next', 'user'), { ...item('r2', 2, 'BOOM'), remark: true }, item('t2', 2, 'BOOM', 'tool'), item('r3', 2, 'BOOM')]) p.upsert(it);
+  for (const it of [item('u2', 2, 'Next', 'user'), item('r2', 2, 'BOOM'), item('t2', 2, 'BOOM', 'tool'), item('r3', 2, 'BOOM')]) p.upsert(it);
   const cards = p.log.children.filter((c) => /\bturn-broken\b/.test(c.className));
-  assert.deepEqual(cards.map((c) => c.className), ['turn-broken tl part-broken-step', 'turn-broken tl part-broken-step', 'turn-broken'],
-    'the remark and the call stand on the line, the reply is a box');
-  assert.deepEqual(p.shown().map((x) => x.replace(/:.*/, '')), ['u2', 'step card', '[r2]', 'step card', '[t2]', 'card', '[r3]']);
+  assert.deepEqual(cards.map((c) => (p.cardRows.get(c) || { dataset: {} }).dataset.id), ['r2', 't2', 'r3']);
+  assert.deepEqual(p.shown().map((x) => x.replace(/:.*/, '')), ['u2', 'card', '[r2]', 'card', '[t2]', 'card', '[r3]']);
 });
 
 test('the error goes to the extension\'s log, once for a row that keeps throwing as it changes', () => {
@@ -163,7 +161,7 @@ test('the line of a turn\'s steps leaves out the hidden row a card stands for', 
   /* Every reply shown counts as a remark on the call after it, so that a hidden one would join the call's line. */
   const remarkRows = (shown) => new Set(log.children.filter((n) => shown(n) && n.classList.contains('reply')));
   const document = { body: node('body') };
-  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows);
+  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap());
   assert.equal(call.dataset.steps, undefined, 'the call is a step alone');
   assert.equal(call.dataset.line, 'first last', 'and alone on its line');
   assert.equal(hidden.dataset.steps, undefined);
