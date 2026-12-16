@@ -139,6 +139,27 @@ function kit(t) {
       }, ms, 500);
       return got || null;
     },
+    /* Sends `words` from the box of page `f`, the conversation's stand-in writing to `log`, and resolves whether it
+       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again,
+       and one the box lost before Enter (nothing in it and nothing sent) is typed again. */
+    send: async (f, log, words, ms = 20000) => {
+      const before = sentIn(log).length;
+      const went = () => sentIn(log).length > before;
+      await f.fill('#input', words);
+      await f.press('#input', 'Enter');
+      let emptyAt = 0;
+      return !!await until(async () => {
+        if (went()) return true;
+        const x = await f.evaluate(readMenu);
+        if (x.log.includes(words)) return true;
+        if (x.input === words) { emptyAt = 0; await f.press('#input', 'Enter'); return null; }
+        if (!x.input) {
+          if (!emptyAt) emptyAt = Date.now();
+          else if (Date.now() - emptyAt > 3000) { emptyAt = 0; await f.fill('#input', words); await f.press('#input', 'Enter'); }
+        }
+        return null;
+      }, ms, 1000);
+    },
     /* The menu of page `f` scrolled so that section `title` is at its top. */
     scrollTo: (f, title) => f.evaluate((s) => {
       const menu = document.getElementById('menu');
