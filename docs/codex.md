@@ -520,7 +520,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 
 | Command | What it does |
 | --- | --- |
-| **New Codex Conversation in a Tab**, **New Chat in ChatGPT Sidebar**, **Open Codex**, **Open Codex Sidebar** | Start a Codex conversation in a tab or in the sidebar, or show the sidebar's Codex conversation: [Start a Codex conversation](#start-a-codex-conversation) |
+| **New Codex Conversation in a Tab**, **New Chat in ChatGPT Sidebar**, **Open Codex**, **Open Codex Sidebar** (also **Agent Tower: Open Codex in Side Bar**, the button with Codex's logo in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`) | Start a Codex conversation in a tab or in the sidebar, or show the sidebar's Codex conversation: [Start a Codex conversation](#start-a-codex-conversation) |
 | **Implement with Codex** (the link above a TODO comment) | Starts a Codex conversation in the sidebar that implements the comment and removes it |
 | **Add File to Codex Chat** (a file tab's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the whole file to that chat page's message box, as Codex's own command of that name does; the page shows it as a card |
 | **Add to Codex Chat** (the editor's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the lines you selected, or the line the cursor is on, to that chat page's message box, as Codex's own command of that name does; the page shows them as a card |
