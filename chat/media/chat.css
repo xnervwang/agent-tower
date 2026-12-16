@@ -9185,11 +9185,17 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
    and sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts
    its chip there: whole where the line has room, cut short down to 52px where it has not. The mode and the send button
    stay at the end of the buttons' line, as the panel keeps its mode there: the mode's words whole where the line has
-   room, cut short where it has not, down to its icon and the send button (54px). */
+   room, cut short where it has not, down to its icon and the send button (54px). A box wider than 400px whose row has
+   no room on one line even with its parts cut short, as with a long mode and the selection's pill, takes these lines
+   too on a Claude Code or OpenCode page, as the panel puts its model's name on a line of its own wherever its footer
+   has no room for one row: composer-fit.js marks it (#composer data-fit), which sets --fit-lines. */
 body[data-agent] #composer {
   container: composer / inline-size;
 }
-@container composer (max-width: 400px) {
+body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
+  --fit-lines: 1;
+}
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
   body[data-agent] #tools {
     flex-wrap: wrap;
   }
@@ -9220,7 +9226,7 @@ body[data-agent] #composer {
    the panel's / button go up with it. The lines are then drawn from the bottom, the buttons' line lowest, so that
    what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps its words
    before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the line. */
-@container composer (max-width: 400px) {
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
   body[data-agent] #tools[data-lowered] {
     flex-wrap: wrap-reverse;
   }
