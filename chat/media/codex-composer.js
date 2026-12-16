@@ -247,7 +247,7 @@
 
   /*
    * The /status box's rows as Codex's /status writes them: Session/Chat, or Session and its subagents under Chat (one)
-   * or Chats (more), one under the other; Context; then each rate-limit window with what is left and when it resets,
+   * or Chats (more), one under the other, with no Session/Chat row while there is no conversation yet; Context; then each rate-limit window with what is left and when it resets,
    * another limit's under its heading; "Rate limit: Unavailable" without any, its reason the row's tooltip, and then,
    * when Codex warns of a limit, its Alert after a gap.
    */
@@ -258,7 +258,7 @@
     if (subs.length) {
       rows.push({ kind: 'text', label: 'Session:', value: s.sessionId || '' });
       rows.push({ kind: 'ids', label: subs.length === 1 ? 'Chat:' : 'Chats:', ids: subs, shown: STATUS_CHATS_SHOWN });
-    } else rows.push({ kind: 'text', label: 'Session/Chat:', value: s.sessionId || '' });
+    } else if (s.sessionId) rows.push({ kind: 'text', label: 'Session/Chat:', value: s.sessionId });
     const c = s.context;
     if (c && c.window > 0) {
       rows.push({ kind: 'text', label: 'Context:', value: `${Math.max(0, Math.round(c.percentLeft))}% left`,
@@ -1575,10 +1575,10 @@
       };
       const words = (label) => String(label || '').replace(/:\s*$/, '');
       const ofSession = (r) => (r.kind === 'text' || r.kind === 'ids') && /^(Session\/Chat|Session|Chats?|Context):$/.test(r.label);
-      open('Session');
       let limits = false;
       for (const r of rows) {
         if (!limits && !ofSession(r)) { limits = true; if (r.kind !== 'section') open('Rate limits'); }
+        else if (!limits && !list) open('Session');
         if (r.kind === 'section') { open(words(r.label)); continue; }
         if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); list.append(gap); continue; }
         const label = el('dt', 'cl-label', words(r.label));
