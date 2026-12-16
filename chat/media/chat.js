@@ -4201,6 +4201,19 @@
     if (!MARKS && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
     if (!MARKS && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
+    /* There read out as one image named in words, as the panel's new look names its count (MARKS.countLabel). */
+    countRole(target, MARKS && parts.length ? MARKS.countLabel(change) : '');
+  }
+  /* A row's state `target` read out as an image named `label` while it shows a count, and by its own words again once
+     `label` is ''. */
+  function countRole(target, label) {
+    if (label) {
+      if (target.getAttribute('role') !== 'img') target.setAttribute('role', 'img');
+      if (target.getAttribute('aria-label') !== label) target.setAttribute('aria-label', label);
+    } else if (target.getAttribute('role') === 'img') {
+      target.removeAttribute('role');
+      target.removeAttribute('aria-label');
+    }
   }
 
   /* A todowrite call's list, a row per item, and under it the explanation Codex gives with its plan update. */
@@ -4446,7 +4459,7 @@
     if (entry.summary.title !== (item.title || '')) entry.summary.title = item.title || '';
     const change = item.change || null;
     if (change) changeLabel(entry.state, change);
-    else put(entry.state, TOOL_STATE_WORDS[item.state] || '');
+    else { put(entry.state, TOOL_STATE_WORDS[item.state] || ''); countRole(entry.state, ''); }
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
     entry.diffBox.hidden = !change;
     entry.body.hidden = !markdown;
@@ -6725,6 +6738,8 @@
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
         else changeLabel(entry.state, change);
+        /* Words in place of a count: read out as themselves (changeLabel). */
+        if (!entry.state.firstElementChild) countRole(entry.state, '');
         /* "No problems reported", Fetched, and No findings with nothing else to show are the whole of their row, as on the
            Claude Code panel: a line with nothing to open, those words a link at its end (dataset.opens: the result, the
            input; Fetched opens the page it got). No findings opens the input also above a result of its own. */
