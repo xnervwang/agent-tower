@@ -3760,7 +3760,7 @@ async function main() {
         return { ...two, ext: ext2 };
       };
       await require('./lib/host-autostop').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeA, folder: p.folder, env: qEnv, log: standInLog,
-        termLog: path.join(root, 'autostop-terminal.jsonl') });
+        termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
