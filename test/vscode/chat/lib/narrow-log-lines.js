@@ -1,0 +1,152 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A narrow chat's log on each agent's page, for test/vscode/chat/run.js: with an editor beside the chat and the chat's
+ * group about 395 pixels wide, the page is drawn a turn with a thinking row that has its time, its delay and its model,
+ * then an Agent Tower notice, the long line of the program's that tells of commands left running. On a Codex page (the
+ * stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in claude of lib/t3-replies-common.js)
+ * and an OpenCode page alike, nothing of either runs past the log's column or under the rail, and the log does not
+ * scroll sideways: the notice wraps on the Claude Code and OpenCode pages and is cut with an ellipsis on a Codex page,
+ * whose notice is one folded line; the thinking row wraps after its parts, its words with their arrow.
+ */
+const path = require('path');
+const fs = require('fs');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+const cx = require('./cx-timeline-rows');
+const t3 = require('./t3-replies-common');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+/* The chat's group about this wide, as with an editor beside the chat in a window of common size. */
+const NARROW_GROUP = 395;
+const NOTICE = 'Agent Tower notice, not a message from the user: 2 commands this conversation left running detached are no longer running. '
+  + 'Their exit codes cannot be known; look at their output if you need the result.';
+/* A model each page names after the thinking row's delay, long enough that the row cannot keep to one line. */
+const MODELS = { codex: 'gpt-5.5-codex-max', claude: 'claude/claude-opus-5-5-20261201', opencode: 'amazon-bedrock/anthropic.claude-opus-5-5-20261201-v1:0' };
+
+/* The turn and the notice each page is drawn, as the view model gives them for `engine`, its times just past. */
+function viewFor(engine) {
+  const t0 = Date.now() - 30000;
+  const events = [
+    { type: 'ui.agent', engine },
+    { type: 'userMessage', text: 'Start the build watch and tell me when it settles.', at: t0 },
+    { type: 'turnStart', turnId: 'nl1', at: t0, modelId: MODELS[engine], effort: 'medium' },
+    { type: 'reasoning', delta: 'Starting the watch in the background, then checking on it.', at: t0 + 12000, durationMs: 3000 },
+    { type: 'text', delta: 'Started it; it is watching the build now.', at: t0 + 16000 },
+    { type: 'turnEnd', turnId: 'nl1', reason: 'endTurn', at: t0 + 17000 },
+    { type: 'userMessage', text: NOTICE, synthetic: true, at: t0 + 20000 },
+  ];
+  return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 21000));
+}
+
+/* In the page: the log's column, whether the log scrolls sideways, its notice lines and its thinking rows, each with
+   how far right its shown parts reach and on how many lines they sit. */
+function narrowLog() {
+  const log = document.getElementById('log');
+  const cs = getComputedStyle(log);
+  const r = log.getBoundingClientRect();
+  const left = r.left + parseFloat(cs.paddingLeft);
+  const right = r.right - parseFloat(cs.paddingRight);
+  const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const rects = (nodes) => nodes.flatMap((n) => [...n.getClientRects()]).filter((x) => x.width > 0);
+  const lines = (rs) => new Set(rs.map((x) => Math.round(x.top + x.height / 2))).size;
+  const reach = (rs) => ({ right: Math.round(Math.max(...rs.map((x) => x.right))), left: Math.round(Math.min(...rs.map((x) => x.left))) });
+  const sys = [...log.querySelectorAll('.sys-line')].filter(shown).map((s) => {
+    const words = [...s.querySelectorAll('summary .label, .sys-words, .cx-fold-line')].filter(shown);
+    const rs = rects([s, ...words]);
+    const fold = s.querySelector('.cx-fold-line');
+    const folded = shown(fold);
+    return { ...reach(rs), lines: lines(rects(words.filter((w) => !w.classList.contains('cx-fold-line')))), folded,
+      cut: folded ? fold.scrollWidth > fold.clientWidth && getComputedStyle(fold).textOverflow === 'ellipsis' : null, words: s.textContent.slice(0, 60) };
+  });
+  const think = [...log.querySelectorAll('details.reasoning:not(.aside) > summary')].filter(shown).map((sm) => {
+    const parts = [...sm.children].filter(shown);
+    const label = sm.querySelector('.label');
+    const caret = sm.querySelector('.thought-caret');
+    const mid = (n) => { const b = [...n.getClientRects()].pop(); return b ? b.top + b.height / 2 : 0; };
+    return { ...reach(rects(parts)), lines: lines(rects(parts)), label: label ? label.textContent : '', elapsed: shown(sm.querySelector('.elapsed')),
+      model: (sm.querySelector('.call-figures') || {}).textContent || '', together: !caret || Math.abs(mid(caret) - mid(label)) < 6 };
+  });
+  return { left: Math.round(left), right: Math.round(right), width: Math.round(right - left), sideways: log.scrollWidth > log.clientWidth + 1, sys, think };
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, frameWith, folder } = t;
+  const file = path.join(folder, 'narrow-log-notes.txt');
+  fs.writeFileSync(file, 'A file beside the chat, so that the chat is narrow.\n');
+  const share = (px) => page.evaluate(({ w, sel }) => { const e = document.querySelector(sel); const all = e ? e.getBoundingClientRect().width : 0;
+    return all > 0 ? Math.min(0.8, Math.max(0.15, w / all)) : 0.3; }, { w: px, sel: EDITOR });
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const besideFile = () => call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+    await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true, preview: false }); return true;`, file);
+  const closeFile = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg);
+    await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, file).catch(() => false);
+  const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((x) => x || [], () => []);
+  const closeChat = (id) => call(`await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;`, id).catch(() => false);
+
+  /* Each page: opens it, puts the editor beside it, draws the turn and the notice, checks and pictures its log. */
+  const pages = [
+    { engine: 'codex', agent: 'Codex', take: (o) => shot('nl1-codex-narrow-log', o),
+      open: async () => {
+        const known = (await chatTabs()).map((x) => x.id);
+        const got = await cx.codexPage(t);
+        const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
+        return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(call); } } : null;
+      },
+      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·" and model (gpt-5.5-codex-max medium) wrap onto a second line inside the conversation, followed by Thought for 3s and its arrow, then the reply "Started it; it is watching the build now." and, under it, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
+    { engine: 'claude', agent: 'Claude Code', take: (o) => shot('nl2-claude-narrow-log', o),
+      open: async () => {
+        const c = await t3.open(t, 'narrow-log');
+        return c ? { id: c.id, done: () => c.close() } : null;
+      },
+      expect: 'The editor area: on the left a Claude Code conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·" and model (opus-5-5-20261201 medium) wrap onto a second line inside the conversation, followed by Thought for 3s with its small arrow beside the words, then the reply "Started it; it is watching the build now." and, under it, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
+    { engine: 'opencode', agent: 'OpenCode', take: (o) => shot('nl3-opencode-narrow-log', o),
+      open: async () => {
+        const known = (await chatTabs()).map((x) => x.id);
+        await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+        const id = await until(async () => { const x = (await chatTabs()).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
+        return id ? { id, done: () => closeChat(id) } : null;
+      },
+      expect: 'The editor area: on the left an OpenCode conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·" and model (claude-opus-5-5-20261201 medium) wrap onto a second line inside the conversation, followed by Thought for 3s with its small arrow beside the words, then the reply "Started it; it is watching the build now." and, under it, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
+  ];
+
+  for (const p of pages) {
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    const opened = await p.open();
+    if (!check(!!opened && !!opened.id, `a ${p.agent} conversation opens in a tab for the narrow log`, opened)) { if (opened) await opened.done(); continue; }
+    await besideFile();
+    await layout(await share(NARROW_GROUP));
+    await sleep(800);
+    let chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+    if (!check(!!chat, `the ${p.agent} page is found beside the editor`)) { await closeFile(); await opened.done(); continue; }
+    await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
+    const drawn = await until(async () => {
+      const r = await chat.evaluate(narrowLog).catch(() => null);
+      return r && r.sys.length && r.think.length && r.think[0].label ? r : null;
+    }, 15000, 300);
+    const s = drawn || await chat.evaluate(narrowLog).catch(() => null);
+    const inside = (x) => !!x && x.right <= s.right + 1 && x.left >= s.left - 1;
+    check(!!drawn && s.width >= 220 && s.width <= 380, `the ${p.agent} page's log is narrow: its column is about 300 pixels wide`, s && { width: s.width });
+    const notice = s && s.sys[0];
+    check(!!notice && inside(notice), `on the ${p.agent} page the Agent Tower notice stays inside the log's column, short of the rail`, s && { column: [s.left, s.right], notice });
+    if (p.engine === 'codex') check(!!notice && notice.folded && notice.cut, 'on the Codex page the notice is its one folded line, cut with an ellipsis where the column ends', notice);
+    else check(!!notice && !notice.folded && notice.lines >= 2, `on the ${p.agent} page the notice wraps onto more lines, as the Claude Code panel wraps its own lines`, notice);
+    const row = s && s.think[0];
+    check(!!row && inside(row) && row.elapsed && !!row.model, `on the ${p.agent} page the thinking row with its time, its delay and its model stays inside the log's column`, s && { column: [s.left, s.right], row });
+    check(!!row && row.lines >= 2 && row.together && /^Thought for 3s$/.test(row.label), `on the ${p.agent} page the thinking row wraps after its parts, Thought for 3s with its arrow`, row);
+    check(!!s && !s.sideways, `the ${p.agent} page's log does not scroll sideways`, s && { sideways: s.sideways });
+    await page.mouse.move(2, 450);
+    await p.take({ features: ['narrow log lines'], part: EDITOR, expect: p.expect });
+    await closeFile();
+    await opened.done();
+  }
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+}
+
+module.exports = { run, viewFor, narrowLog };
