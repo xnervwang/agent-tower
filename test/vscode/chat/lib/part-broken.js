@@ -117,7 +117,9 @@ async function run(t) {
   check(!!redrawn && ids(redrawn) === 'pb1 pb2 pb3 pb4 pb5' && redrawn[2].text.includes('The second reply is drawn now.'),
     'posted again with words that draw, the reply is drawn in its place and the card goes', { rows: redrawn || await rows() });
   if (redrawn) {
-    await page.mouse.move(2, 450);
+    /* Show logs left the pointer over the row that came up under it, and the Output panel took the focus. */
+    await chat.hover('#input').catch(() => {});
+    await chat.focus('#input').catch(() => {});
     await shot('pb2-part-redrawn', { features: ['part could not be drawn'],
       expect: 'The same part of the log with no card: "Write three short replies.", "The first reply is drawn as usual.", "The second reply is drawn now.", the bash row "echo after" and "The last reply is drawn as usual too.", in that order.',
       part: '#workbench\\.parts\\.editor' });
