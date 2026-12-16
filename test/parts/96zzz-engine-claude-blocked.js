@@ -14,7 +14,7 @@
  */
 const path = require('path');
 
-module.exports = async ({ eq, root }) => {
+module.exports = async ({ eq, root, tmp }) => {
   const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
   const S = '5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d';
   let clock = Date.parse('2026-12-15T10:00:00.000Z');
@@ -106,4 +106,27 @@ module.exports = async ({ eq, root }) => {
     M.forClaudeOf({ remedy: { kind: 'some_new_kind' } }, { tool: 'Read', isError: true }),
   ], [{ forClaude: true, invalidInput: true }, { forClaude: true }, null, null, null],
   'a transcript\'s entry marks a replayed result as the running conversation does; a shell\'s advice, a call of no known tool and a remedy of a kind not known mark nothing');
+
+  /* A conversation opened again replays the same marks from its transcript (history.js). */
+  {
+    const fs = require('fs');
+    const H = require(path.join(root, 'src', 'engines', 'claude', 'history.js'));
+    const dir = tmp('claude-blocked-replay');
+    const R = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f';
+    const file = path.join(dir, `${R}.jsonl`);
+    const at = (s) => `2026-12-02T08:00:${String(s).padStart(2, '0')}.000Z`;
+    const rec = (o) => JSON.stringify({ sessionId: R, cwd: '/w', ...o });
+    fs.writeFileSync(file, [
+      rec({ type: 'user', uuid: 'u1', timestamp: at(0), message: { role: 'user', content: [{ type: 'text', text: 'Read it.' }] } }),
+      rec({ type: 'assistant', uuid: 'a1', timestamp: at(1), message: { id: 'm1', model: 'claude-x', role: 'assistant', content: [{ type: 'tool_use', id: 'tu-r', name: 'Read', input: { file_path: '/w/a.txt', offset: 'ten' } }], stop_reason: 'tool_use',
+        usage: { input_tokens: 1, output_tokens: 1 } } }),
+      rec({ type: 'user', uuid: 'u2', timestamp: at(2), toolResultRemedy: ADVICE, toolInputInvalid: true,
+        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-r', content: 'InputValidationError: offset must be a number', is_error: true }] } }),
+      rec({ type: 'assistant', uuid: 'a2', timestamp: at(3), message: { id: 'm2', model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Fixed the call.' }], stop_reason: 'end_turn',
+        usage: { input_tokens: 1, output_tokens: 1 } } }),
+    ].join('\n') + '\n');
+    const replayed = (await H.historyOf(file)).filter((e) => e.type === 'toolResult');
+    eq(replayed.map((e) => [e.id, e.forClaude === true, e.invalidInput === true]), [['tu-r', true, true]],
+      'a replayed failed call whose words are for the model carries the same marks as while it ran');
+  }
 };

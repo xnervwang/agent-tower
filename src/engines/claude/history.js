@@ -89,7 +89,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
@@ -926,6 +926,10 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const single = content.filter((x) => x && x.type === 'tool_result').length === 1;
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '' });
         if (how) Object.assign(ev, how);
+        /* A failed call whose words are for the model, as while it ran (mapper.js forClaudeOf), from what the transcript keeps of
+           the program's tool_result_meta. */
+        const notes = forClaudeOf(single ? transcriptResultMeta(r) : null, { tool: tools.get(id) || '', isError: ev.isError });
+        if (notes) Object.assign(ev, notes);
         /* Whether a WebFetch call got the page, as while it ran (mapper.js fetchedOf); the transcript keeps the call's
            account (toolUseResult) and not what a plugin did to the result, so a 2xx answer counts unless the account
            says it may have been rewritten. */
