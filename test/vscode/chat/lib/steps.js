@@ -126,6 +126,7 @@ const NEEDS = {
   'cx-tl-requests': [],
   'cx-tl-thinking': [],
   'claude-quiet-closed': [],
+  'cx-trustwait': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
