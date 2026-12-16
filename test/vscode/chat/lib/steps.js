@@ -147,6 +147,7 @@ const NEEDS = {
   'narrow-log-lines': [],
   'cx-find': [],
   'host-held': [],
+  'host-held-list': [],
   'tool-file-row': [],
   'claude-styleset': [],
   'claude-row-diff': [],
