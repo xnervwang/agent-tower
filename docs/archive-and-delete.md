@@ -97,7 +97,7 @@ If any selected conversation is open somewhere, or is still running or waiting f
 - **Another VS Code window or program**: `It’s open in <place>. Close it there first.`
 - **Running or waiting for you**: `It’s still running. Delete it once it stops.`
 
-Choose **Delete** to confirm in either of the first two dialogs. Each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
+In either `Delete …?` dialog, choose **Delete** to confirm. Each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
 
 For one conversation that wasn't deleted, you'll see `Couldn’t delete “<title>”: <reason>`. For two or more, a single error says `Couldn’t delete <N> conversations. The Agent Tower output channel lists them with the reasons.` In either case, the **Agent Tower** channel of the **Output** panel has a line for each one: `session list: couldn’t delete “<title>”: <reason>`.
 

@@ -221,7 +221,7 @@ In Codex conversations, the map shows the conversation's own card, a section for
 
 On macOS and Windows, the map omits detached commands that the conversation started. See [macOS and Windows](#macos-and-windows).
 
-Each card has a dot, a title, and a line showing the item's kind, process ID, and start time. A running item's card also has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
+Each card for work left running has a dot, a title, and a line showing the item's kind, process ID, and start time. A running item's card also has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
 
 | Agent | Besides subagents, the map lists | More |
 | --- | --- | --- |
