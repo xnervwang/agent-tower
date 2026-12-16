@@ -162,11 +162,15 @@ h1 {
   color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
 }
 .row-ctrl {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* A choice of a list gives way to the row's words; switches and segmented choices keep their size. */
+.row-ctrl:has(> .pick) {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .tag {
   white-space: nowrap;
@@ -416,6 +420,12 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .search .codicon {
   color: var(--muted);
+}
+/* Codex's page leaves the search of the tabs out while it is 1023px wide or less. */
+@media (max-width: 1023px) {
+  .tabs-row .search {
+    display: none;
+  }
 }
 .search input {
   flex: 1 1 auto;

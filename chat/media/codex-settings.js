@@ -234,13 +234,17 @@
      not the built-in ones, a project's or those a plugin brings. */
   const userSkills = (list) => (Array.isArray(list) ? list : []).filter((s) => s && s.name && (s.scope || 'user') === 'user' && !s.pluginId && !pluginSkillPath(s.path));
 
+  /* The marketplaces the Marketplace tab counts and lists, as Codex's page has them: those config.toml names, not
+     Codex's own ones. */
+  const ownMarketplaces = (list) => (Array.isArray(list) ? list : []).filter((m) => m && m.configured !== false && !m.builtIn);
+
   /* The counts of the tabs over MCP servers and Plugins: the plugins installed, the apps, config.toml's servers, the
-     user's skills, the marketplaces; null for one whose section has not been read. */
+     user's skills, config.toml's marketplaces; null for one whose section has not been read. */
   function tabCounts(mcp, plugins, skills) {
     const list = plugins && Array.isArray(plugins.plugins) ? plugins.plugins.filter((p) => p && p.id) : null;
     const markets = marketplacesOf(plugins);
     return { plugins: list ? list.filter((p) => p.installed).length : null, apps: 0, mcps: mcp && Array.isArray(mcp.servers) ? serverGroups(mcp.servers).mine.length : null,
-      skills: skills && Array.isArray(skills.skills) ? userSkills(skills.skills).length : null, marketplace: markets ? markets.length : null };
+      skills: skills && Array.isArray(skills.skills) ? userSkills(skills.skills).length : null, marketplace: markets ? ownMarketplaces(markets).length : null };
   }
   /* The tabs Codex's page shows of those: MCPs always, the others while the plugins feature is on and they count one or
      more. */
@@ -956,7 +960,7 @@
         if (state.pluginView === 'marketplace') {
           if (state.market) return [...out, ...drawMarketForm()];
           /* Marketplace lists the marketplaces, each to upgrade or take out as Codex's page lets it. */
-          const markets = (marketplacesOf(d) || []).filter((m) => matchesQuery(q, m.name, m.path));
+          const markets = ownMarketplaces(marketplacesOf(d)).filter((m) => matchesQuery(q, m.name, m.path));
           if (!markets.length) out.push(el('div', 'muted', 'No marketplaces found'));
           for (const m of markets) {
             const n = Number(m.pluginCount) || 0;
@@ -1040,7 +1044,7 @@
   }
 
   return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown,
-    INSTRUCTIONS_TITLE, SPEED_WORDS, speedChoices, userSkills, pluginSkillPath, loadIssues, loadIssueCount,
+    INSTRUCTIONS_TITLE, SPEED_WORDS, speedChoices, userSkills, pluginSkillPath, loadIssues, loadIssueCount, ownMarketplaces,
     SEND_CHOICES, sendChoices, sendDescription, followUpDescription, keyLabel, tabCounts, tabsShown, marketplacesOf, matchesQuery, hookLine, HOOKS_DOCS,
     CONFIG_DOCS, AGENTS_DOCS, MEMORY_DOCS, MCP_DOCS, HOST_NAME, warningFile, visibleSections, mcpForm, mcpConfig, mcpFormTitle,
     resetsIn, resetsAtWords, windowLabel, durationWords, limitGroups, planTitle, expiresWords, resetRows, spendText, run };

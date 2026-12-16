@@ -155,6 +155,22 @@ test('the Skills tab counts and lists the skills of the user, not the built-in o
   assert.deepEqual(p.main.querySelectorAll('.row .row-title').map((t) => t.firstChild.textContent), ['mine', 'plain'], 'the tab lists what it counts');
 });
 
+test('the Marketplace tab counts and lists the marketplaces config.toml names, not those Codex brings itself', () => {
+  const plugins = { plugins: [{ id: 'wp@agent-tower', installed: true, marketplace: 'agent-tower' }], marketplaces: [
+    { name: 'agent-tower', pluginCount: 1, configured: true, git: false, builtIn: false },
+    { name: 'openai-api-curated', pluginCount: 54, configured: false, git: false, builtIn: false },
+    { name: 'openai-curated', pluginCount: 9, configured: true, git: true, builtIn: true },
+  ] };
+  assert.equal(S.tabCounts(null, plugins, null).marketplace, 1);
+  const p = page();
+  p.say({ type: 'show', section: 'plugins' });
+  p.say({ type: 'section', section: 'plugins', data: { ...plugins, featureEnabled: true } });
+  const tab = p.main.querySelectorAll('.tab').find((b) => b.textContent.startsWith('Marketplace'));
+  assert.equal(tab.textContent, 'Marketplace1');
+  tab.click();
+  assert.deepEqual(p.main.querySelectorAll('.row .row-title').map((t) => t.textContent), ['agent-tower']);
+});
+
 test('Servers is as Codex\'s page has it: no empty line while plugins bring servers, Add server in the line when there are none', () => {
   const p = page();
   p.say({ type: 'show', section: 'mcp' });
@@ -192,6 +208,8 @@ test('a source of hooks counts each load problem once, as Codex\'s page does', (
 
 test('narrow, the tabs wrap under one another and a row keeps room for its words beside a wide choice', () => {
   assert.match(CSS, /\.tabs-row \{[^}]*flex-wrap: wrap;/);
-  assert.match(CSS, /\.row-ctrl \{[^}]*min-width: 0;/);
+  assert.match(CSS, /@media \(max-width: 1023px\) \{\s*\.tabs-row \.search \{\s*display: none;/, 'no search beside the tabs at 1023px or less, as on Codex\'s page');
+  assert.match(CSS, /\.row-ctrl:has\(> \.pick\) \{[^}]*min-width: 0;/, 'only a list choice gives way');
+  assert.match(CSS, /\.row-ctrl \{[^}]*flex: none;/, 'switches and segmented choices keep their size');
   assert.match(CSS, /\.pick \{[^}]*min-width: 0;/);
 });
