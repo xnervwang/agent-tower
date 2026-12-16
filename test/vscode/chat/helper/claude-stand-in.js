@@ -15,7 +15,13 @@
  * program answers one it does not know. Each message it reads plays one turn, TURN below: the model's first answer says
  * what it is about to do and then calls Bash; the next one calls Read on the folder's README.md; the next calls Agent,
  * whose subagent replies once; each call's result comes in a user message, as the program sends it, and a last answer
- * ends the turn with its result. Messages that come while a turn runs wait for the next one.
+ * ends the turn with its result. Messages that come while a turn runs wait for the next one. A message that asks for
+ * [[quiet]], or for "the single word" <WORD>, gets a turn of one answer with that reply alone and no call (shortReply),
+ * its answer and its result each coming SHORT_MS after the step before, as the program's come apart in time.
+ *
+ * CLAUDE_STAND_IN_TRANSCRIPT=1 has it write the conversation's transcript where Claude Code writes it (projects/ under
+ * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
+ * of the model whole and each call's result, a record each, with the time it was written.
  *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
  * --version and exits at once in either case, reading nothing from its input.
@@ -26,9 +32,26 @@
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const VERSION = '2.1.346';
+/* How long apart a short turn's steps come: the message taken, the answer, the result. */
+const SHORT_MS = 300;
+
+/* The reply alone of a message that asks for a quiet reply or for one word, or null for the full turn. */
+function shortReply(text) {
+  const s = String(text == null ? '' : text);
+  if (s.includes('[[quiet]]')) return '[[quiet]]';
+  const word = /\bthe single word ([A-Za-z][A-Za-z0-9-]*)/.exec(s);
+  return word ? word[1] : null;
+}
+
+/* Where Claude Code keeps the transcript of conversation `sessionId` started in `cwd`. */
+function transcriptOf(sessionId, cwd, env = process.env) {
+  const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+  return path.join(root, 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
+}
 /* What each turn says and calls. The Read call reads README.md in the folder the program runs in. */
 const TURN = Object.freeze({
   opening: 'I will list the source folder, read the README and ask a subagent to look around.',
@@ -62,6 +85,16 @@ function main() {
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
+  /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
+  const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
+  let parentUuid = null;
+  const keep = (rec) => {
+    if (!transcript) return;
+    const uuid = `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
+    const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: new Date().toISOString() };
+    parentUuid = uuid;
+    try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
+  };
 
   /* One answer of the model, `blocks` its text and tool_use blocks in order, each streamed and then sent whole, as the
      program sends them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started it) is sent
@@ -86,10 +119,14 @@ function main() {
     });
     stream({ type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage });
     stream({ type: 'message_stop' });
+    keep({ type: 'assistant', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: blocks, stop_reason: stop, stop_sequence: null, usage } });
   };
   /* The result of call `toolId`, as the user message the program sends with it. */
-  const result = (toolId, content, toolUseResult) => out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content, is_error: false }] },
-    parent_tool_use_id: null, ...base(), tool_use_result: toolUseResult });
+  const result = (toolId, content, toolUseResult) => {
+    const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content, is_error: false }] };
+    out({ type: 'user', message, parent_tool_use_id: null, ...base(), tool_use_result: toolUseResult });
+    keep({ type: 'user', message, toolUseResult });
+  };
 
   let cost = 0;
   const turn = () => {
@@ -110,16 +147,29 @@ function main() {
       usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 4, result: TURN.closing, ...base() });
   };
 
+  /* A turn of one answer, `reply` alone, each step SHORT_MS after the one before. */
+  const later = () => new Promise((resolve) => setTimeout(resolve, SHORT_MS));
+  const short = async (reply) => {
+    await later();
+    answer([{ type: 'text', text: reply }], 'end_turn');
+    await later();
+    cost += 0.01;
+    out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
+      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: reply, ...base() });
+  };
+
   /* The turns of the messages that came, one after the other; each message is replayed with its uuid before its turn. */
   const waiting = [];
   let running = false, ended = false;
-  const pump = () => {
+  const pump = async () => {
     running = true;
     while (waiting.length) {
       const m = waiting.shift();
       out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION, ...base() });
       out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
-      turn();
+      keep({ type: 'user', message: { role: 'user', content: m.message.content } });
+      const reply = shortReply(textOf(m));
+      if (reply === null) turn(); else await short(reply);
     }
     running = false;
     if (ended) process.exit(0);
@@ -153,7 +203,7 @@ function main() {
       else if (m.type === 'user') {
         record({ received: textOf(m) });
         waiting.push(m);
-        if (!running) pump();
+        if (!running) pump().catch(() => process.exit(1));
       }
     }
   });
@@ -162,4 +212,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL };
+module.exports = { TURN, VERSION, MODEL, SHORT_MS, shortReply, transcriptOf };
