@@ -3648,6 +3648,9 @@ async function main() {
     if (!real && step('cx-composer-menu')) await require('./lib/cx-composer').menu({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('cx-composer-page')) await require('./lib/cx-composer').page({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('cx-composer-turn')) await require('./lib/cx-composer').turn({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-messages-chat')) await require('./lib/cx-messages').chatStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-edit')) await require('./lib/cx-messages').editStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-review')) await require('./lib/cx-messages').reviewStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

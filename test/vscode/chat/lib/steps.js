@@ -87,6 +87,9 @@ const NEEDS = {
   'cx-composer-menu': [],
   'cx-composer-page': [],
   'cx-composer-turn': [],
+  'cx-messages-chat': [],
+  'cx-messages-edit': [],
+  'cx-messages-review': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
