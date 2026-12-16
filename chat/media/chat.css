@@ -310,8 +310,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
    and before the room at the foot, laid out top down in columns as wide as the page, so that what no longer fits under
    the wordmark goes to a next column, past the page's side, and is cut away whole rather than reaching under the
    message box; the wordmark then stands in the middle of what is left. The block's 1px end goes first, so that a block
-   a pixel short keeps its list. It takes its place whole while one of its rows has the focus. The column's gap stays
-   between its parts. */
+   a pixel short keeps its list. It takes its place whole while one of its rows has the focus. */
 #welcome > .welcome-words {
   flex: 0 100000000 auto;
   min-height: 0;
@@ -322,7 +321,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   justify-content: center;
   align-content: flex-start;
   align-items: center;
-  gap: 12px;
+  gap: 0;
   overflow: clip;
 }
 #welcome > .welcome-words:focus-within {
@@ -331,12 +330,23 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 #welcome > .welcome-words::before {
   content: "";
   width: 100%;
-  margin-bottom: -12px;
 }
 #welcome > .welcome-words::after {
   content: "";
   height: 1px;
-  margin-top: -12px;
+}
+/* The wordmark's row takes the room of the panel's wordmark, 1.6 times the text size high (at most 11% of the page's
+   width) with 14px under it, the line right under that and the list 10px further down, so that the block is as high
+   as the panel's, gives way where the panel's does and puts its wordmark where the panel's goes. Learn Claude Code
+   keeps the wordmark's own margin. */
+#welcome .welcome-words > .wordmark {
+  margin-bottom: calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark));
+}
+#welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark {
+  margin-bottom: 6px;
+}
+#welcome .welcome-words > #recent {
+  margin-top: 10px;
 }
 /* One line in an editor tab; it wraps only in a log too narrow for it. */
 #welcome p {
@@ -4632,6 +4642,33 @@ body:not([data-agent="Codex"]) #input {
 }
 body[data-agent="Codex"] #input {
   max-height: calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 20px);
+}
+/* On a page at most 350px high a Claude Code or OpenCode page's header and message box take less room, as the Claude
+   Code panel's new look has them there: the header 31px high, the box 8px over the page's foot, its words 6px under
+   its top edge and 8px over its row of buttons. The empty page's words keep the room over the box they had, as the
+   panel's column ends where it did before its box moved down. #composer puts these over the rows' spacing, which
+   claude-composer-rows.css gives after this sheet. */
+@media (max-height: 350px) {
+  body:not([data-agent="Codex"]) #pageHead {
+    height: 31px;
+  }
+  body:not([data-agent="Codex"]) #bottom {
+    padding-bottom: 8px;
+  }
+  body:not([data-agent="Codex"]) #welcome {
+    bottom: calc(var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade))) + 8px);
+  }
+  body:not([data-agent="Codex"]) #composer :is(#input, .input-marks) {
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+  body:not([data-agent="Codex"]) #composer #input {
+    min-height: 0;
+    max-height: calc(36vh + 14px);
+  }
+  body:not([data-agent="Codex"]) #composer #input:placeholder-shown + .input-hint {
+    top: 6px;
+  }
 }
 /* The layer under the box's text that marks the files picked with @ (chat.js paintMarks): laid out as the text is, its
    own text unseen. */

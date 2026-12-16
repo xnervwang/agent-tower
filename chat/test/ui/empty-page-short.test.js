@@ -51,14 +51,21 @@ test("every agent's empty page holds its wordmark and the line or Recent session
 test('the words give way after the room over them, in columns as wide as the page, so that a list with no room goes off the page\'s side whole; the wordmark stands in the middle of what is left', () => {
   assert.deepEqual(declsOf('#welcome > .welcome-words'), {
     flex: '0 100000000 auto', 'min-height': '0', 'align-self': 'stretch', display: 'flex', 'flex-direction': 'column', 'flex-wrap': 'wrap',
-    'justify-content': 'center', 'align-content': 'flex-start', 'align-items': 'center', gap: '12px', overflow: 'clip',
+    'justify-content': 'center', 'align-content': 'flex-start', 'align-items': 'center', gap: '0', overflow: 'clip',
   });
-  assert.deepEqual(declsOf('#welcome > .welcome-words::before'), { content: '""', width: '100%', 'margin-bottom': '-12px' }, 'the first column as wide as the page');
-  assert.deepEqual(declsOf('#welcome > .welcome-words::after'), { content: '""', height: '1px', 'margin-top': '-12px' }, 'a 1px end that goes before the list');
+  assert.deepEqual(declsOf('#welcome > .welcome-words::before'), { content: '""', width: '100%' }, 'the first column as wide as the page');
+  assert.deepEqual(declsOf('#welcome > .welcome-words::after'), { content: '""', height: '1px' }, 'a 1px end that goes before the list');
   assert.deepEqual(declsOf('#welcome > .welcome-words:focus-within'), { 'flex-shrink': '0' }, 'whole while a row has the focus');
   /* The room over the words is the first to give way, as before. */
   assert.match(declsOf('#welcome::before').flex, /^0 1000000000000 /);
   assert.deepEqual(declsOf('#welcome .welcome-words.has-recent > p'), { display: 'none' });
+  /* The wordmark's row takes the room of the panel's wordmark and the 14px under it; the list is 10px under that. */
+  assert.deepEqual(declsOf('#welcome .welcome-words > .wordmark'), { 'margin-bottom': 'calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark))' });
+  assert.deepEqual(declsOf('#welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark'), { 'margin-bottom': '6px' }, 'Learn Claude Code keeps its own');
+  assert.deepEqual(declsOf('#welcome .welcome-words > #recent'), { 'margin-top': '10px' });
+  assert.equal(declsOf('#welcome .wordmark')['--wordmark'], '24px');
+  /* At the chat's 13px: 20.8px and 14px for the wordmark, 10px, the three rows' 109.6px and the 1px end, as the panel's. */
+  assert.equal(Math.round((Math.min(13 * 1.6, 0.11 * 393) + 14 + 10 + 109.6 + 1) * 10) / 10, 155.4);
   assert.deepEqual(declsOf('#welcome:has(> #learn:not([hidden])) .welcome-words > :is(p, #recent)'), { display: 'none' });
 });
 
@@ -84,4 +91,31 @@ test("the page gives the empty page the figure's cell, 3px rounded to the screen
   assert.deepEqual([1, 1.25, 1.5, 2, 3].map((d) => Math.round(cell(d) * 1000) / 1000), [3, 3.2, 2.667, 3, 3]);
   const at = PAGE.indexOf('const floatH = () => {');
   assert.ok(at > 0 && PAGE.indexOf("putVar(welcomeEl, '--cell'", at) > at && PAGE.indexOf("putVar(welcomeEl, '--cell'", at) < PAGE.indexOf('\n  };\n', at), 'inside floatH, which runs as the page is resized');
+});
+
+/* The rules of chat.css's `@media (max-height: 350px)` block, by selector. */
+function shortRules() {
+  const at = CSS.indexOf('\n@media (max-height: 350px) {\n');
+  assert.ok(at > 0, 'a block for a page at most 350px high');
+  const body = CSS.slice(at, CSS.indexOf('\n}\n', CSS.indexOf('\n  }\n', at) + 1) + 2);
+  const out = {};
+  for (const m of body.matchAll(/\n {2}([^\n{]+) \{\n([\s\S]*?)\n {2}\}/g)) {
+    out[m[1]] = Object.fromEntries(m[2].split(';').map((x) => /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(x)).filter(Boolean).map((x) => [x[1], x[2]]));
+  }
+  return out;
+}
+
+test("on a page at most 350px high a Claude Code or OpenCode page's header and message box take less room, as the panel's, and the empty page's words keep their room over the box", () => {
+  assert.deepEqual(shortRules(), {
+    'body:not([data-agent="Codex"]) #pageHead': { height: '31px' },
+    'body:not([data-agent="Codex"]) #bottom': { 'padding-bottom': '8px' },
+    'body:not([data-agent="Codex"]) #welcome': { bottom: 'calc(var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade))) + 8px)' },
+    'body:not([data-agent="Codex"]) #composer :is(#input, .input-marks)': { 'padding-top': '6px', 'padding-bottom': '8px' },
+    'body:not([data-agent="Codex"]) #composer #input': { 'min-height': '0', 'max-height': 'calc(36vh + 14px)' },
+    'body:not([data-agent="Codex"]) #composer #input:placeholder-shown + .input-hint': { top: '6px' },
+  });
+  /* Over the rows' spacing, which comes later. */
+  const rows = fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-rows.css'), 'utf8');
+  assert.match(rows, /\nbody:not\(\[data-agent="Codex"\]\) #input \{\n\s*padding-top: 12px;/);
+  assert.equal(declsOf('#pageHead').height, '35px');
 });
