@@ -3649,6 +3649,11 @@ async function main() {
     if (!real && step('cards-queue')) await require('./lib/t2-cards-queue').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     if (!real && step('cards-bg')) await require('./lib/t2-cards-bg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     if (!real && step('cards-late')) await require('./lib/t2-cards-late').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, reload: w.reload, home: p.home });
+    if (!real && step('t3-replies-markdown')) await require('./lib/t3-replies-markdown').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-rows')) await require('./lib/t3-replies-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-paste')) await require('./lib/t3-replies-paste').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-subagent')) await require('./lib/t3-replies-subagent').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('t3-replies-reload')) await require('./lib/t3-replies-reload').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

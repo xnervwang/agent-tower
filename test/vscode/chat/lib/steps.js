@@ -87,6 +87,11 @@ const NEEDS = {
   'cards-queue': [],
   'cards-bg': [],
   'cards-late': [],
+  't3-replies-markdown': [],
+  't3-replies-rows': [],
+  't3-replies-paste': [],
+  't3-replies-subagent': [],
+  't3-replies-reload': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
