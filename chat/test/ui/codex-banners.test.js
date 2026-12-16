@@ -151,25 +151,27 @@ test('a cybersecurity or biology banner has × (Dismiss safety banner), which pu
 const NUDGE = { id: 'o1', kind: 'other', otherKind: 'autoReviewNudge', at: 1000, title: 'Want fewer approval prompts?',
   text: 'Codex can automatically approve eligible actions while it works. This may use more credits. Approve for me is in the approval mode menu.' };
 
-test('the suggestion of Approve for me ends with Learn more., Approve for me shows ⏎ and takes the focus as the row appears', async () => {
-  const { part, posted } = makePart({ now: () => 1500 });
+test('the suggestion of Approve for me ends with Learn more., Approve for me shows ⏎ and takes the focus as the card appears', async () => {
+  const { part, posted, dock } = makePart({ now: () => 1500 });
   const entry = {};
   part.createOther(entry, NUDGE);
-  const learn = byText(entry.el, 'Learn more.');
+  const card = byClass(dock, 'cx-nudge-card');
+  const learn = byText(card, 'Learn more.');
   assert.ok(learn, 'Learn more. after the words');
   assert.equal(learn.getAttribute('href'), CX.NUDGE_LEARN);
   learn.listeners.click[0]({ preventDefault() {} });
   assert.deepEqual(posted.filter((m) => m.type === 'openLink'), [{ type: 'openLink', href: 'https://developers.openai.com/codex/concepts/sandboxing/auto-review' }]);
-  const approve = byText(entry.el, 'Approve for me');
+  const approve = byText(card, 'Approve for me');
   assert.equal(approve.textContent, 'Approve for me⏎', 'its key');
   await settle();
   assert.equal(approve.focused, 1, 'it takes the focus, so Enter chooses it');
   const again = {};
-  makePart({ now: () => 99999 }).part.createOther(again, NUDGE);
+  const late = makePart({ now: () => 99999 });
+  late.part.createOther(again, NUDGE);
   await settle();
-  assert.equal(byText(again.el, 'Approve for me').focused, 0, 'not when the row is drawn again from the log');
-  byText(entry.el, 'Keep manual approvals').click();
-  assert.equal(entry.el.hidden, true, 'once one is chosen the row is gone');
+  assert.equal(byText(byClass(late.dock, 'cx-nudge-card'), 'Approve for me').focused, 0, 'not when the card is drawn again from the log');
+  byText(card, 'Keep manual approvals').click();
+  assert.equal(byClass(dock, 'cx-nudge-card'), null, 'once one is chosen the card is gone');
 });
 
 const HELD = { id: 'buffering:turn-7', kind: 'other', otherKind: 'model/safetyBuffering/updated', turn: 't7', at: 1, state: 'running',

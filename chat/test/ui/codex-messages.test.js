@@ -220,7 +220,7 @@ test('a file range an @ names in a Codex message box is a card of Codex\'s own, 
   const mine = cm.resourceCard({ path: '/w/a.py', name: 'a.py', startLine: 1, endLine: 9 }, 'sel:7');
   assert.equal(mine.children[2].dataset.remove, 'sel:7', 'a selection of the page\'s own is taken out by the page');
   assert.match(PAGE, /const inline = CM && !m\.draft \? CM\.takeRanges\(refs\) : refs;\n[\s\S]{0,200}if \(inline\.length && !m\.draft\) \{[\s\S]{0,160}C\.insertRefs\(text, at, inline\);/);
-  assert.match(PAGE, /attachEl\.replaceChildren\(\.\.\.\(CM \? CM\.rangeChips\(\) : \[\]\), \.\.\.chips, \.\.\.\(CM \? CM\.pasteChips\(\) : \[\]\)\);/);
+  assert.match(PAGE, /attachEl\.replaceChildren\(\.\.\.\(CM \? CM\.rangeChips\(\) : \[\]\), \.\.\.chips\);/);
   assert.ok(!PAGE.includes('CM.resourceCard('), 'a selection the editor adds is the page\'s own chip, as on the other pages');
   assert.match(PAGE, /\.\.\.\(CM \? CM\.rangeFiles\(\) : \[\]\)\];/);
   assert.match(PAGE, /\|\| \(!!CM && CM\.hasCards\(\)\);/);
@@ -286,46 +286,6 @@ test('a Codex message goes without the token of a selection that goes with it as
   assert.equal(M.withoutTokens('@a.py#L1  fix\n    keep  this', ['@a.py#L1']), 'fix\n    keep  this', 'the rest as written');
   assert.equal(M.withoutTokens('two  spaces', []), 'two  spaces');
   assert.match(PAGE, /if \(CM\) msg\.text = CM\.withoutTokens\(text, named\.filter\(\(f\) => f\.startLine\)\.map\(\(f\) => f\.token\)\);/);
-});
-
-test('a long Codex paste goes as a file of its own, with a card and Show in text field', async () => {
-  assert.equal(M.pasteAttaches('x'.repeat(M.PASTE_ATTACH_CHARS - 1)), false);
-  assert.equal(M.pasteAttaches('x'.repeat(M.PASTE_ATTACH_CHARS)), true);
-  assert.equal(M.pastePreview('\n\n# totals\nrow 2'), '# totals row 2', 'the paste in one line, as Codex\'s panel titles its card');
-  assert.equal(M.pastePreview('a\n\n\t b'), 'a b', 'every run of white space as one space');
-  assert.equal(M.pastePreview('   \n'), 'Pasted text');
-  assert.equal(M.pastePreview('y'.repeat(200)), `${'y'.repeat(79)}…`, 'cut to 80 characters, the last of them an ellipsis');
-  const posted = [];
-  let drawn = 0;
-  const input = { value: 'before ', selectionStart: 7, selectionEnd: 7, dispatchEvent() {}, focus() {} };
-  const cm = M.create({ el, icon, api: { postMessage: (m) => posted.push(m) }, input, render: () => { drawn++; } });
-  const text = `row 1: totals\n${'row 2: 12.00\n'.repeat(600)}`;
-  let prevented = false;
-  assert.equal(cm.onPaste({ clipboardData: { getData: () => 'short' }, preventDefault() { prevented = true; } }), false, 'a short paste is the box\'s');
-  assert.equal(prevented, false);
-  assert.equal(cm.onPaste({ clipboardData: { getData: () => text }, preventDefault() { prevented = true; } }), true);
-  assert.equal(prevented, true);
-  assert.deepEqual(posted.map((m) => [m.type, m.text.length]), [['pasteFile', text.length]]);
-  assert.equal(cm.hasPastes(), true);
-  assert.deepEqual(cm.pasteFiles(), [], 'not before it is written');
-  cm.pasteAnswered({ id: posted[0].id, path: '/c/attachments/x/Pasted text.txt', name: 'Pasted text.txt' });
-  assert.deepEqual(cm.pasteFiles(), [{ path: '/c/attachments/x/Pasted text.txt', name: 'Pasted text.txt' }]);
-  const card = cm.pasteChips()[0];
-  assert.equal(card.className, 'att-card att-paste opens');
-  assert.match(card.textContent, /^row 1: totals row 2: 12\.00 row 2: 12\.00 [^…]*…Show in text field/);
-  const show = card.all().find((e) => e.className === 'cx-paste-show');
-  show.click();
-  assert.equal(cm.hasPastes(), false, 'Show in text field takes it back');
-  assert.equal(input.value, `before ${text}`, 'its words in the box');
-  assert.deepEqual(posted[1], { type: 'pasteDrop', path: '/c/attachments/x/Pasted text.txt' }, 'its file removed');
-  assert.ok(drawn >= 3);
-  cm.onPaste({ clipboardData: { getData: () => text }, preventDefault() {} });
-  cm.pasteAnswered({ id: posted[2].id, path: '/c/attachments/y/Pasted text.txt', name: 'Pasted text.txt' });
-  cm.sent();
-  assert.equal(cm.hasPastes(), false, 'gone with the message');
-  assert.match(PAGE, /if \(CM && CM\.onPaste\(e\)\) return;/);
-  assert.match(PAGE, /const files = \[\.\.\.named\.filter\(\(f\) => !f\.startLine && AGENT !== 'Claude Code'\)\.map\(\(f\) => \(\{ path: f\.path, name: f\.name \}\)\), \.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/);
-  assert.match(PAGE, /\} else if \(m\.type === 'pastedFile'\) \{\n\s*if \(CM\) CM\.pasteAnswered\(m\);/);
 });
 
 const THREAD = '01a20000-0000-7000-8000-00000000aa01';
@@ -588,20 +548,6 @@ test('a Codex file link is judged and written as Codex\'s panel does', () => {
   cm.fileLinks(md);
   assert.deepEqual([plain.classList.contains('cx-file'), plain.textContent], [false, 'setup'], '[setup](setup) stays a link');
   assert.equal(file.classList.contains('cx-file'), true);
-});
-
-test('a Codex paste of more than 25000 characters cannot be put back, and a click on its card opens the pasted file', () => {
-  const posted = [];
-  const cm = M.create({ el, icon, api: { postMessage: (m) => posted.push(m) }, input: { value: '', dispatchEvent() {}, focus() {} }, render: () => {} });
-  const big = 'z'.repeat(30000);
-  cm.onPaste({ clipboardData: { getData: () => big }, preventDefault() {} });
-  cm.pasteAnswered({ id: posted[0].id, path: '/c/a/Pasted text.txt', name: 'Pasted text.txt' });
-  const card = cm.pasteChips()[0];
-  assert.equal(card.all().some((e) => e.className === 'cx-paste-show'), false, 'no Show in text field');
-  assert.equal(card.all().find((e) => e.className === 'cx-paste-sub').textContent, 'Pasted text');
-  card.click();
-  assert.deepEqual(posted[posted.length - 1], { type: 'openFile', path: '/c/a/Pasted text.txt', line: 0, col: 0 });
-  assert.equal(M.PASTE_RESTORE_MAX, 25000);
 });
 
 test('the review comments a Codex reply leaves are a card in their place, not their directives', () => {
