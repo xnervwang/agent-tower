@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { fakeEl } = require('./codex-fake-page');
+const { fakeEl, matches } = require('./codex-fake-page');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
@@ -35,6 +35,7 @@ function node(tag = 'div', cls = '', text) {
     return k;
   };
   Object.defineProperty(e, 'nextSibling', { get() { return e.nextElementSibling; } });
+  Object.defineProperty(e, 'firstElementChild', { get() { return e.children[0] || null; } });
   return e;
 }
 
@@ -115,6 +116,24 @@ test('once the row changes to something that draws, it is drawn where it was and
   /* It can break again later, and is told of again. */
   p.upsert(item('r2', 2, 'BOOM'));
   assert.deepEqual(p.shown(), ['u2', CARD, '[r2]', 't2', 'r3']);
+});
+
+test('the line of a turn\'s steps leaves out the hidden row a card stands for', () => {
+  const m = /\n  function markLines\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE);
+  assert.ok(m, 'markLines');
+  const log = node('div', 'log');
+  const row = (id, cls) => { const n = node('div', cls); n.dataset.id = id; n.matches = (sel) => matches(n, sel); log.append(n); return n; };
+  const card = node('div', 'turn-broken part-broken');
+  log.append(card);
+  const hidden = row('r2', 'tl reply turn-hidden');
+  const call = row('t2', 'tl tool');
+  /* Every reply shown counts as a remark on the call after it, so that a hidden one would join the call's line. */
+  const remarkRows = (shown) => new Set(log.children.filter((n) => shown(n) && n.classList.contains('reply')));
+  const document = { body: node('body') };
+  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows);
+  assert.equal(call.dataset.steps, undefined, 'the call is a step alone');
+  assert.equal(call.dataset.line, 'first last', 'and alone on its line');
+  assert.equal(hidden.dataset.steps, undefined);
 });
 
 test('the panel writes a row the page could not draw to the extension\'s log, its words cut to a line', () => {

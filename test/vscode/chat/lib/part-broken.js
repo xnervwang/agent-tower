@@ -54,7 +54,7 @@ async function run(t) {
       if (n.classList.contains('part-broken')) {
         out.push({ card: true, shown: shown(n), role: n.getAttribute('role'), mark: !!n.querySelector('.codicon-error'), head: (n.querySelector('.part-broken-head') || {}).textContent,
           what: (n.querySelector('.part-broken-what') || {}).textContent, why: (n.querySelector('.part-broken-why') || {}).textContent, rule: !!n.querySelector('.part-broken-rule') });
-      } else if (n.dataset && /^pb\d$/.test(n.dataset.id || '')) out.push({ id: n.dataset.id, shown: shown(n), text: n.textContent.replace(/\s+/g, ' ').trim() });
+      } else if (n.dataset && /^pb\d$/.test(n.dataset.id || '')) out.push({ id: n.dataset.id, shown: shown(n), steps: n.dataset.steps || '', text: n.textContent.replace(/\s+/g, ' ').trim() });
     }
     return out;
   });
@@ -65,6 +65,9 @@ async function run(t) {
     'a reply the page cannot draw gives way to a card in its place; the message, the reply before it, the call and the reply after it are drawn', { rows: broken || await rows() });
   check(!!card && card.shown && card.role === 'alert' && card.mark && card.rule && card.head === 'Something went wrong' && card.what === "Couldn't show this part."
     && card.why === `Error rendering content: ${WHY}`, "the card has the error mark, Something went wrong, Couldn't show this part., a rule and the error", card);
+  /* The hidden reply is no step of the turn's line, so the call after the card starts no line to it. */
+  const after = (broken || []).find((x) => x.id === 'pb4');
+  check(!!after && after.steps === '', "the call after the card is a step alone, not the end of a line to the hidden reply", after);
   /* The extension's log, as Show Logs opens it, has the error once. */
   const chatLog = () => {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
