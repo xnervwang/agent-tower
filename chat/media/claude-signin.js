@@ -53,9 +53,10 @@
   ]);
   const pageModule = () => required || (root && root.SignInPage) || null;
 
-  /* The ways the page lists while `forced` ('claudeai' or 'console', '' for none) is the one the managed settings leave:
-     of the first two only that one, in the primary colour, then the guide. */
+  /* The way in the host says the managed settings force, as the panel takes it: 'claudeai' or 'console', else ''. */
   const forcedOf = (v) => (v === 'claudeai' || v === 'console' ? v : '');
+  /* The ways the page lists while `forced` is the one the managed settings leave: of the first two only that one, in
+     the primary colour, then the guide; all of them while none is. */
   function methodsFor(forced) {
     if (!forcedOf(forced)) return METHODS;
     return METHODS.filter((m) => m.id === forced || m.url).map((m) => (m.id === forced ? { ...m, primary: true } : m));
