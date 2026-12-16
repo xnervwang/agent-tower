@@ -12,14 +12,13 @@
  * conversation, and every row of the view ends up in the log.
  *
  * What it measures is written to <out>/big-history-<agent>.json and printed as notes: how long the panel took to
- * replay the events, from the view's arrival until the first rows and all rows were in the log, the longest frame and
- * the longest of the page's long animation frames while they were drawn, how long the click took, and the longest wait
- * of a key, as the page saw it (keydown's timeStamp to its handler) and as sent from here. The file also has a hash of
+ * replay the events, when the view reached the page and when the page's handling of that message was over, from then
+ * until the first rows and all rows were in the log, the longest frame and the longest task while they were drawn and
+ * how many frames took over 100 ms, how long the click took, and the longest wait of a key, as the page saw it
+ * (keydown's timeStamp to its handler) and as sent from here. The file also has a hash of
  * each row as drawn, so that two runs can be compared row by row. AGENT_TOWER_CHAT_BIG_LOAD=<n> runs n busy programs
  * meanwhile, and AGENT_TOWER_CHAT_BIG_NICE=<n> lowers the window's programs to that niceness: with the run started
  * under `taskset -c <a few cores>`, the busy programs and the window share those cores, as on a machine under load.
- * AGENT_TOWER_CHAT_BIG_PROFILE=1 also keeps a CPU profile of the program that draws the chat page meanwhile, through the
- * window's DevTools port, <out>/big-history-<agent>.cpuprofile, and prints the functions that took the most of it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -73,10 +72,10 @@ const OPEN = `
   return { replayMs, items: view.items.length, rows: view.items.filter((i) => i.kind !== 'figures').length, bytes: JSON.stringify(view).length };
 `;
 
-/* In the page: from now on, each frame's time and gap, each keydown's wait as the page saw it, the page's long
-   animation frames, and when a reset came. */
+/* In the page: from now on, each frame's time and gap, when the log's rows first came and last changed, each keydown's
+   wait as the page saw it, the page's long tasks, and when a reset came. */
 function probe() {
-  const p = { frames: [], keys: [], loaf: [], long: [], resets: [], origin: performance.timeOrigin,
+  const p = { frames: [], keys: [], long: [], resets: [], origin: performance.timeOrigin,
     types: typeof PerformanceObserver === 'function' ? (PerformanceObserver.supportedEntryTypes || []).slice() : [] };
   window.__longHistory = p;
   let last = performance.now();
@@ -95,10 +94,6 @@ function probe() {
   };
   requestAnimationFrame(tick);
   document.addEventListener('keydown', (e) => p.keys.push({ key: e.key, at: performance.now(), wait: performance.now() - e.timeStamp }), true);
-  try {
-    new PerformanceObserver((list) => { for (const x of list.getEntries()) p.loaf.push([x.startTime, x.duration, x.blockingDuration || 0]); })
-      .observe({ type: 'long-animation-frame', buffered: false });
-  } catch (_) { p.noLoaf = true; }
   try {
     new PerformanceObserver((list) => { for (const x of list.getEntries()) p.long.push([x.startTime, x.duration]); }).observe({ type: 'longtask', buffered: false });
   } catch (_) { p.noLong = true; }
@@ -143,53 +138,12 @@ function below(pid) {
   return out;
 }
 
-/* A DevTools connection to the program that draws the chat page of conversation `id`, of the window whose user data
-   folder is `user`: the target of the page's frame, found by its body's data-conversation. { send(method, params),
-   close() }, or null. */
-async function pageTarget(user, id) {
-  const port = Number(String(fs.readFileSync(path.join(user, 'DevToolsActivePort'), 'utf8')).split('\n')[0]);
-  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  for (const t of list) {
-    if (!t.webSocketDebuggerUrl || !['iframe', 'page', 'webview', 'other'].includes(t.type)) continue;
-    const ws = new WebSocket(t.webSocketDebuggerUrl);
-    let n = 0;
-    const waiting = new Map();
-    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); } };
-    const opened = await new Promise((resolve) => { ws.onopen = () => resolve(true); ws.onerror = () => resolve(false); setTimeout(() => resolve(false), 5000); });
-    if (!opened) continue;
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
-      const at = ++n;
-      waiting.set(at, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)));
-      ws.send(JSON.stringify({ id: at, method, params }));
-    });
-    const r = await Promise.race([send('Runtime.evaluate', { expression: 'document.body ? document.body.dataset.conversation || "" : ""', returnByValue: true }).catch(() => null),
-      new Promise((resolve) => setTimeout(() => resolve(null), 5000))]);
-    if (r && r.result && r.result.value === id) return { send, close: () => ws.close() };
-    ws.close();
-  }
-  return null;
-}
-
-/* The functions that took the most of a CPU profile's time (Profiler.stop's `profile`), as their own time: name,
-   file:line and milliseconds, the top `n`. */
-function hotspots(profile, n = 15) {
-  const self = new Map();
-  const byId = new Map(profile.nodes.map((x) => [x.id, x]));
-  (profile.samples || []).forEach((id, i) => {
-    const node = byId.get(id);
-    const f = node && node.callFrame;
-    const key = f ? `${f.functionName || '(anonymous)'} ${String(f.url || '').split('/').pop()}:${f.lineNumber + 1}` : '?';
-    self.set(key, (self.get(key) || 0) + (profile.timeDeltas[i] || 0) / 1000);
-  });
-  return [...self].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, ms]) => `${Math.round(ms)} ms ${k}`);
-}
-
 const max = (list) => list.reduce((a, b) => Math.max(a, b), 0);
 const round = (n) => Math.round(n * 10) / 10;
 
-/* t: { page, call, check, shot, until, sleep, frameWith, out, folder, proc, user } */
+/* t: { page, call, check, shot, until, sleep, frameWith, out, folder, proc } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, frameWith, out, folder, proc, user } = t;
+  const { page, call, check, shot, until, sleep, frameWith, out, folder, proc } = t;
   const load = Math.max(0, Number(process.env.AGENT_TOWER_CHAT_BIG_LOAD) || 0);
   const nice = Number(process.env.AGENT_TOWER_CHAT_BIG_NICE);
   if (Number.isInteger(nice) && nice > 0 && proc && process.platform === 'linux') {
@@ -212,17 +166,6 @@ async function run(t) {
       await chat.click('#input', { timeout: 30000 });
       await page.keyboard.type(FIRST);
       await chat.evaluate(() => document.activeElement && document.activeElement.blur());
-      /* With AGENT_TOWER_CHAT_BIG_PROFILE=1, the CPU profile of the chat page's program while it draws the view. */
-      let cdp = null;
-      if (process.env.AGENT_TOWER_CHAT_BIG_PROFILE === '1') {
-        try {
-          cdp = await pageTarget(user, id);
-          if (!cdp) throw new Error('no DevTools target has the chat page');
-          await cdp.send('Profiler.enable');
-          await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
-          await cdp.send('Profiler.start');
-        } catch (e) { console.log(`  note  big-history: no profile of the page: ${e.message}`); cdp = null; }
-      }
       const goAt = await call('return globalThis.__agentTowerLongHistory.go();');
       /* While the page draws the view: a click into the box, the rest of the message and Enter, then more keys. */
       const clickFrom = Date.now();
@@ -245,15 +188,6 @@ async function run(t) {
       }
       const doneAt = Date.now();
       const seen = await chat.evaluate(() => { const p = window.__longHistory; p.stop = true; return { ...p, input: document.getElementById('input').value }; });
-      let hot = null;
-      if (cdp) {
-        try {
-          const { profile } = await cdp.send('Profiler.stop');
-          cdp.close();
-          fs.writeFileSync(path.join(out, `big-history-${engine}.cpuprofile`), JSON.stringify(profile));
-          hot = hotspots(profile);
-        } catch (e) { console.log(`  note  big-history: the page's profile was not kept: ${e.message}`); }
-      }
       const hashes = drawn ? await chat.evaluate(rowHashes, opened.items) : [];
       const sent = await call('return globalThis.__agentTowerLongHistory.sent;');
       const wall = (x) => seen.origin + x;
@@ -266,7 +200,6 @@ async function run(t) {
         firstRowsMs: seen.firstRow ? Math.round(wall(seen.firstRow) - goAt) : null,
         allRowsMs: seen.lastChange ? Math.round(wall(seen.lastChange) - goAt) : null,
         longestFrameMs: round(max(seen.frames.filter(([at]) => during(at)).map(([, gap]) => gap))),
-        longestAnimationFrameMs: seen.types.includes('long-animation-frame') ? round(max(seen.loaf.filter(([at]) => during(at)).map(([, d]) => d))) : null,
         longestTaskMs: seen.types.includes('longtask') ? round(max(seen.long.filter(([at]) => during(at)).map(([, d]) => d))) : null,
         /* When the view reached the page and when the page's own handling of it was over, from go(). */
         resetArrivedMs: seen.resets.length ? Math.round(wall(seen.resets[0][0]) - goAt) : null,
@@ -277,9 +210,8 @@ async function run(t) {
         longestKeyWaitFromDriverMs: round(max(keysSeen.map((k, i) => (sentAt[i] ? wall(k.at) - sentAt[i] : 0)))),
         sent: sent.map((s) => s.text), drawnRows: drawn || last,
       };
-      fs.writeFileSync(path.join(out, `big-history-${engine}.json`), JSON.stringify({ ...metrics, hot, rowHashes: hashes }, null, 1));
+      fs.writeFileSync(path.join(out, `big-history-${engine}.json`), JSON.stringify({ ...metrics, rowHashes: hashes }, null, 1));
       console.log(`  note  big-history ${engine}: ${JSON.stringify(metrics)}`);
-      if (hot) console.log(`  note  big-history ${engine} hottest: ${hot.slice(0, 8).join('; ')}`);
       check(drawn === opened.rows, `every row of a long ${engine} conversation is drawn in its log`, { drawn: drawn || last, rows: opened.rows });
       check(clicked && sent.length === 1 && sent[0].text === FIRST + REST, `a message typed and sent while a long ${engine} conversation is drawn reaches the conversation`, { clicked, sent });
       await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });

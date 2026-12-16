@@ -3634,7 +3634,7 @@ async function main() {
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
-    if (!real && step('big-history')) await require('./lib/big-history').run({ page, call, check, shot, until, sleep, frameWith, out: OUT, folder: p.folder, proc: w.proc, user: p.user });
+    if (!real && step('big-history')) await require('./lib/big-history').run({ page, call, check, shot, until, sleep, frameWith, out: OUT, folder: p.folder, proc: w.proc });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
