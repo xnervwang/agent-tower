@@ -452,7 +452,9 @@ const diffsOpening = new Map();
 /*
  * Answers the permission request whose diff has `uri` as its right side. Returns false when no such request is open
  * or `decision` is not one of PERMISSION_DECISIONS. The title bar's buttons call it. An allow of a diff some of whose
- * changes were rejected makes the change its right side shows (reviewedInput()).
+ * changes were rejected makes the change its right side shows (reviewedInput()). The diff closes once the
+ * conversation has taken the answer; one it turns away (false: the request no longer waits there) leaves the diff
+ * open with the request, and the request's permissionSettled closes it whenever it comes (dispatch()).
  */
 function answerFromDiff(uri, decision) {
   const key = uri && typeof uri.path === 'string' ? uri.path : '';
@@ -460,8 +462,9 @@ function answerFromDiff(uri, decision) {
   if (!d || !PERMISSION_DECISIONS.includes(decision)) return false;
   const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
   if (input) d.panel.showReviewed(d.requestId);
-  forgetDiffs(d.panel, d.requestId);
-  Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision))).catch((err) => d.panel.showError(err));
+  Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision)))
+    .then((taken) => { if (taken !== false) forgetDiffs(d.panel, d.requestId); })
+    .catch((err) => d.panel.showError(err));
   return true;
 }
 
