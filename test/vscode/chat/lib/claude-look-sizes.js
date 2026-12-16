@@ -15,9 +15,9 @@
  *                          its left edge on the model button's, 8px over the inside of the message box's edge, 29em
  *                          wide over a box 35em wide or more and as wide as a narrower one, floating over the
  *                          conversation with the bottom bar as high as before (lib/menu-float.js), under the panel's
- *                          menu shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint fill
- *                          with corners of 4px and 5px in, 5px from the list's scroll bar 9px wide, the list fading out
- *                          where it scrolls
+ *                          menu shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint
+ *                          fill with corners of 4px and 5px in, 5px from the list's scroll bar 9px wide, the list
+ *                          fading out where it scrolls
  *   an MCP call's box      a turn (helper/stand-in-turns/claude-look-sizes.js) runs a Bash command and then the editor's
  *                          getDiagnostics: the problems' box in 12px, the command's in .85em, both in the editor's font
  *   the dialogs' places    Export session in the middle of the page, up and down, 426px wide, its title in 15px in
