@@ -110,15 +110,20 @@
   const clockName = (name) => (isShell(name) ? 'exec_command' : String(name || 'tool'));
   /* A wait of Codex's clock.sleep tool (Codex's sleep item), which Codex's page leaves out of the log altogether. */
   const isSleep = (it) => !!it && it.kind === 'tool' && it.name === 'sleep';
+  const REVIEW_KIND = /^item\/autoApprovalReview\//;
+  /* An automatic review that allowed its action, or that is still deciding: the Claude Code panel draws no row for an
+     action its auto mode allows, nor while it decides. A review that denied its action, or ended without a decision,
+     keeps its row; every review stays in its turn's Auto-review stats. */
+  const quietReview = (it) => !!it && it.kind === 'other' && REVIEW_KIND.test(String(it.otherKind || '')) && it.state !== 'error';
   /*
-   * Whether the page draws no row for `it`: a sleep, which Codex's page leaves out of the log whatever its settings. A
-   * plan update is a row with its list, as the Claude Code panel's new look draws a list of todos, and a reasoning
-   * summary a thinking row (chat.js paintThought).
+   * Whether the page draws no row for `it`: a sleep, which Codex's page leaves out of the log whatever its settings, and
+   * an automatic review that allowed its action or is still deciding (quietReview). A plan update is a row with its
+   * list, as the Claude Code panel's new look draws a list of todos, and a reasoning summary a thinking row (chat.js
+   * paintThought).
    */
   function unshown(it) {
-    return isSleep(it);
+    return isSleep(it) || quietReview(it);
   }
-  const REVIEW_KIND = /^item\/autoApprovalReview\//;
   /* The turns the user stopped: their figures say so. */
   function stoppedTurns(items) {
     return new Set((Array.isArray(items) ? items : []).filter((it) => it && it.kind === 'figures' && it.turn != null && it.reason === 'aborted').map((it) => it.turn));
@@ -448,6 +453,22 @@
     return 'Completed';
   }
   const REQUESTED_PERMISSION = 'Requested permission';
+  /*
+   * An MCP server's request to open a link (src/engines/codex/approvals.js urlRequestOf), in the pieces the Claude Code
+   * panel shows it in: { title, scheme, host, rest, imitates, message, url, opens }. `scheme` is the address's scheme and
+   * its slashes, `host` its host, which the page writes in strong type, and `rest` the rest of it; `imitates` for a host
+   * with an internationalised name, which may imitate another site's; `opens` whether the address is one the host opens
+   * in the browser (https). Null for any other request.
+   */
+  function linkRequest(req) {
+    const r = req && typeof req === 'object' ? req : {};
+    const url = typeof r.url === 'string' ? r.url.trim() : '';
+    if (!url || String(r.tool || '')) return null;
+    const m = /^([a-z][a-z0-9+.-]*:)\/\/([^/?#]*)([\s\S]*)$/i.exec(url);
+    const host = m ? m[2] : '';
+    return { title: String(r.title || ''), scheme: m ? `${m[1]}//` : '', host, rest: m ? m[3] || '/' : url, imitates: host.toLowerCase().includes('xn--'),
+      message: String(r.message || ''), url, opens: /^https:\/\/\S+$/i.test(url) && url.length <= 4096 };
+  }
 
   /*
    * A form an MCP server asks the user to fill in (a question whose `server` names the server), as Codex's page lays it
@@ -1347,6 +1368,9 @@
       const open = !item.decision && !entry.sent;
       const req = item.request || {};
       entry.el.classList.toggle('cx-asking', open);
+      const link = linkRequest(req);
+      entry.el.classList.toggle('cx-link', !!link);
+      if (link) { paintLink(entry, item, link, open); return; }
       const asks = everydayRequest(req, prose());
       for (const b of entry.decide || []) if (b && b.dataset && b.dataset.decision === 'acceptWithExecpolicyAmendment' && asks.command) b.hidden = true;
       if (entry.cardDiff && asks.edit) entry.cardDiff.hidden = true;
@@ -1366,6 +1390,58 @@
       if (entry.cxSub) { entry.cxSub.hidden = !sub; put(entry.cxSub, sub); }
       paintParams(entry, req, open);
       paintAnswered(entry, item, req);
+    }
+    /* An MCP server's request to open a link, as the Claude Code panel draws it (linkRequest): its title alone; a
+       warning in strong type for a host that may imitate another site's; the address, its host in strong type; the
+       server's words; and Open in browser, I'm done, continue and Decline side by side, not numbered. Open in browser
+       opens the page each time it is pressed and answers nothing (an address that is not https is not opened, and its
+       button says so); the other two answer through chat.js. Once answered the request leaves no row of its own, as
+       that panel leaves none: the call that asked shows what the server was given. */
+    const LINK_WORDS = Object.freeze({ imitates: 'This site’s name may imitate another site.', notHttps: 'Only an https address is opened in the browser' });
+    function paintLink(entry, item, link, open) {
+      if (entry.heading) entry.heading.replaceChildren(el('span', 'perm-label perm-heading', link.title));
+      for (const part of [entry.what, entry.desc, entry.reason, entry.detail, entry.path, entry.fold, entry.hint]) if (part) part.hidden = true;
+      if (entry.cxLinkFor !== link.url) {
+        entry.cxLinkFor = link.url;
+        if (entry.cxLink) entry.cxLink.remove();
+        const box = el('div', 'cx-link-body');
+        if (link.imitates) {
+          const warn = el('p', 'perm-desc cx-link-imitates');
+          warn.append(el('strong', null, LINK_WORDS.imitates));
+          box.append(warn);
+        }
+        const addr = el('p', 'perm-desc cx-link-address');
+        addr.append(el('span', null, link.scheme), el('strong', null, link.host), el('span', 'cx-link-capped', link.rest));
+        const words = el('p', 'perm-desc cx-link-message', link.message);
+        words.hidden = !link.message;
+        box.append(addr, words);
+        entry.cxLink = box;
+        if (entry.heading) entry.heading.after(box);
+        else entry.el.prepend(box);
+      }
+      const buttons = entry.decide || [];
+      if (!entry.cxLinkOpen || !buttons.includes(entry.cxLinkOpen)) {
+        const b = buttons.find((x) => x.dataset && x.dataset.decision === 'open');
+        if (b) {
+          delete b.dataset.decision;
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const now = linkRequest(((entry.item || item).request) || {});
+            if (now && now.opens && deps.api) deps.api.postMessage({ type: 'codexOpenUrl', url: now.url });
+          });
+        }
+        entry.cxLinkOpen = b || null;
+      }
+      for (const b of buttons) {
+        if (!b || !b.dataset) continue;
+        delete b.dataset.key;
+        if (b.dataset.decision === 'decline') b.dataset.esc = '';
+      }
+      if (entry.cxLinkOpen) {
+        entry.cxLinkOpen.disabled = !open || !link.opens;
+        entry.cxLinkOpen.title = link.opens ? '' : LINK_WORDS.notHttps;
+      }
+      if (item.decision) entry.el.hidden = true;
     }
     /* A question Codex asks is drawn by chat.js as the Claude Code panel's new look asks one (its card over the message
        box, the answers numbered, Other, Submit answer, Esc to cancel; once answered its Question row), and a line that
@@ -2211,5 +2287,5 @@
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
-    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords };
+    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview };
 }));

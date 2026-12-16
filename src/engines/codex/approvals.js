@@ -17,10 +17,11 @@
  * is headed by its server and asks Codex's question as it is. Both carry Codex's rating of the risk (`riskLevel`), its
  * line under the question (`subtitle`) and the call's parameters one by one (`params`).
  *
- * An MCP server asking the user to open a web page (an elicitation of mode 'url') is a request too, urlRequestOf():
- * Codex's panel's Action required card, requested by the server, with its message and the page's address (`url`),
- * answered Open link (accept: the page opens `url` in the browser first, as Codex's panel does) or Not now (decline).
- * It asks the user to choose, not to let a tool run: it names no tool, and the conversation waits for a choice.
+ * An MCP server asking the user to open a web page (an elicitation of mode 'url') is a request too, urlRequestOf(),
+ * asked as the Claude Code panel asks it: MCP server "<name>" asks you to open a link, with the page's address (`url`)
+ * and the server's words (`message`), answered Open in browser (the page opens `url`, and answers nothing), I'm done,
+ * continue (accept) or Decline (decline). It asks the user to choose, not to let a tool run: it names no tool, and the
+ * conversation waits for a choice.
  *
  * reviewOf() is the row of one automatic review of an approval (item/autoApprovalReview/started and completed), its
  * parts as Codex's panel shows them: what the action was, how the review went, and the reviewer's rationale or, without
@@ -134,25 +135,29 @@ function mcpApprovalOf(p) {
   return { tool: request.tool, request, choices, answerFor };
 }
 
-const URL_OPEN = Object.freeze({ id: 'open', label: 'Open link', description: 'Open the page in the browser and go on', decision: 'allowOnce', answer: Object.freeze({ action: 'accept', content: null, _meta: null }) });
-const URL_NOT_NOW = Object.freeze({ id: 'decline', label: 'Not now', decision: 'deny', answer: Object.freeze({ action: 'decline', content: null, _meta: null }) });
+/* The answers of a server's request to open a link, in the Claude Code panel's words and order. Open in browser only
+   opens the page on the page's side; sent as an answer, it goes on as I'm done, continue does. */
+const URL_ACCEPT = Object.freeze({ action: 'accept', content: null, _meta: null });
+const URL_OPEN = Object.freeze({ id: 'open', label: 'Open in browser', decision: 'allowOnce', answer: URL_ACCEPT });
+const URL_DONE = Object.freeze({ id: 'accept', label: 'I’m done, continue', decision: 'allowOnce', answer: URL_ACCEPT });
+const URL_DECLINE = Object.freeze({ id: 'decline', label: 'Decline', decision: 'deny', answer: Object.freeze({ action: 'decline', content: null, _meta: null }) });
 
 /* An MCP server's elicitation of mode 'url' as a permission request: { tool, request, choices, answerFor }, or null for
    any other elicitation. */
 function urlRequestOf(p) {
   const params = p && typeof p === 'object' ? p : {};
   if (params.mode !== 'url' || typeof params.url !== 'string' || !params.url.trim()) return null;
-  const server = String(params.serverName || '');
+  const server = String(params.serverName || '').trim();
   const url = params.url.trim();
-  const choices = [URL_OPEN, URL_NOT_NOW];
+  const choices = [URL_OPEN, URL_DONE, URL_DECLINE];
   /* The user is asked to choose, not to let a tool run: the request names no tool, and the conversation waits for a
-     choice (waitKind). */
-  const request = { kind: 'other', tool: '', summary: `Requested by ${serverLabel(server)}`, heading: 'Action required',
-    title: lineOf(params.message) || 'Open this page to go on', detail: `URL ${url}`, url, choices: choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) })) };
+     choice (waitKind). The page lays out the address and the server's words (`url`, `message`) under the title. */
+  const request = { kind: 'other', tool: '', title: server ? `MCP server “${server}” asks you to open a link` : 'An MCP server asks you to open a link',
+    serverName: server, message: String(params.message == null ? '' : params.message).trim(), url, choices: choices.map((c) => ({ id: c.id, label: c.label })) };
   const answerFor = (d) => {
-    const choice = choices.find((c) => c.id === d) || (d === 'allowOnce' || d === 'allowSession' ? URL_OPEN : null);
+    const choice = choices.find((c) => c.id === d) || (d === 'allowOnce' || d === 'allowSession' ? URL_DONE : null);
     if (choice) return { ...choice.answer };
-    return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...URL_NOT_NOW.answer };
+    return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...URL_DECLINE.answer };
   };
   return { tool: '', waitKind: 'choice', request, choices, answerFor };
 }
