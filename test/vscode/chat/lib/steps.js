@@ -198,6 +198,7 @@ const NEEDS = {
   'claude-name-gap': [],
   'claude-search-row': [],
   'claude-card-fold': [],
+  'claude-diff-sides': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

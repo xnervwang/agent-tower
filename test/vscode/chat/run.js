@@ -4030,6 +4030,10 @@ async function main() {
     /* The row of Claude Code's request card that says how many unchanged lines of its change are left out, drawn as a call
        row's is, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-card-fold.js). */
     if (!real && step('claude-card-fold')) await require('./lib/claude-card-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The line between the two columns of an edit drawn side by side and the stripes of a cell with no line across from
+       it, in a dark, a light and a high contrast theme and in forced colours, on the stand-in claude program
+       (lib/claude-diff-sides.js). */
+    if (!real && step('claude-diff-sides')) await require('./lib/claude-diff-sides').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
