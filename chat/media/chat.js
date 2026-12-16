@@ -5807,8 +5807,8 @@
         partOpens(entry, entry.outBox, 'output');
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
-        /* Under the change's lines, beside their buttons, what Open diff does, while the row has it (DF). */
-        if (DF) DF.opens(entry.diffBox, () => (P.opensDiff(entry.item, AGENT) ? { label: entry.diffAct.getAttribute('aria-label'), run: () => entry.diffAct.click() } : null));
+        /* The change's box does what the row's Open diff does, while the row has it, as the words beside its buttons say (DF). */
+        if (DF) DF.opens(entry.diffBox, () => (!entry.diffAct.hidden ? { label: entry.diffAct.getAttribute('aria-label'), run: () => entry.diffAct.click() } : null));
         /* The line under a command's output that Codex's page ends the card of a command with whose turn was stopped
            before its end was known (CodexTimeline paintTool). */
         entry.endLine = el('div', 'tool-end');
@@ -6954,6 +6954,7 @@
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
         if (entry.diffAct && WO) WO.paint(entry.diffAct, item, { agent: AGENT, wf: WF });
+        if (DF) DF.recheck(entry.diffBox);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
         if (entry.artifactAct) {
           const href = P.artifactLink(item);

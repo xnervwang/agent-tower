@@ -116,6 +116,8 @@ function standIn(width = 265) {
     clear() { this.childNodes = []; }
     setAttribute(k, v) { this.attrs[k] = String(v); }
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    contains(n) { for (let e = n; e; e = e.parentNode) if (e === this) return true; return false; }
     addEventListener(k, fn) { (this.on[k] = this.on[k] || []).push(fn); }
     fire(k, e = {}) { for (const fn of this.on[k] || []) fn({ detail: 1, target: this, preventDefault() {}, ...e }); }
     closest(sel) { const cls = sel.replace(/^\./, ''); for (let e = this; e; e = e.parentNode) if (e.classList && e.classList.contains(cls)) return e; return null; }
@@ -206,25 +208,26 @@ test('a row whose lines are cut says Show more, which once pressed shows them wh
   assert.equal(F.fold(edit(), { ...o, width: 300 }).index.length, kept.index.length);
 });
 
-test('Open diff goes at the right of the buttons while the row has it, and a click on a line\'s cut end opens it too', () => {
-  const { win, box } = standIn(265);
+test('Open diff goes at the right of the buttons while the row has it, as words the box acts on, as it does a click on a line\'s cut end', () => {
+  const { doc, win, box } = standIn(265);
   const DF = F.folds(win);
   DF.hold(box);
   let can = true;
   const ran = [];
   DF.opens(box, () => (can ? { label: 'Open diff', run: () => ran.push('run') } : null));
   const draws = [];
-  const draw = () => { box.clear(); const kept = DF.fold(box, edit(), false, false); draws.push(kept.shortened); DF.foot(box, kept, draw); };
+  const end = doc.createElement('span');
+  end.className = 'diff-cut diff-cut-end';
+  const draw = () => { box.clear(); const kept = DF.fold(box, edit(), false, false); draws.push(kept.shortened); box.append(end); DF.foot(box, kept, draw); };
   draw();
   const foot = () => box.children.find((c) => c.classList.contains('diff-foot'));
   assert.deepEqual(foot().children.map((b) => [b.className, b.textContent]), [['diff-fold-more', 'Show more'], ['diff-foot-open', 'Open diff']]);
-  assert.equal(foot().children[1].type, 'button');
-  foot().children[1].fire('click');
+  assert.deepEqual([foot().children[1].tagName, foot().children[1].getAttribute('aria-hidden')], ['SPAN', 'true'], 'no control of its own');
+  box.fire('click', { target: foot().children[1] });
   assert.deepEqual(ran, ['run']);
-  const end = { closest: (s) => (s === '.diff-cut-end' ? {} : null) };
   box.fire('click', { target: end });
-  box.fire('click', { target: { closest: () => null } });
-  assert.deepEqual(ran, ['run', 'run'], 'a click on the words after a cut, not elsewhere in the lines');
+  box.fire('click', { target: { nodeType: 1, closest: () => null } });
+  assert.deepEqual(ran, ['run', 'run'], 'a click on the words after a cut too, not one outside the box');
   can = false;
   DF.recheck(box);
   assert.equal(draws.length, 2, 'drawn again once it cannot be opened');
@@ -292,7 +295,7 @@ test('the page cuts and dresses a call row\'s lines and gives its box what Open 
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   const fn = src.slice(src.indexOf('  function drawChange('), src.indexOf('  function changeLabel('));
   assert.match(fn, /if \(kept\) \{ painter = DF\.painterOf\(kept, painter, change\.rows\); change = kept\.change;[^\n]*\}\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(kept && DF\.dressOf\) painter = DF\.dressOf\(kept, painter\);\n\s*const rows = \[\];/, 'dressed after it is folded, before its lines are drawn');
-  assert.match(src, /entry\.diffBox = el\('div', 'tool-diff'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(DF\) DF\.opens\(entry\.diffBox, \(\) => \(P\.opensDiff\(entry\.item, AGENT\) \? \{ label: entry\.diffAct\.getAttribute\('aria-label'\), run: \(\) => entry\.diffAct\.click\(\) \} : null\)\);/,
+  assert.match(src, /entry\.diffBox = el\('div', 'tool-diff'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(DF\) DF\.opens\(entry\.diffBox, \(\) => \(!entry\.diffAct\.hidden \? \{ label: entry\.diffAct\.getAttribute\('aria-label'\), run: \(\) => entry\.diffAct\.click\(\) \} : null\)\);/,
     'as the row\'s own Open diff, while the row has it');
   assert.ok(at('claude-line-cut.js') > at('claude-card-diff.js') && at('claude-line-cut.js') < at('claude-diff-fold.js'), 'after the partners it uses, before the fold that cuts with it');
   assert.ok(at('claude-line-cut.css') > at('claude-diff-fold.css') && at('claude-diff-fold.css') > at('claude-whole-file.css') && at('claude-whole-file.css') > at('chat.css'));
