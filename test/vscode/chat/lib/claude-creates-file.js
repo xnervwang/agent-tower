@@ -134,7 +134,7 @@ async function run(t) {
 
     await widthTo(354);
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-creates-file]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-creates-file]'))), 'the message goes to the stand-in program', sentIn(log));
     const shortFolder = path.dirname(CREATES.short);
     const longFolder = path.dirname(CREATES.long);
 

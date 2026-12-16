@@ -67,7 +67,7 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', o.id)) return;
     const went = await k.send(f, logs.Work, ask(FIRST));
     const first = await answered(f, FIRST);
-    check(went && sentIn(logs.Work).includes(ask(FIRST)) && !sentIn(logs.Bare).length && !!first && !first.shown,
+    check(went && !!(await k.readIn(logs.Work, (w) => w === ask(FIRST))) && !sentIn(logs.Bare).length && !!first && !first.shown,
       'the message goes to the program of the Work channel, which answers it, with no sign-in page on the page',
       { work: sentIn(logs.Work), bare: sentIn(logs.Bare), page: first || await f.evaluate(readSignIn) });
     const startsBefore = startsIn(logs.Work).length;
@@ -86,7 +86,7 @@ async function run(t) {
     // CP3. The next message goes to the program that answered before, on Work.
     const went2 = await k.send(f, logs.Work, ask(SECOND));
     const second = await answered(f, SECOND);
-    check(went2 && sentIn(logs.Work).includes(ask(SECOND)) && !sentIn(logs.Bare).length && startsIn(logs.Work).length === startsBefore,
+    check(went2 && !!(await k.readIn(logs.Work, (w) => w === ask(SECOND))) && !sentIn(logs.Bare).length && startsIn(logs.Work).length === startsBefore,
       'the next message goes to the program that answered before, on the Work channel, and none to the Bare channel\'s',
       { work: sentIn(logs.Work), bare: sentIn(logs.Bare), startsBefore, starts: startsIn(logs.Work).length });
     check(!!second && !second.shown, 'it is answered, and no sign-in page is up', second || await f.evaluate(readSignIn));

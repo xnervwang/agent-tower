@@ -232,6 +232,7 @@ const NEEDS = {
   'claude-fresh-first-send': [],
   'claude-model-saved': [],
   'claude-dialog-close': [],
+  'claude-step-leftovers': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

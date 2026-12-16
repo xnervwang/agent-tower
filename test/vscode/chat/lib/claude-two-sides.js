@@ -109,7 +109,7 @@ async function run(t) {
   const beside = () => call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
     await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preview: false, preserveFocus: true }); return true;`, note);
   /* The file's tab closed and its group with it: the chat alone again. */
-  const alone = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg);
+  const alone = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg).fsPath);
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, note).catch(() => false);
   /* The Edit's box once the page has changed width from `from` and two reads 300 ms apart agree. */
   const settledFrom = async (from) => {
@@ -252,6 +252,10 @@ async function run(t) {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
     if (changedZoom) await update('window', 'zoomLevel', zoomWas).catch(() => {});
     await alone();
+    /* A tab of the note left open would go with the next step's messages as the editor's file. */
+    const left = await call(`return { tabs: vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg).fsPath).length,
+      groups: vscode.window.tabGroups.all.length };`, note).catch(() => null);
+    check(!!left && left.tabs === 0 && left.groups === 1, 'at its end no tab of sides-note.txt is left open, and the editor area is one group again', left);
     if (reopen) await reopen();
     await page.mouse.move(5, 5).catch(() => {});
     await conv.close();

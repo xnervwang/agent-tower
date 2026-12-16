@@ -135,7 +135,7 @@ async function run(t) {
 
     // LS1. An MCP call's box in 12px, a command's in .85em, both in the editor's font.
     const went = await k.send(f, log, '[turn:claude-look-sizes] look');
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-look-sizes]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-look-sizes]'))), 'the message goes to the stand-in program', sentIn(log));
     const boxes = await until(async () => { const x = await f.evaluate(readBoxes); return x.diag && x.shell && x.status === 'idle' ? x : null; }, 60000, 500);
     const seen = boxes || await f.evaluate(readBoxes);
     if (check(!!boxes && boxes.diag.text.includes(LOOK.problem) && boxes.shell.text.includes(LOOK.output),

@@ -138,7 +138,7 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-place-menu]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-place-menu]'))), 'the message goes to the stand-in program', sentIn(log));
     const asked = await until(() => f.evaluate((s) => !!document.querySelector(s) || null, ARROW), 30000, 300);
     if (!check(!!asked, `the turn asks to run ${PLACE.command}, its second answer with a place to change and the arrow at its end`, await f.evaluate(() => document.body.innerText.slice(-400)))) return;
 

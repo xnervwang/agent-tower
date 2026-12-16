@@ -80,7 +80,7 @@ async function run(t) {
       expect: 'The chat on the left, most of the editor area wide, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box one line: +, /, the context ring, the model\'s name, a pill "3 lines selected" with its lines icon and a ×, then the information, Focus view and sound buttons, the mode and the send button at the right end.' });
   }
 
-  await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg);
+  await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg).fsPath);
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, file).catch(() => {});
 }
 

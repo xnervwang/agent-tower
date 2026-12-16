@@ -4159,6 +4159,11 @@ async function main() {
     /* The close button in the head of Status, Slash commands, Context usage and Claude in Chrome: the one cross the
        panel's dialogs share, drawn in lines, in four themes, on the stand-in claude program (lib/claude-dialog-close.js). */
     if (!real && step('claude-dialog-close')) await require('./lib/claude-dialog-close').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What one step can leave to the next: a message the page shows before the program has read it, which a check of
+       what the program read waits for, and a file left open beside the chat, which goes with the next message unless
+       its tabs are closed, found by a path whose drive letter can differ in case from the tab's, on the stand-in claude
+       program (lib/claude-step-leftovers.js). */
+    if (!real && step('claude-step-leftovers')) await require('./lib/claude-step-leftovers').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

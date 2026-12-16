@@ -129,7 +129,7 @@ async function run(t) {
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
 
     const went = await k.send(f, log, `${TURN} tall=${TALL} many`);
-    check(went && sentIn(log).some((w) => w.startsWith(TURN)), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith(TURN))), 'the message goes to the stand-in program', sentIn(log));
     const capped = (x) => x && x.row && x.full && x.text.includes(CAP.tallFile) ? x : null;
     const first = await until(async () => capped(await f.evaluate(readCap)), 30000, 300);
     if (!check(!!first, 'the turn asks to run a long run of letters, and the card holds it in its box with a row under it', first || await f.evaluate(readCap))) return;

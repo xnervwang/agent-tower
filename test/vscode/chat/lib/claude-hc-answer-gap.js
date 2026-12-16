@@ -73,7 +73,7 @@ async function run(t) {
     f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-hc-answer-gap]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-hc-answer-gap]'))), 'the message goes to the stand-in program', sentIn(log));
 
     /* Puts theme [name, id, class] on and waits until the page's body has the theme's class, and no high contrast light
        class in the dark high contrast theme. */
