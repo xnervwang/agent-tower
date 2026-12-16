@@ -114,7 +114,7 @@ async function run(t) {
     placeWas = await f.evaluate((key) => { const v = localStorage.getItem(key); localStorage.setItem(key, 'localSettings'); return v; }, PLACE_KEY);
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-mcp-wrap]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-mcp-wrap]'))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(() => f.evaluate(readArrow), 30000, 300);
     if (!check(!!first, 'the turn asks to call getDiagnostics, its card\'s second answer ending in an arrow', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
     check(first.answer.opensPlaces, 'the arrow opens the places the grant may be kept in', first.answer);
