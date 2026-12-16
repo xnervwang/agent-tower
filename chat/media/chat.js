@@ -2470,6 +2470,14 @@
   const SU = AGENT === 'Claude Code' && window.SubagentUnread ? window.SubagentUnread.create(document, C.subagentOwner) : null;
   /* Whether the page has drawn a reset since it loaded, so a subagent the saved filter names can be looked for. */
   let drawnOnce = false;
+  /* A Claude Code page's Review PR #N on its empty page (claude-review-offer.js). */
+  if (AGENT === 'Claude Code' && window.ClaudeReviewOffer && welcomeEl) window.ClaudeReviewOffer.create({ el, icon, input, box: welcomeEl, commands: () => commands,
+    post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)),
+    empty: () => drawnOnce && !welcomeEl.classList.contains('log-has-rows'), visible: () => document.visibilityState !== 'hidden',
+    observe: (fn) => {
+      if (typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] });
+      document.addEventListener('visibilitychange', fn);
+    } });
   /* Ids of the folded permission requests; the page's saved state keeps them across a reload. */
   let foldedAsks = P.foldedRequests(kept.foldedRequests, '', false);
   let sideFrame = 0;
