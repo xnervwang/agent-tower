@@ -101,16 +101,26 @@ async function openClaude(t, env, name) {
     }
     return false;
   };
+  /* For a failed check: what the page and the stand-in show of a message that did not go. */
+  const seen = async () => ({
+    page: await f.evaluate(() => ({ input: document.getElementById('input').value, focus: document.activeElement ? `${document.activeElement.tagName}#${document.activeElement.id}.${document.activeElement.className}` : '',
+      conversation: document.body.dataset.conversation || '', status: document.body.dataset.status || '', agent: document.body.dataset.agent || '',
+      menu: (() => { const m = document.getElementById('menu'); return m && !m.hidden ? m.textContent.slice(0, 300) : ''; })(),
+      dialogs: [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], .cl-cover')].filter((d) => !d.hidden && d.getClientRects().length).map((d) => d.textContent.replace(/\s+/g, ' ').slice(0, 300)),
+      send: (() => { const b = document.getElementById('send'); return b ? { disabled: b.disabled, label: b.getAttribute('aria-label') || '' } : null; })() })).catch((e) => `not read: ${e.message}`),
+    tabs: await tabs().catch(() => null),
+    standIn: (() => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').slice(-8); } catch (e) { return `not read: ${e.message}`; } })(),
+  });
   const send = async (text, done = () => true, ms = 60000) => {
     const before = received().length;
-    if (!await type(text)) return null;
+    if (!await type(text)) { check(false, `${name}: the message typed in the box goes to the stand-in`, await seen()); return null; }
     return until(async () => {
       if (received().length <= before) return null;
       const r = await read();
       return r.status === 'idle' && done(r) ? r : null;
     }, ms, 300);
   };
-  return { id, f, type, send, read, received, close };
+  return { id, f, type, send, read, received, seen, close };
 }
 
 /* The box over the ring once `fn(box)` holds, the pointer on the ring; null when it does not within `ms`. */
