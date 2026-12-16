@@ -286,7 +286,8 @@
   /*
    * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
-   * has them; `counts` { added, removed } or null; `note` what it says of a review (`review`, reviewOf's), with
+   * has them; `counts` { added, removed, rough? } or null, `rough` when the change's lines were too many to compare in
+   * full; `note` what it says of a review (`review`, reviewOf's), with
    * `version` the words of its button ('' for none). After a review, Claude's change is not what Yes makes
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
@@ -306,7 +307,8 @@
     const rows = base ? cardRows(base.rows) : [];
     const shown = base ? { ...base, rows: edit ? rows.map(unnumbered) : rows } : null;
     const whole = !base || (tool === 'Write' && base.kind === 'write');
-    const counts = !whole && (!note || !theirs) && (base.added || base.removed) ? { added: base.added || 0, removed: base.removed || 0 } : null;
+    const counts = !whole && (!note || !theirs) && (base.added || base.removed)
+      ? { added: base.added || 0, removed: base.removed || 0, ...(base.rough === true ? { rough: true } : {}) } : null;
     return {
       change: shown,
       folder: folderOf(r.path, inFolder),
@@ -346,6 +348,18 @@
     if (counts.added > 0) out.push({ k: 'add', t: `+${counts.added.toLocaleString('en-US')}` });
     if (counts.removed > 0) out.push({ k: 'del', t: `−${counts.removed.toLocaleString('en-US')}` });
     return out;
+  }
+
+  /* What a screen reader says for the count of `change` ({ kind, added, removed }), as the panel's new look names its
+     count of a change's lines: "1 line added, 1 removed", both numbers said, a nought too, their thousands grouped; for a
+     new file (kind 'write', no line removed) its lines alone, "3 lines added". '' for no change. */
+  function countLabel(change) {
+    if (!change) return '';
+    const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+    const added = n(change.added);
+    const removed = n(change.removed);
+    const lines = `${added.toLocaleString('en-US')} line${added === 1 ? '' : 's'} added`;
+    return change.kind === 'write' && !removed ? lines : `${lines}, ${removed.toLocaleString('en-US')} removed`;
   }
 
   /* Whether Claude Code's second answer names only a switch of mode for this session, which the panel words plainly,
@@ -419,12 +433,13 @@
    * As the panel's menu does, `menu` is marked data-roving="pointer" as the pointer moves over it, and "keys" once a key
    * moves the focus among `items` or picks one (keys()), or the focus comes into it shown as the keys put it
    * (:focus-visible). The pointer leaving it marks it "keys" while the focus in it is shown so, else unmarks it. While it
-   * is marked "pointer" the row under the pointer is the one lit (claude-look.css); a key moves the focus on from that
-   * row (from()), and Enter or Space picks it (pressed()).
+   * is marked "pointer" the row under the pointer is the one lit, a key moves the focus on from that row (from()), and
+   * Enter or Space picks it (pressed()); while it is marked "keys" the row with the focus is lit and framed
+   * (claude-look.css).
    */
   function rovePlaceMenu(menu, items) {
     const mark = () => menu.getAttribute('data-roving');
-    const shown = () => { try { return !!menu.querySelector(':focus-visible'); } catch (_) { return false; } };
+    const shown = () => items.some((b) => typeof b.matches === 'function' && b.matches(':focus-visible'));
     const keys = () => { if (mark() !== 'keys') menu.setAttribute('data-roving', 'keys'); };
     const under = () => (mark() === 'pointer' && items.find((b) => typeof b.matches === 'function' && b.matches(':hover'))) || null;
     menu.addEventListener('pointermove', () => { if (mark() !== 'pointer') menu.setAttribute('data-roving', 'pointer'); });
@@ -560,7 +575,8 @@
    * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
    * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
    * focus left where it went. A mouse button pressed anywhere on the menu or beside it moves no focus, so the focus
-   * stays on the item it was on, and only the keys move it. `el(tag, cls, text)` makes its elements.
+   * stays on the item it was on, and only the keys move it. Keys reach the page's window, and so VS Code, as from the
+   * panel's menu, but for those that move in it; none answers the request. `el(tag, cls, text)` makes its elements.
    */
   function openPlaceMenu({ doc, el, anchor, card, places, place, tips, onPick, onClose }) {
     closePlaceMenu();
@@ -615,20 +631,24 @@
       const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.cc-place-item') : null;
       if (b) { e.stopPropagation(); close(b.dataset.place); }
     });
-    /* The page's own keys (the numbers that answer the request, Esc that declines it) wait while the menu is open. Enter
-       or Space with no modifier, while the pointer roves the menu, clicks the row under it in place of the one with the
-       focus. */
+    /* Keys go on to the page's window, and so to VS Code, as from the panel's menu, save Up, Down, Home and End
+       without a modifier, which move in the menu and go no further. Esc and Tab close it, and they and any other key
+       without Ctrl, Meta or Alt are marked taken (default prevented), so that the page's own keys, the numbers that
+       answer the request and Esc that declines it, skip them; Enter and Space are left to press the item with the
+       focus, except that with no modifier, while the pointer roves the menu, they click the row under it in place of
+       that item, and are taken too. */
     menu.addEventListener('keydown', (e) => {
-      e.stopPropagation();
       tip.hide();
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(''); return; }
-      if ((e.key === 'Enter' || e.key === ' ') && !(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.key === 'Enter' || e.key === ' ') && !e.shiftKey) {
         const b = rove.pressed();
         if (b) { e.preventDefault(); b.click(); }
         return;
       }
-      const to = menuStep(rove.from(doc.activeElement), e.key, items.length);
-      if (to >= 0) { e.preventDefault(); items[to].focus(); rove.keys(); }
+      const to = e.shiftKey ? -1 : menuStep(rove.from(doc.activeElement), e.key, items.length);
+      if (to >= 0) { e.preventDefault(); e.stopPropagation(); items[to].focus(); rove.keys(); return; }
+      if (e.key !== 'Enter' && e.key !== ' ') e.preventDefault();
     });
     doc.body.append(cover);
     anchor.setAttribute('data-open', '');
@@ -684,6 +704,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

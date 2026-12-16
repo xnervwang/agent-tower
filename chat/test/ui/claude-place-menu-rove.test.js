@@ -19,6 +19,26 @@ const RC = require('../../media/claude-request-card.js');
 const { fakeEl, fire, fakeDocument } = require('./codex-fake-page');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const P = 'body:not([data-agent="Codex"])';
+/* The parts of selector list `head` between its commas outside brackets. */
+const topLevel = (head) => {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of head) {
+    if (ch === '(' || ch === '[') depth++;
+    if (ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  return [...out, cur].map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+};
+/* The sheet's rules, one { selector, decl } for each selector of each rule; the rules inside an @media block are read
+   as if outside it. */
+const RULES = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m) => {
+  const decl = {};
+  for (const part of m[2].split(';')) { const at = part.indexOf(':'); if (at > 0) decl[part.slice(0, at).trim()] = part.slice(at + 1).trim(); }
+  return topLevel(m[1].replace(/^[\s\S]*@[^{]*$/, '')).map((selector) => ({ selector, decl }));
+});
+const of = (selector) => Object.assign({}, ...RULES.filter((r) => r.selector === selector).map((r) => r.decl));
 const PLACES = ['localSettings', 'userSettings', 'projectSettings', 'session'];
 
 /*
@@ -45,10 +65,8 @@ function opened() {
   const items = menu.children;
   let under = null;
   let visible = false;
-  const find = menu.querySelector.bind(menu);
-  menu.querySelector = (s) => (s === ':focus-visible' ? (visible && menu.contains(doc.activeElement) ? doc.activeElement : null) : find(s));
   for (const b of items) {
-    b.matches = (s) => s === ':hover' && b === under;
+    b.matches = (s) => (s === ':hover' && b === under) || (s === ':focus-visible' && visible && doc.activeElement === b);
     b.click = () => { state.clicked.push(b); fire(menu, 'click', { target: b }); };
   }
   state.moves = 0;
@@ -140,10 +158,11 @@ test('the pointer leaving the menu leaves it marked keys while the focus there i
   assert.equal(b.doc.activeElement, b.items[3], 'the pointer moves no focus');
 });
 
-test('the style sheet lights the row under the pointer only while the menu is marked pointer, and draws a menu marked keys as an unmarked one', () => {
-  const heads = [...CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim().replace(/\s+/g, ' ')).filter((h) => h.includes('cc-place'));
-  const marked = heads.filter((h) => h.includes('data-roving'));
-  assert.ok(marked.length >= 3, 'the pointer\'s rules are there');
-  for (const h of marked) assert.match(h, /\.cc-place-menu\[data-roving="pointer"\] \.cc-place-item:(hover|focus)\b/, `${h}: for the pointer's mark alone`);
-  assert.ok(marked.some((h) => /\[data-roving="pointer"\] \.cc-place-item:hover$/.test(h)) && marked.some((h) => /\[data-roving="pointer"\] \.cc-place-item:focus$/.test(h)));
+test('the style sheet lights the row under the pointer only while the menu is marked pointer, and takes the fill and ring from the row with the focus while it is marked', () => {
+  const lit = RULES.filter((r) => /\.cc-place-menu\[data-roving[^\]]*\] \.cc-place-item:hover/.test(r.selector) && 'background' in r.decl);
+  assert.ok(lit.length >= 2, 'the row under the pointer is lit, in a high contrast theme too');
+  for (const r of lit) assert.ok(r.selector.includes('.cc-place-menu[data-roving="pointer"] '), `${r.selector}: for the pointer's mark alone`);
+  const lost = of(`${P} .cc-place-menu[data-roving] .cc-place-item:focus`);
+  assert.deepEqual([lost.background, lost['box-shadow']], ['transparent', 'none'], 'the row with the focus without its fill and ring under either mark, the keys\' mark lighting it again');
+  assert.equal(of(`${P} .cc-place-item:hover`).background, 'transparent', 'no fill under a pointer that has not moved over the menu');
 });

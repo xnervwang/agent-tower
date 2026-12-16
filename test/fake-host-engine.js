@@ -11,6 +11,7 @@
  *   "askplan"      asks to approve a plan (Claude Code's ExitPlanMode), the same way
  *   "askform"      asks a question with a form, answered through respondQuestion(), and ends the turn then
  *   "stream <n>"   sends n text deltas 20 ms apart
+ *   "streamask <n>"  the same, then asks for a permission as "ask" does, as a turn that runs a while before it asks
  *   "pend"         ends with a `pending` event of one timer; "unpend" with an empty one
  *   "leave"        leaves a detached command running, and a background command that ends in the same turn; "unleave"
  *                  ends the detached command
@@ -81,7 +82,15 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
           if (!c.title) { c.title = text; rec.title = text; emit({ type: 'title', title: text }); }
           const cmd = String(text).split('\n').pop();
           const m = /^stream (\d+)$/.exec(cmd);
-          if (cmd === 'ask') {
+          const later = /^streamask (\d+)$/.exec(cmd);
+          if (later) {
+            for (let i = 0; i < Number(later[1]); i++) { emit({ type: 'text', delta: `${i},` }); await new Promise((r) => setTimeout(r, 20)); }
+            const requestId = `p${n}`;
+            c.status = 'waiting'; c.waitingTool = 'bash'; c.waitingKind = 'permission';
+            const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });
+            c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
+            emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
+          } else if (cmd === 'ask') {
             const requestId = `p${n}`;
             c.status = 'waiting'; c.waitingTool = 'bash'; c.waitingKind = 'permission';
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });

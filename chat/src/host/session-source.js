@@ -13,8 +13,8 @@
  *   elsewhere  the terminal interface, `opencode run`, the background service (src/opencode/elsewhere.js), read every
  *              SCAN_MS (SLOW_SCAN_MS on macOS and Windows, where a reading starts processes) while the list asks for
  *              rows, again when the terminal interface's tabs change, and again after OpenCode's database changes,
- *              but not within RESCAN_MS of the last reading; at once when a page saw the `opencode run` that wrote
- *              its conversation end (processesChanged()). The core finds the other VS Code windows itself.
+ *              but not within RESCAN_MS of the last reading; at once when a page saw the `opencode run` that writes
+ *              its conversation start or end (processesChanged()). The core finds the other VS Code windows itself.
  *   kind       'subagent' for a session with a parent, 'background' for one an `opencode run` created, 'empty' for one
  *              with no message (it never ran a turn and is no fork), else 'user'.
  *   folders    the window's folders and the folders below them, and the linked worktrees of their repositories, which
@@ -705,9 +705,9 @@ function createSessionSource(deps) {
 
     /* Called by the extension after a change it made; the next reading takes it in from OpenCode's database at once. */
     changed() { own = true; account.at = 0; fire(); accountChanged.fire(); },
-    /* Called when a page saw the program that wrote its conversation end (src/opencode/outside.js): what runs elsewhere
-       is read again at once, also within RESCAN_MS of the last reading, so that the row stops running there as the tab
-       lets go of it. Nothing is read while the list reads no rows. */
+    /* Called when a page saw the program that writes its conversation start or end (src/opencode/outside.js): what
+       runs elsewhere is read again at once, also within RESCAN_MS of the last reading, so that the row runs there as
+       the tab is held and stops running there as the tab lets go of it. Nothing is read while the list reads no rows. */
     processesChanged() { if (timers.length) rescanNow(); },
     /* Called with news of conversation `id`, such as a turn starting or ending, or its title being read again. The rows
        are built again, and OpenCode's database is read for them as for a change made elsewhere (session-index.js

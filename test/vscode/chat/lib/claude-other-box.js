@@ -121,7 +121,7 @@ async function run(t) {
         `${name}: with the focus, the edge and a ${RING[name]}px ring inside it in the page's accent`, { edge: e.edge, ring: e.ring, want: want.accent });
       check(same(e.fill, want.lit), `${name}: with the focus, on ${name === 'dark' ? "the card's dark well" : "the input's own background"}`, { fill: e.fill, want: want.lit });
       if (name === 'dark') {
-        await shot('claude-other-box-01-dark', { features: ['claude-other-box'], part: EDITOR, expect: 'A Claude Code tab in Dark Modern, the question card over the message box asking "Which fruit?" with "1 Apple", "2 Banana" and "3 Other", Other picked. Under the word Other, as wide as it, a box with a blue edge and "Type your answer…" in mid grey, as grey as the descriptions "A crisp one" and "A soft one", on a fill a little darker than the card. Not: the placeholder darker grey than those descriptions, a grey edge, or a ring outside the box.' });
+        await shot('claude-other-box-01-dark', { features: ['claude-other-box'], part: EDITOR, expect: 'A Claude Code tab in Dark Modern, the question card over the message box asking "Which fruit?" with "Apple", "Banana" and "Other", Other picked; with the focus in Other\'s box no answer shows its number. Under the word Other, as wide as it, a box with a blue edge and "Type your answer…" in mid grey, as grey as the descriptions "A crisp one" and "A soft one", on a fill a little darker than the card. Not: the placeholder darker grey than those descriptions, a grey edge, or a ring outside the box.' });
       }
 
       /* Typed in. */

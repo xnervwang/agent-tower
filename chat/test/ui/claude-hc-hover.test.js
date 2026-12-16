@@ -6,9 +6,9 @@
 /*
  * The row under the pointer, as the Claude Code panel's new look draws it, on a Claude Code or OpenCode page
  * (media/claude-look.css, media/claude-request-card.js rovePlaceMenu). In the menu of places the row under the pointer
- * is the one lit once the pointer has moved over the menu, which is then marked data-roving="pointer": the row with the
- * focus loses its fill and ring until the pointer leaves the menu or a key moves the focus, a key moving it on from the
- * row under the pointer and marking the menu "keys". In a high contrast theme that row is on the list's hover fill inside a dashed 1px line of the
+ * is the one lit once the pointer has moved over the menu, which is then marked data-roving: the row with the focus
+ * loses its fill and ring until the pointer leaves the menu or a key moves the focus, a key moving it on from the row
+ * under the pointer and marking the menu data-roving="keys" (claude-place-keys.test.js). In a high contrast theme that row is on the list's hover fill inside a dashed 1px line of the
  * accent; an answer of the question card under the pointer is framed so too while the focus is not on it, and on the
  * list's hover fill in a light high contrast theme.
  */
@@ -96,7 +96,8 @@ const beats = (x, y) => cmp(spec(x), spec(y)) > 0 || (cmp(spec(x), spec(y)) === 
 const P = 'body:not([data-agent="Codex"])';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
 const HCL = 'body.vscode-high-contrast-light:not([data-agent="Codex"])';
-const ROVING = `${P} .cc-place-menu[data-roving="pointer"]`;
+const ROVING = `${P} .cc-place-menu[data-roving]`;
+const POINTER = `${P} .cc-place-menu[data-roving="pointer"]`;
 const ANSWER = '.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
 const FOCUSED = ':has(> input:not(.q-other):focus)';
 
@@ -112,8 +113,8 @@ test('the menu of places: the row under the pointer is filled only once the poin
   assert.deepEqual([focus.background, focus['box-shadow']], ['var(--at-fill)', 'inset 0 0 0 1px var(--at-accent)'], 'the row with the focus filled and ringed');
   const lost = of(`${ROVING} .cc-place-item:focus`);
   assert.deepEqual([lost.background, lost['box-shadow']], ['transparent', 'none'], 'while the pointer roves, the row with the focus without either');
-  assert.equal(of(`${ROVING} .cc-place-item:hover`).background, 'var(--at-fill)', 'and the row under it on the faint fill');
-  assert.ok(beats(`${ROVING} .cc-place-item:hover`, `${ROVING} .cc-place-item:focus`), 'the row with the focus under the pointer keeps the fill');
+  assert.equal(of(`${POINTER} .cc-place-item:hover`).background, 'var(--at-fill)', 'and the row under it on the faint fill');
+  assert.ok(beats(`${POINTER} .cc-place-item:hover`, `${ROVING} .cc-place-item:focus`), 'the row with the focus under the pointer keeps the fill');
   assert.ok(beats(`${ROVING} .cc-place-item:focus`, `${P} .cc-place-item:focus`));
   assert.ok(beats(`${P} .cc-place-item:hover`, '.cc-place-item:hover'), 'the base sheet\'s own fill under the pointer is not drawn');
   assert.equal(of('.cc-place-item:hover', CHAT_RULES).background, 'var(--vscode-menu-selectionBackground, var(--at-fill-hover))');
@@ -181,7 +182,7 @@ test('the menu of places is marked data-roving from the pointer\'s first move ov
   assert.equal(doc.activeElement, items[1], 'the pointer moves no focus');
 });
 
-test('while the pointer roves a key moves the focus on from the row under it, and the menu is marked keys', () => {
+test('while the pointer roves a key moves the focus on from the row under it, and the menu is marked "keys"', () => {
   const { doc, menu, items, hover } = opened();
   fire(menu, 'pointermove');
   hover(items[2]);
@@ -189,7 +190,7 @@ test('while the pointer roves a key moves the focus on from the row under it, an
   assert.equal(doc.activeElement, items[3], 'the row after the one under the pointer, not after the one with the focus');
   assert.equal(menu.getAttribute('data-roving'), 'keys');
   fire(menu, 'keydown', { key: 'ArrowDown' });
-  assert.equal(doc.activeElement, items[0], 'and on from the focus once the keys have taken over');
+  assert.equal(doc.activeElement, items[0], 'and on from the focus once it is marked "keys"');
 
   fire(menu, 'pointermove');
   hover(items[3]);
