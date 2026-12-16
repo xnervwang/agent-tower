@@ -4394,6 +4394,11 @@ async function main() {
        row; cut on a page 346 pixels wide with "… N more characters" after it, Show more and Open diff under the lines, in
        a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-long-lines.js). */
     if (!real && step('claude-long-lines')) await require('./lib/claude-long-lines').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* How a Claude Code page's call row folds the removed lines of an edit that changes all of its 14 lines, as the
+       Claude Code panel's new look does: 2 of them, "12 more removed lines" and 3 added on a page 346 pixels wide, 3,
+       "11 more removed lines" and 6 on one 566 pixels wide, the row's button showing them all, in a dark, a light and a
+       high contrast theme, on the stand-in claude program (lib/claude-removed-fold.js). */
+    if (!real && step('claude-removed-fold')) await require('./lib/claude-removed-fold').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
