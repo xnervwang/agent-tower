@@ -263,6 +263,8 @@ const SCRIPTS = Object.freeze([
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
   ['media', 'claude-command-edit.js'],
+  /* After claude-command-edit.js, whose «U+XXXX» it uses. */
+  ['media', 'claude-grant-shown.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
   ['media', 'mermaid-view.js', 'library'],

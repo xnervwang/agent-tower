@@ -4489,6 +4489,11 @@ async function main() {
        of its names, written with one separator as the Claude Code panel writes it, its hover the path as asked, in a
        dark and a light theme, on the stand-in claude program (lib/claude-card-folder-runs.js). */
     if (!real && step('claude-card-folder-runs')) await require('./lib/claude-card-folder-runs').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The characters that turn the direction of the text in what the second answer of a Claude Code request allows,
+       written out as the Claude Code panel's new look writes them there, «U+202E» in a command's rule and <U+2066> in a
+       folder and a path's rule, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-grant-hidden.js). */
+    if (!real && step('claude-grant-hidden')) await require('./lib/claude-grant-hidden').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
