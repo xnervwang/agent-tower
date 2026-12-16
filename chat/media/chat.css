@@ -8986,8 +8986,9 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   outline-offset: -1px;
 }
 /* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
-   the model's name goes over them first (below), then is cut short, and only in a box narrower than a side bar ever is
-   do the changes and history buttons give way; the send button stays at the end. */
+   the model's name goes over them first (below), then is cut short, and only in a narrow box do the changes button
+   (under 290px) and the history button (under 250px, so that a 289px side bar keeps the Claude Code panel's two lines)
+   give way; the send button stays at the end. */
 body[data-agent] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
@@ -9085,7 +9086,7 @@ body[data-agent] #composer {
     display: none;
   }
 }
-@container tools (max-width: 240px) {
+@container tools (max-width: 250px) {
   body[data-agent] #tools #historyBtn {
     display: none;
   }
