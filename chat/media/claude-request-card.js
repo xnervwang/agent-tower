@@ -16,7 +16,8 @@
  * - Changes of it rejected one at a time in its diff tab: the host says how many of Claude's changes there are
  *   (`total`) and how many were rejected, with the change that is left (a 'diffReview' message, reviewOf). The card
  *   then says so (reviewNote) and shows what is left, its own lines counted; Show Claude's version shows the change
- *   Claude asked for, and Hide Claude's version goes back.
+ *   Claude asked for, and Hide Claude's version goes back. Once all of it is rejected the card offers no Yes, and the
+ *   keys of the two Yes answers press No (rejectsAll, keyedButton).
  * - Where the second answer keeps its grant: a menu of the places the request offers, in the panel's order and words,
  *   the place chosen checked (menuPlaces, openPlaceMenu).
  * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
@@ -129,6 +130,20 @@
       notApplied: !!note && theirs,
       hidesChange: all && !claudes,
     };
+  }
+
+  /* Whether every one of Claude's changes in file request `req` was rejected in the diff tab (`review`, reviewOf's).
+     The card then offers no Yes, as the panel's does: No is its highlighted answer. */
+  function rejectsAll(req, review) {
+    const r = req && typeof req === 'object' ? req : {};
+    return FILE_TOOLS.has(String(r.tool || '')) && !!review && review.total > 0 && review.rejected >= review.total;
+  }
+  /* The answer number key `key` presses among `buttons` (each with `dataset.key` and `dataset.decision`), or null. On a
+     card whose change was all rejected (`noYes`), the keys of the two Yes answers press No as No's own key does. */
+  function keyedButton(key, buttons, noYes) {
+    const list = (Array.isArray(buttons) ? buttons : []).filter((b) => b && b.dataset && !b.hidden && !b.disabled);
+    if (noYes && /^[123]$/.test(String(key))) return list.find((b) => b.dataset.decision === 'deny') || null;
+    return list.find((b) => b.dataset.key === String(key)) || null;
   }
 
   /* The pieces of `counts` as the card writes them: "+2" and "−2", each only when it is not nought. */
@@ -254,6 +269,6 @@
     return (Array.isArray(buttons) ? buttons : []).find((b) => b && b.dataset && b.dataset.decision && !b.hidden && !b.disabled) || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, fileCard, countParts, plainGrant, menuPlaces, menuSpot, menuStep, openPlaceMenu,
-    closePlaceMenu, entersAnswer, highlighted, MENU_ORDER, MENU_WORDS };
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, fileCard, rejectsAll, keyedButton, countParts, plainGrant, menuPlaces, menuSpot,
+    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, MENU_ORDER, MENU_WORDS };
 }));

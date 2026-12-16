@@ -1934,6 +1934,13 @@ body .permission.settled {
 .question.cc-ask.cc-tabs .q-other-row .q-other {
   margin-top: 4px;
 }
+/* How many are answered, at the right end of Next question, in the button's own colour. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
+  margin: 0 0 0 auto;
+  color: inherit;
+  opacity: 0.85;
+  font-weight: 400;
+}
 
 /* Questions: one row for each choice, as in the permission box. */
 .q-form {

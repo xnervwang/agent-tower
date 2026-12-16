@@ -7,9 +7,11 @@
  * Claude Code's request and question cards as the Claude Code panel's new look draws them (media/claude-request-card.js
  * and its wiring in media/chat.js): an edit or a write with its folder, what it does to the file and its lines counted,
  * one unchanged line kept beside each change; what a review in the diff tab rejected, which the host tells the page
- * each time a change is decided; the menu of the places a grant may be kept in; Enter in the empty message box
+ * each time a change is decided, and the card with only No once all of it is rejected; the diff tab's bars numbered
+ * among the changes the right side has; the menu of the places a grant may be kept in; Enter in the empty message box
  * answering the request; and the question card headed by its questions' headers, its question in bold, Other a choice
- * of its own. The Codex page's cards keep their own look.
+ * of its own, every description shown and the count inside Next question. The Codex and OpenCode pages' cards keep
+ * their own look.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -307,4 +309,107 @@ test("the Codex page's question card keeps its look: its headers over the questi
   assert.match(PAGE, /if \(askedMany > 1\) entry\.name\.textContent = `\$\{askedMany\} questions`;/);
   assert.match(PAGE, /const askedMany = asking && NEW_LOOK && AGENT === 'Claude Code' && asked && asked\.item \? \(asked\.item\.fields \|\| \[\]\)\.length : 0;/,
     'several questions waiting are "N questions" on a Claude Code page only');
+});
+
+/* ---------- the diff tab's bars are numbered as Claude Code's own diff numbers them ---------- */
+
+const R = require('../../src/ui/diff-review');
+const { createChangeBars } = require('../../src/ui/change-bars');
+
+/* The bars drawn for one review in a fake VS Code with the comments API, and their titles in order. */
+function barsOf(review) {
+  const threads = [];
+  class Range { constructor(a) { this.startLine = a; } }
+  const vscode = {
+    Range, ThemeColor: class {}, CommentMode: { Preview: 1 }, CommentThreadCollapsibleState: { Collapsed: 0, Expanded: 1 },
+    comments: { createCommentController: () => ({ createCommentThread(uri, range, comments) { const t = { uri, range, comments, dispose() { t.gone = true; } }; threads.push(t); return t; }, dispose() {} }) },
+    window: {},
+  };
+  const uri = { toString: () => 'agenttowerchat-diff:/req-dd5/after/notes.txt', scheme: 'agenttowerchat-diff' };
+  const bars = createChangeBars(vscode, { reviews: () => [{ uri, review }], scheme: 'agenttowerchat-diff' });
+  return { refresh: () => bars.refresh(), titles: () => threads.filter((t) => !t.gone).sort((a, b) => a.range.startLine - b.range.startLine).map((t) => t.label) };
+}
+
+test('a bar is numbered among the changes the right side has, an accepted one too; one left alone is "this change"', () => {
+  const before = 'a\nb\nc\nd\ne\nf\n';
+  const after = 'a\nB\nc\nd\ne\nF\n';
+  const accepted = R.createReview(before, after);
+  const a = barsOf(accepted);
+  a.refresh();
+  assert.deepEqual(a.titles(), ['Accept or reject change 1 of 2', 'Accept or reject change 2 of 2']);
+  accepted.accept(accepted.left()[0].key);
+  a.refresh();
+  assert.deepEqual(a.titles(), ['Accept or reject change 2 of 2'], 'the one left after accepting the first is still the second of two');
+  const rejected = R.createReview(before, after);
+  const r = barsOf(rejected);
+  r.refresh();
+  rejected.rejectChange(rejected.left()[0].key);
+  r.refresh();
+  assert.deepEqual(r.titles(), ['Accept or reject this change'], 'a rejected change is no longer one of the right side\'s');
+  const single = R.createReview('x\n', 'y\n');
+  const s = barsOf(single);
+  s.refresh();
+  assert.deepEqual(s.titles(), ['Accept or reject this change']);
+});
+
+/* ---------- a change all rejected leaves only No ---------- */
+
+/* The lines of the permission fill that hide the two Yes answers, run for a page of `agent`. */
+const RC_LINE = (PAGE.match(/\n {2}const RC = (AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null);\n/) || [])[1];
+const NO_YES = slice('        entry.rejectsAll = ', '        /* allowSession says what it grants');
+function cardOf(agent, review) {
+  const rc = new Function('AGENT', 'window', `return ${RC_LINE};`)(agent, { ClaudeRequestCard: RC });
+  const b = (decision, key, cls = '') => ({ dataset: { decision, key }, hidden: false, disabled: false, className: cls, classList: { on: new Set(cls ? [cls] : []), toggle(c, v) { if (v) this.on.add(c); else this.on.delete(c); } } });
+  const entry = { choiceKey: '', decide: [b('allowOnce', '1', 'primary'), b('allowSession', '2'), b('deny', '3')] };
+  const req = { kind: 'write', tool: 'Write', path: '/w/project/pyproject.toml', hasDiff: true };
+  new Function('entry', 'decided', 'RC', 'NEW_LOOK', 'req', 'diffReviews', 'item', NO_YES)(entry, false, rc, true, req, new Map([['req-ee6', review]]), { requestId: 'req-ee6' });
+  return { entry, shown: entry.decide.filter((x) => !x.hidden).map((x) => x.dataset.decision), noFilled: entry.decide[2].classList.on.has('primary') };
+}
+
+test('once all of a Claude Code change is rejected, the card offers no Yes: No is highlighted and keys 1 to 3 press it', () => {
+  assert.ok(RC_LINE && NO_YES.includes('RC.rejectsAll'), 'the page has the lines');
+  const all = RC.reviewOf({ type: 'diffReview', requestId: 'req-ee6', total: 2, rejected: 2, change: null });
+  const some = RC.reviewOf({ type: 'diffReview', requestId: 'req-ee6', total: 2, rejected: 1, change: null });
+  assert.equal(RC.rejectsAll({ tool: 'Write', path: '/w/a' }, all), true);
+  assert.equal(RC.rejectsAll({ tool: 'Write', path: '/w/a' }, some), false);
+  assert.equal(RC.rejectsAll({ tool: 'Bash', command: 'ls' }, all), false);
+  assert.equal(RC.rejectsAll({ tool: 'Edit', path: '/w/a' }, null), false);
+  const claude = cardOf('Claude Code', all);
+  assert.deepEqual([claude.shown, claude.noFilled], [['deny'], true], 'only No, filled as the highlighted answer');
+  assert.equal(RC.highlighted(claude.entry.decide).dataset.decision, 'deny', 'and Enter in the empty box presses it');
+  for (const key of ['1', '2', '3']) assert.equal(RC.keyedButton(key, claude.entry.decide, true).dataset.decision, 'deny', key);
+  assert.equal(RC.keyedButton('4', claude.entry.decide, true), null, '4 still goes to the box for what to do instead');
+  assert.equal(RC.keyedButton('1', claude.entry.decide, false), null, 'without the rule a hidden answer has no key');
+  const partly = cardOf('Claude Code', some);
+  assert.deepEqual([partly.shown, partly.noFilled], [['allowOnce', 'allowSession', 'deny'], false], 'some rejected: Yes stays');
+  assert.match(PAGE, /const declines = entry && entry\.rejectsAll && RC \? RC\.keyedButton\(e\.key, entry\.decide, true\) : null;\n\s*if \(declines\) \{ e\.preventDefault\(\); answer\(entry, declines\.dataset\.decision\); return; \}/);
+});
+
+test("a Codex or an OpenCode request's card keeps its three answers whatever the host says of a review", () => {
+  const all = RC.reviewOf({ type: 'diffReview', requestId: 'req-ee6', total: 2, rejected: 2, change: null });
+  for (const agent of ['Codex', 'OpenCode']) {
+    const card = cardOf(agent, all);
+    assert.deepEqual([card.shown, card.noFilled, !!card.entry.rejectsAll], [['allowOnce', 'allowSession', 'deny'], false, false], agent);
+  }
+});
+
+/* ---------- the question card's descriptions and its count ---------- */
+
+test("an answer's description shows even when it says what its name does, and how many are answered is inside Next question", () => {
+  const same = { requestId: 'req-ff7', fields: [field('q1', 'Tea or coffee?', 'Drink', ['Tea', 'Coffee']), field('q2', 'Red or blue?', 'Color', ['Red', 'Blue'])] };
+  for (const f of same.fields) for (const o of f.options) o.description = o.label;
+  const claude = askCard('Claude Code', same, true);
+  const hints = (card) => card.form.children[0].children.filter((c) => /q-option/.test(c.className) && !/q-other-row/.test(c.className))
+    .map((row) => (row.children.find((c) => c.className === 'q-hint') || {}).textContent || '');
+  assert.deepEqual(hints(claude), ['Tea', 'Coffee']);
+  assert.ok(claude.qCount.parentNode === claude.submit, 'the count is inside the main button');
+  const opt = claude.form.children[0].children.find((c) => /q-option/.test(c.className)).children.find((c) => c.tagName === 'INPUT');
+  opt.checked = true;
+  fire(claude.form, 'change', { target: opt });
+  assert.equal(claude.qCount.textContent, '1 of 2 answered');
+  assert.ok(claude.qCount.parentNode === claude.submit && claude.submit.textContent === 'Next question1 of 2 answered', 'after its words');
+  assert.match(CSS, /\.question\.cc-ask\.cc-tabs \.perm-actions button\.q-submit \.q-count \{\n\s*margin: 0 0 0 auto;/, 'at its right end');
+  const codex = askCard('Codex', { requestId: 'req-ff8', fields: same.fields.map((f) => ({ ...f, title: f.description, description: f.title })) }, false);
+  assert.deepEqual(hints({ form: { children: [codex.form.children[1]] } }), ['', ''], "the Codex page's card leaves out a description that repeats the name");
+  assert.ok(codex.qCount.parentNode === codex.actions, "and keeps the count beside its button");
 });

@@ -2953,7 +2953,8 @@
           i.checked = defaults.includes(o.value);
           if (cc) label.append(el('span', 'q-num', String(n + 1)));
           label.append(i, el('span', null, o.label));
-          if (o.description && o.description !== o.label) label.append(el('span', 'q-hint', o.description));
+          /* The Claude Code panel's new look writes an answer's description under it even when it says what its name does. */
+          if (o.description && (o.description !== o.label || entry.ccTabs)) label.append(el('span', 'q-hint', o.description));
           box.append(label);
           inputs.push(i);
         });
@@ -3111,6 +3112,8 @@
       const next = entry.nextQuestion();
       put(entry.submit, next >= 0 ? 'Next question' : 'Submit answers');
       put(entry.qCount, done > 0 && done < boxes.length ? `${done} of ${boxes.length} answered` : '');
+      /* The Claude Code panel's new look writes how many are answered inside the main button, at its right end. */
+      if (entry.ccTabs && entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
       if (entry.hint && !(entry.item && entry.item.decision)) {
         put(entry.hint, next >= 0 ? (isAnswered(entry.qPage) ? 'Enter to continue · Esc to cancel' : 'Esc to cancel') : done ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
       }
@@ -5940,6 +5943,11 @@
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
         }
+        /* A Claude Code edit or write all of whose change was rejected in the diff tab offers no Yes, as the Claude Code
+           panel's card does: No is its highlighted answer, and 1 to 3 all press it (RC.keyedButton). */
+        entry.rejectsAll = !decided && !entry.choiceKey && !!RC && NEW_LOOK && RC.rejectsAll(req, diffReviews.get(item.requestId));
+        if (entry.rejectsAll) { entry.decide[0].hidden = true; entry.decide[1].hidden = true; }
+        if (RC && !entry.choiceKey) entry.decide[2].classList.toggle('primary', !!entry.rejectsAll);
         /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. The answers
            an agent lists itself (paintChoices) keep their own words. */
         if (!entry.choiceKey) {
@@ -9080,6 +9088,9 @@
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
+      /* On a Claude Code request all of whose change was rejected, the keys of the two Yes answers press No. */
+      const declines = entry && entry.rejectsAll && RC ? RC.keyedButton(e.key, entry.decide, true) : null;
+      if (declines) { e.preventDefault(); answer(entry, declines.dataset.decision); return; }
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
