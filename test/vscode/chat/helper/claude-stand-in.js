@@ -37,7 +37,8 @@
  * --version and exits at once in either case, reading nothing from its input.
  *
  * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
- * message it reads ({ pid, received }).
+ * message it reads ({ pid, received }). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
+ * milliseconds after it starts, as a program slow to start.
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
@@ -241,7 +242,7 @@ function main() {
 
   let buf = '';
   process.stdin.setEncoding('utf8');
-  process.stdin.on('data', (d) => {
+  const listen = () => process.stdin.on('data', (d) => {
     buf += d;
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
@@ -262,6 +263,10 @@ function main() {
       }
     }
   });
+  /* CLAUDE_STAND_IN_START_MS: a program slow to start, which reads nothing, initialize included, for that long; what
+     the engine writes meanwhile waits in the pipe. */
+  const startMs = Math.max(0, Math.min(60000, Number(process.env.CLAUDE_STAND_IN_START_MS) || 0));
+  if (startMs) setTimeout(listen, startMs); else listen();
   process.stdin.on('end', () => { ended = true; if (!running) process.exit(0); });
 }
 

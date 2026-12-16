@@ -103,6 +103,12 @@
     return dir(shown) || dir(p);
   }
 
+  /* Folder `folder` cut after each slash or backslash, the pieces the card's folder line may wrap between, as the
+     panel's new look wraps a path: "/a/b" is "/", "a/" and "b". */
+  function folderParts(folder) {
+    return String(folder || '').split(/(?<=[\\/])/).filter(Boolean);
+  }
+
   /* A row of a change without its line numbers. */
   const unnumbered = (r) => {
     const { o, n, ...rest } = r;
@@ -298,6 +304,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS };
 }));

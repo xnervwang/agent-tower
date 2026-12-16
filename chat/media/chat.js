@@ -6181,7 +6181,8 @@
     }
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
-    put(entry.fileDir, file.folder);
+    /* The folder may wrap after each of its slashes (chat.css .cc-file-dir). */
+    if (entry.fileDir.textContent !== file.folder) entry.fileDir.replaceChildren(...RC.folderParts(file.folder).flatMap((t, i) => [...(i ? [el('wbr')] : []), document.createTextNode(t)]));
     entry.fileDir.title = (entry.item && entry.item.request && entry.item.request.path) || '';
     const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
@@ -13409,6 +13410,10 @@
       noteAsks();
     }
   });
+  /* An Enter or a click on the send button before the page has heard from the host, the one pressed before this script
+     ran included, is done once it has (media/early-send.js): told each message's type after the listener above. */
+  const ES2 = window.EarlySend ? window.EarlySend.create({ win: window, input, form, update: () => updateMenu(), keeper: window.ChatEarlyKeys }) : null;
+  if (ES2) window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));
 
   const saved = api.getState();
   /* The sidebar's pages share one saved state: a draft saved there for another conversation is not this one's, and the
