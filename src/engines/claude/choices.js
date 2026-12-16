@@ -152,20 +152,46 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
   };
 }
 
+/* How many links userSetting() follows from the settings file to the file it writes. */
+const LINK_HOPS = 40;
+
+/* The file that a link `file` ends in, followed one link at a time so that the end may not exist yet; `file` itself when
+   it is not a link. */
+function linkEnd(file) {
+  let p = file;
+  for (let i = 0; i < LINK_HOPS; i++) {
+    let to;
+    try { to = fs.readlinkSync(p); } catch (_) { return p; }
+    p = path.resolve(path.dirname(p), to);
+  }
+  return p;
+}
+
 /*
  * Sets `key` of Claude Code's user settings in the folder `config` to `value`, or takes it out for undefined, keeping the
  * file's other keys; nothing is written when the file is there and is not a JSON object. Returns whether it wrote.
+ * As Claude Code's panel saves the file: a byte order mark before the JSON is read past; a settings file that is a link
+ * stays one, its target is written; and outside Windows the file keeps its permission bits.
  */
 function userSetting(config, key, value) {
   if (!config || !key) return false;
   const file = path.join(config, 'settings.json');
   let d = {};
-  try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (!e || e.code !== 'ENOENT') return false; d = {}; }
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    d = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  } catch (e) { if (!e || e.code !== 'ENOENT') return false; d = {}; }
   if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
   if (value === undefined ? !(key in d) : d[key] === value) return false;
   if (value === undefined) delete d[key]; else d[key] = value;
   fs.mkdirSync(config, { recursive: true });
-  writeAtomic(file, JSON.stringify(d, null, 2) + '\n');
+  const target = linkEnd(file);
+  /* Windows has a read-only flag in place of permission bits: there the replacement is written without one. */
+  let mode;
+  if (process.platform !== 'win32') { try { mode = fs.statSync(target).mode & 0o7777; } catch (_) { mode = undefined; } }
+  writeAtomic(target, JSON.stringify(d, null, 2) + '\n', mode);
+  /* The replacement is made with the process's umask taken off its mode. */
+  if (mode !== undefined) { try { if ((fs.statSync(target).mode & 0o7777) !== mode) fs.chmodSync(target, mode); } catch (_) { /* written all the same */ } }
   return true;
 }
 
