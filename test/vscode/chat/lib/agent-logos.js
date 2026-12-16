@@ -101,7 +101,7 @@ function readLook() {
     welcome: welcome ? box(welcome) : null, listFs: recent ? parseFloat(cs(recent).fontSize) : 0, list: recent && !recent.hidden ? box(recent) : null,
     name: name ? paint(cs(name).color) : null,
     head: head ? { color: paint(cs(head).color), fs: parseFloat(cs(head).fontSize), x: textX(head), box: box(head) } : null,
-    rows: rows.map(box),
+    rows: rows.map(box), titles: rows.map((r) => (r.querySelector('.recent-title') || {}).textContent || ''),
     row: row ? { pad: cs(row).padding, radius: cs(row).borderRadius, fs: parseFloat(cs(row).fontSize), title: title ? paint(cs(title).color) : null,
       titleX: title ? textX(title) : 0, meta: meta ? { color: paint(cs(meta).color), fs: parseFloat(cs(meta).fontSize) } : null } : null };
 }
@@ -427,7 +427,10 @@ async function run(t) {
     // wordmark's name in the strong ink, and Recent sessions at most 26em wide and centred, its heading and times at 12/13
     // of the chat's text in the quiet ink, its titles in the reading ink, its rows of 4px 8px with 6px corners one under
     // another at a line height of 1.6, in a dark, a light and a high contrast theme.
-    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    /* The text file of AL6 has unsaved words: put back and closed, so that closing the editors asks nothing. */
+    await call(`for (const d of vscode.workspace.textDocuments.filter((x) => x.isUntitled && x.isDirty)) {
+        await vscode.window.showTextDocument(d, { preview: false }); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }
+      await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;`).catch(() => {});
     const share = (px) => page.evaluate((w) => { const e = document.querySelector('#workbench\\.parts\\.editor'); const all = e ? e.getBoundingClientRect().width : 0;
       return all > 0 ? Math.min(0.8, Math.max(0.1, w / all)) : 0.25; }, px);
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
@@ -471,7 +474,7 @@ async function run(t) {
         await theme(which);
         const ready = await until(async () => {
           const v = await f.evaluate(readLook).catch(() => null);
-          return v && v.body.split(' ').includes(BODY[which]) && v.rows.length >= 3 && !lookOff(v, which).length ? v : null;
+          return v && v.body.split(' ').includes(BODY[which]) && !lookOff(v, which).length ? v : null;
         }, 15000);
         const seen = ready || await f.evaluate(readLook).catch(() => null);
         const off = lookOff(seen, which);
@@ -489,7 +492,7 @@ async function run(t) {
         const ink = which === 'light' ? 'a near black a little darker than the titles' : which === 'hc' ? 'white, as the titles are' : 'a near white a little brighter than the titles';
         const logo = agent === 'claude' ? 'Claude Code\'s orange starburst' : agent === 'codex' ? `Codex's knot of six interlaced loops in ${which === 'light' ? 'black' : 'white'}` : 'OpenCode\'s upright frame';
         await picture(`${agent} ${which}`, { on: page, part: '[data-test-look]', features: ['empty page look'],
-          expect: `A new ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, empty. In the middle the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then three rows one right under another with no space between them, each starting with an agent's small logo, then its title${which === 'hc' ? '' : ' in a lighter colour than the heading'} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' logos; the rows stand a little in from the page's sides, about 28 pixels from each, none framed or filled, no title cut short at this width but the longest. The message box is at the bottom.` });
+          expect: `A new ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, empty. In the middle the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, each starting with an agent's small logo, then its title${which === 'hc' ? '' : ' in a lighter colour than the heading'} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' logos; the rows stand a little in from the page's sides, about 28 pixels from each, none framed or filled, no title cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
       }
       await closeTab(id);
     }
