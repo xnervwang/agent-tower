@@ -253,6 +253,8 @@
   { "id": "page-menu", "what": "The chat page's right-click menu on a link, on words selected in a reply, and Add to Group for its conversation",
     "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.copyLink", "agentTower.chat.openLinkInBrowser", "agentTower.chat.revealLink", "agentTower.chat.quoteSelection", "agentTower.chat.addToGroup"], "views": [],
     "notInWindow": "No window step opens the page's right-click menu, which VS Code draws outside the page. chat/test/ui/page-menu.test.js covers the menu's context, its items and what the panel does, chat/test/host/extension-page-menu.test.js the commands, and test/parts/92-session-list.js and 94d-session-add-to-group.js the groups Add to Group offers." },
+  { "id": "old-conversation-links", "what": "A link to a conversation under Claude Code Plus's id, which older replies hold, opens that conversation through Agent Tower when clicked in a reply and in the Bookmarks panel, and VS Code asks nothing about installing Claude Code Plus",
+    "steps": ["old-links"], "looks": ["04x-old-links"], "settings": [], "commands": [], "views": [] },
   { "id": "chat-groups", "what": "A conversation picked in a list opens in the editor group you are in",
     "steps": [], "looks": [], "settings": ["agentTower.chat.openSessionsInActiveGroup"], "commands": [], "views": [],
     "notInWindow": "No window step changes this setting. chat/test/host/chat-group.test.js covers the group it picks for a conversation picked in a list, and for one that is not." },

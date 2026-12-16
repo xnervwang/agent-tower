@@ -1071,6 +1071,29 @@
     });
   }
 
+  /* Whether `href` is a link to a conversation that the extension opens itself (src/conversation-uri.js targetOfHref):
+     a vscode: or vscode-insiders: address under Agent Tower's id or under Claude Code Plus's, whose links older replies
+     and plans hold, to /open. Opened by VS Code instead, one under Claude Code Plus's id asks to install that extension. */
+  const CONVERSATION_HREF = /^vscode(?:-insiders)?:\/\/(?:xnervwang\.agent-tower|xnervwang\.claude-code-plus)\/open(?:[?#]|$)/i;
+  function conversationHref(href) {
+    return CONVERSATION_HREF.test(String(href || ''));
+  }
+
+  /* A click on a link to a conversation (conversationHref) that no other listener of the page took, as on one in a
+     side question's answer or in the Bookmarks panel, goes to the extension through `open` (href) => void, as the log's
+     links do. Put on the document before keepTakenLinks, which then keeps VS Code from opening it as well. */
+  function takeConversationLinks(doc, open) {
+    doc.addEventListener('click', (e) => {
+      if (e.defaultPrevented) return;
+      const t = e.target;
+      const a = t && typeof t.closest === 'function' ? t.closest('a[href]') : null;
+      const href = a ? a.getAttribute('href') : '';
+      if (!href || !conversationHref(href)) return;
+      e.preventDefault();
+      open(href);
+    });
+  }
+
   /* The paths a drop of VS Code's own files carries, once each. The list of URIs comes first, else the two JSON lists,
      whose items are URIs or { resource } with a URI or a remote path. */
   function dropPaths(get) {
@@ -1943,7 +1966,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks };
 }));
 
 (function () {
@@ -9183,6 +9206,7 @@
        closes it itself. */
     if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
+  P.takeConversationLinks(document, (href) => api.postMessage({ type: 'openLink', href }));
   P.keepTakenLinks(document);
 
   /* The open permission request the number keys answer: the oldest one still waiting, if any; with `at`, the one whose

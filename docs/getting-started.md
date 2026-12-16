@@ -69,6 +69,8 @@ Agent Tower remembers your choice for this machine, so other windows won't ask a
 
 Agent Tower does not copy again while the old extensions are installed. The first time it starts after they are gone, it copies what they wrote since the first copy. It also updates any paths in files under `~/.agent-work-plan` that still point into the old extensions' folders. This is the last copy. For this check, a version of Claude Code Plus, Codex Plus or OpenCode Agent Plus that lists Agent Tower as a dependency counts as gone.
 
+Older replies and plans still contain conversation links that the old extensions' supervisors wrote as `vscode://xnervwang.claude-code-plus/open?session=<session id>`, with `&source=<source id>` added for Codex or OpenCode conversations. If you click one in an Agent Tower chat page or in a plan's tab, Agent Tower opens the conversation. If you open one anywhere else, such as in a browser, another program or a document, VS Code routes it only to the extension whose id is in the address, so Agent Tower cannot receive it and VS Code asks whether to install the missing Claude Code Plus extension. To open the conversation with Agent Tower from outside, change `xnervwang.claude-code-plus` to `xnervwang.agent-tower` and keep the rest of the address as it is, as in Agent Tower's own conversation links: `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`.
+
 ### If there is nothing to copy
 
 If there is no data to copy, Agent Tower still warns you about any old extensions that are installed and enabled where it runs. The warning names them and explains that their second conversation list appears beside Agent Tower's in the activity bar and opens conversations in the Claude Code and Codex panels.

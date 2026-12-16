@@ -55,6 +55,7 @@ const NEEDS = {
   'supervisor-model': [],
   palette: [],
   'diff-answers': [],
+  'old-links': [],
   'agent-host': [],
   'host-behind': [],
   'host-alive': [],
