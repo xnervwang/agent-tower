@@ -7271,6 +7271,18 @@ button.fork.msg-actions.open {
     max-width: 100%;
   }
 }
+/* A call's time line wraps between its figures the same way, as Claude Code Plus wraps it after each "·", so that its
+   cost does not push the model past the log's edge. Not on a Codex page, whose rows follow Codex's. */
+@container (max-width: 480px) {
+  body:not([data-agent="Codex"]) .tool > .meta .call-figures {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  body:not([data-agent="Codex"]) .tool > .meta .call-figures .fig {
+    display: inline-block;
+    max-width: 100%;
+  }
+}
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
    lists wrap around it. */
 .tl > .meta.with-figures {

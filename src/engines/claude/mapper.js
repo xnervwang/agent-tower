@@ -39,7 +39,8 @@
  * permission_suggestions: the rules and folders, and the settings file they are kept in.
  *
  * Every turn ends with a result message, which carries the stop reason, the whole session's cost so far and the
- * figures of each model. The program also begins turns on its own, and is reported as a turnStart with
+ * figures of each model; its usage event has what the turn cost beyond what costReport() gave of it while it ran.
+ * The program also begins turns on its own, and is reported as a turnStart with
  * `unsolicited: true` and, where it says what began it, the `origin` a replayed transcript gives (history.js):
  *   - another conversation's message (peer) and a subagent's report handed back (subagent-report) come as a replayed
  *     user message marked isSynthetic with an `origin`; it begins the turn, as the userMessage syntheticMessage() makes;
@@ -1419,6 +1420,18 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        that turn's init names it, as a turn on that model; a turn that runs keeps its own. */
     switchedTo(model) { switched = typeof model === 'string' ? model : ''; },
     get turnId() { return turn ? turn.id : ''; },
+    /* The session's cost so far as the program counts it (its get_usage answer's total_cost_usd), read during turn
+       `turnId`: what the turn has cost since the count taken last, as a usage event with no tokens, which the result
+       that ends the turn then leaves out. Nothing when that turn no longer runs or nothing was added; a count below
+       the one taken last is an older reading, since the program's count only grows. */
+    costReport(total, turnId) {
+      if (!turn || turn.id !== turnId || typeof total !== 'number' || !Number.isFinite(total) || total < 0) return [];
+      const added = state.costSoFar === null ? total : total - state.costSoFar;
+      if (!(added > 0)) return [];
+      state.costSoFar = total;
+      return [{ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: lastContext,
+        ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: added, ...(callModel ? { model: callModel } : {}) }];
+    },
     /* `aside`: a result is of something the program did of its own before it started on the message of the turn that
        runs, which the conversation knows by the messages it sent (onResult()). */
     feed(msg, { aside = false } = {}) {

@@ -593,6 +593,18 @@ function callFigures(s) {
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
 }
 
+/* The calls of the turn's newest reply, those the turn's latest usage with calls was of (`lastCalls`), while nothing
+   the model wrote in the turn came after them; [] otherwise, and on a Codex page. Claude Code Plus keeps the figures
+   on the newest reply's line up to date until a newer reply shows: a reply that waited on a request has the cost the
+   program counts once it is answered, and a turn that ends at its calls, as when one is declined, has the turn's. */
+function newestCalls(s) {
+  const turn = s.turn;
+  const ids = turn && Array.isArray(turn.lastCalls) ? turn.lastCalls : [];
+  if (!ids.length || s.engine === 'codex') return [];
+  const last = lastItem(s, (it) => !!it && it.turn === turn.id && (it.kind === 'tool' || it.kind === 'text' || it.kind === 'reasoning'));
+  return last && ids.includes(last.id) ? ids : [];
+}
+
 /* The model a row of the turn in progress came from, with its effort, as Claude Code Plus writes it after a thinking
    row's time: "sonnet-5-5 medium"; '' outside a turn. */
 function rowModel(s) {
@@ -2472,12 +2484,15 @@ function reduce(s, ev, now) {
             fast: ev.fast === true,
           },
         };
-        /* The calls made since the last usage came from the reply this usage is of, and take its figures. */
+        /* The calls made since the last usage came from the reply this usage is of, and take its figures. A cost that
+           comes after that reply's own usage, the program's count read as a request was answered or the turn's result,
+           goes on the calls of the newest reply (newestCalls()). */
         const since = s.turn.sinceUsage || [];
-        if (since.length) {
+        const calls = since.length ? since : cost != null ? newestCalls(s) : [];
+        if (calls.length) {
           const figures = callFigures(s);
-          for (const id of since) s = replace(s, id, figures);
-          s = { ...s, turn: { ...s.turn, sinceUsage: [], ...(figures.callFacts ? { unwindowed: true } : {}) } };
+          for (const id of calls) s = replace(s, id, figures);
+          s = { ...s, turn: { ...s.turn, sinceUsage: [], lastCalls: calls, ...(figures.callFacts ? { unwindowed: true } : {}) } };
         }
         s = callShares(s);
       }
