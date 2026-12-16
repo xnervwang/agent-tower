@@ -734,12 +734,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(got.b.icon === 'codicon-circle-filled' && got.b.color === green && /^1 question · \d+ open · working$/.test(got.b.description),
       'a question asked before it does not turn a running conversation red, nor make it say it needs you', got.b);
     check(got.q.icon === 'codicon-question' && /^asked 1m ago$/.test(got.q.description), 'the question row has a question mark and how long ago it was asked', got.q);
-    const tab = await page.evaluate(() => {
+    const badge = () => page.evaluate(() => {
       const a = [...document.querySelectorAll('.part.panel .composite-bar .action-item')].find((x) => /Conversations/.test(x.innerText || x.getAttribute('aria-label') || ''));
       const b = a && a.querySelector('.badge-content');
       return b ? b.innerText.trim() : '';
     });
-    const st = await entry('conversations');
+    /* The status bar entry and the tab's badge are read once they have taken in this list, as the other steps read the
+       count: the conversations of the steps before may still be counted there a moment after the rows have changed. */
+    const counted = await until(async () => { const s = await entry('conversations'); const b = await badge(); return s && /1 conversation needs you/.test(s.text) && b === '1' ? { s, b } : null; }, 10000, 300);
+    const tab = counted ? counted.b : await badge();
+    const st = counted ? counted.s : await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
       'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
     check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);
