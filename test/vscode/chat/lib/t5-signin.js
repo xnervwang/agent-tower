@@ -31,7 +31,10 @@
  *                   text, N characters", Copy to clipboard and Save to file; Copy puts the session's text on the
  *                   clipboard and says "Copied to clipboard"; Save to file opens it as an untitled editor named
  *                   <time>-<first message>.txt in the conversation's folder and VS Code's Save As, which the step
- *                   cancels.
+ *                   cancels. The editor is looked for among the window's editors, not taken as the active one: closing
+ *                   the dialog gives the message box the focus again, as the panel's does, and on macOS that makes the
+ *                   chat's editor group the active one while Save As is up. Whatever the checks find, the step reverts
+ *                   and closes the editor, so that no later step meets VS Code's prompt to save it.
  */
 const fs = require('fs');
 const os = require('os');
@@ -401,6 +404,10 @@ async function transcripts(t) {
   }
 }
 
+/* The name Save to file gives the export of claude-export's turn, " (2)" and on added when an untitled document or a
+   file has it already. */
+const EXPORT_DOC = /^\d{4}-\d{2}-\d{2}-\d{6}-turnt5-signin-reply-where-is-the-lantern( \(\d+\))?\.txt$/;
+
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function exportSession(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
@@ -408,6 +415,15 @@ async function exportSession(t) {
   const was = await k.channelsNow();
   let o = null;
   let simple = false;
+  /* Reverts and closes each untitled editor of this step's export, shown first so that it is the active editor whichever
+     group was. */
+  const dropExports = () => call(`const re = new RegExp(arg);
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.scheme === "untitled" && re.test(require("path").basename(x.input.uri.path)));
+    for (const x of tabs) {
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(x.input.uri), { viewColumn: x.group.viewColumn, preview: false });
+      await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+    }
+    return tabs.length;`, EXPORT_DOC.source).catch(() => 0);
   try {
     o = await withTurn(t, k, path.join(root, 'claude-export-stand-in.jsonl'), 'Where is the lantern?');
     if (!o || !o.f) return;
@@ -441,8 +457,9 @@ async function exportSession(t) {
     simple = true;
     await f.locator('.cl-export-actions button', { hasText: 'Save to file' }).first().click();
     const closed = await until(async () => { const r = await f.evaluate(readExport); return r.open ? null : r; }, 10000);
-    const doc = await until(() => call(`const d = vscode.window.activeTextEditor && vscode.window.activeTextEditor.document;
-      return d && d.uri.scheme === "untitled" ? { name: require("path").basename(d.uri.path), dir: require("path").dirname(d.uri.fsPath), text: d.getText() } : null;`), 10000);
+    const doc = await until(() => call(`const re = new RegExp(arg);
+      const e = vscode.window.visibleTextEditors.find((v) => v.document.uri.scheme === "untitled" && re.test(require("path").basename(v.document.uri.path)));
+      return e ? { name: require("path").basename(e.document.uri.path), dir: require("path").dirname(e.document.uri.fsPath), text: e.document.getText() } : null;`, EXPORT_DOC.source), 10000);
     const saveAs = page.locator('.quick-input-widget input.input').first();
     const asked = await saveAs.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
     const offered = asked ? await saveAs.inputValue() : '';
@@ -458,11 +475,12 @@ async function exportSession(t) {
     await shot('claude-export-03-save-as', { features: ['claude-export-session'],
       expect: `VS Code's window: at the top its Save As box, a field holding the conversation's folder and a file name like "2026-12-16-101530-turnt5-signin-reply-where-is-the-lantern.txt" (the date and time those of the step), the file name selected, and under it the folder's files. Beside the chat tab, in an editor group of its own at the right, an editor tab of that name, its text the session: "❯ ${o.words}", an empty line and "${mark} ${reply.REPLY}", partly behind the Save As box.` });
     if (asked) await page.keyboard.press('Escape');
-    if (doc) await k.exec('workbench.action.revertAndCloseActiveEditor').catch(() => {});
+    if (doc) await dropExports();
     const untitled = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.scheme === "untitled").map((x) => x.label);');
     check(!!await until(async () => ((await untitled()) || []).length === 0 || null, 10000) && !(doc && fs.existsSync(path.join(folder, doc.name))),
       'Esc cancels Save As, and the untitled editor closes with nothing saved in the folder', await untitled());
   } finally {
+    if (simple) await dropExports();
     if (simple) await k.setting('files.simpleDialog.enable', undefined).catch(() => {});
     if (o && o.id) await k.closeTab(o.id);
     await k.setting('agentTower.chat.claude.channels', was).catch(() => {});
