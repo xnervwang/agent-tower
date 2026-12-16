@@ -76,7 +76,7 @@ const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice, hadTurn } = require('./src/host/model-choice');
-const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
+const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
@@ -328,8 +328,9 @@ function start(context, log, gate, channel, core) {
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
      are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
      sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
-     trust to reach Codex (`turn`). */
+     trust to reach Codex (`turn`). While one waits for the dialog, its conversation's page says so (`codexTrustWait`). */
   const codexReady = { wait: async () => {}, turn: async () => {} };
+  const codexTrustWait = createTrustWait();
   const beforeCodex = () => {
     usedEngine('codex');
     Promise.resolve().then(() => codexReady.wait()).catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -604,7 +605,7 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(),
         tell,
       });
-      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn());
+      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
          choose, is not kept. */
@@ -733,6 +734,7 @@ function start(context, log, gate, channel, core) {
     onTrusted: () => trustReload.run() });
   codexReady.wait = () => codexPlan.beforeConversation();
   codexReady.turn = async () => { await codexPlan.beforeConversation(); await trustReload.settled(); };
+  subs.push(codexTrustWait.from(codexPlan));
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -1145,6 +1147,8 @@ function start(context, log, gate, channel, core) {
       vscode,
     });
     chats.add(chat);
+    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
+    if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
     /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
     const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;

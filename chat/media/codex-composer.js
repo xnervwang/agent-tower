@@ -7,8 +7,9 @@
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
  * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
- * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), and the card
- * of a connector or plugin Codex suggests; and around
+ * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), the card of a
+ * connector or plugin Codex suggests, and the line that says a message the window sent waits for your answer to the
+ * trust dialog of the work plan hooks; and around
  * approvals, the suggestion of Approve
  * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
  * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, and of Codex's report that the
@@ -1031,6 +1032,29 @@
       upsellBox = box;
     }
 
+    /* ---- the line of a message that waits for the trust dialog ---- */
+
+    /* While a message the window sends this conversation waits for the dialog that asks to trust the work plan hooks,
+       the host names the dialog's question ('codexTrustWait', src/host/codex-turn-gate.js), and '' once the dialog is
+       answered. Said over the message box as the page's line says it waits for your answer (chat.css #status.waiting),
+       its dot, then the words naming the question (codex-composer.css .cx-trust-wait). */
+    let trustWaitLine = null;
+    function showTrustWait(q) {
+      const words = typeof q === 'string' ? q.trim().slice(0, 300) : '';
+      if (!words) {
+        if (trustWaitLine) trustWaitLine.remove();
+        trustWaitLine = null;
+        return;
+      }
+      if (!trustWaitLine) {
+        trustWaitLine = el('div', 'cx-trust-wait');
+        trustWaitLine.setAttribute('role', 'status');
+        trustWaitLine.setAttribute('aria-live', 'polite');
+      }
+      trustWaitLine.textContent = `Waiting for your answer to \u201c${words}\u201d`;
+      deps.dock.insertBefore(trustWaitLine, overBox());
+    }
+
     /* ---- the banner of Codex's Windows sandbox setup ---- */
 
     /* Over the message box, as Codex's page draws its card (winSandboxWords): its icon, its title and words, and its
@@ -1826,6 +1850,8 @@
           showUpgrade(m.upgrade && m.upgrade.replacement ? m.upgrade : null);
         } else if (m.type === 'codexWinSandbox') {
           showWinSandbox(m.sandbox);
+        } else if (m.type === 'codexTrustWait') {
+          showTrustWait(m.question);
         } else if (m.type === 'codexUpsell') {
           showUpsell(m.upsell && typeof m.upsell === 'object' && Array.isArray(m.upsell.ctas) ? m.upsell : null);
         } else if (m.type === 'codexBuffering') {
