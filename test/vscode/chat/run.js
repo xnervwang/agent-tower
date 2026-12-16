@@ -4291,6 +4291,10 @@ async function main() {
        the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
     if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The corners of the rows of a Claude Code conversation's command menu, its sections' names and the lines between
+       them, and the version row at its foot, as Claude Code's panel draws them in its new look, in a dark, a light and
+       two high contrast themes, on the stand-in claude program (lib/claude-command-sections.js). */
+    if (!real && step('claude-command-sections')) await require('./lib/claude-command-sections').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

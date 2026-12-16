@@ -2121,7 +2121,9 @@ ${files.scripts}
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
           ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}) };
       });
-    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
+    /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
+    const version = String(this.read('programVersion', '') || '').trim();
+    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page, version: /^\d+\.\d+\.\d+[\w.+-]{0,40}$/.test(version) ? version : '' });
   }
 
   postCaps() {
