@@ -93,7 +93,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenDroppedTabs` | `true` | [Chat pages](chat.md#settings) |
-| `agentTower.chat.enableNewConversationShortcut` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.enableNewConversationShortcut` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.promptSuggestions` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.commentCodeLens` | `true` | [Chat pages](chat.md#settings) |
@@ -138,7 +138,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **New Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Chat pages](chat.md#on-the-chat-page) |
 | **Agent Tower: Open** | no | The button with the OpenCode mark in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
-| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
+| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation in a Tab** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |

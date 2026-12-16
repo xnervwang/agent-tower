@@ -2113,7 +2113,7 @@
         },
         "agentTower.chat.enableNewConversationShortcut": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "markdownDescription": "Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view starts a conversation with the agent shown there. Off, the key is VS Code's New File there too."
         },
         "agentTower.chat.reopenClosedSessionShortcut": {
