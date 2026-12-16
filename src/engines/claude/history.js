@@ -1017,7 +1017,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const got = fetchedOf(ev.content, single ? r.toolUseResult : null, null);
           if (got !== null) ev.fetched = got;
         }
-        const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult);
+        /* The transcript keeps whether a plugin screened the result as toolResultScreened (edit-patch.js). */
+        const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult, r.toolResultScreened === true);
         if (patch) ev.display = { patch };
         /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
            it ran; an answered one filled in as the transcript's account of the call says. */

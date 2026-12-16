@@ -286,7 +286,8 @@
   /*
    * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
-   * has them; `counts` { added, removed } or null; `note` what it says of a review (`review`, reviewOf's), with
+   * has them; `counts` { added, removed, rough? } or null, `rough` when the change's lines were too many to compare in
+   * full; `note` what it says of a review (`review`, reviewOf's), with
    * `version` the words of its button ('' for none). After a review, Claude's change is not what Yes makes
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
@@ -306,7 +307,8 @@
     const rows = base ? cardRows(base.rows) : [];
     const shown = base ? { ...base, rows: edit ? rows.map(unnumbered) : rows } : null;
     const whole = !base || (tool === 'Write' && base.kind === 'write');
-    const counts = !whole && (!note || !theirs) && (base.added || base.removed) ? { added: base.added || 0, removed: base.removed || 0 } : null;
+    const counts = !whole && (!note || !theirs) && (base.added || base.removed)
+      ? { added: base.added || 0, removed: base.removed || 0, ...(base.rough === true ? { rough: true } : {}) } : null;
     return {
       change: shown,
       folder: folderOf(r.path, inFolder),
@@ -427,18 +429,25 @@
     if (key === 'End') return count - 1;
     return -1;
   }
-  /* As the panel's menu does, `menu` is marked data-roving from the first move of the pointer over it until the pointer
-     leaves it or a key moves the focus among `items`; while it is marked the row under the pointer is the one lit
-     (claude-look.css), and a key moves the focus on from that row. */
+  /* As the panel's menu does, `menu` is marked data-roving="pointer" from each move of the pointer over it, and
+     data-roving="keys" once a key moves the focus among `items` or the focus comes into it from the keys; when the
+     pointer leaves it, it stays marked "keys" while the focus in it is one the keys put there, and is unmarked
+     otherwise. While it is marked "pointer" the row under the pointer is the one lit, and a key moves the focus on from
+     that row; while it is marked "keys" the row with the focus is lit and framed (claude-look.css). */
   function rovePlaceMenu(menu, items) {
     const roving = () => menu.getAttribute('data-roving') === 'pointer';
+    const keyed = () => items.some((b) => typeof b.matches === 'function' && b.matches(':focus-visible'));
     menu.addEventListener('pointermove', () => { if (!roving()) menu.setAttribute('data-roving', 'pointer'); });
-    menu.addEventListener('pointerleave', () => { menu.removeAttribute('data-roving'); });
+    menu.addEventListener('pointerleave', () => {
+      if (keyed()) menu.setAttribute('data-roving', 'keys');
+      else menu.removeAttribute('data-roving');
+    });
+    menu.addEventListener('focusin', () => { if (keyed()) menu.setAttribute('data-roving', 'keys'); });
     menu.addEventListener('keydown', (e) => {
-      if (!roving() || menuStep(0, e.key, items.length) < 0) return;
-      const under = items.find((b) => typeof b.matches === 'function' && b.matches(':hover'));
+      if (menuStep(0, e.key, items.length) < 0) return;
+      const under = roving() ? items.find((b) => typeof b.matches === 'function' && b.matches(':hover')) : null;
       if (under) under.focus();
-      menu.removeAttribute('data-roving');
+      menu.setAttribute('data-roving', 'keys');
     }, true);
   }
 

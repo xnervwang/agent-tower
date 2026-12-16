@@ -74,6 +74,8 @@ const STYLES = Object.freeze([
   /* The colours of a change's marks and of a call's counts on a Claude Code or OpenCode page, after chat.css and
      claude-card-diff.css, whose rules for them it replaces. */
   ['media', 'claude-diff-colors.css'],
+  /* The words before a call's counts, after claude-diff-colors.css, whose size for the counts it gives them too. */
+  ['media', 'claude-count-lead.css'],
   /* A whole file's lines, after the rules of a change's lines that it replaces (chat.css, claude-card-diff.css). */
   ['media', 'claude-whole-file.css'],
   /* An edit's or a write's count of unchanged lines left out, in its row and on its request card, after chat.css, whose
@@ -121,6 +123,15 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-rows.css'],
   /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
   ['media', 'claude-trust-line.css'],
+  /* A call's row held while its own permission request waits with its card open, after chat.css, whose pointer for a
+     call's head it replaces. */
+  ['media', 'claude-row-waits.css'],
+  /* The rows of the list of files and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose rules for
+     the rows it replaces, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-file-rows.css'],
+  /* The details group of an open request's card on a Claude Code or OpenCode page, after chat.css, whose rule for a
+     folded card's parts it gives way to. */
+  ['media', 'claude-card-groups.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -169,6 +180,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
   ['media', 'claude-rule-name.js'],
+  ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
   ['media', 'claude-row-sides.js'],
@@ -180,6 +192,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],
   ['media', 'claude-diff-name.js'],
+  ['media', 'claude-row-waits.js'],
+  ['media', 'claude-count-lead.js'],
+  ['media', 'claude-card-groups.js'],
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
   ['media', 'mermaid-view.js', 'library'],

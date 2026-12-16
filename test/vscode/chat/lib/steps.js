@@ -234,6 +234,17 @@ const NEEDS = {
   'claude-dialog-close': [],
   'claude-suggestion-provider': [],
   'claude-command-odd': [],
+  'claude-root-name-gap': [],
+  'claude-row-dot': [],
+  'claude-row-waits': [],
+  'claude-code-kinds': [],
+  'claude-cache-clock-room': [],
+  'claude-mode-line-hc-focus': [],
+  'claude-place-keys': [],
+  'claude-count-lead': [],
+  'claude-file-rows': [],
+  'claude-channel-options': [],
+  'claude-card-groups': [],
   'claude-diff-cap': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

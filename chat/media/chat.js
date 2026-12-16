@@ -2674,6 +2674,8 @@
      panel's new look and its request card do: a minus sign (U+2212) before a line removed and before the count of
      those removed (claude-request-card.js signOf, countParts). */
   const MARKS = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* The words a count has before its numbers there ("3 lines · ", "Up to "; claude-count-lead.js). */
+  const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
@@ -2682,6 +2684,9 @@
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
   /* What a screen reader calls a change's lines on a Claude Code or OpenCode page (claude-diff-name.js). */
   const DN = AGENT !== 'Codex' && window.ClaudeDiffName ? window.ClaudeDiffName : null;
+  /* What a screen reader calls an open request's card and its details on a Claude Code or OpenCode page
+     (claude-card-groups.js). */
+  const CG = AGENT !== 'Codex' && window.ClaudeCardGroups ? window.ClaudeCardGroups : null;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
      lays them out (claude-diff-columns.js, drawChange). */
   const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
@@ -2694,6 +2699,9 @@
   /* A search's row with its pattern a part of its own on a Claude Code or OpenCode page, as the Claude Code panel's new
      look draws a Grep or a Glob (claude-search-row.js). */
   const SR = AGENT !== 'Codex' && window.ClaudeSearchRow ? window.ClaudeSearchRow : null;
+  /* A change's row that opens nothing while its own permission request waits with its card open, on a Claude Code or
+     OpenCode page, as the Claude Code panel's new look holds it (claude-row-waits.js). */
+  const HR = AGENT !== 'Codex' && window.ClaudeRowWaits ? window.ClaudeRowWaits : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -4213,13 +4221,17 @@
     if (change.kind === 'write' && AGENT === 'Codex') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
     /* On a Claude Code or OpenCode page as the request card counts them, which is how the panel's new look counts a
        row's lines: "+N" and a minus sign before N, the thousands grouped, each only when it is not nought
-       (MARKS.countParts). */
-    const parts = MARKS ? MARKS.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
+       (MARKS.countParts), with the words it has before them (CLEAD.labelOf). CLEAD is undeclared where a check runs
+       changeLabel on its own. */
+    const lead = MARKS && typeof CLEAD !== 'undefined' && CLEAD;
+    const said = lead ? CLEAD.labelOf(change, MARKS.countParts) : { lead: '', parts: MARKS ? MARKS.countParts(change) : [] };
+    const parts = said.parts.map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t));
     if (!MARKS && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
     if (!MARKS && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
-    target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
-    /* There read out as one image named in words, as the panel's new look names its count (MARKS.countLabel). */
-    countRole(target, MARKS && parts.length ? MARKS.countLabel(change) : '');
+    target.replaceChildren(...(said.lead ? [el('span', 'n-lead', said.lead)] : []), ...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
+    /* There read out as one image named in words, as the panel's new look names its count (MARKS.countLabel), with the
+       words before the numbers where it has them (CLEAD.spokenOf). */
+    countRole(target, MARKS && parts.length ? (lead ? CLEAD.spokenOf(change, MARKS.countLabel) : MARKS.countLabel(change)) : '');
   }
   /* A row's state `target` read out as an image named `label` while it shows a count, and by its own words again once
      `label` is ''. */
@@ -6468,7 +6480,10 @@
     /* Its hover and what it is read out as: the whole path, its unseen characters by their code (RC.pathShown). */
     entry.fileDir.title = RC.pathShown((entry.item && entry.item.request && entry.item.request.path) || '');
     entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
-    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
+    /* "Up to" before the counts of lines too many to compare in full (CLEAD.labelOf). */
+    const lead = typeof CLEAD !== 'undefined' && CLEAD && file.counts ? CLEAD.labelOf(file.counts, RC.countParts).lead.trim() : '';
+    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...(lead ? [document.createTextNode(lead)] : []),
+      ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
     entry.fileEffect.hidden = !said.length;
     put(entry.fileNoteText, file.note);
@@ -6887,6 +6902,12 @@
            result (paintRequest). */
         if (entry.el.classList.contains('mcp-bare')) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
+        /* Nor does a change's row while its own request waits with its card open (HR.holds; that card, once drawn,
+           draws this row again as it folds, unfolds or is answered). */
+        if (HR) {
+          const ask = item.permissionItem ? nodes.get(item.permissionItem) : null;
+          HR.paint(entry, HR.holds(item, ask && ask.item ? { decided: !!ask.item.decision, folded: foldedAsks.includes(ask.item.requestId) } : null));
+        }
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
@@ -6958,6 +6979,12 @@
         entry.fold.hidden = decided;
         entry.fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
         entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
+        /* The row of the call it asks for is held while this card is open (HR), and drawn again as that changes. */
+        if (HR && item.toolItem && entry.holdsCall !== (!decided && !folded)) {
+          entry.holdsCall = !decided && !folded;
+          const call = nodes.get(item.toolItem);
+          if (call && call.item) fill(call, call.item);
+        }
         /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */
         entry.what.classList.toggle('mono', lines.mono);
         if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
@@ -7052,6 +7079,9 @@
         /* A file's change is held in its box the same way, and a card without a command is given its view
            (claude-box-cap.js). */
         if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
+        /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
+           Claude Code panel's card; last, once every part is in place. */
+        if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document });
         break;
       }
       case 'question': {
@@ -7086,6 +7116,7 @@
         paintSelfAnswer(entry, item);
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `question${decided ? ` settled tl decision-${item.decision}` : ''}${decided && entry.allOptions ? ' q-all' : ''}`;
+        if (CG) CG.paintQuestion(entry, { pending: !decided });
         if (entry.ccAsk) {
           const many = (item.fields || []).length > 1;
           put(entry.askTitle, many ? item.summary || 'Questions' : askedWords((item.fields || [])[0] || {}).question || item.message || 'Question');
@@ -13113,7 +13144,7 @@
     const toolHead = target.closest('.tool-head');
     if (toolHead) {
       const entry = nodes.get(toolHead.closest('[data-id]').dataset.id);
-      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking')) { setOpen(entry, !entry.open); fill(entry, entry.item); }
+      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { setOpen(entry, !entry.open); fill(entry, entry.item); }
     }
   });
   log.addEventListener('keydown', (e) => {
