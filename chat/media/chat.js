@@ -643,7 +643,12 @@
       let where = text(g.where), file = text(g.file);
       const chosen = place && CLAUDE_PLACES[place] && grantPlaces(r).includes(place) ? place : '';
       if (chosen && where && label.includes(where)) {
-        label = label.replace(where, CLAUDE_PLACES[chosen]);
+        /* The words the request has for that place (its `places`), as the panel words each: access to a folder for
+           this session, lasting access for a place that keeps it. */
+        const own = (Array.isArray(r.places) ? r.places : []).find((p) => p && p.destination === chosen && typeof p.label === 'string');
+        const theirs = own ? oneRow(own.label).trim() : '';
+        label = theirs && theirs.includes(CLAUDE_PLACES[chosen]) ? theirs
+          : label.replace(where, CLAUDE_PLACES[chosen]).replace(/, and (?:lasting )?access to /, `, and ${chosen === 'session' ? '' : 'lasting '}access to `);
         where = CLAUDE_PLACES[chosen];
         file = PLACE_TIPS[chosen];
       }
@@ -3872,7 +3877,8 @@
     }
     return out;
   }
-  function drawChange(box, change, split = false) {
+  /* `signOf(k)` gives the mark of a row of kind `k`; by default the kind itself. */
+  function drawChange(box, change, split = false, signOf = null) {
     if (!change) { box.replaceChildren(); return; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
@@ -3883,7 +3889,7 @@
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
       const row = el('div', `diff-row ${r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
       if (numbered) row.append(el('span', 'diff-n', String((r.k === '-' ? r.o : r.n) || '')));
-      row.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
+      row.append(el('span', 'diff-sign', signOf ? signOf(r.k) : r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
       rows.push(row);
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
@@ -5503,6 +5509,17 @@
           entry.denyRow.append(el('span', 'perm-key', '4'), entry.denyBox);
         }
         entry.actions.append(...entry.decide, entry.denyRow || entry.denyBox, entry.diffBtn);
+        /* On Claude Code's card the answer lit follows the focus and stays when it leaves (paintLit), as the place
+           menu gives the focus back to the second answer once a place is picked. */
+        if (RC && NEW_LOOK) {
+          entry.actions.dataset.lit = '';
+          entry.actions.addEventListener('focusin', (e) => {
+            const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-decision]') : null;
+            if (!b || entry.choiceKey || !entry.decide.includes(b) || !entry.item || entry.item.decision) return;
+            entry.lit = b.dataset.decision;
+            paintLit(entry);
+          });
+        }
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
         entry.reason = el('div', 'perm-reason');
@@ -6065,14 +6082,16 @@
   }
 
   /* How Claude Code's edit or write request `entry` shows its change (RC.fileCard), worked out again only when the
-     request, its change, the review of its diff tab or Show Claude's version changed. */
+     request, its change, the review of its diff tab or Show Claude's version changed. An Edit shows the change of its
+     own strings (the item's editChange). */
   function fileCardOf(entry, req, change) {
     const review = diffReviews.get(entry.item.requestId) || null;
     const claudes = !!entry.claudes;
+    const own = entry.item.editChange || null;
     const m = entry.fileMemo;
-    if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes) return m.out;
-    const out = RC.fileCard(req, change, review, claudes, inFolder);
-    entry.fileMemo = { req, change, review, claudes, out };
+    if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes && m.own === own) return m.out;
+    const out = RC.fileCard(req, change, review, claudes, inFolder, own);
+    entry.fileMemo = { req, change, review, claudes, own, out };
     return out;
   }
   /* The lines RC.fileCard gives a file's request, over its change: its folder with, for a write, what it does to the
@@ -6132,14 +6151,15 @@
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
-      if (p.title) s.title = p.k === 'u' && places.length > 1 ? `${p.title}\n${PLACE_KEYS}` : p.title;
+      if (p.title) s.title = p.title;
       if (p.k === 'u' && places.length > 1) {
         s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, s); });
       }
       return s;
     }));
     if (places.length > 1 && RC) {
-      more.title = 'Where this is saved';
+      /* The arrow says what the place means, as the place does; the keys that change it are told to a screen reader. */
+      more.title = (grant.parts.find((p) => p.k === 'u') || {}).title || '';
       more.classList.add('opens-places');
       more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, words.querySelector('.perm-place') || more); });
     }
@@ -6175,14 +6195,20 @@
   }
   function paintGrant(entry) {
     const b = entry.decide[1];
-    const can = !!b.partsKey && !!b.title && !b.hidden;
+    const can = !!b.partsKey && !!entry.grantText && !b.hidden;
     if (!can) entry.grantOpen = false;
     if (!entry.grantBox && entry.grantOpen) { entry.grantBox = el('div', 'perm-grant'); b.after(entry.grantBox); }
     if (entry.grantBox) {
       entry.grantBox.hidden = !entry.grantOpen;
-      if (entry.grantOpen) put(entry.grantBox, b.title);
+      if (entry.grantOpen) put(entry.grantBox, entry.grantText);
     }
     b.classList.toggle('grant-open', !!entry.grantOpen);
+  }
+  /* The answer Claude Code's card lights, which Enter gives (RC.litAnswer): the one the focus was last on, as on the
+     Claude Code panel, No once all of the change was rejected, else the first. */
+  function paintLit(entry) {
+    const on = RC.litAnswer(entry.decide, entry.lit, entry.rejectsAll);
+    for (const b of entry.decide) b.classList.toggle('primary', b === on);
   }
 
   function setOpen(entry, open) {
@@ -6499,7 +6525,7 @@
         if (NEW_LOOK && AGENT === 'Claude Code' && !decided && !lines.headed) {
           const tool = String(req.tool || '');
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
-          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
+          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
@@ -6512,7 +6538,11 @@
         const boxes = AGENT === 'Claude Code' && !decided ? P.askedBoxes(req, NEW_LOOK) : null;
         if (boxes) Object.assign(lines, { what: '', detail: '' });
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
-        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        /* The file it asks about is named in the editor's font, its question mark not, as on the Claude Code panel. */
+        const named = !!lines.file && lines.tool === `${lines.file}?`;
+        const toolName = el('span', 'tool-name', named ? null : lines.tool);
+        if (named) toolName.append(el('span', 'perm-file', lines.file), document.createTextNode('?'));
+        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolName, el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
         entry.heading.querySelector('.perm-label').classList.toggle('warns', AGENT === 'Claude Code' && !decided && req.outsideSandbox === true);
         paintAskedBoxes(entry, boxes);
@@ -6567,7 +6597,12 @@
           if (NEW_LOOK && grant && grant.parts && !(RC && RC.plainGrant(req))) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
+          /* What it allows in full is the answer's tooltip, but in the new look's words the list its arrow opens
+             (paintGrant): the answer has no tooltip of its own there, as on the Claude Code panel. */
+          entry.grantText = entry.decide[1].title;
+          if (entry.decide[1].partsKey) entry.decide[1].title = '';
           paintGrant(entry);
+          if (RC && NEW_LOOK) paintLit(entry);
         }
         paintDeny(entry);
         paintAskPlan(entry, req, decided);
@@ -6583,7 +6618,9 @@
         if (decided) { diffReviews.delete(item.requestId); if (entry.placeMenu) entry.placeMenu.close(); }
         const file = RC && NEW_LOOK && !decided ? fileCardOf(entry, req, change) : null;
         const shown = file ? file.change : change;
-        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown); }
+        /* That card marks a line removed with a minus sign and keeps an unchanged line on one row (chat.css .cc-card). */
+        entry.cardDiff.classList.toggle('cc-card', !!file);
+        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null); }
         entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
         entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
         paintFileCard(entry, file);
@@ -9855,6 +9892,9 @@
   }
   /* Enter's answer to a request (P.enterAnswers): its first answer that can be pressed, the one its card has lit. */
   function answerFirst(entry) {
+    /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus. */
+    const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide) : null;
+    if (lit) { answer(entry, lit.dataset.decision); return true; }
     const first = (entry.decide || []).find((b) => !b.hidden && !b.disabled);
     if (!first) return false;
     answer(entry, first.dataset.decision);
