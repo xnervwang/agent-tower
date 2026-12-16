@@ -403,6 +403,19 @@ test('a level pressed among buttons is taken and the menu stays open; the row pr
   assert.deepEqual([none.got.picked, none.kept()], [[], false], 'nothing while the conversation gives no effort');
 });
 
+test('an Effort row drawn behind the level a drag took catches up on each options message, not only the first', () => {
+  const src = partOf('  function effortRowBehind() {', "\n  menuEl.addEventListener('mousedown'");
+  const behind = (shownLevel, now, es = ES) => {
+    const menuEl = { querySelector: (sel) => (sel === '.menu-effort .effort-step.current' && shownLevel ? { dataset: { effort: shownLevel } } : null) };
+    // eslint-disable-next-line no-new-func
+    return new Function('ES', 'menuEl', 'effortShown', `${src}\nreturn effortRowBehind();`)(es, menuEl, () => now);
+  };
+  assert.deepEqual([behind('xhigh', effort('max')), behind('max', effort('max')), behind(null, effort('max')), behind('xhigh', null), behind('xhigh', effort('max'), null)],
+    [true, false, false, false, false], "a drag's later levels catch up; nothing without an Effort row, an effort or the slider");
+  assert.match(PAGE, /if \(keepSlashOpen && menu && menu\.kind === 'slash'\) updateMenu\(\);\n(\s*\/\*[^*]*\*\/\n)?\s*else if \(menu && menu\.kind === 'slash' && effortRowBehind\(\)\) updateMenu\(\);\n\s*keepSlashOpen = false;/,
+    'on the options the conversation sends');
+});
+
 test('the Effort row picked moves to the next level, round to the lowest, and leaves the menu open', () => {
   const src = partOf("    /* Claude Code's Effort row moves to the next level", "    /* A switch of Claude Code's command menu");
   const run = (it, now) => {

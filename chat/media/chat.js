@@ -11651,6 +11651,13 @@
     pickEffort(value);
     keepSlashOpen = true;
   }
+  /* Whether the open command menu's Effort row shows a level other than the conversation's. */
+  function effortRowBehind() {
+    if (!ES) return false;
+    const lit = menuEl.querySelector('.menu-effort .effort-step.current');
+    const now = effortShown();
+    return !!(lit && now && lit.dataset.effort !== now.value);
+  }
   menuEl.addEventListener('mousedown', (e) => {
     const row = e.target.closest('.menu-item');
     if (!row) return;
@@ -12684,6 +12691,8 @@
       if (PM) PM.refresh();
       /* A switch flipped in the open / list shows its new state there. */
       if (keepSlashOpen && menu && menu.kind === 'slash') updateMenu();
+      /* An Effort row still drawn at a level a drag has passed catches up with the one the conversation has now. */
+      else if (menu && menu.kind === 'slash' && effortRowBehind()) updateMenu();
       keepSlashOpen = false;
       const mode = (lastOptions || []).find((o) => o && o.id === 'mode');
       const lp = learn();
