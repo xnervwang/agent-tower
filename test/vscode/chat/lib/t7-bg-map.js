@@ -28,9 +28,10 @@ function readMap() {
   const sections = dlg ? [...dlg.querySelectorAll('.map-section')].map((s) => ({ cls: [...s.classList].filter((c) => c !== 'map-section').join(' '),
     head: text(s.querySelector('.map-head')), cards: [...s.querySelectorAll('.map-card')].map((c) => ({ name: text(c.querySelector('.map-name')), meta: text(c.querySelector('.map-meta')) })) })) : [];
   const out = dlg ? dlg.querySelector('pre.map-out-text') : null;
+  const intro = dlg ? dlg.querySelector('.map-body > .map-intro') : null;
   const fold = dlg ? dlg.querySelector('.map-sessions details.map-fold') : null;
   return { pill: bg && !bg.hidden ? text(bg.querySelector('summary')) : null, open: !!bg && !bg.hidden && bg.open, solo: !!bg && bg.classList.contains('solo'),
-    title: dlg ? text(dlg.querySelector('.map-top .map-title')) : '', back: !!(dlg && dlg.querySelector('.map-back')), sections,
+    title: dlg ? text(dlg.querySelector('.map-top .map-title')) : '', back: !!(dlg && dlg.querySelector('.map-back')), sections, intro: text(intro),
     detail: dlg ? text(dlg.querySelector('.map-task-detail')) : '', cmdline: dlg ? text(dlg.querySelector('.map-cmdline')) : '',
     outLabel: dlg ? text(dlg.querySelector('.map-out-head')) : '', output: out ? out.textContent : '',
     session: fold ? { open: fold.open, body: text(fold.querySelector('.map-body-of')), copies: [...fold.querySelectorAll('.map-copy')].map(text) } : null,
@@ -55,8 +56,10 @@ async function run(t) {
     const me = section(s0, 'map-me');
     check(!!solo && s0.sections.length === 1 && !!me && me.cards.length === 1 && /^Main agent\b/.test(me.cards[0].meta),
       '/tasks sent while nothing runs in the background opens the Agent map with this conversation\'s card alone, "Main agent"', s0);
+    check(!!me && me.head === '' && s0.intro === 'Agents and tasks show here while they run.',
+      'with no section heading over it, under the line the Claude Code panel writes while nothing runs', { head: me && me.head, intro: s0.intro });
     await shot('t7-bg-map-01-solo', { features: ['claude-agent-map-work'], part: kit.EDITOR,
-      expect: 'A Claude Code chat tab with the Agent map open over it: the title "Agent map" and a close cross, a section "This conversation" with one card whose second line starts with "Main agent". No other section, no "Nothing is running in the background" text.' });
+      expect: 'A Claude Code chat tab with the Agent map open near its top: the title "Agent map" and a close cross, the quiet line "Agents and tasks show here while they run.", then with no section heading one row "This session" whose second line starts with "Main agent". No other row, no "Nothing is running in the background" text.' });
     await c.f.click('#background .map-close');
     const gone = await until(async () => { const m = await read(); return !m.open && m.pill === null ? m : null; }, 10000, 200);
     check(!!gone, 'once that map closes, no pill is left under the box', gone || await read());
@@ -84,10 +87,13 @@ async function run(t) {
     check(!!opened && list.open, 'the map that /tasks picked with the mouse opens stays open after the click that picked it', { opened, now: list });
     check(!!work && work.cards.length === 1 && work.cards[0].name === MAP.description && /\bshell\b/.test(work.cards[0].meta),
       'the map lists the command under Background tasks, by its description, as a shell', work);
+    check(!!work && work.head === '1 background task' && !list.intro,
+      'under the line the Claude Code panel draws over its background tasks, "1 background task", and with no line under the title, as there with a task and no subagent',
+      { head: work && work.head, intro: list.intro });
     check(!!bgs && /claude --bg/.test(bgs.head) && bgs.cards.length === 1 && bgs.cards[0].name === MAP.session.name,
       'and the claude --bg session under claude --bg sessions, by its name', bgs);
     await shot('t7-bg-map-02-list', { features: ['claude-agent-map-work'], part: kit.EDITOR,
-      expect: `The Agent map over the chat tab: "This conversation" with its "Main agent" card; a section "Background tasks" with the badge 1 and one row "${MAP.description}" over "shell", a running time at its right and a chevron; a section headed "claude --bg sessions" with the badge 1 and one card "${MAP.session.name}" with a green dot. The command menu is closed.` });
+      expect: `The Agent map near the top of the chat tab: this conversation's row with its "Main agent" line and no heading over it; under a thin line the quiet words "1 background task" and one row "${MAP.description}" over "shell", a running time at its right and a chevron; a section headed "claude --bg sessions" with the badge 1 and one card "${MAP.session.name}" with a green dot. The command menu is closed.` });
 
     // M4. A click on the command: its details in the list's place, with its command line and its Output, which grows.
     await c.f.click('#background .map-work .map-card');
