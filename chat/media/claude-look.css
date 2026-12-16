@@ -32,11 +32,18 @@
    --cc-theme-accent   the page's accent with no see-through left in it, the ring round an answer with the focus
    --cc-success-mark   Claude's green for what went well: lighter in a dark theme, darker in a light one, darker still
                   in a light high contrast one
+   --cc-error-mark     its red for what went wrong: the panel's error colour (--cc-error, claude-error-ink.css) at a
+                  lightness of .7 to .78 and a chroma of at least .14, .65 to .68 and at least .19 in a dark theme, at
+                  most .55 light in a light one
+   --at-hairline, --at-hairline-strong   the page's thin lines (chat.css), worked out again from the panel's text
+                  colour rather than the theme's: 11% and 19% of it, the contrast border in a high contrast theme; and
+                  a quiet button's edge, the strong one, again from them
    --cc-icon      the size of a mark drawn in lines: the words' size and 3px, down to an even number, from 16 to 20px */
 body:not([data-agent="Codex"]) {
   --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
   --cc-theme-accent: oklab(from var(--at-accent) l a b / 1);
   --cc-success-mark: #5fb983;
+  --cc-error-mark: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
   --cc-primary: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
   --cc-faded: color-mix(in oklab, var(--cc-primary) 80%, var(--at-bg));
   --cc-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
@@ -57,9 +64,15 @@ body:not([data-agent="Codex"]) {
   --cc-card-well: #0000003d;
   --cc-card-edge: var(--cc-edge, color-mix(in srgb, var(--cc-primary) 34%, var(--at-raised)));
   --cc-main-button-border: var(--vscode-button-border, var(--at-main-button-fill));
+  --at-hairline: color-mix(in srgb, var(--cc-primary) 11%, transparent);
+  --at-hairline-strong: color-mix(in srgb, var(--cc-primary) 19%, transparent);
+  --at-quiet-button-border: var(--at-hairline-strong);
 }
 :root[data-place="tab"] body.vscode-dark:not([data-agent="Codex"]) {
   --cc-well: #ffffff0b;
+}
+body.vscode-dark:not([data-agent="Codex"]) {
+  --cc-error-mark: oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1);
 }
 body.vscode-light:not([data-agent="Codex"]) {
   --cc-primary: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
@@ -76,8 +89,14 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-well: var(--vscode-editor-background);
   --cc-card-well: #00000008;
   --cc-success-mark: #2b9459;
+  --cc-error-mark: oklab(from var(--cc-error) min(l, .55) a b / 1);
 }
 :root[data-place="tab"] body.vscode-light:not([data-agent="Codex"]) {
+  --cc-well: #00000008;
+}
+/* On a page whose theme has its editor or side bar background on the other side of its kind (body[data-ground],
+   media/page-ground.js), a light page's well is the faint one in the side bar too, as the panel's is there. */
+:root:not([data-place="tab"]) body.vscode-light[data-ground]:not([data-agent="Codex"]) {
   --cc-well: #00000008;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) {
@@ -98,6 +117,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-main-fill: oklab(from var(--cc-primary) max(l, .9) a b / 1);
   --cc-main-text: oklab(from var(--at-bg) min(l, .2) a b / 1);
   --cc-main-hover: color-mix(in srgb, var(--cc-main-text) 14%, var(--cc-main-fill));
+  --at-hairline: var(--vscode-contrastBorder);
+  --at-hairline-strong: var(--vscode-contrastBorder);
 }
 body.vscode-high-contrast-light:not([data-agent="Codex"]) {
   --cc-main-hover: color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background));
@@ -238,6 +259,14 @@ body.vscode-dark:not([data-agent="Codex"]) {
 body.vscode-light:not([data-agent="Codex"]) {
   --cc-added-text: oklab(from var(--cc-diff-add) min(l, .48) a b / 1);
   --cc-removed-text: color-mix(in srgb, var(--cc-diff-del) 85%, var(--cc-primary));
+}
+/* On a page drawn on the editor's background in a theme whose side bar's is on the other side of its kind, or by the
+   other kind's rules (body[data-ground], media/page-ground.js), the green and red are the success and error marks, as
+   the panel's are there. After the dark theme's red, which it takes the place of. */
+body[data-ground="editor"]:not([data-agent="Codex"]),
+body[data-ground="both"]:not([data-agent="Codex"]) {
+  --cc-diff-add: var(--cc-success-mark);
+  --cc-diff-del: var(--cc-error-mark);
 }
 /* In a dark high contrast theme the red is the panel's error ink: the theme's error colour .01 lighter at a chroma of
    at least .17, a hue under 61 held at 20 at most (17 at least for a grey), then kept between a lightness of .76 and .82
@@ -453,6 +482,13 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-de
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny::placeholder {
   color: var(--cc-quiet);
   opacity: 1;
+}
+/* A placeholder wider than its box ends in an ellipsis, as the panel's new look cuts the placeholder it lays over the box
+   for other words and over the question card's box for an answer of one's own. Only the placeholder: words typed in are
+   not cut. The input's placeholder takes its text-overflow from the input. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny:placeholder-shown,
+body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-other-row .q-other:placeholder-shown {
+  text-overflow: ellipsis;
 }
 
 /* ---------- the menu of places ---------- */
@@ -688,8 +724,8 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-s
    rows in the menu's ink: each row 5px in from the menu's sides, 7px round its words, corners of 4px; the lit one on
    the faint fill, its name in the strong ink and its line a step over the quiet one; "Model", the lines under the
    names and the level in use after Effort in the menu's quiet ink. The list fades out over its last 16px (1.75em on a
-   wide page) while there is more under it, and over its first 16px once it is scrolled. The Ultracode switch is off in
-   the page's well inside the control's edge; Effort's slider is drawn by effort-slider.css. */
+   wide page) while there is more under it, and over its first 16px once it is scrolled. Its switches are drawn as the
+   command menu's are (below); Effort's slider is drawn by effort-slider.css. */
 /* The menu is 29em wide over a message box 35em wide or more inside its edges, and as wide as the box under that: the
    panel's own formula, with the box's width inside its 1px edges for the panel's 100% (here 100% is the box's whole
    width). */
@@ -739,6 +775,20 @@ body:not([data-agent="Codex"]) #modelMenu .model-switch {
   padding-inline: 7px;
   border-radius: 4px;
 }
+/* A switch's row in the model menu or the command menu, under the pointer or with the keys on it, is on the menu's fill
+   as the Claude Code panel draws its menus' rows: the control's light fill, none in a high contrast theme, which rings
+   the row under the pointer with a dashed line of the focus colour 1px inside it; the row with the keys on it is ringed
+   2px inside it. */
+body:not([data-agent="Codex"]) :is(#modelMenu .model-switch, #menu .menu-item.menu-switch):is(:hover, :focus-visible) {
+  background: var(--at-fill);
+}
+body:not([data-agent="Codex"]) #modelMenu .model-switch:focus-visible {
+  outline-offset: -2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(#modelMenu .model-switch, #menu .menu-item.menu-switch):hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .menu-item.active {
   background: var(--at-fill);
   color: var(--cc-menu-ink);
@@ -775,17 +825,46 @@ body:not([data-agent="Codex"]) #modelMenu > .model-list {
 @keyframes cc-fade-bottom {
   0%, to { --fade-bottom: var(--fade, 16px); --fade-clear: transparent; }
 }
-body:not([data-agent="Codex"]) #modelMenu .model-switch .switch-track:not(.on) {
+/* A switch, here and in the command menu, as the panel's new look draws all its switches. Its track has the edge of a
+   control's fill drawn inside it, which only a high contrast theme gives a colour. Off, the track is the page's well
+   inside the control's edge (no fill and the contrast border in a high contrast theme) and the knob is in the page's
+   quiet ink, drawn at four fifths of its size round its middle outside a high contrast theme. On, the knob is in the
+   button's text colour inside a ring of the page's colour, as the effort slider's (effort-slider.css). */
+body:not([data-agent="Codex"]) .switch-track {
+  box-shadow: inset 0 0 0 1px var(--cc-fill-border);
+}
+body:not([data-agent="Codex"]) .switch-track:not(.on) {
   background: var(--cc-well);
   box-shadow: inset 0 0 0 1px var(--cc-control-border);
 }
-/* A switch that is off, here and in the command menu, has its knob in the page's quiet ink, drawn at four fifths of its
-   size round its middle outside a high contrast theme: the panel's new look for all its switches. */
 body:not([data-agent="Codex"]) .switch-track:not(.on) > .switch-thumb {
   background: var(--cc-quiet);
 }
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) .switch-track:not(.on) > .switch-thumb {
   scale: 0.8;
+}
+body:not([data-agent="Codex"]) .switch-track.on > .switch-thumb {
+  background: var(--vscode-button-foreground);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-bg) 60%, transparent);
+}
+/* With the system's forced colours, which would draw the track and the knob in the page's own colour, the panel's
+   system colours: the track framed in the text colour and the knob in the text colour; on, the track filled in the
+   selection colour and the knob in the selection's text colour inside a ring of the selection colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .switch-track {
+    outline: 1px solid CanvasText !important;
+    outline-offset: -1px !important;
+  }
+  body:not([data-agent="Codex"]) .switch-track > .switch-thumb {
+    background: CanvasText !important;
+  }
+  body:not([data-agent="Codex"]) .switch-track.on {
+    background: Highlight !important;
+  }
+  body:not([data-agent="Codex"]) .switch-track.on > .switch-thumb {
+    outline: 1px solid Highlight;
+    background: HighlightText !important;
+  }
 }
 
 /* ---------- dialogs ---------- */
@@ -810,6 +889,19 @@ body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn {
 }
 body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn:hover {
   color: var(--cc-primary);
+}
+/* A mark drawn in lines (claude-signs.js), as the panel's new look draws its icons: the close button's cross in every
+   dialog's head and Export session's check, at the panel's icon size, stroked 1.25 of their 16 units in the colour of
+   the words around them, with round ends. */
+body:not([data-agent="Codex"]) .cl-sign {
+  flex: none;
+  width: var(--cc-icon);
+  height: var(--cc-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 body:not([data-agent="Codex"]) .cl-cover .cl-section-title {
   color: var(--at-ink-strong);
@@ -986,6 +1078,18 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .p
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus {
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: 1px;
+}
+/* Under the pointer an answer is on the hover fill (none in the dark theme, the list's in the light one) and framed in
+   the focus colour, as the panel's request draws it there. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:hover:enabled {
+  background: var(--at-fill-hover);
+  box-shadow: inset 0 0 0 1px var(--at-accent);
+}
+/* The answer the focus is on is ringed 1px inside it in the accent, as the panel rings its request's answers, where the
+   lit answer's own ring is; no ring outside it. A high contrast theme rings it 2px outside it (above). */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .permission:not(.settled) .perm-actions > button[data-decision]:focus {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row) {
   border-color: var(--vscode-contrastBorder);

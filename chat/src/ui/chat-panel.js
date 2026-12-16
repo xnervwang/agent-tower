@@ -2244,7 +2244,7 @@ ${files.scripts}
 
   /* VS Code's chat fonts once one of them changed (chat-fonts.js): the page puts them in place of the ones it has. */
   postFonts() {
-    this.post({ type: 'fonts', css: chatFonts.css(chatFonts.read(this.vscode)) });
+    this.post(chatFonts.message(chatFonts.read(this.vscode)));
   }
 
   /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. A hidden row
@@ -2519,7 +2519,11 @@ ${files.scripts}
     const current = this.state.model ? this.state.model.id : '';
     let shown = this.models || [];
     try { if (this.visibleModels) shown = this.visibleModels(shown, current); } catch (_) { /* all of them */ }
-    this.post({ type: 'models', models: shown.map(modelForPage), current, error: this.modelsError });
+    /* The model a Claude Code conversation's list checks, Default while none is picked or named in its settings
+       (src/engines/claude/conversation.js modelSelection, media/composer.js claudeCurrent). */
+    let selection = '';
+    try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
+    this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
   }
 
   onMessage(msg) {

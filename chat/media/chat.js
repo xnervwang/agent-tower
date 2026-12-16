@@ -644,13 +644,22 @@
      panel: "Yes, allow npm test * for this project (just you)", and "Yes, allow all edits and deletes this session" for
      the mode alone. */
   const CLAUDE_PLACES = { localSettings: 'this project (just you)', projectSettings: 'this project (shared)', userSettings: 'all projects', session: 'this session' };
+  /* How the panel's new look shortens a rule's name (claude-rule-name.js), which the tests require and the page loads
+     before this file; null on a page without it. */
+  const ruleNamer = () => (typeof module === 'object' && module.exports ? require('./claude-rule-name.js')
+    : typeof self !== 'undefined' && self.ClaudeRuleName ? self.ClaudeRuleName : null);
   /* The words of Claude Code's grant in pieces [{ t, k?, title? }], as the Claude Code panel's new look sets them: each
-     rule by its content and each folder by its last two names in bold (k 'b'), where it is kept underlined (k 'u') with
-     its settings file for a tooltip. */
+     rule by its content, shortened as the panel shortens it with the content in full for a tooltip, and each folder by
+     its last two names in bold (k 'b'), where it is kept underlined (k 'u') with its settings file for a tooltip. */
   function grantParts(words, rules, folders, where, file) {
+    const RN = ruleNamer();
     const marks = [
       ...rules.map((r) => {
         const m = /^([^(]+)\(([\s\S]*)\)$/.exec(r);
+        if (RN) {
+          const n = RN.ruleName(oneRow(m ? m[1] : r), m ? oneRow(m[2]) : '');
+          return { find: oneRow(r), show: n.label, k: 'b', ...(n.title ? { title: n.title } : {}) };
+        }
         return { find: oneRow(r), show: m ? ruleNames({ tool: m[1], content: m[2] }).label : cut(oneRow(r), ALLOW_SHOWN), k: 'b' };
       }),
       ...folders.map((f) => ({ find: oneRow(f), show: folderLabel(oneRow(f)), k: 'b', title: f })),
@@ -755,9 +764,9 @@
   }
 
   /* Whether a call's row has Open diff: an edit or a write it made, on a page other than Codex's, whose own turn has
-     its change card. */
+     its change card; not while its permission request waits, when the Claude Code panel's row has no such button. */
   function opensDiff(item, agent) {
-    return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
+    return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !item.permissionItem && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
   /* The pages a WebSearch call found, [{ title, url, host }], from the "Links: [...]" line Claude Code's search gives
@@ -4201,6 +4210,19 @@
     if (!MARKS && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
     if (!MARKS && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
+    /* There read out as one image named in words, as the panel's new look names its count (MARKS.countLabel). */
+    countRole(target, MARKS && parts.length ? MARKS.countLabel(change) : '');
+  }
+  /* A row's state `target` read out as an image named `label` while it shows a count, and by its own words again once
+     `label` is ''. */
+  function countRole(target, label) {
+    if (label) {
+      if (target.getAttribute('role') !== 'img') target.setAttribute('role', 'img');
+      if (target.getAttribute('aria-label') !== label) target.setAttribute('aria-label', label);
+    } else if (target.getAttribute('role') === 'img') {
+      target.removeAttribute('role');
+      target.removeAttribute('aria-label');
+    }
   }
 
   /* A todowrite call's list, a row per item, and under it the explanation Codex gives with its plan update. */
@@ -4446,7 +4468,7 @@
     if (entry.summary.title !== (item.title || '')) entry.summary.title = item.title || '';
     const change = item.change || null;
     if (change) changeLabel(entry.state, change);
-    else put(entry.state, TOOL_STATE_WORDS[item.state] || '');
+    else { put(entry.state, TOOL_STATE_WORDS[item.state] || ''); countRole(entry.state, ''); }
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
     entry.diffBox.hidden = !change;
     entry.body.hidden = !markdown;
@@ -6725,6 +6747,8 @@
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
         else changeLabel(entry.state, change);
+        /* Words in place of a count: read out as themselves (changeLabel). */
+        if (!entry.state.firstElementChild) countRole(entry.state, '');
         /* "No problems reported", Fetched, and No findings with nothing else to show are the whole of their row, as on the
            Claude Code panel: a line with nothing to open, those words a link at its end (dataset.opens: the result, the
            input; Fetched opens the page it got). No findings opens the input also above a result of its own. */
@@ -9197,6 +9221,16 @@
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
   const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
+  /* This conversation's card without a title, and the key of its details (meDetail), as on the Claude Code panel. */
+  const ME_NAME = 'This session';
+  const ME_KEY = 'me';
+  /* What a Claude Code or OpenCode conversation's map says under its title while it lists no subagent and no background
+     task, in the Claude Code panel's words. */
+  const MAP_EMPTY = 'Agents and tasks show here while they run.';
+  /* The states this conversation's details count its subagents in, in the Claude Code panel's order and words, each with
+     the dot its subagents' cards have in that state. */
+  const ME_COUNTS = Object.freeze([['working', 'working', 'working'], ['waiting', 'needs input', 'waiting'], ['parked', 'waiting', 'working'],
+    ['finished', 'finished', 'idle'], ['failed', 'failed', 'failed'], ['stopped', 'stopped', 'idle']]);
   /* A Codex conversation's pill is worded as Codex Plus words it. */
   const PILL_TITLE = AGENT === 'Codex' ? { waiting: 'An agent is waiting for you · Click to open the agent map',
     working: 'Work this conversation started is still running · Click to open the agent map',
@@ -9781,18 +9815,93 @@
     const card = foldCard('goal', 'idle', cutTo(C.firstLine(g.objective), CMD_SHOWN) || '(no objective)', C.goalMeta(g), g.key, String(g.objective || ''));
     return withActs(card, g.key, Array.isArray(g.actions) ? g.actions : []);
   }
-  /* The conversation's own card shows the model and the context in use, or its state when neither is known. A Claude
-     Code or OpenCode conversation's starts with "Main agent" and names the model as the model button does, as the
-     Claude Code panel's card does: "Main agent · Opus 5.5 · 23.6k tokens in context". */
+  /* The conversation's own card shows the model and the context in use, or its state when neither is known; its title,
+     or "This session" without one. A Claude Code or OpenCode conversation's is a row, as the Claude Code panel's is: its
+     dot and its title, then "Main agent", the model as the model button names it and the context in use, 0 tokens
+     before the first reply ("Main agent · Opus 5.5 · 23.6k tokens in context"), and a chevron at its right; a click
+     shows its details (meDetail). A Codex conversation's is the card Codex Plus draws. */
   function meItem(m) {
     const me = m.me && typeof m.me === 'object' ? m.me : {};
     const bits = [];
     const model = AGENT !== 'Codex' ? mapModelName() : head && head.model ? head.model.short || head.model.name || head.model.id : '';
     if (model) bits.push(model);
-    if (head && head.contextUsed > 0 && KIT) bits.push(`${KIT.kfmt(head.contextUsed)} tokens in context`);
+    if (AGENT !== 'Codex' && KIT) bits.push(meTokens());
+    else if (head && head.contextUsed > 0 && KIT) bits.push(`${KIT.kfmt(head.contextUsed)} tokens in context`);
     const meta = el('span', 'map-meta');
     metaParts(meta, [...(AGENT !== 'Codex' ? ['Main agent'] : []), ...(bits.length ? bits : [ME_STATE[me.dot] || ''])]);
-    return mapCard('me', me.dot || 'stopped', me.title || 'This conversation', meta, '');
+    const c = mapCard('me', me.dot || 'stopped', me.title || ME_NAME, meta, AGENT !== 'Codex' ? 'Click for its details.' : '');
+    if (AGENT === 'Codex') return c;
+    const go = el('span', 'map-go');
+    go.append(icon('chevron-right'));
+    c.classList.add('map-main');
+    c.append(go);
+    c.dataset.detail = ME_KEY;
+    return c;
+  }
+  /* The context this conversation uses, as the Claude Code panel's card and details write it: "0 tokens in context"
+     before the first reply. */
+  const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
+  /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
+  const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
+    : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');
+  /* A Claude Code or OpenCode conversation's details, which take the list's place as a subagent's do, in the Claude
+     Code panel's order: Working while its turn runs, else Idle, with the model and the context in use; then, once it has
+     subagents, how many, and how many are in each state, each after its dot. */
+  function meDetail(m) {
+    const me = m.me && typeof m.me === 'object' ? m.me : {};
+    const facts = el('span', 'map-meta map-me-facts');
+    metaParts(facts, [el('span', 'map-state', me.dot === 'working' || me.dot === 'waiting' ? 'Working' : 'Idle'), mapModelName(), KIT ? meTokens() : '']);
+    const out = [facts];
+    const subs = listOf(m.subagents);
+    if (subs.length) {
+      out.push(el('div', 'map-counts', `${subs.length} ${subs.length === 1 ? 'agent' : 'agents'}`));
+      const by = {};
+      for (const e of subs) { const s = subState(e); by[s] = (by[s] || 0) + 1; }
+      for (const [state, word, dot] of ME_COUNTS) {
+        if (!by[state]) continue;
+        const line = el('div', 'map-status');
+        line.dataset.status = state;
+        line.append(el('span', `map-dot dot-${dot}`), `${by[state]} ${state === 'waiting' && by[state] > 1 ? 'need input' : word}`);
+        out.push(line);
+      }
+    }
+    const box = el('div', 'map-sub map-me-detail');
+    box.append(...out);
+    return box;
+  }
+  /* The top of a Claude Code or OpenCode conversation's map, as the Claude Code panel's new look lays it out: how many
+     subagents there are, or, with no subagent and no background task, that they show here while they run; then this
+     conversation's row with its subagents' rows under it, joined to it by lines, without a section heading. */
+  function mapTree(m, subs) {
+    const out = [];
+    const words = subs.length ? `${subs.length} ${subs.length === 1 ? 'agent' : 'agents'}` : listOf(m.background).length ? '' : MAP_EMPTY;
+    if (words) out.push(el('div', 'map-intro', words));
+    const tree = el('div', 'map-section map-me map-tree');
+    tree.append(meItem(m));
+    if (subs.length) {
+      const kids = el('div', 'map-section map-agents map-children');
+      kids.setAttribute('role', 'group');
+      kids.setAttribute('aria-label', SUBS_LABEL);
+      for (const e of subs) {
+        const k = el('div', 'map-child');
+        k.append(subItem(e));
+        kids.append(k);
+      }
+      tree.append(kids);
+    }
+    out.push(tree);
+    return out;
+  }
+  /* Section `s` under the line the Claude Code panel's new look draws over a group of its rows ("2 background tasks")
+     in place of its heading, whose hover text it keeps. */
+  function plainHead(s, words) {
+    const hd = s.querySelector(':scope > .map-head');
+    if (hd) {
+      hd.className = 'map-head map-plain';
+      hd.replaceChildren(words);
+    }
+    s.classList.add('map-tasks');
+    return s;
   }
   /* The model of the last reply, or the one chosen, by the name the model button gives it (paintModelBtn): a Claude Code
      page's Default by the model the program resolves it to, as the Claude Code panel's card names it, "Opus 5.5". */
@@ -9843,6 +9952,19 @@
       dlg.append(top, body);
       return dlg;
     }
+    if (AGENT !== 'Codex' && mapDetail === ME_KEY) {
+      /* This conversation's details, drawn the same way. */
+      const me = m.me && typeof m.me === 'object' ? m.me : {};
+      const back = el('button', 'map-back');
+      back.type = 'button';
+      back.title = 'Back to the agent map';
+      back.setAttribute('aria-label', 'Back to the agent map');
+      back.append(icon('chevron-left'));
+      top.append(back, el('span', `map-dot dot-${me.dot || 'stopped'}`), el('h3', 'map-title', me.title || ME_NAME), shut);
+      body.append(meDetail(m));
+      dlg.append(top, body);
+      return dlg;
+    }
     const task = detailTask(m);
     if (task) {
       /* A background task's details, drawn the same way. */
@@ -9858,13 +9980,15 @@
     }
     top.append(el('h3', 'map-title', 'Agent map'), shut);
     const wakes = listOf(m.wakeups);
-    body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
-    if (subs.length) body.append(mapSection('map-agents', SUBS_LABEL, subs.length, SUBS_NOTE, subs.map(subItem)));
+    if (AGENT === 'Codex') {
+      body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
+      if (subs.length) body.append(mapSection('map-agents', SUBS_LABEL, subs.length, SUBS_NOTE, subs.map(subItem)));
+    } else body.append(...mapTree(m, subs));
     if (AGENT === 'Claude Code') {
       /* As Claude Code Plus lays it out: the tasks Claude Code runs, the commands that left it, the scheduled prompts,
          the claude -p workers, and the claude --bg sessions, newest first. */
       const tasks = listOf(m.background), away = listOf(m.detached), sched = listOf(m.scheduled), workers = listOf(m.workers), bgs = listOf(m.sessions);
-      if (tasks.length) body.append(mapSection('map-work', 'Background tasks', tasks.length, TASKS_NOTE, tasks.map(workItem)));
+      if (tasks.length) body.append(plainHead(mapSection('map-work', 'Background tasks', tasks.length, TASKS_NOTE, tasks.map(workItem)), `${tasks.length} background ${tasks.length === 1 ? 'task' : 'tasks'}`));
       if (away.length) body.append(mapSection('map-detached', 'Detached commands', away.length, DETACHED_NOTE, away.map((e) => (e.id ? detachedItem(e) : workItem(e)))));
       if (sched.length) body.append(mapSection('map-scheduled', 'Scheduled prompts', sched.length, SCHEDULED_NOTE, sched.map(scheduledItem)));
       if (workers.length) body.append(mapSection('map-workers', 'sessions', workers.length, WORKER_NOTE, workers.map(workerItem), 'claude -p'));
@@ -9924,7 +10048,7 @@
     bgEl.classList.toggle('solo', solo && !!m);
     /* The details of a subagent or a background task the map no longer lists give way to the list; the output of a task
        is asked for only while its details show. */
-    if (mapDetail && !(m && (listOf(m.subagents).some((s) => s.key === mapDetail) || detailTask(m)))) mapDetail = '';
+    if (mapDetail && !(m && ((AGENT !== 'Codex' && mapDetail === ME_KEY) || listOf(m.subagents).some((s) => s.key === mapDetail) || detailTask(m)))) mapDetail = '';
     if (outputs && !detailTask(m)) outputs.stop();
     if (stopFailed.size) {
       const keys = new Set(entriesOf(m).map((x) => x.key));
@@ -10700,7 +10824,7 @@
   const modelFilter = modelMenu.querySelector('.model-filter');
   const modelActions = modelMenu.querySelector('.model-actions');
   const modelList = modelMenu.querySelector('.model-list');
-  let models = { list: [], free: false, error: '' };
+  let models = { list: [], free: false, error: '', selection: '' };
   const modelOpen = new Set();
   let modelIndex = 0;
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
@@ -10713,11 +10837,11 @@
   /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
   const modelTitle = el('div', 'model-menu-title', 'Model');
   const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
-  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
-     (composer.js claudeCurrent). */
+  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is, or
+     when Default is the conversation's choice (composer.js claudeCurrent). */
   const menuCurrent = () => {
     const given = modelSel.dataset.current || '';
-    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given) : C.listedCurrent(models.list, given)) || given;
+    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given, models.selection) : C.listedCurrent(models.list, given)) || given;
   };
 
   /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
@@ -10874,7 +10998,8 @@
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
     const free = C.onlyFreeModels(list);
-    models = { list, free, error: m.error ? String(m.error) : '' };
+    /* `selection`: the model a Claude Code conversation's list checks while it is Default (menuCurrent). */
+    models = { list, free, error: m.error ? String(m.error) : '', selection: typeof m.selection === 'string' ? m.selection : '' };
     modelSel.dataset.current = (head && head.model && head.model.id) || m.current || '';
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
@@ -11040,6 +11165,8 @@
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
     } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
+      /* The pick is the conversation's choice from now on; a pick that fails has the list told again. */
+      models.selection = row.dataset.modelId;
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }

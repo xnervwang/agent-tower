@@ -123,3 +123,284 @@
 .map-task-fail {
   color: var(--vscode-errorForeground);
 }
+
+/* ---------- a Claude Code or OpenCode conversation's map, as the Claude Code panel's new look lays it out ---------- */
+
+/* The dialog near the top of the page, 43px under it in a view at least 600px high and 8px in a lower one, its foot 8px
+   over the page's, 520px wide; its title in 15px at the usual size on lines 1.5 high, × 28px square and 8px from the
+   dialog's edge. What is in it scrolls inside, reaching 8px into its left padding, 13px into its right one, past a lane
+   of 8px for the scroll bar (drawn by these rules, which a scroll bar colour set on the page would turn off), and 16px
+   into its foot. A Codex page keeps the map Codex Plus draws (chat.css). */
+body:not([data-agent="Codex"]) #background > .bg-list {
+  --map-top: 8px;
+  align-items: flex-start;
+}
+@media (min-height: 600px) {
+  body:not([data-agent="Codex"]) #background > .bg-list {
+    --map-top: 43px;
+  }
+}
+body:not([data-agent="Codex"]) .map-dialog {
+  width: min(520px, calc(100vw - 32px));
+  min-width: 0;
+  max-height: calc(100vh - var(--map-top) - 8px);
+  margin: var(--map-top) 16px 8px;
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .map-top {
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 24px;
+  margin: -4px -4px 7px 0;
+}
+body:not([data-agent="Codex"]) .map-top > .map-title {
+  padding-top: max(0px, 12px - .5lh);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .map-top > :is(.map-close, .map-back) {
+  width: 28px;
+  height: 28px;
+  margin: -2px -4px -2px -3px;
+  border-radius: 6px;
+}
+body:not([data-agent="Codex"]) .map-top > .map-back:first-child {
+  margin-left: -10px;
+}
+/* The dot before a title of details, 3px past the back button's room, on the middle of the title's first line, 8px
+   before the title. */
+body:not([data-agent="Codex"]) .map-top > .map-dot {
+  width: 7px;
+  height: 7px;
+  margin: 8.5px 0 0 3px;
+}
+body:not([data-agent="Codex"]) .map-top > .map-dot + .map-title {
+  margin-left: 4px;
+}
+body:not([data-agent="Codex"]) .map-body {
+  margin: 3px -13px -16px -8px;
+  padding: 0 5px 16px 8px;
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) .map-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .map-body::-webkit-scrollbar-track {
+  margin: 6px;
+}
+body:not([data-agent="Codex"]) .map-body::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+
+/* The line under the title, how many subagents there are or that agents and tasks show here, and the line over the
+   background tasks: the dialog's quiet ink at 12/13 of the chat's size. */
+body:not([data-agent="Codex"]) .map-intro {
+  margin-bottom: 10px;
+  color: var(--cc-dialog-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* This conversation's row and its subagents' rows under it, 8px out to the left of the dialog's words, as wide as the
+   dialog's inside; a line from this conversation's dot down to a bend before each subagent's (the theme's text colour
+   22% over the dialog's ground, the hairline in a high contrast theme, with no line down from this conversation's
+   dot there). */
+body:not([data-agent="Codex"]) .map-section.map-tree {
+  --branch: color-mix(in srgb, var(--vscode-foreground) 22%, var(--vscode-sideBar-background, var(--vscode-editor-background)));
+  --dot: calc(6px + var(--vscode-chat-font-size, 13px) * .7);
+  align-items: stretch;
+  gap: 0;
+  margin-left: -8px;
+  padding: 0;
+}
+body:not([data-agent="Codex"]) .map-tree > .map-children {
+  align-items: stretch;
+  gap: 2px;
+  margin: 4px 0 0 20px;
+  padding: 0;
+}
+body:not([data-agent="Codex"]) .map-children > .map-child {
+  position: relative;
+}
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .map-tree > .map-main:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--dot) + 7px);
+  bottom: -5px;
+  left: 11px;
+  border-left: 1px solid var(--branch);
+}
+body:not([data-agent="Codex"]) .map-children > .map-child::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  top: -6px;
+  left: -8px;
+  width: 12px;
+  height: calc(var(--dot) + 6.5px);
+  border-left: 1px solid var(--branch);
+  border-bottom: 1px solid var(--branch);
+  border-bottom-left-radius: 6px;
+}
+body:not([data-agent="Codex"]) .map-children > .map-child:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  left: -8px;
+  border-left: 1px solid var(--branch);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-section.map-tree {
+  --branch: var(--at-hairline);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-tree > .map-children {
+  gap: 6px;
+  margin-top: 6px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-children > .map-child::before {
+  width: 8px;
+}
+
+/* The background tasks under a hairline, after a line saying how many there are, their rows 8px out to the left as
+   this conversation's is. */
+body:not([data-agent="Codex"]) .map-section.map-tasks {
+  align-items: stretch;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .map-tasks > .map-head.map-plain {
+  margin: 0 0 4px;
+  padding: 0;
+  border-top: 0;
+  color: var(--cc-dialog-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
+  white-space: normal;
+}
+body:not([data-agent="Codex"]) .map-tasks > .map-item {
+  align-items: stretch;
+  max-width: none;
+  margin-left: -8px;
+}
+/* In a high contrast theme the rows stay in line with the dialog's words, and the dialog is 8px wider for them; the
+   background tasks keep the width they have in the other themes, with 6px between their rows. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-dialog {
+  width: min(528px, calc(100vw - 32px));
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-section.map-tree {
+  margin-left: 0;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-section.map-tasks {
+  gap: 6px;
+  margin-right: 8px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-tasks > .map-item {
+  margin-left: 0;
+}
+
+/* A row in the tree or among the background tasks: as wide as its place, 5px over and under its lines on lines 1.4
+   high with no room between them, 8px in at its left and its chevron 7px from its right edge; its dot 7px, 8px before
+   its title, which is in a medium weight, this conversation's in a semibold one; its second line 15px in, in the
+   dialog's quiet ink at 12/13 of the chat's size. This conversation's has no frame and lights up under the pointer, as
+   the others do; its dot grey while it is idle. In a high contrast theme each row is framed by the contrast border. */
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card {
+  position: relative;
+  width: auto;
+  max-width: none;
+  padding: 5px 7px 5px 8px;
+  row-gap: 0;
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-line {
+  gap: 8px;
+}
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-line > .map-dot {
+  width: 7px;
+  height: 7px;
+}
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-row .map-name {
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card > .map-meta {
+  color: var(--cc-dialog-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card > .map-meta:not(.map-nums) {
+  margin-left: calc(15px - .9em);
+}
+body:not([data-agent="Codex"]) .map-tree > .map-card.map-main {
+  gap: 0;
+  padding-right: calc(var(--cc-icon, 16px) + 10px);
+  background: transparent;
+  border-color: transparent;
+}
+body:not([data-agent="Codex"]) .map-tree > .map-card.map-main:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+body:not([data-agent="Codex"]) .map-main .map-name {
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) .map-main .map-dot.dot-stopped,
+body:not([data-agent="Codex"]) .map-top > .map-dot.dot-stopped {
+  background: var(--cc-dialog-quiet);
+}
+body:not([data-agent="Codex"]) .map-main > .map-go {
+  position: absolute;
+  top: calc(50% - 8px);
+  right: 7px;
+  display: flex;
+  color: var(--vscode-descriptionForeground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card {
+  border-color: var(--vscode-contrastBorder);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card:hover {
+  border-color: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
+
+/* This conversation's details: Working or Idle in the strong ink and a semibold weight, then the model and the context
+   in use, in the quiet ink at 12/13 of the chat's size; under a hairline 12px further down, how many subagents in a
+   semibold weight, and a line for each state with its dot 8px before its count. */
+body:not([data-agent="Codex"]) .map-sub.map-me-detail {
+  gap: 0;
+  max-width: none;
+  padding: 0;
+}
+body:not([data-agent="Codex"]) .map-me-detail > .map-me-facts {
+  color: var(--cc-dialog-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .map-me-detail .map-state {
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+body:not([data-agent="Codex"]) .map-me-detail > .map-counts {
+  align-self: stretch;
+  margin: 12px 0 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--at-hairline);
+  font-weight: 600;
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .map-me-detail > .map-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body:not([data-agent="Codex"]) .map-me-detail > .map-status > .map-dot {
+  width: 7px;
+  height: 7px;
+}

@@ -105,7 +105,7 @@ test("the line is a row on the reply's line, a flex row of its words and a chevr
   assert.match(rule('.focus-line .chev::before, .focus-end .chev::before'), /content: '\\eab6';/, 'chevron right while folded');
   assert.match(rule('.focus-line.open .chev::before'), /content: '\\eab4';/, 'and down once open');
   assert.match(rule('.focus-end .chev::before'), /content: '\\eab7';/, 'and up on the Collapse row');
-  assert.match(rule('.focus-line:focus-visible, .focus-end:focus-visible'), /outline: 1px solid var\(--vscode-focusBorder\);[\s\S]*border-radius: 6px;/);
+  assert.match(rule('.focus-line:focus-visible, .focus-end:focus-visible'), /outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);[\s\S]*border-radius: 6px;/);
   const ours = CSS.slice(CSS.indexOf('/* A turn\'s line in Focus view'), CSS.indexOf('/* Lit in the same grey as a hovered button'));
   assert.doesNotMatch(ours, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour of its own');
   assert.match(FOCUS, /const cls = `focus-line tl state-\$\{w\.state\}\$\{w\.waiting \? ' waiting' : ''\}\$\{open \? ' open' : ''\}/, 'its dot takes the colour of a call that ran, failed, runs or waits');

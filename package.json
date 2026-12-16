@@ -1794,7 +1794,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+          "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box, but reordering the list does not move a conversation that has already started. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
         },
         "agentTower.chat.rememberModelPerConversation": {
           "type": "boolean",

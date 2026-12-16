@@ -76,7 +76,7 @@ test('the focus ring on a Claude Code page is the page\'s accent, 2px wide in a 
   assert.equal(value(OWN, '.signin-root.cl-signin', '--signin-focus-outline'), '1px solid var(--at-accent, var(--vscode-focusBorder))');
   const hc = 'body.vscode-high-contrast .signin-root.cl-signin, body.vscode-high-contrast-light .signin-root.cl-signin';
   assert.equal(value(OWN, hc, '--signin-focus-outline'), '2px solid var(--at-accent, var(--vscode-focusBorder))');
-  assert.match(value(PAGE, ':root', '--at-accent'), /^oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b\)$/);
+  assert.match(value(PAGE, ':root', '--at-accent'), /^oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b \/ var\(--at-accent-alpha\)\)$/);
   assert.equal(value(OWN, '.cl-signin .signin-way:focus-visible::after', 'outline'), 'var(--signin-focus-outline)');
   assert.equal(value(OWN, '.cl-signin .signin-button:focus-visible, .cl-signin .signin-link:focus-visible', 'outline'), 'var(--signin-focus-outline)');
   assert.equal(value(SHARED, '.signin-method.main .signin-way:focus-visible::after', 'outline-offset'), '2px');

@@ -547,7 +547,7 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
   background: var(--vscode-button-foreground);
 }
 .cl-switch:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .cl-switch[aria-busy='true'] {
@@ -656,7 +656,7 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
   border-radius: 4px;
 }
 .cl-search:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .cl-plugin-top {
@@ -706,7 +706,7 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
   border-radius: 4px;
 }
 .cl-input:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .cl-action {
@@ -918,7 +918,7 @@ button.cl-skill-state:hover:not(:disabled) {
   background: var(--at-quiet-button-hover);
 }
 .cl-subbutton:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .cl-subbutton.primary {
@@ -989,7 +989,7 @@ button.cl-skill-state:hover:not(:disabled) {
   color: color-mix(in srgb, var(--vscode-errorForeground) 80%, var(--vscode-foreground));
 }
 .cl-load-errors:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 2px;
 }
 .cl-load-note {
@@ -1730,7 +1730,7 @@ textarea.cl-memory-text {
   background: var(--pill-hover);
 }
 .cl-mcp-row:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .cl-mcp-row.off .cl-mcp-name {

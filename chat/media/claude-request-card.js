@@ -348,6 +348,18 @@
     return out;
   }
 
+  /* What a screen reader says for the count of `change` ({ kind, added, removed }), as the panel's new look names its
+     count of a change's lines: "1 line added, 1 removed", both numbers said, a nought too, their thousands grouped; for a
+     new file (kind 'write', no line removed) its lines alone, "3 lines added". '' for no change. */
+  function countLabel(change) {
+    if (!change) return '';
+    const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+    const added = n(change.added);
+    const removed = n(change.removed);
+    const lines = `${added.toLocaleString('en-US')} line${added === 1 ? '' : 's'} added`;
+    return change.kind === 'write' && !removed ? lines : `${lines}, ${removed.toLocaleString('en-US')} removed`;
+  }
+
   /* Whether Claude Code's second answer names only a switch of mode for this session, which the panel words plainly,
      with no place to keep it. */
   function plainGrant(req) {
@@ -548,7 +560,9 @@
    * checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
    * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
    * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
-   * focus left where it went. `el(tag, cls, text)` makes its elements.
+   * focus left where it went. A mouse button pressed anywhere on the menu or beside it moves no focus, so the focus
+   * stays on the item it was on, and only the keys move it. Keys reach the page's window, and so VS Code, as from the
+   * panel's menu, but for those that move in it; none answers the request. `el(tag, cls, text)` makes its elements.
    */
   function openPlaceMenu({ doc, el, anchor, card, places, place, tips, onPick, onClose }) {
     closePlaceMenu();
@@ -594,7 +608,8 @@
       if (picked && picked !== place && typeof onPick === 'function') onPick(picked);
       if (typeof onClose === 'function') onClose(!!away);
     };
-    cover.addEventListener('mousedown', (e) => { if (e.target === cover) e.preventDefault(); });
+    /* A press of any button, on the menu as beside it, leaves the focus where it is; a click still picks. */
+    cover.addEventListener('mousedown', (e) => { e.preventDefault(); });
     cover.addEventListener('click', (e) => { if (e.target === cover) close(''); });
     cover.addEventListener('wheel', (e) => { if (e.target === cover) close(''); }, { passive: true });
     cover.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.target === cover) close(''); });
@@ -602,14 +617,18 @@
       const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.cc-place-item') : null;
       if (b) { e.stopPropagation(); close(b.dataset.place); }
     });
-    /* The page's own keys (the numbers that answer the request, Esc that declines it) wait while the menu is open. */
+    /* Keys go on to the page's window, and so to VS Code, as from the panel's menu, save Up, Down, Home and End
+       without a modifier, which move in the menu and go no further. Esc and Tab close it, and they and any other key
+       without Ctrl, Meta or Alt are marked taken (default prevented), so that the page's own keys, the numbers that
+       answer the request and Esc that declines it, skip them; Enter and Space are left to press the item with the
+       focus. */
     menu.addEventListener('keydown', (e) => {
-      e.stopPropagation();
       tip.hide();
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(''); return; }
-      const at = items.indexOf(doc.activeElement);
-      const to = menuStep(at, e.key, items.length);
-      if (to >= 0) { e.preventDefault(); items[to].focus(); }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const to = e.shiftKey ? -1 : menuStep(items.indexOf(doc.activeElement), e.key, items.length);
+      if (to >= 0) { e.preventDefault(); e.stopPropagation(); items[to].focus(); return; }
+      if (e.key !== 'Enter' && e.key !== ' ') e.preventDefault();
     });
     doc.body.append(cover);
     anchor.setAttribute('data-open', '');
@@ -665,6 +684,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

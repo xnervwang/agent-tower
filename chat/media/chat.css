@@ -46,6 +46,50 @@
 :root[data-place="tab"] body:not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
   background: var(--tab-well);
 }
+/* A Claude Code or OpenCode page whose theme has its editor or side bar background on the other side of the theme's
+   kind (a dark theme with a light side bar, say) is drawn on the one on the kind's side, as the Claude Code panel's new
+   look draws it (body[data-ground], media/page-ground.js): on the editor's ('editor') or the side bar's ('side-bar')
+   wherever the page is, the side bar's then standing in for the editor's on the page and the text of code taking the
+   page's ink. With both on the other side ('both') the page keeps its background and is drawn by the rules of the other
+   kind, whose class the body then has, the text of code and of the page in the strong ink. On any of them the page's
+   ink is the theme's text colour at a lightness of at least .79 in a dark theme and at most .5 in a light one, and so
+   is its icons', and a light page's well is the faint one. The background and the ink are set on the root, so that the
+   colours worked out from them follow. */
+:root:has(> body[data-ground="editor"]:not([data-agent="Codex"])) {
+  --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
+:root:has(> body[data-ground="side-bar"]:not([data-agent="Codex"])) {
+  --page-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+:root:has(> body.vscode-dark[data-ground]:not([data-agent="Codex"])) {
+  --at-fg: oklab(from var(--vscode-foreground) max(l, 0.79) a b);
+}
+:root:has(> body.vscode-light[data-ground]:not([data-agent="Codex"])) {
+  --at-fg: oklab(from var(--vscode-foreground) min(l, 0.5) a b);
+}
+body[data-ground]:not([data-agent="Codex"]) {
+  --vscode-foreground: var(--at-fg);
+  --vscode-icon-foreground: var(--at-fg);
+}
+body[data-ground="side-bar"]:not([data-agent="Codex"]) {
+  --vscode-editor-background: var(--vscode-sideBar-background);
+  --vscode-editor-foreground: var(--at-fg);
+}
+body[data-ground="both"]:not([data-agent="Codex"]) {
+  --vscode-editor-foreground: var(--at-ink-strong);
+}
+body:is([data-ground="side-bar"], [data-ground="both"]):not([data-agent="Codex"]) {
+  color: var(--vscode-editor-foreground);
+}
+body.vscode-light[data-ground]:not([data-agent="Codex"]) {
+  --at-well: #00000008;
+}
+/* In the side bar the boxes that take the editor's background to stand out from the side bar's would not stand out
+   from a page on the editor's background, or with the side bar's in its place: there they take the page's well, as
+   the panel's boxes do. */
+:root:not([data-place="tab"]) body:is([data-ground="editor"], [data-ground="side-bar"]):not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
+  background: var(--at-well);
+}
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
    tool's arguments and a choice's description; the times, the effort, a thinking row and how a subagent ended are a
    step lighter. */
@@ -88,7 +132,9 @@ body.vscode-high-contrast {
   --at-quiet-button-text: var(--vscode-button-secondaryForeground, var(--at-fg));
   --at-quiet-button-hover: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
   --at-quiet-button-border: var(--at-hairline-strong);
-  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha));
+  /* The accent lets nothing through whatever the alpha of the theme's focus colour, as the Claude Code panel's does. */
+  --at-accent-alpha: 1;
   --at-slider-fill: oklab(from var(--vscode-button-background) max(l, 0.5) a b);
   /* An added line on the theme's inserted text, turned from yellow towards green when its hue is in between, at .6 of
      its alpha; a removed line on the theme's removed text, at .45 of its alpha or more where that would be faint. */
@@ -110,7 +156,7 @@ body.vscode-light {
   --at-ink-read: oklab(from var(--at-fg) min(l, max(calc(l - 0.04), 0.24)) a b);
   --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--at-bg));
   --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
-  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b / var(--at-accent-alpha));
   --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
   --at-well: var(--vscode-textCodeBlock-background, var(--at-fill));
   /* A light theme's lines take its inserted and removed lines' fills, the added one at .7 of its alpha. */
@@ -139,6 +185,15 @@ body.vscode-high-contrast {
   --at-diff-del-bg: transparent;
   --at-well: transparent;
 }
+/* A high contrast theme gives a quiet button no fill under the pointer, as the Claude Code panel does (the theme has no
+   hover colour of its own for one there); a light one fills what else is under the pointer with the list's hover
+   fill. A Codex page keeps its own (codex-*.css). */
+body.vscode-high-contrast:not([data-agent="Codex"]) {
+  --at-quiet-button-hover: transparent;
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --at-fill-hover: var(--vscode-list-hoverBackground);
+}
 /* The lines and fills the page's rules already use, from the tokens. */
 body:not([data-agent="Codex"]) {
   --line: var(--at-hairline);
@@ -146,6 +201,11 @@ body:not([data-agent="Codex"]) {
   --box-edge: var(--at-box-border);
   --pill: var(--at-fill-control);
   --pill-hover: var(--at-fill-hover);
+  /* The keyboard's focus ring, as the Claude Code panel draws it: 1px of the accent, 2px in a high contrast theme. */
+  --at-focus-outline: 1px solid var(--at-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) {
+  --at-focus-outline: 2px solid var(--at-accent);
 }
 /* A Codex page follows Codex's own panel (codex-*.css): the tokens give the colours its rules had before. */
 body[data-agent="Codex"] {
@@ -155,6 +215,10 @@ body[data-agent="Codex"] {
   --at-quiet-button-border: var(--vscode-button-border, transparent);
   --at-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
   --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+}
+/* A Codex page's accent keeps the alpha of the theme's focus colour, which Codex's panel uses as it is. */
+:root:has(> body[data-agent="Codex"]) {
+  --at-accent-alpha: alpha;
 }
 
 html, body {
@@ -211,9 +275,16 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+/* The keyboard's focus ring 1px outside a control: on a Claude Code or OpenCode page the Claude Code panel's
+   (--at-focus-outline), on a Codex page the theme's focus colour. A link's ring has small corners too. */
 button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
+}
+:where(body:not([data-agent="Codex"])) a:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: 1px;
+  border-radius: 4px;
 }
 .codicon {
   font-size: 16px;
@@ -577,7 +648,7 @@ a.relay-name:hover {
   text-decoration: underline;
 }
 a.relay-name:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 /* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them. */
@@ -695,7 +766,7 @@ a.peer-name:not([href]):hover {
   text-decoration: none;
 }
 a.peer-name:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .outline-from {
@@ -1053,7 +1124,7 @@ body.vscode-high-contrast .md table {
   outline: none;
 }
 .md-table > .table-scroll:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
 }
 .md-table > .table-scroll table {
   margin: 0;
@@ -1824,7 +1895,7 @@ body.vscode-high-contrast .exit-code {
   color: var(--vscode-input-placeholderForeground);
 }
 .perm-deny:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 /* Not one of the numbered answers: no frame until hovered, so only the highlighted answer looks picked. */
@@ -3308,7 +3379,7 @@ body.vscode-light .msg.user .mention-chip {
   background-image: linear-gradient(var(--at-fill-hover) 0 0);
 }
 .msg.user .mention-chip:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 body.vscode-high-contrast .msg.user .mention-chip {
@@ -4196,7 +4267,7 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   background: var(--vscode-toolbar-hoverBackground);
 }
 .goal-edit-close:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .goal-edit-title {
@@ -4215,7 +4286,7 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   border-radius: 6px;
 }
 .goal-edit-text:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 /* agentTower.chat.turnFigures off hides the tool in front and the calls still running from the working line too. */
@@ -4989,9 +5060,18 @@ button.pill:hover, .pill:hover {
   text-align: left;
   font: inherit;
 }
+/* A row under the pointer or the keys on the menu's fill, as the Claude Code panel fills a menu's row: the control's
+   light fill, the list's hover fill in a high contrast theme; the row the keys are on is ringed 2px inside it too. */
 .mode-menu .mode-row:hover, .mode-menu .mode-row:focus-visible {
-  background: var(--at-fill-hover);
+  background: var(--at-fill);
   outline: none;
+}
+.mode-menu .mode-row:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+body.vscode-high-contrast .mode-menu .mode-row:not(.off):is(:hover, :focus-visible) {
+  background: var(--vscode-list-hoverBackground);
 }
 .mode-row .mode-icon, .mode-row > .codicon:first-child {
   flex: none;
@@ -5199,7 +5279,7 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
   background: none;
 }
 .ring.compactable:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .ring svg {
@@ -5298,7 +5378,7 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   touch-action: none;
 }
 .model-effort-steps[role="slider"]:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 /* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
@@ -5361,7 +5441,7 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   border-radius: 6px;
 }
 .model-filter:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .model-actions {
@@ -5667,7 +5747,7 @@ body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
   outline: none;
 }
 .att-chip.att-pasted:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 
@@ -6473,22 +6553,24 @@ body:not([data-agent="Codex"]) .diff-sign:first-child {
 /* An edit's or a write's lines in its row on a Claude Code or an OpenCode page (chat.js gives the box cc-row there), as
    the Claude Code panel's new look sizes them by the width of the box: in the editor's font size once the box is 448px
    wide, but never under 12/13 of the chat's size; at 12/13 of the chat's size in a change not applied; at 0.85 of it in
-   a narrower box. A line has 10px before it and 8px after; the lines 6px above and below them, a red or green line at
-   either end filling that space too; side by side, no more than that between one line and the next. */
+   a narrower box. A size the user chose for the chat's code (--cc-chosen-code-size, src/ui/chat-fonts.js) takes the
+   place of all three, as it does on the panel. A line has 10px before it and 8px after; the lines 6px above and below
+   them, a red or green line at either end filling that space too; side by side, no more than that between one line and
+   the next. */
 .tool-diff.cc-row {
   container: cc-diff / inline-size;
   padding: 0;
 }
 .tool-diff.cc-row > .diff-rows {
   padding: 6px 0;
-  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * .85));
 }
 @container cc-diff (width >= 448px) {
   .tool-diff.cc-row > .diff-rows {
-    font-size: max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
+    font-size: var(--cc-chosen-code-size, max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13)));
   }
   .tool-diff.cc-row.not-applied > .diff-rows {
-    font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+    font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
   }
 }
 .tool-diff.cc-row .diff-row {
@@ -6766,7 +6848,7 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
   opacity: 0.8;
 }
 .focus-line:focus-visible, .focus-end:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
   border-radius: 6px;
 }
@@ -7271,6 +7353,17 @@ button.fork.msg-actions.open {
     max-width: 100%;
   }
 }
+/* A row's time line, its time, its delay and its figures (chat.js callFiguresInto), wraps as Claude Code Plus wraps that
+   stamp where the log is too narrow for it: between the parts, each part whole, only one longer than the line breaking.
+   On one line it would run past the log's column and put a scrollbar under the log, which takes 10px of its height. */
+.meta > .call-figures {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.meta > .call-figures > :is(.fig, .dur) {
+  display: inline-block;
+  max-width: 100%;
+}
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
    lists wrap around it. */
 .tl > .meta.with-figures {
@@ -7444,7 +7537,7 @@ button.fork.msg-actions.open {
   background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
 }
 #pageHead .head-btn:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 #pageHead .head-btn:disabled {
@@ -7935,7 +8028,7 @@ body[data-agent="Codex"] #tools #planToggle.turn-toggle.on {
   box-shadow: none;
 }
 #tools .turn-toggle:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 
@@ -8535,7 +8628,7 @@ body .tool-head > .tool-request:hover > .tool-request-words {
   text-decoration: underline;
 }
 body .tool-head > .tool-request:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 body .tool-head > .tool-request .thought-caret {
@@ -8954,7 +9047,7 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   margin-left: -4px;
   padding-left: 4px;
   border-radius: 4px;
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -2px;
 }
 .cc-file-dir::-webkit-scrollbar {
@@ -9012,6 +9105,11 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 .perm-diff.not-applied .diff-sign {
   color: var(--muted);
+}
+/* The lines of the change on Claude Code's card for a file in the size the user chose for the chat's code, when there
+   is one, as the panel draws them; the box's own size otherwise. */
+.perm-diff.cc-card > .diff-rows {
+  font-size: var(--cc-chosen-code-size, 1em);
 }
 /* An unchanged line of that card's change stays on one row, cut with an ellipsis, while a line added or removed
    wraps; a run of unchanged lines left out is said in quiet words (chat.js, the permission's cardDiff). */
@@ -9102,7 +9200,7 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   outline: none;
 }
 .perm-deny-row:focus-within {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 /* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
@@ -9141,11 +9239,17 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
    and sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts
    its chip there: whole where the line has room, cut short down to 52px where it has not. The mode and the send button
    stay at the end of the buttons' line, as the panel keeps its mode there: the mode's words whole where the line has
-   room, cut short where it has not, down to its icon and the send button (54px). */
+   room, cut short where it has not, down to its icon and the send button (54px). A box wider than 400px whose row has
+   no room on one line even with its parts cut short, as with a long mode and the selection's pill, takes these lines
+   too on a Claude Code or OpenCode page, as the panel puts its model's name on a line of its own wherever its footer
+   has no room for one row: composer-fit.js marks it (#composer data-fit), which sets --fit-lines. */
 body[data-agent] #composer {
   container: composer / inline-size;
 }
-@container composer (max-width: 400px) {
+body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
+  --fit-lines: 1;
+}
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
   body[data-agent] #tools {
     flex-wrap: wrap;
   }
@@ -9176,7 +9280,7 @@ body[data-agent] #composer {
    the panel's / button go up with it. The lines are then drawn from the bottom, the buttons' line lowest, so that
    what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps its words
    before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the line. */
-@container composer (max-width: 400px) {
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
   body[data-agent] #tools[data-lowered] {
     flex-wrap: wrap-reverse;
   }
@@ -9439,7 +9543,7 @@ body.vscode-high-contrast .page-ask .ask-info {
   background: var(--at-fill-hover);
 }
 .page-ask .ask-choice:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .page-ask .ask-choice.picked {

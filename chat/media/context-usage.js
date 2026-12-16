@@ -6,7 +6,8 @@
 /*
  * The Context usage dialog that a click on the context ring opens, as the Claude Code panel's new look has it, and the
  * words the ring and the box over it share with that dialog. The page loads it as window.ChatUsage, after Agent
- * Tower's kit (window.agentTowerKit), whose token and share formats it uses; the tests require it.
+ * Tower's kit (window.agentTowerKit), whose token and share formats it uses, and claude-signs.js, whose cross the
+ * dialog's close button draws; the tests require it.
  *
  * One share stands for the ring: the tokens in use of the window the agent counts them in, the one its own account
  * names where it gives one, else the model's (ringShare). The ring's fill, its name for a screen reader and the head
@@ -19,10 +20,10 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./kit.js') : root.agentTowerKit);
+  const api = factory(node ? require('./kit.js') : root.agentTowerKit, node ? require('./claude-signs.js') : root.ClaudeSigns);
   if (node) module.exports = api;
   else root.ChatUsage = api;
-}(typeof self !== 'undefined' ? self : this, (kit) => {
+}(typeof self !== 'undefined' ? self : this, (kit, Signs) => {
   const kfmt = kit && typeof kit.kfmt === 'function' ? kit.kfmt : (n) => String(Math.round(n));
   const share = kit && typeof kit.pct === 'function' ? kit.pct : () => '';
   const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
@@ -186,7 +187,7 @@
 
   /*
    * The dialog over the page. deps:
-   *   el(tag, cls, text), icon(name)   the page's builders
+   *   el(tag, cls, text)   the page's builder
    *   head()        the page's head
    *   ask()         the host's last word on the breakdown asked for ({ state, reason }) or null
    *   breakdown()   whether the agent gives an account of its context when asked (caps.contextUsage)
@@ -243,7 +244,7 @@
       x.type = 'button';
       x.title = 'Close';
       x.setAttribute('aria-label', 'Close');
-      x.append(deps.icon('close'));
+      x.append(Signs.sign('close'));
       x.addEventListener('click', close);
       top.append(el('h2', 'cl-dialog-title', 'Context usage'), x);
       const content = el('div', 'cl-dialog-content cu-content');

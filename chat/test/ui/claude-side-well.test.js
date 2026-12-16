@@ -164,7 +164,7 @@ test('the colours of code are weighed against the page\'s well wherever the page
   assert.deepEqual(ground.map((v) => Math.round(v * 255)), [255, 255, 255]);
 });
 
-test('the model menu\'s switch, while off, is drawn on the page\'s well', () => {
+test('a switch, while off, is drawn on the page\'s well, the model menu\'s and the command menu\'s alike', () => {
   const css = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
-  assert.match(css, /\nbody:not\(\[data-agent="Codex"\]\) #modelMenu \.model-switch \.switch-track:not\(\.on\) \{\n {2}background: var\(--cc-well\);/);
+  assert.match(css, /\nbody:not\(\[data-agent="Codex"\]\) \.switch-track:not\(\.on\) \{\n {2}background: var\(--cc-well\);/);
 });
