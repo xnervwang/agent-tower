@@ -38,13 +38,39 @@ test('a call whose turn was stopped still takes what its process prints, until i
   assert.equal(call(s).result, 'a\nb\n', 'it goes on growing');
 });
 
-test('what a running call prints is cut where a result is, the count of the rest kept up to date', () => {
+test('past what a result shows, a running call keeps the end of what it printed, after a line that says its start was cut', () => {
+  const CUT = '[output truncated]\n';
   let s = start('codex');
   s = vm.reduce(s, { type: 'toolOutput', id: 'c1', delta: 'x'.repeat(19990), at: 1002 }, 1002);
   s = vm.reduce(s, { type: 'toolOutput', id: 'c1', delta: 'y'.repeat(30), at: 1003 }, 1003);
-  assert.equal(call(s).result, `${'x'.repeat(19990)}${'y'.repeat(10)}\n… (20 more characters)`);
+  assert.equal(call(s).result, `${CUT}${'x'.repeat(19970)}${'y'.repeat(30)}`, 'its last 20000 characters, as Codex\'s page keeps them');
   s = vm.reduce(s, { type: 'toolOutput', id: 'c1', delta: 'z'.repeat(5), at: 1004 }, 1004);
-  assert.equal(call(s).result, `${'x'.repeat(19990)}${'y'.repeat(10)}\n… (25 more characters)`, 'later output only adds to the count');
+  assert.equal(call(s).result, `${CUT}${'x'.repeat(19965)}${'y'.repeat(30)}${'z'.repeat(5)}`, 'and goes on keeping its end');
+  s = vm.reduce(s, { type: 'toolResult', id: 'c1', content: 'whole', isError: false, at: 1005 }, 1005);
+  assert.equal(call(s).result, 'whole', 'the result gives the whole, with no such line');
+});
+
+test('what the agent did not pass on before a delta is not shown as if it had been printed next to what came before', () => {
+  let s = start('codex');
+  s = vm.reduce(s, { type: 'toolOutput', id: 'c1', delta: 'early\n', at: 1002 }, 1002);
+  s = vm.reduce(s, { type: 'toolOutput', id: 'c1', delta: 'late\n', skipped: 50000, at: 1003 }, 1003);
+  assert.equal(call(s).result, '[output truncated]\nlate\n', 'only what came after the cut, under the line that says so');
+});
+
+test('a running call cut in the middle of a character written as two code units starts after it', () => {
+  let s = start('codex');
+  s = vm.reduce(s, { type: 'toolOutput', id: 'c1', delta: `a${'\u{1F600}'.repeat(10000)}b`, at: 1002 }, 1002);
+  const kept = call(s).result.slice('[output truncated]\n'.length);
+  assert.ok(!/^[\udc00-\udfff]/.test(kept), 'no half character first');
+  assert.ok(kept.endsWith('b'));
+});
+
+test('on a Codex page chat.js writes a running command whole, and its box does not open in an editor on a click, as Codex\'s page', () => {
+  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /const live = !!CT && shell && it\.state === 'running';\n\s*const fold = shell && !entry\.outAll && !live \? P\.headFold\(result\) : null;/,
+    'not first folded to its first lines, which the Codex timeline would write over');
+  assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && entry\.item\.state === 'running' && P\.isShell\(entry\.item\.name\)\)\n\s*&& P\.partCut\(/,
+    'a click on it opens nothing while it runs on a Codex page');
 });
 
 test('output for a call the page does not know, or an empty delta, changes nothing', () => {

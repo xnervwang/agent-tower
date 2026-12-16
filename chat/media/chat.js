@@ -3160,7 +3160,10 @@
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
        button and after the whole output once it shows. */
     const shell = P.isShell(it.name);
-    const fold = shell && !entry.outAll ? P.headFold(result) : null;
+    /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
+       (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
+    const live = !!CT && shell && it.state === 'running';
+    const fold = shell && !entry.outAll && !live ? P.headFold(result) : null;
     setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && P.headFold(result))));
@@ -3358,7 +3361,9 @@
   /* A call's IN or OUT box opens its whole text in an editor on a click while it shows only part of it, as the Claude
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
-    const cut = () => P.partCut([...box.querySelectorAll('pre')], part === 'output' && !!entry.outMore && !entry.outMore.hidden);
+    /* Not a command still running on a Codex page: Codex's page does not open its output box. */
+    const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
+      && P.partCut([...box.querySelectorAll('pre')], part === 'output' && !!entry.outMore && !entry.outMore.hidden);
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');

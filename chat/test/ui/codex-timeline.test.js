@@ -437,10 +437,11 @@ test("a command still running shows all it printed so far in a box that keeps to
   card.paint();
   assert.deepEqual([row.outPre.textContent, row.outPre.scrollTop], [ticks(1, 40), 40 * 18 - 144], 'opened again, it is at its last line');
 
-  /* Past what a result shows, the view model's count of the rest ends it. */
+  /* Past what a result shows, the end of it, as Codex's page keeps it. */
   evs = [...evs, { type: 'toolOutput', id: 'c1', delta: 'x'.repeat(20000), at: 10 }];
   card.paint();
-  assert.match(row.outPre.textContent, /\n… \(\d+ more characters\)$/, 'the count of what was cut is its last line');
+  assert.deepEqual([row.outPre.textContent.startsWith('[output truncated]\n'), row.outPre.textContent.endsWith('x'.repeat(100)), row.outPre.textContent.length],
+    [true, true, '[output truncated]\n'.length + 20000], 'past what a result shows, its last characters after a line that says its start was cut, as on Codex\'s page');
 
   /* Codex says it ended: the card ends as chat.js ends it, its first lines and a count of the rest. */
   evs = [...evs, done('c1', 70, ticks(1, 60))];

@@ -717,14 +717,13 @@
     }
     /*
      * The output of a command still running, as Codex's page shows it while the command runs, and after its turn was
-     * stopped while Codex runs it on: all it printed so far (the view model's result, which ends with a count of what
-     * it cut past the length of a result), in a box at most 9rem high (cx-live) that keeps to its last line as the
-     * output grows, unless the user scrolled up in it, and whose edges fade where lines run on past them (cx-fade-top,
-     * cx-fade-bottom), as Codex's page fades them. chat.js draws a command's output as its first lines and a count of
-     * the rest, which is how the card ends once the command has ended: that count and Open in editor are hidden while it
-     * runs. Only an open card is written to: a folded one is a line, as on Codex's page. What is written here is kept as
-     * chat.js's record of the text in the box (entry.outShown), so that chat.js writes the box again as the command
-     * ends, and the same text is not written twice. chat.js writes the box before each paint here, which brings it to
+     * stopped while Codex runs it on: what it printed so far (the view model's result: its end, after a first line
+     * saying its start was cut once it is longer than a result), in a box at most 9rem high (cx-live) that keeps to its
+     * last line as the output grows, unless the user scrolled up in it, and whose edges fade where lines run on past
+     * them (cx-fade-top, cx-fade-bottom), as Codex's page fades them. chat.js writes it whole while the command runs,
+     * and as its first lines and a count of the rest once it has ended, which is how the card ends. Only an open card
+     * is written to: a folded one is a line, as on Codex's page. What is written here is kept as chat.js's record of
+     * the text in the box (entry.outShown), so the same text is not written twice. chat.js writing the box brings it to
      * its top, so where the user left it is kept from its scroll events (cxTop, cxPinned).
      */
     const LIVE_END_SLACK = 4;

@@ -39,7 +39,7 @@ test("a Codex call's row is drawn as the other agents' calls are: the new look's
   assert.match(PAGE, /Codex: \/\^\$\/ \}\);/, 'a command that printed nothing says No output');
   assert.match(PAGE, /const silentWords = P\.isShell\(item\.name\) \? SILENT_SHELL\[AGENT\] : null;/);
   assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;/, 'closed while its permission request waits');
-  assert.match(PAGE, /const fold = shell && !entry\.outAll \? P\.headFold\(result\) : null;/, 'a long output folded to its first lines, with Open in editor');
+  assert.match(PAGE, /const fold = shell && !entry\.outAll && !live \? P\.headFold\(result\) : null;/, 'a long output folded to its first lines, with Open in editor');
   assert.match(PAGE, /drawChange\(entry\.diffBox, change, !!change && change\.rows\.some\(\(r\) => r\.k === '-'\)\)/, "an edit's lines side by side");
   assert.match(PAGE, /\(!!change && item\.state === 'done'\)/, 'a change that went through shows only its lines');
   assert.ok(!/NEW_LOOK && (?:row|P\.isShell|!!change)/.test(PAGE), 'none of it kept from a Codex page');

@@ -161,6 +161,8 @@ const supervisorLine = require('../shared/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
 
 const MAX_SHOWN = 20000;
+/* The first line of a running call's output once its start was cut (case 'toolOutput'), as Codex's page writes it. */
+const OUTPUT_CUT = '[output truncated]\n';
 /* OpenCode's tools that start a subagent. */
 const SUBAGENT_CALLS = new Set(['task', 'subagent']);
 const CHILD_ENTRIES = 60;
@@ -2116,17 +2118,21 @@ function reduce(s, ev, now) {
     }
 
     case 'toolOutput': {
-      /* What a call prints while it runs goes into its result as it comes, up to what a result shows; the call's
-         toolResult then gives the whole. A call the user stopped (aborted) still takes it: its process may go on. */
+      /* What a call prints while it runs goes into its result as it comes: its last characters, up to what a result
+         shows, after a first line saying that some were cut, as Codex's page keeps a running command's output. The
+         call's toolResult then gives the whole. A call the user stopped (aborted) still takes it: its process may go
+         on. `skipped` counts what the agent printed before `delta` and did not pass on. */
       if (typeof ev.delta !== 'string' || !ev.delta || (s.turn && s.turn.hidden && s.turn.hidden[ev.id])) return s;
       const itemId = (s.turn && s.turn.tools[ev.id]) || (lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id) || {}).id;
       const call = itemId ? s.items[indexOf(itemId)] : null;
       if (!call || (call.state !== 'running' && call.state !== 'aborted')) return s;
-      const before = call.streamed || 0;
-      const head = before > MAX_SHOWN ? call.result.slice(0, MAX_SHOWN) : call.result;
-      const streamed = before + ev.delta.length;
-      const shown = (head + ev.delta).slice(0, MAX_SHOWN);
-      return replace(s, itemId, { result: streamed > MAX_SHOWN ? `${shown}\n… (${streamed - MAX_SHOWN} more characters)` : shown, streamed });
+      const skipped = Number.isFinite(ev.skipped) && ev.skipped > 0;
+      const joined = skipped ? ev.delta : (call.liveCut ? call.result.slice(OUTPUT_CUT.length) : call.result) + ev.delta;
+      let tail = joined.length > MAX_SHOWN ? joined.slice(-MAX_SHOWN) : joined;
+      /* Not half of a character written as two code units. */
+      if (tail.length < joined.length && /^[\udc00-\udfff]/.test(tail)) tail = tail.slice(1);
+      const cut = !!call.liveCut || skipped || tail.length < joined.length;
+      return replace(s, itemId, { result: cut ? OUTPUT_CUT + tail : tail, liveCut: cut });
     }
 
     case 'toolResult': {

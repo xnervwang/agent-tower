@@ -785,9 +785,11 @@
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
- *                    last one. A page shows it in the call's row until the call's toolResult, which gives all of it;
- *                    one that comes after the turn was stopped still adds to a call that has no result. Codex's
- *                    commands give it live; a replayed turn and the other agents give none.
+ *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
+ *                    characters before `delta` it left out. A page shows the end of it in the call's row until the
+ *                    call's toolResult, which gives all of it; one that comes after the turn was stopped still adds
+ *                    to a call that has no result. Codex's commands give it live; a replayed turn and the other
+ *                    agents give none.
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
@@ -943,7 +945,7 @@
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string } } |
- *   { type: 'toolOutput', id: string, delta: string, at: number } |
+ *   { type: 'toolOutput', id: string, delta: string, at: number, skipped?: number } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
