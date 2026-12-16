@@ -652,4 +652,7 @@
 ,{ "id": "claude-default-label", "what": "The model button under a Claude Code page's message box names the program's Default as the Claude Code panel's button does, by the model it resolves to: \"Opus 5.5 Medium\" with no model picked, and again once Default is picked from the model list after another model, never \"Default Medium\"; the model list still names that row Default and checks it, in a dark and a light theme",
   "steps": ["claude-default-label"], "looks": ["claude-default-label-01-dark", "claude-default-label-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-ultracode-pill", "what": "The words '· Ultracode' on the model button under a Claude Code page's message box while Ultracode is on, as the Claude Code panel's new look colours them in Dark Modern, Light Modern, Default High Contrast and Default High Contrast Light: the theme's purple chart colour held to a lightness of at least .78 in a dark and a high contrast dark theme and of at most .45 in a light and a high contrast light one, fully opaque, on the line of the model's name inside the button, the same under the pointer and while the menu is open",
+  "steps": ["claude-ultracode-pill"], "looks": ["claude-ultracode-pill-01-dark", "claude-ultracode-pill-02-light", "claude-ultracode-pill-03-high-contrast-light"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
