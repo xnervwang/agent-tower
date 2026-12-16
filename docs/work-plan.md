@@ -8,9 +8,9 @@ The agent's instructions say to start a plan only when there's work to record (o
 
 ## Open the Work plan view
 
-Click the **Agent Tower** icon in the activity bar to open the **Work plan** view. It shows the plan for the conversation in front. The view follows the Agent Tower Claude Code, Codex or OpenCode page you last brought forward, whether in an editor tab or in the **Agent Tower Chat** sidebar. You'll see the name of that conversation's agent beside the view's title.
+Click the **Agent Tower** icon in the activity bar to open the **Work plan** view. It shows the plan for the conversation in front. The view follows the Agent Tower chat page you last brought forward, in an editor tab or in the **Agent Tower Chat** sidebar. You'll see the name of that conversation's agent beside the view's title.
 
-Switching to a file or another tab that isn't a conversation leaves the same plan in view. You can also click a conversation's [plan bar](plan-bar.md#read-the-bar) to see its plan. The next time you switch tabs, the view follows the conversation in front again.
+Switching to a file or another tab that isn't a conversation leaves the same plan in view. You can also click a conversation's [plan bar](plan-bar.md#read-the-bar) to see its plan. Switching tabs again brings it back to the conversation in front.
 
 For a new conversation or one with nothing recorded yet, the view says `No work plan for the conversation in front.`
 
@@ -34,9 +34,9 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 
 A waiting row with a question for you shows an amber question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count it as a question for you.
 
-Done and dropped rows are closed. Rows in all other states are open, including parked rows.
+Done and dropped rows are closed; every other state, parked included, is open.
 
-A waiting row that names another conversation or a row in the same plan shows what it waits for after its title. For a row waiting on you, a build or someone else, hover over the row to see whom or what it waits on.
+A waiting row that names another conversation or a row in the same plan shows what it waits for after its title. For a row waiting on you, a build or someone else, the hover tells you which.
 
 ### Row numbers and order
 
@@ -52,15 +52,15 @@ Doing and waiting rows show how long they've been in that state, for example `fo
 
 You can see when each row opened and, for closed rows, the closing time too, as in `12/11 09:30 → 11:05` (month/day, 24-hour clock). The closing time includes a date only if the row closed on a different day. Dates outside the current year also include the year, as in `2025/12/11 09:30`.
 
-Times are in your time zone (in a remote window, see [Limits](#limits)). To read a row's note, use its hover or dialog.
+Times are in your time zone (in a remote window, see [Limits](#limits)).
 
 ## Look at a row
 
-Hover over a row to read its details. Click the row to see the same details and its place in the plan in a dialog.
+Hover over a row to read its details. Click the row to open a dialog with the same details and its place in the plan.
 
 The hover starts with the row's title in bold, followed by its state, the time in that state and its note, for example `doing for 10m` or `waiting on you for 1m — <note>`. A held-up row says `on you`, `on a build or CI`, `on someone else`, `on another conversation` or `on something else`. If a row is under discussion and needs your answer, its hover says `discussing, on you`. The hover then links to what the row waits for, and shows the question as `Question: <question>`, its times and its description.
 
-The row's title heads the dialog. Under the title, the dialog shows the same state and note as the hover, along with what the row waits for, its question and when it opened and closed.
+Under the title, the dialog shows the same state and note as the hover, along with what the row waits for, its question and when it opened and closed.
 
 The dialog names the rows above this one, for example `in: Release › Rewrite the parser`. It also counts the rows directly under it, as in `2 of its own to finish first`, including closed rows. The description comes last, or `No description was written for this one.` if there isn't one.
 
@@ -74,9 +74,9 @@ A waiting row can name another conversation or another row in the same plan. Use
 
 For another conversation, the row shows `waiting for "<title>"`. You'll see the current title when this window lists the conversation in the [Conversations view](conversations-panel.md#which-conversations-it-lists). For a conversation this window doesn't list, you'll see the title recorded when the agent wrote the row, or the conversation's key if there's none. The key is the session ID alone for Claude Code, `codex:<thread id>` for Codex and `opencode:<session id>` for OpenCode.
 
-The hover adds `It is doing: <title>` with up to three of that conversation's doing rows, separated by semicolons. For a conversation this window doesn't list, the hover and dialog add `Not listed now; the title is the one the row recorded.`
+The hover adds `It is doing: <title>` with up to three of that conversation's doing rows, separated by semicolons. If this window doesn't list it, the hover and dialog add `Not listed now; the title is the one the row recorded.`
 
-For another row in the same plan, you'll see a number and title, for example `waiting for row 3 "<title>"`. Once row 3 closes, `(done)` or `(dropped)` appears after its title. A number missing from the plan appears as `waiting for row 3 (no such row)`.
+For another row in the same plan, you'll see a number and title, for example `waiting for row 3 "<title>"`. Once row 3 closes, `(done)` or `(dropped)` appears after its title. If row 3 isn't in the plan, you'll see `waiting for row 3 (no such row)`.
 
 The hover link and the **Open "<title>"** dialog button open a conversation just as its row in the **Conversations** view does. When a row waits for row 3, use the hover link to select that task in the **Work plan** view. In the waiting row's dialog, click **Open row 3** to select row 3 and open its dialog. A row can't wait for itself or for a row it sits under.
 
@@ -84,7 +84,7 @@ The hover link and the **Open "<title>"** dialog button open a conversation just
 
 Click the pen at the end of a row to put `About row <N> (<title>): ` in the conversation's message box. Hover over the pen to see `Agent Tower: Write About This Row in Its Conversation`. The pen works on Agent Tower's Claude Code, Codex and OpenCode pages and appears only in a trusted workspace after the conversation in front has started.
 
-Agent Tower brings the conversation's page to the front in this window, opening it in a tab first if it isn't open here. It adds the text after anything you've already typed, with a space between, and places the cursor at the end. Nothing is sent.
+Agent Tower brings the conversation's page to the front in this window, opening it in a tab first if needed. It adds the text after anything you've already typed, with a space between, and places the cursor at the end. Nothing is sent.
 
 For example, for row 2.1 the pen might add `About row 2.1 (Rewrite the parser): `. The pen shortens long titles to 80 characters, including the ellipsis at the end.
 
@@ -135,9 +135,9 @@ With both copies loaded, each Codex conversation has two plans, and both plugins
 
 ## Steer the plan
 
-You can tell the agent what to do with a row in the conversation. Agent Tower installs the work plan plugin in each agent, and the agent follows the plugin's instructions to keep the plan.
+You can tell the agent what to do with a row in the conversation.
 
-Refer to a row by its number, as in `close 3` or `put 2.1 back to todo`. To answer several rows in one message, put each answer on its own line, for example `2.1: not now` on one line and `3: go ahead` on the next. Use the number on the row: numbers include closed rows, so the fifth open row may be row 44.
+Refer to a row by its number, as in `close 3` or `put 2.1 back to todo`. To answer several rows in one message, put each answer on its own line, for example `2.1: not now` and then `3: go ahead`. Use the number on the row: numbers include closed rows, so the fifth open row may be row 44.
 
 ### How the agent keeps the plan
 
@@ -161,9 +161,9 @@ In Claude Code and Codex, the plugin also gives the agent a skill with rules for
 | You decide against a task | Moves it to dropped, with the reason in its description |
 | You say to leave something for later | Moves it to parked, with the reason in its note |
 
-Work the agent proposes starts as discussing and stays there until you agree to it or decide against it. The agent puts a row in the to do, parked or dropped state only when you tell it to. Once you agree to a task, the agent moves its row to doing, waiting or done on its own as work progresses.
+Work the agent proposes starts in discussing and stays there until you agree to it or decide against it. The agent puts a row in the to do, parked or dropped state only when you tell it to. Once you agree to a task, the agent moves its row to doing, waiting or done on its own as work progresses.
 
-The agent's instructions say to keep finished work as done and work you decide against as dropped. Both stay in the plan. The agent is told never to delete a row, and the row command has no delete option.
+The agent's instructions say to keep finished work as done and work you decide against as dropped. The agent is told never to delete a row, and the row command has no delete option.
 
 In the **All features** token mode, the agent also keeps a short summary and status in the plan as [the conversation's brief](conversations-panel.md#see-where-a-conversation-stands). In **Custom**, you can turn the summary and status on or off with `agentTower.chat.conversationBrief`.
 
@@ -177,7 +177,7 @@ To move a row to waiting, the agent must say whom or what it waits on: you, a bu
 
 A row that waits on you must have one question of 200 characters or fewer. The question can have at most one question mark, either `?` or the full-width `？`. Each further question goes on its own row under the row it belongs to. Only a row that waits on you can have a question. A state change clears what the row waits on and its question, unless the agent supplies them again in the same change.
 
-The row command rejects a change if the agent names a row number that isn't in your plan or gives a description longer than 12 lines or 900 characters. While your token mode or `agentTower.chat.workPlan` turns plans off, the command accepts no changes. In each case, the file stays as it was.
+The row command rejects a change if the agent names a row number that isn't in your plan or gives a description longer than 12 lines or 900 characters. While your token mode or `agentTower.chat.workPlan` has plans off, the command accepts no changes. In each case, the file stays as it was.
 
 ## Settings
 

@@ -4,7 +4,7 @@ In the **Conversations** sidebar, use the buttons at the end of a row or its rig
 
 Your pins, groups, title colours, archived state and read marks appear in all VS Code windows on this machine that have the same project open. The project is the window's saved workspace file, or its first folder if it has none.
 
-The first time you use the list for a project, it imports archived conversations from Codex and OpenCode. It also imports your Codex pins and uses your Codex sections as groups.
+The first time you use the list for a project, it imports archived conversations from Codex and OpenCode. It also imports your Codex pins and uses its sections as groups.
 
 ![A row's right-click menu in the Conversations sidebar](../images/shots/conversations-menu.png)
 
@@ -14,11 +14,11 @@ Click the pin button at the end of a row or choose **Pin** from its menu. The li
 
 A pinned row always shows a purple pin at its end. Point to the pin to see `Pinned: kept from being archived or deleted on its own`.
 
-The pin button appears only on rows that aren't pinned or archived. Point to a pinned row or highlight it with the arrow keys to see a purple **Unpin** button in place of the pin button.
+The pin button appears only on rows that aren't pinned or archived. When you point to a pinned row or highlight it with the arrow keys, a purple **Unpin** button takes the place of the pin button.
 
-Use **Unpin** on the row or in its menu to remove the pin. You can't delete a pinned conversation by hand: **Delete...** is missing from its menu until you unpin it. Archiving the conversation also removes its pin.
+You can't delete a pinned conversation by hand: **Delete...** is missing from its menu until you unpin it. Archiving the conversation also removes its pin.
 
-To show only pinned conversations that aren't archived, click **Filter by status** (the funnel button on its own row under the **New** bar) and tick **Pinned**. See [filter menu](conversations.md#narrow-the-list).
+To show only pinned conversations that aren't archived, click **Filter by status** (the funnel under the **New** bar) and tick **Pinned**. See [filter menu](conversations.md#narrow-the-list).
 
 ## Rename a conversation
 
@@ -26,7 +26,7 @@ Click the pencil button on the row, choose **Rename** from its menu or press F2 
 
 Leaving the title empty keeps the current title. You can rename archived conversations too.
 
-The list supports renaming for all of Agent Tower's Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2. With OpenCode 1, there's no pencil button or **Rename** menu item. For conversations added by another extension, that extension determines whether you can rename them.
+The list supports renaming for all of Agent Tower's Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2. For conversations added by another extension, that extension determines whether you can rename them.
 
 A conversation that's running or waiting for you in a terminal or another program can't be renamed from the list. You'll see `"<title>" runs in <place>, which would write its old title back. Rename it there.`
 
@@ -50,7 +50,7 @@ Marking the conversation in front as unread keeps it unread until you switch to 
 
 Ctrl+click a row (Cmd+click on macOS) to add it to the selection or take it out. To select a range, Shift+click a row. This selects that row, the last row you clicked and all visible rows between them.
 
-Right-click any selected row to open the menu for the selection. The row you right-click determines which items you see: a pinned row offers **Unpin** instead of **Pin**.
+Right-click any selected row to open the menu for the selection. That row decides which items you see: a pinned row offers **Unpin** instead of **Pin**.
 
 An item shows a count only if it applies to more than one selected row. For example, with three rows selected and one already pinned, right-clicking an unpinned row shows **Pin 2 Conversations**.
 
@@ -88,7 +88,7 @@ The new group appears after your other groups with its name, `New group`, ready 
 
 An empty group shows `Drag conversations here`. Drag rows onto the group's header or one of its rows, or choose **Add to Group** from a row's menu and pick the group. Choose **New Group from Conversation** in a row's menu to create a group with that conversation in it. If you've selected several rows, the new group includes all selected conversations that aren't archived.
 
-A conversation can belong to only one group, so adding it to another moves it there. **Add to Group** shows every group you can move at least one selected conversation into. If there are no such groups, the menu doesn't show **Add to Group**.
+A conversation can belong to only one group, so adding it to another moves it there. **Add to Group** shows every group you can move at least one selected conversation into.
 
 To take conversations out of their group, drag them onto **Ungrouped** or choose **Remove from Group**. Archiving a conversation also removes it from its group, and archived conversations can't go into a group. The list skips grouped conversations during [automatic archiving](archive-and-delete.md).
 
@@ -104,11 +104,11 @@ Choose **Archive Conversations** from the header's menu to archive the conversat
 
 From a chat page, right-click and choose **Add to Group...**, or run **Agent Tower: Add to Group...** in the Command Palette. The picker, titled `Add "<title>" to Group`, lists all groups except the conversation's current group, followed by `New Group...`. Picking `New Group...` prompts you for a name, starting with `New group`.
 
-Trying to add an archived conversation from its chat page shows `An archived conversation cannot go into a group. Unarchive it first.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
+If you try to add an archived conversation from its chat page, you'll see `An archived conversation cannot go into a group. Unarchive it first.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
 
 ## The row menu
 
-Right-click a row to open its menu. **Switch to Session** and **Resume Session** each do what clicking the row does. In [Restricted Mode](conversations.md#restricted-mode), the menu offers only **Switch to Session**, **Resume Session**, **Open in Tab**, **Open in Sidebar**, **Mark as Unread** and **Mark as Read**.
+Right-click a row to open its menu. **Switch to Session** and **Resume Session** work the same as clicking the row. In [Restricted Mode](conversations.md#restricted-mode), the menu offers only **Switch to Session**, **Resume Session**, **Open in Tab**, **Open in Sidebar**, **Mark as Unread** and **Mark as Read**.
 
 Rest the pointer on an item with a submenu for about a quarter of a second to open it.
 
@@ -137,7 +137,7 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 
 To include these conversations in the list, turn off `agentTower.sessions.hideBackground`. Within the same section, each of these conversations appears indented below the conversation that started it. Indentation goes up to three levels deep.
 
-With `agentTower.sessions.hideBackground` on (the default), these conversations don't appear in any section or in the results of **Agent Tower: Find Conversation by Title or ID...**. Hidden conversations don't count toward the totals in the filter menu, in each section, on the sidebar icon's badge or in the status bar of any window.
+By default, these conversations don't appear in any section or in the results of **Agent Tower: Find Conversation by Title or ID...**. Hidden conversations don't count toward the totals in the filter menu, in each section, on the sidebar icon's badge or in the status bar of any window.
 
 ## Settings
 

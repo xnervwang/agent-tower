@@ -6,7 +6,7 @@ The **Conversations** tab in VS Code's bottom panel has two views side by side. 
 
 ## The Conversations view
 
-When conversations need you, the **Conversations** tab shows a badge with the same number as [the status bar count](notifications.md#the-status-bar-count). Hover over the badge to see `N conversations need you`. The badge disappears when no conversation needs you.
+When conversations need you, the **Conversations** tab shows a badge with the same number as [the status bar count](notifications.md#the-status-bar-count). Hover over the badge to see `N conversations need you`.
 
 ### Which conversations it lists
 
@@ -22,7 +22,7 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 ### What a row shows
 
-Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A red dot means a dialog or plan question is waiting for you. A red ring marks a plan question asked while the agent is still running. A green dot means a turn is running, and a green ring means only background work is running. Otherwise, there's no dot.
+Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A red dot means a dialog or plan question is waiting for you. A red ring marks a plan question asked while the agent is still running. A green dot means a turn is running, and a green ring means only background work is running.
 
 After the title, you'll see `N questions` (or `1 question`), `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
@@ -40,7 +40,7 @@ Each question has a yellow question mark, the row number, the question, and its 
 
 While a turn runs, each row the conversation is working on has a blue triangle and shows `doing for <age>`, measured from when the row started. At other times, including at a permission prompt, you'll see a grey pause icon and `doing (conversation idle <age>)`, measured from the conversation's last activity. Click one of these rows to go to the conversation.
 
-Click the conversation's own row to see [its brief](#see-where-a-conversation-stands) in **Answer** if its agent keeps briefs. For agents without briefs, clicking the row takes you to the conversation. For any agent, use the arrow at the end of the row to go to the conversation.
+Click the conversation's own row to see [its brief](#see-where-a-conversation-stands) in **Answer** if its agent keeps briefs. Otherwise, clicking the row goes straight to the conversation. For any agent, use the arrow at the end of the row to go to the conversation.
 
 Going to a conversation brings the window showing it to the front. If no window shows it, the conversation opens in this window, just as it does with **Open** on a notification. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
@@ -78,7 +78,7 @@ Once the row stops asking the question, the box is disabled and you see `This ro
 
 Times in the status line use your time zone and read like `14:05`. While your answer is on its way, you'll see `Sending...`.
 
-For a stopped conversation, the status reads `Opening the conversation. The answer goes once the conversation can take messages...` while it opens. If your answer isn't sent and there's no reason given, you'll see `Not sent. Copied to the clipboard.`
+For a stopped conversation, the status reads `Opening the conversation. The answer goes once the conversation can take messages...`. If your answer isn't sent and there's no reason given, you'll see `Not sent. Copied to the clipboard.`
 
 | Status | What it means |
 | --- | --- |
@@ -91,7 +91,7 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 
 ## Answer a conversation that is in another window or not running
 
-Click **Send** to pass your answer to the VS Code window that has the conversation open in a tab or in its sidebar. That window has 15 seconds to take the answer. Answers go only to VS Code [windows on this machine](known-limits.md#windows-of-one-machine).
+Click **Send** to pass your answer to the VS Code window that has the conversation open in a tab or in its sidebar. That window has 15 seconds to accept it. Answers go only to VS Code [windows on this machine](known-limits.md#windows-of-one-machine).
 
 ### Which window opens a stopped conversation
 
@@ -103,7 +103,7 @@ Another window that opens the conversation for you stays in the background. Agen
 
 If the conversation can't be opened, your answer is copied to the clipboard and the status gives the reason. When no window can open it, you'll see `no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again`.
 
-A window that lists the conversation but doesn't respond gives the status `the VS Code window of "<window>" lists it but did not answer; it may run an older Agent Tower, so reload that window and send the answer again`. For a conversation that opens but isn't ready in time, you'll see `it opened but could not take messages within 120 seconds; send the answer again once it has loaded`.
+If a window lists the conversation but doesn't respond, the status reads `the VS Code window of "<window>" lists it but did not answer; it may run an older Agent Tower, so reload that window and send the answer again`. For a conversation that opens but isn't ready in time, you'll see `it opened but could not take messages within 120 seconds; send the answer again once it has loaded`.
 
 ## A supervisor's suggested answer
 
@@ -129,7 +129,7 @@ You'll see two parts: `Summary` and `Where it stands`. For a part the conversati
 
 Under `Summary`, the conversation describes its work in its own words. Without a written summary, you'll see up to six top-level plan rows as `N. <title> (<state>)`, open rows first and newest first, with `and N more` for the rest. An empty plan shows `The work plan has no rows yet.` and a conversation without a plan shows `no work plan`.
 
-Under `Where it stands`, the conversation gives its status in three lines: `Doing`, `Latest` and `Next`. Activity more than 5 minutes after the conversation wrote its status adds the message `May be out of date: the conversation has run since this was written.`
+`Where it stands` gives the conversation's status in three lines: `Doing`, `Latest` and `Next`. Activity more than 5 minutes after the conversation wrote its status adds the message `May be out of date: the conversation has run since this was written.`
 
 If the conversation hasn't written a status, each row it's working on gets a `Doing` line. If there are none, you'll see `no row is doing`. Next, `Last active` shows how long ago the conversation was active. Each part that Agent Tower builds from the plan is marked `Put together from the work plan, not written by the conversation.`
 
@@ -158,7 +158,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 ## Limits
 
-Both views use Simplified Chinese when VS Code's display language is Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation.
+Both views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation.
 
 A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 

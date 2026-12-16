@@ -2,11 +2,11 @@
 
 The **Conversations** sidebar lists this workspace's Claude Code, Codex and OpenCode conversations together. You can start a conversation there too.
 
-![The Conversations sidebar with Claude Code, Codex and OpenCode conversations in their sections, each with its status dot](../images/shots/conversations.png)
+![The Conversations sidebar with conversations in their sections, each with its status dot](../images/shots/conversations.png)
 
 ## Open the sidebar
 
-Click **Agent Tower - Conversations** in the activity bar to open the sidebar. Look for a box over two boxes, just above the **Agent Tower** icon by default. The view inside the sidebar is also called **Agent Tower - Conversations**; the **Agent Tower** icon holds the **Work plan** view.
+Click **Agent Tower - Conversations** in the activity bar to open the sidebar. Look for a box over two boxes, just above the **Agent Tower** icon by default. The view inside the sidebar has the same name. The **Agent Tower** icon holds the **Work plan** view.
 
 ### The badge on the icon
 
@@ -48,7 +48,7 @@ If there's no published OpenCode download for your machine, the note ends with `
 
 With an OpenCode version older than 1.19.6, you see `OpenCode <version> is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest.` This note appears even if you haven't used OpenCode in this window.
 
-You can select **Show Logs** from the version note. If `agentTower.chat.opencode.path` is empty and a download is available for your machine, you'll also see `Or download it with the button here.` and a **Download OpenCode** button.
+The version note has a **Show Logs** button. If `agentTower.chat.opencode.path` is empty and a download is available for your machine, you'll also see `Or download it with the button here.` and a **Download OpenCode** button.
 
 For any other error reading OpenCode's conversations, you see `Couldn't list OpenCode's conversations: <error>` with a **Show Logs** button.
 
@@ -69,7 +69,7 @@ Your choice applies in every VS Code window and stays selected after a reload. U
 
 At first, **New in tab** uses your theme's primary button colour. Once you use the split button, the half you used last has the primary colour and the other has the secondary colour.
 
-A half is disabled if the agent can't start a conversation there. Hover over **New in tab** to see `Start a conversation in a new editor tab`, or over **New in sidebar** to see `Start a conversation in the sidebar`.
+A half is disabled if the agent can't start a conversation there. The tooltips of **New in tab** and **New in sidebar** read `Start a conversation in a new editor tab` and `Start a conversation in the sidebar`.
 
 If a conversation doesn't start, you'll see `No new conversation: <reason>`.
 
@@ -91,7 +91,7 @@ Section names appear in capital letters, such as `UNGROUPED`. The count in each 
 
 Click a section header to fold or unfold it. **Account & usage**, **Recently closed** and **Archived** start folded. The list remembers which sections you've folded after a reload.
 
-An empty group shows `Drag conversations here` when you unfold it. **Recently closed** and **Archived** are hidden when empty. An empty **Ungrouped** section appears only when you have no groups and no filter, search or agent filter is on.
+An empty group shows `Drag conversations here` when you unfold it. **Recently closed** and **Archived** are hidden when empty. An empty **Ungrouped** section appears only when you have no groups and no filter or search is on.
 
 Once you narrow the list with a filter or search, you see only sections with matching rows.
 
@@ -119,7 +119,7 @@ A conversation counts as read after it stays in front for 1.5 seconds with its V
 
 A dimmed row means the conversation is open somewhere else. Its title, time and logo are faded, but its dot stays at full brightness. When you hover over a conversation that's open only in a terminal or another program, the pointer changes to a slashed circle.
 
-Point at a row or highlight it with the arrow keys to show its buttons. They replace the time, the window or terminal icon and the envelope at the end of the row.
+Hover over a row or highlight it with the arrow keys to show its buttons. They replace the time, the window or terminal icon and the envelope at the end of the row.
 
 - **Pin** or **Unpin**: You can't pin an archived conversation.
 - **Rename**: Works for Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2.
@@ -129,9 +129,9 @@ Point at a row or highlight it with the arrow keys to show its buttons. They rep
 
 ## How rows are ordered
 
-In each group and in **Ungrouped**, open conversations come first, whether they're in this window, another VS Code window, a terminal or another program. A conversation also counts as open while its agent runs it in the background without a tab.
+In each group and in **Ungrouped**, conversations that are open anywhere come first. A conversation also counts as open while its agent runs it in the background without a tab.
 
-Open rows are ordered by the 15-minute slot of their last message, newest slot first. Slots start at :00, :15, :30 and :45 on your machine's clock. Conversations that aren't open anywhere come next, starting with the one with the most recent message. These include the rows with a grey stripe.
+Open rows are ordered by the 15-minute slot of their last message, newest slot first. Slots start at :00, :15, :30 and :45 on your machine's clock. Conversations that aren't open anywhere come next, starting with the one with the most recent message.
 
 A row's position within its slot depends on when you open the conversation and when a message arrives.
 
@@ -145,7 +145,7 @@ A row's position within its slot depends on when you open the conversation and w
 | You pin it, or it starts or stops running, with no new message | It stays where it is |
 | You reload the window, or open a new one | Each slot is sorted by last message |
 
-Rows stay in place while your pointer is over the list or one of the list's menus is open. They also stay in place while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear. The list reorders its rows when your pointer is outside the list, its menus are closed and you no longer have a keyboard-highlighted row in the focused sidebar.
+Rows stay in place while your pointer is over the list or one of the list's menus is open. They also stay in place while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear.
 
 In **Archived**, the most recently archived conversation comes first. When you show background runs and sub-agents, each appears indented directly below the conversation that started it.
 
@@ -183,7 +183,7 @@ Ctrl+click (Cmd+click on macOS) and Shift+click select rows instead of opening t
 | Open only in a terminal or another program | If the official Claude Code or Codex extension has the conversation open in this window, its tab comes to the front with an offer to move the conversation to Agent Tower ([Claude Code conversations](claude.md), [Codex conversations](codex.md)). Otherwise nothing opens, and a notification says `"<title>" is open in <place>. Close it there first, so that two programs do not write the same conversation.` |
 | Not open | It opens in this window: where you had it when you last closed it here, otherwise where its agent opens conversations first. For Agent Tower's chat pages that is where `agentTower.chat.preferredLocation` says, an editor tab by default |
 
-If the row's agent can't open it, you'll see `<Agent> cannot open conversations from this list.` If opening fails, you'll see `"<title>" could not be opened: <reason>`.
+If the row's agent can't open it, you'll see `<Agent> cannot open conversations from this list.` When opening fails, the message is `"<title>" could not be opened: <reason>`.
 
 To choose where a conversation opens, right-click its row and select **Open in Tab** or **Open in Sidebar**. Each option appears when the conversation isn't open in this window and its agent can open it in that location. Unless it's already open here, a Claude Code or Codex conversation also has an **Open in Agent Tower Chat** option. This opens the conversation's [chat page](chat.md) in an editor tab in this window.
 
@@ -215,7 +215,7 @@ Under `Status`, a conversation can match any of the choices you tick. The same a
 
 The counts include all conversations that aren't archived for the agents you show. A conversation that appears in two sections counts once. Searching doesn't change the counts.
 
-When your choices hide all the conversations left by the search and agent filter, you see `No conversations match the filter` and a **Clear filter** button. With only **Active** ticked and no search, the message is `No active conversations`.
+When the filter menu hides every remaining conversation, you see `No conversations match the filter` and a **Clear filter** button. With only **Active** ticked and no search, the message is `No active conversations`.
 
 Click **Clear filter** to untick all choices and keep your search. Your filter choices stay in place when the view is redrawn and when you reload the window.
 
@@ -247,9 +247,9 @@ You see up to 200 conversations, with open conversations first, then the newest.
 
 ### Move to the next or previous conversation
 
-From the Command Palette, run **Agent Tower: Next Conversation** or **Agent Tower: Previous Conversation** to step from the conversation in front to the next or previous one. The commands follow your groups in sidebar order, then `Ungrouped`. They skip `Recently closed` and `Archived` and wrap from the last conversation to the first.
+From the Command Palette, run **Agent Tower: Next Conversation** or **Agent Tower: Previous Conversation**. The commands follow your groups in sidebar order, then `Ungrouped`. They skip `Recently closed` and `Archived` and wrap from the last conversation to the first.
 
-Both commands include conversations in folded sections and ignore the filter menu, search and agent filter. They skip a conversation with no messages yet, unless it's the one in front. With none of those conversations in front, **Next Conversation** opens the first and **Previous Conversation** opens the last.
+Both commands include conversations in folded sections and ignore any filter or search. They skip a conversation with no messages yet, unless it's the one in front. With none of those conversations in front, **Next Conversation** opens the first and **Previous Conversation** opens the last.
 
 Bring the chat sidebar forward or click into it to put its conversation in front, even while a chat tab is the active editor tab. To put a chat tab's conversation back in front, bring the tab forward, click the tab or click inside its page.
 
@@ -287,9 +287,9 @@ At the end of each agent's block, `This conversation` shows details for the last
 
 Until you trust the workspace, you can see and open conversations that other extensions add, but you can't change them. The list doesn't show Agent Tower's Claude Code, Codex or OpenCode conversations because their chat pages start only in a trusted workspace.
 
-You can still use the filter menu, search box, agent filter and **Agent Tower: Find Conversation by Title or ID...**. **Mark as Unread** and **Mark as Read** take effect only in this window. Once you trust the workspace, Agent Tower saves your read and unread marks in the list records shared by windows with the same project open.
+You can still use the filter menu, search box, agent filter and **Agent Tower: Find Conversation by Title or ID...**. **Mark as Unread** and **Mark as Read** take effect only in this window. Once you trust the workspace, Agent Tower saves your read and unread marks in the list's records.
 
-You won't see the **New** bar, the hourglass or the row buttons. **New Session** and **New Group** are still visible in the view's title bar, but you can't use them. You can't drag or rename conversations.
+You won't see the **New** bar, the hourglass or the row buttons. **New Session** and **New Group** are still visible in the view's title bar, but you can't use them. Dragging and renaming conversations don't work either.
 
 The row menu offers only **Switch to Session**, **Resume Session**, **Open in Tab**, **Open in Sidebar**, **Mark as Unread** and **Mark as Read**. The list doesn't archive or delete conversations automatically.
 
