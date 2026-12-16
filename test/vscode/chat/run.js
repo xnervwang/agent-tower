@@ -4107,6 +4107,10 @@ async function main() {
     /* A mouse button pressed on the menu of places of a Claude Code request moving no focus, as the Claude Code panel's
        new look has it: on an item, on the menu's edge, the keys still moving the focus (lib/claude-place-menu-press.js). */
     if (!real && step('claude-place-menu-press')) await require('./lib/claude-place-menu-press').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The pointer and the keys taking turns over the menu of places of a Claude Code request, as the Claude Code panel's
+       new look has them: the row under the pointer lit, the keys moving on from it, Enter and Space picking it, in a
+       dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
+    if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
