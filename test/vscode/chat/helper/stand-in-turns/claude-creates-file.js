@@ -18,6 +18,11 @@ const CREATES = Object.freeze({
   done: 'Both files asked for.',
 });
 
+/* The folder a write of `rel` (one of CREATES) is in, relative to the conversation's folder, as the card names it:
+   the turn joins `rel` to the folder with the path module `p` of the system it runs on, so on Windows its names are
+   between backslashes, and the card keeps a path's slashes as written. */
+const folderAsked = (rel, p = path) => p.dirname(p.join(rel));
+
 async function play(ctx) {
   const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'The user refused this call.', is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
@@ -38,4 +43,4 @@ async function play(ctx) {
   ctx.end(CREATES.done);
 }
 
-module.exports = { play, CREATES };
+module.exports = { play, CREATES, folderAsked };
