@@ -81,6 +81,11 @@
  * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
  * model, and the model list draws the model in use as the Claude Code panel does (lib/t4-context-switch.js); a turn
  * that answers only a dash or [[quiet]] leaves its session list row without the envelope (lib/t4-context-quiet.js).
+ * On the fake backend, the parts the Claude Code and OpenCode pages share: an
+ * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
+ * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
+ * (lib/shared-page.js); and the timeline's background rows as each command ended, remarks by the reply they belong to,
+ * a thinking row's room and a subagent's details (lib/timeline-rows.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3704,6 +3709,8 @@ async function main() {
       };
       await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
     }
+    if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
     /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */
