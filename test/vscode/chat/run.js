@@ -4064,6 +4064,11 @@ async function main() {
        the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-powershell-prompt.js). */
     if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The Slash commands dialog's filter, with no fill of its own but the dialog's well in a dark theme and 26px high,
+       and the dialog's ground, worked out from the editor's background in a light theme's side bar, in the side bar
+       and in a tab, in a dark, a light and the two high contrast themes, on the stand-in claude program
+       (lib/claude-slash-filter.js). */
+    if (!real && step('claude-slash-filter')) await require('./lib/claude-slash-filter').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
