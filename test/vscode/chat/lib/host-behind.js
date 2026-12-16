@@ -80,7 +80,7 @@ async function run(t) {
   check(n >= 1, 'the status bar says conversations need the user', { status: n, menu: count });
   await list.away();
   await shot('hb1-behind-needs-you', { features: ['restored tab waiting'],
-    expect: `The session list in the side bar with Needs input ticked in its filter menu: the row "${FIRST}" with a red dot, among any other conversation that needs the user. In the editor area the chat tab in front shows another conversation's empty page (the logo, "What to do first? Ask about this codebase or we can start writing code." and its recent conversations); the tab of "${FIRST}" is beside it, not in front, named after its resource (it may read "New conversation" with its id). The status bar at the bottom has an entry "<n> conversation(s) need(s) you", n being 1 or more.` });
+    expect: `The session list in the side bar with Needs input ticked in its filter menu: the row "${FIRST}" with a red dot, among any other conversation that needs the user. In the editor area the chat tab in front shows another conversation's empty page: the logo with the agent's name and, as the folder has other conversations, "Recent sessions" with up to three rows in place of the one-line hint; the tab of "${FIRST}" is beside it, not in front, named after its resource (it may read "New conversation" with its id). The status bar at the bottom has an entry "<n> conversation(s) need(s) you", n being 1 or more.` });
   await list.choose('needs');
   await list.done();
 

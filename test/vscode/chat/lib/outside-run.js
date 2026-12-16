@@ -130,7 +130,7 @@ async function run(t) {
     const tip = await until(async () => { const x = await list.hover(); return /Runs in opencode run in/.test(x) ? x : null; }, 10000);
     check(!!tip && !/detached/i.test(tip), 'its hover says it runs in that opencode run, and names no detached command', tip || await list.hover());
     await shot('or2-row-runs-there', { part: '#workbench\\.parts\\.sidebar', features: ['outside-run'],
-      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" dimmed, a green dot before its title and a terminal icon at its end, and its hover box open under it: "Runs in opencode run in <a folder>" and the process, folder and start time of that run; no line about detached commands.` });
+      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" dimmed, a green dot before its title and, as the pointer rests on it, the row's buttons (a pin, a pencil, an archive box) at its end in place of its marks, and its hover box open under it: "Runs in opencode run in <a folder>" and the process, folder and start time of that run; no line about detached commands.` });
     await list.away();
     await list.row(id).click();
     const told = await until(() => toast(/is open in opencode run in .+\. Close it there first, so that two programs do not write the same conversation\./), 10000);
