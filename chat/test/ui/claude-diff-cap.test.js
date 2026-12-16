@@ -46,12 +46,12 @@ test('a change shows whole up to 4, 6 or 10 lines and 3 more: 4 not applied, 6 f
   assert.deepEqual([1, 2, 3].map((more) => F.budget({ width: 717, more }).most), [50, 130, 290], '40, 120, 280 lines more');
   const edit = (n) => ({ kind: 'edit', rows: [...rows(n, '-'), ...rows(n, '+')], added: n, removed: n });
   assert.equal(F.fold(edit(6), WIDE).left, 0, '12 lines and the 3 more: whole');
-  assert.deepEqual([F.fold(edit(7), WIDE).index.length, F.fold(edit(7), WIDE).left], [10, 4], '14 lines: over the 13, cut after 10');
+  assert.deepEqual([F.fold(edit(7), WIDE).index.length, F.fold(edit(7), WIDE).left], [10, 5], '14 lines: over the 13, cut after 10 rows (3 removed, a row for the other 4, 6 added)');
   assert.equal(F.fold({ kind: 'edit', rows: [...rows(7, '-'), ...rows(6, '+')] }, WIDE).left, 0, '13 lines: whole');
   assert.equal(F.fold(write(9), NARROW).left, 0, 'a whole file of 9 lines shows whole');
   assert.equal(F.fold(write(10), NARROW).index.length, 6, 'one of 10 is cut after 6');
   assert.equal(F.fold(edit(3), { ...WIDE, notApplied: true }).left, 0, 'not applied, 6 lines: up to 4 and 3 more');
-  assert.equal(F.fold(edit(4), { ...WIDE, notApplied: true }).index.length, 5, 'not applied, 8 lines: cut after 4, the 4th removed, on to the first added');
+  assert.equal(F.fold(edit(4), { ...WIDE, notApplied: true }).index.length, 4, 'not applied, 8 lines: cut after 4 rows (a removed line, a row for the other 3, 2 added)');
 });
 
 test('a whole file shows its first 6 lines, "N more lines" for the rest, whatever the box\'s width', () => {
@@ -67,17 +67,18 @@ test('a whole file shows its first 6 lines, "N more lines" for the rest, whateve
 });
 
 test('an edit is cut after 10 lines and goes on from a removed line to the line added in its place', () => {
-  const change = { kind: 'edit', rows: [...rows(3, ' '), ...rows(8, '-', 4), ...rows(8, '+', 4), ...rows(2, ' ', 12)] };
+  const change = { kind: 'edit', rows: [...rows(8, ' '), ...rows(4, '-', 9), ...rows(4, '+', 9), ...rows(2, ' ', 13)] };
   const kept = F.fold(change, WIDE);
-  assert.deepEqual(kept.change.rows.map((r) => r.k).join(''), '   --------+', 'the 10th line is removed: on to the first added');
-  assert.deepEqual([kept.left, kept.behind], [9, 9]);
-  assert.equal(kept.rest.split('\n').length, 9);
-  assert.equal(kept.rest.split('\n')[0], '+line 5', 'the text left out, each line after its sign');
-  assert.ok(kept.rest.includes('\nline 12'), 'an unchanged line with no sign');
+  assert.deepEqual(kept.change.rows.map((r) => r.k).join(''), '        ----+', 'the 10th line is removed: on to the first added');
+  assert.deepEqual([kept.left, kept.behind], [5, 5]);
+  assert.equal(kept.rest.split('\n').length, 5);
+  assert.equal(kept.rest.split('\n')[0], '+line 10', 'the text left out, each line after its sign');
+  assert.ok(kept.rest.includes('\nline 13'), 'an unchanged line with no sign');
   assert.match(F.fold({ kind: 'edit', rows: rows(20, '-') }, WIDE).rest, /^−line 11/, 'a removed line after U+2212');
-  assert.equal(F.fold({ kind: 'edit', rows: [...rows(20, '-'), ...rows(1, '+')] }, WIDE).left, 0, 'the removed lines run on to the one added after them');
+  assert.equal(F.fold({ kind: 'edit', rows: [...rows(20, '-'), ...rows(1, '+')] }, WIDE).change.rows.map((r) => r.k).join(''), '---r+',
+    'the removed lines run on to the one added after them, past their first 3 in a row of their own');
   assert.equal(kept.change.more, 0, 'the "not shown" count waits for the rows the button shows');
-  assert.equal(F.fold({ ...change, more: 40 }, WIDE).behind, 49, 'the button counts the lines past those the page was given too');
+  assert.equal(F.fold({ ...change, more: 40 }, WIDE).behind, 45, 'the button counts the lines past those the page was given too');
   assert.equal(F.fold({ ...change, more: 40 }, { ...WIDE, more: 1 }).change.more, 40, 'which say so once all the others show');
   assert.equal(F.fold({ ...change, more: 4, rows: change.rows.slice(0, 5) }, WIDE).change.more, 4, 'kept for a change shown whole');
 });
@@ -104,7 +105,7 @@ test('a single unchanged line left after the cut shows, and the cut is not left 
   assert.equal(F.fold(tail, WIDE).index.length, 10);
   const one = { kind: 'edit', rows: [...rows(10, '+'), ...rows(4, '+', 11), ...rows(1, ' ', 15)] };
   assert.equal(F.fold(one, WIDE).left, 5);
-  const last = { kind: 'edit', rows: [...rows(2, ' '), ...rows(11, '-', 3), ...rows(1, '+', 3), ...rows(1, ' ', 4)] };
+  const last = { kind: 'edit', rows: [...rows(9, ' '), ...rows(4, '-', 10), ...rows(1, '+', 10), ...rows(1, ' ', 11)] };
   assert.equal(F.fold(last, WIDE).index.length, 15, 'cut after the added line, one unchanged line would be left: it shows');
   const two = { kind: 'edit', rows: [...last.rows, ...rows(1, ' ', 5)] };
   assert.equal(F.fold(two, WIDE).index.length, 14, 'two of them are not');

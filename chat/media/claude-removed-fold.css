@@ -1,0 +1,56 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The row in place of removed lines in an edit's change on its call row on a Claude Code or OpenCode page
+   (claude-diff-fold.js foldRow), after claude-diff-fold.css, whose rules for its button these add to. A Codex page has
+   no such row.
+
+   It is drawn as the row of unchanged lines left out is (claude-row-context.css): its words in the quiet ink, in the chat's font at the meta size, on one line between a
+   hairline of 12px at most before them and one that runs to the row's end, 8px from each, the row 10px in from its
+   sides. Its words are the button that shows the lines, as the buttons under the lines are, but at the row's own line
+   height with no room above or below them, 7px past the hairlines at each side and a pixel over the row at its top and
+   bottom, its words wrapping in balanced lines when they are wider than the row; the pointer finds it 4px over and
+   under them. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  color: var(--cc-quiet);
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  white-space: nowrap;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed::before,
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed::after {
+  content: "";
+  flex: 0 1 12px;
+  border-top: 1px solid var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed::after {
+  flex: 1;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more {
+  flex: none;
+  max-width: 100%;
+  margin: -1px -7px;
+  padding-block: 0;
+  line-height: inherit;
+  text-align: start;
+  white-space: normal;
+  text-wrap: balance;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more::before {
+  inset: min(-4px, 50% - 12px) 0;
+}
+/* In a light theme, where a colour can be worked out from the words' own, they are drawn at a lightness of at most .48,
+   as the panel draws all of a change's rows. */
+@media (forced-colors: none) {
+  @supports (writing-mode: sideways-lr) {
+    body.vscode-light:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more {
+      -webkit-text-fill-color: oklab(from currentColor min(l, .48) a b / alpha);
+    }
+  }
+}
