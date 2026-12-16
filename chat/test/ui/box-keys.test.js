@@ -69,31 +69,8 @@ test("Backspace with the caret at the start of a Codex conversation's box turns 
 
 test("Focus the Message Box puts the focus in the box once the page has it, when VS Code gives the page the focus after the message", () => {
   assert.match(PAGE, /\} else if \(m\.type === 'focus'\) \{\n\s*focusBox\(\);/);
-  assert.match(PAGE, /function focusBox\(\) \{\n\s*input\.focus\(\);\n\s*boxFocusUntil = document\.hasFocus\(\) && document\.activeElement === input \? 0 : performance\.now\(\) \+ BOX_FOCUS_MS;\n\s*handOn\(\);\n\s*\}/);
+  assert.match(PAGE, /function focusBox\(\) \{\n\s*input\.focus\(\);\n\s*boxFocusUntil = document\.hasFocus\(\) && document\.activeElement === input \? 0 : performance\.now\(\) \+ BOX_FOCUS_MS;\n\s*\}/);
   assert.match(PAGE, /window\.addEventListener\('focus', \(\) => \{\n\s*const due = boxFocusUntil && performance\.now\(\) <= boxFocusUntil;\n\s*boxFocusUntil = 0;\n\s*const at = document\.activeElement;\n\s*if \(due && \(!at \|\| at === document\.body \|\| at === document\.documentElement\)\) input\.focus\(\);\n\s*\}\);/,
     'only within the time, once, and not when something on the page has taken the focus');
   assert.match(PAGE, /const BOX_FOCUS_MS = 3000;/);
-});
-
-/* handOn() as chat.js has it, run on stand-ins for the page's window: whether it took the focus, and its next look. */
-function handOnWith({ pageHas, frameHas, due = 1000, now = 0, framed = true }) {
-  const start = PAGE.indexOf('  function handOn() {');
-  const body = PAGE.slice(start, PAGE.indexOf('\n  }\n', start) + 4);
-  const calls = { focus: 0, later: 0 };
-  const parent = framed ? { document: { hasFocus: () => frameHas } } : null;
-  const win = { focus: () => { calls.focus += 1; } };
-  win.parent = parent || win;
-  const run = new Function('window', 'document', 'performance', 'setTimeout', 'clearTimeout', 'until',
-    `let boxFocusUntil = until; let handTimer = 0;\n${body}\nhandOn();`);
-  run(win, { hasFocus: () => pageHas }, { now: () => now }, () => { calls.later += 1; return 1; }, () => {}, due);
-  return calls;
-}
-
-test('while the box\'s focus is due, the page takes the focus from VS Code\'s frame around it once that frame has it, and not from another part of the window', () => {
-  assert.deepEqual(handOnWith({ pageHas: false, frameHas: true }), { focus: 1, later: 1 }, 'the frame around the page has the focus: the page takes it');
-  assert.deepEqual(handOnWith({ pageHas: false, frameHas: false }), { focus: 0, later: 1 }, 'another part of the window has it: the page looks again a moment later');
-  assert.deepEqual(handOnWith({ pageHas: true, frameHas: true }), { focus: 0, later: 0 }, 'the page has it: nothing more');
-  assert.deepEqual(handOnWith({ pageHas: false, frameHas: true, now: 2000 }), { focus: 0, later: 0 }, 'past the time: nothing');
-  assert.deepEqual(handOnWith({ pageHas: false, frameHas: true, due: 0 }), { focus: 0, later: 0 }, 'no focus asked for: nothing');
-  assert.deepEqual(handOnWith({ pageHas: false, frameHas: true, framed: false }), { focus: 0, later: 1 }, 'a page in no frame takes nothing');
 });
