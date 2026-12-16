@@ -53,9 +53,12 @@
  *                            machine
  *   onDidChangeCodexSettings(fn)   fn({ what, channel, ... }) when Codex says its skills changed ('skills'), an MCP server
  *                            started or failed ('mcpServers', with name, status, error, threadId), a conversation's speed
- *                            changed ('serviceTier', with threadId and tier, from thread/settings/updated), or after one
+ *                            changed ('serviceTier', with threadId and tier, from thread/settings/updated), after one
  *                            of the writes above ('mcpServers', 'hooks', 'plugins', 'memories', 'instructions', 'account',
- *                            'serviceTier' with tier)
+ *                            'serviceTier' with tier), or once a channel's app-server has read config.toml again
+ *                            (config-reload.js, which calls this part's configReloaded(channel)): 'hooks', since the trust
+ *                            in them may have been written by another app-server, as the work plan's trust dialog writes
+ *                            it
  *
  * `o` is { sessionId, channel, cwd }: a conversation open in this window, whose app-server, folder and thread are used,
  * or else the channel (the default one when not named) and the folder given. A channel's app-server is started for it.
@@ -723,6 +726,9 @@ function create(api) {
 
   return {
     engine,
+    /* Channel `channel`'s app-server has read config.toml again (config-reload.js): what it answers for the hooks and
+       the trust in them may have changed, so the pages that list them read them again. */
+    configReloaded(channel) { fire({ what: 'hooks', channel: channel || '' }); },
     onNotification(method, p, channel) {
       if (method === 'skills/changed') fire({ what: 'skills', channel: channel || '' });
       else if (method === 'thread/settings/updated' && p && str(p.threadId) && p.threadSettings && 'serviceTier' in p.threadSettings) {
