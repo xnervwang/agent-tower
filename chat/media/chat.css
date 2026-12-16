@@ -9193,10 +9193,13 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
 
 /* A line of the program's, a notice or a task's end (chat.js fillAside, fillNotice): small grey words in the middle of
    the log, as a group chat writes its own lines, without the dot and the line down the left; a click opens the
-   message as it came. */
+   message as it came. Centred by its margins in the log's column, it takes the width of its words, so it is held to the
+   column: words that do not wrap, as a Codex page's folded line, are cut there instead of running under the rail. */
 #log .sys-line {
   margin: 8px auto;
   padding: 0 12px;
+  box-sizing: border-box;
+  max-width: 100%;
   font-size: var(--small);
   font-style: normal;
   color: var(--vscode-descriptionForeground);
