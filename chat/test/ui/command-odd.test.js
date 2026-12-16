@@ -23,6 +23,7 @@ const LINES = path.join(ROOT, 'media', 'command-lines.js');
 const C = require(LINES);
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const RULES = rulesOf(CSS);
 const P = 'body:not([data-agent="Codex"])';
 const BOX = `${P} .permission:not(.settled) .perm-what.mono`;
@@ -169,13 +170,11 @@ function page() {
 }
 const fresh = () => { delete require.cache[require.resolve(LINES)]; return require(LINES); };
 
-test('the box draws each odd run in a box of its own, and the card says so before it once, until the command has none', () => {
+test('the box draws each odd run in a box of its own, and the card says so before it, until the command has none', () => {
   const M = fresh();
   const { card, box } = page();
-  const said = [];
-  const say = (w) => said.push(w);
   const command = `echo a${c(0x200b)}b && ls`;
-  M.fill(box, command, say);
+  M.fill(box, command);
   const [line] = box.children;
   assert.equal(line.className, 'cmd-line', 'no steps');
   const mark = line.children.find((n) => n.className === 'cmd-odd');
@@ -188,16 +187,14 @@ test('the box draws each odd run in a box of its own, and the card says so befor
   assert.equal(words.textContent, 'The command has unusual characters.');
   assert.equal(words.textContent, M.UNUSUAL);
   assert.equal(words.dataset.caution, '');
-  assert.deepEqual(said, [M.UNUSUAL]);
-  /* Painting the card again leaves the words as they are, and says them no more. */
-  M.fill(box, command, say);
+  /* Painting the card again leaves the words as they are. */
+  M.fill(box, command);
   assert.equal(card.children.filter((n) => n.className === 'cmd-caution').length, 1);
-  assert.deepEqual(said, [M.UNUSUAL]);
+  assert.equal(box.previousElementSibling, words);
   /* A command without odd characters takes them away. */
-  M.fill(box, 'echo plain && ls', say);
+  M.fill(box, 'echo plain && ls');
   assert.equal(card.children.filter((n) => n.className === 'cmd-caution').length, 0);
   assert.equal(box.children[0].className, 'cmd-line cmd-chain');
-  assert.deepEqual(said, [M.UNUSUAL]);
 });
 
 test('while the page is read out the box holds the command as it is, and the card keeps its words', () => {
@@ -247,9 +244,11 @@ test('the rules reach every page but a Codex one, and the sheet and the script l
   assert.equal(at('command-odd.css'), at('command-lines.css') + 1, 'right after the sheet of the box it marks');
   assert.equal(at('command-odd.js'), at('command-lines.js') - 1, 'right before the script that uses it');
   assert.equal(ORDER.filter((f) => f === 'command-odd.js' || f === 'command-odd.css').length, 2);
-  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\), sayToReader\);/.test(l));
-  assert.ok(line, 'chat.js gives the box the way to say the card\'s words');
+  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\);/.test(l));
+  assert.ok(line, 'chat.js fills the box with the command');
   assert.match(line, /if \(lines\.mono && AGENT !== 'Codex' && window\.CommandLines\)/);
+  /* The card's words are heard as the rest of the card: the log the cards are in is the page's live region. */
+  assert.match(PANEL, /<main id="log" aria-live="polite">/);
 });
 
 test('the files hold no character that would not show', () => {

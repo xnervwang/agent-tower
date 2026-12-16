@@ -3933,6 +3933,11 @@ async function main() {
        onto, its short hyphenated words and steps whole until the box is too wide, as the Claude Code panel wraps it, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-command-wrap.js). */
     if (!real && step('claude-command-wrap')) await require('./lib/claude-command-wrap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The characters of a command that do not show as what they are, each in a box of its own on Claude Code's command
+       card, their lines not split into steps and the card's words on them for a screen reader, shown as a caution while
+       the page is read out, as the Claude Code panel marks them, in a dark, a light and a high contrast theme, on the
+       stand-in claude program (lib/claude-command-odd.js). */
+    if (!real && step('claude-command-odd')) await require('./lib/claude-command-odd').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

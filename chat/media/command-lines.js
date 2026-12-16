@@ -226,10 +226,10 @@
       } else into.append(doc.createTextNode(p.text));
     }
   }
-  /* The card's words before `box` while `command` has odd characters in it (UNUSUAL), said to a screen reader with
-     `say` when they come; none once it has none. command-odd.css shows them only while the page is read out, and only
-     before a command's box that shows. */
-  function caution(box, command, say) {
+  /* The card's words before `box` while `command` has odd characters in it (UNUSUAL); none once it has none. A screen
+     reader hears them as the rest of the card, which comes in the page's live log; command-odd.css shows them only
+     while the page is read out, and only before a command's box that shows. */
+  function caution(box, command) {
     const had = box.previousElementSibling && box.previousElementSibling.classList.contains('cmd-caution') ? box.previousElementSibling : null;
     const odd = !!Odd && Odd.hasOdd(command);
     if (!odd) {
@@ -242,15 +242,14 @@
     words.dataset.caution = '';
     words.textContent = UNUSUAL;
     box.before(words);
-    if (typeof say === 'function') say(UNUSUAL);
   }
   /* Fills `box` with `command`, a block for each of its lines (lineParts), or the command as it is while the page is
      read out, and keeps its `data-too-wide` and the card's words on odd characters (caution) up to date. */
-  function fill(box, command, say) {
+  function fill(box, command) {
     const doc = box.ownerDocument;
     const read = readOut(doc);
     const had = filled.get(box);
-    caution(box, command, say);
+    caution(box, command);
     if (had && had.command === command && had.read === read && had.first && had.first === box.firstChild) { watch(box); return; }
     if (read) box.textContent = command;
     else {
