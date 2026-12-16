@@ -75,6 +75,10 @@
  * ({ used, window, autoCompactAt, categories, parts, memoryFiles, agents, and `model`, the model it counts for, when it
  * names one }, zeros and empty lists for what it left out), or null. A
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
+ * The Claude engine gives one that counts nothing when its program switches model, { window, autoCompactAt, model,
+ * modelId } (src/engines/claude/conversation.js readWindow()), `modelId` being the model picked as ui.model names it.
+ * Such an account leaves one that counts in the same window and compacts at the same point as it is, since what that
+ * one counted still holds; and a ui.model of the model it names keeps it, whichever of the two comes first.
  *
  * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
  * event that has it and null (compactSource '') until one has: `compactAt`, the context in tokens at which the agent
@@ -514,9 +518,13 @@ function contextDetailOf(ev) {
     .filter((p) => p && typeof p.label === 'string' && p.label.trim() && n(p.tokens)).slice(0, CONTEXT_ROWS)
     .map((p) => ({ label: oneLine(p.label, 80), tokens: n(p.tokens), count: n(p.count), since: sinceText(p.since) }));
   const model = typeof ev.model === 'string' ? oneLine(ev.model.trim(), 200) : '';
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents, ...(model ? { model } : {}) };
+  const modelId = typeof ev.modelId === 'string' ? oneLine(ev.modelId.trim(), 200) : '';
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents,
+    ...(model ? { model } : {}), ...(modelId ? { modelId } : {}) };
   return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
+/* Whether an account counts nothing: the window and the compaction point alone, as a switch of model gives them. */
+const countsNothing = (d) => !d.used && !d.categories.length && !d.parts.length && !d.memoryFiles.length && !d.agents.length;
 /* What still holds of the agent's account once the context changed under it: the window it counts in and the point
    where it compacts. */
 function keptDetail(d) {
@@ -2335,6 +2343,12 @@ function reduce(s, ev, now) {
        stands until a call counts again. */
     case 'context': {
       const d = contextDetailOf(ev);
+      /* An account that counts nothing, after a switch of model, leaves one that counts in the same window and compacts
+         at the same point, whichever came first: the page may have asked for the whole account meanwhile. */
+      const was = s.contextDetail;
+      if (d && countsNothing(d) && was && was.window === d.window && was.autoCompactAt === d.autoCompactAt) {
+        return d.modelId && was.modelId !== d.modelId ? { ...s, contextDetail: { ...was, modelId: d.modelId } } : s;
+      }
       return { ...s, contextDetail: d, ...(d && d.used > 0 ? { contextUsed: d.used } : {}) };
     }
 
@@ -2488,8 +2502,10 @@ function reduce(s, ev, now) {
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
-         conversation names it with the mark while a turn runs and without it between turns. */
-      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id);
+         conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
+         model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */
+      const forIt = s.contextDetail && s.contextDetail.modelId && unmarked(s.contextDetail.modelId) === unmarked(m.id);
+      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id) && !forIt;
       return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 

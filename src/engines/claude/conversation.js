@@ -148,6 +148,13 @@
  * one still has none and
  * the engine learns that window later (windowsChanged()), a usage event outside any turn gives it.
  *
+ * A switch of model may change the window the program counts the context in, as between a model and its [1m] version.
+ * Once the program runs the new model (setModel(), or the turn of a `/model` message that changed it), its account in
+ * brief (get_context_usage with detail 'summary', which asks the model nothing) gives that window and the point where
+ * the program compacts at once, in a `context` event that counts nothing, { type: 'context', window, autoCompactAt,
+ * model, modelId } (readWindow(); chat/src/ui/view-model.js), `modelId` naming the model as turnStart names one. A
+ * switch made while no program runs is counted by the next turn.
+ *
  * The organization's settings may refuse the model the program is started with or switched to; the program then runs
  * on another and says so (an informational message with model_restriction, or a set_model error restricted_by_org
  * naming the model it keeps). Until the model changes again or the program exits, the conversation's model is that one:
@@ -202,6 +209,8 @@ const TITLE_WAIT_MS = 60000;
 const SUBJECT_MAX = 200;
 /* How long the program has to say which model and effort it applies (get_settings), which older ones do not answer. */
 const SETTINGS_WAIT_MS = 5000;
+/* How long the program has to say the window it counts in after a switch of model (readWindow()). */
+const WINDOW_WAIT_MS = 10000;
 /* How long a turn that starts the program waits to name its model, the program's answer, before it begins without. A
    program can take two seconds and more to answer initialize and get_settings; the page shows the conversation busy
    meanwhile (setStatus), so the wait costs nothing but the turn's start. */
@@ -1069,11 +1078,26 @@ function createConversation(opts) {
       if (!next) return;
       ranOn = '';
       mapper.switchedTo(next);
-      if (next !== model) { model = next; emit({ type: 'options', options: conv.options() }); }
+      if (next !== model) { model = next; readWindow(); emit({ type: 'options', options: conv.options() }); }
       const typed = modelTyped;
       modelTyped = '';
       try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next, typed); } catch (_) { /* the engine's own */ }
     });
+  };
+  /* After a switch of model, the window the program now counts the context in and where it compacts, as a `context`
+     event that counts nothing, before a turn on that model reports them. Claude Code's panel sends the same request
+     after a switch once the first reply on the new model comes; here it goes at once. Nothing when the model switched
+     again before the answer, or the program does not answer (an older one). */
+  let windowReads = 0;
+  const readWindow = () => {
+    if (!proto || proto.closed) return;
+    const asked = ++windowReads;
+    proto.request('get_context_usage', { detail: 'summary' }, { timeout: WINDOW_WAIT_MS }).then((u) => {
+      if (disposed || asked !== windowReads) return;
+      const r = contextOf(u);
+      if (!r || !(r.maxTokens > 0)) return;
+      emit({ type: 'context', window: r.maxTokens, autoCompactAt: r.autoCompactAt, ...(r.model ? { model: r.model } : {}), modelId: conv.getModel() });
+    }, () => {});
   };
   /*
    * After the turn of an `/effort <said>` message, the program's own effort command for this session: the effort option
@@ -1803,8 +1827,9 @@ function createConversation(opts) {
     }
     ranOn = '';
     model = next;
-    /* Another model may have another effort of its own. */
+    /* Another model may have another effort of its own, and another window. */
     await readApplied();
+    readWindow();
     emit({ type: 'options', options: conv.options() });
   };
 
