@@ -48,9 +48,12 @@ async function run(t) {
   if (!conv) return;
   const { f } = conv;
   const ringIs = (label) => until(async () => { const r = await conv.read(); return r.ring && r.ring.label === label ? r : null; }, 15000);
-  /* Opens the model list from the button under the message box and reads it once both models are in it. */
+  /* Opens the model list from the button under the message box and reads it once both models are in it. The pointer
+     leaves the ring first and the box the ring opens on hover is let close (a moment after the pointer leaves): on a
+     narrow page the button can sit under that box, and a click aimed at it would hold the box open. */
   const openMenu = async () => {
     await t.page.mouse.move(2, 2);
+    await until(() => f.evaluate(() => { const b = document.getElementById('ctxBox'); return !b || b.hidden || null; }), 5000, 100);
     await f.click('#model');
     return until(async () => { const m = await f.evaluate(readMenu); return m && m.some((r) => r.id === PLAIN) && m.some((r) => r.id === LONG) ? m : null; }, 15000);
   };
