@@ -50,7 +50,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. An envelope after the title matches the one in the **Conversations** sidebar: you have an unread reply or you've marked the conversation with **Mark as Unread**. Hover over the envelope to see `Reply not read yet`.
+Click a title to open the conversation. An envelope after the title matches the one in the **Conversations** sidebar: you have an unread reply or you've marked the conversation with **Mark as Unread**.
 
 When more than one process has a Claude Code conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
@@ -128,7 +128,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 ## Move conversations to another supervisor
 
-To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and the request must be one you typed there in the last 30 minutes. One request moves up to 100 conversations: those the supervisor leads and those on its list that have no lead.
+To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and the request must be one you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
 The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
 
@@ -224,7 +224,7 @@ Only the lead gets notices about questions for you in the conversation's plan. A
 
 ### When a turn ends
 
-A supervisor gets a notice when a turn it started with a message ends. If you type in the conversation after that message, the turn no longer counts as the supervisor's. If a supervisor's own work plan waits on the conversation, it hears when any turn there ends, whether it leads or only observes the conversation.
+When a supervisor starts a turn by sending a message, it gets a notice when that turn ends. If you type in the conversation after that message, the turn no longer counts as the supervisor's. If a supervisor's own work plan waits on the conversation, it hears when any turn there ends, whether it leads or only observes the conversation.
 
 A notice that a turn ended gives the conversation's brief status or the first lines of its reply. When you start a turn by typing directly in the conversation, the lead hears about it only if its own plan waits on the conversation or the conversation has a current or past question for you. That notice quotes the first line you typed, up to 200 characters.
 
@@ -236,7 +236,7 @@ The lead gets one notice per stop when a conversation has been stopped for 20 mi
 
 A turn started by background work or a subagent can close top-level plan rows. For turns neither you nor a supervisor started, the lead hears about each closed top-level row once. The lead also hears when a `claude --bg` session or `claude -p` worker started by the conversation ends without finishing.
 
-The lead also gets a notice when Agent Tower stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
+Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 
 ### When a row waits on something outside the conversation
 

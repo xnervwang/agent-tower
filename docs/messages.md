@@ -58,7 +58,7 @@ Agent Tower reads `crossSessionInbound` only for Claude Code conversations. You 
 - `"refuse"`: Turn away each message and tell the sender `its user set Claude Code's "crossSessionInbound" to "refuse", so it takes no messages from other conversations`.
 - `"accept"`: Send messages straight into the conversation, even when tools run without prompts.
 
-With no value set, a message waits in the box when the conversation runs tools without prompts. Agent Tower reads the managed drop-in files in `managed-settings.d`, `managed-settings.json`, the project's `.claude/settings.local.json` and `.claude/settings.json`, and `settings.json` in Claude Code's configuration folder.
+With no value set, the rule at the start of [Messages held for you to review](#messages-held-for-you-to-review) applies. Agent Tower reads the managed drop-in files in `managed-settings.d`, `managed-settings.json`, the project's `.claude/settings.local.json` and `.claude/settings.json`, and `settings.json` in Claude Code's configuration folder.
 
 An unrecognized value counts as `"hold"`, or as `"refuse"` in managed settings. `"refuse"` in any file takes precedence, then `"hold"` in any file, and `"accept"` counts only in managed or user settings.
 

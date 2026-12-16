@@ -30,7 +30,7 @@ For a project that no VS Code window on this machine has open, the count include
 
 Hover over the status bar entry to see the list. Click it to focus the **Conversations** view in the panel. When no conversation needs you, the hover reads `Agent Tower: show the conversations of this workspace`.
 
-The list starts with `N conversations need you:`. Under `Waiting for your answer to a question in their plan:`, each line reads `<title> · N questions`.
+The list starts with `N conversations need you:`. Each line in the `Waiting for your answer to a question in their plan:` group reads `<title> · N questions`.
 
 In the `Waiting for you to approve something or answer:` group, the title is followed by what the conversation is waiting for in parentheses, such as `(approve Bash: npm test)`. If its plan also has questions for you, the line includes ` · N questions`.
 
@@ -51,7 +51,7 @@ Each group lists up to 10 conversations, then a line such as `and 3 more` for th
 
 When `agentTower.conversationsView` is off, the status bar entry appears only while a conversation needs you. Click it to open a list with the placeholder `Conversations waiting for you or with an unread reply`. Conversations that need you come first, followed by finished conversations whose reply you haven't read.
 
-Beside each title, you see what the conversation is waiting for, such as `waiting for you to approve Bash: npm test` or `2 questions`. An unread reply shows `finished`. The same line shows the agent, and the project if it's another one; the folder appears below it.
+Beside each title is the reason, such as `waiting for you to approve Bash: npm test` or `2 questions`. An unread reply shows `finished`. The same line shows the agent, and the project if it's another one; the folder appears below it.
 
 Pick a conversation to open it. You can open this list at any time with **Agent Tower: Show the Conversations That Need You**. If the list is empty, you see `No conversation needs you now.`
 
