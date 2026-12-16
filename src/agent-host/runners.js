@@ -51,12 +51,28 @@ function installRunner(d, source = path.join(__dirname, 'runner.js')) {
   return to;
 }
 
+/* An `out` line as runner.js writes it, {"t":"out","at":<n>,"data":"<base64>"}, read without JSON.parse, whose work on
+   a megabyte of base64 is most of what reading a program's output costs the host; a line not of just that form is
+   left to JSON.parse, which gives the same object for one that is. */
+const OUT_HEAD = '{"t":"out","at":';
+const OUT_DATA = ',"data":"';
+function outOf(line) {
+  if (!line.startsWith(OUT_HEAD) || !line.endsWith('"}')) return null;
+  const k = line.indexOf(OUT_DATA, OUT_HEAD.length);
+  const at = k > 0 ? line.slice(OUT_HEAD.length, k) : '';
+  if (!/^(?:0|[1-9]\d{0,14})$/.test(at) || k + OUT_DATA.length > line.length - 2) return null;
+  const data = line.slice(k + OUT_DATA.length, line.length - 2);
+  return /^[A-Za-z0-9+/=]*$/.test(data) ? { t: 'out', at: Number(at), data } : null;
+}
+
 /* Opens an authenticated control connection to the runner whose files are `rd`, through its socket `socket`. Resolves
    { sock, hello, ready, send, onMessage } or rejects. */
 function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect(socket);
-    let buf = '';
+    /* The pieces of the line not ended yet, joined once its newline comes: an `out` line carries up to a megabyte of
+       the program's output and comes in many chunks, each looked through once. */
+    let rest = [];
     let stage = 0;
     let hello = null;
     const handlers = new Set();
@@ -66,13 +82,14 @@ function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
     sock.on('error', (e) => { clearTimeout(t); if (stage < 2) reject(e); });
     sock.on('close', () => { clearTimeout(t); if (stage < 2) reject(new Error('the runner closed the connection')); });
     sock.on('data', (d) => {
-      buf += d;
-      let nl;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, nl);
-        buf = buf.slice(nl + 1);
-        let m;
-        try { m = JSON.parse(line); } catch (_) { sock.destroy(); return; }
+      let from = 0, nl;
+      while ((nl = d.indexOf('\n', from)) >= 0) {
+        const piece = d.slice(from, nl);
+        from = nl + 1;
+        const line = rest.length ? rest.join('') + piece : piece;
+        rest = [];
+        let m = outOf(line);
+        if (!m) { try { m = JSON.parse(line); } catch (_) { sock.destroy(); return; } }
         if (stage === 0 && m.t === 'hello') {
           if (m.protocol !== RUNNER_PROTOCOL) { sock.destroy(); reject(new Error(`the runner speaks protocol ${m.protocol}`)); return; }
           stage = 1;
@@ -86,6 +103,7 @@ function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
           for (const fn of [...handlers]) fn(m);
         }
       }
+      if (from < d.length) rest.push(from ? d.slice(from) : d);
     });
   });
 }

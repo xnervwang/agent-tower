@@ -2619,8 +2619,8 @@ function createConversation(opts) {
    * so far, is what that host had learnt, and a permission prompt or a question that host had not answered is asked
    * again; then the state that host kept is taken on (restore()). Nothing goes to the listeners meanwhile, and what the
    * program says after `cut` waits for goOn(). Resolves true once read so far, false when the program cannot be taken
-   * on (one runs here already, or the output did not come within TAKE_OVER_MS), which is then stopped. Output the
-   * runner no longer keeps is skipped, and what it told is not learnt.
+   * on (one runs here already, its output cannot be asked for, or it did not come within TAKE_OVER_MS), which is then
+   * stopped. Output the runner no longer keeps is skipped, and what it told is not learnt.
    */
   conv.takeOver = (child, kept) => new Promise((resolve) => {
     const st = kept && kept.state && typeof kept.state === 'object' ? kept.state : {};
@@ -2641,8 +2641,9 @@ function createConversation(opts) {
     let timer = null;
     const finish = (ok) => { if (done) return; done = true; clearTimeout(timer); resolve(ok); };
     wire(link, { offset: 0, replay: { to: cut, open: Array.isArray(kept && kept.open) ? kept.open : [], done: () => { restore(st); finish(true); } } });
-    if (typeof child.once === 'function') {
-      child.once('gap', (g) => {
+    /* The runner sends the output a chunk at a time, and a segment of it removed meanwhile is one more gap. */
+    if (typeof child.on === 'function') {
+      child.on('gap', (g) => {
         say(`claude (pid ${link.pid}): its output before byte ${g && g.at} is no longer kept; what it told there is not learnt`);
         if (proto) proto.skipTo(g && g.at);
       });
@@ -2656,7 +2657,13 @@ function createConversation(opts) {
       finish(false);
     }, opts.takeOverMs > 0 ? opts.takeOverMs : TAKE_OVER_MS);
     if (timer.unref) timer.unref();
-    child.follow(0);
+    try { child.follow(0); } catch (e) {
+      say(`claude (pid ${link.pid}): its output could not be asked for again (${(e && e.message) || e}); it is stopped`);
+      muted = false;
+      exitLater = null;
+      conv.stop('it could not be taken on from the earlier conversation host');
+      finish(false);
+    }
   });
   /* The conversation goes on with the program it took on (takeOver()), heard by its listeners from now on: what the
      options and the pending work are, then what the program said after the byte the host before read it to, and its

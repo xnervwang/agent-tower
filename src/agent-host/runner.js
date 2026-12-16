@@ -207,31 +207,55 @@ function run(dir, specText, programEnv = process.env) {
     }, Math.max(0, Number(graceMs) || 0)).unref();
   }
 
+  /* The output kept from byte `from` on goes to `c` a CHUNK at a time, the next once `c` has taken the one before, so
+     that each host a runner holding several programs sends their output to gets it side by side, and no more than a
+     chunk waits for any of them here; then `c` follows the output as it comes. What the program writes meanwhile is in
+     the segments and is sent in turn, and a segment removed meanwhile is a gap. Reaching the end of the output and
+     following from there happen at once, so that nothing comes between. */
   function follow(c, from) {
     if (early) {
       for (const part of early) send(c, { t: 'err', data: part.toString('base64') });
       early = null;
     }
+    const run = ++c.follows;
     let at = Math.max(0, Number(from) || 0);
-    const kept = segments();
-    const oldest = kept.length ? kept[0] : size;
-    if (at < oldest) { send(c, { t: 'gap', from: oldest }); at = oldest; }
-    for (let i = 0; i < kept.length; i++) {
-      const start = kept[i];
-      const end = i + 1 < kept.length ? kept[i + 1] : size;
-      if (end <= at) continue;
-      const fd = fs.openSync(path.join(dir, `out-${start}.log`), 'r');
-      try {
-        for (let pos = Math.max(at, start); pos < end; pos += CHUNK) {
-          const n = Math.min(CHUNK, end - pos);
-          const buf = Buffer.alloc(n);
-          const got = fs.readSync(fd, buf, 0, n, pos - start);
-          send(c, { t: 'out', at: pos, data: buf.subarray(0, got).toString('base64') });
+    const step = () => {
+      for (;;) {
+        if (c.destroyed || finished || c.follows !== run) return;
+        const kept = segments();
+        const oldest = kept.length ? kept[0] : size;
+        if (at < oldest) { send(c, { t: 'gap', from: oldest }); at = oldest; }
+        if (at >= size) {
+          c.following = true;
+          if (exit) send(c, exitLine());
+          return;
         }
-      } finally { fs.closeSync(fd); }
-    }
-    c.following = true;
-    if (exit) send(c, exitLine());
+        let i = kept.length - 1;
+        while (i > 0 && kept[i] > at) i -= 1;
+        const start = kept[i];
+        const end = i + 1 < kept.length ? kept[i + 1] : size;
+        const n = Math.min(CHUNK, end - at);
+        const buf = Buffer.alloc(n);
+        let got = 0;
+        let fd = null;
+        try {
+          fd = fs.openSync(path.join(dir, `out-${start}.log`), 'r');
+          got = fs.readSync(fd, buf, 0, n, at - start);
+        } catch (e) {
+          if (e && e.code === 'ENOENT') continue;
+          throw e;
+        } finally { if (fd !== null) fs.closeSync(fd); }
+        send(c, { t: 'out', at, data: buf.subarray(0, got).toString('base64') });
+        at += n;
+        if (c.writableNeedDrain) {
+          const resume = () => { c.off('drain', resume); c.off('close', resume); guarded(step)(); };
+          c.on('drain', resume);
+          c.on('close', resume);
+          return;
+        }
+      }
+    };
+    step();
   }
 
   function finish(removeDir) {
@@ -285,6 +309,7 @@ function run(dir, specText, programEnv = process.env) {
     c.nonce = crypto.randomBytes(16).toString('hex');
     c.authed = false;
     c.following = false;
+    c.follows = 0;
     conns.add(c);
     let buf = '';
     c.setEncoding('utf8');
