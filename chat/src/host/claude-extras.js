@@ -49,7 +49,8 @@
  *     Status dialog words them;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes, with `closed`, the auto mode
  *     lines the user closed on this computer (claude-mode-line-kept.js), which the page's close of one keeps
- *     ('claudeAutoNoticeClosed' { kind }); the page's answer to the offer ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog', a closable card closed with no choice,
+ *     ('claudeAutoNoticeClosed' { kind }); the page's answer to the offer ('claudeAutoAnswer') and to a Continue /
+ *     Stop card ('claudeRespondDialog', a closable card closed with no choice,
  *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those cards and
  *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
  *     the user;
