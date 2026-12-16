@@ -121,9 +121,9 @@ module.exports = async ({ eq, tmp, root }) => {
       se({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { input_tokens: 2, cache_read_input_tokens: 1000, cache_creation_input_tokens: 50, output_tokens: 8 } }, 'm1'),
     ].flatMap((x) => m.feed(x));
     const read = m.costReport(0.0432, 't1');
-    eq([read.length, read[0] && read[0].costUsd, read[0] && read[0].contextUsed, read[0] && [read[0].input, read[0].output, read[0].cacheRead, read[0].cacheWrite], read[0] && read[0].model],
-      [1, 0.0432, before.filter((e) => e.type === 'usage').pop().contextUsed, [0, 0, 0, 0], 'claude-x'],
-      'a count read during the turn is a usage event of what the turn has cost so far, with no tokens and the context of its newest reply');
+    eq([read.length, read[0] && read[0].costUsd, read[0] && read[0].contextUsed, read[0] && [read[0].input, read[0].output, read[0].cacheRead, read[0].cacheWrite], read[0] && 'model' in read[0]],
+      [1, 0.0432, before.filter((e) => e.type === 'usage').pop().contextUsed, [0, 0, 0, 0], false],
+      'a count read during the turn is a usage event of what the turn has cost so far, with no tokens, no model (it is no reply of its own) and the context of its newest reply');
     eq([m.costReport(0.0432, 't1'), m.costReport(0.03, 't1'), m.costReport(0.05, 'another turn'), m.costReport('0.05', 't1'), m.costReport(NaN, 't1')],
       [[], [], [], [], []], 'the same count again adds nothing; a lower one is an older reading; a count read in another turn, or not a number, is dropped');
     const end = m.feed({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: 0.049, session_id: S,
@@ -140,7 +140,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const rows = (evs) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, clock).items;
   const calls = (items) => items.filter((it) => it.kind === 'tool').map((it) => `${it.name}: ${it.callFigures}`);
   const use = (contextUsed, more = {}) => ({ type: 'usage', input: 10, output: 5, cacheRead: contextUsed - 15, cacheWrite: 0, contextUsed, contextWindow: 1000000, model: 'claude-opus-5-5', ...more });
-  const costOnly = (costUsd, contextUsed) => ({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed, contextWindow: 1000000, costUsd, model: 'claude-opus-5-5' });
+  const costOnly = (costUsd, contextUsed) => ({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed, contextWindow: 1000000, costUsd });
   const head = [{ type: 'turnStart', turnId: 'T1', modelId: 'claude/claude-opus-5-5' },
     { type: 'toolCall', id: 'tu1', name: 'Read', input: { file_path: '/w/a.toml' } }, use(20000), { type: 'toolResult', id: 'tu1', content: 'x', isError: false },
     { type: 'toolCall', id: 'tu2', name: 'Edit', input: { file_path: '/w/a.toml', old_string: 'x', new_string: 'y' } },
@@ -156,6 +156,9 @@ module.exports = async ({ eq, tmp, root }) => {
       'a turn that ends at its calls, as when one is declined, puts its cost on the calls of its newest reply');
     const late = rows([...head, { type: 'reasoning', delta: 'next' }, costOnly(0.0432, 20100)]);
     eq(calls(late).slice(1), ['Edit: ctx 2% · opus-5-5', 'Write: ctx 2% · opus-5-5'], 'once the model has written again after the calls, a cost that comes later is not theirs');
+    /* A cost alone is no reply: the model the newest reply came from, and its count, stay as they were. */
+    const served = (evs) => VM.head(VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, clock)).served;
+    eq(served([...head, costOnly(0.0432, 20100)]), served(head), 'a cost alone leaves the newest reply\'s model and its count as they were');
     const codex = VM.reduceAll([{ type: 'ui.agent', engine: 'codex' }, ...head, use(20100, { costUsd: 0.5 })], null, clock).items;
     eq(codex.filter((it) => it.kind === 'tool').map((it) => /cost/.test(it.callFigures || '')), [false, false, false], 'a Codex page\'s calls are left as they were');
   }

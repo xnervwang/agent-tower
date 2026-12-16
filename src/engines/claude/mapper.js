@@ -1479,16 +1479,17 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     switchedTo(model) { switched = typeof model === 'string' ? model : ''; },
     get turnId() { return turn ? turn.id : ''; },
     /* The session's cost so far as the program counts it (its get_usage answer's total_cost_usd), read during turn
-       `turnId`: what the turn has cost since the count taken last, as a usage event with no tokens, which the result
-       that ends the turn then leaves out. Nothing when that turn no longer runs or nothing was added; a count below
-       the one taken last is an older reading, since the program's count only grows. */
+       `turnId`: what the turn has cost since the count taken last, as a usage event with no tokens and no model, since
+       it is no reply of its own, which the result that ends the turn then leaves out. Nothing when that turn no longer
+       runs or nothing was added; a count below the one taken last is an older reading, since the program's count only
+       grows. */
     costReport(total, turnId) {
       if (!turn || turn.id !== turnId || typeof total !== 'number' || !Number.isFinite(total) || total < 0) return [];
       const added = state.costSoFar === null ? total : total - state.costSoFar;
       if (!(added > 0)) return [];
       state.costSoFar = total;
       return [{ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: lastContext,
-        ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: added, ...(callModel ? { model: callModel } : {}) }];
+        ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: added }];
     },
     /* `aside`: a result is of something the program did of its own before it started on the message of the turn that
        runs, which the conversation knows by the messages it sent (onResult()). */
