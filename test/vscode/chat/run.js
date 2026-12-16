@@ -3892,6 +3892,9 @@ async function main() {
     /* Where the menu of places of a Claude Code request opens, from the arrow at the second answer's end and from the
        place, on a wide and a narrow page, as the Claude Code panel puts it (lib/claude-place-menu.js). */
     if (!real && step('claude-place-menu')) await require('./lib/claude-place-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model button under the message box of a Claude Code and an OpenCode page, at rest, under the pointer and with
+       its menu open, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-model-pill.js). */
+    if (!real && step('claude-model-pill')) await require('./lib/claude-model-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
