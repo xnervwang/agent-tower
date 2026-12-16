@@ -169,7 +169,7 @@ async function run(t) {
       { page: (noticed && noticed.s) || await lookAt(notice.id), host: noticeHeld, recorded: recorded(notice.id) });
     await page.mouse.move(2, 450);
     await shot('hh3-held-noticed', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
-      expect: `The chat tab "Held notice" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${NOTICE_TEXT}", a row for the command "sleep 40" and the reply "started", then the reply "heldnoticed" of a turn no message began. The message box is in use (not dimmed).` });
+      expect: `The chat tab "Held notice" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${NOTICE_TEXT}", a row for the command "sleep 40" and the reply "started", then the line "OpenCode started this turn on its own, for a background subagent or command." in italics and under it the reply "heldnoticed". The message box is in use (not dimmed).` });
 
     // HH8. Held long's tab opens by itself once its command, which ran on for more than 90 seconds after the reload,
     // has ended there; Retry is not pressed.
@@ -187,7 +187,7 @@ async function run(t) {
     }
     await page.mouse.move(2, 450);
     await shot('hh4-held-long-opened', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
-      expect: `The chat tab "Held long" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${LONG_TEXT}", a row for the command "sleep 150" and the reply "started", the reply "heldlong" of a turn no message began, then "Reply with only the word heldlonger." and the reply "heldlonger". The message box is in use (not dimmed).` });
+      expect: `The chat tab "Held long" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${LONG_TEXT}", a row for the command "sleep 150" and the reply "started", the line "OpenCode started this turn on its own, for a background subagent or command." in italics and under it the reply "heldlong", then "Reply with only the word heldlonger." and the reply "heldlonger". The message box is in use (not dimmed).` });
     const toldLater = (await toasts()).filter((x) => OTHER_WINDOW.test(x));
     check(!toldLater.length, 'nor does one after Held notice and Held long opened', toldLater);
   } finally {
