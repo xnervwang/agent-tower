@@ -194,7 +194,7 @@ When a supervisor changes the model of a conversation shown in a window, the mod
 
 ## Supervisors in the background
 
-`agentTower.chat.runInBackground` is on by default. It runs the Claude Code, Codex and OpenCode conversations you open in Agent Tower's own chat pages in Agent Tower's background process. See [Conversations in the background](chat.md#conversations-in-the-background).
+`agentTower.chat.runInBackground` is on by default. It runs the Claude Code, Codex and OpenCode conversations you open in Agent Tower's own chat pages in Agent Tower's background process. See [Conversations in the background](background.md).
 
 The background process handles supervisor requests, notices and messages between conversations while the setting is on and every conversation Agent Tower lists on this machine belongs to one of those chat pages. The background process and the VS Code windows never handle them at the same time.
 

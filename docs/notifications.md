@@ -61,7 +61,7 @@ You get a notification when a conversation starts waiting for you. You also get 
 
 ![A notification that a conversation is waiting for you, with its Open and Dismiss buttons](../images/shots/notification.png)
 
-Notifications cover conversations in any project in any VS Code window on this machine. They include conversations whose agents keep running in Agent Tower's background process after you close the chat tab. Agents keep running with `agentTower.chat.runInBackground` on, the default. See [Conversations in the background](chat.md#conversations-in-the-background).
+Notifications cover conversations in any project in any VS Code window on this machine. They include conversations whose agents keep running in Agent Tower's background process after you close the chat tab. Agents keep running with `agentTower.chat.runInBackground` on, the default. See [Conversations in the background](background.md).
 
 When a conversation asks you a plan question, you get one notification with the question's text at the end of that turn. It comes only if the question is less than an hour old by then. You don't get another notification for the same question, even if later turns leave it unanswered or a timer runs the conversation again after each turn.
 

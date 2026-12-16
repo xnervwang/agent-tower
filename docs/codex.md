@@ -289,7 +289,7 @@ The model sets a wake-up with the work plan's `set_wakeup` tool by giving it a p
 
 ![The Agent map of a Codex conversation, listing its wake-up with the next time it runs and its goal with Pause and Clear.](../images/shots/codex-agent-map.png)
 
-When you close every tab and window that shows the conversation, its wake-ups pause until a window shows it again. This applies even while Agent Tower's [background process](chat.md#conversations-in-the-background) keeps the conversation running. When you stop a turn, the wake-up pauses until another turn starts in that conversation.
+When you close every tab and window that shows the conversation, its wake-ups pause until a window shows it again. This applies even while Agent Tower's [background process](background.md) keeps the conversation running. When you stop a turn, the wake-up pauses until another turn starts in that conversation.
 
 Run **Agent Tower: Show Status** to see each wake-up and whether a window shows its conversation. A wake-up expires seven days after the model sets it. Agent Tower stores it in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` as `<thread>.wakeup`, where `<thread>` is the conversation's ID.
 
@@ -436,7 +436,7 @@ Before copying, Agent Tower backs up every file it is about to change to `~/.age
 
 If VS Code reopens conversations in Codex's own page, you choose whether to move them to the chat page. See [Conversations open in Codex's page](#conversations-open-in-codexs-page).
 
-See [Getting started](getting-started.md#moving-from-claude-code-plus-codex-plus-and-opencode-agent-plus) for what Agent Tower copies from the old extensions on its first start and how to uninstall them.
+See [Coming from another extension](migrate.md) for what Agent Tower copies from the old extensions on its first start and how to uninstall them.
 
 ### What is different from the Codex extension
 
