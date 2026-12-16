@@ -87,6 +87,11 @@
  * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
  * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
  * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
+ * On the fake backend, the parts the Claude Code and OpenCode pages share: an
+ * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
+ * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
+ * (lib/shared-page.js); and the timeline's background rows as each command ended, remarks by the reply they belong to,
+ * a thinking row's room and a subagent's details (lib/timeline-rows.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -1096,9 +1101,11 @@ async function main() {
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
         /* The arc's round caps reach past each end of its dash. When the ring is nearly full, the dash is short enough
-           that the caps leave a gap; with nothing used there is no arc at all. */
+           that the caps leave a gap; with nothing used there is no arc at all. Each head carries the count and the window
+           with the share, as the page's head does: the ring is the count's share of the window (context-usage.js
+           ringShare). */
         const ringAt = async (pct, text) => {
-          await chat.evaluate((h) => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: h.pct, contextText: h.text, queued: [], background: [] } }, '*'), { pct, text });
+          await chat.evaluate((h) => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: h.pct, contextUsed: h.pct * 320, contextWindow: 32000, contextText: h.text, queued: [], background: [] } }, '*'), { pct, text });
           await sleep(300);
           return chat.evaluate(() => {
             const f = document.querySelector('#ring .fill'), s = getComputedStyle(f);
@@ -3715,6 +3722,8 @@ async function main() {
       };
       await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
     }
+    if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
     /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */

@@ -117,6 +117,18 @@ test('the install hint gives OpenCode 2 first, then OpenCode 1 for chatting, as 
   assert.match(hint, /in your user settings, or in the remote machine's settings over Remote-SSH/);
 });
 
+test('the install and update hints say what to do once OpenCode is installed, which needs no reload of the window', () => {
+  const { INSTALL_HINT: hint, tooOldError } = require('../../src/opencode/server');
+  assert.match(hint, /^Install OpenCode 2 with `npm install -g @opencode\/cli`, then try again\. OpenCode 1 also works for chatting/);
+  assert.equal(tooOldError({ major: 1, minor: 2, patch: 27, text: '1.2.27' }).message,
+    'OpenCode 1.2.27 is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest.');
+  const opts = { env: { PATH: '' }, home: '/h', platform: 'linux', isExecutable: () => false, readVersion: () => null };
+  for (const more of [{}, { configured: '/nope/opencode' }]) {
+    assert.throws(() => findOpenCode({ ...opts, ...more }), (e) => !/reload/i.test(e.message), JSON.stringify(more));
+  }
+  assert.doesNotMatch(hint, /reload/i);
+});
+
 test('1.x runs `acp` on 127.0.0.1 with a password and the 1.x permission keys', () => {
   const l = acpLaunch({ bin: '/b/opencode', version: v1, env: { AWS_PROFILE: 'p' }, baseEnv: { PATH: '/usr/bin' } });
   assert.deepEqual(l.args, ['acp', '--hostname', '127.0.0.1']);
