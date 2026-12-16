@@ -3,8 +3,8 @@
    All rights reserved. */
 
 /* The row of buttons under the message box of a Claude Code or OpenCode page, drawn as the Claude Code panel's new look
-   draws its footer: the context ring. After chat.css, whose rules for it these replace; a Codex page keeps chat.css's
-   ring, as Codex Plus draws its meter. */
+   draws its footer: the context ring and the pill for the editor's selection or file. After chat.css, whose rules for
+   them these replace; a Codex page keeps chat.css's, as Codex Plus draws its meter. */
 
 /* The context ring: a circle 6/16 of a mark's size across (6px at the words' common size) in strokes of 1.75px, its
    track the text colour at 16%, the share in use from the top round in the panel's working mark, at least 6 hundredths
@@ -44,4 +44,101 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #ring .track {
 }
 body:not([data-agent="Codex"]) #ring.full .fill {
   stroke: var(--box-error);
+}
+
+/* The pill for the editor's selection or file, as the panel draws its selection chip: on the row's 26px a fill 20px high
+   with corners of 6px, the control's fill (none in a high contrast theme, inside the contrast border); in it the words
+   in the small size and the text colour, before them the lines mark of a selection or the file mark of a file, the
+   panel's marks drawn in lines, a mark's small size (12px at the words' common size) in the chip's quiet ink 7px in and
+   4px before the words; after them the × a 24px button with corners of 7px by 8px holding the cross in that ink, lit
+   inside its padding under the pointer, in a high contrast theme ringed with a dashed line of the accent. A pill whose
+   item does not go with the message has the edge without the fill, and no ×. */
+body:not([data-agent="Codex"]) #ctxPill {
+  --chip-quiet: color-mix(in srgb, var(--cc-quiet) 70%, var(--cc-primary));
+  --chip-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px);
+  --chip-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3.25h10M3 12.75h6M3.5 6.25h9a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1z'/%3E%3C/svg%3E");
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  height: 26px;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) #ctxPill.ctx-file {
+  --chip-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.631 2.62L6.025 2.62C5.185 2.62 4.765 2.62 4.444 2.79C4.162 2.93 3.932 3.16 3.788 3.44C3.625 3.76 3.625 4.18 3.625 5.02L3.625 10.97C3.625 11.82 3.625 12.24 3.788 12.56C3.932 12.84 4.162 13.07 4.444 13.21C4.765 13.38 5.185 13.38 6.025 13.38L9.975 13.38C10.815 13.38 11.235 13.38 11.556 13.21C11.838 13.07 12.068 12.84 12.212 12.56C12.375 12.24 12.375 11.82 12.375 10.98L12.375 6.37C12.375 6 12.375 5.82 12.334 5.65C12.297 5.49 12.236 5.35 12.154 5.21C12.061 5.06 11.931 4.93 11.672 4.67L10.328 3.33C10.069 3.07 9.939 2.94 9.787 2.85C9.653 2.76 9.507 2.7 9.354 2.67C9.181 2.62 9 2.62 8.631 2.62Z'/%3E%3Cpath d='M9 3L9 3.6C9 4.44 9 4.86 9.163 5.18C9.307 5.46 9.537 5.69 9.819 5.84C10.14 6 10.56 6 11.4 6L12 6'/%3E%3C/svg%3E");
+}
+body:not([data-agent="Codex"]) #ctxPill::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--at-fill-control);
+  pointer-events: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill::before {
+  border-color: var(--vscode-contrastBorder);
+}
+body:not([data-agent="Codex"]) #ctxPill:not(.on)::before {
+  border-color: var(--at-hairline-strong);
+  background: none;
+}
+body:not([data-agent="Codex"]) #ctxPill #addSelection {
+  height: 26px;
+  padding: 0;
+  line-height: 26px;
+  color: inherit;
+}
+body:not([data-agent="Codex"]) #ctxPill:has(> .ctx-drop[hidden]) #addSelection {
+  padding-right: 8px;
+}
+body:not([data-agent="Codex"]) #ctxPill #addSelection::before {
+  content: "";
+  display: inline-block;
+  width: var(--chip-icon);
+  height: var(--chip-icon);
+  margin: 0 4px 0 7px;
+  vertical-align: middle;
+  background: var(--chip-quiet);
+  -webkit-mask: var(--chip-mark) center / contain no-repeat;
+  mask: var(--chip-mark) center / contain no-repeat;
+}
+body:not([data-agent="Codex"]) #ctxPill .ctx-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin-right: -1px;
+  padding: 4px 3px;
+  border-radius: 7px / 8px;
+  background-clip: content-box;
+  color: var(--chip-quiet);
+  font-size: 0;
+  line-height: 0;
+}
+body:not([data-agent="Codex"]) #ctxPill .ctx-drop::before {
+  content: "";
+  flex: none;
+  width: var(--chip-icon);
+  height: var(--chip-icon);
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.625 3.62L12.375 12.38M12.375 3.62L3.625 12.38'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.625 3.62L12.375 12.38M12.375 3.62L3.625 12.38'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover {
+  background-color: var(--at-fill-hover);
+  color: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) #ctxPill .ctx-drop:focus-visible {
+  outline-offset: -5px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -4px;
 }

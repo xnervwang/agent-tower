@@ -7148,7 +7148,8 @@ button.fork.msg-actions.open {
   background: var(--at-hairline);
 }
 
-/* The context pill under the box: lit while its item goes with the message, struck through once left out. */
+/* The context pill under the box: lit while its item goes with the message, struck through once left out. A Claude Code or
+   OpenCode page draws it as the Claude Code panel's selection chip (claude-composer-footer.css). */
 .ctx-pill {
   gap: 2px;
   padding: 0 4px 0 8px;
