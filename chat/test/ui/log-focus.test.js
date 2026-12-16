@@ -7,7 +7,8 @@
  * The log as the agents' panels' list of messages (media/chat.js, chat.css): a region named for the session,
  * Conversation on Codex's page, that a click on its empty room or Tab gives the focus to, with no ring, and no handler
  * of the page's that moves that focus on to the message box. Enter with the focus on it answers the request waiting,
- * as both panels do.
+ * as both panels do. OpenCode's request card lights the answer the focus is on and keeps it lit once the focus leaves,
+ * as Claude Code's does, and Enter gives that one.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -52,3 +53,62 @@ test('Enter with the focus on the log answers the request waiting, as from nowhe
     "the answer picked on Claude Code's question card");
 });
 
+/* An element that keeps listeners, classes and data, as the page's do. */
+function el(cls = '') {
+  const classes = new Set(cls.split(/\s+/).filter(Boolean));
+  const e = { dataset: {}, listeners: {}, hidden: false, disabled: false,
+    classList: { contains: (c) => classes.has(c), toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); return on; } },
+    addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
+    closest(sel) { return sel === 'button[data-decision]' && this.dataset.decision ? this : null; } };
+  return e;
+}
+const fire = (x, type, ev) => { for (const fn of x.listeners[type] || []) fn({ type, ...ev }); };
+function card() {
+  const decide = ['allowOnce', 'allowSession', 'deny'].map((d, i) => { const b = el(i === 0 ? 'primary' : ''); b.dataset.decision = d; return b; });
+  return { actions: el('perm-actions'), decide, item: { kind: 'permission', decision: null }, choiceKey: '' };
+}
+const lit = (entry) => entry.decide.filter((b) => b.classList.contains('primary')).map((b) => b.dataset.decision);
+const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'AGENT',
+  slice("        if (RC && NEW_LOOK) {\n          entry.actions.dataset.lit = '';", "        entry.hint = el('div', 'prompt-hint'"));
+
+test("OpenCode's card lights the answer the focus is on and keeps it lit when the focus leaves, as Claude Code's does", () => {
+  const entry = card();
+  wire(entry, null, true, null, 'OpenCode');
+  assert.equal(entry.actions.dataset.lit, '', 'the card says its answer lit moves');
+  assert.deepEqual(lit(entry), ['allowOnce'], 'Allow once is lit first');
+  fire(entry.actions, 'focusin', { target: entry.decide[2] });
+  assert.deepEqual(lit(entry), ['deny'], 'Deny, with the focus on it');
+  fire(entry.actions, 'focusin', { target: entry.decide[1] });
+  assert.deepEqual(lit(entry), ['allowSession'], 'Allow in this project, with the focus on it');
+  fire(entry.actions, 'focusin', { target: el() });
+  assert.deepEqual(lit(entry), ['allowSession'], 'and it stays lit when the focus goes on');
+  entry.choiceKey = '[{"id":"keep"}]';
+  fire(entry.actions, 'focusin', { target: entry.decide[2] });
+  assert.deepEqual(lit(entry), ['allowSession'], 'answers the agent lists itself keep their own lighting');
+  entry.choiceKey = '';
+  entry.item.decision = 'allowOnce';
+  fire(entry.actions, 'focusin', { target: entry.decide[0] });
+  assert.deepEqual(lit(entry), ['allowSession'], 'nor does an answered request change');
+  const codex = card();
+  wire(codex, null, true, null, 'Codex');
+  assert.deepEqual([codex.actions.dataset.lit, (codex.actions.listeners.focusin || []).length], [undefined, 0], "Codex's card keeps its first lit");
+});
+
+test("Enter gives the answer OpenCode's card has lit", () => {
+  const answered = [];
+  const answerFirst = new Function('RC', 'NEW_LOOK', 'AGENT', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, 'OpenCode', (e, d) => answered.push(d));
+  const entry = card();
+  wire(entry, null, true, null, 'OpenCode');
+  fire(entry.actions, 'focusin', { target: entry.decide[2] });
+  assert.equal(answerFirst(entry), true);
+  assert.deepEqual(answered, ['deny'], 'Deny, lit');
+  entry.decide[2].disabled = true;
+  answerFirst(entry);
+  assert.deepEqual(answered, ['deny', 'allowOnce'], 'one lit that cannot be pressed: the first that can');
+  const codexAnswer = new Function('RC', 'NEW_LOOK', 'AGENT', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, 'Codex', (e, d) => answered.push(d));
+  const other = card();
+  other.decide[0].classList.toggle('primary', false);
+  other.decide[2].classList.toggle('primary', true);
+  codexAnswer(other);
+  assert.equal(answered.at(-1), 'allowOnce', "Codex's page: its first answer, as Codex's Allow once");
+});

@@ -5878,6 +5878,15 @@
             entry.lit = b.dataset.decision;
             paintLit(entry);
           });
+        } else if (AGENT === 'OpenCode') {
+          /* OpenCode's card lights the answer the focus moves to and keeps it lit once the focus leaves, as Claude
+             Code's panel does: the one Enter gives (answerFirst) and the focus goes back to (focusBack). */
+          entry.actions.dataset.lit = '';
+          entry.actions.addEventListener('focusin', (e) => {
+            const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-decision]') : null;
+            if (!b || entry.choiceKey || !entry.decide.includes(b) || !entry.item || entry.item.decision) return;
+            for (const x of entry.decide) x.classList.toggle('primary', x === b);
+          });
         }
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
@@ -10583,8 +10592,10 @@
   }
   /* Enter's answer to a request (P.enterAnswers): its first answer that can be pressed, the one its card has lit. */
   function answerFirst(entry) {
-    /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus. */
-    const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide) : null;
+    /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus; OpenCode's the one it
+       has lit too. */
+    const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide)
+      : AGENT === 'OpenCode' && !entry.approvalCard ? (entry.decide || []).find((b) => b.classList.contains('primary') && !b.hidden && !b.disabled) : null;
     if (lit) { answer(entry, lit.dataset.decision); return true; }
     const first = (entry.decide || []).find((b) => !b.hidden && !b.disabled);
     if (!first) return false;
