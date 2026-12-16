@@ -1733,7 +1733,8 @@
       } else content.append(...statusSections(statusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())));
       box.append(head, content);
       cover.append(box);
-      cover.addEventListener('mousedown', (e) => { if (e.target === cover) done(); });
+      /* The click's own focus would land on the veil, gone by then, and leave the page with none: the box takes it. */
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) { e.preventDefault(); done(); } });
       document.body.append(cover);
       statusBox = cover;
       box.focus();

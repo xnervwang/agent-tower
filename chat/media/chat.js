@@ -11639,9 +11639,9 @@
     }
     const slash = C.slashToken(text, caret);
     if (slash) {
+      /* With nothing matching, the menu stays to say so (renderMenu): in the Claude Code panel's words in Claude Code's and
+         OpenCode's conversations, in Codex's composer's in Codex's. */
       const items = slashCommands(slash.query);
-      /* In Claude Code's and OpenCode's conversations the menu stays to say nothing matches (renderMenu). */
-      if (!items.length && !NEW_LOOK) { closeMenu(); return; }
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
          Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
          lights it. Enter takes the row lit (C.slashEnter). */
@@ -12008,9 +12008,9 @@
     /* A conversation that takes no message, as one started with no folder: a dialog says so, and the box keeps it all
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;
+    if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
     /* A Codex page keeps the message back while Codex's Windows sandbox is not set up, in the same dialog. */
     if (CX && typeof CX.refuse === 'function' && CX.refuse()) return;
-    if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
     /* Codex's own page takes no /compact while a turn runs: the note says so and the box keeps the words. */
     if (AGENT === 'Codex' && head && head.status !== 'idle' && /^\/compact(\s|$)/.test(text.trim())) {
       closeMenu();

@@ -244,7 +244,7 @@ test('off Windows, and once set up, there is no banner and nothing is kept back'
   }
 });
 
-test('chat.js asks the Codex part before it sends, right after the page\'s own send block', () => {
+test('chat.js asks the Codex part before it sends, after the page\'s own send block and the resume failure\'s', () => {
   const src = fs.readFileSync(path.join(ROOT, 'chat', 'media', 'chat.js'), 'utf8');
   const at = src.indexOf('if (window.SendBlocked && window.SendBlocked.refuse()) return;');
   const asks = src.indexOf('if (CX && typeof CX.refuse === \'function\' && CX.refuse()) return;');

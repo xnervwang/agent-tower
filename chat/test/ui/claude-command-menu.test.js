@@ -60,7 +60,7 @@ test("the page draws the panel's rows: section names with a line between, no ico
   assert.match(PAGE_JS, /if \(it\.panel\) \{ rows\.push\(\.\.\.panelRow\(it, i\)\); return; \}/);
   assert.match(PAGE_JS, /if \(!prev \|\| prev\.section !== it\.section\) out\.push\(el\('div', `model-group-label panel-section\$\{prev \? ' after' : ''\}`, it\.section\)\);/);
   assert.match(PAGE_JS, /row\.append\(matchName\('', it\.label, q\), it\.trail \? el\('span', 'menu-trail', it\.trail\) : matchDesc\(it\.label, it\.note \|\| '', q\)\);/);
-  assert.match(PAGE_JS, /if \(!items\.length && !NEW_LOOK\) \{ closeMenu\(\); return; \}/);
+  assert.match(PAGE_JS, /With nothing matching, the menu stays to say so \(renderMenu\)/, 'the / menu stays open with nothing matching');
   assert.match(PAGE_JS, /if \(!rows\.length && menu\.kind === 'slash' && NEW_LOOK\) rows\.push\(el\('div', 'menu-empty', menu\.token\.query \? 'No matching commands' : 'No slash commands available'\)\);/);
   assert.match(PAGE_JS, /const modelName = AGENT === 'Claude Code' \? modelSel\.querySelector\('\.model-name'\) : null;\n\s*if \(model\) model\.trail = \(\(modelName \|\| modelSel\)\.textContent \|\| ''\)\.trim\(\);/);
   assert.match(PAGE_JS, /if \(focus\) Object\.assign\(focus, \{ toggle: !!view\.focus, label: 'Focus view' \}\);/);

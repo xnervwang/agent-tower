@@ -102,6 +102,8 @@ test('a failed file search reaches the @ list as its error, and a Codex $ list w
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'skill'\) rows\.push\(el\('div', 'menu-empty', 'No skills or apps found'\)\);/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'slash' && CH\) rows\.push\(el\('div', 'menu-empty', 'No commands'\)\);/,
     'a Codex page\'s / menu with nothing matching says No commands, as Codex\'s composer says (composer.slashCommands.noResults), and does not close');
+  const slashUpdate = /const slash = C\.slashToken\(text, caret\);\n    if \(slash\) \{([\s\S]*?)renderMenu\(\);/.exec(PAGE);
+  assert.ok(slashUpdate && !/closeMenu\(\)/.test(slashUpdate[1]), 'and the / menu is not closed for having nothing that matches, on any page, so that the line is drawn');
   assert.match(PANEL, /this\.post\(\{ type: 'files', seq, query, items: \[\], error: \(err && err\.message\) \|\| String\(err\) \}\)/, 'the panel sends the error');
 });
 

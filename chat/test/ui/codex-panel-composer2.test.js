@@ -177,8 +177,11 @@ test('×, Esc and a click on the veil close the dialog and give the message box 
   cover = open();
   cover.fire('mousedown', { target: dialogOf() });
   assert.ok(coverOf(), 'a click in the box keeps it');
-  cover.fire('mousedown', { target: cover });
+  let kept = false;
+  const before = input.focused;
+  cover.fire('mousedown', { target: cover, preventDefault() { kept = true; } });
   assert.equal(coverOf(), null, 'a click beside it closes it');
+  assert.equal(kept && input.focused === before + 1, true, 'and the message box keeps the focus, which the click would have taken to the veil gone by then');
   open();
   open();
   assert.equal(allClass(BODY, 'cl-cover').length, 1, 'one dialog at a time');
