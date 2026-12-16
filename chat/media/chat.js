@@ -2416,7 +2416,7 @@
     openModels: (page) => {
       if (modelSel.hidden || modelSel.disabled) return;
       if (modelMenu.hidden) openModels();
-      const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
+      const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('[role="slider"]') || effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
       if (step) step.focus();
     },
     openContext: () => { if (head) openUsage(null); } }) : null;
@@ -10037,16 +10037,30 @@
     label.title = 'Click for the next effort level';
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     effortBox.title = e.fixed || '';
-    effortBox.replaceChildren(label, effortSteps(e), ...(Array.isArray(e.after) ? e.after : []));
+    /* A slider that had the focus has it again once drawn with the level its keys took. */
+    const was = document.activeElement;
+    const keep = !!(ES && was && effortBox.contains(was) && was.getAttribute && was.getAttribute('role') === 'slider');
+    const steps = effortSteps(e);
+    effortBox.replaceChildren(label, steps, ...(Array.isArray(e.after) ? e.after : []));
+    if (keep) steps.focus();
   }
-  /* The levels of `e`, one button each, the one in use lit: under the models in the model list, and at the right of the
-     Effort row in a Claude Code page's command menu. */
-  function effortSteps(e) {
+  /* A Claude Code page's levels are one slider (media/effort-slider.js), as the Claude Code panel's. */
+  const ES = AGENT === 'Claude Code' && window.EffortSlider ? window.EffortSlider : null;
+  /* The levels of `e`, one each, the one in use lit: under the models in the model list, and at the right of the Effort
+     row in a Claude Code page's command menu, where `pick` takes a level. On a Claude Code page they are the marks of
+     the slider, which takes the presses, the drags and the keys; elsewhere a button each. */
+  function effortSteps(e, pick = pickEffort) {
     const steps = el('div', 'model-effort-steps');
     /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider. */
     const at = e.values.findIndex((v) => v.value === e.value);
     steps.append(...e.values.map((v, i) => {
-      const b = el('button', `effort-step${v.value === e.value ? ' current' : ''}${i <= at ? ' filled' : ''}`, v.name || v.value);
+      const cls = `effort-step${v.value === e.value ? ' current' : ''}${i <= at ? ' filled' : ''}`;
+      if (ES) {
+        const mark = el('span', cls, v.name || v.value);
+        mark.dataset.effort = v.value;
+        return mark;
+      }
+      const b = el('button', cls, v.name || v.value);
       b.type = 'button';
       b.dataset.effort = v.value;
       b.setAttribute('aria-pressed', v.value === e.value ? 'true' : 'false');
@@ -10055,6 +10069,7 @@
       if (e.fixed) b.title = e.fixed;
       return b;
     }));
+    if (ES) ES.attach(steps, e, { pick, doc: document });
     return steps;
   }
   /* A Codex page's pick goes as Codex's slider sends it (codex-chrome.js pickEffort). */
@@ -10308,8 +10323,23 @@
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !modelFilter.value && row && row.dataset.family) {
       e.preventDefault();
       toggleFamily(row.dataset.family, e.key === 'ArrowRight');
+    } else if (ES && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden && (!row || row.classList.contains('current'))) {
+      /* On a Claude Code page Left and Right with the model in use lit move the effort, as the panel passes them to its
+         slider, and a screen reader is told the level. */
+      stepEffortByKey(e, pickEffort);
     }
   };
+  /* The level a key takes for the effort in use (media/effort-slider.js keyLevel), taken with `pick` and said to a
+     screen reader as the panel says it; a key the slider leaves alone is left to the page. */
+  function stepEffortByKey(e, pick) {
+    const now = effortShown();
+    const to = now ? ES.keyLevel(e, now.values.map((v) => v.value), now.value) : undefined;
+    if (to === undefined) return;
+    e.preventDefault();
+    if (!to) return;
+    pick(to);
+    sayToReader(`Effort ${ES.nameAt(now, now.values.findIndex((v) => v.value === to))}`);
+  }
   modelFilter.addEventListener('keydown', modelKeys);
   if (modelFilter.hidden) modelMenu.addEventListener('keydown', modelKeys);
   /* A click in the list keeps the focus in the filter, or in the menu with no filter, so the keys go on working. */
@@ -11179,7 +11209,7 @@
     const cc = AGENT === 'Claude Code';
     button('model', 'Choose the model', 'sparkle', modelSel, cc);
     if (cc && asksAside()) own({ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
-    if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Choose the effort', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
+    if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
     if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => openUsage(null) });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
        Switch models when a message is flagged, each with its switch, when the conversation offers them. */
@@ -11304,12 +11334,13 @@
       row.append(matchName('', it.label || it.name, q), ...(it.note ? [matchDesc(it.label || it.name, it.note, q)] : []), track);
     } else if (it.action === 'effort-level' && effortShown()) {
       /* Effort with the level in use after it and the levels as a slider at the right, as the panel's row has them: a
-         level pressed is taken (menuEl's mousedown), the row picked moves to the next level (accept). */
+         level pressed or dragged to is taken and the menu stays open (takeEffort), the row picked moves to the next
+         level (accept). */
       const e = effortShown();
       const name = matchName('', it.label, q);
       name.append(el('span', 'menu-effort-now', `(${e.name})`));
       row.classList.add('menu-effort');
-      row.append(name, effortSteps(e));
+      row.append(name, effortSteps(e, takeEffort));
     } else if (it.action) {
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
     } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
@@ -11978,6 +12009,18 @@
   });
   input.addEventListener('keyup', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateMenu();
+  });
+  /* On a Claude Code page's command menu Left and Right move the Effort row's level once Up or Down has lit the row, as
+     the panel passes them to the row's slider (`effortKeyed`: the row the keys lit and the words typed then); with the
+     row lit by the words typed or the pointer they move the caret. After the box's own keys, which light the rows. */
+  let effortKeyed = null;
+  input.addEventListener('keydown', (e) => {
+    if (!ES || !menu || menu.kind !== 'slash' || e.isComposing) return;
+    const lit = menu.items[menu.index];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { effortKeyed = lit ? { name: lit.name, query: menu.token.query } : null; return; }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (!lit || lit.action !== 'effort-level' || !effortKeyed || effortKeyed.name !== lit.name || effortKeyed.query !== menu.token.query) return;
+    stepEffortByKey(e, takeEffort);
   });
   input.addEventListener('click', () => updateMenu());
   input.addEventListener('blur', () => closeMenu());
