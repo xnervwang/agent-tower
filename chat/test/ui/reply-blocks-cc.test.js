@@ -110,7 +110,7 @@ test("an empty page of every agent lists three of the latest conversations in pl
   assert.match(body, /const when = ago \|\| \(it\.at \? stamp\(it\.at\) : ''\);/, 'the Claude Code panel says now');
   assert.match(body, /const meta = el\('span', 'recent-meta', it\.waiting === true \? '' : when\);/, 'Needs input in place of how long ago, and no agent\'s name');
   assert.doesNotMatch(body, /AGENT !== 'Codex'|just now/, 'on every page');
-  assert.match(CSS, /\n#welcome\.has-recent > p \{\n\s*display: none;\n\}/);
+  assert.match(CSS, /\n#welcome \.welcome-words\.has-recent > p \{\n\s*display: none;\n\}/);
 });
 
 test("a message waiting in the queue on every agent's page, Codex's own queue too, is a shade darker, its fill over the page, and says Queued level with its first line", () => {

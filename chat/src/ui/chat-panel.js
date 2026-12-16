@@ -1049,7 +1049,7 @@ ${chatFonts.style(chatFonts.read(this.vscode))}
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span></div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span></div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>

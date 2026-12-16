@@ -266,7 +266,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
    under the log's top, after room of 45% of the page's height less 7.5 times the chat's text size, at least 1.5 times
    it. What sits between the page's header and the log (--above-start, chat.js floatH) and a review offer that came in
    after the page showed (--late-offer, claude-review-offer.js) come off that room, and it is the first to give way when
-   the log is too short for it and the words under it. */
+   the log is too short for it and the words under it; the words give way next (.welcome-words), and the room kept at
+   the log's foot (#welcome::after) last. */
 #welcome {
   position: absolute;
   inset: 0 0 var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)));
@@ -290,6 +291,52 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 #welcome:has(> #learn:not([hidden]))::before {
   flex-basis: max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
     calc(45vh - var(--vscode-chat-font-size, 13px) * 18 - var(--above-start, 0px) - var(--late-offer, 0px)));
+}
+/* The room the panel keeps at the foot of its empty page's column, under the words and over the message box, for the
+   pixel figure it draws standing on the box's top edge: 8 of the figure's cells less 4px (a cell is 3px rounded to the
+   screen's pixels, chat.js floatH --cell); 12px of the gap before it are taken back. It gives way last. A page at least
+   52 times the chat's text size wide keeps none, where the panel has its figure beside its column, nor does one with
+   Learn Claude Code, as the panel keeps none over its checklist. The page draws no figure; the words stay where the
+   panel's are. */
+#welcome::after {
+  content: "";
+  flex: 0 10000 clamp(0px, (var(--vscode-chat-font-size, 13px) * 52 - 100vw) * 999, calc(var(--cell, 3px) * 8 - 4px));
+  margin-top: -12px;
+}
+#welcome:has(> #learn:not([hidden]))::after {
+  flex-basis: 0px;
+}
+/* The wordmark and the line or Recent sessions under it, one block as the panel's: it gives way after the room over it
+   and before the room at the foot, laid out top down in columns as wide as the page, so that what no longer fits under
+   the wordmark goes to a next column, past the page's side, and is cut away whole rather than reaching under the
+   message box; the wordmark then stands in the middle of what is left. The block's 1px end goes first, so that a block
+   a pixel short keeps its list. It takes its place whole while one of its rows has the focus. The column's gap stays
+   between its parts. */
+#welcome > .welcome-words {
+  flex: 0 100000000 auto;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  overflow: clip;
+}
+#welcome > .welcome-words:focus-within {
+  flex-shrink: 0;
+}
+#welcome > .welcome-words::before {
+  content: "";
+  width: 100%;
+  margin-bottom: -12px;
+}
+#welcome > .welcome-words::after {
+  content: "";
+  height: 1px;
+  margin-top: -12px;
 }
 /* One line in an editor tab; it wraps only in a log too narrow for it. */
 #welcome p {
@@ -357,12 +404,12 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
 }
 /* The latest conversations take the line's place (chat.js paintRecent), on every agent's page, as in the Claude Code
    panel's new look; the wordmark over them stays each agent's own. */
-#welcome.has-recent > p {
+#welcome .welcome-words.has-recent > p {
   display: none;
 }
 /* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
    is drawn smaller over it, as on the Claude Code panel's new look. */
-#welcome:has(> #learn:not([hidden])) > :is(p, #recent) {
+#welcome:has(> #learn:not([hidden])) .welcome-words > :is(p, #recent) {
   display: none;
 }
 #welcome:has(> #learn:not([hidden])) .wordmark {

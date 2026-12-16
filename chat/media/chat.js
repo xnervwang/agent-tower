@@ -13076,6 +13076,12 @@
       const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);
       putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);
     }
+    /* The cell of the pixel figure the empty page keeps room for (chat.css #welcome::after): 3px, rounded to the
+       screen's pixels, as the Claude Code panel sizes its figure's cells. */
+    if (welcomeEl) {
+      const dpr = window.devicePixelRatio || 1;
+      putVar(welcomeEl, '--cell', `${Math.max(1, Math.ceil(3 * dpr - 0.5)) / dpr}px`);
+    }
   };
   floatH();
   /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
