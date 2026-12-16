@@ -104,7 +104,9 @@
  *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
  *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
  *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
- *              `busy` says the conversation is being opened again, and Retry waits meanwhile
+ *              `busy` says the conversation is being opened again, and Retry waits meanwhile. A page of an open
+ *              conversation is held the same way while a program outside this window writes it (hold(info, retry),
+ *              src/opencode/outside.js), and release() takes the banner down ('readOnly' { clear: true })
  *   retry      called when the banner's Retry is pressed ('retry')
  *   ideContext { on(), set(on), onDidChange(fn), text(cwd) }: the IDE context toggle for a conversation whose agent takes
  *              it (attachments().ideContext, Codex's): on() and set() keep the one setting every page shares, text(cwd)
@@ -2481,6 +2483,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       case 'retry':
+        if (this.readOnly && this.readOnly.outside) {
+          if (this.outsideRetry) Promise.resolve().then(() => this.outsideRetry()).catch((err) => this.showError(err));
+          break;
+        }
         if (this.readOnly && this.retryOpen) Promise.resolve().then(() => this.retryOpen()).catch((err) => this.showError(err));
         break;
       case 'openRecent': {
@@ -3240,6 +3246,25 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   postReadOnly() {
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
+  }
+
+  /* While a program outside this window writes the open conversation: the page shows `info` ({ text, retry }) in the
+     banner of a read-only page and sends nothing; its Retry calls `retry`. A page that shows a history only for
+     another reason keeps its own banner. */
+  hold(info, retry) {
+    const next = readOnlyOf(info);
+    if (this.disposed || !next || (this.readOnly && !this.readOnly.outside)) return;
+    this.readOnly = { ...next, outside: true };
+    this.outsideRetry = typeof retry === 'function' ? retry : null;
+    this.postReadOnly();
+  }
+
+  /* That program is done: the banner goes and the message box is in use again. */
+  release() {
+    if (this.disposed || !this.readOnly || !this.readOnly.outside) return;
+    this.readOnly = null;
+    this.outsideRetry = null;
+    if (this.ready) this.post({ type: 'readOnly', text: '', retry: false, clear: true });
   }
 
   /* The conversation that started this one, { id, title, agentName?, nickname?, ownTitle? }, when it is a sub-agent's

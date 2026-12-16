@@ -6,8 +6,8 @@
 /*
  * Tests for an OpenCode conversation that a program outside Agent Tower writes while this window has it: an
  * `opencode run` that continues it with -s. Where the session list places it (src/opencode/elsewhere.js), the commands
- * that run's shell runs, which are not the conversation's detached commands (src/host/detached.js), and its row in the
- * session list (src/host/session-source.js).
+ * that run's shell runs, which are not the conversation's detached commands (src/host/detached.js), and the pages that
+ * follow it while it runs and read it again once it has ended (src/opencode/outside.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -139,4 +139,179 @@ test('the row of a conversation an opencode run writes runs there, also while th
   assert.equal(row.elsewhere, undefined, 'a run of another session');
   assert.equal((await source.runSessionAction('open', [SESSION], { where: 'tab' })).results[0].outcome, 'done');
   assert.deepEqual(opened, [[SESSION, 'tab']]);
+});
+
+/* ---------- following a conversation: src/opencode/outside.js ---------- */
+
+const { createOutside } = require('../../src/opencode/outside');
+const settle = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+
+function watch({ writers = new Map(), rows = [], busy = () => false } = {}) {
+  const timers = [];
+  const state = { writers, rows, stamp: 's1', clock: 1000, scans: 0 };
+  const out = createOutside({
+    writers: async (ids) => { state.scans++; return new Map([...state.writers].filter(([k]) => ids.includes(k))); },
+    stamp: async () => state.stamp, records: async () => state.rows, busy,
+    now: () => state.clock, platform: 'linux',
+    setInterval: (fn, ms) => { const t = { fn, ms, on: true }; timers.push(t); return t; }, clearInterval: (t) => { if (t) t.on = false; },
+  });
+  const fire = async (ms) => { for (const t of timers.filter((x) => x.on && x.ms === ms)) t.fn(); await settle(); };
+  return { out, state, timers, fire };
+}
+const page = (upTo = 0) => {
+  const seen = [];
+  return { seen, f: { held: (p) => seen.push(['held', p.label]), released: (p) => seen.push(['released', p.label]), behind: () => seen.push(['behind']), shownUpTo: () => upTo } };
+};
+const PLACE = { kind: 'exec', label: 'opencode run in ~/p', detail: [], running: true, pid: RUN };
+
+test('a page that follows a conversation an opencode run writes is held at once, looked at every two seconds, and released once the run ends', async () => {
+  const { out, state, timers, fire } = watch({ writers: new Map([[SESSION, [PLACE]]]) });
+  const a = page();
+  const fa = out.follow(SESSION, a.f);
+  await settle();
+  assert.deepEqual(a.seen, [['held', 'opencode run in ~/p']]);
+  assert.equal(out.writer(SESSION).pid, RUN);
+  assert.ok(timers.some((t) => t.on && t.ms === 2000), 'looked at again while it is held');
+  const b = page();
+  out.follow(SESSION, b.f);
+  assert.deepEqual(b.seen, [['held', 'opencode run in ~/p']], 'a second page of it is held as it opens');
+  await fire(2000);
+  assert.equal(a.seen.length, 1, 'nothing new while the run goes on');
+  state.writers = new Map();
+  await fire(2000);
+  assert.deepEqual(a.seen.pop(), ['released', 'opencode run in ~/p']);
+  assert.deepEqual(b.seen.pop(), ['released', 'opencode run in ~/p']);
+  assert.ok(!timers.some((t) => t.on && t.ms === 2000), 'no more looking every two seconds');
+  state.writers = new Map([[SESSION, [PLACE]]]);
+  await fa.check();
+  assert.deepEqual(a.seen.pop(), ['held', 'opencode run in ~/p'], 'Retry looks at once');
+  out.dispose();
+});
+
+test('a page that runs no turn here is looked at again once OpenCode\'s database changes, no more often than every ten seconds', async () => {
+  const { out, state, fire } = watch();
+  const a = page();
+  out.follow(SESSION, a.f);
+  await settle();
+  const first = state.scans;
+  await fire(3000);
+  await fire(3000);
+  assert.equal(state.scans, first, 'the database has not changed');
+  state.stamp = 's2';
+  state.clock += 10000;
+  state.writers = new Map([[SESSION, [PLACE]]]);
+  await fire(3000);
+  assert.equal(state.scans, first + 1);
+  assert.deepEqual(a.seen, [['held', 'opencode run in ~/p']]);
+  out.dispose();
+});
+
+test('a page is told it is behind when OpenCode\'s record has a turn that ended after what it shows, once, and not while a turn runs', async () => {
+  const rows = [{ id: SESSION, busy: false, lastReplyAt: 50000 }];
+  let running = true;
+  const { out, state } = watch({ rows, busy: () => running });
+  const a = page(40000);
+  out.follow(SESSION, a.f);
+  await settle();
+  assert.deepEqual(a.seen, [], 'a turn runs here');
+  running = false;
+  out.noted(rows);
+  assert.deepEqual(a.seen, [['behind']]);
+  out.noted(rows);
+  assert.deepEqual(a.seen, [['behind']], 'once for that turn');
+  out.noted([{ id: SESSION, busy: true, lastReplyAt: 90000 }]);
+  assert.equal(a.seen.length, 1, 'nor while the record says a turn runs');
+  const b = page(48000);
+  out.follow('ses_b', b.f);
+  out.noted([{ id: 'ses_b', busy: false, lastReplyAt: 50000 }]);
+  assert.deepEqual(b.seen, [], 'within the slack between the two clocks');
+  const c = page(0);
+  out.follow('ses_c', c.f);
+  out.noted([{ id: 'ses_c', busy: false, lastReplyAt: 50000 }]);
+  assert.deepEqual(c.seen, [], 'a page that does not know its times');
+  state.rows = [];
+  out.dispose();
+});
+
+test('once a run that wrote a conversation ends, the record of what it did does not count as a turn the page lacks', async () => {
+  const { out, state, fire } = watch({ writers: new Map([[SESSION, [PLACE]]]) });
+  const a = page(1000);
+  out.follow(SESSION, a.f);
+  await settle();
+  state.clock = 60000;
+  state.writers = new Map();
+  await fire(2000);
+  assert.deepEqual(a.seen.map((x) => x[0]), ['held', 'released']);
+  out.noted([{ id: SESSION, busy: false, lastReplyAt: 59000 }]);
+  assert.deepEqual(a.seen.map((x) => x[0]), ['held', 'released'], 'the release already reads it again');
+  out.dispose();
+});
+
+/* ---------- the chat page held: src/ui/chat-panel.js hold(), release() and the page ---------- */
+
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
+const CHAT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(CHAT, 'media', 'chat.js'), 'utf8');
+
+function chatPage() {
+  const panel = createFakePanel();
+  const sent = [];
+  const conversation = { id: SESSION, engine: 'opencode', cwd: '/w/p', on: () => () => {}, send: (text) => { sent.push(text); return Promise.resolve({ type: 'turnEnd', reason: 'endTurn' }); }, abort() {}, setModel: async () => {} };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(CHAT), conversation, listModels: async () => [], respond: () => {} });
+  return { panel, chat, sent };
+}
+const readOnlies = (panel) => panel.posted.filter((m) => m.type === 'readOnly').map(({ text, retry, clear }) => ({ text, retry, ...(clear ? { clear } : {}) }));
+
+test('a held page shows the banner and sends nothing; Retry looks again; released, its message box sends again', async () => {
+  const { panel, chat, sent } = chatPage();
+  const checks = [];
+  panel.fromPage({ type: 'ready' });
+  await settle(20);
+  chat.hold({ text: 'Open in opencode run in ~/p. This tab opens it here once it is closed there.', retry: true }, () => checks.push(1));
+  await settle(20);
+  assert.deepEqual(readOnlies(panel), [{ text: 'Open in opencode run in ~/p. This tab opens it here once it is closed there.', retry: true }]);
+  panel.fromPage({ type: 'send', text: 'hello' });
+  panel.fromPage({ type: 'retry' });
+  await settle(20);
+  assert.deepEqual(sent, [], 'nothing sent while held');
+  assert.deepEqual(checks, [1], "the banner's Retry looks again");
+  panel.fromPage({ type: 'ready' });
+  await settle(20);
+  assert.equal(readOnlies(panel).length, 2, 'a page loaded again gets the banner again');
+  chat.release();
+  await settle(20);
+  assert.deepEqual(readOnlies(panel).pop(), { text: '', retry: false, clear: true });
+  panel.fromPage({ type: 'send', text: 'hello' });
+  await settle(20);
+  assert.deepEqual(sent, ['hello']);
+  panel.fromPage({ type: 'ready' });
+  await settle(20);
+  assert.equal(readOnlies(panel).filter((m) => !m.clear).length, 2, 'no banner for a page loaded once released');
+  chat.dispose();
+});
+
+test('hold() leaves alone a page that shows a history only for another reason, and release() does not open it', async () => {
+  const panel = createFakePanel();
+  const conversation = { id: SESSION, engine: 'opencode', cwd: '/w/p', on: () => () => {}, send: () => Promise.resolve(), abort() {}, setModel: async () => {} };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(CHAT), conversation, listModels: async () => [], respond: () => {},
+    readOnly: { text: 'Open in the terminal interface on pts/3 in ~/p.', retry: true } });
+  panel.fromPage({ type: 'ready' });
+  await settle(20);
+  chat.hold({ text: 'Open in opencode run in ~/p.', retry: true });
+  chat.release();
+  await settle(20);
+  assert.deepEqual(readOnlies(panel), [{ text: 'Open in the terminal interface on pts/3 in ~/p.', retry: true }]);
+  chat.dispose();
+});
+
+test('the page takes the banner down and puts the message box back in use when it is released', () => {
+  const fn = PAGE.slice(PAGE.indexOf('function applyReadOnly(m)'), PAGE.indexOf("/* 'historyFailed' { failed, busy }"));
+  assert.match(fn, /if \(m\.clear === true\) \{ releaseReadOnly\(\); return; \}/);
+  const rel = PAGE.slice(PAGE.indexOf('function releaseReadOnly()'), PAGE.indexOf('function applyReadOnly(m)'));
+  assert.match(rel, /heldBar\.remove\(\);/);
+  assert.match(rel, /classList\.remove\('read-only'\)/);
+  assert.match(rel, /form\.inert = false;/);
+  assert.match(rel, /form\.removeAttribute\('aria-disabled'\);/);
+  assert.match(rel, /placeholder\(\);/);
 });
