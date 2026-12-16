@@ -10,7 +10,8 @@
  * at times does not come: the key then goes to the frame around the page and nothing answers. The step's pressInPage
  * puts the focus in the page first, as the user's click does, and presses the key only once the page has it with no
  * text field holding it. These checks run it over stand-ins for the window and the page that start as VS Code leaves
- * them then.
+ * them then. And the plan's tab the step opens beside the conversation can be there a moment before it is in front, so
+ * the step reads the tabs until it is.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,4 +75,10 @@ test('the step presses its number key through pressInPage, and no key straight t
   const run = src.slice(src.indexOf('async function run('));
   assert.match(run, /const pressed = await pressInPage\(t, chat, '3'\);\n\s*const answered = pressed && await until\(/);
   assert.doesNotMatch(run, /page\.keyboard\.press\(/);
+});
+
+test('the plan\'s tab is checked once it is in front, as it comes there a moment after it opens, not as soon as it is there', () => {
+  const src = fs.readFileSync(STEP_FILE, 'utf8');
+  assert.match(src, /const tab = await until\(async \(\) => \{ planTabs = await call\(PLAN_TABS\); return planTabs\.length === 1 && planTabs\[0\]\.active \? planTabs : null; \}, 10000\);/);
+  assert.match(src, /check\(!!tab && tab\[0\]\.label === 'Fix x\.js', "a click on the plan's title opens the plan's tab, Fix x\.js, in front", tab \|\| planTabs\);/);
 });

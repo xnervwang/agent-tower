@@ -165,8 +165,10 @@ async function run(t) {
   check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
   /* The plan's title opens the plan's tab, the one a Claude Code page opens for its plan. */
   await chat.click('#log .plan-row .plan-link', { timeout: 8000 }).catch(() => {});
-  const tab = await until(async () => { const tabs = await call(PLAN_TABS); return tabs.length ? tabs : null; }, 10000);
-  check(!!tab && tab.length === 1 && tab[0].label === 'Fix x.js' && tab[0].active, "a click on the plan's title opens the plan's tab, Fix x.js, in front", tab);
+  /* The tab can be there a moment before it is in front, so the tabs are read until the plan's is in front. */
+  let planTabs = [];
+  const tab = await until(async () => { planTabs = await call(PLAN_TABS); return planTabs.length === 1 && planTabs[0].active ? planTabs : null; }, 10000);
+  check(!!tab && tab[0].label === 'Fix x.js', "a click on the plan's title opens the plan's tab, Fix x.js, in front", tab || planTabs);
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType));
     if (t.length) await vscode.window.tabGroups.close(t); return true;`).catch(() => {});
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
