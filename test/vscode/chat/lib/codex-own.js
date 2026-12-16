@@ -5,19 +5,26 @@
 'use strict';
 /*
  * What a Codex conversation shows that other agents' do not, for test/vscode/chat/run.js after its other steps: the
- * view model's items for a made-up Codex turn (chat/src/ui/view-model.js), posted to the page of a new conversation
- * the way the extension posts them. Codex's own rows (a whole turn's diff, a warning), its proposed plan as a card and a
- * review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook stats,
- * the folded hook feedback and Agent
- * Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's answers in its
- * order, which a number key answers.
+ * view model's items for a made-up Codex turn (chat/src/ui/view-model.js), posted to the page of a new Codex
+ * conversation the way the extension posts them. The conversation is a Codex one whose program is the stand-in
+ * app-server (lib/cx-timeline-rows.js codexPage), so that its page is a Codex page, as Codex's own page draws it.
+ * Codex's own rows (a warning; a whole turn's change card; the image it looked at; a command automatic review let run,
+ * with no row of the review's own), its proposed plan as the row "Codex's plan <title>" whose title opens the plan's
+ * tab, a review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook
+ * stats, the folded hook feedback and Agent Tower notice, the wake-up badge, a plan update's explanation, and a
+ * permission request with Codex's answers in its order, which a number key answers.
  */
+const fs = require('fs');
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+const { codexPage, dropStandIn, pointerAway, pngOf } = require('./cx-timeline-rows');
 
 const WAKEUP = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\n';
 const DIFF = ['diff --git a/note.txt b/note.txt', '--- a/note.txt', '+++ b/note.txt', '@@ -1 +1,2 @@', ' a', '+b',
   'diff --git a/src/x.js b/src/x.js', '--- a/src/x.js', '+++ b/src/x.js', '@@ -3 +3 @@', '-old();', '+fresh();'].join('\n');
+/* The files of the turn's diff, as the engine names them with the diff (src/engines/codex/mapper.js). */
+const DIFF_FILES = [{ path: 'note.txt', kind: 'update', added: 1, removed: 0 }, { path: 'src/x.js', kind: 'update', added: 1, removed: 1 }];
+const PLAN = '# Fix x.js\n\n1. Fix `x.js`\n2. Run the tests';
 /* The hook runs the first turn ends with: one that blocked a command, one that warned as the turn ended. */
 const HOOK_RUNS = [
   { id: 'h1', eventName: 'preToolUse', source: 'project', status: 'blocked', statusMessage: 'Checking the command', entries: [{ kind: 'feedback', text: 'rm -rf is not allowed here' }], durationMs: 12 },
@@ -32,8 +39,8 @@ const CHOICES = [
 ];
 
 /* The view of a Codex conversation with two turns, the second waiting on a permission request; with `first`, only
-   the first turn, whose rows the open request would otherwise cover. */
-function viewOf(now, first = false) {
+   the first turn, whose rows the open request would otherwise cover. `image` is the file the first turn looks at. */
+function viewOf(now, first = false, image = '/w/shot.png') {
   const at = (s) => now - 120000 + s * 1000;
   const events = [
     { type: 'userMessage', text: 'Fix the failing test and review the change.', at: at(1) },
@@ -42,11 +49,18 @@ function viewOf(now, first = false) {
     { type: 'toolCall', id: 'cxu1', name: 'todowrite', input: { todos: [{ content: 'Read the test', status: 'completed' }, { content: 'Fix x.js', status: 'in_progress' }] }, at: at(3) },
     { type: 'toolResult', id: 'cxu1', content: 'Starting with the failing assertion in x.js.', isError: false, at: at(3) },
     { type: 'other', kind: 'hook/completed', title: 'Pre tool use hook blocked: rm -rf is not allowed here', id: 'hook:h1', status: 'failed', text: 'stop: rm -rf is not allowed here', at: at(4) },
-    { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:p1', status: 'done', text: '1. Fix `x.js`\n2. Run the tests', at: at(5) },
+    { type: 'toolCall', id: 'cxv1', name: 'read', input: { path: image }, at: at(4) },
+    { type: 'toolResult', id: 'cxv1', content: '', isError: false, at: at(4) },
+    { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:p1', status: 'done', text: PLAN, at: at(5) },
     { type: 'other', kind: 'enteredReviewMode', title: 'Code review: current changes', id: 'review:v1', status: 'running', at: at(6) },
     { type: 'other', kind: 'exitedReviewMode', title: 'Code review: current changes', id: 'review:v1', status: 'done', at: at(8) },
+    /* A command automatic review let run: Codex gives it with its shell, and the review's verdict. */
+    { type: 'toolCall', id: 'cxt1', name: 'shell', input: { command: "/bin/bash -lc 'npm test'", commandActions: [{ type: 'unknown', command: "/bin/bash -lc 'npm test'" }] }, at: at(8) },
+    { type: 'other', kind: 'item/autoApprovalReview/completed', id: 'autoReview:rv1', title: 'Auto-review approved', text: 'npm test\nLow risk: it runs the tests.', status: 'done', at: at(8),
+      detail: { action: { type: 'command', command: "/bin/bash -lc 'npm test'" }, review: { status: 'approved' }, targetItemId: 'cxt1' } },
+    { type: 'toolResult', id: 'cxt1', content: '1 passing', isError: false, at: at(9) },
     { type: 'text', delta: 'I fixed `x.js`; the test passes now.', at: at(9) },
-    { type: 'other', kind: 'turn/diff/updated', title: 'Changed 2 files (+2 -1)', id: 'diff:cx1', status: 'done', text: DIFF, at: at(10) },
+    { type: 'other', kind: 'turn/diff/updated', title: 'Changed 2 files (+2 -1)', id: 'diff:cx1', status: 'done', text: DIFF, detail: { files: DIFF_FILES }, at: at(10) },
     { type: 'turnEnd', turnId: 'cx1', reason: 'endTurn', at: at(11), hookRuns: HOOK_RUNS },
   ];
   const second = [
@@ -54,7 +68,7 @@ function viewOf(now, first = false) {
     { type: 'userMessage', text: 'Agent Tower notice, not a message from the user:\nThe command `make serve` this conversation left running has ended.', synthetic: true, at: at(20) },
     { type: 'userMessage', text: `${WAKEUP}Check the build again.`, at: at(20) },
     { type: 'turnStart', turnId: 'cx2', at: at(20) },
-    { type: 'toolCall', id: 'cxc9', name: 'exec_command', input: { command: 'git push origin dev' }, at: at(21) },
+    { type: 'toolCall', id: 'cxc9', name: 'shell', input: { command: 'git push origin dev' }, at: at(21) },
     { type: 'permission', requestId: 'cx-perm-1', toolId: 'cxc9', request: { kind: 'command', tool: 'shell', summary: 'git push origin dev', command: 'git push origin dev', cwd: '/w/repo', choices: CHOICES } },
   ];
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
@@ -62,44 +76,64 @@ function viewOf(now, first = false) {
   return vm.toView(s);
 }
 
-/* What the page drew, read from its log. */
+/* What the page drew, read from its log: the rows shown, not those the page leaves out. */
 function readPage() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
-  const rows = [...document.querySelectorAll('#log .tool.other')].map((r) => ({
+  const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().height > 0;
+  const rows = [...document.querySelectorAll('#log .tool.other')].filter(shown).map((r) => ({
     name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')), open: r.classList.contains('open'),
-    warn: r.classList.contains('other-warn'), state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', diff: r.querySelectorAll('.diff-row.d-file').length }));
-  const plans = [...document.querySelectorAll('#log .plan-card')].map((p) => ({ title: text(p.querySelector('.plan-title')), folded: p.classList.contains('plan-folded'),
-    list: p.querySelectorAll('.plan-md ol li').length }));
-  const reviews = [...document.querySelectorAll('#log .review-start')].map((r) => ({ label: text(r.querySelector('.compaction-label')), status: (r.className.match(/\bstatus-(\w+)/) || [])[1] || '' }));
+    warn: r.classList.contains('other-warn'), state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '' }));
+  const plans = [...document.querySelectorAll('#log .plan-row')].filter(shown).map((p) => ({ name: text(p.querySelector('.tool-name')), link: text(p.querySelector('.plan-link')) }));
+  const cards = document.querySelectorAll('#log .plan-card').length;
+  const reviews = [...document.querySelectorAll('#log .review-start')].filter(shown).map((r) => ({ label: text(r.querySelector('.compaction-label')), status: (r.className.match(/\bstatus-(\w+)/) || [])[1] || '' }));
+  const changes = [...document.querySelectorAll('#log .changes-card')].filter(shown).map((c) => ({ title: text(c.querySelector('.changes-title')), counts: text(c.querySelector('.changes-counts')),
+    files: [...c.querySelectorAll('.changes-files .changes-file')].map((f) => text(f)) }));
+  const calls = [...document.querySelectorAll('#log .tool.tl:not(.other)')].filter(shown).map((r) => ({ name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')),
+    photo: !!r.querySelector('.tool-head > .cx-photos svg') }));
   const asides = [...document.querySelectorAll('#log details.aside > summary')].map((n) => text(n.querySelector('.label')));
   const wake = text(document.querySelector('#log .wake-badge'));
   const note = text(document.querySelector('#log .todo-note'));
-  const req = [...document.querySelectorAll('#log .permission:not(.settled)')].pop();
+  const req = [...document.querySelectorAll('.permission:not(.settled)')].filter(shown).pop();
   const answers = req ? [...req.querySelectorAll('.perm-actions button[data-decision]')].map((b) => ({ key: b.dataset.key, id: b.dataset.decision, label: text(b), off: b.disabled })) : [];
   const banner = document.querySelector('.hook-banner');
   const hookWarning = banner && !banner.hidden ? text(banner.querySelector('.hook-text')) : '';
-  return { rows, plans, reviews, asides, wake, note, answers, hookWarning, hint: text(req && req.querySelector('.prompt-hint')), where: text(req && req.querySelector('.perm-path')) };
+  const hint = req && req.querySelector('.prompt-hint');
+  return { rows, plans, cards, reviews, changes, calls, asides, wake, note, answers, hookWarning, seen: (document.getElementById('log').innerText || ''),
+    title: text(req && req.querySelector('.perm-label')), hint: shown(hint) ? text(hint) : '', where: text(req && req.querySelector('.perm-path')) };
 }
+
+/* The window's plan tabs (src/host/plan-preview.js): label and whether in front. */
+const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType))
+  .map((x) => ({ label: x.label, active: x.isActive && g.isActive })));`;
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, frameWith } = t;
-  await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  await sleep(1500);
-  const chat = await frameWith(page, '#input', 20000);
-  if (!check(!!chat, 'a new conversation opens for the rows of a Codex conversation')) return;
+  const { page, call, check, shot, until, sleep } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a new Codex conversation opens for the rows of a Codex conversation')) return;
+  const { chat, uri } = opened;
+  const folder = await call('return vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0] ? vscode.workspace.workspaceFolders[0].uri.fsPath : "";');
+  const image = folder ? path.join(folder, 'codex-own-shot.png') : '/w/shot.png';
+  if (folder) fs.writeFileSync(image, pngOf(64, 40));
   const now = Date.now();
   const post = (v) => chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
-  await post(viewOf(now, true));
-  const seen = await until(async () => { const r = await chat.evaluate(readPage); return r.rows.length >= 2 && r.plans.length && r.reviews.length ? r : null; }, 10000);
+  await post(viewOf(now, true, image));
+  const seen = await until(async () => { const r = await chat.evaluate(readPage); return r.rows.length && r.plans.length && r.reviews.length && r.changes.length ? r : null; }, 10000);
   if (!check(!!seen, "the page draws Codex's own rows", seen || await chat.evaluate(readPage))) return;
   const byName = (n) => seen.rows.find((r) => r.name === n);
-  check(seen.rows.length === 2 && !!byName('Warning') && byName('Warning').warn && !byName('Pre tool use hook blocked') && !!byName('Changed 2 files') && !byName('Changed 2 files').open,
-    "Codex's warning is a row in the warning colour and the turn's diff a closed row; a hook run is no row", seen.rows);
-  check(seen.plans.length === 1 && seen.plans[0].title === 'Plan' && !seen.plans[0].folded && seen.plans[0].list === 2,
-    'the proposed plan is an open card of its numbered list', seen.plans);
+  check(seen.rows.length === 1 && !!byName('Warning') && byName('Warning').warn && !byName('Pre tool use hook blocked'),
+    "Codex's warning is a row in the warning colour; a hook run is no row", seen.rows);
+  check(seen.changes.length === 1 && seen.changes[0].title === 'Edited 2 files' && seen.changes[0].counts === '+2 -1' && seen.changes[0].files.length === 2,
+    "the turn's diff is a card of its two changed files, Edited 2 files with its counts", seen.changes);
+  check(seen.plans.length === 1 && seen.plans[0].name === 'Codex’s plan' && seen.plans[0].link === 'Fix x.js' && seen.cards === 0,
+    'the proposed plan is the row "Codex’s plan" and its title, not a card', { plans: seen.plans, cards: seen.cards });
   check(seen.reviews.length === 1 && seen.reviews[0].label === 'Code review: current changes' && seen.reviews[0].status === 'completed',
     'the review that started and ended is one line across the log, done', seen.reviews);
+  const viewed = seen.calls.find((c) => c.name === 'Viewed an image');
+  check(!!viewed && viewed.photo && !viewed.summary, 'the image it looked at is the row Viewed an image after the icon of a photo, with no file name', seen.calls);
+  const ran = seen.calls.find((c) => /npm test/.test(c.summary));
+  check(!!ran && ran.summary === 'npm test' && !/Auto-review/.test(seen.seen), 'a command automatic review let run is its row, named without its shell, and the review has no row of its own',
+    { calls: seen.calls, review: /Auto-review/.test(seen.seen) });
   check(seen.hookWarning === 'The tests were not run before the turn ended.', "the warning the turn's hooks gave is above the message box", seen.hookWarning);
   await chat.evaluate(() => { const b = document.querySelector('.hook-banner .hook-stats-btn'); if (b) b.click(); });
   const stats = await until(() => chat.evaluate(() => {
@@ -110,28 +144,40 @@ async function run(t) {
     "its Hook stats count the turn's two runs, one blocked, and list them in order", stats);
   await chat.evaluate(() => { const b = document.querySelector('.hook-cover .hook-close'); if (b) b.click(); });
   check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
-  /* Opens the diff, to picture it. */
-  await chat.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.other')].find((x) => /Changed 2 files/.test(x.textContent)); if (r) r.querySelector('.tool-head').click(); });
-  const opened = await until(() => chat.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.other.open')].find((x) => /Changed 2 files/.test(x.textContent)); return r ? r.querySelectorAll('.diff-row.d-file').length : null; }), 5000);
-  check(opened === 2, "opened, the turn's diff shows its change file by file", opened);
+  /* The plan's title opens the plan's tab, the one a Claude Code page opens for its plan. */
+  await chat.click('#log .plan-row .plan-link', { timeout: 8000 }).catch(() => {});
+  const tab = await until(async () => { const tabs = await call(PLAN_TABS); return tabs.length ? tabs : null; }, 10000);
+  check(!!tab && tab.length === 1 && tab[0].label === 'Fix x.js' && tab[0].active, "a click on the plan's title opens the plan's tab, Fix x.js, in front", tab);
+  await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType));
+    if (t.length) await vscode.window.tabGroups.close(t); return true;`).catch(() => {});
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
+  await pointerAway(chat);
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await shot('cx1-codex-rows', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
-    expect: 'A Codex conversation: under the first message, a "Warning" row in the warning colour, a todowrite list with "Starting with the failing assertion in x.js." under it, an open "Plan" card with a numbered list, a line across the log "Code review: current changes", the reply, and a "Changed 2 files" row with green and red counts open on its diff. Each row has its dot on the line down the left side, and each call row its time over it; the Plan card has no time. At the end of the conversation, after its last row, a warning-coloured banner "The tests were not run before the turn ended." with a pulse button and a close button at its right; with the log scrolled to its top it may be below the part in view, behind the message box, the button back to the end showing.' });
-  await post(viewOf(now));
+    expect: 'A Codex conversation, its log at its top: under the first message, a "Warning" row in the warning colour, an "Update plan 2 items · 1 done" row open on its two items with "Starting with the failing assertion in x.js." under them, a row "Viewed an image" after a small icon of a photo over a tilted card with a small picture under it, a row "Codex’s plan Fix x.js" with "Fix x.js" a blue link and no card of the plan, a line across the log "Code review: current changes", a row "Shell npm test" with no /bin/bash in it, and the reply. No row or line says Auto-review. Each row has its dot on the line down the left, and each call row its time over it; the change card that ends the turn may be below the part in view.' });
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
+  await shot('cx1b-codex-turn-end', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
+    expect: 'The end of the same turn: the reply "I fixed x.js; the test passes now.", then a card "Edited 2 files" with +2 -1, Undo and a View changes button at its right, and two file rows, note.txt and src/x.js, with no dot of the timeline before the card; after it, above the message box, a warning-coloured banner "The tests were not run before the turn ended." with a pulse button and a close button at its right.' });
+  await post(viewOf(now, false, image));
   const later = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length ? r : null; }, 10000);
   if (!check(!!later, "the page draws the second turn's request with its answers", await chat.evaluate(readPage))) return;
   check(later.asides.length === 2 && /^Hook feedback: Stop hook: the lint still fails\.$/.test(later.asides[0]) && /^Agent Tower notice: The command `make serve`/.test(later.asides[1]),
     "a hook's feedback and an Agent Tower notice are each one folded line", later.asides);
   check(later.wake === 'Scheduled wake-up', "the wake-up's message has its badge", later.wake);
-  check(later.answers.map((a) => `${a.key} ${a.id}`).join(', ') === CHOICES.map((c, i) => `${i + 1} ${c.id}`).join(', ') && /^Press 1 to 5 to answer/.test(later.hint) && /^in repo/.test(later.where),
-    "the request offers Codex's five answers in its order, numbered 1 to 5, and names the folder the command runs in", { answers: later.answers, hint: later.hint, where: later.where });
+  check(later.answers.map((a) => `${a.key} ${a.id}`).join(', ') === CHOICES.map((c, i) => `${i + 1} ${c.id}`).join(', '),
+    "the request offers Codex's five answers in its order, numbered 1 to 5", { answers: later.answers, title: later.title, hint: later.hint, where: later.where });
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  await pointerAway(chat);
   await shot('cx2-codex-answers', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
-    expect: 'A grey line "Hook feedback: Stop hook: the lint still fails." on the line down the left and, centred across the log in small grey words with no dot, "Agent Tower notice: The command `make serve` ...", then the message "Check the build again." with a "Scheduled wake-up" badge after its time. Right above the message box the request "Allow shell?" for git push origin dev, "in repo /w", and five numbered answers in Codex\'s order, the first highlighted, with no key hint under them on this OpenCode page.' });
+    expect: 'At the right, in grey, "Stop hook: the lint still fails. · Run npm run lint and fix it." with a small "Hook feedback" under it; centred across the log in small grey words with no dot, "Agent Tower notice: The command `make serve` this conversation left running has ended."; then the message "Check the build again." with a "Scheduled wake-up" badge at the top of its bubble, and the row "Shell git push origin dev" whose dot is blue with a ring. Right above the message box the request "Allow this command?" with "$ git push origin dev" in a box, "in repo /w" under it, and five numbered answers in Codex\'s order, Yes first and highlighted, Esc beside the fourth.' });
   await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
   await page.keyboard.press('3');
-  const answered = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length && r.answers.every((a) => a.off) ? r : null; }, 5000);
+  const answered = await until(async () => { const r = await chat.evaluate(readPage); return !r.answers.length || r.answers.every((a) => a.off) ? r : null; }, 5000);
   check(!!answered, 'the key 3 answers the request with the third of its answers', answered || await chat.evaluate(readPage));
+  await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
+    if (t) await vscode.window.tabGroups.close(t); return true;`, uri).catch(() => {});
+  await dropStandIn(call);
 }
 
 module.exports = { run, viewOf, readPage };

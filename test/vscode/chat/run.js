@@ -3706,6 +3706,26 @@ async function main() {
     }
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
+    /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */
+    if (!real && step('cx-winsandbox')) await require('./lib/cx-winsandbox').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    if (!real && step('cx-safety')) await require('./lib/cx-safety').run({ page, call, check, shot, until, sleep, frameWith, root });
+    if (!real && step('cx-hiddenmodel')) await require('./lib/cx-hiddenmodel').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-chrome-signin')) await require('./lib/cx-chrome').runSignIn({ page, call, ext, check, shot, until, sleep, root });
+    if (!real && step('cx-chrome')) await require('./lib/cx-chrome').run({ page, call, ext, check, shot, until, sleep, frameWith, root });
+    if (!real && step('cx-chrome-settings')) await require('./lib/cx-chrome').runSettings({ page, call, ext, check, shot, until, sleep, frameWith, root });
+    /* A Codex page's message box and what is around it, with Codex the stand-in app-server (lib/cx-composer.js). */
+    if (!real && step('cx-composer-menu')) await require('./lib/cx-composer').menu({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-composer-page')) await require('./lib/cx-composer').page({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-composer-turn')) await require('./lib/cx-composer').turn({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-messages-chat')) await require('./lib/cx-messages').chatStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-edit')) await require('./lib/cx-messages').editStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-review')) await require('./lib/cx-messages').reviewStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* Codex's rows as its own page draws them, on Codex pages whose conversations the stand-in app-server runs. */
+    if (!real && step('cx-tl-plan')) await require('./lib/cx-timeline-rows').plan({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-cards')) await require('./lib/cx-timeline-rows').cards({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

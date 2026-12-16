@@ -165,7 +165,7 @@
  *   listModels()               Promise<ModelInfo[]>. For Claude Code and Codex, `providerId` is the engine's id and `id`
  *                              `<engine id>/<model>`; OpenCode's ids are its own `<provider>/<model>`. Codex's, and
  *                              everything else of Codex's that reads its models (defaultModel, defaultChoice,
- *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade), share one model/list
+ *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade, catalogModel), share one model/list
  *                              of the app-server while it is under way, with its answer or its failure; the next ask
  *                              after it settled sends another (src/engines/codex/model-catalog.js).
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
@@ -442,6 +442,9 @@
  *                              replacement: { id, model, displayName, defaultReasoningEffort, efforts }, retirementAt
  *                              (epoch milliseconds) | null, hasRetired, upgradeCopy, modelLink, migrationMarkdown }; only
  *                              for a ChatGPT sign-in, and when the replacement is a model the account can use
+ *     catalogModel({ sessionId?, channel?, model? })   null, or the model as model/list has it with the hidden models:
+ *                              { id, model, name, efforts, defaultEffort, hidden }, for the pill of a conversation on a
+ *                              hidden model, which listModels() leaves out
  *     onDidChangeCodexSettings(fn)   { dispose }; fn({ what, channel, ... }), `what` 'skills' (Codex says its skills
  *                              changed), 'mcpServers' (a server started or failed, with name, status, error, threadId,
  *                              or one was switched or written, or its sign-in ended, with `login` { success, error,
@@ -465,6 +468,13 @@
  *     signInCancel({ ...o, loginId })   whether Codex cancelled it
  *     signInApiKey({ ...o, apiKey })    {} once Codex keeps the key (in its CODEX_HOME's auth.json)
  *     onDidChangeSignIn(fn)    { dispose }; fn({ channel, loginId, success, error }) each time Codex says a sign-in ended
+ *   Codex's Windows sandbox setup (src/engines/codex/windows-sandbox.js), on Windows only, the same way:
+ *     windowsSandbox({ ...o, fresh? })   what the page shows over its message box and what it keeps back: { channel, show,
+ *                              requirement, readinessError, requirementsError, updateUnavailable, pending, phase, errorCode,
+ *                              retry, backup, success, block }, `block` the sentence a message is kept back with, ''
+ *     windowsSandboxSetup(o)   the setup Codex's page's Continue runs; the view once it ended
+ *     windowsSandboxRetry(o)   Try again of a check that failed; windowsSandboxDismiss(o) the banner's ×
+ *     onDidChangeWindowsSandbox(fn)   { dispose }; fn({ channel }) each time what a page of that channel shows may change
  *
  * Each Conversation has an `engine` field with its engine's id. A read-only `takenSignal` true (Claude Code's and
  * OpenCode's) says that a message that begins a turn has a userMessageTaken once its program takes it, and none when no
@@ -596,6 +606,8 @@
  * )} ProviderError
  * Codex's error of a turn that failed in a way its panel offers to resume carries `resumable: true`, live and replayed.
  * Codex's error of a turn that failed because the server was overloaded or out of capacity carries `busy: true`.
+ * Codex's error of a turn stopped for biology, for cybersecurity or for a misaligned agent carries `banner: true`: its
+ * page tells of the stop by a banner over the message box, and the turn's end gets no notice in the log.
  * 'usageLimit' is a turn stopped at the account's usage limit: its message is the whole line the page shows, with no
  * label in front, and the page's notice of it is information (level 'info'), as Codex's page tells of it, carrying
  * `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).
@@ -1121,7 +1133,9 @@
  *                    running turn), as a message from another conversation is steered in. A Codex conversation started
  *                    with no folder resolves at once with a turnEnd whose reason is 'error' and whose error is
  *                    { kind: 'unavailable', message: sendBlocked(), noFolder: true }; nothing reaches Codex or the
- *                    page's log, and its sendNotice() resolves with null.
+ *                    page's log, and its sendNotice() resolves with null. So does a Codex conversation on Windows while
+ *                    Codex's sandbox is not set up and the conversation is not read only, with error { kind:
+ *                    'unavailable', message, windowsSandbox: true } (src/engines/codex/windows-sandbox.js).
  *                    Codex's first message of a conversation takes `extra.threadName`, the name given to it before it
  *                    had a thread (a renamed standby conversation): the engine names the thread with it, and gives the
  *                    title, before the message shows.

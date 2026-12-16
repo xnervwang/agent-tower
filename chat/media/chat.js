@@ -3068,7 +3068,11 @@
       if (e && e.clip) folds.push(e);
     } while (row !== through && staged.lastChild && (until === undefined || performance.now() < until));
     const was = held && log.contains(held.el) ? held.el.getBoundingClientRect().top : null;
-    if (earlierEl.parentNode === log) earlierEl.after(slice); else log.prepend(slice);
+    /* Under the button for earlier messages, and under the line saying the messages could not be read (#loadBar), which
+       heads the log through a redraw. */
+    let at = earlierEl.parentNode === log ? earlierEl : null;
+    for (let n = at ? at.nextElementSibling : log.firstElementChild; n && n.id === 'loadBar'; n = n.nextElementSibling) at = n;
+    if (at) at.after(slice); else log.prepend(slice);
     markLines();
     /* Fold them now, before the frame's layout. If foldWatch folded them after it, the whole log would be laid out
        and prepainted a second time. */
@@ -4984,7 +4988,7 @@
     if (!goalEdit) {
       const cover = el('div', 'goal-edit-cover');
       cover.hidden = true;
-      const box = el('div', 'goal-edit');
+      const box = el('div', 'goal-edit goal-edit-goal');
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-label', 'Edit goal');
@@ -11770,9 +11774,9 @@
     }
     const slash = C.slashToken(text, caret);
     if (slash) {
+      /* With nothing matching, the menu stays to say so (renderMenu): in the Claude Code panel's words in Claude Code's and
+         OpenCode's conversations, in Codex's composer's in Codex's. */
       const items = slashCommands(slash.query);
-      /* In Claude Code's and OpenCode's conversations the menu stays to say nothing matches (renderMenu). */
-      if (!items.length && !NEW_LOOK) { closeMenu(); return; }
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
          Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
          lights it. Enter takes the row lit (C.slashEnter). */
@@ -12147,6 +12151,8 @@
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;
     if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
+    /* A Codex page keeps the message back while Codex's Windows sandbox is not set up, in the same dialog. */
+    if (CX && typeof CX.refuse === 'function' && CX.refuse()) return;
     /* Codex's own page takes no /compact while a turn runs: the note says so and the box keeps the words. */
     if (AGENT === 'Codex' && head && head.status !== 'idle' && /^\/compact(\s|$)/.test(text.trim())) {
       closeMenu();

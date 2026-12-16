@@ -108,6 +108,23 @@ const NEEDS = {
   walkthrough: [],
   'old-settings': [],
   'kept-state': [],
+  'cx-winsandbox': [],
+  'cx-safety': [],
+  'cx-hiddenmodel': [],
+  'cx-chrome-signin': [],
+  'cx-chrome': [],
+  'cx-chrome-settings': [],
+  'cx-composer-menu': [],
+  'cx-composer-page': [],
+  'cx-composer-turn': [],
+  'cx-messages-chat': [],
+  'cx-messages-edit': [],
+  'cx-messages-review': [],
+  'cx-tl-plan': [],
+  'cx-tl-cards': [],
+  'cx-tl-commands': [],
+  'cx-tl-requests': [],
+  'cx-tl-thinking': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

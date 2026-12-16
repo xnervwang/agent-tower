@@ -119,6 +119,15 @@ body.cx-chrome #pageHead .cx-page-child[hidden], body.cx-chrome.cx-child-head #p
 body.cx-child-head #parentBar {
   display: none !important;
 }
+/* The banner of a conversation another program has open, as Codex's page has it: its title, "This is open in another
+   app", a line of its own and standing out, over "Close it there to continue here." (chat-editor.js heldText). */
+body[data-agent="Codex"] .held-bar:not(.held-error) .held-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+body[data-agent="Codex"] .held-bar:not(.held-error) .held-text::first-line {
+  font-weight: 600;
+}
 /* A sub-agent that takes no message of its own has no message box on Codex's page, nor a line saying why. */
 body[data-agent="Codex"].cx-child-ro #heldBar,
 body[data-agent="Codex"].cx-child-ro #composer,
@@ -460,9 +469,19 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cx-mode:hover, .cx-mode[aria-expanded="true"] {
   background: var(--pill);
+}
+/* A Codex page's row under the message box holds more than the other pages' (Plan, IDE context, the approval mode), so
+   in a box with no room for all of it, wider than where the model's name takes a line of its own (chat.css), the
+   approval mode's words are cut short too, down to its icon and the send button, which stays in the box. */
+@container composer (min-width: 401px) {
+  body.cx-chrome #tools .send-group {
+    flex: 0 1 auto;
+    min-width: 54px;
+  }
 }
 .cx-mode.warn {
   color: var(--vscode-editorWarning-foreground);

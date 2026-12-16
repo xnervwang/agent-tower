@@ -563,7 +563,7 @@ test('a conversation opens while Codex lists its models, and has its efforts onc
   const engine = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'codex', 'index.js'), 'utf8');
   const session = engine.slice(engine.indexOf('async session(id, opts = {}) {'), engine.indexOf('const waitMs = h ?'));
   assert.match(session, /modelList\(s\)\.catch\(\(e\) => log\(`model\/list: \$\{e\.message\}`\)\);\n\s+await Promise\.all\(\[collabList\(s\), opts\.cwd \? prepareWindow\(s, opts\.cwd\) : null\]\);/);
-  assert.match(engine, /if \(!had && models\.length\) for \(const c of open\.values\(\)\) if \(c && typeof c\.modelsListed === 'function'\)/);
+  assert.match(engine, /if \(!had && out\.length\) for \(const c of open\.values\(\)\) if \(c && c\._channel === key && typeof c\.modelsListed === 'function'\)/);
   const conv = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'codex', 'conversation.js'), 'utf8');
   assert.match(conv, /modelsListed\(\) \{ emit\(\{ type: 'options', options: options\(\) \}\); \},/);
 });
