@@ -35,7 +35,11 @@
  * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy,
  * misalignmentPolicyViolation or tooManyDenials, or whose message is Codex's refusal for biology, which Codex's panel
  * tells by the message: isBio()) gets an `other` row of that kind (bioPolicy for biology) before its end, saying what
- * Codex's panel says above its message box: what happened and what the user can do. A turn automatic review stops after
+ * Codex's panel says above its message box: what happened and what the user can do; for a cybersecurity one whose message
+ * carries Markdown's link to Daybreak's page, that message itself, as that panel tells it. Codex's report that the
+ * account's conversations were flagged for cybersecurity risk again and again (model/verification naming
+ * trustedAccessForCyber) gets an `other` row of kind repeatedBlocks with the words of the banner that panel draws for it,
+ * at most once a day for all the conversations, as that panel tells it. A turn automatic review stops after
  * too many denials, which Codex says with a guardianWarning ("rejected too many approval requests") before it
  * interrupts the turn, gets the tooManyDenials row too, naming what the last denial blocked when it is known and why,
  * as Codex's panel does.
@@ -349,14 +353,33 @@ function isBio(message) {
   const said = e ? e.message : text;
   return BIO_STARTS.some((s) => said.startsWith(s));
 }
-/* The row of a turn stopped for a safety reason, or null for any other error. */
+/* The link to Daybreak's page that a cybersecurity refusal's message may carry in Markdown; with it, Codex's panel
+   tells that message itself under the banner's title, its links drawn as links. */
+const CYBER_PAGE_LINK = '](https://chatgpt.com/cyber)';
+/* The row of a turn stopped for a safety reason, or null for any other error. A cybersecurity one whose message carries
+   that link has the message as it is for its words. */
 function stopOf(p) {
   const e = p && p.error && typeof p.error === 'object' ? p.error : null;
   const info = e && typeof e.codexErrorInfo === 'string' ? e.codexErrorInfo : '';
   const kind = STOPS[info] && info !== 'bioPolicy' ? info : e && isBio(e.message) ? 'bioPolicy' : '';
   if (!kind || (p && p.willRetry)) return null;
-  const [title, text] = STOPS[kind];
+  const [title, words] = STOPS[kind];
+  const said = typeof e.message === 'string' ? e.message.trim() : '';
+  const text = kind === 'cyberPolicy' && said.includes(CYBER_PAGE_LINK) ? said : words;
   return { kind, title, text, id: `${kind}:${p.turnId || ''}`, status: 'failed' };
+}
+
+/* Codex's report that the account's conversations were flagged for possible cybersecurity risk again and again
+   (model/verification naming trustedAccessForCyber), in the words of the banner Codex's panel draws for it over the
+   message box; that panel draws it at most once a day, for all its conversations. */
+const FLAGGED_TITLE = 'Your conversations have multiple flags for possible cybersecurity risk';
+const FLAGGED_TEXT = 'Responses may take longer than usual because extra safety checks are on. Change to GPT-5.6 Terra to get faster responses now, or join the Trusted Access for Cyber program.';
+const FLAGGED_EVERY_MS = 24 * 60 * 60 * 1000;
+/* The row of that report, or null for a model/verification that names no such verification. */
+function flaggedOf(p) {
+  const v = p && Array.isArray(p.verifications) ? p.verifications : [];
+  if (!v.includes('trustedAccessForCyber')) return null;
+  return { kind: 'repeatedBlocks', title: FLAGGED_TITLE, text: FLAGGED_TEXT, id: `repeatedBlocks:${(p && p.turnId) || ''}`, status: 'done' };
 }
 
 /* Acronyms and names Codex's panel writes in its own case when it words a tool's name. */
@@ -424,6 +447,8 @@ function deniedEvent(n) {
 
 function create(api) {
   const denied = new Map();
+  /* When the report of repeated cybersecurity flags was last told, in any conversation. */
+  let flaggedAt = null;
   const note = (id, n) => {
     const list = (denied.get(id) || []).filter((x) => x.reviewId !== n.reviewId);
     list.unshift({ reviewId: String(n.reviewId), n, at: Number(n.completedAtMs) || Date.now() });
@@ -442,6 +467,13 @@ function create(api) {
         const row = stopOf(p);
         const conv = row && api && api.open ? api.open.get(id) : null;
         if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...row, at: Date.now() });
+      } else if (method === 'model/verification') {
+        const row = flaggedOf(p);
+        const conv = row && api && api.open ? api.open.get(id) : null;
+        const now = Date.now();
+        if (!conv || typeof conv._emit !== 'function' || (flaggedAt !== null && now - flaggedAt < FLAGGED_EVERY_MS)) return;
+        flaggedAt = now;
+        conv._emit({ type: 'other', ...row, at: now });
       }
       else if (method === 'thread/deleted') denied.delete(id);
     },
@@ -465,4 +497,4 @@ function create(api) {
 }
 
 module.exports = { create, mcpApprovalOf, urlRequestOf, settingsAskOf, stopOf, isBio, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, sentenceName,
-  bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE };
+  bufferingOf, createNudge, serverLabel, deniedEvent, flaggedOf, NUDGE_AFTER, BUFFERING_TITLE, FLAGGED_TITLE, FLAGGED_EVERY_MS };
