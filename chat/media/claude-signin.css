@@ -11,13 +11,17 @@
      fifth of the way into the page, held to at most .72, then a third of the way into the faint light that lifts a
      middling dark page; a light theme holds it near .5, a high contrast theme keeps its description colour. Under a way
      the pointer is on it is that foreground.
-   - The focus ring is the page's accent (chat.css --at-accent), 2px wide in a high contrast theme. */
+   - The focus ring is the page's accent (chat.css --at-accent), 2px wide in a high contrast theme.
+   - The ring that turns before "Signing in…" is the page's Claude edge (chat.css --cc-edge: Claude's orange, its clay in
+     a light theme) mixed half and half with that faint light; a high contrast theme, which leaves the edge unset, draws
+     it in Claude's orange, or its clay in a light one. */
 .signin-root.cl-signin {
   --signin-primary-ink: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
   --signin-faded: color-mix(in oklab, var(--signin-primary-ink) 80%, var(--signin-bg));
   --signin-lift: oklch(from var(--signin-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
   --signin-quiet: rgb(from color-mix(in srgb, oklab(from var(--signin-faded) min(l, .72) a b / 1) 67%, var(--signin-lift)) r g b / 1);
   --signin-focus-outline: 1px solid var(--at-accent, var(--vscode-focusBorder));
+  --signin-working-mark: rgb(from color-mix(in srgb, var(--cc-edge, #d97757), var(--signin-lift)) r g b / 1);
 }
 body.vscode-light .signin-root.cl-signin {
   --signin-primary-ink: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
@@ -27,7 +31,9 @@ body.vscode-high-contrast .signin-root.cl-signin, body.vscode-high-contrast-ligh
   --signin-primary-ink: var(--vscode-foreground);
   --signin-quiet: var(--vscode-descriptionForeground);
   --signin-focus-outline: 2px solid var(--at-accent, var(--vscode-focusBorder));
+  --signin-working-mark: var(--cc-orange, #d97757);
 }
+body.vscode-high-contrast-light .signin-root.cl-signin { --signin-working-mark: var(--cc-clay, #c6613f); }
 .cl-signin .signin-method.main {
   --signin-ink-strong: white;
   --signin-quiet: white;
@@ -43,3 +49,4 @@ body.vscode-high-contrast .cl-signin .signin-method.main:hover, body.vscode-high
 .cl-signin .signin-method.main:hover { --signin-quiet: white; }
 .cl-signin .signin-way:focus-visible::after { outline: var(--signin-focus-outline); }
 .cl-signin .signin-button:focus-visible, .cl-signin .signin-link:focus-visible { outline: var(--signin-focus-outline); }
+.cl-signin .signin-signing .signin-busy::before { border-color: var(--signin-working-mark); border-top-color: transparent; }
