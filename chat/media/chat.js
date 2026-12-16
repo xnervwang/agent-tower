@@ -6684,14 +6684,31 @@
   /* A row that throws while it is drawn is replaced on its own, as the Claude Code panel's new look draws a part it
      could not show: in its place the error mark, Something went wrong, Couldn't show this part. and the error, until the
      row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey) with the item
-     that threw; the hidden row still gets its updates meanwhile. */
+     that threw; the hidden row still gets its updates meanwhile. The error also goes to the extension's log (tellBroke). */
   const brokenTurns = new Map();
   const brokenKey = (item) => `row:${item ? item.id : ''}`;
+  /* The extension writes the error to its log ('partBroke' { kind, what, at }), as the Claude Code panel reports a part
+     it could not show: the row's kind, the error's name and message, and the file, line and column of the page's script
+     it was thrown at. Once for a row and an error, so that a row that keeps throwing as it streams is told of once. */
+  const brokeTold = new Set();
+  function tellBroke(item, err) {
+    const what = err && typeof err === 'object' ? `${err.name || 'Error'}: ${err.message || ''}` : String(err);
+    const told = `${item ? item.id : ''}\n${what}`;
+    if (brokeTold.has(told)) return;
+    if (brokeTold.size >= 200) brokeTold.clear();
+    brokeTold.add(told);
+    const stack = err && typeof err.stack === 'string' ? err.stack.split('\n').slice(1).join('\n') : '';
+    const at = /([\w.-]+\.js):(\d+):(\d+)/.exec(stack);
+    try {
+      api.postMessage({ type: 'partBroke', kind: item && typeof item.kind === 'string' ? item.kind : '', what: what.slice(0, 300), at: at ? at[0] : '' });
+    } catch (_) { /* not told */ }
+  }
   function turnBroke(item, err) {
     const key = brokenKey(item);
     let broken = brokenTurns.get(key);
     if (!broken) {
       try { console.error(err); } catch (_) { /* no console */ }
+      tellBroke(item, err);
       const card = el('div', 'turn-broken part-broken');
       card.setAttribute('role', 'alert');
       card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
@@ -6721,7 +6738,8 @@
     for (const item of broken.failed.values()) redrawRow(item);
     for (const e of ordered) if (e.item && brokenKey(e.item) === key && e.text != null) scheduleRender(e);
   }
-  /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows. */
+  /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows; if it throws again, its
+     card goes back in that place with it. */
   function redrawRow(item) {
     const old = nodes.get(item.id);
     let place = null;
@@ -6746,6 +6764,7 @@
     if (index >= 0) { ordered.splice(ordered.indexOf(now), 1); ordered.splice(index, 0, now); }
     if (userAt >= 0) { userEntries.splice(userEntries.indexOf(now), 1); userEntries.splice(userAt, 0, now); }
     if (place && now.el.parentNode) place.parent.insertBefore(now.el, place.next);
+    if (brokenTurns.has(brokenKey(item))) hideTurn(brokenKey(item));
   }
 
   /* ---------- links to other conversations ---------- */

@@ -1,0 +1,137 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests that run the page's own code for a row that throws while it is drawn (media/chat.js, from upsert to
+ * redrawRow): the row alone gives way to Something went wrong, Couldn't show this part. and the error, the rows around
+ * it are drawn as usual, the error goes to the extension's log once, and the row is drawn where it was once it changes
+ * to something that draws. Also the panel's side: what it writes to the log for the page's 'partBroke'.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { fakeEl } = require('./codex-fake-page');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+
+/* An element of the fake page, with the few DOM calls the rows' code makes beyond codex-fake-page's. */
+function node(tag = 'div', cls = '', text) {
+  const e = fakeEl(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  e.appendChild = (k) => { e.append(k); return k; };
+  e.insertBefore = (k, ref) => {
+    if (!ref) return e.appendChild(k);
+    if (k.parent) k.remove();
+    k.parent = e;
+    e.children.splice(e.children.indexOf(ref), 0, k);
+    return k;
+  };
+  Object.defineProperty(e, 'nextSibling', { get() { return e.nextElementSibling; } });
+  return e;
+}
+
+/* The page's rows, from upsert to redrawRow, over a fake log. A row whose text is BOOM throws while it is filled, as
+   a row the page cannot draw does; `posted` has what the page sends the extension. */
+function page() {
+  const from = PAGE.indexOf('  function upsert(item) {');
+  const to = PAGE.indexOf('  /* ---------- links to other conversations ---------- */');
+  assert.ok(from > 0 && to > from, 'the rows\' code is where the test looks for it');
+  const log = node('div', 'log');
+  log.root = true;
+  const posted = [];
+  const errors = [];
+  const create = (item) => {
+    const e = { item: null, text: null, rendered: null, el: node('div', item.kind === 'user' ? 'msg user' : 'tl row') };
+    e.el.dataset.id = item.id;
+    return e;
+  };
+  const fill = (entry, item) => {
+    entry.item = item;
+    if (item.text === 'BOOM') throw new TypeError(`cannot draw ${item.id}`);
+    entry.el.textContent = item.text;
+  };
+  const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
+    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console'];
+  const values = [new Map(), [], [], new Map(), new Set(), new Set(), new Set(), false, 0, create, fill, log,
+    node('div'), () => {}, () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
+    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }];
+  const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert };`)(...values);
+  /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>". */
+  const shown = () => log.children.map((c) => (/\bpart-broken\b/.test(c.className) ? `card: ${c.textContent}`
+    : /\bturn-hidden\b/.test(c.className) ? `[${c.dataset.id}]` : c.dataset.id));
+  return { upsert: rows.upsert, log, posted, errors, shown };
+}
+
+const item = (id, turn, text, kind = 'text') => ({ id, kind, turn, text, at: 1000 });
+const CARD = "card: Something went wrongCouldn't show this part.Error rendering content: cannot draw r2";
+
+test('a row that throws while drawn gives way to its card alone, the rows before and after it drawn as usual', () => {
+  const p = page();
+  for (const it of [item('u1', 1, 'Hello', 'user'), item('r1', 1, 'Hi'), item('u2', 2, 'Next', 'user'), item('r2', 2, 'BOOM'), item('t2', 2, 'ls', 'tool'),
+    item('u3', 3, 'Last', 'user'), item('r3', 3, 'Done')]) p.upsert(it);
+  assert.deepEqual(p.shown(), ['u1', 'r1', 'u2', CARD, '[r2]', 't2', 'u3', 'r3']);
+  const card = p.log.children[3];
+  assert.equal(card.getAttribute('role'), 'alert');
+  assert.equal(p.errors.length, 1, 'the error is in the page\'s console');
+});
+
+test('the error goes to the extension\'s log, once for a row that keeps throwing as it changes', () => {
+  const p = page();
+  p.upsert(item('r2', 2, 'BOOM'));
+  p.upsert(item('r2', 2, 'BOOM'));
+  p.upsert(item('r2', 2, 'BOOM'));
+  const told = p.posted.filter((m) => m.type === 'partBroke');
+  assert.equal(told.length, 1, 'told once');
+  assert.equal(told[0].kind, 'text');
+  assert.equal(told[0].what, 'TypeError: cannot draw r2');
+  assert.match(told[0].at, /^part-broken-rows\.test\.js:\d+:\d+$/, 'where it was thrown');
+  /* Another row that throws is told of too. */
+  p.upsert(item('t9', 2, 'BOOM', 'tool'));
+  assert.deepEqual(p.posted.filter((m) => m.type === 'partBroke').map((m) => [m.kind, m.what]), [['text', 'TypeError: cannot draw r2'], ['tool', 'TypeError: cannot draw t9']]);
+});
+
+test('a broken row that changes and still throws keeps its card in its own place', () => {
+  const p = page();
+  for (const it of [item('u2', 2, 'Next', 'user'), item('r2', 2, 'BOOM'), item('t2', 2, 'ls', 'tool'), item('r3', 3, 'Done')]) p.upsert(it);
+  p.upsert(item('r2', 2, 'BOOM'));
+  assert.deepEqual(p.shown(), ['u2', CARD, '[r2]', 't2', 'r3']);
+});
+
+test('once the row changes to something that draws, it is drawn where it was and the card goes', () => {
+  const p = page();
+  for (const it of [item('u2', 2, 'Next', 'user'), item('r2', 2, 'BOOM'), item('t2', 2, 'ls', 'tool'), item('r3', 3, 'Done')]) p.upsert(it);
+  p.upsert(item('r2', 2, 'BOOM'));
+  p.upsert(item('r2', 2, 'Fixed'));
+  assert.deepEqual(p.shown(), ['u2', 'r2', 't2', 'r3']);
+  assert.equal(p.log.children[1].textContent, 'Fixed');
+  /* It can break again later, and is told of again. */
+  p.upsert(item('r2', 2, 'BOOM'));
+  assert.deepEqual(p.shown(), ['u2', CARD, '[r2]', 't2', 'r3']);
+});
+
+test('the panel writes a row the page could not draw to the extension\'s log, its words cut to a line', () => {
+  const lines = [];
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, log: (l) => lines.push(l) });
+  try {
+    panel.fromPage({ type: 'partBroke', kind: 'tool', what: 'TypeError: cannot draw t2', at: 'chat.js:5510:12' });
+    panel.fromPage({ type: 'partBroke', kind: 7, what: `RangeError: ${'x'.repeat(500)}\nsecond line`, at: { no: 1 } });
+    panel.fromPage({ type: 'partBroke' });
+    const told = lines.filter((l) => /could not draw/.test(l));
+    assert.equal(told.length, 3);
+    assert.match(told[0], /^the chat page( of \S+)? could not draw a tool row: TypeError: cannot draw t2 \(chat\.js:5510:12\)$/);
+    assert.match(told[1], /could not draw a row: RangeError: x+$/, 'no kind and no place when they are not words, and one line');
+    assert.ok(told[1].length < 400, 'cut');
+    assert.match(told[2], /could not draw a row: unknown error$/);
+  } finally { panel.dispose(); }
+});
