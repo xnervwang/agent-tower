@@ -4056,6 +4056,10 @@ async function main() {
        gives it, the model the Default resolves to once Default is picked, in a dark and a light theme, on the stand-in
        claude program (lib/claude-map-model-name.js). */
     if (!real && step('claude-map-model-name')) await require('./lib/claude-map-model-name').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's question about a folder it does not trust on the side bar's empty Claude Code page, asked once the
+       page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-trust-line.js). */
+    if (!real && step('claude-trust-line')) await require('./lib/claude-trust-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

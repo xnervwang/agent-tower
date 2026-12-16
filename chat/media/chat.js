@@ -5093,12 +5093,18 @@
     hookBanner.querySelector('.hook-stats-btn').classList.toggle('hook-bad', st.blocked > 0 || st.failed > 0);
     hookBanner.hidden = false;
   }
-  /* While Claude Code does not trust the conversation's folder, the line Claude Code's panel shows above its message box
-     instead of starting a session, with Review trust, which asks again, and Hide. */
+  /* While Claude Code does not trust the conversation's folder, the line Claude Code's panel shows on top of its
+     message box instead of starting a session, with Review trust, which asks again, and Hide; it sits right over the
+     box, out of the log, so that the empty page keeps its mark; while it shows, the empty page's data-stop-notice hides
+     its line of words, as the panel's does (claude-trust-line.css). */
   const UNTRUSTED = 'This folder isn\u2019t trusted, so Claude Code doesn\u2019t start a session here.';
   let trustLine = null;
+  const showTrust = (on) => {
+    trustLine.hidden = !on;
+    if (welcomeEl) welcomeEl.toggleAttribute('data-stop-notice', on);
+  };
   function paintTrust(trusted) {
-    if (trusted) { if (trustLine) trustLine.hidden = true; return; }
+    if (trusted) { if (trustLine) showTrust(false); return; }
     if (!trustLine) {
       trustLine = el('div', 'hook-banner trust-line');
       trustLine.setAttribute('role', 'status');
@@ -5115,7 +5121,7 @@
       hide.title = 'Hide';
       hide.setAttribute('aria-label', 'Hide');
       hide.append(icon('close'));
-      hide.addEventListener('click', () => { trustLine.hidden = true; });
+      hide.addEventListener('click', () => { showTrust(false); });
       const text = el('div', 'hook-text');
       const line = el('p', 'hook-line');
       line.append(document.createTextNode(`${UNTRUSTED} `), review);
@@ -5123,12 +5129,12 @@
       const acts = el('div', 'hook-acts');
       acts.append(hide);
       trustLine.append(icon('warning'), text, acts);
-      $('queued').before(trustLine);
+      dock.insertBefore(trustLine, form);
     }
     const review = trustLine.querySelector('.trust-review');
     review.removeAttribute('aria-busy');
     review.textContent = 'Review trust';
-    trustLine.hidden = false;
+    showTrust(true);
   }
   /* Hook stats of a turn (O.hookStats): Runs, Blocked and Failed, then its Run history, each run opening to what it
      said. Esc, Close or a click outside the box closes it. */
