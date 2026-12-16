@@ -539,12 +539,12 @@ async function run(t) {
           if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; header padding ${v.headPad}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
           check(!!v && !!v.user && !!v.composer && v.logPad === `${side}px` && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || v.headPad === `${side}px`)
             && at(v.composer.left, side) && at(v.vw - v.composer.right, side),
-          `page sides, ${which === 'hc' ? 'high contrast' : which} theme, a ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
+          `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
           await page.mouse.move(5, 5);
           await clear();
           await markGroup();
           const opts = { on: page, part: '[data-test-look]', features: ['page sides'],
-            expect: `A ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; to the right of the rows is the space the page keeps for its scrollbar. Nothing in the log is cut at the left.` };
+            expect: `${agent === 'opencode' ? 'An' : 'A'} ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; to the right of the rows is the space the page keeps for its scrollbar. Nothing in the log is cut at the left.` };
           if (agent === 'claude' && which === 'dark') await shot('agent-logos-22-sides-claude-dark', opts);
           else if (agent === 'claude' && which === 'light') await shot('agent-logos-23-sides-claude-light', opts);
           else if (agent === 'claude') await shot('agent-logos-24-sides-claude-hc', opts);
