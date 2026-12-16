@@ -130,7 +130,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      before each picture. It is cleared with its own button, without moving the pointer; notifications.clearAll would
      clear this extension's notifications too. */
   const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
-  let agentHostCleared = 0, agentHostWatching = true;
+  let agentHostCleared = 0;
   const clearAgentHostNotice = async () => {
     if (!page) return;
     const item = page.locator('.notification-list-item').filter({ hasText: AGENT_HOST_FAILED }).first();
@@ -138,13 +138,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
-  const agentHostWatch = (async () => {
-    while (agentHostWatching) {
-      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading or closed */ }
-      /* Unreferenced, so that a run that fails before its end still exits. */
-      await new Promise((resolve) => setTimeout(resolve, 500).unref());
-    }
-  })();
+  /* Stopped at the end of the run, when the last window may already be closed (lib/window.js every()). */
+  const agentHostWatch = win.every(clearAgentHostNotice, 500);
   const writeSettings = (more) => {
     const file = path.join(profile.user, 'User', 'settings.json');
     fs.writeFileSync(file, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), more), null, 2));
@@ -6174,8 +6169,7 @@ exports.handle = (method, p, fake) => {
       check(await noToast('Downloading Python', 4000), 'Cancel downloads nothing', await toasts());
     });
   }
-  agentHostWatching = false;
-  await agentHostWatch;
+  await agentHostWatch.stop();
   if (agentHostCleared) note(`VS Code's notice that its Agent Host failed to start was cleared ${agentHostCleared} time(s)`);
   await shut();
 }
