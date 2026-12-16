@@ -1,0 +1,66 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The line of claude-tool-notes.js over a failed call whose words are for the model, as the Claude Code panel's new
+   look draws it: under the call's name while the row is open, small, in the text's colour, an arrow in the description
+   colour after it that turns down once the words are shown. The words come first in the row's box, with no OUT label
+   in sight (a screen reader still reads it), and a rule between them and the call's input. A box with nothing in sight
+   while the words are folded is not drawn. */
+.tool > .cn-why {
+  margin-top: 8px;
+  font-size: var(--small);
+}
+.tool:not(.open) > .cn-why, .tool > .cn-why[hidden] {
+  display: none;
+}
+.tool > .cn-why:not([hidden]) + .tool-body {
+  margin-top: 6px;
+}
+.tool.open.cn-empty > .tool-body {
+  display: none;
+}
+.tool .cn-why-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--vscode-foreground);
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+}
+.tool .cn-why-btn:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-foreground));
+}
+.tool .cn-why-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+.tool .cn-why-chev::before {
+  content: '\eab6';
+  font-family: codicon;
+  font-size: 12px;
+  display: inline-block;
+  vertical-align: -2px;
+  margin: 0 -2px 0 3px;
+  color: var(--muted);
+}
+.tool .cn-why-btn[aria-expanded="true"] .cn-why-chev::before {
+  transform: rotate(90deg);
+}
+.tool.cn-noted .tool-out {
+  position: relative;
+}
+.tool.cn-noted .tool-out .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  user-select: none;
+}
+.tool.cn-noted .tool-out:not([hidden]) ~ .tool-row:not([hidden]) {
+  border-top: 0.5px solid var(--box-edge);
+}
