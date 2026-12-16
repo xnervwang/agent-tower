@@ -3643,6 +3643,12 @@ async function main() {
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-mcp')) await require('./lib/t1-menu-mcp').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('cards-mode')) await require('./lib/t2-cards-mode').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-file')) await require('./lib/t2-cards-file').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-bash')) await require('./lib/t2-cards-bash').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-queue')) await require('./lib/t2-cards-queue').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-bg')) await require('./lib/t2-cards-bg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-late')) await require('./lib/t2-cards-late').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, reload: w.reload, home: p.home });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
