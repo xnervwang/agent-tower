@@ -152,7 +152,7 @@ The plugin sends the note once per conversation and again after context compacti
 
 ## Conversations in the background
 
-`agentTower.chat.runInBackground` is on by default and runs OpenCode, Claude Code and Codex conversations in Agent Tower's own background process instead of in the VS Code window. When a chat page first needs OpenCode, Agent Tower starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
+`agentTower.chat.runInBackground` is on by default and runs OpenCode, Claude Code and Codex conversations in Agent Tower's own background process instead of in the VS Code window. Agent Tower starts this background process on the window's extension host machine (the remote machine over Remote-SSH) when the window first needs it, for a conversation or for the Conversations list, and starts OpenCode in it the first time a conversation or the list needs OpenCode. Your windows share one OpenCode process per machine, including after a reload.
 
 If you reload the window, quit VS Code, or lose the Remote-SSH connection, a turn continues and permission requests and questions stay open until answered. A restored tab or a conversation you reopen from a list shows what happened while you were away. You can answer pending requests there. Closing a tab leaves its turn running too: the Conversations sidebar shows it working until it ends, then marks it unread.
 
