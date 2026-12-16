@@ -211,7 +211,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const listeners = new Set();
   const dueListeners = new Set();
   const dueSig = new Map();
-  let look = { here: new Set(), front: '', where: new Map() };
+  let look = { here: new Set(), front: '', where: new Map(), screen: new Set() };
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
@@ -251,8 +251,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!shownIn) return '';
     try { const p = shownIn(id); return p === 'sidebar' || p === 'tab' ? p : ''; } catch (_) { return ''; }
   };
+  /* `screen` holds the conversations a source says are on the screen (onScreen), as a sidebar's beside the tab in front:
+     markSeen counts them seen as it does the one in front. */
   function lookNow() {
-    const here = new Set(), where = new Map();
+    const here = new Set(), where = new Map(), screen = new Set();
     let front = '', tabFront = null;
     const groups = (vscode.window.tabGroups && vscode.window.tabGroups.all) || [];
     const active = vscode.window.tabGroups && vscode.window.tabGroups.activeTabGroup;
@@ -265,11 +267,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (g === active && t.isActive && !front) { front = k; tabFront = { e, id }; }
       }
       const list = lists.get(e.id);
-      const shows = sources.optional(e.source, 'shows'), shownIn = sources.optional(e.source, 'shownIn');
+      const shows = sources.optional(e.source, 'shows'), shownIn = sources.optional(e.source, 'shownIn'), onScreen = sources.optional(e.source, 'onScreen');
       for (const s of (list && list.sessions) || []) {
         const k = keyOf(e.id, s.sessionId);
         if (shows && !here.has(k)) { try { if (shows(s.sessionId) === true) { here.add(k); where.set(k, placeOf(shownIn, s.sessionId)); } } catch (_) { /* not shown */ } }
         if (!front && sources.call(e.source, 'isFocused', [s.sessionId], false) === true) front = k;
+        if (onScreen) { try { if (onScreen(s.sessionId) === true) screen.add(k); } catch (_) { /* not on the screen */ } }
       }
     }
     if (tabFront && sources.call(tabFront.e.source, 'isFocused', [tabFront.id], true) === false) {
@@ -278,7 +281,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         && sources.call(tabFront.e.source, 'isFocused', [s.sessionId], false) === true);
       if (other) front = keyOf(tabFront.e.id, other.sessionId);
     }
-    return { here, front, where };
+    return { here, front, where, screen };
   }
 
   /* Closed here: shown at the last look and not now, at the place it was shown ('' when that was not known, and it then
@@ -449,16 +452,33 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * is the source's to clear, as it does when the user looks at the conversation in its agent. While the window does
    * not have the focus, nothing is in front to be seen, as Codex Plus counts it: a reply that lands while the user is in
    * another program or window is seen once they come back and it has stayed in front again.
+   *
+   * A conversation a source says is on the screen beside the one in front (look.screen), as a sidebar's beside the tab
+   * in front, is seen in the same way, from when it came on the screen: a reply that lands while it is there is seen at
+   * once, and one that landed while it was hidden once it has stayed there SEEN_AFTER_MS. One the user marked unread
+   * while it was on the screen is held unread until it leaves the screen or openRow lets it go.
    */
   let frontKey = '', frontSince = 0, seenTimer = 0;
   const heldUnread = new Set();
+  /* The conversations on the screen beside the one in front: key -> since when, and those held unread there. */
+  const screenSince = new Map();
+  const heldOnScreen = new Set();
   const windowFocused = () => !(vscode.window.state && vscode.window.state.focused === false);
   function markSeen() {
-    const k = windowFocused() ? look.front || '' : '';
+    const focused = windowFocused();
+    const k = focused ? look.front || '' : '';
     if (k !== frontKey) { frontKey = k; frontSince = now(); heldUnread.clear(); }
+    const beside = focused ? [...look.screen].filter((x) => x !== k) : [];
+    for (const x of [...screenSince.keys()]) if (!beside.includes(x)) { screenSince.delete(x); heldOnScreen.delete(x); }
+    for (const x of beside) if (!screenSince.has(x)) screenSince.set(x, now());
+    seeOne(k, frontSince, heldUnread);
+    for (const x of beside) seeOne(x, screenSince.get(x), heldOnScreen);
+  }
+  /* Marks conversation `k`'s newest reply seen once it has been looked at since `since`, unless `held` holds it. */
+  function seeOne(k, since, held) {
     const r = k && rows.get(k);
-    if (!r || !r.detail || heldUnread.has(k) || !(r.lastReplyAt > r.seenAt || r.unreadMark)) return;
-    const wait = SEEN_AFTER_MS - (now() - frontSince);
+    if (!r || !r.detail || held.has(k) || !(r.lastReplyAt > r.seenAt || r.unreadMark)) return;
+    const wait = SEEN_AFTER_MS - (now() - since);
     if (wait > 0) {
       if (!seenTimer) seenTimer = setTimeout(() => { seenTimer = 0; schedule(0); }, wait + 20);
       return;
@@ -879,6 +899,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };
     /* A conversation opened from the list counts as seen, even one marked unread while it was already in front. */
     if (heldUnread.delete(key)) { if (frontKey === key) frontSince = now(); schedule(); }
+    if (heldOnScreen.delete(key)) { if (screenSince.has(key)) screenSince.set(key, now()); schedule(); }
     const e = entryOf(r.sourceId);
     if (!e) return { outcome: 'gone', reason: 'its agent is not registered in this window' };
     if (r.here) {
@@ -1089,7 +1110,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       case 'pin': if (!ro) store.pin(pairs, true); break;
       case 'unpin': if (!ro) store.pin(pairs, false); break;
       case 'color': if (!ro) store.color(pairs, COLORS.includes(pick) ? pick : null); break;
-      case 'markUnread': store.markUnread(pairs, true); for (const k of list) if (k === look.front) heldUnread.add(k); tellSeen(list.map((k) => rows.get(k)), false); break;
+      case 'markUnread': store.markUnread(pairs, true); for (const k of list) { if (k === look.front) heldUnread.add(k); else if (look.screen.has(k)) heldOnScreen.add(k); } tellSeen(list.map((k) => rows.get(k)), false); break;
       /* One id a line, in the order of the rows picked. */
       case 'copyId': {
         const ids = list.map((k) => rows.get(k).sessionId);
@@ -1462,6 +1483,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
        tabs are looked at again then rather than at the next tab event or tick. */
     const f = sources.listen(e.source, 'onDidFocus', () => schedule());
     if (f) subs.push(f);
+    /* What is on the screen besides the conversation in front changed, as a sidebar shown or hidden (markSeen). */
+    if (sources.supports(e.source, 'onScreen')) { const o = sources.listen(e.source, 'onDidChangeScreen', () => schedule()); if (o) subs.push(o); }
     if (sources.supports(e.source, 'sessionsNotice')) { const n = sources.listen(e.source, 'onDidChangeSessionsNotice', () => schedule()); if (n) subs.push(n); }
     if (sources.supports(e.source, 'sessionClose')) {
       const c = sources.listen(e.source, 'onDidCloseSession', (ev) => {

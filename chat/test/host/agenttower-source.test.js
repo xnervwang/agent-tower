@@ -128,6 +128,32 @@ test('with sidebarFront, the one in front while no tab is active is the sidebar\
   assert.strictEqual(got.length, before, 'and a refocus then reports nothing');
 });
 
+test('with sidebarFront, the sidebar\'s conversation is on the screen while the sidebar is, a tab in front or not, and the source says when that changes', () => {
+  let side = '';
+  const fns = new Set();
+  const made = make(fakeManager(), { sidebarFront: () => side, isOwn: (id) => id !== B,
+    onDidChangeSidebar: (fn) => { fns.add(fn); return { dispose: () => fns.delete(fn) }; } });
+  const { source } = made;
+  assert.deepStrictEqual(source.features.slice(0, 4), ['shows', 'shownIn', 'openHere', 'onScreen']);
+  assert.strictEqual(make(fakeManager()).source.features.includes('onScreen'), false, 'without sidebarFront it lists no onScreen');
+  let heard = 0;
+  source.onDidChangeScreen(() => { heard += 1; });
+  control.setTabs([control.chatTab(A)], 0);
+  side = A;
+  for (const fn of fns) fn();
+  assert.deepStrictEqual([source.isFocused(A), source.onScreen(A), heard], [true, true, 1], 'with its own tab in front');
+  control.setTabs([control.chatTab(B), control.fileTab('/w/a.txt')], 1);
+  assert.deepStrictEqual([source.isFocused(A), source.onScreen(A), source.onScreen('')], [false, true, false], 'beside a tab not its own the sidebar\'s is on the screen, not in front');
+  side = B;
+  assert.strictEqual(source.onScreen(B), false, 'another source\'s conversation in the sidebar is that source\'s to tell');
+  side = '';
+  for (const fn of fns) fn();
+  assert.deepStrictEqual([source.onScreen(A), heard], [false, 2], 'a hidden sidebar has none on the screen');
+  made.dispose();
+  assert.strictEqual(fns.size, 0, 'disposing lets go of the sidebar');
+  control.setTabs([], -1);
+});
+
 test('focus reports and refocus fire onDidFocus', () => {
   const made = make(fakeManager());
   const got = [];

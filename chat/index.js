@@ -3155,6 +3155,7 @@ function start(context, log, gate, channel, core) {
     openUnshown: (id) => openUnshown(id),
     show: (id) => showPage(id),
     sidebarFront: () => sidebar.visibleOne(),
+    onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
     isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),

@@ -58,7 +58,7 @@ Each header shows how many rows match your [current filter](#narrow-the-list). C
 | Envelope | It has a reply you have not read |
 | Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`; in Recently closed, how long ago it closed: `closed 5m`. In Archived, the time left before the list deletes it, such as `23d left`, or `5h left` in its last day. At `7d left` or less, the time is in the theme's warning colour. [Archive and delete conversations](archive-and-delete.md#see-when-a-conversation-is-deleted) says which archived rows show the time since their last message instead |
 
-A conversation counts as read after it stays in front for 1.5 seconds. A row is dimmed if the conversation is open somewhere else. If the conversation is open only in a terminal or another program, the pointer changes to a circle with a slash through it when you hover over the row.
+A conversation counts as read after it stays in front for 1.5 seconds. The one in the Agent Tower Chat view counts the same way while the view is open, whichever tab is in front. A row is dimmed if the conversation is open somewhere else. If the conversation is open only in a terminal or another program, the pointer changes to a circle with a slash through it when you hover over the row.
 
 ## How rows are ordered
 

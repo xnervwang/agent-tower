@@ -14,6 +14,8 @@
  *                   (src/host/window-states.js). src/host/engine-source.js lists the Claude Code and Codex ones, for
  *                   which deps.isOwn is false
  *   focus           reported by the chat editor when its panel comes to the front (focus())
+ *   on the screen   with deps.sidebarFront, the one the sidebar shows while the sidebar is open, whatever tab is in
+ *                   front (onScreen), so that the session list counts its replies seen
  *   answers         sent as a user message; a turn in progress queues it, so it counts as submitted. One waiting for
  *                   an approval or for an answer to a form is refused: the message would only go once the user has
  *                   answered in its window, while the sender takes it as delivered
@@ -173,6 +175,7 @@ function emitter() {
  *   sidebarFront()     optional: the conversation the sidebar shows while it is on the screen, or ''. With it, the one in
  *                      front while no tab is active is that one; without it, the one of the latest focus report, which
  *                      a closed tab or a hidden sidebar leaves behind
+ *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
  *   prefill(sessionId, text, deadline)  optional, and needed for the 'prefill' feature: Promise<{ outcome, reason? }>;
  *                      puts `text` in its message box without sending it, answering by `deadline`, a Date.now() value
  *   trusted()          whether the workspace is trusted
@@ -191,15 +194,16 @@ function emitter() {
  *   log(line)          optional
  */
 function createAgentTowerSource(deps) {
-  const focused = emitter(), changed = emitter(), noticed = emitter();
+  const focused = emitter(), changed = emitter(), noticed = emitter(), screened = emitter();
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   /* The session of the latest focus report; cleared once a tab that is not ours comes to the front. */
   let front = '';
+  /* The conversation the sidebar shows while it is on the screen, or ''. */
+  const sidebarOne = () => { try { return String(deps.sidebarFront() || ''); } catch (_) { return ''; } };
   /* The conversation in front while no tab is active. */
-  const tablessFront = () => {
-    if (typeof deps.sidebarFront !== 'function') return front;
-    try { return String(deps.sidebarFront() || ''); } catch (_) { return ''; }
-  };
+  const tablessFront = () => (typeof deps.sidebarFront !== 'function' ? front : sidebarOne());
+  let sidebarSub = null;
+  try { if (typeof deps.onDidChangeSidebar === 'function') sidebarSub = deps.onDidChangeSidebar(() => screened.fire()) || null; } catch (_) { sidebarSub = null; }
   const deliveries = new Map();
   const canPrefill = typeof deps.prefill === 'function';
 
@@ -288,7 +292,7 @@ function createAgentTowerSource(deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return ['shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(canPrefill ? ['prefill'] : []), ...(messages ? ['messages'] : []),
+      return ['shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []), ...(briefOn() ? ['brief'] : []), ...(canPrefill ? ['prefill'] : []), ...(messages ? ['messages'] : []),
         ...(supervise && supervisesNow() ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
     },
     id: ownId.current(),
@@ -318,6 +322,14 @@ function createAgentTowerSource(deps) {
       if (tab) return false;
       return tablessFront() === sessionId;
     },
+
+    /* The sidebar's conversation while the sidebar is on the screen, also beside a tab in front: the session list
+       counts its replies seen. */
+    onScreen(sessionId) {
+      if (typeof sessionId !== 'string' || !sessionId || !ownsId(sessionId) || typeof deps.sidebarFront !== 'function') return false;
+      return sidebarOne() === sessionId;
+    },
+    onDidChangeScreen: screened.event,
 
     /* The ones open here, and stopped ones with a plan file (deps.stoppedWithPlans): Agent Tower keeps those whose plans
        have open rows in its Conversations view. */
@@ -471,7 +483,10 @@ function createAgentTowerSource(deps) {
     changed() { changed.fire(); },
     noticeChanged() { noticed.fire(); },
     log,
-    dispose() { focused.dispose(); changed.dispose(); noticed.dispose(); deliveries.clear(); },
+    dispose() {
+      try { if (sidebarSub) sidebarSub.dispose(); } catch (_) { /* gone */ }
+      focused.dispose(); changed.dispose(); noticed.dispose(); screened.dispose(); deliveries.clear();
+    },
   };
 }
 
