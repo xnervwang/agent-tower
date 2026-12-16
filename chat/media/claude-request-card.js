@@ -549,7 +549,8 @@
    * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
    * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
    * focus left where it went. A mouse button pressed anywhere on the menu or beside it moves no focus, so the focus
-   * stays on the item it was on, and only the keys move it. `el(tag, cls, text)` makes its elements.
+   * stays on the item it was on, and only the keys move it. Keys reach the page's window, and so VS Code, as from the
+   * panel's menu, but for those that move in it; none answers the request. `el(tag, cls, text)` makes its elements.
    */
   function openPlaceMenu({ doc, el, anchor, card, places, place, tips, onPick, onClose }) {
     closePlaceMenu();
@@ -604,14 +605,18 @@
       const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.cc-place-item') : null;
       if (b) { e.stopPropagation(); close(b.dataset.place); }
     });
-    /* The page's own keys (the numbers that answer the request, Esc that declines it) wait while the menu is open. */
+    /* Keys go on to the page's window, and so to VS Code, as from the panel's menu, save Up, Down, Home and End
+       without a modifier, which move in the menu and go no further. Esc and Tab close it, and they and any other key
+       without Ctrl, Meta or Alt are marked taken (default prevented), so that the page's own keys, the numbers that
+       answer the request and Esc that declines it, skip them; Enter and Space are left to press the item with the
+       focus. */
     menu.addEventListener('keydown', (e) => {
-      e.stopPropagation();
       tip.hide();
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(''); return; }
-      const at = items.indexOf(doc.activeElement);
-      const to = menuStep(at, e.key, items.length);
-      if (to >= 0) { e.preventDefault(); items[to].focus(); }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const to = e.shiftKey ? -1 : menuStep(items.indexOf(doc.activeElement), e.key, items.length);
+      if (to >= 0) { e.preventDefault(); e.stopPropagation(); items[to].focus(); return; }
+      if (e.key !== 'Enter' && e.key !== ' ') e.preventDefault();
     });
     doc.body.append(cover);
     anchor.setAttribute('data-open', '');
