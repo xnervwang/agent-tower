@@ -90,7 +90,8 @@ async function run(t) {
   const editRows = () => chat.evaluate(() => [...document.querySelectorAll('#log .tool:not(.subagent)')].filter((e) => e.querySelector('.tool-diff'))
     .map((e) => ({ name: e.querySelector('.tool-name').textContent, state: e.querySelector('.tool-state').textContent, open: e.classList.contains('open'),
       diff: !e.querySelector('.tool-diff').hidden, adds: e.querySelectorAll('.diff-row.d-add').length, dels: e.querySelectorAll('.diff-row.d-del').length,
-      more: (e.querySelector('.diff-more') || {}).textContent || '', inShown: !e.querySelector('.tool-in').hidden })));
+      more: (e.querySelector('.diff-more') || {}).textContent || '', fold: (e.querySelector('.diff-foot > .diff-fold-more') || {}).textContent || '',
+      inShown: !e.querySelector('.tool-in').hidden })));
   let rows = (await editRows()).filter((r) => r.diff);
   const edit = rows.find((r) => /edit/i.test(r.name));
   if (edit) {
@@ -104,8 +105,8 @@ async function run(t) {
   if (!real) {
     const write = rows.find((r) => r.name === 'write');
     const patch = rows.find((r) => r.name === 'apply_patch');
-    check(!!write && write.state === '300 lines' && /^\d+ more lines not shown$/.test(write.more) && !!patch && patch.adds === 2,
-      "a write's row counts its lines and a long one says how many lines it leaves out; a patch's row shows its added lines", { write, patch });
+    check(!!write && write.state === '300 lines' && write.adds === 6 && write.fold === '294 more lines' && !write.more && !!patch && patch.adds === 2,
+      "a write's row counts its lines, shows the first 6 of a long one and says how many it leaves out; a patch's row shows its added lines", { write, patch });
     /* The first turn's reply follows your message; in the edit turn the open boxes are followed by a call, and the
        last one by the reply. */
     /* A reply has no dot in the Claude Code panel's new look: its first line is measured, its words with its time
@@ -130,14 +131,14 @@ async function run(t) {
   if (real) check(diffBtn >= 1, 'the answered permission request keeps its View diff button', diffBtn);
   await toUser(2);
   await picture('g02-edit-dark', { features: ['edit diff in the tool row'], part: EDITOR,
-    expect: `An edit tool row opened under its time: the row reads the tool's name, the file and a green "+n" (and a red "-n" when lines were removed); the open box shows the changed lines, removed ones on a red background with "-", added ones on a green background with "+"${real ? ', with line numbers at the left' : ''}, no IN row.${real ? '' : ' Under it a write row ("300 lines") opened to its lines numbered from 1 in grey, with no green background and no + before them; the next picture shows where they end and the apply_patch row below.'}` });
+    expect: `An edit tool row opened under its time: the row reads the tool's name, the file and a green "+n" (and a red "-n" when lines were removed); the open box shows the changed lines, removed ones on a red background with "-", added ones on a green background with "+"${real ? ', with line numbers at the left' : ''}, no IN row.${real ? '' : ' Under it a write row ("300 lines") opened to its first six lines numbered 1 to 6 in grey, with no green background and no + before them, and under them, small and grey, "294 more lines" with a chevron down; the next picture shows the apply_patch row below.'}` });
 
   /* For the next picture, scrolls the end of the edit rows up above the floating bar. */
   await chat.evaluate(() => { const rows = [...document.querySelectorAll('#log .tool:not(.subagent)')].filter((e) => !e.querySelector('.tool-diff').hidden); const e = rows.pop(); const l = document.getElementById('log');
     if (e) l.scrollTop += e.getBoundingClientRect().bottom - document.getElementById('bottom').getBoundingClientRect().top + 60; });
   await picture('g02b-edit-rest-dark', { features: ['edit diff in the tool row'], part: EDITOR,
     expect: real ? 'The end of the edit row, opened to show its change: green added lines with line numbers, then its OUT row; the reply after it.'
-      : 'The end of the write row opened to its numbered lines (up to 160, no green background), which stop with an italic grey "… more lines not shown" line, then an apply_patch row ("+2") opened to a bold grey "Update README.md" line, an "@@" line, the unchanged "# Demo project" and two green added lines; the reply after them.' });
+      : 'The end of the write row, its sixth numbered line and under it, small and grey, "294 more lines" with a chevron down, then an apply_patch row ("+2") opened to a bold grey "Update README.md" line, an "@@" line, the unchanged "# Demo project" and two green added lines; the reply after them.' });
 
   // G4. Paths named in a reply, and the file name in a read row, become links that open the file at its line.
   const pathTurn = real
