@@ -4341,7 +4341,10 @@
     if (entry.line === 'switch') {
       const id = String(item.switchedTo || '');
       const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
-      put(entry.lineLabel, `Switched to ${(known && listedName(known)) || P.modelLabel(id)}`);
+      /* A Claude Code page's line names the Default by the model it was set to, as the panel's line does
+         (media/claude-model-name.js). */
+      const named = MN ? MN.switchName(known, id, item.title || item.text) : '';
+      put(entry.lineLabel, `Switched to ${named || (known && listedName(known)) || P.modelLabel(id)}`);
       entry.el.title = String(item.title || '');
       return;
     }
