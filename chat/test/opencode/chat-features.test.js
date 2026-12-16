@@ -241,7 +241,7 @@ test('2.x: the question tool asks with a form; an answer goes back as accept, ca
   assert.equal(seen.again, false, 'a request is answered once');
   const reply = agents[0].received.find((m) => !m.method && m.result && m.result.action);
   assert.deepEqual(reply.result, { action: 'accept', content: { q0: 'Blue', q1: ['Apple', 'Plum'] } });
-  assert.deepEqual(events.find((e) => e.type === 'questionSettled'), { type: 'questionSettled', requestId: q.requestId, action: 'accept' });
+  assert.deepEqual(events.find((e) => e.type === 'questionSettled'), { type: 'questionSettled', requestId: q.requestId, action: 'accept', answer: { q0: 'Blue', q1: ['Apple', 'Plum'] } });
   assert.equal(events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), "I'll ask both questions together now.Blue, Apple, Plum");
   assert.equal(s.status, 'idle');
 
