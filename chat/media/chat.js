@@ -4181,7 +4181,7 @@
     /* The first lines of a call row's change that DF holds, the rest's text and the buttons for it under them, each line
        painted as it is in the whole change; DF is as undeclared. */
     const kept = typeof DF !== 'undefined' && DF ? DF.fold(box, change, split, !!whole) : null;
-    if (kept) { painter = DF.painterOf(kept, painter, change.rows); change = kept.change; }
+    if (kept) { painter = DF.painterOf(kept, painter, change.rows); change = kept.change; if (whole) whole.digits = kept.digits; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -4199,9 +4199,9 @@
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
     const list = el('div', whole ? 'diff-rows whole-file' : 'diff-rows');
-    /* The columns the widest number of the lines drawn takes, for the number column (chat.css); DC is undeclared where a
-       check runs drawChange on its own. */
-    const digits = whole ? (kept ? kept.digits : whole.digits) : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
+    /* The columns the widest number takes, of the lines drawn, for the number column (chat.css); DC is undeclared where
+       a check runs drawChange on its own. */
+    const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
     if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);

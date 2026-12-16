@@ -421,10 +421,10 @@ test('the page folds a row\'s change on a Claude Code or OpenCode page and holds
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   assert.match(src, /const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;/);
   assert.match(src, /const split = SIDES [^\n]*\n\s*if \(typeof DF !== 'undefined' && DF\) DF\.hold\(entry\.diffBox, \(\) => !!change && CD\.rowNotApplied\(entry\.item\)\);\n\s*const painter = rowPainter\(change\);/, 'a row\'s box is held before it is drawn');
-  assert.match(src, /entry\.diffBox\.classList\.toggle\('not-applied', [^\n]*\n\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/, 'drawn again once it is not applied');
+  assert.match(src, /entry\.diffBox\.classList\.toggle\('not-applied', [^\n]*\n(?:[^\n]*\n){0,3}?\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/, 'drawn again once it is not applied');
   const fn = src.slice(src.indexOf('  function drawChange('), src.indexOf('  function changeLabel('));
-  assert.match(fn, /const kept = typeof DF !== 'undefined' && DF \? DF\.fold\(box, change, split, !!whole\) : null;\n\s*if \(kept\) \{ painter = DF\.painterOf\(kept, painter, change\.rows\); change = kept\.change; \}/, 'folded after a whole file is numbered, painted by the whole change');
-  assert.match(fn, /if \(whole\) list\.style\.setProperty\('--digits', String\(kept \? kept\.digits : whole\.digits\)\);/);
+  assert.match(fn, /const kept = typeof DF !== 'undefined' && DF \? DF\.fold\(box, change, split, !!whole\) : null;\n\s*if \(kept\) \{ painter = DF\.painterOf\(kept, painter, change\.rows\); change = kept\.change; if \(whole\) whole\.digits = kept\.digits; \}/, 'folded after a whole file is numbered, painted by the whole change, its numbers\' columns those of the lines drawn');
+  assert.match(fn, /const digits = whole \? whole\.digits : /, 'the numbers\' columns of a whole file as the fold left them');
   assert.match(fn, /if \(kept\) DF\.foot\(box, kept, \(\) => drawChange\(\.\.\.args\)\);\n  \}\n$/, 'the buttons last, drawing it again as it was asked to be drawn');
   const cmd = src.indexOf('window.ClaudeCommandCap.paint(entry.el, entry.what, document);');
   const box = src.indexOf("if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
