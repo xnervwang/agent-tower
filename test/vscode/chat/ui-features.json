@@ -326,5 +326,8 @@
   "steps": ["t1-menu-session"], "looks": ["t1-menu-session-01-help", "t1-menu-session-02-map", "t1-menu-session-03-customize", "t1-menu-session-04-ask", "t1-menu-session-05-cleared"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation", "agentTower.chat.openClaudeInTerminal"], "views": [] },
 { "id": "claude-mcp-dialog", "what": "The MCP servers dialog of a Claude Code conversation (/mcp) in Claude Code's panel's new look: its servers under a heading for each scope, the connectors never used folded under Show unused, Filter servers… with the keyboard, no server of the engine's own (ide), and a server clicked opening its page with its state, scope, buttons and tools",
-  "steps": ["t1-menu-mcp"], "looks": ["t1-menu-mcp-01-list", "t1-menu-mcp-02-server"], "settings": ["agentTower.chat.claude.channels"], "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+  "steps": ["t1-menu-mcp"], "looks": ["t1-menu-mcp-01-list", "t1-menu-mcp-02-server"], "settings": ["agentTower.chat.claude.channels"], "commands": ["agentTower.chat.newClaudeConversation"], "views": [] },
+{ "id": "host-autostop", "what": "With the conversation host running a Claude Code conversation for a window and a terminal's claude --resume on the same conversation, both idle, closing the window has the host stop the window's process as an old one whose window is gone, as Claude Code Plus does: the terminal's process goes on, the conversation's lead is told once (as it was idle and its window was gone), and once the window opens again the Supervisor panel's row no longer says two processes",
+  "steps": ["host-autostop"], "looks": ["ha1-lead-notice", "ha2-supervisor-row"], "settings": ["agentTower.chat.runInBackground", "agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

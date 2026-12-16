@@ -3645,6 +3645,35 @@ async function main() {
     if (!real && step('t1-menu-mcp')) await require('./lib/t1-menu-mcp').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
+    if (!real && step('host-autostop')) {
+      /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
+         chat home and a Codex home of its own, so that its conversation host and its Claude Code folder are its own, its
+         Claude Code channel the stand-in claude program, and the processes idle sooner (AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS). */
+      const q = { exts: path.join(root, 'exts-autostop'), user: path.join(root, 'user-autostop'), folder: p.folder, control: path.join(root, 'ctl-autostop') };
+      const homeA = path.join(root, 'home-autostop');
+      const homes = cleanEnv(homeA, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-autostop'), CODEX_HOME: path.join(root, 'codex-home-autostop'), AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS: '15000',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'autostop-stand-in.jsonl');
+      let installed = false;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the host-autostop window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-autostop-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await require('./lib/host-autostop').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeA, folder: p.folder, env: qEnv, log: standInLog,
+        termLog: path.join(root, 'autostop-terminal.jsonl') });
+    }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
