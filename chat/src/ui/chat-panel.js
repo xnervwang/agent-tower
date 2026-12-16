@@ -197,6 +197,9 @@ const PROPOSED_DIFFS_KEY = 'agentTower.chat.proposedDiffs';
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
 /* The tools whose requests' diffs a Claude Code conversation reviews one change at a time. */
 const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
+/* How long a Claude Code request that waited behind others waits, once it is at the head of the conversation's queue,
+   before its diff opens by itself, as Claude Code's panel waits (followQueue). */
+const NEXT_DIFF_MS = 250;
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -417,11 +420,14 @@ function contextEventOf(u) {
   };
 }
 
-function forgetDiffs(panel, requestId) {
+/* Forgets the diffs of `panel`'s request `requestId`, or of all its requests but those `keep` (an object by request id,
+   such as a view's `pending`) has, and closes their tabs. */
+function forgetDiffs(panel, requestId, keep) {
   let gone = false;
   const closed = [];
-  for (const [k, v] of openDiffs) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { openDiffs.delete(k); closed.push(k); gone = true; }
-  for (const [k, v] of reviews) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { reviews.delete(k); gone = true; }
+  const goes = (v) => v.panel === panel && (requestId === undefined || v.requestId === requestId) && !(keep && Object.prototype.hasOwnProperty.call(keep, v.requestId));
+  for (const [k, v] of openDiffs) if (goes(v)) { openDiffs.delete(k); closed.push(k); gone = true; }
+  for (const [k, v] of reviews) if (goes(v)) { reviews.delete(k); gone = true; }
   if (gone) publishDiffs();
   if (closed.length) closeDiffTabs(closed);
 }
@@ -686,6 +692,10 @@ class ChatPanel {
     this.reloadingHistory = false;
     this.onDidChangeState = opts.onDidChangeState || null;
     this.now = opts.now || Date.now;
+    /* The timer of the wait before the next request's diff opens (followQueue), and those that set and clear it. */
+    this.queueTimer = null;
+    this.setTimer = typeof opts.setTimer === 'function' ? opts.setTimer : setTimeout;
+    this.clearTimer = typeof opts.clearTimer === 'function' ? opts.clearTimer : clearTimeout;
     this.extensionUri = opts.extensionUri;
     this.models = null;
     this.modelsError = '';
@@ -1299,23 +1309,21 @@ ${hl}<script src="${media('kit.js')}"></script>
       return;
     }
     const now = this.now();
+    /* The head of a Claude Code conversation's queue before this event (followQueue); none during a replay. */
+    const headBefore = !this.replaying && this.state.engine === 'claude' ? this.queueHead() : null;
     this.state = vm.reduce(this.state, ev, now);
     if (this.events) this.keepEvent(ev, now);
     /* A message a hook blocked before the model saw it goes back into an empty message box, as Claude Code's panel
        gives it back. */
     const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
     if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
-    if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
+    if (ev && ev.type === 'permissionSettled') forgetDiffs(this, ev.requestId);
+    /* The end of a turn cancels its requests but a Claude Code subagent's, which outlives it (view-model endTurn) and keeps
+       its diff. */
+    if (ev && ev.type === 'turnEnd') forgetDiffs(this, undefined, this.state.pending);
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
-    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus,
-       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way.
-       Only a request that comes now: one in the history a tab draws when it opens (replay) was asked before, and is
-       answered by the time the history ends, or waits on its card's View diff. */
-    if (ev && ev.type === 'permission' && !this.replaying && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]
-      && this.state.pending[ev.requestId]) {
-      this.openDiff(String(ev.requestId)).catch(() => {});
-    }
+    if (headBefore !== null) this.followQueue(headBefore, ev);
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
     const key = `${this.state.status}\n${this.state.title}`;
     if (this.onDidChangeState && key !== this.lastKey) {
@@ -3279,6 +3287,45 @@ ${hl}<script src="${media('kit.js')}"></script>
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
       { preview: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
     await focusGroupOf(this.vscode, right);
+  }
+
+  /* The request at the head of the conversation's queue, '' for none: of the open requests to use a tool and the open
+     questions, which Claude Code asks in one queue, the one that came first. An item's id gives its place in the list
+     (view-model's indexOf). */
+  queueHead() {
+    let head = '';
+    let first = Infinity;
+    for (const [requestId, itemId] of Object.entries(this.state.pending || {})) {
+      const at = Number(String(itemId).slice(1)) - 1;
+      const it = this.state.items[at];
+      if (it && (it.kind === 'permission' || it.kind === 'question') && at < first) { first = at; head = requestId; }
+    }
+    return head;
+  }
+
+  /*
+   * A Claude Code request to change a file opens its diff beside the conversation by itself, in front and with the
+   * focus, as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens that of any
+   * request the same way. As there, only the request at the head of the conversation's queue opens by itself: one that
+   * comes while another waits opens once those before it are answered, allowed, denied or cancelled, NEXT_DIFF_MS later
+   * and only if it is at the head still. `before` is the head before event `ev`. Not during a replay: a request in the
+   * history a tab draws when it opens was asked before, and is answered by the time the history ends, or waits on its
+   * card's View diff.
+   */
+  followQueue(before, ev) {
+    const head = this.queueHead();
+    if (head === before) return;
+    if (this.queueTimer) { this.clearTimer(this.queueTimer); this.queueTimer = null; }
+    if (!head) return;
+    const opens = () => !this.disposed && this.panel.visible && !!this.state.diffs[head] && !!this.state.pending[head] && this.queueHead() === head;
+    if (ev && (ev.type === 'permission' || ev.type === 'question') && String(ev.requestId) === head) {
+      if (opens()) this.openDiff(head).catch(() => {});
+      return;
+    }
+    this.queueTimer = this.setTimer(() => {
+      this.queueTimer = null;
+      if (opens()) this.openDiff(head).catch(() => {});
+    }, NEXT_DIFF_MS);
   }
 
   /* A request's proposed change in a diff tab, named as Claude Code names its own for a Claude Code request: the file,
