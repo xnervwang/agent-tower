@@ -188,7 +188,7 @@ test('a Codex page\'s box takes every paste, as does a page whose agent takes no
 });
 
 test('the message carries the paste as a text file marked pasted, and the card has a pointer and a focus ring', () => {
-  assert.match(PAGE, /msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, \.\.\.\(d\.pasted \? \{ pasted: true \} : \{\}\) \}\)\);/);
+  assert.match(PAGE, /msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, (?:[^\n]*, )?\.\.\.\(d\.pasted \? \{ pasted: true \} : \{\}\)(?:, [^\n]*)? \}\)\);/);
   assert.match(CSS, /\.att-chip\.att-pasted \{\n {2}cursor: pointer;\n\}/);
   assert.match(CSS, /\.att-chip\.att-pasted:focus-visible \{\n {2}outline: 1px solid var\(--vscode-focusBorder\);\n {2}outline-offset: -1px;\n\}/);
 });

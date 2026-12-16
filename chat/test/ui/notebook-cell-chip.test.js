@@ -168,7 +168,7 @@ test('the page takes the card where the agent takes text files, tells a screen r
   assert.match(PAGE, /const doc = caps\.text \? C\.editorDocument\(a, documents\) : null;/);
   assert.match(PAGE, /const over = C\.documentFits\(doc\.size, heldDocuments\(\)\);/);
   assert.match(PAGE, /sayToReader\(`Attached \$\{doc\.name\}`\);/);
-  assert.match(PAGE, /msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, \.\.\.\(d\.editor \? \{ context: 'editor' \} : \{\}\) \}\)\);/);
+  assert.match(PAGE, /msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, (?:[^\n]*, )?\.\.\.\(d\.editor \? \{ context: 'editor' \} : \{\}\)(?:, [^\n]*)? \}\)\);/);
   assert.match(PAGE, /if \(doc\.editor\) chip\.dataset\.open = String\(doc\.id\);/, 'its card opens');
   assert.match(PAGE, /const opens = !x && e\.target\.closest\('\.att-document\[data-open\]'\);[^]*?api\.postMessage\(\{ type: 'openAttachment', text: shown\.text \}\)/, 'a click that is not on its × asks for its text in an editor');
 });
