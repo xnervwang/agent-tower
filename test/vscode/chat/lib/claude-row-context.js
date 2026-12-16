@@ -152,7 +152,6 @@ async function run(t) {
       const pick = (ui, re) => { const x = all.find((e) => e.uiTheme === ui && re.test(e.path || "")); return x ? (x.id || x.label) : null; };
       return { light: pick("vs", /light_modern|light_plus/), contrast: pick("hc-black", /hc_black/) };`);
     if (check(!!themes && !!themes.light && !!themes.contrast, 'VS Code has its light and its high contrast theme to pick', themes)) {
-      const shots = { light: 'row-context-03-light', contrast: 'row-context-04-high-contrast' };
       for (const which of ['light', 'contrast']) {
         changedTheme = true;
         await setTheme(themes[which]);
@@ -163,10 +162,14 @@ async function run(t) {
           && (which !== 'contrast' || (x.contrast && xf.hairline === xf.contrast)),
         which === 'contrast' ? "and in the high contrast theme's quiet ink, its hairlines the theme's contrast border" : "and in the light theme's quiet ink and hairline", xf);
         await f.evaluate(bringIn, ['plan.py', 'RATE']);
-        await shot(shots[which], { features: ['claude-row-context'], part: C.EDITOR,
-          expect: which === 'light'
-            ? 'The window in a light theme. The Edit row of plan.py: lines 4, then "13 unchanged lines" in small mid-grey words between two faint dark hairlines, then lines 18 and 19. Not: light grey words or hairlines meant for a dark page, slanted words.'
-            : 'The window in the high contrast theme, black. The Edit row of plan.py: lines 4, then "13 unchanged lines" in small light words between two light blue hairlines, the theme\'s contrast border, then lines 18 and 19. Not: grey hairlines that vanish on black, slanted words.' });
+        const look = { features: ['claude-row-context'], part: C.EDITOR };
+        if (which === 'light') {
+          await shot('row-context-03-light', { ...look,
+            expect: 'The window in a light theme. The Edit row of plan.py: lines 4, then "13 unchanged lines" in small mid-grey words between two faint dark hairlines, then lines 18 and 19. Not: light grey words or hairlines meant for a dark page, slanted words.' });
+        } else {
+          await shot('row-context-04-high-contrast', { ...look,
+            expect: 'The window in the high contrast theme, black. The Edit row of plan.py: lines 4, then "13 unchanged lines" in small light words between two light blue hairlines, the theme\'s contrast border, then lines 18 and 19. Not: grey hairlines that vanish on black, slanted words.' });
+        }
       }
       await setTheme(themeWas);
       changedTheme = false;
