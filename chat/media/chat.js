@@ -12008,6 +12008,8 @@
     /* A conversation that takes no message, as one started with no folder: a dialog says so, and the box keeps it all
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;
+    /* A Codex page keeps the message back while Codex's Windows sandbox is not set up, in the same dialog. */
+    if (CX && typeof CX.refuse === 'function' && CX.refuse()) return;
     if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
     /* Codex's own page takes no /compact while a turn runs: the note says so and the box keeps the words. */
     if (AGENT === 'Codex' && head && head.status !== 'idle' && /^\/compact(\s|$)/.test(text.trim())) {

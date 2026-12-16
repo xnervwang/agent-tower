@@ -465,6 +465,13 @@
  *     signInCancel({ ...o, loginId })   whether Codex cancelled it
  *     signInApiKey({ ...o, apiKey })    {} once Codex keeps the key (in its CODEX_HOME's auth.json)
  *     onDidChangeSignIn(fn)    { dispose }; fn({ channel, loginId, success, error }) each time Codex says a sign-in ended
+ *   Codex's Windows sandbox setup (src/engines/codex/windows-sandbox.js), on Windows only, the same way:
+ *     windowsSandbox({ ...o, fresh? })   what the page shows over its message box and what it keeps back: { channel, show,
+ *                              requirement, readinessError, requirementsError, updateUnavailable, pending, phase, errorCode,
+ *                              retry, backup, success, block }, `block` the sentence a message is kept back with, ''
+ *     windowsSandboxSetup(o)   the setup Codex's page's Continue runs; the view once it ended
+ *     windowsSandboxRetry(o)   Try again of a check that failed; windowsSandboxDismiss(o) the banner's ×
+ *     onDidChangeWindowsSandbox(fn)   { dispose }; fn({ channel }) each time what a page of that channel shows may change
  *
  * Each Conversation has an `engine` field with its engine's id. A read-only `takenSignal` true (Claude Code's and
  * OpenCode's) says that a message that begins a turn has a userMessageTaken once its program takes it, and none when no
@@ -1114,7 +1121,9 @@
  *                    running turn), as a message from another conversation is steered in. A Codex conversation started
  *                    with no folder resolves at once with a turnEnd whose reason is 'error' and whose error is
  *                    { kind: 'unavailable', message: sendBlocked(), noFolder: true }; nothing reaches Codex or the
- *                    page's log, and its sendNotice() resolves with null.
+ *                    page's log, and its sendNotice() resolves with null. So does a Codex conversation on Windows while
+ *                    Codex's sandbox is not set up and the conversation is not read only, with error { kind:
+ *                    'unavailable', message, windowsSandbox: true } (src/engines/codex/windows-sandbox.js).
  *                    Codex's first message of a conversation takes `extra.threadName`, the name given to it before it
  *                    had a thread (a renamed standby conversation): the engine names the thread with it, and gives the
  *                    title, before the message shows.
