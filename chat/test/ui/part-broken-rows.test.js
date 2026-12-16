@@ -49,6 +49,8 @@ function page() {
   log.root = true;
   const posted = [];
   const errors = [];
+  /* What the log showed each time the page drew the lines of the turns' steps (markLines). */
+  const lined = [];
   const create = (item) => {
     const e = { item: null, text: null, rendered: null, el: node('div', item.kind === 'user' ? 'msg user' : 'tl row') };
     e.el.dataset.id = item.id;
@@ -60,15 +62,15 @@ function page() {
     entry.el.textContent = item.text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console'];
+    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines'];
   const values = [new Map(), [], [], new Map(), new Set(), new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }];
-  const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert };`)(...values);
+    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown())];
+  const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert, turnBroke };`)(...values);
   /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>". */
   const shown = () => log.children.map((c) => (/\bpart-broken\b/.test(c.className) ? `card: ${c.textContent}`
     : /\bturn-hidden\b/.test(c.className) ? `[${c.dataset.id}]` : c.dataset.id));
-  return { upsert: rows.upsert, log, posted, errors, shown };
+  return { upsert: rows.upsert, turnBroke: rows.turnBroke, log, posted, errors, shown, lined };
 }
 
 const item = (id, turn, text, kind = 'text') => ({ id, kind, turn, text, at: 1000 });
@@ -116,6 +118,15 @@ test('once the row changes to something that draws, it is drawn where it was and
   /* It can break again later, and is told of again. */
   p.upsert(item('r2', 2, 'BOOM'));
   assert.deepEqual(p.shown(), ['u2', CARD, '[r2]', 't2', 'r3']);
+});
+
+test('a reply that throws only when its words are drawn, a frame later, has the steps\' lines drawn again without it', () => {
+  const p = page();
+  for (const it of [item('u2', 2, 'Next', 'user'), item('r2', 2, 'Words'), item('t2', 2, 'ls', 'tool')]) p.upsert(it);
+  p.lined.length = 0;
+  /* As drawEntry does when renderMarkdown throws. */
+  p.turnBroke(item('r2', 2, 'Words'), new TypeError('cannot draw r2'));
+  assert.deepEqual(p.lined, [['u2', CARD, '[r2]', 't2']], 'once, with the card in and the row hidden');
 });
 
 test('the line of a turn\'s steps leaves out the hidden row a card stands for', () => {

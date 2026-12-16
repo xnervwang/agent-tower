@@ -6721,7 +6721,8 @@
     if (item) broken.failed.set(item.id, item);
     hideTurn(key);
   }
-  /* The broken row hidden, and its card in its place. */
+  /* The broken row hidden, and its card in its place. A reply can throw only when its words are drawn, a frame after
+     the update that brought it drew the lines of the turns' steps, so they are drawn again without it. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
     const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
@@ -6730,6 +6731,7 @@
     if (first) first.el.before(broken.card);
     else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
     if (!resetting) keepQueuedLast();
+    if (!resetting) markLines();
   }
   function retryTurn(key) {
     const broken = brokenTurns.get(key);
