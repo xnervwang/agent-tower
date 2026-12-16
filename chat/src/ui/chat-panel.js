@@ -865,7 +865,7 @@ class ChatPanel {
         localResourceRoots: pageFiles.roots(this.pageBundled).map((k) => this.pageDirs[k]),
       };
     }
-    const build = () => this.html(webview);
+    const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
     this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
     this.log = log;
@@ -921,14 +921,16 @@ class ChatPanel {
     }
   }
 
-  html(webview) {
-    const dirs = this.pageDirs;
+  html(webview, mdDir, iconDir, hlDir) {
+    const U = this.vscode.Uri;
+    const dirs = this.pageDirs || { media: U.joinPath(this.extensionUri, 'media'), rows: this.rowsDir || U.joinPath(this.extensionUri, '..', 'src', 'page'),
+      'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir };
     const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
-    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(this.vscode.Uri.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
+    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
     /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them. */
-    const files = pageFiles.tags({ uri: (k, name) => webview.asWebviewUri(this.vscode.Uri.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
-      attrs: { library }, withBundle: this.pageBundled });
+    const files = pageFiles.tags({ uri: (k, name) => webview.asWebviewUri(U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
+      attrs: { library }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
     const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';

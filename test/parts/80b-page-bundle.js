@@ -51,7 +51,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     eq(files, ['chat/bundle/page.css', 'chat/bundle/page.js'], 'a page of the package loads the bundle\'s two files');
     const single = [...all(pageFiles.SCRIPTS), ...all(pageFiles.STYLES)].filter((rel) => html.includes(rel));
     eq(single, [], 'and none of the files they hold');
-    eq(panel.webview.options.localResourceRoots.map((u) => u.path.replace(base, '')),
+    const extPath = `${ext.split(path.sep).join('/')}/`;
+    eq(panel.webview.options.localResourceRoots.map((u) => u.path.replace(extPath, '')),
       ['chat/bundle', 'node_modules/@vscode/codicons/dist', 'node_modules/@mermaid-js/tiny/dist'],
       'its webview reaches only the bundle\'s folder, the icon font\'s and mermaid\'s');
   } finally { chat.dispose(); }
