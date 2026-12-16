@@ -193,7 +193,7 @@ function readQuiet() {
     const name = `${e.tagName.toLowerCase()}${[...e.classList].map((x) => `.${x}`).join('')}`;
     if (which && !greys.has(name)) greys.set(name, `${which} "${ownWords(e).slice(0, 30)}"`);
   }
-  return { agent: document.body.dataset.agent || '', body: document.body.className, vw: innerWidth, boxes, stamps, stampSize, onGround,
+  return { agent: document.body.dataset.agent || '', body: document.body.className, theme: document.body.dataset.vscodeThemeId || '', vw: innerWidth, boxes, stamps, stampSize, onGround,
     greys: [...greys].map(([k, v]) => `${k} ${v}`), problems: log.querySelectorAll('.tool-out .problem').length, folded: !!first('.out-more'),
     fg: paint4(root.getPropertyValue('--vscode-foreground').trim()).slice(0, 3), desc: paint4(root.getPropertyValue('--vscode-descriptionForeground').trim()),
     ground, quiet: paint4(quiet), shown: over(quiet, ground), parts: [...parts].map(([k, v]) => `${k} "${v}"`),
@@ -288,11 +288,12 @@ async function run(t) {
           await theme(THEMES[which]);
           const seen = await until(async () => {
             const v = await chat.evaluate(readQuiet).catch(() => null);
-            return v && v.body.split(' ').includes(BODY[which]) && v.rows >= 2 && v.notices >= 1 && v.thinking >= 1 ? v : null;
+            /* The theme the page says it has, not only its kind: the theme before may be of the same kind. */
+            return v && v.theme === THEMES[which] && v.body.split(' ').includes(BODY[which]) && v.rows >= 2 && v.notices >= 1 && v.thinking >= 1 ? v : null;
           }, 20000, 300) || await chat.evaluate(readQuiet).catch(() => null);
           const tag = `quiet ink, ${NAMES[which]} theme, the ${p.agent} page`;
-          if (!check(!!seen && seen.body.split(' ').includes(BODY[which]) && seen.rows >= 2 && seen.notices >= 1 && seen.thinking >= 1,
-            `${tag}: the turn's thinking row, its two calls' rows and the notice are drawn`, seen)) continue;
+          if (!check(!!seen && seen.theme === THEMES[which] && seen.body.split(' ').includes(BODY[which]) && seen.rows >= 2 && seen.notices >= 1 && seen.thinking >= 1,
+            `${tag}: in ${THEMES[which]}, the turn's thinking row, its calls' rows and the notice are drawn`, seen)) continue;
           const want = panelInks({ fg: seen.fg, bg: seen.ground, desc: seen.desc.slice(0, 3) }, which).quiet;
           const near = (a, b, d = 2) => a.every((c, i) => Math.abs(c - b[i]) <= d);
           const same = which === 'hc' ? near(seen.quiet, seen.desc, 1) : seen.quiet[3] === 255 && near(seen.quiet.slice(0, 3), want);
