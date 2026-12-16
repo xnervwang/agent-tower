@@ -7,7 +7,7 @@
  * The row of a Claude Code Edit while its own permission request waits, as the Claude Code panel's new look holds it,
  * for test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-row-waits.js;
  * chat/media/claude-row-waits.js, claude-row-waits.css, chat/media/chat.js): while the card is open the row's head is no
- * button, out of the tab order and takes no focus, has no aria-expanded and no arrow, the pointer over it is the arrow,
+ * button, out of the tab order and takes no focus, has no aria-expanded and no arrow, the pointer over it is not the hand,
  * and a click on it opens nothing, the change under it not drawn; in a dark and a light theme. The card
  * folded to its title gives the row back, a click opens it on its change; the card unfolded holds it again, its change
  * not drawn though the row was opened. Once allowed the row is a button again, opens on its change with "+1 −1", and a
@@ -51,9 +51,9 @@ function bringIn() {
   return !!tool;
 }
 
-/* A held head: no button, out of the tab order, nothing of open or shut, no hover title, no arrow, the arrow pointer,
+/* A held head: no button, out of the tab order, nothing of open or shut, no hover title, no arrow, the page's own pointer,
    its change not drawn. */
-const held = (x) => !!x && x.held && x.role === null && x.tabindex === null && x.expanded === null && !x.title && x.chev === 'none' && x.cursor === 'default'
+const held = (x) => !!x && x.held && x.role === null && x.tabindex === null && x.expanded === null && !x.title && x.chev === 'none' && x.cursor === 'auto'
   && x.body === 'none' && x.rows === 0;
 /* A head given back: a button in the tab order with its arrow, the hand pointer. */
 const button = (x) => !!x && !x.held && x.role === 'button' && x.tabindex === '0' && (x.expanded === 'true' || x.expanded === 'false') && x.chev !== 'none' && x.cursor === 'pointer';
@@ -84,7 +84,7 @@ async function run(t) {
     // RW1. While the card is open: the row's head is no button, opens nothing on a click and takes no focus.
     const waiting = await rowWhen(held) || await row();
     check(held(waiting) && waiting.running && !waiting.open,
-      "while its request waits the Edit's head is no button, out of the tab order, with no aria-expanded, no title and no arrow, the arrow pointer over it, its change not drawn", waiting);
+      "while its request waits the Edit's head is no button, out of the tab order, with no aria-expanded, no title and no arrow, the page's own pointer over it rather than the hand, its change not drawn", waiting);
     await C.tap(f, HEAD_NAME);
     await away();
     const clicked = await row();

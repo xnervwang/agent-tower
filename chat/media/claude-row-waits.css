@@ -4,10 +4,11 @@
 
 /* A call's row held while its own permission request waits with its card open, on a Claude Code or OpenCode page
    (media/claude-row-waits.js, its wiring in media/chat.js), as the Claude Code panel's new look holds it: its head is
-   no button, so the pointer over it is the arrow, and the change under it is not drawn while the card shows it, even on
-   a row opened before the request came. After chat.css, whose pointer for a call's head it replaces. */
+   no button, so the pointer over it is the one over any of the page's text, not the hand, and the change under it is not
+   drawn while the card shows it, even on a row opened before the request came. After chat.css, whose pointer for a
+   call's head it replaces. */
 body:not([data-agent="Codex"]) .tool.waits-card > .tool-head {
-  cursor: default;
+  cursor: auto;
 }
 body:not([data-agent="Codex"]) .tool.waits-card > .tool-body {
   display: none;

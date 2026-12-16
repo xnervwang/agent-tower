@@ -141,9 +141,9 @@ test('the page holds a change row while its card is open, draws it again as the 
     'a click on a held head, or Enter or Space on it, which the page turns into a click, opens nothing');
 });
 
-test("its style: the pointer over a held head is the arrow and the row's change is not drawn, on a Claude Code or OpenCode page", () => {
+test("its style: the pointer over a held head is the page's own, not the hand, and the row's change is not drawn, on a Claude Code or OpenCode page", () => {
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-card > \.tool-head \{\s*cursor: default;\s*\}/);
+  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-card > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it, as the panel\'s head of such a row has it');
   assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-card > \.tool-body \{\s*display: none;\s*\}/, 'even on a row opened before its request came');
   assert.equal(HR.HELD, 'waits-card', 'the class the style sheet names');
   assert.ok(at('claude-row-waits.css') > at('chat.css'), "after chat.css, whose pointer for a call's head it replaces");
