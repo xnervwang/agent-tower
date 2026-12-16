@@ -13,9 +13,10 @@
  * chat opened it again from its record (chat/src/host/tab-record.js).
  *
  * Before that tab is shown, it is named by its conversation's title (chat/src/host/restored-names.js), though it was
- * opened when its conversation was new and its resource said "New conversation"; and the window's entry, which the
- * other windows read to see what it shows (chat/src/host/window-sessions.js), lists its conversation, so that another
- * window brings this one forward for it rather than open the conversation a second time.
+ * opened when its conversation was new and its resource said "New conversation", and has its agent's mark as its icon
+ * (package.json's chat tab languages); and the window's entry, which the other windows read to see what it shows
+ * (chat/src/host/window-sessions.js), lists its conversation, so that another window brings this one forward for it
+ * rather than open the conversation a second time.
  */
 const fs = require('fs');
 const path = require('path');
@@ -102,6 +103,15 @@ async function run(t) {
     check(!!title && !!namedTab && !namedTab.active && !!before && namedTab.at === before.at && namedTab.column === before.column && !pagesNamed.includes(behind),
       'before it is shown, the tab behind is named by its conversation\'s title, though it opened when the conversation was new, in the place it had, still behind the other and with no page',
       { title, before, after: named || await namedTabs(call), pages: pagesNamed });
+    /* Drawn with its agent's mark, the icon package.json gives its resource's language, rather than VS Code's file icon:
+       VS Code saved no icon with it, as it opened again under its title without a page. */
+    const iconOf = await page.evaluate((name) => {
+      const tab = [...document.querySelectorAll('.tabs-container .tab')].find((x) => { const n = x.querySelector('.label-name'); return n && n.textContent === name; });
+      const label = tab && tab.querySelector('.monaco-icon-label');
+      return label ? { classes: [...label.classList], image: getComputedStyle(label, '::before').backgroundImage } : null;
+    }, tabName(title)).catch(() => null);
+    check(!!iconOf && iconOf.classes.includes('agentTower.chatTab.opencode-lang-file-icon') && /\/chat\/images\/tabs\/opencode-(dark|light)\.svg/.test(iconOf.image),
+      "and it has the OpenCode mark as its icon, as its conversation's agent, not VS Code's file icon", iconOf);
     if (t.plans) {
       const pid = await ext('return process.pid;');
       const listed = await until(() => { const l = entrySessions(t.plans, pid); return l && l.includes(behind) ? l : null; }, 15000, 500);
@@ -109,7 +119,7 @@ async function run(t) {
         { pid, listed: listed || entrySessions(t.plans, pid), behind, ahead });
     }
     await shot('restored-reveal-00-named', { features: ['restored tab names'], part: '#workbench\\.parts\\.editor',
-      expect: `After a reload, two chat tabs: the one in front shows "${ASK('bravo')}" and its reply "bravo"; the tab beside it, not clicked yet, is named "${tabName(title)}", not "New conversation". A tab an earlier step left may be there too.` });
+      expect: `After a reload, two chat tabs: the one in front shows "${ASK('bravo')}" and its reply "bravo"; the tab beside it, not clicked yet, is named "${tabName(title)}", not "New conversation", and has the OpenCode mark as its icon (an upright rectangular frame with the lower two thirds of its inside filled faintly), not a plain file icon. A tab an earlier step left may be there too.` });
     const row = await clickRow(call, ext, page, behind, 'alpha');
     check(row.listed && row.front && row.paged && row.drawn,
       "clicking the session list's row of the tab behind brings that tab to the front, and its page shows the conversation so far", row);

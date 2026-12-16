@@ -507,7 +507,8 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.deepEqual(props['agentTower.chat.codex.composerEnterBehavior'].enum, ['enter', 'cmdIfMultiline', 'cmdAlways']);
   assert.deepEqual(props['agentTower.chat.codex.followUpQueueMode'].enum, ['queue', 'steer', 'interrupt']);
 
-  assert.deepEqual(c.languages, [{ id: 'agentTower.codexRules', aliases: ['Codex Rules'], extensions: ['.rules'], configuration: './chat/syntaxes/codex-rules.configuration.json' }]);
+  /* The chat tabs' own languages are checked in restored-tab-icons.test.js. */
+  assert.deepEqual(c.languages.filter((l) => !l.id.startsWith('agentTower.chatTab.')), [{ id: 'agentTower.codexRules', aliases: ['Codex Rules'], extensions: ['.rules'], configuration: './chat/syntaxes/codex-rules.configuration.json' }]);
   assert.deepEqual(c.grammars, [{ language: 'agentTower.codexRules', scopeName: 'source.agentTower.codexRules', path: './chat/syntaxes/codex-rules.tmLanguage.json' }]);
   const grammar = JSON.parse(fs.readFileSync(path.join(ROOT, '..', c.grammars[0].path), 'utf8'));
   assert.equal(grammar.scopeName, 'source.agentTower.codexRules');

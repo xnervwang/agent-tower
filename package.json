@@ -2332,6 +2332,24 @@
         "aliases": ["Codex Rules"],
         "extensions": [".rules"],
         "configuration": "./chat/syntaxes/codex-rules.configuration.json"
+      },
+      {
+        "id": "agentTower.chatTab.opencode",
+        "aliases": [],
+        "filenamePatterns": ["/ses_*/*"],
+        "icon": { "light": "./chat/images/tabs/opencode-light.svg", "dark": "./chat/images/tabs/opencode-dark.svg" }
+      },
+      {
+        "id": "agentTower.chatTab.claude",
+        "aliases": [],
+        "filenamePatterns": ["/????????-????-4???-????-????????????/*"],
+        "icon": { "light": "./chat/images/tabs/claude-light.svg", "dark": "./chat/images/tabs/claude-dark.svg" }
+      },
+      {
+        "id": "agentTower.chatTab.codex",
+        "aliases": [],
+        "filenamePatterns": ["/????????-????-7???-????-????????????/*"],
+        "icon": { "light": "./chat/images/tabs/codex-light.svg", "dark": "./chat/images/tabs/codex-dark.svg" }
       }
     ],
     "walkthroughs": [
