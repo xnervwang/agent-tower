@@ -716,16 +716,19 @@ async function galleryLive(t) {
   }, 40000);
   if (!check(!!looked, 'the two looks of the stand-in\'s script are one row, Viewed 2 images, its images under it', looked ? looked.r : null)) return;
   const chat = looked.f;
-  /* The script ends: the usage of the call that ran it comes, and the looks take its figures; the reply has not come. */
+  /* The script ends: the usage of the call that ran it comes, and the looks take its figures, their share of the
+     context (ctx) with them, which they had none of before; the reply has not come. */
+  const before = await chat.evaluate(readLooks, galleryRun.REPLY);
+  if (!check(before.rows.length === 2 && before.rows.every((x) => !/\bctx\b/.test(x.figures)), 'before the script ends, the looks show no share of the context', before)) return;
   fs.writeFileSync(`${go}.ran`, '');
-  const ran = await until(async () => { const r = await chat.evaluate(readLooks, galleryRun.REPLY); return r.rows.length === 2 && r.rows.every((x) => x.figures) ? r : null; }, 15000);
+  const ran = await until(async () => { const r = await chat.evaluate(readLooks, galleryRun.REPLY); return r.rows.length === 2 && r.rows.every((x) => /\bctx\b/.test(x.figures)) ? r : null; }, 15000);
   if (!check(!!ran && !ran.replied, 'the usage of the call that ran the script gives the looks their figures, and the reply has not come', ran)) return;
   check(oneGallery(ran, 2) && !ran.rows.some((x) => x.shown && x.words === 'Viewed an image'),
     'as the script ends, still one row, Viewed 2 images, open with its chevron and both images under it, the other look put away: no row of an image\'s own', ran);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-gallery-live', { features: ['codex-gallery-live'], part: '#workbench\\.parts\\.editor',
-    expect: `A Codex conversation whose turn still runs: the message "${galleryRun.LOOK_ASK}", the line "I'll open the image 2 times in order.", then one row with a small icon of a photo over a tilted card, "Viewed 2 images" and a chevron after it, and under it, along a thin line down its left, two small dark blue pictures with a light band across the middle side by side. No row says "Viewed an image", and no other row stands under the gallery's. The reply "${galleryRun.REPLY}" is not there yet.` });
+    expect: `A Codex conversation whose turn still runs: the message "${galleryRun.LOOK_ASK}", the line "I'll open the image 2 times in order.", then one row whose time line ends with "ctx 1%" and the model, a small icon of a photo over a tilted card, "Viewed 2 images" and a chevron after it, and under it, along a thin line down its left, two small dark blue pictures with a light band across the middle side by side; under them Working... . No row says "Viewed an image", and no other row stands under the gallery's. The reply "${galleryRun.REPLY}" is not there yet.` });
   /* The reply. */
   fs.writeFileSync(`${go}.answer`, '');
   const replied = await until(async () => { const r = await chat.evaluate(readLooks, galleryRun.REPLY); return r.replied ? r : null; }, 15000);
