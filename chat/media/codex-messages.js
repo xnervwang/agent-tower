@@ -417,8 +417,9 @@
     /*
      * Lays message `entry` (media/chat.js) out once it is drawn: the heading only a screen reader reads before it. The
      * name of the conversation it came from stays on the line over its box and a supervisor's line under it, as on the
-     * other agents' pages; its time stays at the start of its words, as the Claude Code panel's new look writes it. A
-     * message that carries out the plan is marked so that it offers no Edit message.
+     * other agents' pages; its time stays at the start of its words, as the Claude Code panel's new look writes it, under
+     * a wake-up's badge where it has one (wakeTime). A message that carries out the plan is marked so that it offers no
+     * Edit message.
      */
     /* The heading only a screen reader reads before a message (ROLE_WORDS), put before `before`, its message's own
        part: a reply's may take the focus. */
@@ -440,6 +441,19 @@
       entry.el.classList.toggle('cx-implement', !!(entry.item && entry.item.implementPlan));
       const parts = entry.item && entry.body ? replyParts(entry.item.questionReply) : null;
       if (parts) entry.body.replaceChildren(...parts.map((x) => el('span', x.question ? 'cx-reply-q' : 'cx-reply-a', x.text)));
+      wakeTime(entry);
+    }
+    /* A wake-up's badge, the first thing in the message's words (media/chat.js paintWakeup), heads the message on a line
+       of its own and the time starts the line under it, as the Claude Code panel heads a scheduled prompt. The time
+       floats at the start of the words, and a block after a float is laid out as if the float were not there, so the
+       time goes right after the badge rather than before it, where the badge would be drawn over it. Without a badge,
+       the time is back at the start of the words; a sender's line, which the page moves over the box, is left there. */
+    function wakeTime(entry) {
+      const { meta, body, clip, wake } = entry;
+      if (!meta || !body || !clip) return;
+      if (wake && wake.parentNode === body) {
+        if (wake.nextSibling !== meta) wake.after(meta);
+      } else if (!meta.parentNode || meta.parentNode === body) clip.prepend(meta);
     }
     /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
        in a square, its name, and its type and lines; × removes it. `remove` is the page's own removal: a button with
