@@ -119,6 +119,15 @@ body.cx-chrome #pageHead .cx-page-child[hidden], body.cx-chrome.cx-child-head #p
 body.cx-child-head #parentBar {
   display: none !important;
 }
+/* The banner of a conversation another program has open, as Codex's page has it: its title, "This is open in another
+   app", a line of its own and standing out, over "Close it there to continue here." (chat-editor.js heldText). */
+body[data-agent="Codex"] .held-bar:not(.held-error) .held-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+body[data-agent="Codex"] .held-bar:not(.held-error) .held-text::first-line {
+  font-weight: 600;
+}
 /* A sub-agent that takes no message of its own has no message box on Codex's page, nor a line saying why. */
 body[data-agent="Codex"].cx-child-ro #heldBar,
 body[data-agent="Codex"].cx-child-ro #composer,

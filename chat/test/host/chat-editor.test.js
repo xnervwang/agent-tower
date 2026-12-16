@@ -312,7 +312,7 @@ function heldSetup({ error = { where: 'the terminal interface on pts/3 in ~/proj
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
-test('a conversation another program has open shows its history under a banner naming where, and opens in the same tab once it is let go', async () => {
+test('a Codex conversation another program has open shows its history under Codex\'s banner, and opens in the same tab once it is let go', async () => {
   const s = heldSetup();
   const panel = control.panel();
   await open(s.provider, uriOf(A), panel);
@@ -322,7 +322,7 @@ test('a conversation another program has open shows its history under a banner n
   assert.strictEqual(s.views[0].panel, panel);
   assert.strictEqual(s.views[0].held.sessionId, A);
   assert.strictEqual(s.views[0].held.engine, 'codex');
-  assert.deepStrictEqual(s.views[0].banners[0], { text: 'Open in the terminal interface on pts/3 in ~/proj. This tab opens it here once it is closed there.', retry: true, busy: false });
+  assert.deepStrictEqual(s.views[0].banners[0], { text: 'This is open in another app\nClose it there to continue here.', retry: true, busy: false }, 'Codex\'s words, whichever program has it');
   assert.strictEqual(panel.title, '', 'no title was known, and none is made up');
   assert.strictEqual(s.released.size, 1, 'it listens for the program to let go');
 
@@ -347,18 +347,18 @@ test("Retry while the conversation is still open elsewhere keeps the page, with 
   assert.strictEqual(s.views[0].disposed, 0);
   assert.deepStrictEqual(s.views[0].banners.slice(1), [
     { text: 'Opening this conversation here…', retry: true, busy: true },
-    { text: 'Open in codex exec in ~/proj. This tab opens it here once it is closed there.', retry: true, busy: false },
+    { text: 'This is open in another app\nClose it there to continue here.', retry: true, busy: false },
   ]);
   assert.strictEqual(s.views[0].refreshed, 1);
   assert.strictEqual(s.released.size, 1, 'still one listener');
   assert.strictEqual(s.shown.length, 0);
 });
 
-test('without where, the banner says another Codex process and promises nothing; the engine comes from engineOf when the error has none', async () => {
+test('without where, a Codex conversation\'s banner is Codex\'s too; the engine comes from engineOf when the error has none', async () => {
   const s = heldSetup({ error: { retryable: true }, engineOf: (id) => (id === A ? 'codex' : '') });
   const panel = control.panel();
   await open(s.provider, uriOf(A), panel);
-  assert.deepStrictEqual(s.views[0].banners[0], { text: 'Open in another Codex process.', retry: true, busy: false });
+  assert.deepStrictEqual(s.views[0].banners[0], { text: 'This is open in another app\nClose it there to continue here.', retry: true, busy: false });
   assert.strictEqual(s.views[0].held.engine, 'codex');
   const { heldText } = require('../../src/host/chat-editor');
   assert.strictEqual(heldText('', ''), 'Open in another program.', 'an engine it does not know is not named');
