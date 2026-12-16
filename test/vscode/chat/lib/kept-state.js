@@ -67,8 +67,16 @@ async function run(t) {
     await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
     return until(async () => { const s = (await state()) || {}; return s.current && s.current !== other ? s.current : null; }, 20000);
   };
+  /* The conversations of the window's chat tabs. */
+  const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+    .filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.scheme === "agenttowerchat-session").map((x) => x.input.uri.path.split("/")[1]);`).catch(() => null);
   const where = await state();
   const part = PARTS[(where || {}).viewId] || null;
+  /* The step before may have just reloaded the window: a moment after it starts, Agent Tower opens again the chat tabs
+     VS Code did not restore, which would undo the closing below and leave other conversations' pages beside the ones
+     this step opens. The step begins once that is done. */
+  const settled = await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
+  check(settled === true, "the window's chat tabs are done with what Agent Tower does to them at the start", settled);
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 
   // K1. The list of the user's messages left open in the sidebar's conversation stays with it.
@@ -103,9 +111,13 @@ async function run(t) {
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 
   // K2. Words not sent in a tab and in the sidebar, then the extension host alone restarts.
+  /* The tab is the one the command adds, by its conversation: a page of another conversation may still be open. */
+  const tabsBefore = (await chatTabs()) || [];
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  const tabPage = await until(async () => { for (const f of page.frames()) { try { const l = await f.evaluate(look); if (l.conversation && l.status && l.conversation !== a && l.conversation !== b) return { f, id: l.conversation }; } catch (_) { /* not ready */ } } return null; }, 30000);
-  check(!!tabPage, 'a new conversation opens in a tab');
+  const tabId = await until(async () => ((await chatTabs()) || []).find((x) => x && !tabsBefore.includes(x)) || null, 30000);
+  const tabFrame = tabId ? await shown(tabId) : null;
+  const tabPage = tabFrame ? { f: tabFrame, id: tabId } : null;
+  check(!!tabPage, 'a new conversation opens in a tab', { tabId, tabsBefore });
   if (!tabPage) return;
   await sendIn(tabPage.f, 'restart');
   await tabPage.f.fill('#input', TAB_WORDS);
