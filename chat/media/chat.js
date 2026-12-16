@@ -9088,11 +9088,11 @@
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
+      /* The button the key is written on: one of the three, or of the answers the agent offers. */
+      const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       /* On a Claude Code request all of whose change was rejected, the keys of the two Yes answers press No. */
       const declines = entry && entry.rejectsAll && RC ? RC.keyedButton(e.key, entry.decide, true) : null;
       if (declines) { e.preventDefault(); answer(entry, declines.dataset.decision); return; }
-      /* The button the key is written on: one of the three, or of the answers the agent offers. */
-      const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
       /* Claude Code's fourth answer: the box for what to do instead, after the three. */
       if (entry && AGENT === 'Claude Code' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
