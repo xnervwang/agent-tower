@@ -276,7 +276,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 
-/* Show older messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
+/* The top of a long conversation's log: after a failure Show older messages, a quiet button like a call's "show more",
+   centred, with a line under it that says what became of its older messages. */
+.earlier[hidden] {
+  display: none;
+}
 .earlier {
   display: flex;
   flex-direction: column;
@@ -308,8 +312,8 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
   font-size: var(--small);
   color: var(--vscode-errorForeground);
 }
-/* That there are no older messages is no error: a quiet line, as Claude Code's panel says it. */
-.earlier-note.earlier-none {
+/* Reading them, or finding none, is no error: a quiet line, as Claude Code's panel says it. */
+.earlier-note.earlier-quiet {
   color: var(--muted);
   font-style: italic;
 }

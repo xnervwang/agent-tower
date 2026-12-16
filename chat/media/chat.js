@@ -79,8 +79,8 @@
  * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
  * log.
  *
- * A long conversation shows its latest turns first; Show older messages at the top of the log brings the turns
- * before them, which go in above while the row being read stays where it is on the screen.
+ * A long conversation shows its latest turns first; the turns before them come as the reader scrolls up near the top
+ * of the log, and go in above while the row being read stays where it is on the screen.
  *
  * A tab whose conversation another program has open shows its history only: 'readOnly' { text, retry, busy } puts a
  * banner above the log, whose Retry sends 'retry', and leaves the message box out of use.
@@ -1449,16 +1449,28 @@
     return null;
   }
 
-  /* What the button at the top of a long conversation's log shows for { busy, error, none }, in the words of Claude
-     Code's panel: its words, whether it is disabled, whether it is left out (`hidden`, once the older messages turned out
-     not to be there), and the line under it: after a failure, whose tooltip names the reason, or the quiet one (`quiet`)
-     that says there are none. */
+  /* What the top of a long conversation's log shows for { busy, error, none }, in the words of Claude Code's panel: a
+     quiet line while the older messages are read (`quiet`), or once they turned out not to be there; after a failure the
+     line in the error colour, its tooltip naming the reason, with Show older messages (`button`) to try again. Nothing
+     while there is nothing to tell: the older messages come by themselves (earlierDue). */
   function earlierView(s) {
     const busy = !!(s && s.busy);
     const none = !busy && !!(s && s.none);
     const error = !busy && !none && s && typeof s.error === 'string' ? s.error : '';
-    return { text: busy ? 'Loading older messages\u2026' : 'Show older messages', disabled: busy, hidden: none,
-      note: none ? 'Older messages aren\u2019t saved in this session' : error ? 'Couldn\u2019t load older messages. Try again.' : '', reason: error, quiet: none };
+    if (busy) return { line: 'Loading older messages\u2026', quiet: true, button: '', reason: '' };
+    if (none) return { line: 'Older messages aren\u2019t saved in this session', quiet: true, button: '', reason: '' };
+    if (error) return { line: 'Couldn\u2019t load older messages. Try again.', quiet: false, button: 'Show older messages', reason: error };
+    return { line: '', quiet: true, button: '', reason: '' };
+  }
+  /* Whether the page asks for the older messages now: they are there to read (`offered`), none is being read, none
+     turned out missing and none failed (a failure waits for Show older messages), every row read is in the log and none
+     is held in place, and the reader is within a screen of the top (`top`, the log's scrollTop) or the rows do not fill
+     two screens (`height` against `view`), as Claude Code's panel draws its older rows as you scroll up to them. */
+  function earlierDue(s) {
+    const v = s && typeof s === 'object' ? s : {};
+    if (!v.offered || v.busy || v.none || v.error || v.staged || v.held) return false;
+    const view = Number(v.view) || 0;
+    return Number(v.top) < view || Number(v.height) < view * 2;
   }
 
   /* The callbacks Agent Tower's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
@@ -1748,7 +1760,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, earlierDue, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
 }));
 
 (function () {
@@ -1913,9 +1925,10 @@
   const staged = document.createElement('div');
   const SLICE_MS = 25;
   /* A long conversation's transcript is read from its end. While there are turns before the first one shown
-     (head.earlier) and the extension can read them (caps.earlier), the log starts with Show older messages, which
-     asks for them ('loadEarlier'). They come back in a reset with `shift`, a failure as 'earlier' { ok: false,
-     error }, and none read as 'earlier' { ok: false, none: true }. Staged rows go in after it. */
+     (head.earlier) and the extension can read them (caps.earlier), the page asks for them ('loadEarlier') as the reader
+     comes near the top (P.earlierDue), and the log starts with a line that says what became of them. They come back in
+     a reset with `shift`, a failure as 'earlier' { ok: false, error }, and none read as 'earlier' { ok: false,
+     none: true }. Staged rows go in after it. */
   const earlierEl = el('div', 'earlier');
   const earlierBtn = el('button', 'earlier-btn');
   earlierBtn.type = 'button';
@@ -2628,22 +2641,34 @@
     if (log.firstChild !== earlierEl) log.prepend(earlierEl);
     const v = P.earlierView(earlierAsk);
     const key = JSON.stringify(v);
-    if (key === earlierShown) return;
-    earlierShown = key;
-    earlierBtn.replaceChildren(...(v.disabled ? [] : [icon('chevron-up')]), el('span', 'earlier-words', v.text));
-    earlierBtn.disabled = v.disabled;
-    earlierBtn.hidden = v.hidden;
-    earlierNote.classList.toggle('earlier-none', v.quiet);
-    earlierNote.textContent = v.note;
-    earlierNote.title = v.reason;
-    earlierNote.hidden = !v.note;
+    if (key !== earlierShown) {
+      earlierShown = key;
+      earlierBtn.replaceChildren(icon('chevron-up'), el('span', 'earlier-words', v.button));
+      earlierBtn.hidden = !v.button;
+      earlierNote.classList.toggle('earlier-quiet', v.quiet);
+      earlierNote.textContent = v.line;
+      earlierNote.title = v.reason;
+      earlierNote.hidden = !v.line;
+      earlierEl.hidden = !v.line && !v.button;
+    }
+    /* Rows that do not fill the log ask at once. */
+    requestAnimationFrame(askEarlier);
   }
-  earlierBtn.addEventListener('click', () => {
+  function loadEarlier() {
     if (earlierAsk.busy) return;
     earlierAsk = { busy: true, error: '' };
     paintEarlier();
     api.postMessage({ type: 'loadEarlier' });
-  });
+  }
+  /* The older messages asked for as the reader comes near the top, or scrolls up at it. */
+  function askEarlier() {
+    if (!P.earlierDue({ offered: !!(head && head.earlier === true && caps.earlier === true), busy: earlierAsk.busy, none: earlierAsk.none,
+      error: earlierAsk.error, staged: !!staged.lastChild, held: !!held, top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight })) return;
+    loadEarlier();
+  }
+  earlierBtn.addEventListener('click', loadEarlier);
+  log.addEventListener('scroll', askEarlier, { passive: true });
+  log.addEventListener('wheel', (e) => { if (e.deltaY < 0) askEarlier(); }, { passive: true });
   /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
   function readingAt() {
     const top = log.getBoundingClientRect().top;

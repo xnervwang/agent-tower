@@ -118,12 +118,12 @@
  * proposed, as Implement this plan? in Codex's panel; 'savePlan' { text } saves a proposed plan as PLAN.md where the
  * user picks, beside the conversation's folder to start with.
  *
- * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then offers Show
- * older messages ('loadEarlier'), when the conversation has history(). The panel keeps the events its view was
- * built from while that is so (this.events), reads the turns before the earliest one with history({ before }), and
- * builds the view again from those followed by the events it had (src/host/history.js withEarlier): every item keeps
- * the place its id gives it, and the page gets the view whole, its reset carrying `shift`, how many items came in
- * above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }, and none read as 'earlier'
+ * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then asks for the
+ * older messages ('loadEarlier') as the reader nears the top, when the conversation has history(). The panel keeps
+ * the events its view was built from while that is so (this.events), reads the turns before the earliest one with
+ * history({ before }), and builds the view again from those followed by the events it had (src/host/history.js
+ * withEarlier): every item keeps the place its id gives it, and the page gets the view whole, its reset carrying
+ * `shift`, how many items came in above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }, and none read as 'earlier'
  * { ok: false, none: true }. onEarlier(older, before), optional, gets the turns read, so that the host can keep them
  * for a tab opened again.
  *
