@@ -65,6 +65,11 @@
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
  * and Agent calls (lib/claude-bash.js).
+ * On a stand-in whose model counts in a window of 200,000 tokens and its [1m] version in one of 1,000,000, a Claude Code
+ * conversation's context ring, the box over it and its Context usage dialog say one share of the window
+ * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
+ * model, and the model list draws the model in use as the Claude Code panel does (lib/t4-context-switch.js); a turn
+ * that answers only a dash or [[quiet]] leaves its session list row without the envelope (lib/t4-context-quiet.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3632,6 +3637,9 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('t4-context-ring')) await require('./lib/t4-context-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t4-context-switch')) await require('./lib/t4-context-switch').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t4-context-quiet')) await require('./lib/t4-context-quiet').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

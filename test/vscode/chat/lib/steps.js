@@ -74,6 +74,9 @@ const NEEDS = {
   'slow-reload': [],
   'outside-run': [],
   'claude-find': [],
+  't4-context-ring': [],
+  't4-context-switch': [],
+  't4-context-quiet': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
