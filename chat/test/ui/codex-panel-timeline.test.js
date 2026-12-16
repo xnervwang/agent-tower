@@ -127,6 +127,7 @@ test('the forked line on a Codex page: 13px words not underlined until the point
   assert.equal(styleOf(CSS, 'body.cx-tl #log .forked-from .forked-link:hover')['text-decoration'], 'underline', 'underlined under the pointer');
   const line = styleOf(CSS, 'body.cx-tl #log .forked-from.cx-forked .compaction-line');
   assert.equal(line['font-size'], '13px');
+  assert.equal(line['justify-content'], 'center', 'in the middle, with the rules or without them');
   assert.equal(line.gap, '32px');
   assert.equal(styleOf(CSS, 'body.cx-tl #log .forked-from.cx-forked').container, 'cx-fork / inline-size');
   assert.equal(styleOf(CSS, '.cx-fork-label').gap, '8px');

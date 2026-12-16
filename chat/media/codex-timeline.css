@@ -1287,11 +1287,12 @@ body.cx-tl #log .changes-card .changes-more:focus-visible {
 /* The line a forked conversation starts with, as Codex's page draws it (codex-timeline.js paintForked): Continued from
    chat in the link's colour after a branch icon 8px before it, in the log's words' size, underlined only under the
    pointer, at most 16rem before it is cut, a rule on either side 32px from them. Where the line is narrower than 32rem
-   the rules and the icon go and the words keep 32px from either side. */
+   the rules and the icon go and the words stay in the middle, 32px from either side at least. */
 body.cx-tl #log .forked-from.cx-forked {
   container: cx-fork / inline-size;
 }
 body.cx-tl #log .forked-from.cx-forked .compaction-line {
+  justify-content: center;
   gap: 32px;
   font-size: 13px;
 }
