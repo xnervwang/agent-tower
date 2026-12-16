@@ -356,7 +356,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     postHeld();
     followAccount();
     signInShown = false;
-    if (signInWanted()) { signInShown = true; say({ type: 'claudeSignIn', needed: true, ...(failedNow() ? { failed: true } : {}) }); }
+    signInShownFailed = false;
+    if (signInWanted()) { signInShown = true; signInShownFailed = failedNow(); say({ type: 'claudeSignIn', needed: true, ...(signInShownFailed ? { failed: true } : {}) }); }
   }
   /* Answers held message `holdId` with `choice`, as the engine's answerHeldMessage(): an "always" one the page sent
      without `confirmed` is asked here, each of the engine's confirmations in VS Code's modal, and answered again with
@@ -695,6 +696,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The page's card over the message box that signs in to Claude Code: shown while no sign-in is found, or after a turn
      the program ended for want of one, until a turn ends without that error or a sign-in is found. */
   let signInShown = false;
+  /* Whether the card shown says the last turn failed for want of a sign-in: a card shown while none was found takes that
+     line once a turn fails so. */
+  let signInShownFailed = false;
   let signInFailed = false;
   let signInFailedAt = 0;
   /* Never while claudeCode.disableLoginPrompt is on, as Claude Code's panel then never asks. A change of the process
@@ -702,9 +706,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function signInWanted() { return !loginPromptOff(vscode) && (failedNow() || signInMissing()); }
   function paintSignIn() {
     const want = signInWanted();
-    if (want === signInShown) return;
+    const failed = want && failedNow();
+    if (want === signInShown && failed === signInShownFailed) return;
     signInShown = want;
-    say({ type: 'claudeSignIn', needed: want, ...(want && failedNow() ? { failed: true } : {}) });
+    signInShownFailed = failed;
+    say({ type: 'claudeSignIn', needed: want, ...(failed ? { failed: true } : {}) });
   }
   let accountSub = null;
   let promptSub = null;

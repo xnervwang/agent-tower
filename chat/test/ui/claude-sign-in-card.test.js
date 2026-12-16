@@ -160,6 +160,25 @@ test('the host signs in on the conversation\'s channel; Anthropic Console asks S
   lone.x.dispose();
 });
 
+test('a card shown while no sign-in is found takes the refused line once a turn fails for want of one, and loses it after a turn that does not', () => {
+  const vscode = createFakeVscode();
+  const c = createFakeConversation();
+  Object.assign(c, { engine: 'claude', id: 'conv-sign2', cwd: '/w', readSessionChanges: async () => ({ files: [] }) });
+  const e = { accountInfo: () => ({ rows: [], links: [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['claude'] }] }), onDidChangeAccountInfo: () => ({ dispose() {} }) };
+  const posted = [];
+  const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: (m) => posted.push(m), passesWords: true });
+  const cards = () => posted.filter((m) => m.type === 'claudeSignIn');
+  x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(cards(), [{ type: 'claudeSignIn', needed: true }]);
+  x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.deepEqual(cards().pop(), { type: 'claudeSignIn', needed: true, failed: true });
+  x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'again' } });
+  assert.equal(cards().length, 2, 'said once');
+  x.onEvent({ type: 'turnEnd', reason: 'end' });
+  assert.deepEqual(cards().pop(), { type: 'claudeSignIn', needed: true }, 'still no sign-in: the card stays, without the line');
+  x.dispose();
+});
+
 test('a Codex page draws none of this card: only a Claude Code page has this part, and Codex keeps its own sign-in', () => {
   const PAGE_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(PAGE_JS, /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \? window\.ClaudeExtras\.create\(/);
