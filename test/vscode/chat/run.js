@@ -3991,6 +3991,10 @@ async function main() {
        fifths of its size outside a high contrast theme, whole once the switch is on, in a dark, a light and a high contrast
        theme, on the stand-in claude program (lib/claude-switch-off-knob.js). */
     if (!real && step('claude-switch-off-knob')) await require('./lib/claude-switch-off-knob').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The colour a change's code, numbers and marks are drawn in, each from its own colour, on a request card and on a
+       call's row, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-diff-code-fill.js). */
+    if (!real && step('claude-diff-code-fill')) await require('./lib/claude-diff-code-fill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
