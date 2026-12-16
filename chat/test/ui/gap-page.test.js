@@ -68,8 +68,8 @@ test('the page loads highlight.js before its own script, and colours its classes
   const { panel, chat } = setup();
   try {
     assert.match(panel.webview.html, /cdn-assets\/highlight\.min\.js"><\/script>\n<script src="[^"]*media\/kit\.js/);
-    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: document\.body\.dataset\.agent !== 'Codex', highlight: codeHtml \}\)/,
-      'a single line break is a line break, except on Codex\'s page');
+    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: true, highlight: codeHtml \}\)/,
+      'a single line break is a line break on every agent\'s page');
     for (const [cls, v] of [['keyword', 'debugTokenExpression-boolean'], ['string', 'debugTokenExpression-string'], ['number', 'debugTokenExpression-number'],
       ['title', 'symbolIcon-functionForeground'], ['type', 'symbolIcon-classForeground'], ['variable', 'symbolIcon-variableForeground'], ['comment', 'charts-green']]) {
       assert.match(CSS, new RegExp(`\\.hljs-${cls}\\b[^{]*\\{[^}]*--vscode-${v}`), cls);

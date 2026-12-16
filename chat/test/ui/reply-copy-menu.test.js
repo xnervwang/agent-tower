@@ -99,7 +99,7 @@ test('the extension says whether it knows the folder, and copies it for Copy wor
   } finally { chat.dispose(); }
 });
 
-test('a Codex conversation\'s Copy as Markdown is in the form Codex\'s page copies it: the title, each message, its work folded, its answer', () => {
+test('a Codex conversation\'s Copy as Markdown is in the form Codex\'s page copies it: the title, each message quoted, its work folded and quoted, its answer', () => {
   const items = [
     { kind: 'user', text: 'Fix the tests' },
     { kind: 'text', phase: 'commentary', text: 'Looking at them.' },
@@ -109,13 +109,13 @@ test('a Codex conversation\'s Copy as Markdown is in the form Codex\'s page copi
     { kind: 'user', text: 'Thanks' },
     { kind: 'text', text: 'Glad to help.' },
   ];
-  assert.equal(P.codexMarkdown(items, 'Tests'), [
-    '# Tests', 'Fix the tests',
-    '<details><summary>2 previous messages</summary>\n\nLooking at them.\n\n```bash\n$ npm test\n```\n\nSuccess\n</details>',
-    'They pass now.', 'Thanks', 'Glad to help.',
-  ].join('\n\n'));
+  assert.equal(P.codexMarkdown(items, 'Tests'), `${[
+    '# Tests', '> Fix the tests',
+    '<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>',
+    'They pass now.', '> Thanks', 'Glad to help.',
+  ].join('\n\n')}\n`);
   assert.ok(!P.codexMarkdown(items, 'Tests').includes('## You'), 'no headings for who wrote what');
-  assert.equal(P.codexMarkdown([], ''), '# Conversation', 'a conversation without a title');
+  assert.equal(P.codexMarkdown([], ''), '# Conversation\n', 'a conversation without a title');
   const one = P.codexMarkdown([{ kind: 'user', text: 'Go' }, { kind: 'text', phase: 'commentary', text: 'On it.' }, { kind: 'text', text: 'Done.' }], 'T');
   assert.match(one, /<summary>1 previous message<\/summary>/);
 });

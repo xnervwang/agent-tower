@@ -867,7 +867,7 @@ body.vscode-high-contrast .md pre code .code-line::after {
 }
 /* On every agent's page a table is drawn as the Claude Code panel's new look draws one: a rounded box with a code
    block's fill and an edge that shows only on a very dark page, no lines between its columns, a line over each row and
-   a stronger one under the head, the head in small strong type. On Codex's page it sits under Copy table (below). */
+   a stronger one under the head, the head in small strong type. On Codex's page it sits in a box of its own (below). */
 body .md table {
   margin: 0.85em 0 4px;
   border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
@@ -922,30 +922,12 @@ body.vscode-high-contrast .md table {
   line-height: 1;
   vertical-align: -1px;
 }
-/* A reply's table on Codex's page (chat.js wrapTables): Copy table at its top right, the table scrolling sideways under
-   it, faded at a side that has more. */
+/* A reply's table on Codex's page (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that
+   has more. */
 .md-table {
   display: flex;
   flex-direction: column;
   margin: 0 0 8px;
-}
-.md-table > .table-copy {
-  align-self: flex-end;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-bottom: 2px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--vscode-icon-foreground, var(--vscode-foreground));
-  cursor: pointer;
-}
-.md-table > .table-copy:hover {
-  background: var(--vscode-toolbar-hoverBackground);
 }
 .md-table > .table-scroll {
   overflow-x: auto;
@@ -1422,6 +1404,10 @@ body.vscode-high-contrast .exit-code {
 
 /* ---------- requests: the open one sits right above the message box ---------- */
 
+/* A request's card takes the focus on a click, for Enter to answer it (chat.js P.enterAnswers), and draws no ring for it. */
+.permission:focus {
+  outline: none;
+}
 /* Centred on the panel like the message box: the log's right padding is 15px wider than its left. The sticky position
    counts the log's bottom padding, which is the bottom bar's height, so with the log scrolled away from its end the
    request still sits just above the bar's fading strip, as it does at the end. */
@@ -2141,6 +2127,27 @@ body .permission.settled {
 .notice.level-local.line-warning .warning-head {
   font-weight: 500;
   color: var(--at-ink-strong, var(--vscode-foreground));
+}
+/* The line that says a conversation's messages could not be read (chat.js applyHistoryFailed), at the top of the log:
+   its Retry a link after the words. */
+.notice.load-line[hidden] {
+  display: none;
+}
+.notice.load-line .load-retry {
+  margin-left: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.notice.load-line .load-retry:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.notice.load-line .load-retry:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 /* Its inline code (chat.js codeSpans), as a reply's. */
 .notice.level-local code {
@@ -3670,18 +3677,58 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
 .goal-edit-cover[hidden] {
   display: none;
 }
+/* As Codex's own box: the goal's mark in a small rounded square over the title, × at the top right, the title larger. */
 .goal-edit {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: min(100%, 480px);
-  padding: 12px;
+  gap: 12px;
+  width: min(100%, 420px);
+  padding: 20px;
   border: 1px solid var(--vscode-widget-border, var(--rule));
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
 }
+.goal-edit-mark {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 10px;
+  color: var(--vscode-foreground);
+}
+.goal-edit-mark .codicon {
+  font-size: 18px;
+}
+.goal-edit-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.goal-edit-close:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.goal-edit-close:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
 .goal-edit-title {
+  font-size: 16px;
   font-weight: 600;
 }
 .goal-edit-text {
