@@ -79,7 +79,7 @@ const path = require('path');
 const url = require('url');
 const noticeTime = require('../shared/notice-time');
 const { openPlan: openPlanText } = require('./codex-timeline');
-const { loginPromptOff, launchAffected } = require('./claude-settings');
+const { loginPromptOff, loginPromptAffected, launchAffected } = require('./claude-settings');
 const page = require('../../media/claude-extras');
 
 const CHANGES_SCHEME = 'agenttowerchat-changes';
@@ -683,8 +683,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   let signInShown = false;
   let signInFailed = false;
   let signInFailedAt = 0;
-  /* Never while claudeCode.disableLoginPrompt is on, as Claude Code's panel then never asks. A change of the process
-     wrapper or of the channels clears a failed turn's part (claude-settings.js launchAffected). */
+  /* Never while the setting that turns the prompt off is on (claude-settings.js loginPromptOff), as Claude Code's panel
+     then never asks. A change of the process wrapper or of the channels clears a failed turn's part (launchAffected). */
   function signInWanted() { return !loginPromptOff(vscode) && (failedNow() || signInMissing()); }
   function paintSignIn() {
     const want = signInWanted();
@@ -702,7 +702,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
           /* A turn that ended for want of a sign-in says nothing once the program is started otherwise. */
           const launch = launchAffected(ev);
           if (launch) signInFailed = false;
-          if (launch || ev.affectsConfiguration('claudeCode.disableLoginPrompt')) paintSignIn();
+          if (launch || loginPromptAffected(ev)) paintSignIn();
         });
       } catch (_) { promptSub = null; }
     }
