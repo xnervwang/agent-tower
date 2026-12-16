@@ -4007,6 +4007,10 @@ async function main() {
        "Stopped: " before it for a call that did not make it, in a dark and a light theme, on the stand-in claude program
        (lib/claude-diff-name.js). */
     if (!real && step('claude-diff-name')) await require('./lib/claude-diff-name').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The tracks of a Claude Code page's switches and the knob of one that is on, as the Claude Code panel's new look
+       draws them in the model popup and the command menu, in a dark, a light and a high contrast theme and with the
+       system's forced colours, on the stand-in claude program (lib/claude-switch-parts.js). */
+    if (!real && step('claude-switch-parts')) await require('./lib/claude-switch-parts').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
