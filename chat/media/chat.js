@@ -12942,6 +12942,12 @@
     /* The / and @ lists and the model menu stand over the box's panel, out of the bar's flow (chat.css #menu,
        #modelMenu): their bottom is as high over the dock's foot as the panel's top. */
     if (f.height) putVar(dock, '--over-box', `${dock.getBoundingClientRect().bottom - boxPanelTop(form).getBoundingClientRect().top}px`);
+    /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
+       the empty page's words keep their place on the page clear of (chat.css #welcome::before). */
+    if (welcomeEl && mid) {
+      const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);
+      putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);
+    }
   };
   floatH();
   /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
