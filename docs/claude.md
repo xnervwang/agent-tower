@@ -377,6 +377,8 @@ In `agentTower.chat.claude.channels`, you list one channel for each way you want
 
 New conversations use the first channel in your list. The default has one entry with `name` set to `Claude Code` and no other fields.
 
+Even after a window reload, reordering your list or adding or removing other channels does not move a conversation off the channel it used for its first message. If you remove the conversation's channel, it continues on the first channel that uses the removed channel's Claude Code configuration folder (`CLAUDE_CONFIG_DIR`) or moves to the first channel in your list if none uses that folder. When the program starts again on your next message, the chat page shows `Couldn’t load this session’s saved history, so it can’t be continued.` if none of the channels in your list has the conversation's history in its configuration folder.
+
 If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
 
 ![The message box of a Claude Code conversation that has two channels](../images/shots/claude-channel-picker.png)

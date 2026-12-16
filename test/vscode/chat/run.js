@@ -4038,6 +4038,172 @@ async function main() {
        its count of lines in the quiet ink, while its request waits and once declined, in a dark, a light and a high
        contrast theme; once allowed, the lines it changed, on the stand-in claude program (lib/claude-write-own-text.js). */
     if (!real && step('claude-write-own-text')) await require('./lib/claude-write-own-text').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The words at the end of a call's row, No output and Fetched in the quiet ink and Declined and Stopped in a pill, at
+       the panel's secondary size, in a dark, a light and the two high contrast themes, on the stand-in claude program
+       (lib/claude-row-state.js). */
+    if (!real && step('claude-row-state')) await require('./lib/claude-row-state').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The page's well by where the page is, the editor's background in a light theme's side bar, and the model menu's
+       switch drawn on it, on the stand-in claude program (lib/claude-side-well.js). */
+    if (!real && step('claude-side-well')) await require('./lib/claude-side-well').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The stops of Tab in the model menu of a Claude Code and an OpenCode page: one Tab from the button the menu opens from
+       reaches the effort slider, as in the Claude Code panel's model menu, on the stand-in claude program
+       (lib/claude-model-menu-tab.js). */
+    if (!real && step('claude-model-menu-tab')) await require('./lib/claude-model-menu-tab').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The row of the menu of places and the question card's answer under the pointer as Claude Code's panel draws them,
+       in two high contrast themes, Dark Modern and Light Modern, on the stand-in claude program (lib/claude-hc-hover.js). */
+    if (!real && step('claude-hc-hover')) await require('./lib/claude-hc-hover').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model the Agent map's card of a Claude Code conversation names after "Main agent": the name the model button
+       gives it, the model the Default resolves to once Default is picked, in a dark and a light theme, on the stand-in
+       claude program (lib/claude-map-model-name.js). */
+    if (!real && step('claude-map-model-name')) await require('./lib/claude-map-model-name').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's question about a folder it does not trust on the side bar's empty Claude Code page, asked once the
+       page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-trust-line.js). */
+    if (!real && step('claude-trust-line')) await require('./lib/claude-trust-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The prompt before a command on Claude Code's request card, ">" for a PowerShell command and "$" for a bash one, as
+       the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-powershell-prompt.js). */
+    if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* How wide the column of a Claude Code page is and so an edit's row and its box, as the panel lays its column out:
+       centred and 1280px at most, its right edge the panel's with the rail turned off and 35px beside the scrollbar
+       while it is on, an open request as wide as the message box, at three widths and in a light theme, on the
+       stand-in claude program (lib/claude-row-width.js). */
+    if (!real && step('claude-row-width')) await require('./lib/claude-row-width').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The height Claude Code's second answer keeps once its menu of places has been opened, as the panel keeps it: on a
+       page made wider and with a shorter place picked, on the stand-in claude program (lib/claude-place-hold.js). */
+    if (!real && step('claude-place-hold')) await require('./lib/claude-place-hold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The tips of the places in the menu of places of Claude Code's request card beside the menu, from the pointer and
+       from the keys, wide and narrow, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-place-tip.js). */
+    if (!real && step('claude-place-tip')) await require('./lib/claude-place-tip').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colours of a stretch of Claude Code's request card for an Edit that begins, after a count of lines left out,
+       inside a string running over several lines, coloured from the line above it as a call's row is, in a dark and a
+       light theme, on the stand-in claude program (lib/claude-card-above.js). */
+    if (!real && step('claude-card-above')) await require('./lib/claude-card-above').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's Sandbox dialog scrolling inside as the Status dialog does, 600px wide, and the keys that scroll both,
+       in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-sandbox-scroll.js). */
+    if (!real && step('claude-sandbox-scroll')) await require('./lib/claude-sandbox-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The box for an answer of one's own on Claude Code's question card, once Other is picked, as the Claude Code panel
+       draws it: its place and size, its placeholder, words, edge, ring and fill with the focus in it and elsewhere, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-other-box.js). */
+    if (!real && step('claude-other-box')) await require('./lib/claude-other-box').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where a long command's box and the row under it meet on Claude Code's command card: the command's end 2ch in with
+       the box's own ↳ before its rows, its hyphenated words whole; a command of many lines counted by its lines; a chain
+       given its rows, as on the Claude Code panel, in a dark, a light and a high contrast theme, on the stand-in claude
+       program (lib/claude-command-end.js). */
+    if (!real && step('claude-command-end')) await require('./lib/claude-command-end').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The arrow keys on Claude Code's question card, which move the focus between the answers and pick none, Enter and
+       Space picking, as the Claude Code panel's new look takes them, in a dark, a light and a high contrast theme, on the
+       stand-in claude program (lib/claude-ask-arrows.js). */
+    if (!real && step('claude-ask-arrows')) await require('./lib/claude-ask-arrows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The answers of Claude Code's command card and plan card 4px apart in a dark and a light theme and 8px apart in
+       both high contrast themes, as the Claude Code panel's new look keeps them, on the stand-in claude program
+       (lib/claude-hc-answer-gap.js). */
+    if (!real && step('claude-hc-answer-gap')) await require('./lib/claude-hc-answer-gap').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The placeholders of the request card's box for other words and of the question card's box for Other cut with an
+       ellipsis when the box is too narrow, as the Claude Code panel's new look cuts them, in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-placeholder-ellipsis.js). */
+    if (!real && step('claude-placeholder-ellipsis')) await require('./lib/claude-placeholder-ellipsis').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A mouse button pressed on the menu of places of a Claude Code request moving no focus, as the Claude Code panel's
+       new look has it: on an item, on the menu's edge, the keys still moving the focus (lib/claude-place-menu-press.js). */
+    if (!real && step('claude-place-menu-press')) await require('./lib/claude-place-menu-press').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Each agent's page in the Claude Code panel's quiet ink, in a dark, a light and a high contrast theme (lib/page-quiet-ink.js). */
+    if (!real && step('page-quiet-ink')) await require('./lib/page-quiet-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The colour a request card's command lines and the boxes of a WebFetch's address and a WebSearch's query are drawn
+       in, each from its own colour, in a dark theme with its own text colour and with one the lift changes, a light and a
+       high contrast theme, on the stand-in claude program (lib/claude-card-fill.js). */
+    if (!real && step('claude-card-fill')) await require('./lib/claude-card-fill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The tracks of a Claude Code page's switches and the knob of one that is on, as the Claude Code panel's new look
+       draws them in the model popup and the command menu, in a dark, a light and a high contrast theme and with the
+       system's forced colours, on the stand-in claude program (lib/claude-switch-parts.js). */
+    if (!real && step('claude-switch-parts')) await require('./lib/claude-switch-parts').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The numbers of the lines of an edit's and a write's row once their requests are answered, in a dark, a light and a
+       high contrast theme, on the stand-in claude program (lib/claude-row-numbers.js). */
+    if (!real && step('claude-row-numbers')) await require('./lib/claude-row-numbers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The effort slider while the program has not said the level it applies, and a model whose entry leaves
+       supportsEffort out, on the stand-in claude program (lib/claude-effort-auto.js). */
+    if (!real && step('claude-effort-auto')) await require('./lib/claude-effort-auto').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where the keys pressed in the menu of places of a Claude Code request go, as from the Claude Code panel's menu: on to
+       VS Code, answering nothing, but for those that move in it (lib/claude-place-menu-keys.js). */
+    if (!real && step('claude-place-menu-keys')) await require('./lib/claude-place-menu-keys').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* What a screen reader says for the count of a call's row on a Claude Code and an OpenCode page, an image named "1 line
+       added, 1 removed" or a new file's "3 lines added", in a dark and a light theme, on the stand-in claude program
+       (lib/claude-count-label.js). */
+    if (!real && step('claude-count-label')) await require('./lib/claude-count-label').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The underline of the characters a changed line changed, on Claude Code's request card and in its row, in a dark, a
+       light and both high contrast themes, on the stand-in claude program (lib/claude-word-underline.js). */
+    if (!real && step('claude-word-underline')) await require('./lib/claude-word-underline').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The second answer of a Claude Code request whose rule is a long command: the rule's name cut to its first 28 and
+       last 22 characters with " … " between them, the command in full its tooltip, its words kept whole, the card 314
+       and 230 pixels wide in a dark and a light theme, on the stand-in claude program (lib/claude-rule-name-cut.js). */
+    if (!real && step('claude-rule-name-cut')) await require('./lib/claude-rule-name-cut').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Open diff on a Claude Code page's Edit rows about 346 pixels wide: none, and no arrow, while an Edit's request
+       waits; once done, the rounded square with a plus over a minus the panel draws, the icon size in the quiet ink, its
+       right edge 6px before the counts; none while the row's change is folded away; in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-open-diff.js). */
+    if (!real && step('claude-open-diff')) await require('./lib/claude-open-diff').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colour of the page's thin lines, the line under the header and the message box's edge, from the panel's text
+       colour as the Claude Code panel's new look works its own out, in a dark theme as it is, in a dark and a light one
+       whose text colour is a middling grey and in two high contrast themes, on the stand-in claude program
+       (lib/claude-hairline.js). */
+    if (!real && step('claude-hairline')) await require('./lib/claude-hairline').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The first Claude Code conversation in a new home folder, its message sent the moment the folder is trusted and
+       before the program has listed its models: the message reaches the program in auto mode and the page says Auto, on
+       the stand-in claude program (lib/claude-fresh-first-send.js). */
+    if (!real && step('claude-fresh-first-send')) await require('./lib/claude-fresh-first-send').run({ page, call, check, shot, until, frameWith, root });
+    /* Where a model picked from a Claude Code page's list goes: kept with its conversation by default, the user settings
+       untouched; with agentTower.chat.rememberModelPerConversation off, saved as the user settings' model as Claude Code's
+       panel saves it, Default taking it out, a settings file that is a link staying one; and which row the next new
+       conversation's list checks, on the stand-in claude program (lib/claude-model-saved.js). */
+    if (!real && step('claude-model-saved')) await require('./lib/claude-model-saved').run({ page, call, check, shot, until, sleep, folder: p.folder, root, user: p.user });
+    /* The close button in the head of Status, Slash commands, Context usage and Claude in Chrome: the one cross the
+       panel's dialogs share, drawn in lines, in four themes, on the stand-in claude program (lib/claude-dialog-close.js). */
+    if (!real && step('claude-dialog-close')) await require('./lib/claude-dialog-close').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's prompt suggestions on a third-party provider: none with the channel choosing Amazon Bedrock, the idle
+       box saying Ask Claude in a dark and a light theme, and the suggestion with CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION on,
+       on the stand-in claude program (lib/claude-suggestion-provider.js). */
+    if (!real && step('claude-suggestion-provider')) await require('./lib/claude-suggestion-provider').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The characters of a command that do not show as what they are, each in a box of its own on Claude Code's command
+       card, their lines not split into steps and the card's words on them for a screen reader, shown as a caution while
+       the page is read out, as the Claude Code panel marks them, in a dark, a light and a high contrast theme, on the
+       stand-in claude program (lib/claude-command-odd.js). */
+    if (!real && step('claude-command-odd')) await require('./lib/claude-command-odd').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The room between a call's name and the file's name on a Read's, an Edit's, a Write's and a NotebookEdit's row of a
+       file at the top of the workspace folder, which draws no folder, as on a row that does, on the stand-in claude
+       program (lib/claude-root-name-gap.js). */
+    if (!real && step('claude-root-name-gap')) await require('./lib/claude-root-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The dots of a Claude Code page's call rows: a hollow ring in the quiet ink on a declined, a stopped and an
+       interrupted call and on one the turn left running, as the Claude Code panel's new look draws them, the filled
+       green and red dots of the others, in Dark 2026, Light 2026 and the two high contrast themes, on the stand-in
+       claude program (lib/claude-row-dot.js). */
+    if (!real && step('claude-row-dot')) await require('./lib/claude-row-dot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row of a Claude Code Edit while its own permission request waits with its card open, its head no button that
+       opens nothing, and given back once the card is folded or answered, in a dark and a light theme, on the stand-in
+       claude program (lib/claude-row-waits.js). */
+    if (!real && step('claude-row-waits')) await require('./lib/claude-row-waits').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The kinds the names and marks of a change's code and of a reply's code block are coloured in, as the Claude Code
+       panel's new look tells them: names as variables, properties and functions, = and * as operators, a script's => as
+       a declaration, a changed number in the strong ink, on the request cards, the calls' rows and a code block, in a
+       dark and a light theme, on the stand-in claude program (lib/claude-code-kinds.js). */
+    if (!real && step('claude-code-kinds')) await require('./lib/claude-code-kinds').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The prompt cache's clock once the cache is cold, its icon alone in a box 20 by 26 pixels as the Claude Code panel's
+       new look draws it, after the context ring under the message box of a Claude Code page in a side bar 240, 300 and
+       344 pixels wide, in a dark and a light theme, on the fake backend (lib/claude-cache-clock-room.js). */
+    if (!real && step('claude-cache-clock-room')) await require('./lib/claude-cache-clock-room').run({ page, call, ext, check, shot, until, sleep, folder: p.folder });
+    /* The focus ring of a high contrast theme round a Claude Code page's message box under the auto mode line, as the
+       Claude Code panel rings its input under a notice: the part under the line ringed 2px in the focus colour and the
+       line keeping its own edge, and no ring with the focus on the line's Learn more, in Default High Contrast and
+       Default High Contrast Light, on the stand-in claude program (lib/claude-mode-line-hc-focus.js). */
+    if (!real && step('claude-mode-line-hc-focus')) await require('./lib/claude-mode-line-hc-focus').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The menu of places once the keys move its focus as Claude Code's panel draws it: marked "keys", the row with the
+       focus on the fill and framed by a line of the accent in place of its ring, in two high contrast themes, Dark Modern
+       and Light Modern, on the stand-in claude program (lib/claude-place-keys.js). */
+    if (!real && step('claude-place-keys')) await require('./lib/claude-place-keys').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The words a call's count has before its numbers, as the panel's new look writes them: "3 lines · +1 −2" on a
+       Write over a .env file, whose row shows the text written as a whole file, and "Up to +700 −700" on the card and
+       the row of an Edit too large to compare in full, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-count-lead.js). */
+    if (!real && step('claude-count-lead')) await require('./lib/claude-count-lead').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The line across a Claude Code page's log once Default is picked again from the model menu, which names the model
        the program set, and the menu's foot on the inside of the message box's edge, in a dark and a light theme, on the
        stand-in claude program (lib/claude-switch-default.js). */

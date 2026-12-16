@@ -9,7 +9,7 @@
  * with the nearest line with text above it, and media/claude-card-diff.js openingOf and codeOf, which colour from it):
  * a stretch that begins inside a string running over several lines, after the lines that open it are left out, is
  * coloured as the rest of that string and the code after it as code; a stretch whose first line opens such a string,
- * or leaves it unclear, is coloured from its first line; the request card's lines carry no line above.
+ * or leaves it unclear, is coloured from its first line; the request card's lines carry the same line above.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -60,16 +60,14 @@ test('between two hunks numbered as in the file, the line above the second\'s ke
   assert.deepEqual(aboves(met), [['a', undefined], ['b', undefined], ['~3', undefined], ['f', 'e'], ['g', undefined]], 'two hunks that meet are one run');
 });
 
-test('the rows given in are left as they are, and the request card\'s lines carry no line above', () => {
+test('the rows given in are left as they are, and the request card\'s lines carry the same line above', () => {
   const list = rows('1:a', '2:b', '3:c', '-4:d', '+4:D', '5:e', '6:f', '7:g', '8:h', '-9:i');
   const change = edit(list);
   const t = RX.rowContext(change);
   assert.ok(t.rows.some((r) => r.above === 'b'));
   assert.ok(change.rows.every((r) => !('above' in r)), 'the change itself is left as it was');
   assert.equal(RX.rowContext(change), t, 'asked again, the same object');
-  assert.ok(RC.cardRows(list).every((r) => !('above' in r)), "the card's rows, thinned by the same rule, carry none");
-  const without = (r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'above'));
-  assert.deepEqual(t.rows.map(without), RC.cardRows(list), 'past the line above, the same rows as the card');
+  assert.deepEqual(t.rows, RC.cardRows(list), "the card's rows, thinned by the same rule, carry the same line above (claude-card-above.test.js)");
 });
 
 test('quotes on a stretch\'s first line that close a string running over several lines are told from those that open one', () => {

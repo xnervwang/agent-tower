@@ -1,0 +1,12 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The words before a row's counts ("3 lines · ", "Up to "), and a whole text's line count where it has no counts
+   (media/claude-count-lead.js), in the panel's quiet ink at 12/13 of the chat's text with figures all one width, as
+   the Claude Code panel's new look writes them on a call's row. */
+body:not([data-agent="Codex"]) .tool-state > .n-lead {
+  color: var(--cc-quiet, var(--muted));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-variant-numeric: tabular-nums;
+}

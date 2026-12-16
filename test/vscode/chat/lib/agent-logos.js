@@ -653,4 +653,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, settings, WANT };
+module.exports = { run, settings, WANT, panelInks };
