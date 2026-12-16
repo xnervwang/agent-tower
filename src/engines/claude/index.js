@@ -114,8 +114,9 @@
  * unresolved. The next host offers those runners to adopt(), which opens the conversation of each one left as it runs
  * and has it take the program on (conversation.js takeOver()), giving those conversations back to the host, whose
  * start() has them go on (goOn()); it lets each one kept finishing run to its end, reading none of its output: that
- * conversation opens there from its transcript, a message sent to it waits for that program to exit (processes.js
- * settle()), and the turns it added show once it has (catchUp()). adopt() stops a runner kept otherwise.
+ * conversation opens there from its transcript, the turn that program runs shown running and what it writes to the
+ * transcript given as it comes until it exits (conversation.js history(), left-turn.js), and a message sent to it waits
+ * for that program to exit. adopt() stops a runner kept otherwise.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -138,7 +139,7 @@ const sessions = require('./sessions');
 const deletion = require('./deletion');
 const { baseModel, withMillionMark } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
-const { createProcesses, createLaunches, runningJob } = require('./processes');
+const { createProcesses, createLaunches, runningJob, descendsFrom } = require('./processes');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
@@ -604,8 +605,11 @@ function createEngine(ctx = {}) {
     const drivenBy = (pid) => (driven || (driven = drivenElsewhere(snap))).has(pid);
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids, start: snap.startOf, own: snap.descendsFrom })) {
+        /* A process an earlier window left finishing a turn is not elsewhere, nor the program a launcher of it runs (a
+           wrapper script's claude), whose session record names the conversation. */
         const left = snap.left(id);
-        const shown = list.filter((p) => p.machine || !left.includes(p.pid));
+        const under = typeof snap.descendsFrom === 'function' ? snap.descendsFrom : descendsFrom;
+        const shown = list.filter((p) => p.machine || !(left.includes(p.pid) || (left.length > 0 && under(p.pid, left))));
         if (turns) {
           const t = sessions.turnOf(shown), was = turns.get(id);
           if (t && (!was || (t.status === 'waiting' && was.status !== 'waiting'))) turns.set(id, t);
