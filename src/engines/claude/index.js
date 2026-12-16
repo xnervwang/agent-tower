@@ -188,13 +188,15 @@ const ALIASES = Object.freeze([
   { value: 'haiku', displayName: 'Haiku', supportsEffort: false },
 ]);
 
-/* `efforts`: the levels the model takes, as the conversation's Effort option offers them (conversation.js options()). */
+/* `efforts`: the levels the model takes, as the conversation's Effort option offers them (conversation.js options()).
+   `resolvedModel`: the model the program runs for the entry, as its initialize answer names it (its Default's). */
 function modelInfo(m, known) {
   const value = String(m.value);
   const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
   return {
     id: `${PROVIDER}/${value}`, invokeId: value, name: String(m.displayName || value), vendor: 'Anthropic', providerId: PROVIDER,
     ...(m.description ? { description: String(m.description) } : {}),
+    ...(typeof m.resolvedModel === 'string' && m.resolvedModel ? { resolvedModel: m.resolvedModel } : {}),
     ...(m.supportsEffort === false ? {} : { efforts: levels.length ? levels : EFFORTS.slice() }),
     contextWindow: Number(m.contextWindow) || 200000, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
     supports: { tools: true, parallelTools: true, images: true, documents: true, temperature: false, promptCache: true,
