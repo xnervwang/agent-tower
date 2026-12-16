@@ -9,8 +9,9 @@
  * later update. On a Claude Code or OpenCode page the card that takes the remark's place is the step the remark was, a
  * red dot on the line down to the call (.tl.part-broken-step and data-steps), whichever comes first; on a Codex page it
  * stays a box at the column's edge. The code run is media/chat.js's own: streaming, drawEntry, scheduleRender,
- * remarkRows, markLines and the rows from upsert to redrawRow, with the page's update handler's upsert-then-markLines
- * and drawFrame's drawing of the waiting rows.
+ * remarkRows, markLines, showStaged and the rows from upsert to redrawRow, with the page's update handler's
+ * upsert-then-markLines, drawFrame's drawing of the waiting rows, and the reset handler's staging of a conversation's
+ * rows before showStaged puts them on the page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,22 +47,34 @@ function node(tag = 'div', cls = '', text) {
   e.matches = (sel) => matches(e, sel);
   Object.defineProperty(e, 'nextSibling', { get() { return e.nextElementSibling; } });
   Object.defineProperty(e, 'firstElementChild', { get() { return e.children[0] || null; } });
+  Object.defineProperty(e, 'lastChild', { get() { return e.children[e.children.length - 1] || null; } });
+  /* A fragment put into an element puts its children there. */
+  const into = (put) => (...kids) => put(...kids.flatMap((k) => {
+    if (!k.fragment) return [k];
+    const moved = [...k.children];
+    for (const c of moved) c.parent = null;
+    k.children = [];
+    return moved;
+  }));
+  e.prepend = into(e.prepend.bind(e));
+  e.after = into(e.after.bind(e));
   return e;
 }
 
 /* A page of `agent` with a turn running. post() is the page's 'update': each item upserted, then the lines marked;
-   frame() draws the rows waiting for their words, the last first, as drawFrame does. A reply's words that hold WORD
-   throw while they are drawn, as Markdown a page cannot draw does. */
+   frame() draws the rows waiting for their words, the last first, as drawFrame does; reset() is the page's 'reset':
+   the items upserted into the staged rows, then put on the page by showStaged. A reply's words that hold WORD throw
+   while they are drawn, as Markdown a page cannot draw does. */
 function page(agent) {
   const code = [
     /\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     slice('\n  function drawEntry(e) {', '\n  function drawFrame() {'),
-    slice('\n  const NEW_LOOK = !CH;', '\n  function showStaged('),
+    slice('\n  const NEW_LOOK = !CH;', '\n  /* A streaming reply is drawn at the pace P.pacer sets'),
     slice('\n  function upsert(item) {', '\n  /* ---------- links to other conversations ---------- */'),
   ].join('\n');
   const log = node('div', 'log');
   log.root = true;
-  const document = { body: node('body') };
+  const document = { body: node('body'), createDocumentFragment: () => Object.assign(node('#fragment'), { fragment: true }) };
   document.body.root = true;
   const head = { status: 'running' };
   const toRender = new Set();
@@ -87,12 +100,16 @@ function page(agent) {
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
     'staged', 'keepQueuedLast', 'paintThinking', 'el', 'icon', 'api', 'console', 'AGENT', 'document', 'earlierEl', 'P', 'head', 'CH', 'CM',
-    'renderMarkdown', 'filesSeen', 'linksSeen', 'convLinksHere', 'unlinked', 'repaintPlanMarks', 'frame', 'requestAnimationFrame', 'drawFrame'];
+    'renderMarkdown', 'filesSeen', 'linksSeen', 'convLinksHere', 'unlinked', 'repaintPlanMarks', 'frame', 'requestAnimationFrame', 'drawFrame',
+    'held', 'paintFolds', 'letGo', 'schedulePin'];
   const values = [new Map(), [], [], new Map(), toRender, new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
     { postMessage: () => {} }, { error: () => {} }, agent, document, node('div', 'earlier'), P, head, null, null,
-    renderMarkdown, null, null, true, new Set(), () => {}, 0, () => 1, () => {}];
-  const rows = new Function(...names, `${code}\nreturn { upsert, markLines, drawEntry, scheduleRender };`)(...values);
+    renderMarkdown, null, null, true, new Set(), () => {}, 0, () => 1, () => {},
+    null, () => {}, () => {}, () => {}];
+  const rows = new Function(...names, `${code}
+return { upsert, markLines, drawEntry, scheduleRender,
+  reset: (items) => { resetting = true; try { for (const it of items) upsert(it); } finally { resetting = false; } showStaged(); } };`)(...values);
   draw = rows.scheduleRender;
   const post = (items) => { for (const it of items) rows.upsert({ at: 1000, ...it }); rows.markLines(); };
   const frame = () => { const waiting = [...toRender]; for (let i = waiting.length - 1; i >= 0; i--) { rows.drawEntry(waiting[i]); toRender.delete(waiting[i]); } };
@@ -103,7 +120,8 @@ function page(agent) {
     const what = /\bturn-broken\b/.test(c.className) ? `${/\btl\b/.test(c.className) && /\bpart-broken-step\b/.test(c.className) ? 'step ' : ''}card` : c.dataset.id;
     return c.dataset.steps ? `${what} ${c.dataset.steps}` : what;
   });
-  return { post, frame, shown, head, log };
+  const reset = (items) => rows.reset(items.map((it) => ({ at: 1000, ...it })));
+  return { post, frame, reset, shown, head, log };
 }
 
 const USER = { id: 'u1', kind: 'user', turn: 't1', text: 'Print a word.' };
@@ -218,6 +236,13 @@ for (const agent of ['Claude Code', 'OpenCode']) {
     p.post([{ ...CALL, fillThrows: true }]);
     p.frame();
     assert.deepEqual(p.shown(), ['u1', 'step card first', '[r1]', 'step card last', '[c1]']);
+  });
+
+  test(`${agent}: loaded with its conversation, a remark that cannot be drawn is the step it was`, () => {
+    const p = page(agent);
+    p.head.status = 'idle';
+    p.reset([USER, REMARK, CALL]);
+    assert.deepEqual(p.shown(), STEP);
   });
 
   test(`${agent}: a call of another turn after the remark leaves its card a box`, () => {
