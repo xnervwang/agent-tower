@@ -4172,6 +4172,29 @@ async function main() {
        file at the top of the workspace folder, which draws no folder, as on a row that does, on the stand-in claude
        program (lib/claude-root-name-gap.js). */
     if (!real && step('claude-root-name-gap')) await require('./lib/claude-root-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The dots of a Claude Code page's call rows: a hollow ring in the quiet ink on a declined, a stopped and an
+       interrupted call and on one the turn left running, as the Claude Code panel's new look draws them, the filled
+       green and red dots of the others, in Dark 2026, Light 2026 and the two high contrast themes, on the stand-in
+       claude program (lib/claude-row-dot.js). */
+    if (!real && step('claude-row-dot')) await require('./lib/claude-row-dot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row of a Claude Code Edit while its own permission request waits with its card open, its head no button that
+       opens nothing, and given back once the card is folded or answered, in a dark and a light theme, on the stand-in
+       claude program (lib/claude-row-waits.js). */
+    if (!real && step('claude-row-waits')) await require('./lib/claude-row-waits').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The kinds the names and marks of a change's code and of a reply's code block are coloured in, as the Claude Code
+       panel's new look tells them: names as variables, properties and functions, = and * as operators, a script's => as
+       a declaration, a changed number in the strong ink, on the request cards, the calls' rows and a code block, in a
+       dark and a light theme, on the stand-in claude program (lib/claude-code-kinds.js). */
+    if (!real && step('claude-code-kinds')) await require('./lib/claude-code-kinds').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The prompt cache's clock once the cache is cold, its icon alone in a box 20 by 26 pixels as the Claude Code panel's
+       new look draws it, after the context ring under the message box of a Claude Code page in a side bar 240, 300 and
+       344 pixels wide, in a dark and a light theme, on the fake backend (lib/claude-cache-clock-room.js). */
+    if (!real && step('claude-cache-clock-room')) await require('./lib/claude-cache-clock-room').run({ page, call, ext, check, shot, until, sleep, folder: p.folder });
+    /* The focus ring of a high contrast theme round a Claude Code page's message box under the auto mode line, as the
+       Claude Code panel rings its input under a notice: the part under the line ringed 2px in the focus colour and the
+       line keeping its own edge, and no ring with the focus on the line's Learn more, in Default High Contrast and
+       Default High Contrast Light, on the stand-in claude program (lib/claude-mode-line-hc-focus.js). */
+    if (!real && step('claude-mode-line-hc-focus')) await require('./lib/claude-mode-line-hc-focus').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The words a call's count has before its numbers, as the panel's new look writes them: "3 lines · +1 −2" on a
        Write over a .env file, whose row shows the text written as a whole file, and "Up to +700 −700" on the card and
        the row of an Edit too large to compare in full, in a dark and a light theme, on the stand-in claude program

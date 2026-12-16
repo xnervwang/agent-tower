@@ -235,6 +235,11 @@ const NEEDS = {
   'claude-suggestion-provider': [],
   'claude-command-odd': [],
   'claude-root-name-gap': [],
+  'claude-row-dot': [],
+  'claude-row-waits': [],
+  'claude-code-kinds': [],
+  'claude-cache-clock-room': [],
+  'claude-mode-line-hc-focus': [],
   'claude-count-lead': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

@@ -2696,6 +2696,9 @@
   /* A search's row with its pattern a part of its own on a Claude Code or OpenCode page, as the Claude Code panel's new
      look draws a Grep or a Glob (claude-search-row.js). */
   const SR = AGENT !== 'Codex' && window.ClaudeSearchRow ? window.ClaudeSearchRow : null;
+  /* A change's row that opens nothing while its own permission request waits with its card open, on a Claude Code or
+     OpenCode page, as the Claude Code panel's new look holds it (claude-row-waits.js). */
+  const HR = AGENT !== 'Codex' && window.ClaudeRowWaits ? window.ClaudeRowWaits : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -6884,6 +6887,12 @@
            result (paintRequest). */
         if (entry.el.classList.contains('mcp-bare')) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
+        /* Nor does a change's row while its own request waits with its card open (HR.holds; that card, once drawn,
+           draws this row again as it folds, unfolds or is answered). */
+        if (HR) {
+          const ask = item.permissionItem ? nodes.get(item.permissionItem) : null;
+          HR.paint(entry, HR.holds(item, ask && ask.item ? { decided: !!ask.item.decision, folded: foldedAsks.includes(ask.item.requestId) } : null));
+        }
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
@@ -6955,6 +6964,12 @@
         entry.fold.hidden = decided;
         entry.fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
         entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
+        /* The row of the call it asks for is held while this card is open (HR), and drawn again as that changes. */
+        if (HR && item.toolItem && entry.holdsCall !== (!decided && !folded)) {
+          entry.holdsCall = !decided && !folded;
+          const call = nodes.get(item.toolItem);
+          if (call && call.item) fill(call, call.item);
+        }
         /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */
         entry.what.classList.toggle('mono', lines.mono);
         if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
@@ -13107,7 +13122,7 @@
     const toolHead = target.closest('.tool-head');
     if (toolHead) {
       const entry = nodes.get(toolHead.closest('[data-id]').dataset.id);
-      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking')) { setOpen(entry, !entry.open); fill(entry, entry.item); }
+      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { setOpen(entry, !entry.open); fill(entry, entry.item); }
     }
   });
   log.addEventListener('keydown', (e) => {

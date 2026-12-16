@@ -117,6 +117,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-rows.css'],
   /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
   ['media', 'claude-trust-line.css'],
+  /* A call's row held while its own permission request waits with its card open, after chat.css, whose pointer for a
+     call's head it replaces. */
+  ['media', 'claude-row-waits.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -165,6 +168,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
   ['media', 'claude-rule-name.js'],
+  ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
   ['media', 'claude-row-sides.js'],
@@ -175,6 +179,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],
   ['media', 'claude-diff-name.js'],
+  ['media', 'claude-row-waits.js'],
   ['media', 'claude-count-lead.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
