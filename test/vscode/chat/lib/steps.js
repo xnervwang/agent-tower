@@ -97,6 +97,8 @@ const NEEDS = {
   'claude-switch-account': [],
   'claude-transcripts': [],
   'claude-export': [],
+  'claude-signin-forced': [],
+  'claude-sidebar-signin': [],
   'claude-questions': [],
   'claude-editor-cards': [],
   'claude-peer-message': [],
