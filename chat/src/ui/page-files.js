@@ -62,6 +62,9 @@ const STYLES = Object.freeze([
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
+  /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
+     arrows of such a row it replaces. */
+  ['media', 'claude-ended-fold.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -90,6 +93,9 @@ const STYLES = Object.freeze([
   /* A call's row's file named as a link on a Claude Code or OpenCode page pointed at and in a high contrast theme,
      after chat.css, whose rules for that link it replaces. */
   ['media', 'claude-file-name-link.css'],
+  /* A Claude Code Read's range after its file's name, after tool-file-row.css, whose rules for the row's words it adds
+     to. */
+  ['media', 'claude-read-lines.css'],
   /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
   ['media', 'claude-card-fill.css'],
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
@@ -223,6 +229,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
+  ['media', 'claude-read-lines.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
@@ -245,6 +252,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-lines.js'],
   ['media', 'claude-command-edit.js'],
   ['media', 'claude-thumb-colors.js'],
+  ['media', 'claude-ended-fold.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

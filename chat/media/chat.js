@@ -2696,6 +2696,9 @@
   /* What a screen reader calls an open request's card and its details on a Claude Code or OpenCode page
      (claude-card-groups.js). */
   const CG = AGENT !== 'Codex' && window.ClaudeCardGroups ? window.ClaudeCardGroups : null;
+  /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
+     (claude-ended-fold.js). */
+  const EFOLD = AGENT !== 'Codex' && window.ClaudeEndedFold ? window.ClaudeEndedFold : null;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
      lays them out (claude-diff-columns.js, drawChange). */
   const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
@@ -2717,6 +2720,9 @@
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
+  /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
+     them (claude-read-lines.js). */
+  const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -3713,7 +3719,14 @@
       t.type = 'button';
       t.setAttribute('role', 'tab');
       t.append(el('span', 'q-tab-label', label));
-      t.addEventListener('click', (e) => { e.stopPropagation(); show(n); });
+      t.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const from = entry.qPage;
+        show(n);
+        /* On a Claude Code page a header that goes to another question takes the focus on to that question's answer,
+           as the panel's does; the header of the question shown keeps it. */
+        if (AGENT !== 'Codex' && entry.qPage !== from) focusAnswer(entry.qPage);
+      });
       return t;
     });
     tabs.append(...tabList);
@@ -3730,6 +3743,12 @@
       entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
       boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
       paintPages();
+    }
+    /* Puts the focus on question `n`'s picked answer, else on its first. */
+    function focusAnswer(n) {
+      const choices = [...boxes[n].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
+      const to = choices.find((i) => i.checked) || choices[0];
+      if (to) to.focus();
     }
     /* The question Next question goes to: the first unanswered one after this one, else before it. */
     entry.nextQuestion = () => {
@@ -5754,6 +5773,8 @@
         }
         if (FR) FR.lead(entry.name, entry.summary, document);
         entry.bodyBox = el('div', 'tool-body');
+        /* A Read's range after its file's name, in the lead with it (claude-read-lines.js). */
+        if (RL) { entry.range = el('span', 'tool-range'); entry.range.hidden = true; entry.summary.after(entry.range); }
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
         entry.inBox = inRow.row;
@@ -6636,6 +6657,7 @@
     entry.open = open;
     entry.el.classList.toggle('open', open);
     entry.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (EFOLD) EFOLD.expand(entry.state, open);
   }
 
   function fill(entry, item) {
@@ -6747,6 +6769,7 @@
         else put(entry.dir, parts ? parts.dir : '');
         entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
+        if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
         /* A web fetch's address is a link, in the colour of links, that opens the page outside the editor, as on the
            Claude Code panel (P.webAddress; the page's links open it). */
         const href = own && item.name === 'WebFetch' ? P.webAddress(item.summary) : '';
@@ -6806,6 +6829,9 @@
         /* A failed edit's or write's row says Failed at its right, as the Claude Code panel's new look does. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
+        /* A Read's lines at its row's right (claude-read-lines.js). */
+        entry.readLines = RL ? RL.endWords(item) : '';
+        entry.state.classList.toggle('read-lines', !!entry.readLines);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
@@ -6820,6 +6846,7 @@
         /* A call that runs has no word on any agent's page, as the Claude Code panel's new look draws one: its dot says
            it. */
         else if (item.state === 'running') entry.state.textContent = '';
+        else if (entry.readLines) entry.state.textContent = entry.readLines;
         /* A call that ended says what its result is called, where it has a name for it; the new look's rows do not count
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
@@ -6963,6 +6990,9 @@
           const ask = item.permissionItem ? nodes.get(item.permissionItem) : null;
           HR.paint(entry, HR.holds(item, ask && ask.item ? { decided: !!ask.item.decision, folded: foldedAsks.includes(ask.item.requestId) } : null));
         }
+        /* How a call ended, where it folds the row's change, is a button with the caret after it (claude-ended-fold.js);
+           after HR, which gives a row that is not held its arrow back, as this hides the row's arrow for the caret's. */
+        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change }), entry.open);
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;

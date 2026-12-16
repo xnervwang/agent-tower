@@ -190,7 +190,7 @@ test("the line's sheet: the box's edge without a bottom one, the amber tray, 12/
     return SHEET.slice(i, SHEET.indexOf('}', i));
   };
   const line = rule('body:not([data-agent="Codex"]) #dock > .trust-line');
-  for (const d of ['border: 1px solid var(--vscode-input-border, var(--rule));', 'border-bottom: none;', 'border-radius: 12px 12px 0 0;',
+  for (const d of ['border: 1px solid var(--at-hairline-strong);', 'border-bottom: none;', 'border-radius: 12px 12px 0 0;',
     'background: var(--cc-amber-tray);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);', 'line-height: 1.65;',
     'padding: 8px 6px 8px 11px;', 'gap: 7px;', 'min-height: calc(1lh + 17px);']) assert.ok(line.includes(d), d);
   assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--cc-edge\);/);

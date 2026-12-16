@@ -1,0 +1,15 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The range a Claude Code Read asked for, right after its file's name on its row (media/claude-read-lines.js
+   headWords), as the Claude Code panel's new look writes " (lines 10-13)" there: in the quiet ink at 12/13 of the
+   chat's text, weight 400, its space before it kept. Its lines at the row's right ("lines 1-5", endWords) are the
+   row's state, in claude-row-look.css's words. */
+body[data-agent="Claude Code"] .tool-head .tool-range {
+  flex: none;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 400;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  white-space: pre;
+}

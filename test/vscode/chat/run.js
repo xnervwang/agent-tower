@@ -4373,6 +4373,22 @@ async function main() {
        command menu's, the model popup's and the Status dialog's, in a dark, a light and both high contrast themes, and in the user's own colour from their settings, on the stand-in claude
        program (lib/claude-scrollbar-colors.js). */
     if (!real && step('claude-scrollbar-colors')) await require('./lib/claude-scrollbar-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A click on a header of the question card puts the focus on that question's picked answer, else its first, and the
+       header of the question shown keeps it, as on the Claude Code panel, in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-ask-tab-focus.js). */
+    if (!real && step('claude-ask-tab-focus')) await require('./lib/claude-ask-tab-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The lines a Claude Code Read reads on its row: the range after the file's name for a Read with an offset, and the
+       lines at the row's right for one with a limit that got them all or one the program cut short, as the Claude Code
+       panel's new look writes them, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-read-lines.js). */
+    if (!real && step('claude-read-lines')) await require('./lib/claude-read-lines').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The view of Claude Code's command card as the Claude Code panel works it out, the page less the blocks under the
+       card and the panel's button to the latest message, and the command box's height at most from it, on two page
+       heights and in a dark and a light theme, on the stand-in claude program (lib/claude-command-view.js). */
+    if (!real && step('claude-command-view')) await require('./lib/claude-command-view').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* How an edit's or a write's call ended and the caret after it as one button that folds the row's change, "Declined,
+       diff", in a dark, a light and both high contrast themes, on the stand-in claude program (lib/claude-ended-fold.js). */
+    if (!real && step('claude-ended-fold')) await require('./lib/claude-ended-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* How a Claude Code page's call rows draw a long line of their change, as the Claude Code panel's new look draws it:
        wrapped whole on a page 393 pixels wide, the rows it wraps onto 2 columns past its indent, an unchanged one on one
        row; cut on a page 346 pixels wide with "… N more characters" after it, Show more and Open diff under the lines, in
