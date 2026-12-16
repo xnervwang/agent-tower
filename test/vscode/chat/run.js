@@ -3949,6 +3949,9 @@ async function main() {
        Code panel's new look lays out the folder line, at several widths and in a dark, a light and a high contrast theme,
        on the stand-in claude program (lib/claude-creates-file.js). */
     if (!real && step('claude-creates-file')) await require('./lib/claude-creates-file').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row of a Write that made its file drawn as the whole file though its result gives the lines as a hunk, in a dark,
+       a light and a high contrast theme, on the stand-in claude program (lib/claude-create-whole.js). */
+    if (!real && step('claude-create-whole')) await require('./lib/claude-create-whole').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
