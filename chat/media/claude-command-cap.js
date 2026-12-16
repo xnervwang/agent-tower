@@ -9,9 +9,9 @@
  * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
  *
  * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
- *   lets a card rise into, at most the page's, less what is under the card as the panel counts it (underOf): what the
- *   bar under the log holds, without the fade over it and the room under the message box, and the button to the latest
- *   message, which the panel lays out there even while it is hidden. The card is at most its room (`--room`); the
+ *   lets a card rise into, at most the page's, less what is under the card as the panel sums it block by block
+ *   (underNow): the rows over the message box and the message box, and the button to the latest message, which the panel
+ *   lays out there even while it is hidden. The card is at most its room (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall is first given more room (takes): the card's room grows to the view
@@ -46,10 +46,9 @@
   function viewOf(logHeight, pageHeight, under) {
     return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
   }
-  /* What is under a card, as the panel sums the heights inside the edges of the blocks under its card: what the bar under
-     the log holds, `held` (the bar less its padding, which is the fade over it and the room under the message box), and
-     the button to the latest message inside its edge, `jump`, which the panel lays out over the message box even while
-     the button is hidden. */
+  /* What is under a card, as the panel sums the heights of the blocks under its card: the blocks over and of the message
+     box, `held`, and the button to the latest message inside its edge, `jump`, which the panel lays out over the message
+     box even while the button is hidden. */
   function underOf(held, jump) {
     return Math.max(0, held || 0) + Math.max(0, jump || 0);
   }
@@ -223,16 +222,27 @@
       scroll: { top: s.box.scrollTop, height: s.box.scrollHeight, client: s.box.clientHeight }, pad: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingBottom) || 0] };
   }
 
-  /* The card's view, from the page around it: the log, and under the card what the bar holds and the button to the latest
-     message, whose height is read from its style as it is not laid out while it is hidden. */
+  /* What is under the card on page `doc`, block by block as the panel sums them: each block of the dock laid out under
+     the log, the rows over the message box and the message box, with its edge (the panel's block holds its message
+     box's edge inside it); not a menu or a button placed over them, nor what the bar has around the dock. And the button
+     to the latest message, whose height is read from its style as it is not laid out while it is hidden. */
+  function underNow(doc) {
+    const win = doc.defaultView;
+    const dock = doc.getElementById('dock');
+    let held = 0;
+    for (const e of dock ? Array.from(dock.children) : []) {
+      if (!e.getClientRects().length) continue;
+      const place = win.getComputedStyle(e).position;
+      if (place !== 'absolute' && place !== 'fixed') held += e.offsetHeight;
+    }
+    const jump = doc.getElementById('toBottom');
+    return underOf(held, jump ? innerOf(win.getComputedStyle(jump)) : 0);
+  }
+  /* The card's view, from the page around it: the log, and what is under the card. */
   function viewNow(s) {
     const log = s.doc.getElementById('log');
-    const bar = s.doc.getElementById('bottom');
-    const jump = s.doc.getElementById('toBottom');
     const win = s.doc.defaultView;
-    const padding = (c) => (parseFloat(c.paddingTop) || 0) + (parseFloat(c.paddingBottom) || 0);
-    const held = bar ? bar.clientHeight - padding(win.getComputedStyle(bar)) : 0;
-    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(held, jump ? innerOf(win.getComputedStyle(jump)) : 0));
+    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underNow(s.doc));
   }
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is

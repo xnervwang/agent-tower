@@ -295,11 +295,12 @@ test('the page loads the row\'s sheet after claude-look.css and its script befor
 /* ---------- on a stand-in page ---------- */
 
 /* A small page for paint(): elements with children, classes, attributes, a style, scroll measures and a box (`rect`);
-   the frame callbacks it is given are run by flush(). Its bar under the log holds `held` inside a fade of 24px and 16px
-   under the message box, and its hidden button to the latest message is 28px high with a 1px edge, as on the page. */
+   the frame callbacks it is given are run by flush(). Under the log its dock holds a message box `held` high, and its
+   hidden button to the latest message is 28px high with a 1px edge, as on the page. */
 function page({ innerHeight = 899, log = 864, held = 109 } = {}) {
   const frames = [];
-  const ids = { log: { clientHeight: log }, bottom: { clientHeight: 24 + held + 16, offsetHeight: 24 + held + 16, own: { paddingTop: '24px', paddingBottom: '16px' } },
+  const ids = { log: { clientHeight: log },
+    dock: { children: [{ offsetHeight: held, getClientRects: () => [{}], own: { position: 'static' } }] },
     toBottom: { hidden: true, clientHeight: 0, own: { height: '28px', boxSizing: 'border-box', borderTopWidth: '1px', borderBottomWidth: '1px', paddingTop: '3px', paddingBottom: '3px' } } };
   const doc = {
     activeElement: null,

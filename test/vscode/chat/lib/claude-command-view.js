@@ -9,8 +9,8 @@
  * helper/stand-in-turns/claude-command-cap.js), its page 346 pixels wide. The view is the log's height and the 35px over
  * it, at most the page's, less the blocks under the card as the panel sums them: the message box and the rows over it,
  * and the panel's button to the latest message, 28px high inside a 1px edge, which it lays out even while it is
- * hidden. The fade over the bar and the 16px under the message box are not among them. The blocks are summed here from
- * the page's own boxes, apart from how media/claude-command-cap.js reads them.
+ * hidden. The fade over the bar, the 16px under the message box and a menu placed over it are not among them. The
+ * blocks are summed here from the page's own boxes.
  *   a long run of letters   the box held to 40% of the view, scrolling, no higher than that, as the card may squeeze it,
  *       on the page as high as the editor area and on one about three quarters of that, whose view is less by what the
  *       page is less.
@@ -38,15 +38,10 @@ function readView() {
   if (!box || !box.getClientRects().length) return null;
   const card = box.closest('.permission');
   const log = document.getElementById('log');
-  const bar = document.getElementById('bottom');
+  /* The blocks under the card: those of the dock laid out under the log, each with its edge, in whole pixels as the
+     panel's clientHeight gives them; not a menu or a button placed over them. */
   const inFlow = (e) => { const c = getComputedStyle(e); return e.getClientRects().length > 0 && c.position !== 'absolute' && c.position !== 'fixed'; };
-  /* A block's height with its margins, in whole pixels as the panel's clientHeight gives them. */
-  const outer = (e) => { const c = getComputedStyle(e); return e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom); };
-  const blocks = [];
-  for (const e of bar.children) {
-    if (e.id === 'dock') { for (const d of e.children) if (inFlow(d)) blocks.push({ name: d.id || d.className, height: outer(d) }); }
-    else if (inFlow(e)) blocks.push({ name: e.id || e.className, height: outer(e) });
-  }
+  const blocks = [...document.getElementById('dock').children].filter(inFlow).map((d) => ({ name: d.id || d.className, height: d.offsetHeight }));
   const c = getComputedStyle(box);
   const r = box.getBoundingClientRect();
   return {
