@@ -18,8 +18,8 @@
  * each row as drawn, so that two runs can be compared row by row. AGENT_TOWER_CHAT_BIG_LOAD=<n> runs n busy programs
  * meanwhile, and AGENT_TOWER_CHAT_BIG_NICE=<n> lowers the window's programs to that niceness: with the run started
  * under `taskset -c <a few cores>`, the busy programs and the window share those cores, as on a machine under load.
- * AGENT_TOWER_CHAT_BIG_PROFILE=1 also keeps a CPU profile of the window's page meanwhile, whose program draws the chat
- * page too, <out>/big-history-<agent>.cpuprofile, and prints the functions that took the most of it.
+ * AGENT_TOWER_CHAT_BIG_PROFILE=1 also keeps a CPU profile of the program that draws the chat page meanwhile, through the
+ * window's DevTools port, <out>/big-history-<agent>.cpuprofile, and prints the functions that took the most of it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -143,6 +143,33 @@ function below(pid) {
   return out;
 }
 
+/* A DevTools connection to the program that draws the chat page of conversation `id`, of the window whose user data
+   folder is `user`: the target of the page's frame, found by its body's data-conversation. { send(method, params),
+   close() }, or null. */
+async function pageTarget(user, id) {
+  const port = Number(String(fs.readFileSync(path.join(user, 'DevToolsActivePort'), 'utf8')).split('\n')[0]);
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  for (const t of list) {
+    if (!t.webSocketDebuggerUrl || !['iframe', 'page', 'webview', 'other'].includes(t.type)) continue;
+    const ws = new WebSocket(t.webSocketDebuggerUrl);
+    let n = 0;
+    const waiting = new Map();
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); } };
+    const opened = await new Promise((resolve) => { ws.onopen = () => resolve(true); ws.onerror = () => resolve(false); setTimeout(() => resolve(false), 5000); });
+    if (!opened) continue;
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const at = ++n;
+      waiting.set(at, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)));
+      ws.send(JSON.stringify({ id: at, method, params }));
+    });
+    const r = await Promise.race([send('Runtime.evaluate', { expression: 'document.body ? document.body.dataset.conversation || "" : ""', returnByValue: true }).catch(() => null),
+      new Promise((resolve) => setTimeout(() => resolve(null), 5000))]);
+    if (r && r.result && r.result.value === id) return { send, close: () => ws.close() };
+    ws.close();
+  }
+  return null;
+}
+
 /* The functions that took the most of a CPU profile's time (Profiler.stop's `profile`), as their own time: name,
    file:line and milliseconds, the top `n`. */
 function hotspots(profile, n = 15) {
@@ -160,9 +187,9 @@ function hotspots(profile, n = 15) {
 const max = (list) => list.reduce((a, b) => Math.max(a, b), 0);
 const round = (n) => Math.round(n * 10) / 10;
 
-/* t: { page, call, check, shot, until, sleep, frameWith, out, folder, proc } */
+/* t: { page, call, check, shot, until, sleep, frameWith, out, folder, proc, user } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, frameWith, out, folder, proc } = t;
+  const { page, call, check, shot, until, sleep, frameWith, out, folder, proc, user } = t;
   const load = Math.max(0, Number(process.env.AGENT_TOWER_CHAT_BIG_LOAD) || 0);
   const nice = Number(process.env.AGENT_TOWER_CHAT_BIG_NICE);
   if (Number.isInteger(nice) && nice > 0 && proc && process.platform === 'linux') {
@@ -185,12 +212,12 @@ async function run(t) {
       await chat.click('#input', { timeout: 30000 });
       await page.keyboard.type(FIRST);
       await chat.evaluate(() => document.activeElement && document.activeElement.blur());
-      /* With AGENT_TOWER_CHAT_BIG_PROFILE=1, the CPU profile while the page draws the view: of the window's page, whose
-         program runs the chat page's frame too. */
+      /* With AGENT_TOWER_CHAT_BIG_PROFILE=1, the CPU profile of the chat page's program while it draws the view. */
       let cdp = null;
       if (process.env.AGENT_TOWER_CHAT_BIG_PROFILE === '1') {
         try {
-          cdp = await page.context().newCDPSession(page);
+          cdp = await pageTarget(user, id);
+          if (!cdp) throw new Error('no DevTools target has the chat page');
           await cdp.send('Profiler.enable');
           await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
           await cdp.send('Profiler.start');
@@ -222,6 +249,7 @@ async function run(t) {
       if (cdp) {
         try {
           const { profile } = await cdp.send('Profiler.stop');
+          cdp.close();
           fs.writeFileSync(path.join(out, `big-history-${engine}.cpuprofile`), JSON.stringify(profile));
           hot = hotspots(profile);
         } catch (e) { console.log(`  note  big-history: the page's profile was not kept: ${e.message}`); }
