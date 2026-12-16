@@ -229,8 +229,19 @@ async function menu(t) {
   const under = (m, s) => (m ? m.rows.filter((r) => r.section === s).map((r) => r.text) : []);
   check(!!all && under(all, 'Settings').some((x) => /^Extension settings\b/.test(x)) && under(all, 'Codex').length > 0,
     'the "/" menu of a Codex page lists Extension settings under Settings, as every agent\'s page does, beside Codex\'s own section', all);
-  await shot('cx-composer-slash', { features: ['codex slash extension settings'], part: EDITOR,
-    expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
+  const sizes = await chat.evaluate(() => {
+    const menu = document.getElementById('menu');
+    const of = (n) => (n ? { size: parseFloat(getComputedStyle(n).fontSize), weight: getComputedStyle(n).fontWeight, text: n.textContent.trim() } : null);
+    const row = menu.querySelector('.menu-item.slash');
+    return { row: row ? parseFloat(getComputedStyle(row).fontSize) : 0, head: of(menu.querySelector('.panel-section')),
+      note: of([...menu.querySelectorAll('.menu-item.slash .menu-desc')].find((d) => d.textContent.trim())) };
+  });
+  const near = (got, want) => !!got && Math.abs(got.size - want) < 0.06;
+  check(near(sizes.head, sizes.row * 12 / 13) && sizes.head.weight === '500',
+    `a section's name is ${(sizes.row * 12 / 13).toFixed(2)}px in weight 500, 12/13 of the rows' ${sizes.row}px, as on a Claude Code page`, sizes);
+  check(near(sizes.note, sizes.row * 0.85), `the words beside a row's name are ${(sizes.row * 0.85).toFixed(2)}px, .85 of the rows' text, as on a Claude Code page`, sizes);
+  await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
+    expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
   check(!!ext && !!ext.rows[0] && /^Extension settings\b/.test(ext.rows[0].text) && ext.rows[0].lit && ext.rows[0].section === 'Settings',
     '"/ext" puts Extension settings first, lit, under Settings', ext);
