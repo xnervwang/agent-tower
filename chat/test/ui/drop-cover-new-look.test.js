@@ -42,7 +42,7 @@ test("its label: smaller padding, a small radius, regular weight on the raised f
   assert.match(label, /font-weight: 400;/);
 });
 
-test('a Codex page keeps its tint and solid frame in the focus colour', () => {
+test('a Codex page keeps its tint and dashed frame in the focus colour', () => {
   const cover = rule('#dropCover');
   assert.match(cover, /background: color-mix\(in srgb, var\(--vscode-focusBorder\) 15%, transparent\);\s*border: 2px dashed var\(--vscode-focusBorder\);/);
   assert.match(rule('#dropCover span'), /padding: 8px 16px;[\s\S]*font-weight: 500;/);
