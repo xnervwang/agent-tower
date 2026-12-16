@@ -155,6 +155,22 @@ body[data-agent="Codex"] {
   --at-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
   --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
 }
+/* A Codex page in a tab says on its body that the colour under it is the editor's (codex-chrome.css), which the root's
+   --at-bg, worked out from the root's --page-bg, does not follow; a dark theme's quiet ink shows its ground where the
+   text colour is above the .72 it is held to. So a Codex page works the quiet ink out again on its body, by the same
+   formulas, from the colour it is drawn on. */
+body[data-agent="Codex"] {
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 80%, var(--page-bg));
+  --at-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - 0.245) * 8, 0.3) * clamp(0, (0.6 - l) * 20, 1)));
+  --at-ink-quiet: rgb(from color-mix(in srgb, oklab(from var(--at-ink-faded) min(l, 0.72) a b / 1) 67%, var(--at-lift)) r g b / 1);
+}
+body.vscode-light[data-agent="Codex"] {
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--page-bg));
+  --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
+}
+body.vscode-high-contrast[data-agent="Codex"] {
+  --at-ink-quiet: var(--vscode-descriptionForeground);
+}
 
 html, body {
   height: 100%;
