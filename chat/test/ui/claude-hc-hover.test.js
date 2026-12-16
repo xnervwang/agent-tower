@@ -6,9 +6,9 @@
 /*
  * The row under the pointer, as the Claude Code panel's new look draws it, on a Claude Code or OpenCode page
  * (media/claude-look.css, media/claude-request-card.js rovePlaceMenu). In the menu of places the row under the pointer
- * is the one lit once the pointer has moved over the menu, which is then marked data-roving: the row with the focus
- * loses its fill and ring until the pointer leaves the menu or a key moves the focus, a key moving it on from the row
- * under the pointer. In a high contrast theme that row is on the list's hover fill inside a dashed 1px line of the
+ * is the one lit once the pointer has moved over the menu, which is then marked data-roving="pointer": the row with the
+ * focus loses its fill and ring until the pointer leaves the menu or a key moves the focus, a key moving it on from the
+ * row under the pointer and marking the menu "keys". In a high contrast theme that row is on the list's hover fill inside a dashed 1px line of the
  * accent; an answer of the question card under the pointer is framed so too while the focus is not on it, and on the
  * list's hover fill in a light high contrast theme.
  */
@@ -96,7 +96,7 @@ const beats = (x, y) => cmp(spec(x), spec(y)) > 0 || (cmp(spec(x), spec(y)) === 
 const P = 'body:not([data-agent="Codex"])';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
 const HCL = 'body.vscode-high-contrast-light:not([data-agent="Codex"])';
-const ROVING = `${P} .cc-place-menu[data-roving]`;
+const ROVING = `${P} .cc-place-menu[data-roving="pointer"]`;
 const ANSWER = '.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
 const FOCUSED = ':has(> input:not(.q-other):focus)';
 
@@ -120,12 +120,12 @@ test('the menu of places: the row under the pointer is filled only once the poin
 });
 
 test('the menu of places in a high contrast theme: the row under the pointer on the list\'s hover fill, inside a dashed 1px line of the accent unless the keys put the focus on it', () => {
-  assert.equal(of(`${HC} .cc-place-menu[data-roving] .cc-place-item:hover`).background, 'var(--vscode-list-hoverBackground)');
+  assert.equal(of(`${HC} .cc-place-menu[data-roving="pointer"] .cc-place-item:hover`).background, 'var(--vscode-list-hoverBackground)');
   const dashed = of(`${HC} .cc-place-item:hover:not(:focus-visible)`);
   assert.deepEqual([dashed.outline, dashed['outline-offset']], ['1px dashed var(--at-accent)', '-1px']);
   assert.equal(of('body.vscode-high-contrast', CHAT_RULES)['--at-accent'], 'var(--vscode-focusBorder)', 'the accent there the focus colour');
   assert.equal(of(`${HC} .cc-place-item:focus`).background, 'var(--vscode-list-hoverBackground)', 'the row with the focus on the same fill while the pointer is away');
-  assert.ok(beats(`${HC} .cc-place-menu[data-roving] .cc-place-item:hover`, `${ROVING} .cc-place-item:focus`), 'under the pointer the row with the focus keeps the fill');
+  assert.ok(beats(`${HC} .cc-place-menu[data-roving="pointer"] .cc-place-item:hover`, `${ROVING} .cc-place-item:focus`), 'under the pointer the row with the focus keeps the fill');
   assert.ok(beats(`${ROVING} .cc-place-item:focus`, `${HC} .cc-place-item:focus`), 'away from the pointer it loses it');
   assert.ok(beats(`${HC} .cc-place-item:hover:not(:focus-visible)`, `${P} .cc-place-item:focus`), 'the dashed line drawn on the row with the focus too');
   assert.equal(RULES.filter((r) => /:hover/.test(r.selector) && /cc-place-item/.test(r.selector) && 'outline' in r.decl && !r.selector.startsWith(HC)).length, 0, 'no dashed line in a dark or light theme');
@@ -141,7 +141,7 @@ test('the question card in a high contrast theme: an answer under the pointer fr
   assert.equal(of('body.vscode-high-contrast', CHAT_RULES)['--at-fill-hover'], 'transparent', 'a dark high contrast theme leaves it unfilled');
   assert.ok(beats(`${HCL} ${ANSWER}:hover`, `${ANSWER}:has(input:checked)`) && beats(`${HCL} ${ANSWER}:hover`, `${ANSWER}:hover`), 'the fill over a picked answer\'s too');
   assert.equal(of(`${ANSWER}:hover`, CHAT_RULES).background, 'var(--at-fill-hover, var(--pill-hover))', 'the fill every theme gives an answer under the pointer');
-  for (const s of [sel, `${HCL} ${ANSWER}:hover`, `${HC} .cc-place-item:hover:not(:focus-visible)`, `${HC} .cc-place-menu[data-roving] .cc-place-item:hover`]) {
+  for (const s of [sel, `${HCL} ${ANSWER}:hover`, `${HC} .cc-place-item:hover:not(:focus-visible)`, `${HC} .cc-place-menu[data-roving="pointer"] .cc-place-item:hover`]) {
     assert.ok(/^body[.\w-]*:not\(\[data-agent="Codex"\]\) /.test(s) && RULES.some((r) => r.selector === s), `${s}: in the sheet, and not for a Codex page`);
   }
 });
@@ -181,15 +181,15 @@ test('the menu of places is marked data-roving from the pointer\'s first move ov
   assert.equal(doc.activeElement, items[1], 'the pointer moves no focus');
 });
 
-test('while the pointer roves a key moves the focus on from the row under it, and the mark goes', () => {
+test('while the pointer roves a key moves the focus on from the row under it, and the menu is marked keys', () => {
   const { doc, menu, items, hover } = opened();
   fire(menu, 'pointermove');
   hover(items[2]);
   fire(menu, 'keydown', { key: 'ArrowDown' });
   assert.equal(doc.activeElement, items[3], 'the row after the one under the pointer, not after the one with the focus');
-  assert.equal(menu.getAttribute('data-roving'), null);
+  assert.equal(menu.getAttribute('data-roving'), 'keys');
   fire(menu, 'keydown', { key: 'ArrowDown' });
-  assert.equal(doc.activeElement, items[0], 'and on from the focus once the mark has gone');
+  assert.equal(doc.activeElement, items[0], 'and on from the focus once the keys have taken over');
 
   fire(menu, 'pointermove');
   hover(items[3]);
@@ -199,7 +199,7 @@ test('while the pointer roves a key moves the focus on from the row under it, an
   hover(null);
   fire(menu, 'keydown', { key: 'Home' });
   assert.equal(doc.activeElement, items[0], 'with no row under the pointer the keys move the focus as before');
-  assert.equal(menu.getAttribute('data-roving'), null);
+  assert.equal(menu.getAttribute('data-roving'), 'keys');
 });
 
 test('a key that moves nothing leaves the mark and the focus', () => {

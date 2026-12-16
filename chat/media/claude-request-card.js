@@ -415,19 +415,30 @@
     if (key === 'End') return count - 1;
     return -1;
   }
-  /* As the panel's menu does, `menu` is marked data-roving from the first move of the pointer over it until the pointer
-     leaves it or a key moves the focus among `items`; while it is marked the row under the pointer is the one lit
-     (claude-look.css), and a key moves the focus on from that row. */
+  /*
+   * As the panel's menu does, `menu` is marked data-roving="pointer" as the pointer moves over it, and "keys" once a key
+   * moves the focus among `items` or picks one (keys()), or the focus comes into it shown as the keys put it
+   * (:focus-visible). The pointer leaving it marks it "keys" while the focus in it is shown so, else unmarks it. While it
+   * is marked "pointer" the row under the pointer is the one lit (claude-look.css); a key moves the focus on from that
+   * row (from()), and Enter or Space picks it (pressed()).
+   */
   function rovePlaceMenu(menu, items) {
-    const roving = () => menu.getAttribute('data-roving') === 'pointer';
-    menu.addEventListener('pointermove', () => { if (!roving()) menu.setAttribute('data-roving', 'pointer'); });
-    menu.addEventListener('pointerleave', () => { menu.removeAttribute('data-roving'); });
-    menu.addEventListener('keydown', (e) => {
-      if (!roving() || menuStep(0, e.key, items.length) < 0) return;
-      const under = items.find((b) => typeof b.matches === 'function' && b.matches(':hover'));
-      if (under) under.focus();
-      menu.removeAttribute('data-roving');
-    }, true);
+    const mark = () => menu.getAttribute('data-roving');
+    const shown = () => { try { return !!menu.querySelector(':focus-visible'); } catch (_) { return false; } };
+    const keys = () => { if (mark() !== 'keys') menu.setAttribute('data-roving', 'keys'); };
+    const under = () => (mark() === 'pointer' && items.find((b) => typeof b.matches === 'function' && b.matches(':hover'))) || null;
+    menu.addEventListener('pointermove', () => { if (mark() !== 'pointer') menu.setAttribute('data-roving', 'pointer'); });
+    menu.addEventListener('pointerleave', () => { if (shown()) keys(); else menu.removeAttribute('data-roving'); });
+    menu.addEventListener('focusin', () => { if (shown()) keys(); });
+    return {
+      keys,
+      /* The place among `items` a key moves the focus on from: the row under the pointer while the menu is marked
+         "pointer", else `active`'s. */
+      from: (active) => items.indexOf(under() || active),
+      /* While the menu is marked "pointer", the row under the pointer, or null between rows, the mark then "keys";
+         undefined otherwise. */
+      pressed: () => { if (mark() !== 'pointer') return undefined; const b = under(); keys(); return b; },
+    };
   }
 
   /* How long the pointer rests on a place, or the keys stay on it, before its tip shows; how long a tip the keys showed
@@ -544,8 +555,8 @@
    * Opens the menu of `places` under `anchor`, the element it is opened from, `place` checked, in document `doc`, and
    * puts it again whenever it or `card`, the request's card, changes size (menuSpot). The anchor is marked data-open
    * while it is open. Each place is described by its tip, `tips[place]`, which shows beside the menu while there is room
-   * for it (placeTips). A click on an item, Enter or Space on it, calls onPick(place) for a place other than the one
-   * checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
+   * for it (placeTips). A click on an item, Enter or Space on it, or on the row under the pointer while the pointer roves
+   * the menu (rovePlaceMenu), calls onPick(place) for a place other than the one checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
    * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
    * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
    * focus left where it went. A mouse button pressed anywhere on the menu or beside it moves no focus, so the focus
@@ -572,7 +583,7 @@
     });
     const items = rows.map((r) => r.button);
     menu.append(...items);
-    rovePlaceMenu(menu, items);
+    const rove = rovePlaceMenu(menu, items);
     cover.append(menu);
     const tip = placeTips({ doc, el, view, menu, host: cover, rows });
     let done = false;
@@ -604,14 +615,20 @@
       const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.cc-place-item') : null;
       if (b) { e.stopPropagation(); close(b.dataset.place); }
     });
-    /* The page's own keys (the numbers that answer the request, Esc that declines it) wait while the menu is open. */
+    /* The page's own keys (the numbers that answer the request, Esc that declines it) wait while the menu is open. Enter
+       or Space with no modifier, while the pointer roves the menu, clicks the row under it in place of the one with the
+       focus. */
     menu.addEventListener('keydown', (e) => {
       e.stopPropagation();
       tip.hide();
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(''); return; }
-      const at = items.indexOf(doc.activeElement);
-      const to = menuStep(at, e.key, items.length);
-      if (to >= 0) { e.preventDefault(); items[to].focus(); }
+      if ((e.key === 'Enter' || e.key === ' ') && !(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)) {
+        const b = rove.pressed();
+        if (b) { e.preventDefault(); b.click(); }
+        return;
+      }
+      const to = menuStep(rove.from(doc.activeElement), e.key, items.length);
+      if (to >= 0) { e.preventDefault(); items[to].focus(); rove.keys(); }
     });
     doc.body.append(cover);
     anchor.setAttribute('data-open', '');

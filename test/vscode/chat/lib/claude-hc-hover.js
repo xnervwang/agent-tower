@@ -168,13 +168,13 @@ async function run(t) {
           check(same(own.rows[1].bg, want.marked) && !own.rows[1].ring && (HIGH.has(name) ? dashed(own.rows[1].outline, want.focus) : own.rows[1].outline.style === 'none') && clear(own.rows[0].bg) && own.rows[0].outline.style === 'none',
             `the menu of places in ${label}, the pointer on the row with the focus: that row on the fill${HIGH.has(name) ? ' inside the dashed line' : ''}, without its ring`, own);
         }
-        /* With the pointer on the third row a key moves the focus on from that row, and the mark goes. */
+        /* With the pointer on the third row a key moves the focus on from that row, and the keys take the menu over. */
         await inTheme(THEMES[0]);
         await rows.nth(2).hover();
         await menuWhen((m) => m.roving === 'pointer' && m.rows[2].hover);
         await page.keyboard.press('ArrowDown');
         const keyed = await menuWhen((m) => m.rows[3].focus);
-        check(keyed.rows[3].focus && keyed.roving === null, 'the menu of places: with the pointer on "This project (shared)", Down moves the focus to "All projects", the row after it, and the menu is no longer marked', keyed);
+        check(keyed.rows[3].focus && keyed.roving === 'keys', 'the menu of places: with the pointer on "This project (shared)", Down moves the focus to "All projects", the row after it, and the menu is marked keys', keyed);
         await f.locator('.cc-place-cover').click({ position: { x: 3, y: 3 } }).catch(() => {});
         await until(async () => !(await f.evaluate(readMenu)) || null, 5000, 200);
       }
