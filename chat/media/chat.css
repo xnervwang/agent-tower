@@ -244,19 +244,35 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 #log::-webkit-scrollbar-thumb:hover {
   background: var(--vscode-scrollbarSlider-hoverBackground);
 }
-/* Centred on the log above the message box (chat.js puts the height from the box's top to the page's bottom in --box-h),
-   so a list or popup opening over the box leaves it where it is. */
+/* Over the log above the message box (chat.js puts the height from the box's top to the page's bottom in --box-h), at
+   the height the Claude Code panel's new look puts its own empty page at, which the box's height does not change: 8px
+   under the log's top, after room of 45% of the page's height less 7.5 times the chat's text size, at least 1.5 times
+   it. What sits between the page's header and the log (--above-start, chat.js floatH) and a review offer that came in
+   after the page showed (--late-offer, claude-review-offer.js) come off that room, and it is the first to give way when
+   the log is too short for it and the words under it. */
 #welcome {
   position: absolute;
   inset: 0 0 var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)));
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 12px;
   color: var(--muted);
   pointer-events: none;
   text-align: center;
+}
+#welcome::before {
+  content: "";
+  flex: 0 1000000000000 max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
+    calc(45vh - var(--vscode-chat-font-size, 13px) * 7.5 - var(--above-start, 0px) - var(--late-offer, 0px)));
+  margin-bottom: -12px;
+}
+/* Learn Claude Code under the wordmark starts higher, as the panel's checklist does: 18 times the text size off. */
+#welcome:has(> #learn:not([hidden]))::before {
+  flex-basis: max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
+    calc(45vh - var(--vscode-chat-font-size, 13px) * 18 - var(--above-start, 0px) - var(--late-offer, 0px)));
 }
 /* One line in an editor tab; it wraps only in a log too narrow for it. */
 #welcome p {

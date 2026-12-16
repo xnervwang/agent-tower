@@ -199,3 +199,23 @@ test("the quiet ink of Recent sessions is worked out from the colour shown under
   assert.match(declsOf('#welcome')['--welcome-lift'], /^oklch\(from var\(--page-bg\) /, 'and the light over that page');
 });
 
+test("the empty page's words stay where the Claude Code panel's new look puts its own, whatever the message box's height", () => {
+  const box = declsOf('#welcome');
+  assert.deepEqual([box.position, box.inset, box['justify-content'], box.padding, box.gap],
+    ['absolute', 'var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)))'.replace(/^/, '0 0 '), 'flex-start', '8px 0', '12px'],
+    'from the top of the log over the box, 8px under it, as the panel\'s column with its padding');
+  const room = declsOf('#welcome::before');
+  const fs13 = 'var(--vscode-chat-font-size, 13px)';
+  assert.deepEqual([room.content, room.flex, room['margin-bottom']], ['""',
+    `0 1000000000000 max(calc(${fs13} * 1.5), calc(45vh - ${fs13} * 7.5 - var(--above-start, 0px) - var(--late-offer, 0px)))`, '-12px'],
+    'room of 45% of the page\'s height less 7.5 times the chat\'s text size, at least 1.5 times it, the first to give way, the gap after it taken back');
+  assert.equal(declsOf('#welcome:has(> #learn:not([hidden]))::before')['flex-basis'],
+    `max(calc(${fs13} * 1.5), calc(45vh - ${fs13} * 18 - var(--above-start, 0px) - var(--late-offer, 0px)))`, 'Learn Claude Code 18 times the text size off, as the panel\'s checklist');
+  assert.ok(PAGE.includes("const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);")
+    && PAGE.includes("putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);"), 'what sits between the header and the log comes off the room');
+  /* Where the wordmark's top is in a page `page` px high under a header of `head` and bars of `bars`: it does not take
+     the message box's height. */
+  const wordmarkTop = (page, head, bars = 0) => head + bars + 8 + Math.max(13 * 1.5, 0.45 * page - 13 * 7.5 - bars);
+  assert.equal(Math.round(wordmarkTop(799, 35) * 10) / 10, 305.1, 'a page 799px high: 305.05, where the panel\'s is (305.0)');
+  assert.equal(wordmarkTop(799, 35, 28), wordmarkTop(799, 35), 'a bar over the log moves it not');
+});

@@ -12930,6 +12930,12 @@
       if (b.height && f.height) putVar(e, '--box-h', `${Math.round(b.bottom - f.top)}px`);
       if (midTop) putVar(e, '--mid-top', midTop);
     }
+    /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
+       the empty page's words keep their place on the page clear of (chat.css #welcome::before). */
+    if (welcomeEl && mid) {
+      const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);
+      putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);
+    }
   };
   floatH();
   /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
