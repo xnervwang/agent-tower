@@ -171,6 +171,14 @@ async function run(t) {
     'codex hc': (o) => shot('composer-sides-09-codex-hc', o),
   };
   const made = [];
+  /* The side bars an earlier step left open closed, so that the editor area has room for the widest chat, and opened
+     again at the end. */
+  const bars = await page.evaluate(() => Object.fromEntries(['sidebar', 'auxiliarybar'].map((n) => {
+    const e = document.getElementById(`workbench.parts.${n}`);
+    return [n, !!e && e.getBoundingClientRect().width > 0];
+  }))).catch(() => ({}));
+  if (bars.sidebar) await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
+  if (bars.auxiliarybar) await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
   try {
     await k.standIn('Stand-in composer sides', '', path.join(root, 'composer-sides-claude.jsonl'));
     await k.setting('agentTower.chat.codex.channels',
@@ -265,6 +273,8 @@ async function run(t) {
     await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', themeWas === undefined ? null : themeWas).catch(() => {});
     await k.putBack(claudeWas).catch(() => {});
     await k.setting('agentTower.chat.codex.channels', codexWas).catch(() => {});
+    if (bars.sidebar) await call('await vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility"); return true;').catch(() => {});
+    if (bars.auxiliarybar) await call('await vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar"); return true;').catch(() => {});
   }
 }
 
