@@ -2999,7 +2999,7 @@ ${files.scripts}
         if (!model) break;
         this.settingModel = (this.settingModel || 0) + 1;
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
-          () => { this.settingModel--; this.dispatch({ type: 'ui.model', model, picked: true }); },
+          () => { this.settingModel--; this.dispatch({ type: 'ui.model', model }); },
           (err) => {
             this.settingModel--;
             this.showError(err);

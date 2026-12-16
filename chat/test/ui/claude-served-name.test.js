@@ -100,12 +100,14 @@ test("an id of the reply's model the panel cannot read is the previous model", (
 });
 
 test('servedKey tells one reply from another, and none from any', () => {
-  assert.equal(N.servedKey({ model: 'claude-opus-4-8', on: 'claude/default' }), 'claude-opus-4-8\nclaude/default');
-  assert.notEqual(N.servedKey({ model: 'claude-opus-4-8', on: 'claude/default' }), N.servedKey({ model: 'claude-opus-4-8', on: 'claude/x' }));
+  assert.equal(N.servedKey({ model: 'claude-opus-4-8', on: 'claude/default', n: 3 }), 'claude-opus-4-8\nclaude/default\n3');
+  assert.notEqual(N.servedKey({ model: 'claude-opus-4-8', on: 'claude/default', n: 1 }), N.servedKey({ model: 'claude-opus-4-8', on: 'claude/x', n: 1 }));
+  assert.notEqual(N.servedKey({ model: 'claude-opus-4-8', on: 'claude/default', n: 1 }), N.servedKey({ model: 'claude-opus-4-8', on: 'claude/default', n: 2 }),
+    'the next reply from the same model on the same one is another reply');
   for (const none of [undefined, null, {}, { model: '' }]) assert.equal(N.servedKey(none), '');
 });
 
-test("the view keeps the model the newest reply came from, with the model the conversation was on then", () => {
+test("the view keeps the model the newest reply came from, with the model the conversation was on then and the reply's count", () => {
   const events = [
     { type: 'ui.agent', engine: 'claude' },
     { type: 'ui.model', model: { id: 'claude/default', name: 'Default' } },
@@ -116,31 +118,34 @@ test("the view keeps the model the newest reply came from, with the model the co
   s = vm.reduce(s, { type: 'usage', input: 1, output: 1, contextUsed: 10 }, 1100);
   assert.equal(vm.head(s).served, undefined, 'a usage that names no model');
   s = vm.reduce(s, { type: 'usage', input: 1, output: 1, contextUsed: 10, model: 'claude-opus-4-8' }, 1200);
-  assert.deepEqual(vm.head(s).served, { model: 'claude-opus-4-8', on: 'claude/default' });
+  assert.deepEqual(vm.head(s).served, { model: 'claude-opus-4-8', on: 'claude/default', n: 1 });
   s = vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 1300 }, 1300);
-  assert.deepEqual(vm.head(s).served, { model: 'claude-opus-4-8', on: 'claude/default' }, 'it stays after the turn');
+  assert.deepEqual(vm.head(s).served, { model: 'claude-opus-4-8', on: 'claude/default', n: 1 }, 'it stays after the turn');
   s = vm.reduce(s, { type: 'ui.model', model: { id: 'claude/us.anthropic.claude-sonnet-5-5', name: 'Sonnet' } }, 1400);
-  assert.deepEqual(vm.head(s).served, { model: 'claude-opus-4-8', on: 'claude/default' }, 'a pick leaves it on the model it came on');
+  assert.deepEqual(vm.head(s).served, { model: 'claude-opus-4-8', on: 'claude/default', n: 1 }, 'a pick leaves it on the model it came on');
   s = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: 1500, modelId: 'claude/us.anthropic.claude-sonnet-5-5' },
     { type: 'usage', input: 1, output: 1, contextUsed: 10, model: 'claude-sonnet-4-6' }], s, 1600);
-  assert.deepEqual(vm.head(s).served, { model: 'claude-sonnet-4-6', on: 'claude/us.anthropic.claude-sonnet-5-5' }, 'the next reply takes its place');
-  s = vm.reduce(s, { type: 'ui.model', model: { id: 'claude/us.anthropic.claude-sonnet-5-5', name: 'Sonnet' }, picked: true }, 1700);
-  assert.equal(vm.head(s).served, undefined, 'a pick in the tab, of the same model too, leaves it out until the next reply');
-  s = vm.reduceAll([{ type: 'turnStart', turnId: 't3', at: 1800, modelId: 'claude/us.anthropic.claude-sonnet-5-5' },
-    { type: 'usage', input: 1, output: 1, contextUsed: 10, model: 'claude-sonnet-4-6' }], s, 1900);
-  assert.deepEqual(vm.head(s).served, { model: 'claude-sonnet-4-6', on: 'claude/us.anthropic.claude-sonnet-5-5' });
-});
-
-test("the chat panel marks the model it sets for a pick in the tab as picked, as the view's ui.model takes it", () => {
-  const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-  const pick = panel.slice(panel.indexOf("case 'setModel': {"), panel.indexOf("case 'setModel': {") + 800);
-  assert.match(pick, /this\.settingModel--; this\.dispatch\(\{ type: 'ui\.model', model, picked: true \}\);/);
+  assert.deepEqual(vm.head(s).served, { model: 'claude-sonnet-4-6', on: 'claude/us.anthropic.claude-sonnet-5-5', n: 2 }, 'the next reply takes its place');
 });
 
 test("a Claude Code page names its model button by the newest reply's model before the row's own name, and paints it again when that changes", () => {
   const body = PAGE.slice(PAGE.indexOf('function paintModelBtn('), PAGE.indexOf('const effortBox ='));
-  assert.match(body, /MN\.servedName\(row, models\.list, head && head\.served, current\) \|\| MN\.pillName\(row\)/);
+  assert.match(body, /modelSel\.dataset\.served = MN\.servedKey\(head && head\.served\)/);
+  assert.match(body, /const served = MN && head && head\.served && modelSel\.dataset\.served !== \(modelSel\.dataset\.servedOff \|\| ''\) \? head\.served : null;/,
+    'a reply a pick left out does not name it');
+  assert.match(body, /MN\.servedName\(row, models\.list, served, current\) \|\| MN\.pillName\(row\)/);
   const apply = PAGE.slice(PAGE.indexOf('function applyHead('), PAGE.indexOf('paintQueued(h);', PAGE.indexOf('function applyHead(')));
   assert.match(apply, /else if \(MN && MN\.servedKey\(h\.served\) !== \(modelSel\.dataset\.served \|\| ''\)\) paintModelBtn\(!lastModels\);/);
-  assert.match(body, /modelSel\.dataset\.served = MN\.servedKey\(head && head\.served\)/);
+});
+
+test('a pick from the model list, of the row in use too, leaves the newest reply out of the name until the next one, as the panel\'s pick does', () => {
+  const pick = PAGE.slice(PAGE.indexOf('function activateModelRow('), PAGE.indexOf('function activateModelRow(') + 1600);
+  assert.match(pick, /\} else if \(row\.dataset\.modelId\) \{\n[^\n]*\n[^\n]*\n\s*if \(MN\) \{ modelSel\.dataset\.servedOff = MN\.servedKey\(head && head\.served\); paintModelBtn\(!lastModels\); \}\n\s*if \(row\.dataset\.modelId !== menuCurrent\(\)\) api\.postMessage\(\{ type: 'setModel', id: row\.dataset\.modelId \}\);/);
+  /* The page's rule, as paintModelBtn applies it: the reply left out until another comes. */
+  const row = at('default');
+  const first = { model: 'claude-opus-4-8', on: 'claude/default', n: 1 };
+  const off = N.servedKey(first);
+  const name = (served) => (served && N.servedKey(served) !== off ? N.servedName(row, LIST, served, 'claude/default') : '') || N.pillName(row);
+  assert.equal(name(first), 'Opus 5.5', 'the reply the pick left out');
+  assert.equal(name({ ...first, n: 2 }), 'Opus 4.8', 'the next reply, from the same model');
 });

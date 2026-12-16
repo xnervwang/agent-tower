@@ -10570,9 +10570,11 @@
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
     const row = MN ? known || MN.defaultFor(models.list, current) : null;
-    /* After a reply from another model, the model it came from, as the Claude Code panel's pill names it then. */
+    /* After a reply from another model, the model it came from, as the Claude Code panel's pill names it then, unless a
+       model was picked since (activateModelRow). */
     if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
-    const named = MN ? MN.servedName(row, models.list, head && head.served, current) || MN.pillName(row) : '';
+    const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
+    const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
     const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
@@ -10868,8 +10870,11 @@
     } else if (CH) {
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
-    } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
-      api.postMessage({ type: 'setModel', id: row.dataset.modelId });
+    } else if (row.dataset.modelId) {
+      /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
+         the next reply, as the Claude Code panel's pick does (paintModelBtn). */
+      if (MN) { modelSel.dataset.servedOff = MN.servedKey(head && head.served); paintModelBtn(!lastModels); }
+      if (row.dataset.modelId !== menuCurrent()) api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }
 

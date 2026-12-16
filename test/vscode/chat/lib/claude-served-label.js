@@ -158,8 +158,9 @@ async function run(t) {
     check(!!sonnetRow && sonnetRow.current && listed.rows.filter((r) => r.current).length === 1,
       'the model list still checks the row picked, Sonnet, and no other', listed || await read());
 
-    // SL6. Sonnet picked again: a pick of the same row leaves the reply before it out too.
-    const again = await pick(SONNET, 'Sonnet 5.5');
+    // SL6. Sonnet picked again: a pick of the row in use leaves the reply before it out too.
+    await c.f.click(`#modelMenu .model-row[data-model-id="${SONNET}"]`);
+    const again = await when(says('Sonnet 5.5', SONNET));
     check(!!again && again.words.trim() === 'Sonnet 5.5 Medium',
       'Sonnet picked again from the list: the button reads "Sonnet 5.5 Medium" at once, the reply from claude-sonnet-4-6 left out', again || await read());
   } finally {

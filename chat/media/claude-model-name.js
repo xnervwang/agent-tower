@@ -19,7 +19,9 @@
  *                          reply came from (its message's model) and the one the conversation was on then (view-model
  *                          head().served), `current` the one it is on now; '' where the reply leaves the name
  *                          pillName() gives, and once the conversation is on another model than `on`
- *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed
+ *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed and which reply a
+ *                          pick left out: a pick, of the row in use too, leaves the reply before it out of the name
+ *                          until the next one, as the panel's pick does
  *   fromId(id, fallback)   a Claude model's id by its family and version, "Opus 5.5", with " Fast" for a fast model
  *                          and " (1M)" for one with the [1m] mark; `fallback` for an id that names no such model
  *   defaultFor(list, id)   the list's Default, when it resolves to the model of id `id` the conversation runs: the
@@ -221,8 +223,8 @@
     return by ? rowName(by, reply, run) : looked;
   }
 
-  /* `served` of servedName() as one string, to tell when it changed. */
-  const servedKey = (served) => (served && typeof served.model === 'string' && served.model ? `${served.model}\n${served.on || ''}` : '');
+  /* `served` of servedName() as one string, to tell when it changed: another reply (its count `n`) changes it. */
+  const servedKey = (served) => (served && typeof served.model === 'string' && served.model ? `${served.model}\n${served.on || ''}\n${served.n || 0}` : '');
 
   return { pillName, servedName, servedKey, fromId, defaultFor };
 }));

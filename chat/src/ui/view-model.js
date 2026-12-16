@@ -2466,9 +2466,10 @@ function reduce(s, ev, now) {
             /* Whether the reply came in fast mode, as the Claude engine says on its usage (`fast`). */
             fast: ev.fast === true,
           },
-          /* The model the newest reply came from, with the model the conversation was on then, which a Claude Code
-             page's model button names it by until the conversation is on another (media/claude-model-name.js). */
-          ...(replied ? { served: { model: replied, on: s.turn.modelId || (s.model ? s.model.id : '') } } : {}),
+          /* The model the newest reply came from, with the model the conversation was on then and a count that tells
+             one reply's from the next, which a Claude Code page's model button names it by until the conversation is
+             on another (media/claude-model-name.js). */
+          ...(replied ? { served: { model: replied, on: s.turn.modelId || (s.model ? s.model.id : ''), n: ((s.served && s.served.n) || 0) + 1 } } : {}),
         };
         /* The calls made since the last usage came from the reply this usage is of, and take its figures. */
         const since = s.turn.sinceUsage || [];
@@ -2541,9 +2542,7 @@ function reduce(s, ev, now) {
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */
       const forIt = s.contextDetail && s.contextDetail.modelId && unmarked(s.contextDetail.modelId) === unmarked(m.id);
       const moved = s.model && unmarked(s.model.id) !== unmarked(m.id) && !forIt;
-      /* A model picked in the tab (`picked`), the same one too, leaves the newest reply's model out of its name, as the
-         Claude Code panel's pick does, until the next reply. */
-      return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}), ...(ev.picked === true ? { served: null } : {}) };
+      return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 
     case 'queue': {
@@ -2772,7 +2771,7 @@ function head(s) {
     sending: sendingNow,
     title: s.title,
     model: s.model ? { id: s.model.id, name: s.model.name, short: shortModel(s.model.id) } : null,
-    ...(s.served && s.served.model ? { served: { model: s.served.model, on: s.served.on || '' } } : {}),
+    ...(s.served && s.served.model ? { served: { model: s.served.model, on: s.served.on || '', n: s.served.n || 0 } } : {}),
     contextUsed: s.contextUsed,
     contextWindow: window,
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,
