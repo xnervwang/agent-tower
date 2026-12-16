@@ -9790,8 +9790,8 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    /* A Codex page's own cards go with them: the file ranges an @ named and a long paste sent as a file. */
-    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
+    /* A Codex page's own cards go with them: the file ranges an @ named. */
+    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips);
     renderCtx();
     paintSend();
   }
@@ -9982,7 +9982,6 @@
   });
 
   input.addEventListener('paste', (e) => {
-    if (CM && CM.onPaste(e)) return;
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
     if (!files.length) return;
@@ -10631,7 +10630,7 @@
     const msg = { type: 'send', text };
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
-    /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
+    /* A Codex message goes without the tokens of the selections that go with it as cards. */
     if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
     /* A Claude Code message names its files as the words do, as the Claude Code panel sends it: the program reads each
        mention itself, so the file does not go with it again. */
@@ -11635,8 +11634,6 @@
         paintSend();
       }
       input.focus();
-    } else if (m.type === 'pastedFile') {
-      if (CM) CM.pasteAnswered(m);
     } else if (m.type === 'selection') {
       applySelection(m.label, m.context);
     } else if (m.type === 'selectionAdded' && m.item) {
