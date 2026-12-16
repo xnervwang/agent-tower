@@ -3704,7 +3704,8 @@ async function main() {
       };
       await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
     }
-    /* Last: it restarts the extension host. */
+    /* It restarts the extension host, so the steps after it each open the pages they look at and rely on nothing an
+       earlier step left. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
     /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */
     if (!real && step('cx-winsandbox')) await require('./lib/cx-winsandbox').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });

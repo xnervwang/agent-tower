@@ -11,7 +11,7 @@
  * starts again (Developer: Restart Extension Host): VS Code keeps the tab's page, which the new host cannot answer, so
  * the chat opens the tab again (chat/src/host/orphan-tabs.js), and the new page's box holds those words, from what the
  * window recorded (chat/src/host/kept-drafts.js); the sidebar's page, which VS Code builds again with its saved state,
- * holds its own. Run last: it restarts the extension host.
+ * holds its own. It restarts the extension host, so only steps that open the pages they look at come after it.
  */
 const { VIEWS } = require('./sidebar');
 const PARTS = { [VIEWS[0]]: '#workbench\\.parts\\.sidebar', [VIEWS[1]]: '#workbench\\.parts\\.auxiliarybar' };
