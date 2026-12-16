@@ -644,13 +644,22 @@
      panel: "Yes, allow npm test * for this project (just you)", and "Yes, allow all edits and deletes this session" for
      the mode alone. */
   const CLAUDE_PLACES = { localSettings: 'this project (just you)', projectSettings: 'this project (shared)', userSettings: 'all projects', session: 'this session' };
+  /* How the panel's new look shortens a rule's name (claude-rule-name.js), which the tests require and the page loads
+     before this file; null on a page without it. */
+  const ruleNamer = () => (typeof module === 'object' && module.exports ? require('./claude-rule-name.js')
+    : typeof self !== 'undefined' && self.ClaudeRuleName ? self.ClaudeRuleName : null);
   /* The words of Claude Code's grant in pieces [{ t, k?, title? }], as the Claude Code panel's new look sets them: each
-     rule by its content and each folder by its last two names in bold (k 'b'), where it is kept underlined (k 'u') with
-     its settings file for a tooltip. */
+     rule by its content, shortened as the panel shortens it with the content in full for a tooltip, and each folder by
+     its last two names in bold (k 'b'), where it is kept underlined (k 'u') with its settings file for a tooltip. */
   function grantParts(words, rules, folders, where, file) {
+    const RN = ruleNamer();
     const marks = [
       ...rules.map((r) => {
         const m = /^([^(]+)\(([\s\S]*)\)$/.exec(r);
+        if (RN) {
+          const n = RN.ruleName(oneRow(m ? m[1] : r), m ? oneRow(m[2]) : '');
+          return { find: oneRow(r), show: n.label, k: 'b', ...(n.title ? { title: n.title } : {}) };
+        }
         return { find: oneRow(r), show: m ? ruleNames({ tool: m[1], content: m[2] }).label : cut(oneRow(r), ALLOW_SHOWN), k: 'b' };
       }),
       ...folders.map((f) => ({ find: oneRow(f), show: folderLabel(oneRow(f)), k: 'b', title: f })),
