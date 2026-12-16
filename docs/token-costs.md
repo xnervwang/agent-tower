@@ -40,7 +40,7 @@ Closing the notice or leaving the list without choosing a mode keeps **All featu
 
 ## Custom: each feature's own setting
 
-Your per-feature settings apply only in **Custom**. Switching modes leaves them unchanged, so they're as you left them when you switch back.
+Your per-feature settings apply only in **Custom**. They keep their values while you use another mode.
 
 Changing a per-feature setting in another mode shows a notice such as `The token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Choose **Switch to Custom** in the notice to apply the setting.
 
