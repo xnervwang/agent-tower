@@ -56,16 +56,32 @@ function fakeAcp(n, listed) {
   return { child };
 }
 
-/* OpenCode's user messages by session, newest first, as the query gives them: [{ time_created, data }]. */
-function fakeDatabase(bySession) {
+/* OpenCode's user messages by session, newest first, as the query gives them: [{ time_created, data }]; and its
+   other messages by session, in order: [[type, data]], numbered from 1 as `seq`, which the queries of a type read
+   newest first, those of type 'assistant' before a given seq. */
+function fakeDatabase(bySession, others = {}) {
   const asked = [];
+  const ofType = (sql) => (/type = 'idle'/.test(sql) ? 'idle' : /type = 'assistant'/.test(sql) ? 'assistant' : 'user');
   return {
     asked,
-    open: () => ({ prepare: (sql) => ({ all: (id) => { asked.push({ sql, id }); return (bySession[id] || []).map(([t, d]) => ({ time_created: t, data: JSON.stringify(d) })); } }), close() {} }),
+    open: () => ({
+      prepare: (sql) => ({
+        all: (id, before) => {
+          asked.push({ sql, id });
+          const type = ofType(sql);
+          if (type === 'user') return (bySession[id] || []).map(([t, d]) => ({ time_created: t, data: JSON.stringify(d) }));
+          const rows = (others[id] || []).map(([k, d], i) => ({ seq: i + 1, type: k, data: JSON.stringify(d) }))
+            .filter((r) => r.type === type && (before === undefined || r.seq < before)).reverse();
+          return type === 'assistant' ? rows.slice(0, 1) : rows;
+        },
+      }),
+      close() {},
+    }),
   };
 }
+const userQueries = (fake) => fake.asked.filter((a) => /type = 'user'/.test(a.sql));
 
-function setup(t, { bySession, listed, open }) {
+function setup(t, { bySession, others, listed, open }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-user-times-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const dataDir = path.join(root, 'data');
@@ -73,7 +89,7 @@ function setup(t, { bySession, listed, open }) {
   const db = path.join(dataDir, 'opencode.db');
   fs.writeFileSync(db, '');
   const lines = [];
-  const fake = fakeDatabase(bySession);
+  const fake = fakeDatabase(bySession, others);
   const execFile = (file, args, o, cb) => {
     if (args[0] === 'debug' && args[1] === 'paths') return cb(null, `data       ${dataDir}\ndb         ${db}\n`, '');
     return cb(Object.assign(new Error('Command failed'), { code: 1 }), '', 'no');
@@ -109,12 +125,13 @@ test('a conversation is read again only once its updatedAt has changed', async (
   const { oc, fake } = setup(t, { bySession, listed: () => [row(A, stamp)] });
   await oc.listSessions({ cwd: CWD });
   await oc.listSessions({ cwd: CWD });
-  assert.equal(fake.asked.length, 1, 'the second listing reads nothing');
-  assert.match(fake.asked[0].sql, /WHERE session_id = \? AND type = 'user' ORDER BY seq DESC LIMIT \d+$/);
+  assert.equal(userQueries(fake).length, 1, 'the second listing reads nothing');
+  assert.equal(fake.asked.length, 2, 'nor its turns\' ends again');
+  assert.match(userQueries(fake)[0].sql, /WHERE session_id = \? AND type = 'user' ORDER BY seq DESC LIMIT \d+$/);
   bySession[A].unshift([7000, { text: 'Second.' }]);
   stamp = '2026-12-15T10:05:00.000Z';
   const rows = await oc.listSessions({ cwd: CWD });
-  assert.deepEqual([fake.asked.length, at(rows, A)], [2, 7000]);
+  assert.deepEqual([userQueries(fake).length, at(rows, A)], [2, 7000]);
 });
 
 test('a database it cannot read leaves the time at 0, said once, and is not opened again', async (t) => {
@@ -123,6 +140,48 @@ test('a database it cannot read leaves the time at 0, said once, and is not open
   const rows = await oc.listSessions({ cwd: CWD });
   await oc.listSessions({ cwd: CWD });
   assert.deepEqual([at(rows, A), opened, lines.filter((l) => /is not possible/.test(l)).length], [0, 1, 1]);
+});
+
+const replyAt = (rows, id) => (rows.find((r) => r.id === id) || {}).lastReplyAt;
+
+test("a conversation never opened here says when its last turn ended with a reply: not a stopped turn's, nor one still running", async (t) => {
+  /* As OpenCode 2.4.1 writes them: an assistant message per step, completed at time.completed; an idle message as the
+     turn ends, with its outcome. */
+  const others = {
+    [A]: [
+      ['user', { text: 'One.' }], ['assistant', { time: { created: 1100, completed: 1200 }, finish: 'tool-calls' }],
+      ['assistant', { time: { created: 1300, completed: 1500 }, finish: 'stop' }], ['idle', { time: { created: 1501 }, outcome: 'succeeded' }],
+      ['user', { text: 'Two.' }], ['assistant', { time: { created: 2100, completed: 2500 }, finish: 'error', error: { type: 'aborted', message: 'Step interrupted' } }],
+      ['idle', { time: { created: 2501 }, outcome: 'interrupted' }],
+      ['user', { text: 'Three.' }], ['assistant', { time: { created: 3100 } }],
+    ],
+    [B]: [['user', { text: 'Go.' }], ['assistant', { time: { created: 800, completed: 900 }, finish: 'error', error: { type: 'APIError' } }],
+      ['idle', { time: { created: 901 }, outcome: 'failed' }]],
+  };
+  const { oc } = setup(t, { bySession: {}, others, listed: () => [row(A, '1'), row(B, '1'), row('ses_userTimesListed0C', '1')] });
+  const rows = await oc.listSessions({ cwd: CWD });
+  assert.equal(replyAt(rows, A), 1500, 'the turn that ended, its last reply');
+  assert.equal(replyAt(rows, B), 900, 'a turn that failed ended too, as a conversation open here counts it');
+  assert.equal(replyAt(rows, 'ses_userTimesListed0C'), 0, 'none without a turn that ended');
+  assert.ok(rows.every((r) => r.status === 'idle'), 'its state is not guessed from the times');
+});
+
+test("a turn's end is read again only once updatedAt has changed, and a database it cannot read leaves it at 0", async (t) => {
+  let stamp = '1';
+  const others = { [A]: [['user', { text: 'One.' }], ['assistant', { time: { completed: 1500 } }], ['idle', { outcome: 'succeeded' }]] };
+  const { oc, fake } = setup(t, { bySession: {}, others, listed: () => [row(A, stamp)] });
+  assert.equal(replyAt(await oc.listSessions({ cwd: CWD }), A), 1500);
+  const asked = fake.asked.length;
+  others[A].push(['user', { text: 'Two.' }], ['assistant', { time: { completed: 2600 } }], ['idle', { outcome: 'succeeded' }]);
+  assert.equal(replyAt(await oc.listSessions({ cwd: CWD }), A), 1500, 'the same updatedAt: read from what was kept');
+  assert.equal(fake.asked.length, asked);
+  stamp = '2';
+  assert.equal(replyAt(await oc.listSessions({ cwd: CWD }), A), 2600);
+
+  const broken = setup(t, { bySession: {}, listed: () => [row(B, '1')], open: () => { throw new Error('no such table: session_message'); } });
+  const rows = await broken.oc.listSessions({ cwd: CWD });
+  await broken.oc.listSessions({ cwd: CWD });
+  assert.deepEqual([replyAt(rows, B), broken.lines.filter((l) => /is not possible/.test(l)).length], [0, 1]);
 });
 
 /* OpenCode 2.4.1's own table and its index, as its database has them. */
@@ -141,15 +200,18 @@ test('read from a real database through its index', async (t) => {
   for (const s of SCHEMA) db.exec(s);
   const put = db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)');
   let seq = 0;
-  for (const [type, t0, data] of [['user', 100, { text: 'Hi.' }], ['assistant', 110, {}], ['idle', 120, { outcome: 'succeeded' }],
-    ['user', 200, { text: 'Handoff from "Docs" (opencode:ses_x), passed on by Agent Tower.' }], ['user', 300, { text: 'Later.' }], ['assistant', 310, {}]]) {
+  for (const [type, t0, data] of [['user', 100, { text: 'Hi.' }], ['assistant', 110, { time: { created: 110, completed: 115 } }], ['idle', 120, { outcome: 'succeeded' }],
+    ['user', 200, { text: 'Handoff from "Docs" (opencode:ses_x), passed on by Agent Tower.' }], ['user', 300, { text: 'Later.' }], ['assistant', 310, { time: { created: 310 } }]]) {
     seq++;
     put.run(`msg_${seq}`, A, type, seq, t0, t0, JSON.stringify(data));
   }
   const plan = db.prepare("EXPLAIN QUERY PLAN SELECT time_created, data FROM session_message WHERE session_id = ? AND type = 'user' ORDER BY seq DESC LIMIT 20").all(A);
+  const before = db.prepare("EXPLAIN QUERY PLAN SELECT data FROM session_message WHERE session_id = ? AND type = 'assistant' AND seq < ? ORDER BY seq DESC LIMIT 1").all(A, 3);
   db.close();
   assert.match(plan.map((r) => r.detail).join(' | '), /USING INDEX session_message_session_type_seq_idx/);
+  assert.match(before.map((r) => r.detail).join(' | '), /USING INDEX session_message_session_type_seq_idx \(session_id=\? AND type=\? AND seq<\?\)/);
   const times = createUserTimes();
   t.after(() => times.close());
   assert.deepEqual([...times.read(file, [{ id: A, updatedAt: '1' }, { id: B, updatedAt: '1' }])], [[A, 300]]);
+  assert.deepEqual([...times.replies(file, [{ id: A, updatedAt: '1' }, { id: B, updatedAt: '1' }])], [[A, 115]], 'the turn that ended; the last one still runs');
 }, { skip: sqlite ? false : 'node:sqlite is not in this Node' });

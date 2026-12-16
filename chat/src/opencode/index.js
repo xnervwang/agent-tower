@@ -1797,8 +1797,8 @@ function createOpenCode(opts = {}) {
   /* What session/list returned at the last listing, by the folder asked for ('' for all), for a listing that starts no
      OpenCode (listSessions). */
   const listed = new Map();
-  /* When the user last wrote in a listed conversation, from OpenCode's database, which a conversation not opened here
-     has no other way to say; one opened here keeps the later of the two. */
+  /* When the user last wrote in a listed conversation, and when its last turn ended with a reply, from OpenCode's
+     database, which a conversation not opened here has no other way to say; one opened here keeps the later of each. */
   const userTimes = createUserTimes({ log, open: opts.openDatabase });
   /* OpenCode 2's database, found once for each OpenCode in use: { key, file }, '' when there is none. */
   let dbOf = { key: null, file: '' };
@@ -1817,8 +1817,13 @@ function createOpenCode(opts = {}) {
     const file = await databaseFile();
     if (!file) return rows;
     const updated = new Map(sessions.map((x) => [x.sessionId, String(x.updatedAt || '')]));
-    const at = userTimes.read(file, rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' })));
-    for (const r of rows) if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
+    const keyed = rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' }));
+    const at = userTimes.read(file, keyed);
+    const replied = userTimes.replies(file, keyed);
+    for (const r of rows) {
+      if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
+      if (replied.get(r.id) > r.lastReplyAt) r.lastReplyAt = replied.get(r.id);
+    }
     return rows;
   }
   /* The rows of `sessions` (session/list's) and of the conversations open here in folder `cwd` (any when ''). */
