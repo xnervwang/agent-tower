@@ -107,6 +107,9 @@ const STYLES = Object.freeze([
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
+  /* The ground of a page whose theme has its editor or side bar background on the other side of its kind, first, so
+     that the scripts after it start on the body it gives the page. */
+  ['media', 'page-ground.js'],
   ['media', 'codex-agents.js'],
   ['media', 'codex-ask.js'],
   ['media', 'codex-hooks.js'],
