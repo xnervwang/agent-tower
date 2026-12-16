@@ -737,6 +737,19 @@ body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
 body.vscode-high-contrast #log .tool.tl.bg-runs::before {
   border-width: 2px;
 }
+/* Once that command ended (chat.js backgroundEnd), the row of a call that ended well shows how the command did, as the
+   Claude Code panel's new look does: a failed one has the red dot of a failed call, a stopped one a grey hollow ring,
+   as the row of a turn you stopped; one that completed keeps the row's own dot. */
+body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before {
+  background: var(--fail);
+}
+body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
 /* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
    panel. */
 body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tl.state-running.waiting::before, body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool.asking::before {
