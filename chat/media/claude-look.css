@@ -80,6 +80,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-well: transparent;
   --cc-card-well: transparent;
   --cc-card-edge: var(--vscode-contrastBorder);
+  --cc-scrim: #000000bf;
+  --cc-main-fill: oklab(from var(--cc-primary) max(l, .9) a b / 1);
+  --cc-main-text: oklab(from var(--at-bg) min(l, .2) a b / 1);
 }
 
 /* ---------- a request card ---------- */
@@ -180,6 +183,20 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add 
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del {
   color: var(--cc-removed-text);
+}
+/* On the card they are held to a lightness of at least .76 in a dark theme and at most .47 in a light one, to read on
+   the raised surface. */
+body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add {
+  color: oklab(from var(--cc-added-text) max(l, .76) a b);
+}
+body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del {
+  color: oklab(from var(--cc-removed-text) max(l, .76) a b);
+}
+body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add {
+  color: oklab(from var(--cc-added-text) min(l, .47) a b);
+}
+body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del {
+  color: oklab(from var(--cc-removed-text) min(l, .47) a b);
 }
 /* The panel's green and red for the counts: the theme's colours of added and deleted files, the green turned towards
    the panel's own hue, mixed into the text colour. */
@@ -500,7 +517,11 @@ body:not([data-agent="Codex"]) #modelMenu .menu-item {
   padding-inline: 7px;
   border-radius: 4px;
 }
-/* Its scroll bar 8px wide, kept 8px from the list's ends, the thumb inset 2px with corners of 4px. */
+/* Its scroll bar 8px wide, kept 8px from the list's ends, the thumb inset 2px with corners of 4px: the standard
+   scrollbar-color VS Code puts on the page would draw its own bar in place of this one. */
+body:not([data-agent="Codex"]) #modelMenu > .model-list {
+  scrollbar-color: auto;
+}
 body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar {
   width: 8px;
 }
@@ -631,6 +652,48 @@ body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-desc {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   line-height: 1.4;
   color: var(--cc-dialog-quiet);
+}
+
+/* ---------- high contrast ---------- */
+
+/* In a high contrast theme, as the panel draws it there: every answer framed by the contrast border, the lit one not
+   filled but its words a little bolder, a 2px ring of the accent round the one with the focus; the command's box and
+   the box for other words framed too; the fold button in the text colour; "Model" in the quiet ink and semibold; the
+   effort slider framed with no fill; a main button in the text colour with the page's colour for its words. */
+body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .cl-cover,
+body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked:not(.settled) {
+  --at-main-button-fill: var(--cc-main-fill);
+  --at-main-button-text: var(--cc-main-text);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision],
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:not([data-lit]) > button[data-decision]:first-child {
+  background: transparent;
+  color: var(--at-ink-read);
+  box-shadow: inset 0 0 0 1px var(--at-hairline-strong);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision] {
+  background: transparent;
+  color: var(--at-ink-read);
+  box-shadow: inset 0 0 0 1px var(--cc-control-border);
+  -webkit-text-stroke-width: .04em;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row) {
+  border-color: var(--vscode-contrastBorder);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold {
+  color: var(--cc-primary);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title {
+  color: var(--cc-quiet);
+  font-weight: 600;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-effort-steps {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
 }
 
 /* ---------- the sign-in page ---------- */

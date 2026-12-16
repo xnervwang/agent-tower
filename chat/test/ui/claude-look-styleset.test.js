@@ -181,6 +181,8 @@ test('a file\'s folder line straight under the title in the quiet ink; a command
   assert.equal(of(`${CARD} .cc-file-effect`).color, 'var(--cc-primary)');
   assert.equal(of(`${CARD} .cc-file-effect .n-add`).color, 'var(--cc-added-text)');
   assert.equal(of(`${CARD} .cc-file-effect .n-del`).color, 'var(--cc-removed-text)');
+  assert.equal(of(`body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add`).color, 'oklab(from var(--cc-added-text) max(l, .76) a b)', 'held to at least .76 on a dark card');
+  assert.equal(of(`body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del`).color, 'oklab(from var(--cc-removed-text) min(l, .47) a b)', 'and at most .47 on a light one');
   const cmd = of(`${CARD} .perm-what.mono`);
   assert.deepEqual([cmd.margin, cmd.padding, cmd['border-radius'], cmd.background, cmd.color], ['2px 0 6px', '5px 8px', '8px', 'var(--cc-card-well)', 'var(--at-ink-strong)']);
   assert.equal(of(`${CARD} .perm-desc`).color, 'var(--cc-quiet)');
@@ -236,4 +238,24 @@ test('the dialogs: the panel\'s scrim, the dialog\'s quiet ink, Slash commands 6
   assert.equal(of(`${P} .cl-dialog-box.cl-slash-box`).width, 'min(600px, calc(100vw - 32px))');
   assert.match(SLASH, /el\('div', 'cl-dialog-box cl-slash-box'\)/, 'the Slash commands dialog\'s box is marked');
   assert.equal(of(':root[data-place="tab"] .signin-root.cl-signin')['--signin-bg'], 'var(--vscode-editor-background, var(--vscode-sideBar-background))');
+});
+
+test('the model list keeps its own thin scroll bar: the page\'s standard scrollbar-color is undone on it', () => {
+  assert.equal(of(`${P} #modelMenu > .model-list`)['scrollbar-color'], 'auto');
+  assert.equal(of(`${P} #modelMenu > .model-list::-webkit-scrollbar`).width, '8px');
+  assert.equal(of(`${P} #modelMenu > .model-list::-webkit-scrollbar-button`).display, 'none');
+});
+
+test('a high contrast theme: answers framed by the contrast border, the lit one not filled, main buttons in the text colour, the page dimmed further', () => {
+  const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+  assert.equal(of(`${HC} .permission:not(.settled) .perm-actions > button[data-decision]`)['box-shadow'], 'inset 0 0 0 1px var(--at-hairline-strong)');
+  const lit = of(`${HC} .permission:not(.settled) .perm-actions > button.primary[data-decision]`);
+  assert.deepEqual([lit.background, lit['box-shadow']], ['transparent', 'inset 0 0 0 1px var(--cc-control-border)']);
+  assert.equal(of(`${HC} .permission:not(.settled) .perm-actions > button[data-decision]:focus`).outline, '2px solid var(--vscode-focusBorder)');
+  assert.equal(of(`${HC} .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row)`)['border-color'], 'var(--vscode-contrastBorder)');
+  const tokens = of(HC);
+  assert.deepEqual([tokens['--cc-scrim'], tokens['--cc-main-fill'], tokens['--cc-main-text']],
+    ['#000000bf', 'oklab(from var(--cc-primary) max(l, .9) a b / 1)', 'oklab(from var(--at-bg) min(l, .2) a b / 1)']);
+  const title = of(`${HC} #modelMenu .model-menu-title`);
+  assert.deepEqual([title.color, title['font-weight']], ['var(--cc-quiet)', '600']);
 });

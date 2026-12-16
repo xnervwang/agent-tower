@@ -55,7 +55,7 @@ const EXPECT = Object.freeze({
     shadow: 'rgba(0, 0, 0, 0.16) 0px 1px 2px 0px, rgba(0, 0, 0, 0.2) 0px 6px 20px 0px',
     accent: 'oklab(from var(--vscode-focusBorder) clamp(.64, l, .8) a b / 1)',
     edge: '#d97757',
-    added: 'color-mix(in srgb, oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) 75%, $P)',
+    added: 'oklab(from color-mix(in srgb, oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) 75%, $P) max(l, .76) a b)',
     removed: 'oklab(from color-mix(in srgb, oklch(from var(--vscode-gitDecoration-deletedResourceForeground) l c calc(h - clamp(0, h - 22, 25) * clamp(0, 46 - h, 1))) 60%, $P) max(l, .76) a b / 1)',
   },
   light: {
@@ -70,8 +70,8 @@ const EXPECT = Object.freeze({
     shadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(0, 0, 0, 0.06) 0px 4px 20px 0px',
     accent: 'oklab(from var(--vscode-focusBorder) clamp(.4, l, .56) a b / 1)',
     edge: '#c6613f',
-    added: 'oklab(from oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #2b9459) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) min(l, .48) a b / 1)',
-    removed: 'color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground) 85%, $P)',
+    added: 'oklab(from oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #2b9459) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) min(l, .48, .47) a b / 1)',
+    removed: 'oklab(from color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground) 85%, $P) min(l, .47) a b)',
   },
 });
 
