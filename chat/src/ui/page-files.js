@@ -135,6 +135,9 @@ const STYLES = Object.freeze([
   /* The details group of an open request's card on a Claude Code or OpenCode page, after chat.css, whose rule for a
      folded card's parts it gives way to. */
   ['media', 'claude-card-groups.css'],
+  /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
+     claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
+  ['media', 'claude-menu-hover.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -204,6 +207,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-card-groups.js'],
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
+  ['media', 'claude-pointer-leads.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

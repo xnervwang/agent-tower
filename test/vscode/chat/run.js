@@ -4254,6 +4254,10 @@ async function main() {
        and in a tab, in a dark, a light and the two high contrast themes, on the stand-in claude program
        (lib/claude-slash-filter.js). */
     if (!real && step('claude-slash-filter')) await require('./lib/claude-slash-filter').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The model menu, the / and @ lists, the mode menu and a message's Fork or rewind menu under the pointer as Claude
+       Code's panel draws them, in two high contrast themes and Dark Modern, on the stand-in claude program
+       (lib/claude-menu-hover.js). */
+    if (!real && step('claude-menu-hover')) await require('./lib/claude-menu-hover').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
