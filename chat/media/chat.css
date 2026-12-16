@@ -3797,6 +3797,23 @@ body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
   color: var(--vscode-input-placeholderForeground);
   pointer-events: none;
 }
+/* With the keys that bring the editor's selection in after it (chat.js hintNow), the placeholder and the keys side by
+   side 12px apart on one line's height, as Claude Code's panel's new look lays them out: where both do not fit, the
+   keys wrap onto the line shown and the placeholder goes out of sight. The keys are 85% of the box's type, on a line
+   as tall as the placeholder's. */
+body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint.has-keys {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: flex-end;
+  column-gap: 12px;
+  height: 1.5em;
+  line-height: 1.5em;
+}
+.input-hint.has-keys > .input-hint-keys {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.85em;
+}
 /* The row of buttons under the text, with no line between them, the row starting where the text's own space ends, as
    Claude Code's panel draws it. */
 #tools {

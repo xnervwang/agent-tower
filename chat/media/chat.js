@@ -10025,6 +10025,7 @@
     if (context && typeof context === 'object') editorCtx = { selection: context.selection || null, file: context.file || null };
     selectionLabel = label || '';
     renderAttachments();
+    paintInputHint();
   }
   /* A selection is added to the message as it is now; the open file goes along or not. */
   selBtn.addEventListener('click', () => {
@@ -10493,14 +10494,31 @@
   inputWrap.append(inputMarks, input);
   /* A Claude Code or OpenCode page draws the box's placeholder itself, on one line cut with an ellipsis, as Claude
      Code's panel draws its own: a textarea's own placeholder is cut mid-letter in a narrow box. It follows the
-     textarea's placeholder, which stays for the screen reader. */
+     textarea's placeholder, which stays for the screen reader. After the idle placeholder, while the editor has lines
+     selected and the page does not have the keyboard, come the keys that bring them into the box, smaller, as the
+     panel's new look writes them (C.focusHint); the page's focus and the editor's selection repaint it. */
+  let paintInputHint = () => {};
   if (AGENT !== 'Codex') {
     const inputHint = el('div', 'input-hint');
     inputHint.setAttribute('aria-hidden', 'true');
     inputWrap.append(inputHint);
-    const hintNow = () => { if (inputHint.textContent !== input.placeholder) inputHint.textContent = input.placeholder; };
+    const idle = `Ask ${AGENT === 'Claude Code' ? 'Claude' : AGENT}`;
+    let drawn = null;
+    const hintNow = () => {
+      const keys = input.placeholder === idle
+        ? C.focusHint({ selection: !!editorCtx.selection, pageFocused: document.hasFocus(), platform: navigator.platform }) : '';
+      const now = `${input.placeholder}\n${keys}`;
+      if (now === drawn) return;
+      drawn = now;
+      inputHint.classList.toggle('has-keys', !!keys);
+      if (keys) inputHint.replaceChildren(el('span', 'input-hint-words', input.placeholder), el('small', 'input-hint-keys', keys));
+      else inputHint.textContent = input.placeholder;
+    };
+    paintInputHint = hintNow;
     hintNow();
     new MutationObserver(hintNow).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
+    window.addEventListener('focus', hintNow);
+    window.addEventListener('blur', hintNow);
   }
   let marksKey = '';
   function paintMarks() {
