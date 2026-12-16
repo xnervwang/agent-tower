@@ -4389,6 +4389,10 @@ async function main() {
     /* How an edit's or a write's call ended and the caret after it as one button that folds the row's change, "Declined,
        diff", in a dark, a light and both high contrast themes, on the stand-in claude program (lib/claude-ended-fold.js). */
     if (!real && step('claude-ended-fold')) await require('./lib/claude-ended-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The dot before the title of a request's card and before the headers of a question's card folded to them, and a
+       folded title on one line cut with an ellipsis, as the Claude Code panel's new look draws them, in Dark 2026, Light
+       2026 and both high contrast themes, on the stand-in claude program (lib/claude-folded-dot.js). */
+    if (!real && step('claude-folded-dot')) await require('./lib/claude-folded-dot').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
