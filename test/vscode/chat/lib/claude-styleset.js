@@ -333,9 +333,23 @@ async function run(t) {
         if (name === 'dark') await shot('claude-styleset-03-question-dark', look);
         else await shot('claude-styleset-03-question-light', look);
       });
-      for (let i = 0; i < 2; i++) {
-        await f.locator('.question.cc-ask:not(.settled) .q-field .q-option:visible').first().click();
-        await sleep(900);
+      /* The card goes on to the next question only some time after an answer is picked (a timer of the page's own), so
+         each answer is picked once the card shows its question, and the next once the pick has marked its header. */
+      const pages = (n) => f.evaluate(({ n, words }) => {
+        const card = document.querySelector('.question.cc-ask.docked:not(.settled)');
+        const tab = card && card.querySelectorAll('.q-tabs .q-tab')[n];
+        const field = card && card.querySelector('.q-field:not([hidden])');
+        const legend = field && field.querySelector('legend');
+        return { active: !!tab && tab.classList.contains('active'), answered: !!tab && tab.classList.contains('answered'), legend: legend ? legend.textContent : null, words };
+      }, { n, words: STYLE.questions[n].question });
+      let all = true;
+      for (let i = 0; i < STYLE.questions.length && all; i++) {
+        const asked = STYLE.questions[i];
+        const shown = await until(async () => { const p = await pages(i); return p.active && !!p.legend && p.legend.includes(p.words) ? p : null; }, 15000, 100);
+        if (!check(!!shown, `the question card shows "${asked.question}" under its header ${asked.header}`, shown || await pages(i))) { all = false; break; }
+        await f.locator('.question.cc-ask:not(.settled) .q-field:not([hidden]) .q-option').first().click();
+        const marked = await until(async () => { const p = await pages(i); return p.answered ? p : null; }, 15000, 100);
+        if (!check(!!marked, `picking an answer of "${asked.question}" marks its header ${asked.header} answered`, marked || await pages(i))) { all = false; break; }
         if (i === 0) {
           const t = await f.evaluate(() => {
             const e = document.querySelector('.question.cc-ask.docked:not(.settled) .q-tab.answered');
@@ -345,8 +359,17 @@ async function run(t) {
           check(!!t && near(t.at, t.size * 1.2), 'the question card: an answered header has its name 1.2em in, after its tick and .2em', t);
         }
       }
-      await f.locator('.question.cc-ask:not(.settled) .perm-actions button.q-submit').first().click().catch(() => {});
+      const submit = () => f.evaluate(() => {
+        const b = document.querySelector('.question.cc-ask:not(.settled) .perm-actions button.q-submit');
+        return b ? { disabled: b.disabled, words: b.textContent } : null;
+      });
+      const ready = all && await until(async () => { const b = await submit(); return b && !b.disabled && b.words.includes('Submit answers') ? b : null; }, 15000, 100);
+      if (all && check(!!ready, 'with both questions answered the main button says Submit answers and can be pressed', ready || await submit())) {
+        await f.locator('.question.cc-ask:not(.settled) .perm-actions button.q-submit').first().click();
+      }
     }
+    /* The turn is over once the page's head says the conversation is idle, which the host sets from the program's
+       result. */
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once the questions are answered', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {
