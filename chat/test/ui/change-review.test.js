@@ -143,7 +143,8 @@ test('a Claude Code edit\'s diff gets a bar under each change; rejecting one sho
     /* Accept Change at Cursor, on the first change's line: the next one opens. */
     ui.editor.selection = { active: { line: 1 } };
     assert.equal(decideChange(null, true), '');
-    assert.deepEqual(ui.live().map((t) => [t.comments[0].label, t.label, t.collapsibleState]), [['1 line added', 'Accept or reject change 1 of 1', 1]]);
+    assert.deepEqual(ui.live().map((t) => [t.comments[0].label, t.label, t.collapsibleState]), [['1 line added', 'Accept or reject change 2 of 2', 1]],
+      'numbered among the changes the right side has, the one accepted too');
     ui.editor.selection = { active: { line: 7 } };
     assert.equal(decideChange(null, true), '');
     assert.deepEqual(ui.live().length, 0, 'every change decided');

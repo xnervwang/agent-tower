@@ -6,7 +6,8 @@
 /*
  * What the right side of a proposed change under review shows of each change left to decide (diff-review.js), as
  * Claude Code's own diff shows it: a bar under the change, a comment thread of the controller CONTROLLER titled
- * "Accept or reject change N of M" that says how many lines it adds, removes or changes, with Accept this change and
+ * "Accept or reject change N of M" (N of all the changes the right side has, accepted ones too; "Accept or reject this
+ * change" when it has one) that says how many lines it adds, removes or changes, with Accept this change and
  * Reject this change in its title (package.json, comments/commentThread/title), and a mark down the left of its lines.
  * The first change left is open and the others start folded; once one is decided, the next one opens. A thread's
  * contextValue is `change:<key>`.
@@ -36,7 +37,14 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
   const range = (line) => new vscode.Range(line, 0, line, 0);
   const commentOf = (c) => ({ author: { name: 'Claude' }, body: '', label: labelOf(c), mode: vscode.CommentMode ? vscode.CommentMode.Preview : 1 });
 
-  function drawThreads(uri, left) {
+  /* A bar's title, as Claude Code's own diff numbers it: among all the changes the right side still has (`order`, their
+     keys), those accepted as well; "this change" when it has only one. */
+  const titleOf = (key, order) => {
+    const at = order.indexOf(key);
+    return order.length > 1 && at >= 0 ? `Accept or reject change ${at + 1} of ${order.length}` : 'Accept or reject this change';
+  };
+
+  function drawThreads(uri, left, order) {
     const k = uri.toString();
     const had = threads.get(k) || new Map();
     const next = new Map();
@@ -56,7 +64,7 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
       /* The change that became the first one left opens. */
       if (i === 0 && !t.first && had.has(c.key) && folds) t.collapsibleState = folds.Expanded;
       t.first = i === 0;
-      t.label = `Accept or reject change ${i + 1} of ${left.length}`;
+      t.label = titleOf(c.key, order);
       t.contextValue = `${PREFIX}${c.key}`;
       next.set(c.key, t);
     });
@@ -69,7 +77,7 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
     for (const { uri, review } of reviews()) {
       const left = review.left() || [];
       shown.set(uri.toString(), left);
-      drawThreads(uri, left);
+      drawThreads(uri, left, left.length ? review.changes().map((c) => c.key) : []);
     }
     for (const k of [...threads.keys()]) {
       if (shown.has(k)) continue;
