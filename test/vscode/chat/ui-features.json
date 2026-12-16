@@ -719,4 +719,7 @@
 ,{ "id": "claude-row-name-gap", "what": "The room between a call's name and the file's name on a Read's and an Edit's row of a file in a folder of the workspace on a Claude Code page about 393 pixels wide, as the Claude Code panel's new look leaves it after \"Read \" and its 3px margin: the file's name starts a space of the name's font and 3px after the name's last letter, on the name's line, the same on both rows, the name's words still only the tool's name, in a dark and a light theme",
   "steps": ["claude-name-gap"], "looks": ["claude-name-gap-01-dark", "claude-name-gap-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-search-row", "what": "A search's row on a Claude Code page, a Grep's or a Glob's, as the Claude Code panel's new look draws it, in Dark Modern, Light Modern and Default High Contrast: the row names its tool; the pattern a part of its own in weight 500, in the editor's monospaced font at 0.9 of the words' size and the text's colour; the folder searched after it in weight 400 and the quiet ink, never drawn as a file's folder; a Read's file name before them still in weight 500",
+  "steps": ["claude-search-row"], "looks": ["claude-search-row-01-dark", "claude-search-row-02-light", "claude-search-row-03-high-contrast"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
