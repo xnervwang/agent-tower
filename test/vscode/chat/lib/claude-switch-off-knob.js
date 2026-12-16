@@ -41,7 +41,7 @@ function readKnob(where) {
   const menu = document.getElementById(where === 'model' ? 'modelMenu' : 'menu');
   if (!menu || menu.hidden || !menu.getClientRects().length) return { open: false };
   const row = where === 'model' ? menu.querySelector('button.model-switch[data-option="ultracode"]')
-    : [...menu.querySelectorAll('.menu-item.menu-switch')].find((r) => /\bUltracode\b/.test(r.textContent));
+    : [...menu.querySelectorAll('.menu-item.menu-switch')].find((r) => [...r.querySelectorAll('.menu-name')].some((n) => n.textContent.trim() === 'Ultracode'));
   const track = row && row.querySelector(':scope > .switch-track');
   const knob = track && track.querySelector(':scope > .switch-thumb');
   if (!knob || !knob.getClientRects().length) return { open: true, row: !!row };
