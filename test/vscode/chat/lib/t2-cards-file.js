@@ -17,8 +17,9 @@
  * colour, and turns into Hide Claude's version; Yes then writes the file with the rest only.
  *
  * A second Write changes a line and removes two. Accept this change on the first change's bar draws a green border
- * 2px wide down the left of its line and a green check in the line number gutter, whose hover says "Accepted"; once
- * the removal is accepted too, its line ends in "Accepted · 2 lines removed". Yes writes the file.
+ * 2px wide down the left of its line and a green check in the line number gutter, and the mouse on the words of that
+ * line shows the hover "Accepted" (VS Code gives the check no hover of its own); once the removal is accepted too, its
+ * line ends in "Accepted · 2 lines removed". Yes writes the file.
  *
  * Then an Edit asks "Make this edit to <file>?", with its folder and the lines it adds and removes on the line under
  * it, its change only the removed and the added lines, with no line numbers; Yes runs it. Once the turn has ended,
@@ -114,8 +115,10 @@ async function run(t) {
       check(JSON.stringify(marked) === JSON.stringify(['TWO']), 'once the first change is accepted, its line on the right has a green border 2px wide down its left', one && { marked, borders: one.borders });
       const icon = one && one.icons.find((i) => lineOf(i.top) && lineOf(i.top).text === 'TWO');
       check(!!icon, "and a mark in the line number gutter of that line", one && one.icons);
-      const tip = icon ? await C.hoverOf(page, icon) : '';
-      check(tip === 'Accepted', 'whose hover says "Accepted"', tip);
+      /* The mark's hover is the line's: VS Code shows the hover an extension gives a decoration over the text it
+         decorates, here the whole line, and none over its icon in the gutter, as with Claude Code's own mark. */
+      const tip = icon ? await C.lineHoverOf(page, C.MODIFIED, 'TWO') : '';
+      check(tip === 'Accepted', 'with the mouse on the words of that line, its hover says "Accepted"', tip);
       const next = page.locator(`${C.EDITOR} [aria-label="Accept this change"]`).first();
       if (await next.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)) await viaUi('agentTower.chat.acceptChange', () => next.click());
       const both = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && a.words.length ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);

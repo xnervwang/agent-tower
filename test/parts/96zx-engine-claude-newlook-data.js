@@ -56,7 +56,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(P.patchOf('MultiEdit', multiResult), { path: FILE, rows: TWO_ROWS, added: 3, removed: 2 },
       'a MultiEdit\'s hunks follow one another with a separator row between them, and a "No newline" mark is no line of the file');
     eq([P.patchOf('Write', { type: 'update', filePath: FILE, content: 'x\n', originalFile: 'y\n', structuredPatch: ONE_HUNK }), P.patchOf('Write', { type: 'create', filePath: FILE, content: 'x\n', structuredPatch: [] })],
-      [{ path: FILE, rows: ROWS, added: 1, removed: 1 }, null], 'a Write that replaced a file gives the lines it changed; one that made the file gives none');
+      [{ path: FILE, rows: ROWS, added: 1, removed: 1, written: 'x\n' }, null], 'a Write that replaced a file gives the lines it changed and the text it wrote; one that made the file gives none');
     eq([P.patchOf('Read', { filePath: FILE, structuredPatch: ONE_HUNK }), P.patchOf('Edit', { filePath: FILE, structuredPatch: [] }),
       P.patchOf('Edit', 'User rejected tool use'), P.patchOf('Edit', { filePath: FILE }), P.patchOf('Edit', { filePath: FILE, structuredPatch: [{ lines: ['-a'] }] })],
     [null, null, null, null, null], 'no rows for another tool\'s call, an empty patch, a declined edit, an account with no patch or a hunk that does not say where it starts');

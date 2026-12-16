@@ -191,7 +191,7 @@ test('the page sends /goal <objective> to the host, and picking /goal from the l
   const at = submit.indexOf('X.typedPageCommand(text, hostCommands, commands)');
   assert.ok(at > 0 && at < submit.indexOf("type: 'send'"), 'before the message is made');
   assert.match(submit, /api\.postMessage\(\{ type: 'pageCommand', name: typedCommand\.name, text: typedCommand\.text \}\);\n {6}input\.value = '';/);
-  assert.match(fn('accept'), /if \(menu\.kind === 'slash' && it\.page && !X\.takesWords\(it\.name, hostCommands\)\) \{/);
+  assert.match(fn('accept'), /if \(menu\.kind === 'slash' && it\.page && !X\.takesWords\(it\.name, hostCommands\) && !fillsAfterWords\) \{/);
 });
 
 test('the panel lists which of its commands take words and gives the host the words typed', async () => {

@@ -69,13 +69,16 @@
  * the agents (lib/walkthrough.js), and a window that starts with the replaced extensions' settings has them carried over
  * to Agent Tower's (lib/old-settings.js).
  * Its work left running in the background shows on its page: the row of a command run in the background has a hollow
- * ring until the command ends (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
+ * ring until the command ends, then how it ended, and a turn goes on across a reload of the window with
+ * agentTower.chat.runInBackground off (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
  * command's details and Output (lib/t7-bg-map.js); and Focus view's folded row says Thinking…, Started a command and why
  * Run in background did not move a call (lib/t7-bg-focus.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
  * the transcripts from ~, and Export session copies the session or opens it to be saved (lib/t5-signin.js).
+ * While the managed settings force a way in, that page lists that one alone (lib/t5-signin-forced.js), and while New
+ * Conversation starts Claude Code the side bar's empty chat view is that page over a new conversation (lib/t5-signin-sidebar.js).
  * On a stand-in whose model counts in a window of 200,000 tokens and its [1m] version in one of 1,000,000, a Claude Code
  * conversation's context ring, the box over it and its Context usage dialog say one share of the window
  * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
@@ -3658,7 +3661,7 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, ext, check, shot, until, sleep, frameWith });
-    if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('t7-bg-map')) await require('./lib/t7-bg-map').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -3680,6 +3683,8 @@ async function main() {
     if (!real && step('claude-switch-account')) await require('./lib/t5-signin').switchAccount({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-transcripts')) await require('./lib/t5-signin').transcripts({ page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home });
     if (!real && step('claude-export')) await require('./lib/t5-signin').exportSession({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-signin-forced')) await require('./lib/t5-signin-forced').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-sidebar-signin')) await require('./lib/t5-signin-sidebar').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, chatUris });
     if (!real && step('claude-questions')) await require('./lib/t6-asks-questions').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-editor-cards')) await require('./lib/t6-asks-editor').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-peer-message')) await require('./lib/t6-asks-peer').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -3688,6 +3693,7 @@ async function main() {
     if (!real && step('t4-context-quiet')) await require('./lib/t4-context-quiet').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('claude-look-sizes')) await require('./lib/claude-look-sizes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
     if (!real && step('old-settings')) {
       /* A window of its own for lib/old-settings.js, on a home, a chat home and a Codex home of its own, that starts with
@@ -3736,6 +3742,35 @@ async function main() {
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('host-autostop')) {
+      /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
+         chat home and a Codex home of its own, so that its conversation host and its Claude Code folder are its own, its
+         Claude Code channel the stand-in claude program, and the processes idle sooner (AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS). */
+      const q = { exts: path.join(root, 'exts-autostop'), user: path.join(root, 'user-autostop'), folder: p.folder, control: path.join(root, 'ctl-autostop') };
+      const homeA = path.join(root, 'home-autostop');
+      const homes = cleanEnv(homeA, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-autostop'), CODEX_HOME: path.join(root, 'codex-home-autostop'), AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS: '15000',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'autostop-stand-in.jsonl');
+      let installed = false;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the host-autostop window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-autostop-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await require('./lib/host-autostop').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeA, folder: p.folder, env: qEnv, log: standInLog,
+        termLog: path.join(root, 'autostop-terminal.jsonl') });
+    }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

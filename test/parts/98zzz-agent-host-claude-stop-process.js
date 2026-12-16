@@ -6,8 +6,8 @@
 /*
  * A Claude Code conversation in the conversation host, as Stop the old process needs it (src/agent-host/host.js
  * noteState, src/engines/claude/index.js setShownIn and stopProcess): while a tab shows the conversation, the session
- * row's own process names the extension host of that tab's window, and none once the tab is closed, the host's own pid
- * naming no window; and a window stops another process that has the conversation open through the host, as
+ * row's own process names the extension host of that tab's window, and still that one once the tab is closed, so that
+ * the process is found once that window is gone; and a window stops another process that has the conversation open through the host, as
  * chat/index.js offers it (chat/src/host/claude-process-stop.js). The window side and the host run in this process,
  * the engine against the stand-in program of 96b-engine-claude.js. The stand-in for a terminal's claude needs /proc,
  * so that part runs on Linux only. Ids are made up.
@@ -74,9 +74,9 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const shown = await until(() => ownOf(id));
     manager.detach(id, panel);
     await until(() => rec && rec.clients.size === 0);
-    const closed = await until(async () => { const o = await ownOf(id); return o && !('host' in o) ? o : null; }, 5000);
-    eq([!!rec && typeof rec.conv.setShownIn, shown && shown.host, !!closed, closed && closed.pid === shown.pid], ['function', process.pid, true, true],
-      'while its tab is open, the row\'s own process names the extension host of the tab\'s window (the host is told which windows show it), and none once the tab is closed');
+    const closed = await ownOf(id);
+    eq([!!rec && typeof rec.conv.setShownIn, shown && shown.host, closed && closed.host, closed && closed.pid === shown.pid], ['function', process.pid, process.pid, true],
+      'while its tab is open, the row\'s own process names the extension host of the tab\'s window (the host is told which windows show it), and still that one once the tab is closed, the last window that showed its program');
 
     if (process.platform !== 'linux') { note('a window stopping a process through the conversation host: the stand-in needs /proc, so this runs on Linux only'); return; }
     offered = offerClaudeStop({ engine: () => w.engine('claude') });

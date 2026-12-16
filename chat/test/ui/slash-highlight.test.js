@@ -35,7 +35,7 @@ test('the first row is lit when it is a good match in Claude Code and OpenCode c
 
 test("new words let the highlight go; the arrow keys from no row light the first or the last; Tab takes the first command", () => {
   assert.match(PAGE_JS, /const keep = menu && menu\.kind === 'slash' && menu\.token\.query === slash\.query \? menu\.items\[menu\.index\] : null;/);
-  assert.match(PAGE_JS, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT \}\) \? 0 : -1;/);
+  assert.match(PAGE_JS, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT, around \}\) \? 0 : -1;/);
   assert.match(PAGE_JS, /menu\.index = menu\.index < 0 \? \(e\.key === 'ArrowDown' \? 0 : n - 1\) :/);
   assert.match(PAGE_JS, /accept\(menu\.index >= 0 \? menu\.index : menu\.kind === 'slash' && first && typeof first\.toggle !== 'boolean' && !first\.action \? 0 : -1\);/);
 });

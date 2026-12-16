@@ -12,17 +12,48 @@
   if (node) module.exports = api;
   else root.ChatComposer = api;
 }(typeof self !== 'undefined' ? self : this, (matchOf) => {
-  /* A command being typed: `/` at the very start of the input and no space before the caret. */
   /* The most commands the slash menu lists for one query. */
   const COMMANDS_SHOWN = 300;
 
-  function slashToken(text, caret) {
+  /*
+   * The command being typed at the caret, as the menu of the agent named `agentName` takes one: { start, end, query },
+   * `start` the slash's place. A "/" counts at the start of the box or after a space, anywhere in it.
+   *   Codex          as Codex's composer: the slash and then letters, digits, marks or ".:_/\-" up to the caret, which
+   *                  are the query; `end` is the caret
+   *   any other      as Claude Code's panel: the slash and then no space or slash, with the caret anywhere from the
+   *                  slash to the end of that word, which is the query; `end` is the word's end
+   */
+  const CODEX_SLASH = /(?:^|\s)\/([\p{L}\p{N}\p{M}.:_/\\-]*)$/u;
+  function slashToken(text, caret, { agentName } = {}) {
     const t = String(text || '');
     const at = typeof caret === 'number' ? caret : t.length;
-    if (!t.startsWith('/')) return null;
-    const head = t.slice(0, at);
-    if (/\s/.test(head)) return null;
-    return { start: 0, end: at, query: head.slice(1) };
+    if (agentName === CODEX) {
+      const m = CODEX_SLASH.exec(t.slice(0, at));
+      return m ? { start: at - m[1].length - 1, end: at, query: m[1] } : null;
+    }
+    for (const m of t.matchAll(/(?:^|\s)\/[^\s/]*/g)) {
+      const start = m.index + m[0].indexOf('/');
+      const end = m.index + m[0].length;
+      if (at >= start && at <= end) return { start, end, query: t.slice(start + 1, end) };
+    }
+    return null;
+  }
+
+  /* Whether the box holds words besides the command being typed (`token`, as slashToken gives it), which Claude Code's
+     panel asks before it lights a row of its menu. */
+  function slashAround(text, token) {
+    const t = String(text || '');
+    return !!token && (t.slice(0, token.start) + t.slice(token.end)).trim() !== '';
+  }
+
+  /* Codex's commands that its composer lists only while the box holds nothing but a command (its requiresEmptyComposer
+     ones), by the names the pages give them. */
+  const CODEX_EMPTY_ONLY = Object.freeze(['compact', 'fork', 'init', 'new', 'review']);
+  /* Whether a Codex conversation's box holds words of a message, as Codex's composer asks before it lists those: any
+     words but a "/" word alone on its line. */
+  function codexDraft(text) {
+    const t = String(text || '');
+    return t.trim() !== '' && !/^\s*\/[^/\r\n]*\s*$/.test(t);
   }
 
   /* The agent whose menus match as Codex's does; every other agent's match as Claude Code's panel does. */
@@ -93,11 +124,12 @@
 
   /* Whether the slash menu lights its first row (`items` as slashItems gives them) for the words typed after the "/"
      before the user moves the highlight: always as Codex's menu does; as Claude Code's panel does elsewhere, only when
-     that row is a good match for the words (slash-match.js claudeGood), none for no words. */
-  function slashLit(items, query, { agentName } = {}) {
+     that row is a good match for the words (slash-match.js claudeGood), none for no words, and none while the box
+     holds other words (`around`, slashAround). */
+  function slashLit(items, query, { agentName, around = false } = {}) {
     const first = Array.isArray(items) ? items[0] : null;
     if (!first || typeof first.name !== 'string') return false;
-    return agentName === CODEX || matchOf().claudeGood(String(query || ''), asClaude(first));
+    return agentName === CODEX || (!around && matchOf().claudeGood(String(query || ''), asClaude(first)));
   }
 
   /* The commands that answer a query, as matchGroups orders the agent's commands; the menu scrolls through all of them,
@@ -123,8 +155,12 @@
     const typed = !!String(query || '').trim();
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
     /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
-       Codex one's in that panel's sections too, with Codex's own commands in a section of their own (codexPanel). */
-    if (how.agentName === CODEX) return codexPanel(theirs, own, query, how);
+       Codex one's in that panel's sections too, with Codex's own commands in a section of their own (codexPanel),
+       without those Codex lists only in an empty box while the box (`box`) holds a message's words (codexDraft). */
+    if (how.agentName === CODEX) {
+      const kept = (list) => (codexDraft(how.box) ? list.filter((c) => !CODEX_EMPTY_ONLY.includes(c.name)) : list);
+      return codexPanel(kept(theirs), kept(own), query, how);
+    }
     if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName);
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
@@ -290,13 +326,15 @@
      the slash `{ stay: true }`, nothing happens and the menu stays. So a command the menu matches only by its
      description, which it does not light, does not run in place of the words. With `fills`, on a
      page where taking an agent's command only puts it in the box, the agent's command lit and typed in full goes as
-     typed instead, so that the agent runs it. */
-  function slashEnter({ items, index, query, fills = false }) {
+     typed instead, so that the agent runs it. With none lit while the box holds other words (`around`, slashAround)
+     the text goes as typed, as Claude Code's panel sends it. */
+  function slashEnter({ items, index, query, fills = false, around = false }) {
     const list = Array.isArray(items) ? items : [];
     const q = String(query || '').toLowerCase();
     const named = (c) => c.name.toLowerCase() === q || (Array.isArray(c.aliases) && c.aliases.some((a) => typeof a === 'string' && a.toLowerCase() === q));
     const lit = list[index];
     if (lit) return fills && !lit.page && typeof lit.name === 'string' && named(lit) ? { send: true } : { pick: index };
+    if (around) return { send: true };
     const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && named(c)) : -1;
     if (exact >= 0) return { pick: exact };
     return q ? { send: true } : { stay: true };
@@ -1366,5 +1404,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
 }));

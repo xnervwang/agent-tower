@@ -522,7 +522,9 @@ function connectHost(options = {}) {
         const input = given && typeof given === 'object' && !Array.isArray(given) ? { input: plain(given) } : {};
         /* Where allowSession keeps the grant, when the page chose a place (src/engines/contract.js respondPermission). */
         const place = message && typeof message === 'object' && typeof message.destination === 'string' && message.destination ? { destination: message.destination.slice(0, 40) } : {};
-        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        /* Whether the user read the request to its end, which a claude.ai tool's approval asks for (src/engines/claude/cloud.js). */
+        const read = message && typeof message === 'object' && message.readToEnd === true ? { readToEnd: true } : {};
+        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place, ...read }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */

@@ -142,7 +142,8 @@ test('replayed from the transcript, as a conversation opened again shows it, the
 });
 
 test('a Write whose input was cut short: what it wrote is the file now, where the rows agree with it', () => {
-  const { item } = written({ file_path: FILE, content: AFTER }, { type: 'update', filePath: FILE, content: AFTER, originalFile: BEFORE, structuredPatch: ONE_HUNK });
+  /* An account that gives no text it wrote: one that gives it opens from that (write-diff-written.test.js). */
+  const { item } = written({ file_path: FILE, content: AFTER }, { type: 'update', filePath: FILE, originalFile: BEFORE, structuredPatch: ONE_HUNK });
   const cut = { ...item, input: '{"file_path": "/w/proj/pyproject.toml", "cont' };
   assert.deepEqual(toolDiffSides(cut, AFTER), { before: BEFORE, after: AFTER, whole: true });
   assert.equal(toolDiffSides(cut, 'changed since\n').whole, false, 'a file that differs: the changed parts');
