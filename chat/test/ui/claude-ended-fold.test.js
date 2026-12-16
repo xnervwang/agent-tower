@@ -169,7 +169,9 @@ test('the page paints the button on a Claude Code or OpenCode page, not on a Cod
   assert.ok(painted > 0, 'each time the row is filled');
   assert.ok(painted > PAGE.indexOf("        if (!entry.state.firstElementChild) countRole(entry.state, '');") && painted > PAGE.indexOf("        if (opensWords) { entry.state.dataset.opens = opensWords;"),
     "after its words are written and named, and after words that open something are made a link, whose tab stop it keeps");
-  assert.ok(painted < PAGE.indexOf('        if (entry.change !== change) {\n          entry.change = change;'), "before the row's change is drawn");
+  const held = PAGE.indexOf('HR.paint(entry, HR.holds(item, ');
+  assert.ok(held > 0 && painted > held, "after the row's arrow is given back to a row whose request no longer waits (claude-row-waits.js), so that it stays hidden");
+  assert.ok(painted < PAGE.indexOf("case 'subagent':", painted), "in the call's part of fill");
   assert.match(PAGE, /function setOpen\(entry, open\) \{\n\s+entry\.open = open;\n\s+entry\.el\.classList\.toggle\('open', open\);\n\s+entry\.head\.setAttribute\('aria-expanded', open \? 'true' : 'false'\);\n\s+if \(EFOLD\) EFOLD\.expand\(entry\.state, open\);/,
     'expanded or folded with the row');
   assert.ok(at('claude-ended-fold.js') >= 0 && at('claude-ended-fold.js') < at('chat.js'));
