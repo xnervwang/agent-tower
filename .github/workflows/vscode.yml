@@ -37,6 +37,10 @@ on:
         description: A regular expression of window test step names to run; empty runs them all
         type: string
         default: ''
+      skip_checks:
+        description: Pack without running test/check.js first, for runs of some steps; run the unit checks in another run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,15 +57,18 @@ jobs:
       - name: Install the page libraries
         run: npm ci --ignore-scripts
       # build/pack.sh runs test/check.js before it packs; PACK_CHECK_OUTPUT keeps that output in check.txt, for the
-      # annotations below.
+      # annotations below. Run by hand with skip_checks, it packs without them (build/pack-skip-check.js).
       - name: Build the .vsix
         shell: bash
+        env:
+          SKIP_CHECKS: ${{ inputs.skip_checks == true }}
         run: |
+          if [ "$SKIP_CHECKS" = true ]; then export NODE_OPTIONS="--require $PWD/build/pack-skip-check.js"; fi
           vsix=$(PACK_CHECK_OUTPUT="$RUNNER_TEMP/check.txt" bash build/pack.sh | tail -n 1)
           mv "$vsix" core.vsix
       # As in check.yml: the first ten FAIL lines under the part they came in, and the part a run cut short stopped in.
       - name: Annotate the failures
-        if: always()
+        if: always() && inputs.skip_checks != true
         shell: bash
         run: node test/annotate.js "$RUNNER_TEMP/check.txt"
       - uses: actions/upload-artifact@v7
