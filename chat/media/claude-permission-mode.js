@@ -80,19 +80,28 @@
       b.setAttribute('role', 'group');
       b.setAttribute('aria-label', line.title);
       b.dataset.kind = line.kind;
-      const words = deps.el('span', 'cl-mode-line-words', textOf(line, more));
+      /* The words as the panel lays them out: the title, a dot drawn between the two halves (the typed one is there for
+         copying, not shown), then the mode's line or the longer description. Their text reads as textOf() gives it. */
+      const words = deps.el('span', 'cl-mode-line-words');
+      const typed = deps.el('span', 'cl-mode-line-dot-typed', '· ');
+      typed.setAttribute('aria-hidden', 'true');
+      words.append(deps.el('span', 'cl-mode-line-head', line.title), deps.el('span', 'cl-mode-line-dot', ' '), typed,
+        deps.el('span', 'cl-mode-line-clause', more ? WORDS.more : WORDS.line));
       const toggle = deps.el('button', 'cl-mode-line-more', more ? WORDS.showLess : WORDS.learnMore);
       toggle.type = 'button';
       toggle.setAttribute('aria-expanded', more ? 'true' : 'false');
       toggle.addEventListener('click', () => { more = !more; paint(); });
-      const text = deps.el('span', 'cl-mode-line-text');
-      text.append(words, toggle);
+      /* Learn more after the words, and with the description the link under them. */
+      const actions = deps.el('span', 'cl-mode-line-actions');
+      actions.append(toggle);
       if (more) {
         const link = deps.el('a', 'cl-mode-line-link', WORDS.docs);
         link.href = '#';
         link.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(DOCS); });
-        text.append(link);
+        actions.append(link);
       }
+      const text = deps.el('span', 'cl-mode-line-text');
+      text.append(words, actions);
       const x = deps.el('button', 'cl-mode-line-close');
       x.type = 'button';
       x.title = WORDS.close;

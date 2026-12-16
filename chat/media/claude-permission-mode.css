@@ -3,62 +3,138 @@
    All rights reserved. */
 
 /* The auto mode line at the top of a Claude Code page's message box (claude-permission-mode.js), as Claude Code's panel
-   draws its notice lines there: an info sign, the words with their button, and a × on the right. */
+   draws its notice lines there: an info sign in the panel's blue, the words with their title in the strong ink, a × on
+   the right, and Learn more a small bordered button floated to the right end of the words' last line, or of a line of
+   its own where that line has no room for it. With the longer description the link goes under the words, Show less at
+   its right. In a high contrast theme the line is a box of its own over the message box (see the end). */
 .cl-mode-line {
+  /* The panel's info sign: its banner tint, at a lightness of .72 in a dark theme. */
+  --cl-info-mark: oklab(from #4a63af .72 a b);
+  /* The panel's quiet ink on a notice: its quiet ink 65% over the read ink. */
+  --cl-quiet-on-fill: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  padding: 6px 6px 6px 11px;
+  padding: 8px 6px 8px 11px;
   border-bottom: 1px solid var(--at-hairline-strong, var(--rule));
   border-radius: calc(var(--at-radius, 8px) - 1px) calc(var(--at-radius, 8px) - 1px) 0 0;
-  color: var(--at-ink-read, var(--vscode-foreground));
-  font-size: 12px;
+  color: var(--cc-ink-read, var(--at-ink-read, var(--vscode-foreground)));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
+body.vscode-light .cl-mode-line, body.vscode-high-contrast-light .cl-mode-line {
+  --cl-info-mark: #4a63af;
+}
+/* A 16px sign centred on the first line. */
 .cl-mode-line > .codicon-info {
   flex: none;
   margin-top: 2px;
-  font-size: 14px;
-  color: var(--at-ink-quiet, var(--muted));
+  font-size: 16px;
+  color: var(--cl-info-mark);
 }
+/* The words run under the × after their first line, which keeps room for it. */
 .cl-mode-line-text {
   flex: 1;
   min-width: 0;
+  margin-inline-end: -30px;
 }
-.cl-mode-line-words {
-  margin-inline-end: 8px;
+.cl-mode-line-text::before {
+  content: "";
+  float: inline-end;
+  width: 24px;
+  height: 1lh;
+}
+.cl-mode-line-words::after {
+  content: " ";
+  white-space: pre-wrap;
+  word-spacing: 6px;
+}
+.cl-mode-line-head {
+  color: var(--cc-ink-strong, var(--at-ink-strong));
+  font-weight: 500;
+}
+/* The dot between the title and the rest, drawn small in the quiet ink. */
+.cl-mode-line-dot {
+  background: radial-gradient(circle, var(--cl-quiet-on-fill) .7px, transparent 1.2px) center / 4px 4px no-repeat;
+  word-spacing: .6em;
+}
+.cl-mode-line-dot-typed {
+  white-space: nowrap;
+  font-size: 0;
+}
+.cl-mode-line-actions {
+  display: inline;
+}
+.cl-mode-line-actions:has(> .cl-mode-line-link) {
+  display: block;
 }
 .cl-mode-line-more {
-  padding: 0 6px;
+  float: inline-end;
+  margin: 1px 4px calc(1lh - 23px) 10px;
+  padding: max(0px, 10px - .5lh) 8px;
   border: 1px solid var(--at-hairline-strong, var(--rule));
   border-radius: 4px;
-  color: inherit;
-  background: none;
+  color: var(--cc-ink-strong, var(--at-ink-strong, inherit));
+  background: var(--at-fill-control, none);
   font: inherit;
+  font-weight: 500;
+  line-height: 1.45;
   white-space: nowrap;
   cursor: pointer;
 }
 .cl-mode-line-more:hover {
   background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
 }
+body.vscode-light .cl-mode-line-more {
+  background: var(--at-raised);
+}
+body.vscode-light .cl-mode-line-more:hover {
+  background: linear-gradient(var(--at-fill) 0 0) var(--at-raised);
+}
+body.vscode-high-contrast .cl-mode-line-more:hover {
+  border-color: var(--vscode-focusBorder);
+}
 .cl-mode-line-link {
-  margin-inline-start: 8px;
-  color: var(--vscode-textLink-foreground);
+  display: inline-block;
+  margin-block: -1px -7px;
+  padding-block: 1px 7px;
+  border-radius: 4px;
+  color: var(--cl-quiet-on-fill);
+  font-weight: 400;
+  text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+}
+.cl-mode-line-link:hover {
+  color: var(--cc-ink-strong, var(--at-ink-strong));
+  text-decoration-color: currentColor;
 }
 .cl-mode-line-close {
   flex: none;
   display: flex;
   align-items: center;
+  margin-block: calc(.5lh - 10px);
   margin-left: auto;
   padding: 2px 4px;
   border: none;
   border-radius: 4px;
-  color: var(--at-ink-quiet, var(--muted));
+  color: var(--cc-quiet, var(--at-ink-quiet, var(--muted)));
   background: none;
   cursor: pointer;
 }
 .cl-mode-line-close:hover {
   color: var(--at-fg, var(--vscode-foreground));
   background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
+}
+/* In a high contrast theme the panel draws the line as a box of its own: the contrast border over it and at its sides,
+   laid over the message box's edge, and under it the message box's own edge, which takes the focus colour while the
+   focus is in the box. */
+body.vscode-high-contrast .cl-mode-line {
+  margin: -1px -1px 0;
+  border: 1px solid var(--at-hairline-strong, var(--vscode-contrastBorder));
+  border-bottom-color: inherit;
+  border-radius: var(--at-radius, 8px) var(--at-radius, 8px) 0 0;
+}
+body.vscode-high-contrast .cl-mode-line-link {
+  text-decoration-color: currentColor;
 }
