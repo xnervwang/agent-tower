@@ -7282,6 +7282,8 @@
   let subViews = [];
   let subOut = false;
   let subIndex = 0;
+  /* The pill's hover and name, whatever it shows, in the words of the Claude Code panel's own filter. */
+  const SUB_FILTER_NAME = 'Whose messages to show: the main conversation, or one of the subagents it ran';
   function markSubOut(e) {
     if (!e.item) return;
     const out = subView !== 'all' && subView !== 'main' && !C.subagentShown(e.item, subView);
@@ -7300,9 +7302,8 @@
     const label = C.subagentViewLabel(subView, subViews);
     if (subBtn.textContent !== label) subBtn.textContent = label;
     subBtn.classList.toggle('filtered', subView !== 'all');
-    subBtn.title = subView === 'all' ? "Whose rows to show: the conversation's own, or one subagent's"
-      : subView === 'main' ? "Showing the conversation's own rows; what the subagents did is hidden"
-        : `Showing only what the subagent "${label}" did`;
+    subBtn.title = SUB_FILTER_NAME;
+    subBtn.setAttribute('aria-label', SUB_FILTER_NAME);
     document.body.classList.toggle('hide-subagents', subView === 'main');
     document.body.classList.toggle('one-subagent', one);
     /* Every row is marked while a subagent's entry is chosen, and cleared once when the choice goes back. */

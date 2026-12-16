@@ -941,7 +941,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
   <div id="dock">
     <button id="toBottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>${icon('arrow-down')}</button>
     <div id="infoBox" role="dialog" hidden></div>
-    <div id="subMenu" role="menu" aria-label="Whose rows to show" tabindex="-1" hidden></div>
+    <div id="subMenu" role="menu" aria-label="Whose messages to show" tabindex="-1" hidden></div>
     <div id="ctxBox" role="dialog" aria-label="Context usage" hidden></div>
     <div id="queued"></div>
     <div id="note" hidden></div>
