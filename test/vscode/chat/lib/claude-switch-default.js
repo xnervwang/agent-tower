@@ -115,7 +115,7 @@ async function run(t) {
       check(placed(one), `${tag}: over a box of one line the model menu's foot is 8px over the inside of the box's edge as the page lays it out, ${gapOf(one)}px over the box's top, not 8px`,
         one || await read());
       const menuLook = { features: ['claude-switch-default'], part: common.EDITOR,
-        expect: `The same tab in a ${tag} theme with the model menu open over the left end of the message box: "Model" at its top, rows Default (checked), Sonnet 5.5 and Haiku 5.5, then Effort with its slider and Ultracode with its switch. The menu's foot stands a little over the box's top edge, its gap the width of a few pixels, the same all along; the menu does not overlap the box's edge and does not float far above it.` };
+        expect: `The same tab in a ${tag} theme with the model menu open over the left end of the message box: "Model" at its top, rows Default (checked, with "Use the default model (currently Opus 5.5)" under it), Sonnet 5.5 and Haiku 5.5, then Effort (Medium) with its slider; no Ultracode row. The menu's foot stands a little over the box's top edge, its gap the width of a few pixels, the same all along; the menu does not overlap the box's edge and does not float far above it.` };
       if (which === DARK) await shot('claude-switch-default-02-menu-dark', menuLook);
       else await shot('claude-switch-default-04-menu-light', menuLook);
       await closeMenu();
