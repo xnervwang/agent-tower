@@ -3626,7 +3626,14 @@
       t.type = 'button';
       t.setAttribute('role', 'tab');
       t.append(el('span', 'q-tab-label', label));
-      t.addEventListener('click', (e) => { e.stopPropagation(); show(n); });
+      t.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const from = entry.qPage;
+        show(n);
+        /* On a Claude Code page a header that goes to another question takes the focus on to that question's answer,
+           as the panel's does; the header of the question shown keeps it. */
+        if (AGENT !== 'Codex' && entry.qPage !== from) focusAnswer(entry.qPage);
+      });
       return t;
     });
     tabs.append(...tabList);
@@ -3643,6 +3650,12 @@
       entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
       boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
       paintPages();
+    }
+    /* Puts the focus on question `n`'s picked answer, else on its first. */
+    function focusAnswer(n) {
+      const choices = [...boxes[n].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
+      const to = choices.find((i) => i.checked) || choices[0];
+      if (to) to.focus();
     }
     /* The question Next question goes to: the first unanswered one after this one, else before it. */
     entry.nextQuestion = () => {
