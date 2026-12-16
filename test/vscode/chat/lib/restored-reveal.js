@@ -100,7 +100,7 @@ async function otherWindow(t, { behind, ahead, word }) {
     check(!!tip && tip.includes(behind), "its row's hover says the VS Code window it is open in, with its session id", tip || await h.hover().catch(() => ''));
     await h.away();
     await shot('restored-reveal-00b-other-window', { on: two.page, part: '#workbench\\.parts\\.sidebar', features: ['restored tab in another window'],
-      expect: `A second window's side bar with Agent Tower's session list. The row of "${ASK(word)}" (or a title made from it) has an outlined stripe at its start, its title and logo greyed, and a small icon of two windows just before its time: it is open in another VS Code window, the first one, where its tab was restored behind another and not clicked yet. No error and no notice.` });
+      expect: `A second window's side bar with Agent Tower's session list. Among the rows, two whose titles start "Reply with only the" (the side bar may cut them short) stand for the two tabs of the first window, one of them "${ASK(word)}", restored behind the other and not clicked yet: both rows have an outlined stripe at their start, their title and logo greyed, and a small icon of two windows just before their time, as open in another VS Code window. Rows of other conversations an earlier step left may be there too. No error and no notice.` });
     await call(HOLD_FRONT);
     const here = Date.now();
     await h.row(behind, 'ungrouped').click();
