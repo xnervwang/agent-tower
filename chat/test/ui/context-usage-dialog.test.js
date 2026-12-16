@@ -38,21 +38,25 @@ const headOf = (...evs) => vm.head(vm.reduceAll([MODEL, ...evs], vm.initialState
 
 /* ---------- the one share ---------- */
 
-test('the ring, its name and the first line of its box say one share: of the size Claude Code fills before it compacts', () => {
+test("the ring, its name and the head line of its box and of the dialog say one share: of the window Claude Code's account names", () => {
   const h = headOf(USED, ACCOUNT);
   assert.equal(h.contextPct, 2, "the head's share is of the model's whole window");
-  assert.equal(U.ringShare(h), 5, '19.9k of the 367k Claude Code fills before compacting');
+  assert.equal(U.ringShare(h), 5, '19.9k of the 400k Claude Code counts in');
   assert.equal(U.ringName(U.ringShare(h), true), '5% context used, see usage or compact');
-  assert.equal(U.remainingLine(h), '95% of context remaining until auto-compact.');
   assert.equal(U.usageView(h).figures, '19.9k / 400k tokens (5%)', "the dialog heads its table with the count of Claude Code's window");
   assert.equal(C.contextBox(h, { kfmt: kit.kfmt, pct: kit.pct }).figures, '19.9k / 400.0k tokens (5%)', 'as the box over the ring does');
-  /* What is used and what is left add up, however much is in use. */
-  for (const used of [1, 1835, 19900, 183500, 366999, 367000, 399000]) {
+  assert.equal(U.remainingLine(h), '95% of context remaining until auto-compact.', 'the first line is of the 367k it fills before compacting');
+  /* Where the two shares part: 33.9k is 8.5% of the window and 9.2% of the way to the compaction point. */
+  const more = { ...h, contextUsed: 33900 };
+  assert.deepEqual([U.ringName(U.ringShare(more), true), U.usageView(more).figures, C.contextBox(more, { kfmt: kit.kfmt, pct: kit.pct }).figures, U.remainingLine(more)],
+    ['8% context used, see usage or compact', '33.9k / 400k tokens (8%)', '33.9k / 400.0k tokens (8%)', '91% of context remaining until auto-compact.']);
+  for (const used of [1, 1835, 19900, 33900, 183500, 366999, 399000]) {
     const g = { ...h, contextUsed: used };
-    const left = Number(/^(\d+)%/.exec(U.remainingLine(g))[1]);
-    assert.equal(U.ringShare(g) + left, 100, String(used));
+    const pct = (s) => Number(/\((\d+)%\)$/.exec(s)[1]);
+    assert.equal(U.ringShare(g), pct(U.usageView(g).figures), `${used}: the dialog`);
+    assert.equal(U.ringShare(g), pct(C.contextBox(g, { kfmt: kit.kfmt, pct: kit.pct }).figures), `${used}: the box`);
   }
-  assert.equal(U.ringShare({ ...h, contextUsed: 400000 }), 100, 'never past full');
+  assert.equal(U.ringShare({ ...h, contextUsed: 420000 }), 100, 'never past full');
 });
 
 test('without the agent\'s account the share is of the head\'s window, and nothing in use has no share', () => {
@@ -64,16 +68,17 @@ test('without the agent\'s account the share is of the head\'s window, and nothi
   assert.equal(U.remainingLine(headOf()), 'Context usage shows after the first reply.');
   assert.equal(U.ringShare({ contextUsed: 500 }), null, 'no window to be a share of');
   assert.equal(U.ringShare(null), null);
-  /* Auto-compact off: Claude Code names no point, and the share is of its window. */
+  /* Auto-compact off: Claude Code names no point, and what is left is of its window. */
   const off = headOf(USED, { ...ACCOUNT, autoCompactAt: 0 });
   assert.equal(U.ringShare(off), 5);
   assert.equal(U.remainingLine(off), '95% of context remaining.');
   /* A point past the window counts as the window. */
-  assert.equal(U.ringShare({ contextUsed: 50, contextWindow: 0, contextDetail: { window: 100, autoCompactAt: 400 } }), 50);
-  /* After a compaction the head keeps only the point, which the share still uses. */
+  const past = { contextUsed: 50, contextWindow: 0, contextDetail: { window: 100, autoCompactAt: 400 } };
+  assert.deepEqual([U.ringShare(past), U.remainingLine(past)], [50, '50% of context remaining until auto-compact.']);
+  /* A compaction leaves the head only the point: the share falls back to the model's window until the page reads the
+     account again (chat.js askAccount). */
   const kept = headOf(USED, ACCOUNT, { type: 'compaction', status: 'running' }, { type: 'compaction', status: 'completed', summary: 's' });
-  assert.equal(kept.contextDetail.window, 0);
-  assert.equal(U.ringShare(kept), 5);
+  assert.deepEqual([kept.contextDetail.window, U.ringShare(kept), U.remainingLine(kept)], [0, 2, '95% of context remaining until auto-compact.']);
 });
 
 test("the ring's name and the box's hint say what a click or Enter does, as the Claude Code panel's do", () => {
@@ -102,10 +107,11 @@ test("the dialog's table lists the categories in the agent's order with the buff
     ['Free space', '347.0k', '86.8%', true],
     ['Autocompact buffer', '33.0k', '8.3%', false],
   ]);
-  const box = C.contextBox(h, { kfmt: kit.kfmt, pct: kit.pct });
-  for (const r of v.rows) assert.equal(r.color, box.rows.find((b) => b.label === r.label).color, `${r.label} has the same swatch as in the box`);
-  assert.equal(v.rows.find((r) => r.free).color, -1, 'free space has none');
-  assert.deepEqual(v.bar.map((b) => b.label), ['System prompt: 2.4k', 'System tools: 9.7k', 'Skills: 2.8k', 'Messages: 5.1k', 'Autocompact buffer: 33.0k'], 'the bar leaves free space out');
+  assert.deepEqual(v.rows.map((r) => r.sw), ['sw-0', 'sw-1', 'sw-2', 'sw-3', '', 'sw-buffer'], 'free space has no swatch, the buffer a grey one');
+  assert.deepEqual(v.bar.map((b) => [b.label, b.sw]), [['System prompt: 2.4k', 'sw-0'], ['System tools: 9.7k', 'sw-1'], ['Skills: 2.8k', 'sw-2'], ['Messages: 5.1k', 'sw-3'],
+    ['Autocompact buffer: 33.0k', 'sw-buffer']], 'the bar leaves free space out');
+  assert.deepEqual([...U.swatches(h)], [['System prompt', 'sw-0'], ['System tools', 'sw-1'], ['Skills', 'sw-2'], ['Messages', 'sw-3'], ['Autocompact buffer', 'sw-buffer'], ['Free space', '']],
+    'the box over the ring colours them alike');
   assert.equal(Math.round(v.bar[4].width * 100) / 100, 8.25);
   assert.deepEqual(v.memory, [{ name: 'CLAUDE.md', title: '/w/CLAUDE.md', tokens: '900' }, { name: '~/.claude/CLAUDE.md', title: '~/.claude/CLAUDE.md', tokens: '300' }],
     'largest first, a file in the folder named from there, one in the home folder with ~');
@@ -118,6 +124,19 @@ test("the dialog's table lists the categories in the agent's order with the buff
   const ids = { ...h, model: { id: 'claude/global.anthropic.claude-opus-5-5', name: 'claude/global.anthropic.claude-opus-5-5' },
     contextDetail: { ...h.contextDetail, model: 'global.anthropic.claude-opus-5-5' } };
   assert.deepEqual([U.usageView(ids).model, U.usageView(ids).modelId], ['global.anthropic.claude-opus-5-5', ''], 'a list that names a model by its id gives way to the account\'s');
+  const wide = { ...h, model: { id: 'claude/global.anthropic.claude-opus-5-5[1m]', name: 'Opus 5.5 (1M context)' }, contextDetail: { ...h.contextDetail, model: 'global.anthropic.claude-opus-5-5' } };
+  assert.deepEqual([U.usageView(wide).model, U.usageView(wide).modelId], ['Opus 5.5', 'global.anthropic.claude-opus-5-5'],
+    'the model offered with a larger window is the one the account names, its name without the window, which the head line gives');
+});
+
+test('each category Claude Code counts has a colour of its own, eight before they repeat, the buffer and free space apart', () => {
+  const names = ['System prompt', 'System tools', 'MCP tools', 'MCP server instructions', 'Custom agents', 'Memory files', 'Skills', 'Messages', 'Plugins'];
+  const h = { contextDetail: { categories: [...names.map((label) => ({ label, tokens: 10 })), { label: 'Autocompact buffer', tokens: 5 }, { label: 'Free space', tokens: 50, free: true }] } };
+  assert.deepEqual([...U.swatches(h).values()], ['sw-0', 'sw-1', 'sw-2', 'sw-3', 'sw-4', 'sw-5', 'sw-6', 'sw-7', 'sw-0', 'sw-buffer', '']);
+  assert.equal(U.swatches(null).size, 0);
+  for (const sel of ['.sw-6', '.sw-7', '.sw-buffer']) assert.ok(CSS.includes(`${sel} {`), sel);
+  const fill = /function fillCtxBox\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(fill, /const sws = CU \? CU\.swatches\(head\) : null;/, 'the box over the ring takes them from the same place');
 });
 
 test('more than six memory files or custom agents show five and hold the rest behind Show N more, as the new look does', () => {
@@ -335,7 +354,7 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.doesNotMatch(click, /\/compact|postMessage/, 'the ring does not compact by itself');
   assert.match(PAGE, /own\(\{ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: \(\) => openUsage\(null\) \}\);/);
   assert.match(PAGE, /openContext: \(\) => \{ if \(head\) openUsage\(null\); \}/);
-  assert.match(PAGE, /if \(usage\) usage\.refresh\(\);\n\s*askCompactPoint\(h\);/, 'an open dialog follows each new head');
+  assert.match(PAGE, /if \(usage\) usage\.refresh\(\);\n\s*askAccount\(h\);/, 'an open dialog follows each new head');
   assert.match(PAGE, /ctxAsk = m\.state === 'loading'[^\n]*\n\s*if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}\n\s*if \(usage\) usage\.refresh\(\);/, 'and each word of the host on the breakdown');
   assert.match(PAGE, /if \(usage\) \{ usage\.refresh\(\); ring\.setAttribute\('aria-label', CU\.ringName\(ringPct, usageCompacts\(\)\)\); \}/, 'and the agent\'s commands');
 });
@@ -348,10 +367,11 @@ test("the box over the ring has the panel's two lines and neither Compact now no
   assert.doesNotMatch(PAGE, /ctxKeepUntil/, 'nothing opens the box from the slash menu any more');
 });
 
-test('the page asks for the breakdown once in a running turn that has used context, so the ring knows where Claude Code compacts', () => {
-  const ask = /function askCompactPoint\(h\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
-  assert.match(ask, /if \(!usage \|\| !caps\.contextUsage \|\| !h \|\| h\.contextDetail \|\| !\(h\.contextUsed > 0\) \|\| h\.status === 'idle'\) return;/);
-  assert.match(ask, /if \(pointAskedFor === model\) return;\n\s*pointAskedFor = model;\n\s*api\.postMessage\(\{ type: 'contextUsage' \}\);/, 'once per model');
+test("the page asks for the account in a running turn that has none with a window, once for each model and after each compaction", () => {
+  const ask = /function askAccount\(h\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(ask, /if \(!usage \|\| !caps\.contextUsage \|\| !h \|\| h\.status === 'idle' \|\| \(h\.contextDetail && h\.contextDetail\.window > 0\)\) return;/);
+  assert.match(ask, /const key = `\$\{h\.model \? h\.model\.id : ''\}\|\$\{done \? done\.item\.id : ''\}`;\n\s*if \(accountAskedFor === key\) return;\n\s*accountAskedFor = key;\n\s*api\.postMessage\(\{ type: 'contextUsage' \}\);/);
+  assert.match(ask, /const done = lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'completed'\);/);
 });
 
 test("the dialog's look is the theme's", () => {

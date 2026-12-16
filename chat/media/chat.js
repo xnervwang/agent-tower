@@ -7689,8 +7689,9 @@
     placeholder();
     applyExit(h.exited);
 
-    /* A Codex conversation's ring is its share of the window, as Codex Plus fills its meter; another's is the share of
-       the size it fills before compacting (context-usage.js ringShare), which its box and its name say too. */
+    /* A Codex conversation's ring is its share of the window, as Codex Plus fills its meter; another's is its share of
+       the window the agent's own account names where it gives one (context-usage.js ringShare), which its name and the
+       head line of its box say too. */
     const pct = AGENT !== 'Codex' && CU ? CU.ringShare(h) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
     /* RING_CAPS comes off the dash, or the caps would close the gap of a nearly full window. Even a dash of length 0
        draws its caps as a dot, hence the hidden fill while nothing is used. */
@@ -7713,7 +7714,7 @@
       : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
     if (usage) usage.refresh();
-    askCompactPoint(h);
+    askAccount(h);
     paintRing();
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
@@ -8552,11 +8553,14 @@
     }
     const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
     if (asked) out.push(el('div', 'ctx-status', asked));
+    /* Each category's swatch as the Context usage dialog colours it (context-usage.js swatches), else by its place. */
+    const sws = CU ? CU.swatches(head) : null;
+    const swOf = (label, color) => (sws && sws.has(label) ? sws.get(label) : color >= 0 ? `sw-${color % SWATCHES}` : '');
     if (m.bar.length) {
       const bar = el('div', 'ctx-bar');
       bar.setAttribute('aria-hidden', 'true');
       bar.append(...m.bar.map((x) => {
-        const seg = el('span', `ctx-seg sw-${x.color % SWATCHES}`);
+        const seg = el('span', `ctx-seg ${swOf(x.label, x.color)}`);
         seg.style.width = `${x.width}%`;
         seg.title = x.label;
         return seg;
@@ -8565,16 +8569,16 @@
     }
     const row = (cls, sw, name, tokens, pct, title) => {
       const r = el('div', `ctx-row${cls ? ` ${cls}` : ''}`);
-      r.append(el('span', sw >= 0 ? `ctx-sw sw-${sw % SWATCHES}` : 'ctx-sw'), el('span', 'ctx-name', name), el('span', 'ctx-tokens', tokens), el('span', 'ctx-pct', pct));
+      r.append(el('span', sw ? `ctx-sw ${sw}` : 'ctx-sw'), el('span', 'ctx-name', name), el('span', 'ctx-tokens', tokens), el('span', 'ctx-pct', pct));
       r.title = title || name;
       return r;
     };
-    for (const r of m.rows) out.push(row(r.free ? 'free' : '', r.color, r.label, r.tokens, r.pct));
+    for (const r of m.rows) out.push(row(r.free ? 'free' : '', r.free ? '' : swOf(r.label, r.color), r.label, r.tokens, r.pct));
     for (const p of m.parts || []) {
       const sec = el('div', 'ctx-section');
       sec.append(el('span', 'ctx-section-name', p.label));
       if (p.since) sec.append(el('span', 'ctx-hint', p.since));
-      out.push(sec, row('', -1, p.line || p.label, p.tokens, p.pct));
+      out.push(sec, row('', '', p.line || p.label, p.tokens, p.pct));
     }
     if (m.memory.length) {
       const sec = el('div', 'ctx-section');
@@ -8584,7 +8588,7 @@
       /* A file in the conversation's folder is named from there, as in the tool rows. */
       for (const f of m.memory) {
         const near = inFolder(f.full);
-        out.push(row('file', -1, near !== f.full ? near : f.path, f.tokens, '', f.full));
+        out.push(row('file', '', near !== f.full ? near : f.path, f.tokens, '', f.full));
       }
     }
     if (m.agents.length) {
@@ -8592,7 +8596,7 @@
       sec.append(el('span', 'ctx-section-name', 'Custom agents'));
       if (agentHas('agents')) sec.append(el('span', 'ctx-hint', '/agents'));
       out.push(sec);
-      for (const a of m.agents) out.push(row('file', -1, a.name, a.tokens, ''));
+      for (const a of m.agents) out.push(row('file', '', a.name, a.tokens, ''));
     }
     if (m.kinds.length) {
       const kinds = el('div', 'ctx-kinds');
@@ -8730,14 +8734,17 @@
     closeCtxBox();
     usage.open(opener || null);
   }
-  /* The point where Claude Code compacts sets the ring's share. As the panel reads it during the first turn it sees,
-     the page asks for the breakdown once a running turn has used context and none is there yet, once per model. */
-  let pointAskedFor = null;
-  function askCompactPoint(h) {
-    if (!usage || !caps.contextUsage || !h || h.contextDetail || !(h.contextUsed > 0) || h.status === 'idle') return;
-    const model = h.model ? h.model.id : '';
-    if (pointAskedFor === model) return;
-    pointAskedFor = model;
+  /* The window Claude Code counts in, which may be less than the model's, sets the ring's share, and where it compacts
+     the box's first line. As the panel reads them during the first turn it sees, the page asks for the account while a
+     turn runs and none with a window is there: once for each model, and again after a compaction, which leaves only the
+     point. */
+  let accountAskedFor = null;
+  function askAccount(h) {
+    if (!usage || !caps.contextUsage || !h || h.status === 'idle' || (h.contextDetail && h.contextDetail.window > 0)) return;
+    const done = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'completed');
+    const key = `${h.model ? h.model.id : ''}|${done ? done.item.id : ''}`;
+    if (accountAskedFor === key) return;
+    accountAskedFor = key;
     api.postMessage({ type: 'contextUsage' });
   }
 

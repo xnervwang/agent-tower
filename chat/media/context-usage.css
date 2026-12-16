@@ -103,9 +103,26 @@
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+.cl-dialog-content.cu-content {
+  overflow-x: hidden;
+}
+/* Past the page's six chart colours (chat.css .sw-0 to .sw-5), two more, so that the categories Claude Code counts
+   each have their own; the space kept free for compacting is grey, as in the panel's new look. The box over the ring
+   uses them too. */
+.sw-6 {
+  background: var(--vscode-terminal-ansiCyan);
+}
+.sw-7 {
+  background: var(--vscode-terminal-ansiMagenta);
+}
+.sw-buffer {
+  background: color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
 }
 .cu-kinds {
   margin-top: 8px;

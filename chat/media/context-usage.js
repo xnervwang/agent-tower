@@ -8,10 +8,10 @@
  * words the ring and the box over it share with that dialog. The page loads it as window.ChatUsage, after Agent
  * Tower's kit (window.agentTowerKit), whose token and share formats it uses; the tests require it.
  *
- * One share stands for the ring: the tokens in use of the size the agent fills before it compacts on its own, the
- * window when it compacts at no point it names (ringShare). The ring's fill, its name for a screen reader and the first
- * line of the box over it all say that share, so they never disagree. The dialog heads its table with the count of the
- * whole window, as the panel's does.
+ * One share stands for the ring: the tokens in use of the window the agent counts them in, the one its own account
+ * names where it gives one, else the model's (ringShare). The ring's fill, its name for a screen reader and the head
+ * line of the box over it and of the dialog all say that share, so none of them disagree. The box's first line says
+ * something else, as the panel's does: how much is left before the agent compacts on its own.
  *
  * What the dialog shows comes from the page's head (src/ui/view-model.js head()): its count and window, and when the
  * agent gives one, its account of what fills the window (head.contextDetail, from Claude Code's get_context_usage). An
@@ -30,28 +30,30 @@
   /* The dialog's head writes a round count without its ".0", as the panel's new look does: "22k / 400k tokens". */
   const round = (n) => kfmt(n).replace(/\.0(?=[kM]$)/, '');
 
-  /* The tokens in use, the window, the point where the agent compacts (0 for none it names) and the size the ring is a
-     share of: the agent's own account where it gives one, else the head's. */
+  /* The tokens in use, the window and the point where the agent compacts (0 for none it names): the agent's own account
+     where it gives one, else the head's. */
   function gauge(h) {
     const d = detailOf(h);
     const used = num(h && h.contextUsed) || num(d.used);
     const window = num(d.window) || num(h && h.contextWindow);
-    const at = num(d.autoCompactAt);
-    return { used, window, at, full: at && window ? Math.min(at, window) : at || window };
+    return { used, window, at: num(d.autoCompactAt) };
   }
+  const whole = (v) => Math.max(0, Math.min(100, Math.round(v)));
 
-  /* The ring's share, a whole percent from 0 to 100, or null before anything is in use or with no size to be a share of. */
+  /* The ring's share, a whole percent from 0 to 100, or null before anything is in use or with no window to be a share
+     of. */
   function ringShare(h) {
     const g = gauge(h);
-    if (!g.used || !g.full) return null;
-    return Math.max(0, Math.min(100, Math.round((100 * g.used) / g.full)));
+    return g.used && g.window ? whole((100 * g.used) / g.window) : null;
   }
 
-  /* The first line of the box over the ring: what is left of that same size. */
+  /* The first line of the box over the ring, as the panel's: what is left of the size the agent fills before it
+     compacts, or of the window when it names no such point. */
   function remainingLine(h) {
-    const s = ringShare(h);
-    if (s == null) return 'Context usage shows after the first reply.';
-    return `${100 - s}% of context remaining${gauge(h).at ? ' until auto-compact' : ''}.`;
+    const g = gauge(h);
+    const of = g.at && g.window ? Math.min(g.at, g.window) : g.at || g.window;
+    if (!g.used || !of) return 'Context usage shows after the first reply.';
+    return `${whole(100 - (100 * g.used) / of)}% of context remaining${g.at ? ' until auto-compact' : ''}.`;
   }
 
   /* The box's line under it, as the panel's: what a click on the ring does, or Enter while the keyboard's focus is on it.
@@ -88,17 +90,31 @@
     return { label: 'Compact', disabled: false, title: 'Summarize the conversation now to free context', working: false };
   }
 
-  /* The categories that keep the window free for compacting, last in the table as in the panel's new look. Claude Code's
-     account names them so; the view keeps a category's name and whether it is free space. */
+  /* The categories that keep the window free for compacting, last in the table and grey as in the panel's new look.
+     Claude Code's account names them so; the view keeps a category's name and whether it is free space. */
   const BUFFER = /^(auto)?compact buffer$/i;
+  const categoriesOf = (h) => (Array.isArray(detailOf(h).categories) ? detailOf(h).categories : [])
+    .filter((c) => c && typeof c.label === 'string' && c.label && num(c.tokens));
+  /* The swatch of each category of the head's account, by its name: one of eight colours in the agent's order for those
+     in use (chat.css .sw-0 to .sw-5, context-usage.css .sw-6 and .sw-7), 'sw-buffer' for the buffer and '' for free
+     space. The box over the ring and the dialog colour them alike. */
+  const COLOURS = 8;
+  function swatches(h) {
+    const out = new Map();
+    let i = 0;
+    for (const c of categoriesOf(h)) out.set(c.label, c.free === true ? '' : BUFFER.test(c.label) ? 'sw-buffer' : `sw-${i++ % COLOURS}`);
+    return out;
+  }
   /* Memory files and custom agents shown before "Show N more", as the panel's new look shows them. */
   const SHOWN = 5;
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
   /* Whether the agent's account names the model the head has, so that the head's name for it can stand in: the same id,
-     or one with the other's provider prefix ("claude/claude-opus-5-5"), or an alias the account's id contains ("opus"). */
+     or one with the other's provider prefix ("claude/claude-opus-5-5") or its window's mark ("[1m]"), or an alias the
+     account's id contains ("opus"). */
   function sameModel(head, account) {
-    const a = String(head || '').toLowerCase().replace(/^.*\//, '');
-    const b = String(account || '').toLowerCase().replace(/^.*\//, '');
+    const bare = (v) => String(v || '').toLowerCase().replace(/^.*\//, '').replace(/\[[^\]]*\]$/, '');
+    const a = bare(head);
+    const b = bare(account);
     return !!a && !!b && (a === b || b.includes(a));
   }
 
@@ -108,10 +124,10 @@
    *   failed      '' or why the breakdown could not be read ({ state: 'failed', reason } of the host's last word)
    *   model       the model's name, `modelId` the id the agent's account gives when the name differs
    *   figures     "22k / 400k tokens (6%)", or the count alone without a window
-   *   bar         { label, width (% of the window), color } for each category but free space, in the table's order;
-   *               one segment of the total for an agent with no account
+   *   bar         { label, width (% of the window), sw } for each category but free space, in the table's order, `sw`
+   *               its swatch (swatches()); one segment of the total for an agent with no account
    *   rows        the table's rows in the agent's order, the buffer kept free for compacting last:
-   *               { label, tokens, pct, color (-1 for free space), free }
+   *               { label, tokens, pct, sw ('' for free space), free }
    *   memory      the instruction files read, largest first: { name, title, tokens }; `memoryMore` how many past SHOWN
    *               a "Show N more" holds back, 0 when all show
    *   agents      the custom agents, largest first: { name, tokens }; `agentsMore` as for the memory files
@@ -124,14 +140,14 @@
     const d = detailOf(head);
     const g = gauge(head);
     const ask = o.ask && typeof o.ask === 'object' ? o.ask : null;
-    const cats = (Array.isArray(d.categories) ? d.categories : []).filter((c) => c && typeof c.label === 'string' && c.label && num(c.tokens));
-    const colored = cats.filter((c) => c.free !== true);
+    const cats = categoriesOf(head);
+    const sw = swatches(head);
     const ordered = cats.filter((c) => !BUFFER.test(c.label)).concat(cats.filter((c) => BUFFER.test(c.label)));
     /* The categories' shares are of the window the agent counts them in. */
     const of = num(d.window) || g.window;
-    const rows = ordered.map((c) => ({ label: c.label, tokens: kfmt(c.tokens), pct: of ? share(c.tokens, of) : '', color: c.free === true ? -1 : colored.indexOf(c), free: c.free === true }));
-    let bar = ordered.filter((c) => c.free !== true).map((c) => ({ label: `${c.label}: ${kfmt(c.tokens)}`, width: of ? Math.min(100, (c.tokens / of) * 100) : 0, color: colored.indexOf(c) }));
-    if (!cats.length && g.used && g.window) bar = [{ label: `In use: ${kfmt(g.used)}`, width: Math.min(100, (g.used / g.window) * 100), color: 0 }];
+    const rows = ordered.map((c) => ({ label: c.label, tokens: kfmt(c.tokens), pct: of ? share(c.tokens, of) : '', sw: sw.get(c.label), free: c.free === true }));
+    let bar = ordered.filter((c) => c.free !== true).map((c) => ({ label: `${c.label}: ${kfmt(c.tokens)}`, width: of ? Math.min(100, (c.tokens / of) * 100) : 0, sw: sw.get(c.label) }));
+    if (!cats.length && g.used && g.window) bar = [{ label: `In use: ${kfmt(g.used)}`, width: Math.min(100, (g.used / g.window) * 100), sw: 'sw-0' }];
     const near = typeof o.near === 'function' ? o.near : (p) => p;
     const files = (Array.isArray(d.memoryFiles) ? d.memoryFiles : []).filter((f) => f && typeof f.path === 'string' && f.path && num(f.tokens))
       .sort((a, b) => b.tokens - a.tokens).map((f) => {
@@ -151,14 +167,15 @@
     else if (!g.used && !cats.length) message = 'Context usage shows after the first reply.';
     const named = head.model && typeof head.model === 'object' ? head.model : null;
     const accountModel = typeof d.model === 'string' ? d.model : '';
-    /* The head's name for the model where it is a name and not its id ("Opus 5.5"), as the panel names it; else the
-       model the agent's account names. */
-    const called = named && named.name && named.name !== named.id ? String(named.name) : '';
+    /* The head's name for the model where it is a name and not its id ("Opus 5.5"), as the panel names it, without the
+       window it is offered with ("(1M context)"), since the head line names the window counted; else the model the
+       agent's account names. */
+    const called = named && named.name && named.name !== named.id ? String(named.name).replace(/\s*\([^()]*\bcontext\)$/i, '') : '';
     const model = called && (!accountModel || sameModel(named.id, accountModel)) ? called
       : accountModel || (named ? String(named.name || named.id || '') : '');
     return {
       message, failed, model, modelId: accountModel && accountModel !== model ? accountModel : '',
-      figures: g.used ? `${round(g.used)}${g.window ? ` / ${round(g.window)}` : ''} tokens${g.window ? ` (${Math.round((100 * g.used) / g.window)}%)` : ''}` : '',
+      figures: g.used ? `${round(g.used)}${g.window ? ` / ${round(g.window)}` : ''} tokens${g.window ? ` (${ringShare(head)}%)` : ''}` : '',
       bar, rows, memory: files, memoryMore: more(files.length), agents, agentsMore: more(agents.length), parts, kinds,
     };
   }
@@ -338,7 +355,7 @@
         const track = el('div', 'cu-track');
         track.setAttribute('aria-hidden', 'true');
         for (const s of v.bar) {
-          const seg = el('div', `cu-seg sw-${s.color % 6}`);
+          const seg = el('div', `cu-seg ${s.sw}`);
           seg.style.width = `${s.width}%`;
           seg.title = s.label;
           track.append(seg);
@@ -367,7 +384,7 @@
         pctHead.append(sign, el('span', 'cu-hidden', 'Share of context'));
         table.append(row([cell('cu-sw'), cell('cu-name', 'Category', 'columnheader'), cell('cu-tokens', 'Tokens', 'columnheader'), pctHead], 'cu-head'));
         for (const r of v.rows) {
-          table.append(row([cell(r.color >= 0 ? `cu-sw sw-${r.color % 6}` : 'cu-sw'), cell('cu-name', r.label, 'rowheader'),
+          table.append(row([cell(r.sw ? `cu-sw ${r.sw}` : 'cu-sw'), cell('cu-name', r.label, 'rowheader'),
             cell('cu-tokens', r.tokens, 'cell'), cell('cu-pct', r.pct, 'cell')], r.free ? 'free' : ''));
         }
         out.push(table);
@@ -397,5 +414,5 @@
     return { open, close, refresh: fill, isOpen: () => !!cur };
   }
 
-  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, create, gauge, SHOWN };
+  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, create, gauge, SHOWN, COLOURS };
 }));
