@@ -4,7 +4,8 @@
 
 /* The lines of the change in Claude Code's request card for a file, as the Claude Code panel's new look draws them
    (media/claude-card-diff.js): its code in the colour of its kind, and the characters a changed line changed on a
-   stronger fill of the line's colour, in the strong ink.
+   stronger fill of the line's colour, in the strong ink. The lines of an edit's or a write's row (.tool-diff.cc-row)
+   are drawn the same way, and a Claude Code reply's code blocks take the same colours.
 
    The colours of the kinds are Visual Studio Code's Dark+ and Light+ until the extension says those of the theme the
    page is drawn in (src/host/claude-code-colors.js), which the page then sets on the body. A kind's colour that names
@@ -75,79 +76,87 @@ body.vscode-high-contrast-light {
   --cc-code-deleted: #b5200d;
 }
 
-.perm-diff.cc-card .cc-code-foreground { color: var(--cc-code-foreground); }
-.perm-diff.cc-card .cc-code-control { color: var(--cc-code-control); }
-.perm-diff.cc-card .cc-code-declaration { color: var(--cc-code-declaration); }
-.perm-diff.cc-card .cc-code-modifier { color: var(--cc-code-modifier); }
-.perm-diff.cc-card .cc-code-keyword { color: var(--cc-code-keyword); }
-.perm-diff.cc-card .cc-code-constant { color: var(--cc-code-constant); }
-.perm-diff.cc-card .cc-code-self { color: var(--cc-code-self); }
-.perm-diff.cc-card .cc-code-primitive { color: var(--cc-code-primitive); }
-.perm-diff.cc-card .cc-code-type { color: var(--cc-code-type); }
-.perm-diff.cc-card .cc-code-function { color: var(--cc-code-function); }
-.perm-diff.cc-card .cc-code-variable { color: var(--cc-code-variable); }
-.perm-diff.cc-card .cc-code-property { color: var(--cc-code-property); }
-.perm-diff.cc-card .cc-code-string { color: var(--cc-code-string); }
-.perm-diff.cc-card .cc-code-number { color: var(--cc-code-number); }
-.perm-diff.cc-card .cc-code-regexp { color: var(--cc-code-regexp); }
-.perm-diff.cc-card .cc-code-comment { color: var(--cc-code-comment); }
-.perm-diff.cc-card .cc-code-operator { color: var(--cc-code-operator); }
-.perm-diff.cc-card .cc-code-wordOperator { color: var(--cc-code-wordOperator); }
-.perm-diff.cc-card .cc-code-tag { color: var(--cc-code-tag); }
-.perm-diff.cc-card .cc-code-attribute { color: var(--cc-code-attribute); }
-.perm-diff.cc-card .cc-code-selector { color: var(--cc-code-selector); }
-.perm-diff.cc-card .cc-code-style { color: var(--cc-code-style); }
-.perm-diff.cc-card .cc-code-key { color: var(--cc-code-key); }
-.perm-diff.cc-card .cc-code-inserted { color: var(--cc-code-inserted); }
-.perm-diff.cc-card .cc-code-deleted { color: var(--cc-code-deleted); }
-.perm-diff.cc-card .cc-code-header { color: var(--cc-code-header); }
-.perm-diff.cc-card .cc-code-styleValue { color: var(--cc-code-styleValue); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-foreground { color: var(--cc-code-foreground); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-control { color: var(--cc-code-control); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-declaration { color: var(--cc-code-declaration); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-modifier { color: var(--cc-code-modifier); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-keyword { color: var(--cc-code-keyword); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-constant { color: var(--cc-code-constant); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-self { color: var(--cc-code-self); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-primitive { color: var(--cc-code-primitive); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-type { color: var(--cc-code-type); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-function { color: var(--cc-code-function); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-variable { color: var(--cc-code-variable); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-property { color: var(--cc-code-property); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-string { color: var(--cc-code-string); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-number { color: var(--cc-code-number); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-regexp { color: var(--cc-code-regexp); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-comment { color: var(--cc-code-comment); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-operator { color: var(--cc-code-operator); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-wordOperator { color: var(--cc-code-wordOperator); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-tag { color: var(--cc-code-tag); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-attribute { color: var(--cc-code-attribute); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-selector { color: var(--cc-code-selector); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-style { color: var(--cc-code-style); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-key { color: var(--cc-code-key); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-inserted { color: var(--cc-code-inserted); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-deleted { color: var(--cc-code-deleted); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-header { color: var(--cc-code-header); }
+:is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-styleValue { color: var(--cc-code-styleValue); }
 /* A theme that makes its modifiers bold makes declarations bold too. */
-body[data-cc-bold-keywords] .perm-diff.cc-card :is(.cc-code-declaration, .cc-code-modifier) {
+body[data-cc-bold-keywords] :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) :is(.cc-code-declaration, .cc-code-modifier) {
   font-weight: 700;
 }
 
 /* The characters a changed line changed, their fill rounded at the ends of the change: in a line that wraps, a change
    cut by the wrap is square where it is cut. */
-.perm-diff.cc-card .cc-word {
+:is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word {
   color: var(--at-ink-strong);
   text-decoration: none;
 }
-.perm-diff.cc-card .d-add .cc-word {
+:is(.perm-diff.cc-card, .tool-diff.cc-row) .d-add .cc-word {
   background: var(--cc-word-add);
 }
-.perm-diff.cc-card .d-del .cc-word {
+:is(.perm-diff.cc-card, .tool-diff.cc-row) .d-del .cc-word {
   background: var(--cc-word-del);
 }
-.perm-diff.cc-card .cc-word[data-start] {
+:is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word[data-start] {
   border-start-start-radius: 2px;
   border-end-start-radius: 2px;
 }
-.perm-diff.cc-card .cc-word[data-end] {
+:is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word[data-end] {
   border-start-end-radius: 2px;
   border-end-end-radius: 2px;
 }
 /* A high contrast theme fills nothing: the change is underlined in the colour of an added or a removed line. */
-body.vscode-high-contrast .perm-diff.cc-card .cc-word {
+body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word {
   text-decoration: underline 2px var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green, #81b88b));
   text-decoration-skip-ink: none;
   text-underline-offset: 3px;
 }
-body.vscode-high-contrast .perm-diff.cc-card .d-del .cc-word {
+body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row) .d-del .cc-word {
   text-decoration-color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
 }
 @media (forced-colors: active) {
-  .perm-diff.cc-card .cc-word {
+  :is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word {
     text-decoration: underline 2px;
   }
 }
 
 /* A change that is not what Yes makes is drawn in the colour of the text, nothing in it coloured or filled. */
-.perm-diff.cc-card.not-applied [class^="cc-code-"], .perm-diff.cc-card.not-applied .cc-word {
+:is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied [class^="cc-code-"], :is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied .cc-word {
   color: inherit;
   background: none;
   font-weight: inherit;
 }
-body.vscode-high-contrast .perm-diff.cc-card.not-applied .cc-word {
+body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied .cc-word {
   text-decoration-color: currentColor;
+}
+/* A call's row whose call ended in an error draws its change so too, its lines without their red and green, as the
+   request card draws a change not applied (chat.css .perm-diff.not-applied). */
+.tool-diff.cc-row.not-applied .diff-row:is(.d-add, .d-del) {
+  background: transparent;
+}
+.tool-diff.cc-row.not-applied .diff-sign {
+  color: var(--muted);
 }
