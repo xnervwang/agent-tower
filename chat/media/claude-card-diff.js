@@ -6,9 +6,10 @@
 /*
  * The lines of the change in Claude Code's request card for a file, as the Claude Code panel's new look draws them, for
  * the chat page (media/chat.js drawChange, for the card media/claude-request-card.js fileCard gives). The panel draws
- * the change on an edit's or a write's row the same way, and so does the page on a Claude Code or an OpenCode page
- * (changePainter), once the change is in view (whenSeen), with the change of a call that ended in an error drawn not
- * applied (rowNotApplied); and a Claude Code reply's code blocks take the same kinds and colours (blockHtml). The
+ * the change on an edit's or a write's row the same way, and so does the page: the card, and the row on a Claude Code
+ * or an OpenCode page, each stretch between counts of lines left out by itself (changePainter), the row once the change
+ * is in view (whenSeen), with the change of a call that ended in an error drawn not applied (rowNotApplied); and a
+ * Claude Code reply's code blocks take the same kinds and colours (blockHtml). The
  * tests require this file; the page loads it as window.ClaudeCardDiff before chat.js.
  *
  * - The characters a changed line changed (changedIn): a removed line and an added line of the same run are paired
@@ -353,8 +354,9 @@
 
   /* The coloured pieces of each row of `rows` ({ k, t }) with text, by index, in language `language` (languageOf's),
      coloured by highlight.js `hl`: a removed row from the old side, any other from the new one. When the first row
-     carries the line above it (`above`, as a call's row keeps it, claude-row-context.js), a side that begins inside a
-     string running over several lines is coloured from the quotes that open it (openingOf). */
+     carries the line above it (`above`, as the card's rows and a call's row keep it, claude-request-card.js cardRows),
+     a side that begins inside a string running over several lines is coloured from the quotes that open it
+     (openingOf). */
   function codeOf(hl, rows, language) {
     const list = Array.isArray(rows) ? rows : [];
     const out = new Map();
@@ -457,11 +459,11 @@
   const FILE_HEAD = /^(?:(?:Add|Update|Delete) |Move to )/;
   const headPath = (r) => textOf(r).replace(FILE_HEAD, '').trim();
 
-  /* What draws the rows of change `change` ({ path, rows }) on a call's row (media/chat.js drawChange), as painter
-     does those of one file: the rows are taken in stretches, a row naming a file, starting a hunk or standing for
-     unchanged lines left out ending one, as the Claude Code panel's new look colours each stretch between those of a
-     diff by itself, and each stretch is coloured and marked by itself, in the language of the file the change names or,
-     after a row naming another, of that one. */
+  /* What draws the rows of change `change` ({ path, rows }) on a call's row or a request card (media/chat.js
+     drawChange), as painter does those of one file: the rows are taken in stretches, a row naming a file, starting a
+     hunk or standing for unchanged lines left out ending one, as the Claude Code panel's new look colours each stretch
+     between those of a diff by itself, and each stretch is coloured and marked by itself, in the language of the file
+     the change names or, after a row naming another, of that one. */
   function changePainter(hl, change, doc) {
     const path = change && typeof change.path === 'string' ? change.path : '';
     return (rows) => {

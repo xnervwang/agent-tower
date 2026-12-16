@@ -10,8 +10,11 @@
  *
  * - A request to edit or write a file (fileCard). Its change keeps one unchanged line with text beside each change:
  *   the unchanged lines before the first change and after the last are left out, and a longer run between two changes
- *   is one row, "N unchanged lines" (cardRows). An edit shows the change of its own old and new strings, without line
- *   numbers; a write the change it makes to the file, numbered. A line removed is marked with a minus sign (signOf).
+ *   is one row, "N unchanged lines" (cardRows). The unchanged line kept last of a run carries `above`, the text of the
+ *   nearest line with text above it in the run, none when a count of lines left out comes first, as the panel keeps it
+ *   for colouring the stretch that line begins (claude-card-diff.js codeOf); the rows given in are left as they are.
+ *   An edit shows the change of its own old and new strings, without line numbers; a write the change it makes to the
+ *   file, numbered. A line removed is marked with a minus sign (signOf).
  *   Under the question go the file's folder and, for a write, what it does to the file: it creates the file,
  *   overwrites it or empties it, or, when the file could not be read, one of two (fileEffect); then the lines it adds
  *   and removes, unless the change is a whole new file. A long folder is cut in its middle to "…" (folderShown) and
@@ -43,10 +46,29 @@
   const hasText = (r) => r.k === ' ' && String(r.t == null ? '' : r.t).trim() !== '';
   const hidden = (r) => (r.k === '~' ? Math.max(0, Number(r.count) || 0) : 1);
 
-  /* `rows` of a change ({ k: ' ' | '-' | '+' | '~' | '@' | 'f', t, count }) as the card shows them. */
+  /* The text above the unchanged line last in each run of `rows` that has text: that of the nearest line with text
+     before it in the run, by the line; a run where a count of lines left out ({ k: '~' }) comes first has none. */
+  function linesAbove(rows) {
+    const out = new Map();
+    for (let i = 0; i < rows.length;) {
+      if (!unchanged(rows[i])) { i++; continue; }
+      let j = i;
+      while (j < rows.length && unchanged(rows[j])) j++;
+      let k = j - 2;
+      while (k >= i && rows[k].k !== '~' && !hasText(rows[k])) k--;
+      if (hasText(rows[j - 1]) && k >= i && rows[k].k === ' ') out.set(rows[j - 1], String(rows[k].t));
+      i = j;
+    }
+    return out;
+  }
+
+  /* `rows` of a change ({ k: ' ' | '-' | '+' | '~' | '@' | 'f', t, count }) as the card shows them, the row that
+     carries a line above it a copy of it with `above` (linesAbove). */
   function cardRows(rows) {
     const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
-    if (!list.some((r) => r.k === '+' || r.k === '-')) return list.slice();
+    const above = linesAbove(list);
+    const carry = (r) => (above.has(r) ? { ...r, above: above.get(r) } : r);
+    if (!list.some((r) => r.k === '+' || r.k === '-')) return list.map(carry);
     const out = [];
     for (let i = 0; i < list.length;) {
       if (!unchanged(list[i])) { out.push(list[i++]); continue; }
@@ -64,7 +86,7 @@
       }
       i = j;
     }
-    return out;
+    return out.map(carry);
   }
 
   /* What a write does to its file. `known` says the file was read for the request (the request has its diff): `change`

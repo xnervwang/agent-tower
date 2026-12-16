@@ -4076,6 +4076,10 @@ async function main() {
        from the keys, wide and narrow, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-place-tip.js). */
     if (!real && step('claude-place-tip')) await require('./lib/claude-place-tip').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colours of a stretch of Claude Code's request card for an Edit that begins, after a count of lines left out,
+       inside a string running over several lines, coloured from the line above it as a call's row is, in a dark and a
+       light theme, on the stand-in claude program (lib/claude-card-above.js). */
+    if (!real && step('claude-card-above')) await require('./lib/claude-card-above').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -2687,10 +2687,11 @@
         Observer: window.MutationObserver }) || {};
     }
   }
+  /* A card's lines are coloured in stretches between its counts of lines left out, as a call's row is. */
   function cardPainter(path) {
     if (!CD) return null;
     themeColors();
-    return CD.painter(HL, path, document);
+    return CD.changePainter(HL, { path }, document);
   }
   function rowPainter(change) {
     if (!CD || !change) return null;

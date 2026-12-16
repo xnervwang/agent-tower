@@ -19,8 +19,8 @@
  * - A break with no numbers around it (between the edits of a multi-edit, or a patch's own hunk line) and a row naming a
  *   file ({ k: 'f' }) stay where they are, and the rows between two of them are thinned each by themselves.
  * The unchanged line kept last of a run carries `above`, the text of the nearest line with text above it in the run,
- * which it leaves out, as the panel keeps it for colouring the stretch that line begins (claude-card-diff.js codeOf);
- * none when a count of lines left out comes first. The rows given in are left as they are.
+ * as the card's rows carry it (cardRows), for colouring the stretch that line begins (claude-card-diff.js codeOf).
+ * The rows given in are left as they are.
  * A change that adds or removes no line is given back as it is, as is anything that is not a change. The same change
  * gives the same object each time, so that a row redrawn with it sees that its change has not changed.
  */
@@ -61,25 +61,6 @@
     return out;
   }
 
-  const unchanged = (r) => r.k === ' ' || r.k === '~';
-  const hasText = (r) => r.k === ' ' && String(r.t == null ? '' : r.t).trim() !== '';
-
-  /* The text above the unchanged line last in each run of `rows` that has text: that of the nearest line with text
-     before it in the run, by the line; a run where a count of lines left out ({ k: '~' }) comes first has none. */
-  function linesAbove(rows) {
-    const out = new Map();
-    for (let i = 0; i < rows.length;) {
-      if (!unchanged(rows[i])) { i++; continue; }
-      let j = i;
-      while (j < rows.length && unchanged(rows[j])) j++;
-      let k = j - 2;
-      while (k >= i && rows[k].k !== '~' && !hasText(rows[k])) k--;
-      if (hasText(rows[j - 1]) && k >= i && rows[k].k === ' ') out.set(rows[j - 1], String(rows[k].t));
-      i = j;
-    }
-    return out;
-  }
-
   const made = new WeakMap();
   function rowContext(change) {
     if (!change || typeof change !== 'object' || !Array.isArray(change.rows) || !change.rows.some(changed) || !RC) return change;
@@ -87,8 +68,7 @@
     const out = [];
     let part = [];
     const close = () => {
-      const above = linesAbove(part);
-      out.push(...RC.cardRows(part).map((r) => (above.has(r) ? { ...r, above: above.get(r) } : r)));
+      out.push(...RC.cardRows(part));
       part = [];
     };
     for (const r of joinHunks(change.rows.filter(Boolean))) {
