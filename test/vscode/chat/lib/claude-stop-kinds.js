@@ -100,7 +100,7 @@ async function run(t) {
     const typeInBox = async (words) => {
       await C.tap(f, BOX);
       if (words) await page.keyboard.type(words);
-      return !!(await until(() => f.evaluate((sel) => { const b = document.querySelector(sel); return !!b && document.activeElement === b ? b.value : null; }, BOX), 10000, 100));
+      return !!(await until(() => f.evaluate(([sel, w]) => { const b = document.querySelector(sel); return !!b && document.activeElement === b && b.value === w; }, [BOX, words]), 10000, 100));
     };
 
     // SK2. Stop pressed while the card waits with words in its box.
