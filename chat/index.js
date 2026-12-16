@@ -2125,12 +2125,9 @@ function start(context, log, gate, channel, core) {
     const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
-      .map((r) => {
-        const title = marks.withoutMarks(r.title || '');
-        return { id: r.id, title: title || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
-          ...(title ? {} : { untitled: true, engine: r.engine || 'opencode' }), ...(Number(r.lastUserAt) > 0 ? { sent: true } : {}),
-          ...(r.status === 'waiting' ? { waiting: true } : {}) };
-      });
+      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
+        ...(marks.withoutMarks(r.title || '') ? {} : { untitled: true, engine: r.engine || 'opencode' }), ...(Number(r.lastUserAt) > 0 ? { sent: true } : {}),
+        ...(r.status === 'waiting' ? { waiting: true } : {}) }));
   }
   /* The recent conversations of the empty page, each marked while it waits for the user, as Claude Code's panel marks it
      Needs input: a question or permission in this window, or one the engine lists as waiting. A conversation with no
