@@ -5,7 +5,9 @@
 'use strict';
 /*
  * The conversation host's letGo for a conversation that runs a turn its engine's conversation leaves to its program
- * (leavesTurn(), as Claude Code's does): it is closed at once and answered 'released', the turn going on in the program,
+ * (leavesTurn(), as Claude Code's does) and that runs tools without asking (runsUnasked(), which every conversation
+ * here says; test/parts/98fe-agent-host-let-go-asks.js has one that asks): it is closed at once and answered
+ * 'released', the turn going on in the program,
  * rather than once the turn has ended. One that runs work in the background besides, or waits for an answer, is still
  * let go of later; one whose conversation cannot leave its turn is too, and it is closed as soon as it can be, before
  * its turn ends. Against the scripted engine of test/fake-host-engine.js, made-up ids; each wait is for the host's
@@ -39,6 +41,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const id = c.id;
     const conv = await until(() => fake.live.get(id) || null);
     conv.leavesTurn = () => leaves();
+    conv.runsUnasked = () => true;
     await until(() => conv.status !== 'idle');
     c.dispose();
     await until(async () => { const l = await listed(id); return l.length === 1 && l[0].attached === 0; });

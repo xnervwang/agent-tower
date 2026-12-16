@@ -8,7 +8,8 @@
  * its own for that end a moment later (Claude Code tells the model that a background command ended in a turn it begins
  * milliseconds after the command's end), so the host keeps the conversation for letGoSettleMs after the end before it
  * lets go of it. A turn begun meanwhile is let go of as any turn is: at once, its program finishing it, where the
- * engine's conversation leaves it to its program (leavesTurn()). Work that ended while a turn ran counts from that
+ * engine's conversation leaves it to its program (leavesTurn()) and runs tools without asking (runsUnasked(), which
+ * every conversation here says). Work that ended while a turn ran counts from that
  * turn's end. One asked about during that time is let go of later. Against the scripted engine of
  * test/fake-host-engine.js, made-up ids.
  */
@@ -47,6 +48,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const id = c.id;
     const conv = await until(() => fake.live.get(id) || null);
     conv.leavesTurn = () => leaves();
+    conv.runsUnasked = () => true;
     watchDispose(conv);
     if (running) { turn.catch(() => {}); await until(() => conv.status !== 'idle'); } else await turn;
     fake.emitTo(id, { type: 'background', id: 'cmd1', kind: 'command', status: 'running', title: 'sleep 150', at: Date.now() });

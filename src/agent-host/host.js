@@ -93,7 +93,8 @@
  *                                         (chat/src/host/host-let-go.js): 'released' when no window showed it and it
  *                                         did nothing, or ran only a turn its engine's conversation leaves to its
  *                                         program (leavesTurn(), Claude Code's: the program finishes the turn and the
- *                                         window follows it there), and is closed now; 'later' when it runs any other
+ *                                         window follows it there) and runs tools without asking (runsUnasked()), and
+ *                                         is closed now; 'later' when it runs any other
  *                                         turn, waits for an answer or runs work in the background (`state`,
  *                                         stateOf()), and is closed once that is over, stopping nothing it does,
  *                                         unless a window attaches to it first; 'shown' when a window shows it;
@@ -101,8 +102,10 @@
  *                                         (from the end of the turn that ran then, if one did), for the turn its program
  *                                         may begin for that end, which is let go of as any turn is; one asked about
  *                                         meanwhile is 'later' as one whose work goes on ('background')
- *   peek { id }                           { events, state } of a conversation open here, its events as attach gives
- *                                         them whole, for the window that waits for it to be let go; null otherwise
+ *   peek { id }                           { key, events, state } of a conversation open here, its events as attach
+ *                                         gives them whole, for the window that waits for it to be let go, which
+ *                                         answers its prompts with `key` (respondPermission, respondQuestion); null
+ *                                         otherwise
  *   yield { build, loadedAt, installed, version } or { now }
  *                                         { yielding }: hands the host over to a newer build once that cuts off
  *                                         nothing a conversation does (holdsHandover()), or at once with `now`
@@ -468,9 +471,13 @@ function createHost(deps) {
   const settling = (rec) => Math.max(0, (rec.workEndedAt || 0) + letGoSettleMs - now());
   /* It runs a turn and nothing else (no background work or timer), and its engine's conversation leaves that turn to
      its program when it is closed (leavesTurn()), the program finishing it with nothing here, and a window that opens
-     the conversation following it there and able to stop it (Claude Code's: src/engines/claude/left-turn.js). */
+     the conversation following it there and able to stop it (Claude Code's: src/engines/claude/left-turn.js). Only
+     while the conversation runs tools without asking (runsUnasked()): a program left so has its input closed, and a
+     permission prompt it puts later fails at once, with no one to answer it. A turn that may ask is let go of once it
+     has ended, and a window that waits for it answers its prompts here meanwhile (chat/src/host/host-let-go.js). */
   const leavesTurn = (rec) => stateOf(rec) === 'working' && !(rec.pending ? rec.pending.length : rec.background.size)
-    && typeof rec.conv.leavesTurn === 'function' && rec.conv.leavesTurn() === true;
+    && typeof rec.conv.leavesTurn === 'function' && rec.conv.leavesTurn() === true && asksNothing(rec);
+  const asksNothing = (rec) => { try { return typeof rec.conv.runsUnasked === 'function' && rec.conv.runsUnasked() === true; } catch (_) { return false; } };
   /* A conversation a window waits to have let go of (letGo 'later') is closed once it can be, and kept when a window
      attaches to it meanwhile. */
   function reviewLetGo(rec) {
@@ -1192,7 +1199,7 @@ function createHost(deps) {
     },
     peek(p) {
       const rec = [...records.values()].find((r) => r.id === String((p && p.id) || ''));
-      return rec ? { events: rec.ring.all(), state: stateOf(rec) } : null;
+      return rec ? { key: rec.key, events: rec.ring.all(), state: stateOf(rec) } : null;
     },
     yield(p, c) {
       if (!capabilities.includes('yield')) throw new HostError('unsupported', 'no such request: yield');
