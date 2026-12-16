@@ -6,11 +6,12 @@
 /*
  * The name the model button under a Claude Code page's message box gives the program's Default, for
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js) with the profile
- * stand-in-profiles/claude-default-label.js, whose Default resolves to Opus 5.5 and whose Sonnet to Sonnet 5.5. As the
- * Claude Code panel's button names it (chat/media/claude-model-name.js):
+ * stand-in-profiles/claude-default-label.js, which lists models as Claude Code lists them on Bedrock: its Default resolves
+ * to Opus 5.5's inference profile, and Sonnet is listed by Sonnet 5.5's. As the Claude Code panel's button names it
+ * (chat/media/claude-model-name.js):
  *   no model picked        the button reads "Opus 5.5 Medium", the model the Default resolves to, and the list checks
  *                          Default
- *   Sonnet picked          "Sonnet 5.5 Medium", the program having moved to sonnet
+ *   Sonnet picked          "Sonnet 5.5 Medium", the program having moved to Sonnet 5.5
  *   Default picked again   "Opus 5.5 Medium" again, not "Default Medium", the program having moved to default; the list
  *                          still names the row Default and checks it
  * in a dark theme and then a light one, the button's words the same in both. The channel setting, the theme and the tab
@@ -24,7 +25,7 @@ const PROFILE = 'claude-default-label';
 const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 const DEFAULT = 'claude/default';
-const SONNET = 'claude/sonnet';
+const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
 
 /* In the page: the model button's words, the model it is on, the theme, and the model list's rows while it is open. */
 function readModel() {
@@ -83,7 +84,7 @@ async function run(t) {
 
     // DL2. Sonnet picked: the button names Sonnet by the model it resolves to.
     const onSonnet = await pick(SONNET, 'Sonnet 5.5');
-    check(!!onSonnet && moved().includes('sonnet'), 'Sonnet picked from the list moves the program to sonnet and the button reads "Sonnet 5.5 Medium"',
+    check(!!onSonnet && moved().includes(SONNET.replace(/^claude\//, '')), 'Sonnet picked from the list moves the program to Sonnet 5.5 and the button reads "Sonnet 5.5 Medium"',
       { model: onSonnet || await read(), moved: moved() });
 
     // DL3. Default picked again: the button names the model it resolves to again, not "Default".

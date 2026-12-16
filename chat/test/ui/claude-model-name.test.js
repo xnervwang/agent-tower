@@ -52,6 +52,8 @@ test('an id that names no Claude model of a known family gives the fallback', ()
 test("the list's Default is named by the model it resolves to; one it cannot name keeps its own name", () => {
   const def = { id: 'claude/default', name: 'Default (recommended)', description: 'Opus 5.5 · Most capable for complex work', resolvedModel: 'claude-opus-5-5' };
   assert.equal(N.pillName(def), 'Opus 5.5');
+  assert.equal(N.pillName({ id: 'claude/default', name: 'Default', description: 'Use the default model (currently Opus 5.5) · Routes requests worldwide',
+    resolvedModel: 'global.anthropic.claude-opus-5-5' }), 'Opus 5.5', 'the Default as Claude Code lists it on Bedrock');
   assert.equal(N.pillName({ ...def, resolvedModel: 'global.anthropic.claude-opus-5-5[1m]' }), 'Opus 5.5 (1M)');
   assert.equal(N.pillName({ ...def, name: 'Default (1M context)' }), 'Opus 5.5 (1M)', 'a Default named for a 1M window says (1M)');
   assert.equal(N.pillName({ ...def, resolvedModel: undefined }), '', 'a Default whose resolved model is not known (the aliases listed before any program ran)');
@@ -63,6 +65,8 @@ test('a model named by its family alone is named by the model it resolves to; an
   assert.equal(N.pillName({ id: 'claude/sonnet', name: 'Sonnet', description: 'Sonnet 5.5 · Best for everyday tasks', resolvedModel: 'claude-sonnet-5-5' }), 'Sonnet 5.5');
   assert.equal(N.pillName({ id: 'claude/opus[1m]', name: 'Opus (1M context)', resolvedModel: 'claude-opus-5-5[1m]' }), 'Opus 5.5 (1M)');
   assert.equal(N.pillName({ id: 'claude/opus', name: 'Opus 5.5', resolvedModel: 'claude-opus-5-5' }), 'Opus 5.5', 'a name of a family and a version');
+  assert.equal(N.pillName({ id: 'claude/global.anthropic.claude-opus-5-5[1m]', name: 'Opus 5.5', resolvedModel: 'global.anthropic.claude-opus-5-5' }), 'Opus 5.5',
+    'the model the settings name with the [1m] mark, which the program resolves to the model without it');
   assert.equal(N.pillName({ id: 'claude/sonnet', name: 'Sonnet' }), '', 'a family name with no resolved model keeps the name the page gives it');
   assert.equal(N.pillName({ id: 'claude/claude-opus-4-8', name: 'Opus 4.8' }), '', 'a model listed by its id, with no resolved model');
   assert.equal(N.pillName({ id: 'claude/my-profile', name: 'Research profile', resolvedModel: 'claude-opus-5-5' }), '', 'a name that is not its family');

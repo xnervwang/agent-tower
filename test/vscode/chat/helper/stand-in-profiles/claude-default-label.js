@@ -4,17 +4,21 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-default-label.js: it
-   lists the models Claude Code lists, in the shape of its answer to initialize, its Default resolving to a Claude model
-   (resolvedModel) and Sonnet to another; it moves between them on set_model and says on get_settings the model it then
-   applies, the resolved one of the model picked, at Medium. CLAUDE_DEFAULT_LABEL_LOG, when set, names a file it appends
-   a JSON line to for each set_model ({ subtype, model }). */
+   lists models as Claude Code lists them on Bedrock, in the shape of its answer to initialize: its Default resolving to
+   a Claude model's inference profile (resolvedModel), with a line that names that model, and Sonnet and Haiku listed by
+   their own profiles. It moves between them on set_model and says on get_settings the model it then applies, the
+   resolved one of the model picked, at Medium. CLAUDE_DEFAULT_LABEL_LOG, when set, names a file it appends a JSON line
+   to for each set_model ({ subtype, model }). */
 const fs = require('fs');
 
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODELS = Object.freeze([
-  Object.freeze({ value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default', description: 'Opus 5.5 · Most capable for complex work', supportsEffort: true, supportedEffortLevels: LEVELS }),
-  Object.freeze({ value: 'sonnet', resolvedModel: 'claude-sonnet-5-5', displayName: 'Sonnet', description: 'Sonnet 5.5 · Best for everyday tasks', supportsEffort: true, supportedEffortLevels: LEVELS }),
-  Object.freeze({ value: 'haiku', resolvedModel: 'claude-haiku-5-5', displayName: 'Haiku', description: 'Haiku 5.5 · Fastest for quick answers', supportsEffort: false }),
+  Object.freeze({ value: 'default', resolvedModel: 'global.anthropic.claude-opus-5-5', displayName: 'Default',
+    description: 'Use the default model (currently Opus 5.5) · Routes requests worldwide', supportsEffort: true, supportedEffortLevels: LEVELS }),
+  Object.freeze({ value: 'us.anthropic.claude-sonnet-5-5', resolvedModel: 'us.anthropic.claude-sonnet-5-5', displayName: 'Sonnet',
+    description: 'Sonnet 5.5 · Most efficient for simpler tasks', supportsEffort: true, supportedEffortLevels: LEVELS }),
+  Object.freeze({ value: 'us.anthropic.claude-haiku-5-5', resolvedModel: 'us.anthropic.claude-haiku-5-5', displayName: 'Haiku',
+    description: 'Haiku 5.5 · Fastest for quick answers', supportsEffort: false }),
 ]);
 const EFFORT = 'medium';
 
