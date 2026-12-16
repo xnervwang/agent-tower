@@ -2,11 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* Find in session on a Claude Code or OpenCode page (media/claude-find.js), laid out as the Claude Code panel lays out
-   its own: a row over the conversation with a box at its right, its right edge where the rows end; the field without a
-   frame of its own and the box's edge lit while the field has the focus; the icon, the field's words and the count
-   quiet, the arrows dimmed while nothing matches. The matches are lit in the theme's colour for a find match, the
-   current one as a button. */
+/* Find in session on every agent's page (media/claude-find.js), laid out as the Claude Code panel lays out its own: a
+   row over the conversation with a box at its right, its right edge where the rows end; the field without a frame of
+   its own and the box's edge lit while the field has the focus; the icon, the field's words and the count quiet, the
+   arrows dimmed while nothing matches. The matches are lit in the theme's colour for a find match, the current one as
+   a button. */
 #claudeFind {
   flex: none;
   box-sizing: border-box;
