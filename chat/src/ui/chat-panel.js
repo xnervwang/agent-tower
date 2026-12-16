@@ -1075,6 +1075,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('claude-find.js')}"></script>
+<script src="${media('effort-slider.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
@@ -2123,16 +2124,18 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
-     at a time, and none while the last answer is for the context's present size, came after the latest compaction and
-     is under CONTEXT_FRESH_MS old: the agent counts it all again for each, so the page asks only when the box over the
-     context ring or its dialog opens. A compaction leaves the size as the call before it counted, so it is the
-     compaction that makes an answer stale. */
+     at a time, and none while the last answer is for the context's present size and model, came after the latest
+     compaction and is under CONTEXT_FRESH_MS old: the agent counts it all again for each, so the page asks only when the
+     box over the context ring or its dialog opens. A compaction leaves the size as the call before it counted, so it is
+     the compaction that makes an answer stale; a switch of model leaves the size too, and the account the engine gives
+     for the new model's window has no categories, so the switch does. The model is the one asked about. */
   askContextUsage() {
     if (typeof this.conversation.contextUsage !== 'function' || this.contextAsking) return;
     const size = this.state.contextUsed || 0;
     const compaction = lastCompaction(this.state);
+    const model = this.state.model ? String(this.state.model.id || '') : '';
     const last = this.contextAnswered;
-    if (last && last.size === size && last.compaction === compaction && this.now() - last.at < CONTEXT_FRESH_MS) return;
+    if (last && last.size === size && last.compaction === compaction && last.model === model && this.now() - last.at < CONTEXT_FRESH_MS) return;
     this.contextAsking = true;
     this.post({ type: 'contextUsage', state: 'loading' });
     Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
@@ -2140,7 +2143,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       const ev = contextEventOf(u);
       if (ev && !this.disposed) this.dispatch(ev);
       /* The size the answer leaves, which its own count sets in the view. */
-      this.contextAnswered = { size: this.state.contextUsed || 0, at: this.now(), compaction };
+      this.contextAnswered = { size: this.state.contextUsed || 0, at: this.now(), compaction, model };
       if (this.disposed) return;
       this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
     }, (err) => {

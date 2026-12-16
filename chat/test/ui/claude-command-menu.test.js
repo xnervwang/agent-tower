@@ -58,7 +58,9 @@ test('the words find the actions by their names and descriptions with the slash 
 
 test("the page draws the panel's rows: section names with a line between, no icons, the model at the right, and No matching commands", () => {
   assert.match(PAGE_JS, /if \(it\.panel\) \{ rows\.push\(\.\.\.panelRow\(it, i\)\); return; \}/);
-  assert.match(PAGE_JS, /if \(!prev \|\| prev\.section !== it\.section\) out\.push\(el\('div', `model-group-label panel-section\$\{prev \? ' after' : ''\}`, it\.section\)\);/);
+  assert.match(PAGE_JS, /if \(!prev \|\| prev\.section !== it\.section\) out\.push\(el\('div', `model-group-label panel-section\$\{prev \? ' after' : ''\}`, sectionWords\(it\.section\)\)\);/);
+  assert.match(PAGE_JS, /function sectionWords\(section\) \{\n\s*return section === 'Slash Commands' \? 'Slash commands' : section;\n\s*\}/,
+    "every agent's page heads its slash commands' section in sentence case, as Claude Code's panel does");
   assert.match(PAGE_JS, /row\.append\(matchName\('', it\.label, q\), it\.trail \? el\('span', 'menu-trail', it\.trail\) : matchDesc\(it\.label, it\.note \|\| '', q\)\);/);
   assert.match(PAGE_JS, /With nothing matching, the menu stays to say so \(renderMenu\)/, 'the / menu stays open with nothing matching');
   assert.match(PAGE_JS, /if \(!rows\.length && menu\.kind === 'slash' && NEW_LOOK\) rows\.push\(el\('div', 'menu-empty', menu\.token\.query \? 'No matching commands' : 'No slash commands available'\)\);/);

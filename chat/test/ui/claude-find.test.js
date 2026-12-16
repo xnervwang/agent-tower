@@ -7,9 +7,9 @@
  * Find in session on a Claude Code page (media/claude-find.js), as the Claude Code panel has it: Ctrl+F (Cmd+F on a
  * Mac) opens the page's own bar in place of VS Code's find box, the count says "N of M" or "No results", Enter and
  * Shift+Enter go round the matches, Esc closes it; matches in what the page folds (Focus view's folded calls, a call's
- * box not open, the rest of a long output, a plan card folded or cut short) are counted and opened when gone to, and what
- * the page never shows is not. An OpenCode and a Codex page have the same bar. The page here is a small stand-in; the
- * ids are made up.
+ * box not open, the rest of a long output, a plan card folded or cut short) are counted and opened when gone to, all but
+ * an MCP call's input folded under Request, which the panel does not draw, and what the page never shows is not. An
+ * OpenCode and a Codex page have the same bar. The page here is a small stand-in; the ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -604,4 +604,78 @@ test('an OpenCode and a Codex page open Find in session for Ctrl+F, also from th
     viewType: 'agentTower.chat.chat', commands: [],
   });
   assert.equal(opts.webviewOptions.enableFindWidget, true);
+});
+
+/* ---------- an MCP call's input folded under Request ---------- */
+
+/* A reply and a closed MCP call row, as chat.js keeps one: its box holds the input's row, hidden while Request is
+   folded (paintRequest), and the output's, both drawn once the box opens. */
+function mcpMount({ requestOpen = false } = {}) {
+  const p = page();
+  const { doc, el } = p;
+  const middle = el('div');
+  middle.id = 'middle';
+  const log = el('main');
+  log.id = 'log';
+  middle.append(log);
+  const input = el('textarea');
+  input.id = 'input';
+  doc.body.append(middle, input);
+  const reply = el('div', 'msg reply', el('p', '', 'The pear is ripe'));
+  reply.top = 100;
+  const tool = el('div', 'tool tl mcp-row');
+  tool.top = 130;
+  tool.dataset.id = 'm1';
+  const head = el('div', 'tool-head', el('span', 'tool-name', 'import_details'));
+  const inPre = el('pre');
+  const outPre = el('pre');
+  const inBox = el('div', 'tool-row tool-in', el('div', 'tool-row-label', 'IN'), inPre);
+  inBox.hidden = !requestOpen;
+  const outBox = el('div', 'tool-row tool-out', el('div', 'tool-row-label', 'OUT'), outPre);
+  tool.append(head, el('div', 'tool-body', inBox, outBox));
+  log.append(reply, tool);
+  const items = { m1: { kind: 'tool', name: 'mcp__importer__import_details', input: '{"query":"pear tart"}', result: 'one pear found' } };
+  log.addEventListener('click', (e) => {
+    if (e.target !== head || tool.classList.contains('open')) return;
+    tool.classList.add('open');
+    inPre.textContent = items.m1.input;
+    outPre.textContent = items.m1.result;
+  });
+  input.focus();
+  const bar = F.create({ log, item: (id) => items[id] || null, back: () => input.focus(), doc, win: p.win });
+  const count = bar.bar.firstElementChild.children.find((e) => e.className === 'cf-count');
+  const field = bar.bar.firstElementChild.children.find((e) => e.tagName === 'INPUT');
+  const now = () => { const h = p.lights.get('claude-found-now'); return h && h.ranges[0] ? h.ranges[0].startContainer.parentNode : null; };
+  return { p, bar, tool, inBox, inPre, outPre, count, field, now };
+}
+
+test('an MCP call\'s input folded under Request is not looked in, its row open or not, as the panel draws none there; an open Request\'s is', () => {
+  const p = page();
+  const { el } = p;
+  const row = (cls, inHidden) => { const r = el('div', 'tool-row tool-in'); r.hidden = inHidden; return el('div', cls, el('div', 'tool-head'), el('div', 'tool-body', r)); };
+  assert.equal(F.inputFolded(row('tool mcp-row', true)), true, 'Request folded: the input\'s row hidden');
+  assert.equal(F.inputFolded(row('tool mcp-row', false)), false, 'Request open');
+  assert.equal(F.inputFolded(row('tool', true)), false, 'not an MCP call\'s row');
+  assert.equal(F.inputFolded(el('div', 'tool mcp-row', el('div', 'tool-head'))), false, 'no box');
+  assert.equal(F.inputFolded(null), false);
+  assert.deepEqual(F.bodyOf({ kind: 'tool', input: '{"q":"x"}', result: 'r' }, null, false), ['', 'r'], 'the output alone');
+
+  const m = mcpMount();
+  m.bar.open();
+  typeIn(m.p, { field: m.field }, 'pear');
+  assert.equal(m.count.textContent, '1 of 2', 'the reply and the output, not the input');
+  key(m.p, m.field, { key: 'Enter' });
+  assert.equal(m.tool.classList.contains('open'), true, 'going to the output opens the row');
+  assert.equal(m.count.textContent, '2 of 2', 'the count stays as it was');
+  assert.equal(m.now(), m.outPre, 'the output\'s match is the current one');
+  assert.equal(m.inBox.hidden, true, 'Request stays folded');
+  key(m.p, m.field, { key: 'Enter' });
+  assert.equal(m.count.textContent, '1 of 2', 'round to the reply: the open row\'s folded input is not looked in either');
+
+  const o = mcpMount({ requestOpen: true });
+  o.bar.open();
+  typeIn(o.p, { field: o.field }, 'pear');
+  assert.equal(o.count.textContent, '1 of 3', 'Request open: the input too');
+  key(o.p, o.field, { key: 'Enter' });
+  assert.deepEqual([o.tool.classList.contains('open'), o.count.textContent, o.now()], [true, '2 of 3', o.inPre], 'its match opens the row and is in sight');
 });

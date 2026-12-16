@@ -86,6 +86,7 @@ async function run(t) {
   call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive docs" });`, D).catch(() => {});
   const back = await until(() => shownHere(D), 10000);
   const took = Date.now() - at;
+  console.log(`  note  the link took ${took} ms to open its tab again here`);
   check(!!back && took < 4000 && openRequests().length === asked && !(await notOpenToasts()).length,
     'a link to it opens its tab again in this window at once, asking no other window and saying nothing about it not being open', { back, took, requests: openRequests().length - asked });
   const g = back ? await frameWith(page, '#input', 30000, D) : null;
@@ -106,8 +107,10 @@ async function run(t) {
   await until(async () => { const h = await held(D); return h.length === 1 && h[0].state === 'stopped' && h[0].attached === 0 ? h : null; }, 30000);
   const mAt = Date.now();
   const changed = await call(`${CORE} return ap.setModel({ sourceId: ${JSON.stringify(OC)}, sessionId: arg.id, model: "fake/fake-large", effort: "", by: { key: arg.by, title: "Alive lead" } });`, { id: D, by: `${OC}:${L}` }, 60000).catch((e) => ({ outcome: 'threw', reason: String(e) }));
-  check(!!changed && changed.outcome === 'set' && !/when it opens/.test(changed.reason || '') && Date.now() - mAt < 4000 && !(await shownHere(D)),
-    'a supervisor\'s model change to it applies now, asking no other window, and its tab stays closed', { changed, took: Date.now() - mAt });
+  const mTook = Date.now() - mAt;
+  console.log(`  note  the model change took ${mTook} ms`);
+  check(!!changed && changed.outcome === 'set' && !/when it opens/.test(changed.reason || '') && mTook < 4000 && !(await shownHere(D)),
+    'a supervisor\'s model change to it applies now, asking no other window, and its tab stays closed', { changed, took: mTook });
 
   // A7. With Alive lead in front, the Supervisor panel lists Alive docs, which no window shows, and a tick makes Alive
   //     lead its lead; then supervise_relay passes it a message, and a window shows it for the user to see.

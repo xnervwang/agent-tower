@@ -168,12 +168,17 @@ function create(deps) {
 
   /* A supervisor's message to a conversation whose agent goes on in the conversation host with no window showing it
      opens its tab here first, so that the user sees the message and its answer, as the host has a window show it
-     (src/agent-host/host-supervisors.js). */
+     (src/agent-host/host-supervisors.js). The other windows' entries are read afresh and this window's own is left
+     out, as for a link (src/views.js aliveUnshown): a tab this window closed a moment ago is no other window showing it. */
   const showFirst = async (k) => {
     const p = parse(k);
     if (!p || deps.showsHere(p.sourceId, p.sessionId) === true) return;
     let alone = false;
-    try { alone = typeof host.hostAlive === 'function' && host.hostAlive(p.sourceId, p.sessionId) === true && !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(p.sourceId, p.sessionId)); } catch (_) { alone = false; }
+    try {
+      const elsewhere = typeof host.shownElsewhereNow === 'function' ? host.shownElsewhereNow(p.sourceId, p.sessionId)
+        : typeof host.shownAnywhere === 'function' && host.shownAnywhere(p.sourceId, p.sessionId);
+      alone = typeof host.hostAlive === 'function' && host.hostAlive(p.sourceId, p.sessionId) === true && !elsewhere;
+    } catch (_) { alone = false; }
     const source = alone ? host.registry.get(p.sourceId) : null;
     if (!source || !sources.supports(source, 'openHere')) return;
     const c = svc ? svc.sessions().find((x) => x.key === k) || {} : {};

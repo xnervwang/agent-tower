@@ -114,8 +114,9 @@
  * unresolved. The next host offers those runners to adopt(), which opens the conversation of each one left as it runs
  * and has it take the program on (conversation.js takeOver()), giving those conversations back to the host, whose
  * start() has them go on (goOn()); it lets each one kept finishing run to its end, reading none of its output: that
- * conversation opens there from its transcript, a message sent to it waits for that program to exit (processes.js
- * settle()), and the turns it added show once it has (catchUp()). adopt() stops a runner kept otherwise.
+ * conversation opens there from its transcript, the turn that program runs shown running and what it writes to the
+ * transcript given as it comes until it exits (conversation.js history(), left-turn.js), and a message sent to it waits
+ * for that program to exit. adopt() stops a runner kept otherwise.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -136,9 +137,9 @@ const effortEnv = require('./effort-env');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 const deletion = require('./deletion');
-const { baseModel } = require('./history');
+const { baseModel, withMillionMark } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
-const { createProcesses, createLaunches, runningJob } = require('./processes');
+const { createProcesses, createLaunches, runningJob, descendsFrom } = require('./processes');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
@@ -163,6 +164,11 @@ const MODELS_FILE = 'claude-models.json';
 const WINDOWS_FILE = 'claude-windows.json';
 /* The window of a model named with the [1m] mark. */
 const WINDOW_LONG = 1000000;
+const LONG_MARK = /\[1m\]$/i;
+/* The name a model's window is kept under: its baseModel(), with the [1m] mark when the name ends in one, the mark
+   windowFor() goes by. A model and its [1m] version can have windows of their own (200,000 and a million), so one is
+   not taken for the other's. */
+const windowKey = (model) => { const base = baseModel(model); return base && LONG_MARK.test(String(model || '')) ? `${base}[1m]` : base; };
 const ALIASES = Object.freeze([
   { value: 'default', displayName: 'Default', description: 'The model the program picks', supportsEffort: true },
   { value: 'opus', displayName: 'Opus', supportsEffort: true },
@@ -236,7 +242,7 @@ function createEngine(ctx = {}) {
   const followers = new Map();
   /* The engine's part of Account & usage (account.js). */
   const account =createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []),
-    onReport: (conv, session) => learnWindows(session.model_usage) });
+    onReport: (conv, session) => learnWindows(session.model_usage, conv) });
   /* The editor's tools the programs get, answered by a window (ide-tools.js). */
   const editor = createEditorTools({ log });
   /* The Python environments the windows found for their folders (python-env.js). */
@@ -304,7 +310,7 @@ function createEngine(ctx = {}) {
     } catch (e) { log(`the models could not be kept: ${e.message}`); return false; }
   };
 
-  /* The context window turns of each model reported, by baseModel(). */
+  /* The context window turns of each model reported, by windowKey(): a model and its [1m] version apart. */
   const windowsFile = ctx.storageDir ? path.join(ctx.storageDir, WINDOWS_FILE) : '';
   let windows = null;
   const readWindows = () => {
@@ -312,9 +318,26 @@ function createEngine(ctx = {}) {
     try { const d = JSON.parse(fs.readFileSync(windowsFile, 'utf8')); windows = d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch (_) { windows = {}; }
     return windows;
   };
+  /* The model conversation `c` runs on, as the window it reports is kept for: the model the program resolves the pick
+     to (its initialize answer's resolvedModel), else the model, with the [1m] mark of the pick (pickedModel(), the one
+     its settings start it with included), which the program's names leave out: when the model is the pick's, or the
+     one the program resolves the pick to. */
+  const ranOn = (c) => {
+    let chosen = '', picked = '';
+    try {
+      chosen = modelName(c.getModel());
+      picked = typeof c.pickedModel === 'function' ? String(c.pickedModel() || '') : chosen;
+    } catch (_) { return ''; }
+    const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
+    const list = info && Array.isArray(info.models) ? info.models : [];
+    const m = list.find((x) => x && x.value === chosen) || list.find((x) => x && picked && x.value === picked);
+    const name = (m && typeof m.resolvedModel === 'string' && m.resolvedModel) || chosen || picked;
+    if (!(LONG_MARK.test(picked) || LONG_MARK.test(chosen)) || LONG_MARK.test(name)) return name;
+    return m || baseModel(name) === baseModel(picked || chosen) ? `${name}[1m]` : name;
+  };
   /* True when that changes what is kept. */
   const keepWindow = (model, size) => {
-    const base = baseModel(model);
+    const base = windowKey(model);
     if (!windowsFile || !base || !(size > 0) || readWindows()[base] === size) return false;
     windows = { ...readWindows(), [base]: size };
     try {
@@ -327,26 +350,30 @@ function createEngine(ctx = {}) {
   const windowsLearned = () => {
     for (const c of open.values()) { try { if (typeof c.windowsChanged === 'function') c.windowsChanged(); } catch (_) { /* its next replay has it */ } }
   };
-  /* A reply's figures handed over from a replay with no window, with the one kept for its model, as windowFor() gives
-     it to the usage event the page shows; a window taken from the [1m] mark of the pick is not kept, as Claude Code
-     Plus keeps no share of a window it did not have reported. */
-  const withWindow = (f) => {
+  /* A reply's figures handed over from a replay of conversation `c` with no window, with the one kept for its model,
+     marked as the pick of `c` marks it (ranOn()), as windowFor() gives it to the usage event the page shows; a window
+     taken from the [1m] mark of the pick is not kept, as Claude Code Plus keeps no share of a window it did not have
+     reported. */
+  const withWindow = (f, c) => {
     if (!f || f.contextWindow > 0 || !f.model) return f;
-    const w = Number(readWindows()[baseModel(f.model)]);
+    const w = Number(readWindows()[windowKey(c ? withMillionMark(f.model, ranOn(c)) : f.model)]);
     return w > 0 ? { ...f, contextWindow: w } : f;
   };
   /* The context window of a replayed turn's model: a million for one named with the [1m] mark, else the one kept for
-     it, else 0. */
+     it (never its [1m] version's), else 0. */
   const windowFor = (model) => {
-    if (/\[1m\]$/i.test(String(model || ''))) return WINDOW_LONG;
-    const w = Number(readWindows()[baseModel(model)]);
+    if (LONG_MARK.test(String(model || ''))) return WINDOW_LONG;
+    const w = Number(readWindows()[windowKey(model)]);
     return w > 0 ? w : 0;
   };
-  /* Keeps the windows of the models a program's get_usage answer names (its session's model_usage). */
-  const learnWindows = (usage) => {
+  /* Keeps the windows of the models a program's get_usage answer names (its session's model_usage). The program names
+     them without the [1m] mark; the one conversation `c` runs on (ranOn()) gets the mark of its pick, as a replay
+     marks its replies (history.js withMillionMark). */
+  const learnWindows = (usage, c) => {
     if (!usage || typeof usage !== 'object') return;
+    const on = c ? ranOn(c) : '';
     let changed = false;
-    for (const [name, u] of Object.entries(usage)) if (u && typeof u === 'object' && keepWindow(name, Number(u.contextWindow) || 0)) changed = true;
+    for (const [name, u] of Object.entries(usage)) if (u && typeof u === 'object' && keepWindow(withMillionMark(name, on), Number(u.contextWindow) || 0)) changed = true;
     if (changed) windowsLearned();
   };
 
@@ -418,7 +445,7 @@ function createEngine(ctx = {}) {
         recordStopped({ dir: ctx.storageDir, session: sid, pid, work, window: s && typeof s.windowName === 'string' ? s.windowName : '' });
       },
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
-      figures: { of: () => figures.of([c.id]), keep: (f) => figures.keep(c.id, withWindow(f)) },
+      figures: { of: () => figures.of([c.id]), keep: (f) => figures.keep(c.id, withWindow(f, c)) },
       windowOf: windowFor,
       /* The process of each `claude --bg` session it follows is kept with the launch, for the messages that session
          sends once its process has ended (processes.js createLaunches). */
@@ -486,10 +513,7 @@ function createEngine(ctx = {}) {
       if (ev.type === 'turnStart') inTurn = true;
       else if (ev.type === 'turnEnd') inTurn = false;
       if (ev.type !== 'usage' || !inTurn || !(ev.contextWindow > 0)) return;
-      const chosen = modelName(c.getModel());
-      const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
-      const m = info && Array.isArray(info.models) ? info.models.find((x) => x && x.value === chosen) : null;
-      if (keepWindow((m && m.resolvedModel) || chosen, ev.contextWindow)) windowsLearned();
+      if (keepWindow(ranOn(c), ev.contextWindow)) windowsLearned();
     });
     let noted = false;
     c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });
@@ -576,8 +600,11 @@ function createEngine(ctx = {}) {
     const drivenBy = (pid) => (driven || (driven = drivenElsewhere(snap))).has(pid);
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids, start: snap.startOf, own: snap.descendsFrom })) {
+        /* A process an earlier window left finishing a turn is not elsewhere, nor the program a launcher of it runs (a
+           wrapper script's claude), whose session record names the conversation. */
         const left = snap.left(id);
-        const shown = list.filter((p) => p.machine || !left.includes(p.pid));
+        const under = typeof snap.descendsFrom === 'function' ? snap.descendsFrom : descendsFrom;
+        const shown = list.filter((p) => p.machine || !(left.includes(p.pid) || (left.length > 0 && under(p.pid, left))));
         if (turns) {
           const t = sessions.turnOf(shown), was = turns.get(id);
           if (t && (!was || (t.status === 'waiting' && was.status !== 'waiting'))) turns.set(id, t);

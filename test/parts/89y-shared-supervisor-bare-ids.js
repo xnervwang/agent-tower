@@ -18,7 +18,7 @@ const path = require('path');
 const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
 const LEAD = S(1), M = S(4), BOTH = S(6), STRAY = S(7);
 const CXID = '019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6d', CX = `codex:${CXID}`;
-const OCID = 'ses_d84ed2193ffeMwapQta7e6XKik', OC = `opencode:${OCID}`;
+const OCID = 'ses_d84ed0000ffeFakeSession007', OC = `opencode:${OCID}`;
 const NOT_MANAGED = 'that conversation is not one this supervisor manages';
 
 module.exports = async ({ eq, note, tmp, root }) => {

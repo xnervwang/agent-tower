@@ -26,6 +26,7 @@ const { createQuietTurn } = require('./quiet-turn');
 const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 const { receive } = require('../../../src/delivery-receipt');
+const { requestsOutliveTurns } = require('../../../src/agent-host/journal');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -253,9 +254,15 @@ function createSessionManager(deps) {
     return out;
   }
 
+  /* Whether `e`'s requests outlive the turn they came in (a Claude Code subagent run in the background asks while the
+     turns of its conversation begin and end): they last until their own settled event. */
+  const outliveTurns = (e) => { try { return requestsOutliveTurns(e.conversation && e.conversation.engine); } catch (_) { return false; } };
+
+  /* After a request ended: the one still open, last asked, else the turn at work; with no turn running, as after a
+     Claude Code subagent's request answered once its turn was over, the conversation has stopped. */
   function stillAsking(e) {
     const last = [...e.asking.values()].pop();
-    if (last) { e.waitingTool = last.tool; e.waitingKind = last.kind; } else if (e.state === 'waiting') { e.state = 'working'; e.waitingTool = ''; e.waitingKind = ''; }
+    if (last) { e.waitingTool = last.tool; e.waitingKind = last.kind; } else if (e.state === 'waiting') { e.state = outliveTurns(e) && !e.turnRuns ? 'stopped' : 'working'; e.waitingTool = ''; e.waitingKind = ''; }
   }
 
   /* The wait for the answer to a question a reply left ends when a message comes or a turn starts; a turn that ends
@@ -266,11 +273,12 @@ function createSessionManager(deps) {
     if (e.state === 'waiting' && !e.asking.size) { e.state = 'stopped'; e.waitingTool = ''; e.waitingKind = ''; }
   }
 
-  /* What each open permission request is about, by request id. */
+  /* What each open permission request is about, by request id. A turn's end ends the requests of an engine whose
+     requests end with their turn. */
   function noteInput(e, ev) {
     if (ev.type === 'permission') e.inputs.set(ev.requestId, inputOfRequest(ev, e.conversation));
     else if (ev.type === 'permissionSettled') e.inputs.delete(ev.requestId);
-    else if (ev.type === 'turnEnd') e.inputs.clear();
+    else if (ev.type === 'turnEnd' && !outliveTurns(e)) e.inputs.clear();
     if (ev.type === 'permission' || ev.type === 'turnStart' || ev.type === 'turnEnd') e.infoInput = '';
   }
 
@@ -281,7 +289,8 @@ function createSessionManager(deps) {
     switch (ev.type) {
       case 'turnStart':
         endWaitAfterTurn(e);
-        e.state = 'working'; e.lastActiveAt = at;
+        /* A request that outlived the turn before still waits for the user while this one runs. */
+        e.state = e.asking.size && outliveTurns(e) ? 'waiting' : 'working'; e.lastActiveAt = at; e.turnRuns = true;
         e.quiet.event(ev);
         e.owner.event(ev);
         break;
@@ -345,8 +354,11 @@ function createSessionManager(deps) {
         stillAsking(e);
         break;
       case 'turnEnd':
-        e.asking.clear(); e.waitingTool = ''; e.waitingKind = '';
-        e.state = 'stopped'; e.lastActiveAt = at; e.afterTurn = false;
+        /* The requests still open where they outlive their turn keep the conversation waiting for the user. */
+        if (!outliveTurns(e)) e.asking.clear();
+        e.waitingTool = ''; e.waitingKind = '';
+        e.state = 'stopped'; e.lastActiveAt = at; e.afterTurn = false; e.turnRuns = false;
+        if (e.asking.size) { e.state = 'waiting'; stillAsking(e); }
         e.owner.event(ev);
         /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
         if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
@@ -485,6 +497,8 @@ function createSessionManager(deps) {
       e.infoInput = e.state === 'waiting' ? inputOfInfo(info) : '';
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
+      /* Whether a turn runs, from turnStart to turnEnd; one opened working or waiting is taken to run one. */
+      e.turnRuns = (e.state === 'working' || e.state === 'waiting') && !e.afterTurn;
       /* A conversation opened again, as after a reload while the conversation host kept it: no later event repeats the
          work it left running, nor the claude --bg sessions and the subagents with a report that ended. The host's own
          account of them (workLeft()) is taken where there is one. Without it, a Claude Code conversation's comes from

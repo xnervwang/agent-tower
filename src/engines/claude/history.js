@@ -78,14 +78,25 @@
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
  * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
  * did not finish. A subagent started in the background (run_in_background) goes on after its call's result, which says
- * it was launched: it ends with the notice of its task (<task-notification>), done, failed or stopped as that says, its
+ * it was launched: it ends with the notice of its task (<task-notification>, its record or, for one the program took up
+ * while a turn ran and kept only as a queued_command attachment, that), done, failed or stopped as that says, its
  * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
  * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
  * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
  * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
  * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, and the
- * time of its call (`startedAt`), from which the agent map tells how long it ran. Records of subagents kept in the main transcript (isSidechain) and
- * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown. The new problems an edit
+ * time of its call (`startedAt`), from which the agent map tells how long it ran.
+ *
+ * A command or a monitor run in the background (a Bash, PowerShell or Monitor call whose result names its task) ends,
+ * as while it ran (background.js), with a `background` event of status 'done' under the id of its call, with its kind,
+ * title, task id, command, output file and `outcome`: 'completed', 'failed' or 'stopped' as the notice of its task
+ * (<task-notification>, a user record or, for one the program took up while a turn ran, often only a queued_command
+ * attachment) says in its <status> ('killed' is 'stopped'), or 'stopped' at the result of the TaskStop
+ * (KillShell, KillBash) call that stopped it, for which the program writes no notice. A task neither says ended has no
+ * such event.
+ *
+ * Records of subagents kept in the main transcript (isSidechain) and the ones Claude Code adds for the model only
+ * (isMeta) are not part of the conversation shown. The new problems an edit
  * brought, which the editor's tools gave the model as a hook's additional context (ide-tools.js) and the program keeps
  * only as an attachment record, show as the Editor problems line they were while the turn ran.
  */
@@ -99,6 +110,7 @@ const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subag
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, settledQuestion } = require('./question-answer');
+const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -120,6 +132,11 @@ const WINDOW = 200000;
 /* The price of a token of each kind, as a share of an input token's; Anthropic's prices keep these ratios. */
 const WEIGHTS = Object.freeze({ input: 1, output: 5, cacheRead: 0.1, cache5m: 1.25, cache1h: 2 });
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
+/* The calls that stop a background task; a result whose JSON says "Successfully stopped …" names the task it stopped. */
+const STOP_TOOLS = new Set(['TaskStop', 'KillShell', 'KillBash']);
+const STOPPED = /^Successfully stopped/;
+/* The task a command's or a monitor's result says runs in the background, when the result has no account of the call. */
+const TASK_STARTED = /^(?:Command running in background with ID: |Monitor started \(task )([\w-]{1,40})[.,)\s]/;
 /* How the notice of a subagent's task names its end, and the <result> it has when the report came as a message. */
 const TASK_ENDS = Object.freeze({ completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' });
 const AGENT_ENDED = /^Agent "([\s\S]*)" (?:finished|failed|was stopped)/;
@@ -744,6 +761,40 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
+  /* The calls that may run a command or a monitor in the background, by id: { kind, title, command, taskId, output,
+     ended }; and those whose result named their task, by the task's id. */
+  const taskCalls = new Map();
+  const taskTools = new Map();
+  const label = (s) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > MAX_LABEL ? `${t.slice(0, MAX_LABEL - 1)}…` : t; };
+  /* The `background` event that ends the task of call `toolId`, `status` as the program wrote it; null for a call that
+     ran no task in the background, one already ended, or a status that is not an end. */
+  const taskEnd = (toolId, { status, summary = '', taskId = '', output = '', at: t = 0 } = {}) => {
+    const c = taskCalls.get(toolId);
+    if (!c || c.ended || !TASK_OUTCOMES[status] || (!c.taskId && !taskId)) return null;
+    c.ended = true;
+    const ev = { type: 'background', id: toolId, kind: c.kind, title: c.title, status: 'done', ...when(t || lastAt), taskId: c.taskId || taskId };
+    if (c.command) ev.command = c.command;
+    if (c.output || output) ev.output = c.output || output;
+    return withEnding(ev, status, summary);
+  };
+  /* The ends of commands and monitors a task notice `r` tells of, each <task-notification> in it. */
+  const noticedEnds = (r) => {
+    const found = [];
+    for (const whole of userText(contentOf(r)).split('<task-notification>').slice(1)) {
+      const part = whole.split('</task-notification>')[0];
+      const taskId = tagOf(part, 'task-id');
+      const toolId = tagOf(part, 'tool-use-id') || taskTools.get(taskId) || '';
+      const ev = taskEnd(toolId, { status: tagOf(part, 'status'), summary: tagOf(part, 'summary'), taskId, output: tagOf(part, 'output-file'), at: timeOf(r) });
+      if (ev) found.push(ev);
+    }
+    return found;
+  };
+  /* The task the result of a TaskStop call says it stopped, from the JSON of its text; '' for none. */
+  const stoppedTask = (text) => {
+    let d = null;
+    try { d = JSON.parse(String(text || '')); } catch (_) { return ''; }
+    return d && typeof d === 'object' && STOPPED.test(String(d.message || '')) && typeof d.task_id === 'string' ? d.task_id : '';
+  };
   /* The AskUserQuestion calls without a result yet, by id: { input, at }. */
   const asks = new Map();
   /* What a record that is a local command's output shows: a line in the turn of the command. */
@@ -795,6 +846,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const q = queuedUserOf(r);
       const own = !!q && !q.isSidechain && sentWhileRunning(r, q);
       const qo = q && !q.isSidechain ? originOf(q) : '';
+      /* A task's notice the program took up while a turn ran, often kept only so: the commands and monitors it ends, and
+         the background subagent it ends, unless the notice's own record, which gives that end, is in the transcript. */
+      if (qo === 'task-notification') {
+        out.push(...noticedEnds(q));
+        const done = recordIds.has(q.uuid) ? null : backgroundEnd(q);
+        if (done) out.push(done);
+      }
       if ((!own && !SPOKEN.has(qo)) || heard.has(q.uuid) || (q.uuid !== r.uuid && recordIds.has(q.uuid))) continue;
       heard.add(q.uuid);
       flushCompaction();
@@ -865,7 +923,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       if (typeof r.uuid === 'string' && r.uuid) heard.add(r.uuid);
       const handed = r.origin && typeof r.origin === 'object' ? r.origin : {};
       if (o === 'subagent-report' && typeof handed.handbackReportText === 'string' && handed.handbackReportText.trim()) reports.set(String(handed.senderTaskId || handed.from || ''), handed.handbackReportText);
-      if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); }
+      if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); out.push(...noticedEnds(r)); }
       const ev = syntheticMessage(r, o, at, { title: titleOf, callOf, dir, peerOf });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
       if (open && !(answered && !working)) { out.push(ev); continue; }
@@ -915,6 +973,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply });
           tools.set(String(b.id), String(b.name));
+          if (TASK_TOOLS[b.name]) {
+            const command = typeof input.command === 'string' ? input.command : '';
+            taskCalls.set(String(b.id), { kind: TASK_TOOLS[b.name], title: label(typeof input.description === 'string' && input.description.trim() ? input.description : command),
+              command: command.trim() ? command : '', taskId: '', output: '', ended: false });
+          }
           if (b.name === ASK_TOOL) asks.set(String(b.id), { input, at });
           if (b.name === PLAN_TOOL) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
           if (AGENT_TOOLS.has(b.name)) {
@@ -965,6 +1028,21 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           if (asked) out.push(asked);
         }
         out.push(ev);
+        /* A command or a monitor that goes on in the background: the task its result names, and the file of its output. */
+        const tc = ev.isError ? null : taskCalls.get(id);
+        if (tc && !tc.taskId) {
+          const account = single && r.toolUseResult && typeof r.toolUseResult === 'object' ? r.toolUseResult : {};
+          const said = [account.backgroundTaskId, account.taskId].find((x) => typeof x === 'string' && x.trim());
+          const named = said ? '' : (TASK_STARTED.exec(ev.content) || [])[1] || '';
+          tc.taskId = said ? said.trim() : named;
+          if (tc.taskId) taskTools.set(tc.taskId, id);
+          if (typeof account.backgroundOutputPath === 'string' && account.backgroundOutputPath.trim()) tc.output = account.backgroundOutputPath.trim();
+        }
+        /* A TaskStop call that stopped one of them ends it, stopped: the program writes no notice of that task. */
+        if (!ev.isError && STOP_TOOLS.has(tools.get(id))) {
+          const stopped = taskEnd(taskTools.get(stoppedTask(ev.content)) || '', { status: 'stopped', at });
+          if (stopped) out.push(stopped);
+        }
         const c = callsOpen.get(id);
         if (c) {
           callsOpen.delete(id);

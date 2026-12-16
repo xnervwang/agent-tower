@@ -17,6 +17,16 @@
  * whose subagent replies once; each call's result comes in a user message, as the program sends it, and a last answer
  * ends the turn with its result. Messages that come while a turn runs wait for the next one.
  *
+ * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
+ * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
+ * `base`, `usage`, `cwd`, `model`), `ask(request)`, which sends a control request to the engine and resolves with the
+ * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call), and
+ * `end(text, extra)`, which ends the turn with its result; a turn that returns without ending is ended with no words.
+ * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
+ * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
+ * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
+ * to leave the request to the defaults, which it can also call (`defaults(request)` gives the response they would).
+ *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
  * --version and exits at once in either case, reading nothing from its input.
  *
@@ -39,6 +49,10 @@ const TURN = Object.freeze({
   closing: 'All three calls ran.',
 });
 const MODEL = 'claude-stand-in-1';
+/* The turns a message can name, and the profiles CLAUDE_STAND_IN_PROFILE can name, one module each. */
+const TURNS_DIR = path.join(__dirname, 'stand-in-turns');
+const PROFILES_DIR = path.join(__dirname, 'stand-in-profiles');
+const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 function main() {
   const args = process.argv.slice(2);
@@ -92,6 +106,26 @@ function main() {
     parent_tool_use_id: null, ...base(), tool_use_result: toolUseResult });
 
   let cost = 0;
+  /* Ends a turn with its result, `text` its words. */
+  const end = (text = '', extra = {}) => {
+    cost += 0.01;
+    out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
+      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: text, ...base(), ...extra });
+  };
+  /* Control requests the stand-in sends the engine, by request_id, until their control_response comes. */
+  const asked = new Map();
+  const ask = (request) => new Promise((resolve) => {
+    const requestId = id('req');
+    asked.set(requestId, resolve);
+    out({ type: 'control_request', request_id: requestId, request });
+  });
+  /* The turn a message names, `[turn:<name>] words`, or null for TURN. */
+  const named = (words) => {
+    const m = /^\[turn:([^\]]+)\]\s*/.exec(words);
+    if (!m || !NAME.test(m[1])) return null;
+    const file = path.join(TURNS_DIR, `${m[1]}.js`);
+    return fs.existsSync(file) ? { module: require(file), words: words.slice(m[0].length) } : null;
+  };
   const turn = () => {
     const cwd = process.cwd();
     const bash = id('toolu'), read = id('toolu'), agent = id('toolu');
@@ -105,36 +139,53 @@ function main() {
     answer([{ type: 'text', text: TURN.agent.reply }], 'end_turn', agent);
     result(agent, [{ type: 'text', text: TURN.agent.result }], { status: 'completed', prompt: TURN.agent.prompt, content: [{ type: 'text', text: TURN.agent.result }] });
     answer([{ type: 'text', text: TURN.closing }], 'end_turn');
-    cost += 0.01;
-    out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
-      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 4, result: TURN.closing, ...base() });
+    end(TURN.closing, { num_turns: 4 });
+  };
+  /* Plays the turn of message `m`: the one its words name, else TURN. */
+  const play = async (m) => {
+    const which = named(textOf(m));
+    if (!which) { turn(); return; }
+    let ended = false;
+    const ctx = { answer, result, out, id, base, usage, ask, cwd: process.cwd(), model: MODEL, end: (text, extra) => { ended = true; end(text, extra); } };
+    try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
+    if (!ended) end('');
   };
 
   /* The turns of the messages that came, one after the other; each message is replayed with its uuid before its turn. */
   const waiting = [];
   let running = false, ended = false;
-  const pump = () => {
+  const pump = async () => {
     running = true;
     while (waiting.length) {
       const m = waiting.shift();
       out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION, ...base() });
       out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
-      turn();
+      await play(m);
     }
     running = false;
     if (ended) process.exit(0);
   };
 
+  /* The answer of the defaults to control request `req`: a response, or undefined for one they do not know. */
+  const defaults = (req) => {
+    if (req.subtype === 'initialize') {
+      return { commands: [], models: [{ value: 'default', resolvedModel: MODEL, displayName: 'Default', description: 'The stand-in model', supportsEffort: false }],
+        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid };
+    }
+    if (req.subtype === 'get_settings') return { effective: {}, sources: [], applied: { model: MODEL } };
+    if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; return {}; }
+    if (req.subtype === 'apply_flag_settings' || req.subtype === 'rename_session' || req.subtype === 'set_prompt_suggestions_paused') return {};
+    if (req.subtype === 'interrupt') return { still_queued: [] };
+    return undefined;
+  };
+  const profileName = process.env.CLAUDE_STAND_IN_PROFILE || '';
+  const profile = NAME.test(profileName) && fs.existsSync(path.join(PROFILES_DIR, `${profileName}.js`)) ? require(path.join(PROFILES_DIR, `${profileName}.js`)) : null;
   const onControl = (m) => {
     const req = m.request || {};
-    const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
-    if (req.subtype === 'initialize') {
-      ok({ commands: [], models: [{ value: 'default', resolvedModel: MODEL, displayName: 'Default', description: 'The stand-in model', supportsEffort: false }],
-        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid });
-    } else if (req.subtype === 'get_settings') ok({ effective: {}, sources: [], applied: { model: MODEL } });
-    else if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; ok({}); }
-    else if (req.subtype === 'apply_flag_settings' || req.subtype === 'rename_session' || req.subtype === 'set_prompt_suggestions_paused') ok({});
-    else if (req.subtype === 'interrupt') ok({ still_queued: [] });
+    let response;
+    try { response = profile && typeof profile.control === 'function' ? profile.control(req, defaults) : undefined; } catch (_) { response = undefined; }
+    if (response === undefined) response = defaults(req);
+    if (response !== undefined) out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
     else out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Unsupported: ${req.subtype}` } });
   };
 
@@ -150,7 +201,11 @@ function main() {
       let m;
       try { m = JSON.parse(line); } catch (_) { continue; }
       if (m.type === 'control_request') onControl(m);
-      else if (m.type === 'user') {
+      else if (m.type === 'control_response') {
+        const r = m.response || {};
+        const resolve = asked.get(r.request_id);
+        if (resolve) { asked.delete(r.request_id); resolve(r.subtype === 'success' ? r.response : { error: r.error }); }
+      } else if (m.type === 'user') {
         record({ received: textOf(m) });
         waiting.push(m);
         if (!running) pump();
@@ -162,4 +217,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL };
+module.exports = { TURN, VERSION, MODEL, TURNS_DIR, PROFILES_DIR };

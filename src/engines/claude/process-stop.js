@@ -19,9 +19,10 @@
  *   - another process: a session record (sessions/<pid>.json) of a Claude Code folder the channels use must still give
  *     the conversation's id, a pid domain that is this machine's (machine.js), the row's startedAt when the row has
  *     one, and a procStart that is the start time the process with that pid has now (left-running.js startsMatch()),
- *     which tells it from a later process given the same pid. One whose start cannot be compared (no procStart, or
- *     Windows, where none is read) is not stopped, nor a `claude --bg` session or a daemon's process, which Claude
- *     Code's daemon starts again, nor this process or one of its ancestors.
+ *     which tells it from a later process given the same pid. One whose start cannot be compared (no procStart) is not
+ *     stopped, nor a `claude --bg` session or a daemon's process, which Claude Code's daemon starts again, nor this
+ *     process or one of its ancestors. On Windows, where no procStart is read, a PowerShell run made just before tells
+ *     it from a later process by the record's startedAt (win-stop.js).
  *
  * The background work in it, `work` ([{ id, type, description, command }], at most MAX_WORK), is found as Claude Code
  * Plus finds it: the running tasks the process's last Stop hook recorded beside the conversation's plan (<id>.tasks in
@@ -33,7 +34,8 @@
  * shells it had that still run with the start time they had are stopped, each with its process group when it leads
  * one, else with the processes under it. The shells go after the process, not before: work that ends wakes an idle
  * conversation, so stopping them first would start a turn in the program about to be stopped. The process counts as
- * stopped once it is gone, read again for up to STOP_WAIT_MS after the SIGKILL.
+ * stopped once it is gone, read again for up to STOP_WAIT_MS after the SIGKILL. On Windows it is ended at once with the
+ * processes under it, its shells among them (win-stop.js stopOnWindows()).
  *
  * Promise of { stopped: true, work }, or { stopped: false, reason, work: [] } with `reason` a sentence for the log, as
  * src/supervisors/process-stop.js stop() takes it.
@@ -43,6 +45,7 @@ const path = require('path');
 const { startOf, parentOf, descendsFrom } = require('./processes');
 const { statNow, startsMatch } = require('./left-running');
 const { isLocal, claudeRecordElsewhere } = require('./machine');
+const { stopOnWindows } = require('./win-stop');
 
 const GRACE_MS = 3000;
 const STOP_WAIT_MS = 5000;
@@ -199,7 +202,8 @@ function workOf({ sessionId, pid, homes, transcript, table, shells, platform, pr
 }
 
 /* Which process `p` is: { own: conversation, pid } for this engine's program of the conversation, { pid, start } for
-   another process whose session record still names it with its start, or { reason }. */
+   another process whose session record still names it with its start, on Windows { pid, startedAt, windows: true } for
+   one whose record still names it (its start is read as it is stopped), or { reason }. */
 function identify(sessionId, p, { homes, conversations, self, proc, platform, start, alive }) {
   const pid = Number(p && p.pid);
   if (!SESSION.test(sessionId)) return { reason: 'This is not a Claude Code conversation.' };
@@ -215,7 +219,6 @@ function identify(sessionId, p, { homes, conversations, self, proc, platform, st
   const mine = new Set([self]);
   for (let q = parent(self), i = 0; q > 1 && i < MAX_DEPTH && !mine.has(q); i++) { mine.add(q); q = parent(q); }
   if (mine.has(pid)) return { reason: 'That is this extension\'s own process; it is not stopped.' };
-  if (platform === 'win32') return { reason: `On Windows ${NOT_TOLD.charAt(0).toLowerCase()}${NOT_TOLD.slice(1)}` };
   for (const h of homes) {
     const rec = readJson(path.join(str(h.dir), 'sessions', `${pid}.json`));
     if (!rec || !sameId(rec.sessionId, sessionId)) continue;
@@ -224,6 +227,7 @@ function identify(sessionId, p, { homes, conversations, self, proc, platform, st
     const at = Number(p.startedAt) || 0;
     if (at > 0 && Number(rec.startedAt) !== at) return { reason: ENDED };
     if (!alive(pid)) return { reason: ENDED };
+    if (platform === 'win32') return { pid, startedAt: Number(rec.startedAt) || 0, windows: true };
     if (!rec.procStart) return { reason: NOT_TOLD };
     const now = start(pid);
     const same = startsMatch(now, rec.procStart, platform);
@@ -242,12 +246,13 @@ async function waitWhile(cond, ms, { pollMs, wait }) {
 /*
  * Stops process `p` of conversation `sessionId` (see above). deps: homes ([{ dir }], the Claude Code folders the channels
  * use), conversations (the conversations open here), transcript(sessionId) (its transcript file, or ''), log; `proc`,
- * `platform`, `self`, `kill`, `alive`, `start` and the waits are for the checks.
+ * `platform`, `self`, `kill`, `alive`, `start`, the waits and `win` (win-stop.js stopOnWindows()'s readings and
+ * taskkill) are for the checks.
  */
 async function stopOne(sessionId, p, deps = {}) {
   const { homes = [], conversations = [], transcript, log = () => {}, proc = '/proc', platform = process.platform, self = process.pid,
     kill = (pid, sig) => process.kill(pid, sig), alive = isAlive, start = (pid) => startOf(pid, { platform, proc }),
-    graceMs = GRACE_MS, waitMs = STOP_WAIT_MS, pollMs = POLL_MS, wait = sleep } = deps;
+    graceMs = GRACE_MS, waitMs = STOP_WAIT_MS, pollMs = POLL_MS, wait = sleep, win = {} } = deps;
   const id = str(sessionId);
   const no = (reason) => { try { log(`not stopping process ${p && p.pid} of ${id}: ${reason}`); } catch (_) { /* not logged */ } return { stopped: false, reason, work: [] }; };
   const t = identify(id, p, { homes, conversations: [...conversations], self, proc, platform, start, alive });
@@ -265,6 +270,9 @@ async function stopOne(sessionId, p, deps = {}) {
     const runs = () => { try { return !exited && t.own.running() && Number(t.own.pid()) === t.pid; } catch (_) { return false; } };
     await waitWhile(runs, graceMs + waitMs, pause);
     if (runs()) return no('Its program was asked to stop and still runs.');
+  } else if (t.windows) {
+    const r = await stopOnWindows({ pid: t.pid, startedAt: t.startedAt, self, alive, waitMs, pollMs, wait, log, ...win });
+    if (!r.ok) return no(r.said);
   } else {
     const same = () => {
       if (platform === 'linux') { const st = statNow(t.pid, proc); return !!st && st.state !== 'Z' && String(st.start) === t.start; }

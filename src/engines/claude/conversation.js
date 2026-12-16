@@ -92,6 +92,15 @@
  * if one runs, is stopped, so that the next message resumes the conversation from its transcript, and the turns are
  * given as the replay gives them (history.js), so that a chat page shows them after the ones it had.
  *
+ * A program an earlier window left finishing a turn of the conversation (processes.js left(), dispose() below) goes on
+ * writing the transcript while a window that opens the conversation has no output of it to read. While no program runs
+ * here, history() then gives the replay with that turn running, and the conversation follows the program
+ * (left-turn.js): its status is 'working', what the program writes to the transcript is given as it comes, and once the
+ * program exits the rest is given with the turn's end and the status goes back to idle. abort() stops that program as
+ * a session list's Stop the old process does (process-stop.js), and the turn ends as stopped. A message sent meanwhile
+ * waits for the program to exit and then begins its turn in a program of this window; dispose() stops following, and
+ * leaves the program to finish.
+ *
  * The model and effort the program first says it applies (get_settings) go to `onApplied(applied)`, so that the engine
  * can keep the ones the conversation was shown with. A message that is only `/model <name>` is the program's own model
  * command, which applies to this process; once its turn has ended the program is asked again, and the model it then
@@ -209,6 +218,7 @@ const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf
 const { approvalOf } = require('./cloud');
 const { questionForm, NOT_ANSWERED } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
+const { createLeftTurn } = require('./left-turn');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -576,7 +586,9 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *                    { sources, env, workspaceTrust? }, the setting sources it reads (launch.js argsFor()), the variables
  *                    added to its environment, and the initialize field for a folder trusted for its session only
  *   processes        optional: processes.js createProcesses(), which records each process started; before a start,
- *                    the conversation waits for a process an earlier window left finishing a turn of it
+ *                    the conversation waits for a process an earlier window left finishing a turn of it, and its
+ *                    history() follows such a process (left-turn.js)
+ *   leftPollMs       for checks: how often a process an earlier window left is looked at, else left-turn.js POLL_MS
  *   onChange()       hears a change of status
  *   onModels(models) gets the models from the program's answer to initialize; true when that changes the list the
  *                    engine gives (listModels()), which the conversation then says with a modelsChanged event
@@ -796,6 +808,8 @@ function createConversation(opts) {
   /* The messages sent and not written to the program yet: let go with the conversation, they are withdrawn. */
   const unwritten = new Set();
   let disposed = false;
+  /* The program an earlier window left finishing a turn, while the conversation follows it (followLeft()). */
+  let leftTurn = null;
   /* Set once leaveRunning() left the program to finish without the conversation: nothing is written or withdrawn from
      then on. */
   let suspended = false;
@@ -1438,8 +1452,11 @@ function createConversation(opts) {
     /* A process an earlier window left goes on with its turn: this one starts after it, so that one process runs the
        conversation. */
     if (opts.processes) {
-      let still = [];
-      try { still = await opts.processes.settle(id, { waiting: () => setStatus('working') }); } catch (_) { still = []; }
+      let still = [], waited = false;
+      try { still = await opts.processes.settle(id, { waiting: () => { waited = true; setStatus('working'); } }); } catch (_) { still = []; }
+      /* The conversation was working for that process only: a start that no message asked for (a page that opens it)
+         leaves it idle again, unless the turn that process ran is still being followed (followLeft()). */
+      if (waited && !current && !leftTurn && conv.status === 'working') setStatus('idle');
       if (still.length) {
         throw Object.assign(new Error(`A Claude Code process that an earlier window started (pid ${still.join(', ')}) is still running this conversation's turn; it goes on there, and this tab can continue the conversation once it ends.`), { code: 'elsewhere' });
       }
@@ -1665,6 +1682,10 @@ function createConversation(opts) {
       /* A message withdrawn before its turn to be written (dispose()) is not written, nor is any once the conversation
          was left running (leaveRunning()). */
       if (e.withdrawn || suspended) return;
+      /* A program an earlier window left goes on with its turn: the message begins a turn here once it has exited and
+         that turn has ended (followLeft()). */
+      while (leftTurn) await leftTurn.done;
+      if (e.withdrawn || suspended) return;
       /* A program whose input was closed finishes the turn it is in and exits, and one whose output has ended is going:
          the message goes to the next one. One whose output ended is waited for EXIT_WAIT_MS at most. */
       const old = proc;
@@ -1829,6 +1850,8 @@ function createConversation(opts) {
   conv.queueActions = () => ({ takeBack: queueKnown, sendNow: queueKnown && canSendNow });
 
   conv.abort = () => {
+    /* The turn a program an earlier window left goes on with: that program is stopped (followLeft()). */
+    if (leftTurn) { leftTurn.stop(); return; }
     if (!current) return;
     /* A turn stopped before it began still begins, so that its end has a turn to end. */
     if (current.announce) current.announce();
@@ -1876,6 +1899,9 @@ function createConversation(opts) {
     const m = ranOn || model || mapper.state.model;
     return m ? `${PROVIDER}/${m}` : '';
   };
+  /* The model the conversation runs on as its turns' [1m] mark goes by (pickNow()): unlike getModel(), it names the
+     model its settings start it with, mark and all, which the program's own names leave out. */
+  conv.pickedModel = () => modelName(pickNow());
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];
@@ -2206,8 +2232,11 @@ function createConversation(opts) {
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf); without it the
      history ends with the messages the program holds (heldTail()). */
   conv.history = (opts) => {
-    const file = transcript();
     const whole = !opts || opts.before === undefined;
+    /* While the conversation follows a program an earlier window left, the history is the replay given so far, with
+       the turn that program runs open (followLeft()). */
+    if (whole && leftTurn) return Promise.resolve(leftTurn.events());
+    const file = transcript();
     const size = whole && file ? sizeOf(file) : -1;
     /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
     const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepNewest } : {}) };
@@ -2221,8 +2250,75 @@ function createConversation(opts) {
       if (!whole) return events;
       const list = Array.isArray(events) ? events : [];
       const held = heldTail(list);
-      return held.length ? [...list, ...held] : events;
+      return followLeft(held.length ? [...list, ...held] : events);
     });
+  };
+  /*
+   * The history `shown` as it is, or, when a program an earlier window left goes on with a turn of the conversation
+   * (processes.js left()) while nothing runs here, with that turn open, the conversation following the program
+   * (left-turn.js): its status is 'working' until the program has exited and the rest of what it wrote is given. The
+   * events given are replayed ones, as catchUp() gives them; the turn's end sets `known`, so that catchUp() does not
+   * give that turn again.
+   */
+  const followLeft = async (shown) => {
+    const idleHere = () => !proc && !current && !starting && !inbox.size && !suspended;
+    if (leftTurn) return leftTurn.events();
+    if (!opts.processes || typeof opts.processes.left !== 'function' || !idleHere()) return shown;
+    if (typeof opts.processes.look === 'function') { try { await opts.processes.look(id); } catch (_) { /* as far as known */ } }
+    if (leftTurn) return leftTurn.events();
+    let pids = [];
+    try { pids = opts.processes.left(id) || []; } catch (_) { pids = []; }
+    if (!pids.length || !idleHere()) return shown;
+    const read = async (last) => {
+      const file = ownTranscript();
+      if (!file) return null;
+      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), peerOf, ...(last ? { onNewest: keepNewest } : {}) });
+      ownReplay(events, last, await replayPick(file));
+      return events;
+    };
+    const give = (events) => {
+      replaying = true;
+      try {
+        for (const ev of events) {
+          if (!ev || ev.type === 'earlierHistory') continue;
+          if (ev.type === 'userMessage' && !ev.synthetic && ev.at) conv.lastUserAt = Math.max(conv.lastUserAt, ev.at);
+          if (ev.type === 'turnEnd' && ev.at) { conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at); conv.lastSaidAt = Math.max(conv.lastSaidAt, ev.at); }
+          emit(ev);
+        }
+      } finally { replaying = false; }
+    };
+    /* The process the processes file names may be a launcher (a wrapper script): what is stopped is the claude process
+       at or under it that has the conversation open (sessions.js openProcesses), as Stop the old process stops one. */
+    const stopLeft = (pid) => {
+      const { descendsFrom } = require('./processes');
+      let open = [];
+      try { open = (sessions.openProcesses({ env: here(), ids: new Set([id]) }).get(id) || []).filter((p) => !p.machine && (p.pid === pid || descendsFrom(p.pid, [pid]))); } catch (_) { open = []; }
+      const deps = { homes: [{ dir: sessions.homeOf(here()) }], conversations: [], transcript: () => ownTranscript(), log: say };
+      const stopOne = require('./process-stop').stopProcess;
+      return Promise.all((open.length ? open : [{ pid }]).map((p) => stopOne(id, { pid: p.pid, ...(p.startedAt ? { startedAt: p.startedAt } : {}) }, deps)))
+        .then((answers) => answers.find((a) => a && a.stopped) || answers[0]);
+    };
+    const t = createLeftTurn({
+      pids, events: Array.isArray(shown) ? shown : [], replay: read, give, log: say, stop: stopLeft,
+      size: () => { const file = ownTranscript(); return file ? sizeOf(file) : -1; },
+      onEnd: ({ stopped }) => {
+        if (leftTurn !== t) return;
+        leftTurn = null;
+        const file = ownTranscript();
+        const size = file ? sizeOf(file) : -1;
+        if (size >= 0) known = Math.max(known, size);
+        /* The next program carries the session's cost on from the transcript as that one left it. */
+        mapper.state.costSoFar = null;
+        for (const pid of pids) { try { opts.processes.ended(pid); } catch (_) { /* pruned later */ } }
+        say(`claude process ${pids.join(', ')}, which an earlier window started, ${stopped ? 'was stopped' : 'exited'}; the turn it ran has ended here`);
+        if (!current) setStatus('idle');
+      },
+      ...(opts.leftPollMs > 0 ? { pollMs: opts.leftPollMs } : {}),
+    });
+    leftTurn = t;
+    say(`claude process ${pids.join(', ')}, which an earlier window started, goes on with a turn of ${id}: the turn is shown running, from its transcript, until that process exits`);
+    setStatus('working');
+    return t.events();
   };
   /* The model a replay marks its turns by (pickNow()): until the running program has said what it runs on in place of
      the one it was given, the one the transcript last recorded running on in place of it. */
@@ -2275,7 +2371,8 @@ function createConversation(opts) {
   conv.catchUp = () => {
     if (catching) return catching;
     catching = (async () => {
-      if (known < 0 || current || inbox.size || starting) return 0;
+      /* What a program an earlier window left writes is given as it comes (followLeft()). */
+      if (known < 0 || current || inbox.size || starting || leftTurn) return 0;
       const file = ownTranscript();
       const size = file ? sizeOf(file) : -1;
       if (size <= known) { if (size >= 0) known = size; return 0; }
@@ -2472,6 +2569,13 @@ function createConversation(opts) {
     if (proc && proc !== finishing && proc !== ending) {
       if (turnGoesOn()) endInput(closedWhy, false);
       else conv.stop(closedWhy);
+    }
+    /* A program an earlier window left goes on unfollowed; a page that opens the conversation again follows it anew. */
+    if (leftTurn) {
+      const t = leftTurn;
+      leftTurn = null;
+      t.close();
+      if (!proc && !current && !starting) setStatus('idle');
     }
     listeners.clear();
   };
@@ -2687,7 +2791,8 @@ function createConversation(opts) {
       }
     }
     const f = newestKept;
-    const kept = f && f.contextUsed > 0 && !(f.contextWindow > 0) && f.model ? windowOf(f.model) : 0;
+    /* Its model with the mark of the pick, as the replay showed it (ownReplay()). */
+    const kept = f && f.contextUsed > 0 && !(f.contextWindow > 0) && f.model ? windowOf(withMillionMark(f.model, modelName(pickNow()))) : 0;
     if (kept > 0) { newestKept = null; keepFigure({ ...f, contextWindow: kept }); }
   };
   /* The program's get_usage answer: under `session`, the session's cost (total_cost_usd), time in API calls and in all

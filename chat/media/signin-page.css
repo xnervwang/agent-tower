@@ -81,6 +81,11 @@ body.vscode-high-contrast .signin-root, body.vscode-high-contrast-light .signin-
   font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
   font-weight: 600;
 }
+/* The way in pre-selected in place of the question: in the strong ink, at the page's size. */
+.signin-preselected {
+  color: var(--signin-ink-strong);
+  font-weight: 600;
+}
 .signin-methods { display: flex; flex-direction: column; gap: 0; }
 .signin-method {
   position: relative;

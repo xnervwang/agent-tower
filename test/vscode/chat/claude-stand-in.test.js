@@ -66,3 +66,25 @@ test("the engine runs a turn on the stand-in with its Bash, Read and Agent calls
   assert.deepStrictEqual(rows, [['Bash', TURN.bash.description, 'done'], ['Read', path.join(cwd, TURN.read.file), 'done'], ['Agent', TURN.agent.description, 'done']],
     "the page's rows: Bash named by the command's description, Read by the file, Agent by the subagent's description, each done");
 });
+
+test('a message that names a turn plays that turn, and a turn can ask the engine to approve a call and hear its answer', async (t) => {
+  const cwd = tmp('named');
+  const channels = () => [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: {} }];
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: tmp('config-named') };
+  for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
+  const engine = createEngine({ env, storageDir: tmp('storage-named'), channels, log: () => {}, claudeSettings: () => ({}) });
+  t.after(() => engine.dispose());
+  const c = await engine.createSession(cwd, {});
+  const events = [];
+  c.on((ev) => {
+    events.push(ev);
+    if (ev.type === 'permission') c.respondPermission(ev.requestId, 'allowOnce');
+  });
+  const timeout = () => new Promise((_, reject) => { const x = setTimeout(() => reject(new Error('the turn did not end in 30 s')), 30000); x.unref(); });
+  await Promise.race([c.send('[turn:echo] Said back.'), timeout()]);
+  assert.strictEqual(events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), 'Said back.', 'the echo turn says the words after its tag');
+  events.length = 0;
+  await Promise.race([c.send('[turn:echo] ask touch x'), timeout()]);
+  assert.deepStrictEqual([events.some((e) => e.type === 'permission'), events.filter((e) => e.type === 'text').map((e) => e.delta).join('')], [true, 'Allowed.'],
+    "the turn's request reaches the page as a permission, and the answer reaches the turn");
+});
