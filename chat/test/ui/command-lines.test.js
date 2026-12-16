@@ -8,8 +8,8 @@
  * media/command-lines.css and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new
  * look wraps a long command: each line 2ch in from the box's padding, the "$" in those 2ch of the first line and a hooked
  * arrow in those of every row a line wraps onto; a short word with a hyphen in it unbroken, a step of a chain unbroken
- * while the line is wider than the step's size; both wrap once an unbroken run is wider than the box. A Codex page keeps
- * its own command box.
+ * while the line is wider than the step's size; both wrap once an unbroken run is wider than the box; the command as it
+ * is while VS Code reads the page out for a screen reader. A Codex page keeps its own command box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -118,8 +118,11 @@ function page() {
   doc.documentElement.append(doc.body);
   doc.defaultView = {
     ResizeObserver: class { constructor(cb) { this.cb = cb; this.seen = new Set(); this.unseen = []; sizes.push(this); } observe(e) { this.seen.add(e); } unobserve(e) { this.seen.delete(e); this.unseen.push(e); } },
-    MutationObserver: class { constructor(cb) { this.cb = cb; styles.push(this); } observe(target, options) { this.target = target; this.options = options; } },
+    MutationObserver: class { constructor(cb) { this.cb = cb; this.watched = []; styles.push(this); } observe(target, options) { this.watched.push([target, options]); } },
   };
+  /* The classes of the page's body, as VS Code sets the theme's and the screen reader's there. */
+  const classes = new Set();
+  doc.body.classList = { contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c) };
   const box = () => { const b = doc.createElement('div'); b.className = 'perm-what mono'; doc.body.append(b); return b; };
   return { doc, sizes, styles, box };
 }
@@ -179,8 +182,7 @@ test('the mark is worked out again when a box changes size and when the page\'s 
   assert.equal(p.sizes.length, 1, 'one ResizeObserver for every box');
   assert.deepEqual([...p.sizes[0].seen], [one, two], 'each box watched once');
   assert.equal(p.styles.length, 1);
-  assert.equal(p.styles[0].target, p.doc.documentElement);
-  assert.deepEqual(p.styles[0].options, { attributeFilter: ['style'] });
+  assert.deepEqual(p.styles[0].watched, [[p.doc.documentElement, { attributeFilter: ['style'] }], [p.doc.body, { attributeFilter: ['class'] }]]);
 
   one.firstChild.over = 9;
   p.sizes[0].cb([{ target: one }]);
@@ -198,6 +200,24 @@ test('the mark is worked out again when a box changes size and when the page\'s 
   const three = p.box();
   M.fill(three, 'ls');
   assert.deepEqual([...p.sizes[0].seen], [three], 'and one that went without a word from the observer, when the next box is filled');
+});
+
+test('while the page is read out for a screen reader the box holds the command as it is, and is laid out again once that changes', () => {
+  const M = fresh();
+  const p = page();
+  const b = p.box();
+  p.doc.body.classList.add('vscode-using-screen-reader');
+  M.fill(b, 'cd a && make\necho x-y');
+  assert.deepEqual([b.children.length, b.textContent], [0, 'cd a && make\necho x-y'], 'one run of text');
+  const first = b.firstChild;
+  M.fill(b, 'cd a && make\necho x-y');
+  assert.equal(b.firstChild, first, 'and kept for the same command');
+  p.doc.body.classList.remove('vscode-using-screen-reader');
+  p.styles[0].cb([]);
+  assert.deepEqual(drawn(b).map((l) => [l.cls, l.text]), [['cmd-line cmd-chain', 'cd a && make'], ['cmd-line', 'echo x-y']], 'in lines once it is not');
+  p.doc.body.classList.add('vscode-using-screen-reader');
+  p.styles[0].cb([]);
+  assert.deepEqual([b.children.length, b.textContent], [0, 'cd a && make\necho x-y'], 'and as it is again');
 });
 
 test('without the observers the box is still marked as it is filled', () => {

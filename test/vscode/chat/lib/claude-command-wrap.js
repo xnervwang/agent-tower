@@ -16,6 +16,8 @@
  *               chain shorter than the line on one row
  *   too wide    a box narrower than its longest unbroken word is marked too wide and its words wrap as the rest of the
  *               line does; once it is wide again the mark is gone and the words are unbroken
+ *   read out    while the page is marked as read out for a screen reader, the box holds the command as it is, one run
+ *               of text whose every row starts 2ch past the "$"; in its lines again once it is not
  * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const path = require('path');
@@ -188,6 +190,47 @@ async function run(t) {
     const unmarked = await until(async () => (await f.evaluate(() => !document.querySelector('.permission:not(.settled) .perm-what.mono').hasAttribute('data-too-wide'))) || null, 5000, 100);
     const whole = await f.evaluate(readWrap, WRAP.step);
     check(!!unmarked && whole.words.every((w) => w.space === 'pre' && w.rows === 1), 'wide again, the box is no longer marked too wide and its words are unbroken again', { unmarked: !!unmarked, words: whole.words });
+
+    /* Read out for a screen reader, as VS Code marks a webview's body (its `vscode-using-screen-reader` class) while its
+       screen reader support is on: the command as it is, every row 2ch past the "$"; in lines again once it is off. The
+       class is set on the page itself, as changing the setting asks for a restart of the window. */
+    const reader = (on) => f.evaluate((x) => { document.body.classList.toggle('vscode-using-screen-reader', x); return true; }, on);
+    try {
+      await reader(true);
+      const plain = await until(async () => f.evaluate((cmd) => {
+        const e = document.querySelector('.permission:not(.settled) .perm-what.mono');
+        if (!e || e.children.length || e.textContent !== cmd) return null;
+        const c = getComputedStyle(e), b = e.getBoundingClientRect();
+        const probe = document.createElement('span');
+        probe.textContent = '0'.repeat(100);
+        probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
+        probe.style.font = c.font;
+        document.body.append(probe);
+        const ch = probe.getBoundingClientRect().width / 100;
+        probe.remove();
+        /* The left of each row: its leftmost character. */
+        const rows = new Map();
+        const n = e.firstChild;
+        for (let i = 0; i < n.data.length; i++) {
+          if (!n.data[i].trim()) continue;
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          for (const q of r.getClientRects()) {
+            if (q.width < 0.5) continue;
+            const k = Math.round(q.top);
+            rows.set(k, Math.min(rows.has(k) ? rows.get(k) : Infinity, q.left - b.left));
+          }
+        }
+        return { ch, edge: parseFloat(c.borderLeftWidth), padLeft: parseFloat(c.paddingLeft), lefts: [...rows.values()].map((l) => Math.round(l * 100) / 100) };
+      }, WRAP.command), 10000, 200);
+      check(!!plain && plain.lefts.length >= 6 && near(plain.padLeft, 8 + 2 * plain.ch) && plain.lefts.every((l) => near(l, plain.edge + 8 + 2 * plain.ch)),
+        'read out for a screen reader, the command box holds the command as it is, one run of text whose every row starts 2ch past the "$"', plain);
+    } finally {
+      await reader(false).catch(() => {});
+    }
+    const back = await until(async () => { const x = await f.evaluate(readWrap, WRAP.step); return x && x.lines.length === 2 && x.lines[0].cls === 'cmd-line cmd-chain' ? x : null; }, 15000, 200);
+    check(!!back, 'and in its lines again once the screen reader is off', back && back.lines.map((l) => l.cls));
 
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);

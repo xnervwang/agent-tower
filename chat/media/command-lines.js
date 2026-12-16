@@ -19,6 +19,8 @@
  *   too wide  an unbroken run wider than the box would run past its side: the box then carries `data-too-wide`, and
  *           its words and steps wrap as the rest of the line does, worked out again whenever the box changes size or
  *           the page's fonts do
+ *   read out  while VS Code reads the page out for a screen reader (the page's `vscode-using-screen-reader` class), the
+ *           box holds the command as it is, one run of text, and is laid out again as soon as that changes
  *
  * Only a line's first SHAPED_CHARS characters are split into words, a line longer than that has no steps, and the lines
  * after the first SHAPED_LINES are left whole, as on the panel. A Codex page keeps its own command box.
@@ -131,29 +133,43 @@
     const over = (e) => e.scrollWidth - e.clientWidth > 1;
     box.toggleAttribute('data-too-wide', over(box) || Array.prototype.some.call(box.children, over));
   }
+  /* Whether VS Code reads page `doc` out for a screen reader. */
+  const readOut = (doc) => !!(doc && doc.body && doc.body.classList && doc.body.classList.contains('vscode-using-screen-reader'));
   /* The boxes shown, each worked out again when it changes size, and all of them when the page's root changes its
-     style (as VS Code sets the editor's font size there). A box no longer on the page is let go. */
+     style (as VS Code sets the editor's font size there) or its body its classes (as VS Code sets the theme and the
+     screen reader's there); a box is laid out again once the screen reader's class has changed. A box no longer on the
+     page is let go. */
   const shown = new Set();
   let sizes = null;
   let fonts = null;
   const letGo = (box) => { shown.delete(box); if (sizes) sizes.unobserve(box); };
   function prune() { for (const box of [...shown]) if (!box.isConnected) letGo(box); }
+  function again() {
+    prune();
+    for (const box of [...shown]) {
+      const had = filled.get(box);
+      if (had && had.read !== readOut(box.ownerDocument)) fill(box, had.command);
+      else markTooWide(box);
+    }
+  }
   function watch(box) {
-    const win = box.ownerDocument && box.ownerDocument.defaultView;
+    const doc = box.ownerDocument;
+    const win = doc && doc.defaultView;
     prune();
     if (win && typeof win.ResizeObserver === 'function') {
       if (!sizes) sizes = new win.ResizeObserver((seen) => { for (const e of seen) { if (e.target.isConnected) markTooWide(e.target); else letGo(e.target); } });
       if (!fonts && typeof win.MutationObserver === 'function') {
-        fonts = new win.MutationObserver(() => { prune(); for (const box of shown) markTooWide(box); });
-        fonts.observe(box.ownerDocument.documentElement, { attributeFilter: ['style'] });
+        fonts = new win.MutationObserver(again);
+        fonts.observe(doc.documentElement, { attributeFilter: ['style'] });
+        if (doc.body) fonts.observe(doc.body, { attributeFilter: ['class'] });
       }
       if (!shown.has(box)) { shown.add(box); sizes.observe(box); }
     }
     markTooWide(box);
   }
 
-  /* What `box` holds: the command it was last filled with and its first line, so that painting the same command again
-     leaves the box as it is. */
+  /* What `box` holds: the command it was last filled with, whether it was read out then, and its first line, so that
+     painting the same command again leaves the box as it is. */
   const filled = new WeakMap();
   function append(doc, into, parts) {
     for (const p of parts) {
@@ -172,20 +188,24 @@
       } else into.append(doc.createTextNode(p.text));
     }
   }
-  /* Fills `box` with `command`, a block for each of its lines (lineParts), and keeps its `data-too-wide` up to date. */
+  /* Fills `box` with `command`, a block for each of its lines (lineParts), or the command as it is while the page is
+     read out, and keeps its `data-too-wide` up to date. */
   function fill(box, command) {
     const doc = box.ownerDocument;
+    const read = readOut(doc);
     const had = filled.get(box);
-    if (had && had.command === command && had.first && had.first === box.firstChild) { watch(box); return; }
-    const blocks = lineParts(command).map((line) => {
-      const d = doc.createElement('div');
-      d.className = line.chain ? 'cmd-line cmd-chain' : 'cmd-line';
-      d.setAttribute('role', 'none');
-      append(doc, d, line.parts);
-      return d;
-    });
-    box.replaceChildren(...blocks);
-    filled.set(box, { command, first: box.firstChild });
+    if (had && had.command === command && had.read === read && had.first && had.first === box.firstChild) { watch(box); return; }
+    if (read) box.textContent = command;
+    else {
+      box.replaceChildren(...lineParts(command).map((line) => {
+        const d = doc.createElement('div');
+        d.className = line.chain ? 'cmd-line cmd-chain' : 'cmd-line';
+        d.setAttribute('role', 'none');
+        append(doc, d, line.parts);
+        return d;
+      }));
+    }
+    filled.set(box, { command, read, first: box.firstChild });
     watch(box);
   }
 
