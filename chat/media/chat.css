@@ -2273,6 +2273,10 @@ body .permission.settled {
 .question.cc-ask.cc-tabs .q-tab.q-tab-one::before {
   content: none;
 }
+/* Folded, the card opens from its one header (chat.js oneQuestionTab). */
+.question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one {
+  cursor: pointer;
+}
 .question.cc-ask.cc-tabs:not(.settled) .q-field legend {
   padding: 0;
   margin-bottom: 8px;
