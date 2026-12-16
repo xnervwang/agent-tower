@@ -652,4 +652,6 @@
 ,{ "id": "claude-default-label", "what": "The model button under a Claude Code page's message box names the program's Default as the Claude Code panel's button does, by the model it resolves to: \"Opus 5.5 Medium\" with no model picked, and again once Default is picked from the model list after another model, never \"Default Medium\"; the model list still names that row Default and checks it, in a dark and a light theme",
   "steps": ["claude-default-label"], "looks": ["claude-default-label-01-dark", "claude-default-label-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-card-fold", "what": "The row of Claude Code's request card that says how many unchanged lines of its change are left out, drawn as Claude Code's panel draws it in its new look with the same part as a call row's: its words in the quiet ink at 0.85 of the chat's size, not slanted, between a short hairline before them and one that runs to the end of the row, 8px from each and 10px in from each side, following a change of theme, the high contrast theme's hairlines its contrast border",
+  "steps": ["claude-card-fold"], "looks": ["card-fold-01-dark", "card-fold-02-light", "card-fold-03-high-contrast"], "settings": [], "commands": [], "views": [] }
 ]
