@@ -4432,6 +4432,10 @@ async function main() {
        over its message box, and the boxes held to 40% of it, on two page heights and in a dark and a light theme, on the
        stand-in claude program (lib/claude-request-view.js). */
     if (!real && step('claude-request-view')) await require('./lib/claude-request-view').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The dot of a Claude Code page's row that waits for your answer, a call's permission request and a question, in
+       the Claude Code panel's pending blue with its ring, in a dark, a light and both high contrast themes, on the
+       stand-in claude program (lib/claude-wait-dot.js). */
+    if (!real && step('claude-wait-dot')) await require('./lib/claude-wait-dot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -188,7 +188,7 @@ test("a Claude Code reply's figures are Claude Code Plus's: cost to three places
 });
 
 test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while it waits, its name unbolded, a shell call as $ command, a new file as +N", () => {
-  assert.match(CSS, /body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--vscode-focusBorder\);/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\] \.tl\.state-running\.waiting::before, body\[data-agent="Claude Code"\] \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
   assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');
