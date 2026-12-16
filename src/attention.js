@@ -144,6 +144,9 @@ function itemsOf(lists, shown = () => false) {
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
       if (Number.isFinite(c.lastUserAt) && c.lastUserAt > 0) it.lastUserAt = c.lastUserAt;
       if (Number.isFinite(c.lastReplyAt) && c.lastReplyAt > 0) it.lastReplyAt = c.lastReplyAt;
+      /* When its latest turn ended, when that turn answered with quiet replies only, which lastReplyAt leaves out: the
+         supervisors' notices count it as a turn's end (src/supervisors/window.js). */
+      if (Number.isFinite(c.quietAt) && c.quietAt > 0) it.quietAt = c.quietAt;
       if (c.alarm === true) it.alarm = true;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }
@@ -233,6 +236,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         unseen, legacy, here: raw.here === true, lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : 0,
         lastUserAt: Number.isFinite(raw.lastUserAt) && raw.lastUserAt > 0 ? raw.lastUserAt : 0,
         lastReplyAt: Number.isFinite(raw.lastReplyAt) && raw.lastReplyAt > 0 ? raw.lastReplyAt : 0,
+        quietAt: Number.isFinite(raw.quietAt) && raw.quietAt > 0 ? raw.quietAt : 0,
         lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null,
         alarm: raw.alarm === true };
       const had = merged.get(k);
@@ -251,6 +255,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       win.lastActiveAt = Math.max(had.lastActiveAt, it.lastActiveAt);
       win.lastUserAt = Math.max(had.lastUserAt, it.lastUserAt);
       win.lastReplyAt = Math.max(had.lastReplyAt, it.lastReplyAt);
+      win.quietAt = Math.max(had.quietAt, it.quietAt);
       win.waitingFor = win.activity !== 'waiting' ? null : one ? win.waitingFor : waitReason.better(had.waitingFor, it.waitingFor);
       merged.set(k, win);
     }

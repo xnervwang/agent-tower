@@ -254,6 +254,9 @@ function toConversation(s, untitled = 'New conversation') {
   };
   if (s.lastUserAt > 0) out.lastUserAt = s.lastUserAt;
   if (s.lastReplyAt > 0) out.lastReplyAt = s.lastReplyAt;
+  /* When its latest turn ended, when that turn answered with quiet replies only (session-manager.js), which lastReplyAt
+     leaves out: its supervisor is told of that turn's end. */
+  if (s.quietAt > 0) out.quietAt = s.quietAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
   /* Something of its own will wake it: a scheduled prompt, or what its engine's pending event lists (an alarm, a wait). */
   if (Number(s.waits) > 0 || (Array.isArray(s.scheduled) && s.scheduled.length)) out.alarm = true;

@@ -44,6 +44,12 @@
  * interrupts the turn, gets the tooManyDenials row too, naming what the last denial blocked when it is known and why,
  * as Codex's panel does.
  *
+ * Codex's safer suggestions after it refused a request for a safety reason (turn/moderationMetadata, recourseOf) get one
+ * `other` row of kind safetyRecourse for their turn, which says first that they are being made and then holds them, as
+ * Codex's panel draws them in the log; the turn is told stopped for the refusal's domain too (bioPolicy or cyberPolicy),
+ * as that panel puts up its banner for it, unless an error told it already. They are taken for the turn that runs only,
+ * as that panel takes them.
+ *
  * As a part of the engine (src/engines/codex/features.js), it keeps the actions automatic review denied in each open
  * conversation, the ten latest as Codex's panel's /approve lists them, and gives each conversation deniedReviews() (the
  * most recent first: [{ reviewId, action, rationale, riskLevel, at }]) and approveDenied(reviewId), which records the
@@ -357,16 +363,22 @@ function isBio(message) {
    tells that message itself under the banner's title, its links drawn as links. */
 const CYBER_PAGE_LINK = '](https://chatgpt.com/cyber)';
 /* The row of a turn stopped for a safety reason, or null for any other error. A cybersecurity one whose message carries
-   that link has the message as it is for its words. */
-function stopOf(p) {
+   that link has the message as it is for its words, unless `plain`: Codex's panel keeps its own words for a turn it has
+   safer suggestions of. */
+function stopOf(p, { plain = false } = {}) {
   const e = p && p.error && typeof p.error === 'object' ? p.error : null;
   const info = e && typeof e.codexErrorInfo === 'string' ? e.codexErrorInfo : '';
   const kind = STOPS[info] && info !== 'bioPolicy' ? info : e && isBio(e.message) ? 'bioPolicy' : '';
   if (!kind || (p && p.willRetry)) return null;
   const [title, words] = STOPS[kind];
   const said = typeof e.message === 'string' ? e.message.trim() : '';
-  const text = kind === 'cyberPolicy' && said.includes(CYBER_PAGE_LINK) ? said : words;
+  const text = kind === 'cyberPolicy' && !plain && said.includes(CYBER_PAGE_LINK) ? said : words;
   return { kind, title, text, id: `${kind}:${p.turnId || ''}`, status: 'failed' };
+}
+/* The row of a turn stopped for `kind`, in Codex's own words, for a refusal told only by its suggestions. */
+function plainStopOf(kind, turnId) {
+  const [title, text] = STOPS[kind];
+  return { kind, title, text, id: `${kind}:${turnId || ''}`, status: 'failed' };
 }
 
 /* Codex's report that the account's conversations were flagged for possible cybersecurity risk again and again
@@ -381,6 +393,72 @@ function flaggedOf(p) {
   if (!v.includes('trustedAccessForCyber')) return null;
   return { kind: 'repeatedBlocks', title: FLAGGED_TITLE, text: FLAGGED_TEXT, id: `repeatedBlocks:${(p && p.turnId) || ''}`, status: 'done' };
 }
+
+/*
+ * Codex's safer suggestions after it refused a request for a safety reason (turn/moderationMetadata), read as Codex's
+ * panel reads its `metadata`: { status: 'result', domain, topic, source, suggestions: [{ label, promptText }] } from
+ * safety_recourse, the refusal's domain (bio or cyber), its topic, where what was refused came from (the user's
+ * request, the assistant's response, a file's content, a web search's result or another tool's) and three
+ * suggestions; else { status: 'loading', domain } from safety_block, while the suggestions are made. null for anything
+ * else, and for metadata that does not hold to the shape that panel checks: each object with exactly its own keys,
+ * schema version 1, topics of the domain's, three suggestions of different prompts, labels of at most 80 characters and
+ * prompts of at most 2000 once trimmed, the message the source names of a kind and role that fit the source. A
+ * safety_recourse that does not hold to it gives nothing, whatever safety_block says beside it.
+ */
+const RECOURSE_TOPICS = Object.freeze({
+  bio: Object.freeze(['biological_agent_access_and_safeguards', 'biological_agent_growth_or_production', 'risky_biological_experimentation_or_modification',
+    'harmful_biological_exposure_or_release', 'risky_biological_activities']),
+  cyber: Object.freeze(['unauthorized_account_or_system_access', 'high_risk_cybersecurity_tools', 'sensitive_data_or_private_communications',
+    'software_vulnerabilities_or_security_weaknesses', 'risky_cybersecurity_activities']),
+});
+/* The kinds and roles of the message each source may name: [kind, role]. */
+const RECOURSE_MESSAGES = Object.freeze({
+  user_request: [['ordinary_message', 'user']],
+  assistant_response: [['ordinary_message', 'assistant']],
+  file_content: [['file_tool_call', 'assistant'], ['file_tool_result', 'tool']],
+  web_search_result: [['web_tool_call', 'assistant'], ['web_tool_result', 'tool']],
+  other_tool: [['other_tool_call', 'assistant'], ['other_tool_result', 'tool']],
+});
+const plainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const onlyKeys = (o, keys) => plainObject(o) && Object.keys(o).every((k) => keys.includes(k)) && keys.every((k) => k in o);
+/* A string trimmed, when it is one of 1 to `max` characters then; else null. */
+const trimmedOf = (v, max) => { if (typeof v !== 'string') return null; const t = v.trim(); return t.length >= 1 && t.length <= max ? t : null; };
+function recourseResult(r) {
+  if (!onlyKeys(r, ['schema_version', 'domain', 'topic', 'source', 'source_message', 'suggestions']) || r.schema_version !== 1) return null;
+  if (!RECOURSE_TOPICS[r.domain] || !RECOURSE_TOPICS[r.domain].includes(r.topic) || !RECOURSE_MESSAGES[r.source]) return null;
+  const m = r.source_message;
+  if (!onlyKeys(m, ['id', 'kind', 'role']) || trimmedOf(m.id, 256) === null || !RECOURSE_MESSAGES[r.source].some(([k, role]) => m.kind === k && m.role === role)) return null;
+  if (!Array.isArray(r.suggestions) || r.suggestions.length !== 3) return null;
+  const suggestions = [];
+  for (const s of r.suggestions) {
+    if (!onlyKeys(s, ['label', 'prompt_text'])) return null;
+    const label = trimmedOf(s.label, 80);
+    const promptText = trimmedOf(s.prompt_text, 2000);
+    if (label === null || promptText === null) return null;
+    suggestions.push({ label, promptText });
+  }
+  if (new Set(suggestions.map((s) => s.promptText)).size !== 3) return null;
+  return { status: 'result', domain: r.domain, topic: r.topic, source: r.source, suggestions };
+}
+function recourseOf(metadata) {
+  if (!plainObject(metadata)) return null;
+  if (metadata.safety_recourse != null) return recourseResult(metadata.safety_recourse);
+  const b = metadata.safety_block;
+  if (!onlyKeys(b, ['domain', 'schema_version', 'status']) || !RECOURSE_TOPICS[b.domain] || b.schema_version !== 1 || b.status !== 'loading') return null;
+  return { status: 'loading', domain: b.domain };
+}
+/* The row of the suggestions: one for a turn, the suggestions taking the place of the line said while they are made. The
+   page draws it from its `detail` ({ turnId, recourse }); its title and text say it in words for anything else. */
+const RECOURSE_KIND = 'safetyRecourse';
+const RECOURSE_LOADING = 'I can’t help with this request. Preparing alternative suggestions…';
+const RECOURSE_INTRO = 'Here are a few ways I can help. Choose an option to start a new chat with your earlier context.';
+function recourseRow(turnId, r) {
+  const loading = r.status === 'loading';
+  return { kind: RECOURSE_KIND, id: `${RECOURSE_KIND}:${turnId}`, title: loading ? RECOURSE_LOADING : RECOURSE_INTRO,
+    text: loading ? '' : r.suggestions.map((s) => s.label).join('\n'), status: loading ? 'running' : 'done', detail: { turnId: String(turnId), recourse: r } };
+}
+/* The stop a refusal's domain is, as Codex's panel draws its banner for the turn the suggestions are of. */
+const stopKindOf = (domain) => (domain === 'bio' ? 'bioPolicy' : 'cyberPolicy');
 
 /* Acronyms and names Codex's panel writes in its own case when it words a tool's name. */
 const NAME_ACRONYMS = new Set(['GH', 'IA', 'MCP', 'API', 'CI', 'CLI', 'LLM', 'PDF', 'PR', 'RCS', 'UI', 'URL', 'SQL', 'TW', 'GPU', 'CPU']);
@@ -445,15 +523,56 @@ function deniedEvent(n) {
     action: snakeAction(n.action) };
 }
 
+/* Turns kept as ended for each conversation, for the suggestions that come after their turn: the latest are kept. */
+const ENDED_KEPT = 20;
+
 function create(api) {
   const denied = new Map();
   /* When the report of repeated cybersecurity flags was last told, in any conversation. */
   let flaggedAt = null;
+  /* For each conversation: its turn that runs and the turns that ended ({ active, ended }), as Codex's panel follows
+     them to take the suggestions of the turn that runs only; the suggestions it was given last ({ turnId, domain,
+     status }); and the last turn it was told stopped for a safety reason ({ turnId, from }, `from` the error
+     notification, or null for a stop told by the suggestions alone). */
+  const turns = new Map();
+  const offered = new Map();
+  const stops = new Map();
   const note = (id, n) => {
     const list = (denied.get(id) || []).filter((x) => x.reviewId !== n.reviewId);
     list.unshift({ reviewId: String(n.reviewId), n, at: Number(n.completedAtMs) || Date.now() });
     denied.set(id, list.slice(0, DENIED_KEPT));
   };
+  const emitTo = (id, row) => {
+    const conv = api && api.open ? api.open.get(id) : null;
+    if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...row, at: Date.now() });
+  };
+  const turnsOf = (id) => { let t = turns.get(id); if (!t) { t = { active: null, ended: [] }; turns.set(id, t); } return t; };
+  /*
+   * Safer suggestions for turn `turnId` (turn/moderationMetadata), taken as Codex's panel takes them: for the turn that
+   * runs only, not for one that ended; once there are suggestions, no word that they are being made takes them back,
+   * nor anything of another domain. The turn's row of them is given, and the turn is told stopped for its domain, as
+   * Codex's panel puts up its banner for it, unless an error told it already; with suggestions, a cybersecurity stop
+   * the error told in its own message is told again in Codex's own words, as that panel tells it then.
+   */
+  function takeRecourse(id, p) {
+    const r = recourseOf(p.metadata);
+    const turnId = String(p.turnId || '');
+    if (!r || !turnId) return;
+    const t = turns.get(id);
+    if (t && (t.ended.includes(turnId) || (t.active && t.active !== turnId))) return;
+    const was = offered.get(id);
+    if (was && was.turnId === turnId && (was.domain !== r.domain || (was.status === 'result' && r.status === 'loading'))) return;
+    offered.set(id, { turnId, domain: r.domain, status: r.status });
+    emitTo(id, recourseRow(turnId, r));
+    const st = stops.get(id);
+    if (!st || st.turnId !== turnId) {
+      stops.set(id, { turnId, from: null });
+      emitTo(id, plainStopOf(stopKindOf(r.domain), turnId));
+    } else if (r.status === 'result' && st.from) {
+      const row = stopOf(st.from, { plain: true });
+      if (row) emitTo(id, row);
+    }
+  }
   return {
     onNotification(method, p) {
       const id = String((p && p.threadId) || '');
@@ -463,10 +582,22 @@ function create(api) {
         const conv = api && api.open ? api.open.get(id) : null;
         const last = (denied.get(id) || [])[0];
         if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...endedByReviewOf(last && last.n), at: Date.now() });
+      } else if (method === 'turn/started' && p.turn && p.turn.id != null) {
+        turnsOf(id).active = String(p.turn.id);
+      } else if (method === 'turn/completed' && p.turn && p.turn.id != null) {
+        const t = turnsOf(id);
+        const done = String(p.turn.id);
+        if (t.active === done) t.active = null;
+        t.ended = [...t.ended.filter((x) => x !== done), done].slice(-ENDED_KEPT);
+      } else if (method === 'turn/moderationMetadata') {
+        takeRecourse(id, p);
       } else if (method === 'error') {
-        const row = stopOf(p);
-        const conv = row && api && api.open ? api.open.get(id) : null;
-        if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...row, at: Date.now() });
+        const turnId = String(p.turnId || '');
+        const off = offered.get(id);
+        const row = stopOf(p, { plain: !!off && off.turnId === turnId && off.status === 'result' });
+        if (!row) return;
+        stops.set(id, { turnId, from: p });
+        emitTo(id, row);
       } else if (method === 'model/verification') {
         const row = flaggedOf(p);
         const conv = row && api && api.open ? api.open.get(id) : null;
@@ -475,7 +606,7 @@ function create(api) {
         flaggedAt = now;
         conv._emit({ type: 'other', ...row, at: now });
       }
-      else if (method === 'thread/deleted') denied.delete(id);
+      else if (method === 'thread/deleted') { denied.delete(id); turns.delete(id); offered.delete(id); stops.delete(id); }
     },
     conversation(conv) {
       const id = String(conv.id);
@@ -492,9 +623,10 @@ function create(api) {
         },
       };
     },
-    dispose() { denied.clear(); },
+    dispose() { denied.clear(); turns.clear(); offered.clear(); stops.clear(); },
   };
 }
 
 module.exports = { create, mcpApprovalOf, urlRequestOf, settingsAskOf, stopOf, isBio, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, sentenceName,
-  bufferingOf, createNudge, serverLabel, deniedEvent, flaggedOf, NUDGE_AFTER, BUFFERING_TITLE, FLAGGED_TITLE, FLAGGED_EVERY_MS };
+  bufferingOf, createNudge, serverLabel, deniedEvent, flaggedOf, recourseOf, recourseRow, NUDGE_AFTER, BUFFERING_TITLE, FLAGGED_TITLE, FLAGGED_EVERY_MS,
+  RECOURSE_KIND, RECOURSE_LOADING, RECOURSE_INTRO };

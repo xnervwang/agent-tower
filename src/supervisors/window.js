@@ -125,9 +125,10 @@ function create(deps) {
         /* Something of its own will wake it (a scheduled prompt, an alarm), as its window reports it. */
         alarm: !!(it && it.alarm) || had.alarm === true,
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
-        /* When its latest turn ended, as the windows report its source's lastReplyAt, for a turn that ran between two passes
-           (notices.js). */
-        endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0),
+        /* When its latest turn ended, for a turn that ran between two passes (notices.js): the later of its source's
+           lastReplyAt and quietAt as the windows report them, quietAt being the end of a turn that answered with quiet
+           replies only, which lastReplyAt leaves out. */
+        endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0, Number(it && it.quietAt) || 0),
         /* When it started, which "New conversations" goes by (service.js syncSwitches). */
         createdAt: had.createdAt || createdOf(sourceId, sessionId),
         plan, open: here || shownElsewhere || alive || !!(it && it.here) || had.open === true, here: here || had.here === true,
@@ -142,14 +143,17 @@ function create(deps) {
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
     for (const it of merged.values()) add(it.sourceId, it.sessionId, null, it);
     /* A conversation whose agent goes on in the conversation host with no page of it is in no window's list: the host's
-       state file names it, with what it does. */
+       state file names it, with what it does. After a turn that answered with quiet replies only it is stopped with
+       nothing unread, which no window reports, so that turn's end comes from the host's quietAt, also for one a source
+       lists. */
     let hosted = [];
     try { hosted = typeof host.hostAliveList === 'function' ? host.hostAliveList() || [] : []; } catch (_) { hosted = []; }
     for (const h of hosted) {
       const key = keys.keyOf(h.sourceId, h.sessionId);
-      if (!key || out.has(key)) continue;
+      if (!key) continue;
+      if (out.has(key)) { const c = out.get(key); c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0); continue; }
       add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '' },
-        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, lastActiveAt: h.lastActiveAt });
+        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt });
     }
     return [...out.values()];
   };

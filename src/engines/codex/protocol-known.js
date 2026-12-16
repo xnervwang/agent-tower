@@ -108,7 +108,7 @@ const NOTIFICATIONS = Object.freeze({
   'model/verification': { in: 'approvals.js', handled: 'for trustedAccessForCyber, an `other` row the page draws only as the banner over the message box that Codex\'s panel draws for repeated cybersecurity flags, at most once a day' },
   'modelProvider/authRecoveryStarted': { in: 'native.js', handled: 'an `other` row while Codex signs in to the model provider again' },
   'modelProvider/authRecoveryCompleted': { in: 'native.js', handled: 'the end of that sign-in, in the row its start made' },
-  'turn/moderationMetadata': { in: 'native.js', handled: 'left off the page on purpose: moderation data Codex\'s own panel does not show either' },
+  'turn/moderationMetadata': { in: 'approvals.js', handled: 'safety_block and safety_recourse: an `other` row of kind safetyRecourse the page draws as the safer suggestions Codex\'s panel shows under a refused request (a status line while they are made, then the explanation and three choices that each start a new chat from before that turn), and the stop banner of its domain' },
   'model/safetyBuffering/updated': { in: 'native.js', handled: 'an `other` row while Codex holds a reply for a safety check, when it asks for that to be shown' },
   warning: { ignored: 'the conversation shows only what its turns say' },
   guardianWarning: { in: 'native.js', handled: 'an `other` row with the warning, once for each text' },

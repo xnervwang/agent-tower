@@ -205,6 +205,17 @@ test("a waiting conversation's reason keeps what its call is about, for the core
   assert.deepStrictEqual(es.toConversation(s).waitingFor, { kind: 'permission', tool: 'Bash', input: 'npm test' });
 });
 
+test('a conversation whose latest turn answered with quiet replies only says when that turn ended, in both sources, for its supervisor', () => {
+  const es = require('../../src/host/engine-source');
+  const quiet = { sessionId: A, title: 'T', cwd: '/w', activity: 'stopped', unseen: false, lastReplyAt: 20, quietAt: 40 };
+  const said = { sessionId: A, title: 'T', cwd: '/w', activity: 'stopped', unseen: true, lastReplyAt: 20 };
+  for (const convOf of [ap.toConversation, es.toConversation]) {
+    const c = convOf(quiet);
+    assert.deepStrictEqual([c.lastReplyAt, c.quietAt, c.unseen, c.state], [20, 40, false, 'idle']);
+    assert.strictEqual('quietAt' in convOf(said), false);
+  }
+});
+
 test('with goesOn, each conversation says it outlives its page; without, none does', async () => {
   const rows = { [A]: { sessionId: A, title: 'Fix the build', cwd: '/w', activity: 'working', unseen: false, lastActiveAt: 30, running: true } };
   const asked = [];
