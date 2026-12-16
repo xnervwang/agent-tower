@@ -1261,8 +1261,8 @@
  *   memories, setMemories, setMemoryMode   optional (Codex): the /memories dialog's switches { useMemories,
  *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
  *                    setMemories changes either, useMemories only before the first turn.
- *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the turns the engine
- *                    starts on its own (wake-ups, notices) wait.
+ *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the notices the
+ *                    engine starts turns with wait; a wake-up goes at its time.
  *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
  *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
  *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and
