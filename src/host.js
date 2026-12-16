@@ -158,7 +158,7 @@ function start(context, log, opts = {}) {
     if (closing) return no('this window is closing');
     if (!host.trusted()) return no('Agent Tower sends nothing in Restricted Mode');
     try {
-      if (!views || typeof views.deliver !== 'function') return no('nothing in this window uses Agent Tower');
+      if (!views || typeof views.deliver !== 'function') return no('Agent Tower\'s views are not running in this window');
       return Promise.resolve(views.deliver(localTarget(target))).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
@@ -169,7 +169,7 @@ function start(context, log, opts = {}) {
     if (closing) return no('this window is closing');
     if (!host.trusted()) return no('Agent Tower takes no answers in Restricted Mode');
     try {
-      if (!views || typeof views.answerDraft !== 'function') return no('nothing in this window uses Agent Tower');
+      if (!views || typeof views.answerDraft !== 'function') return no('Agent Tower\'s views are not running in this window');
       return Promise.resolve(views.answerDraft(localTarget(target))).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
@@ -180,7 +180,7 @@ function start(context, log, opts = {}) {
     if (closing) return Promise.resolve(none('this window is closing'));
     if (!host.trusted()) return Promise.resolve(none(`Agent Tower ${{ closeConversation: 'closes', setModel: 'changes' }[name] || 'opens'} nothing in Restricted Mode`));
     try {
-      if (!views || typeof views[name] !== 'function') return Promise.resolve(none('nothing in this window uses Agent Tower'));
+      if (!views || typeof views[name] !== 'function') return Promise.resolve(none('Agent Tower\'s views are not running in this window'));
       return Promise.resolve(views[name](localTarget(target))).catch((e) => none(String((e && e.message) || e).slice(0, 200), 'failed'));
     } catch (e) { return Promise.resolve(none(String((e && e.message) || e).slice(0, 200), 'failed')); }
   };
@@ -766,7 +766,7 @@ function start(context, log, opts = {}) {
       `Workspace trusted: ${host.trusted() ? 'yes' : 'no (Restricted Mode: read only)'}`,
       `Extensions using it: ${deps.map((d) => `${d.id} ${d.version} (protocol ${d.protocol || 'not declared'})`).join(', ') || 'none'}`,
       ...(choice ? choice.statusLines() : []),
-      ...(views ? views.commands.statusLines() : ['The views are not built: nothing here uses this extension.']),
+      ...(views ? views.commands.statusLines() : ['The views are not running in this window.']),
     ];
     const write = (list) => { if (log) { for (const l of list) log.appendLine(l); try { log.show(true); } catch (_) { /* no panel */ } } };
     write(lines);
