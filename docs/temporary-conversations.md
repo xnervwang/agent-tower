@@ -18,7 +18,7 @@ In Restricted Mode, you can't start a temporary conversation: the **New** bar an
 
 ### From the Command Palette
 
-From the Command Palette, run **Agent Tower: New Temporary Conversation** to start a temporary conversation where the **New** bar last opened one. The command uses the agent shown in the bar if it supports temporary conversations, or another agent that does. For Claude Code, the command opens a tab even if the bar last opened a conversation in the sidebar.
+Run **Agent Tower: New Temporary Conversation** to start one where the **New** bar last opened a conversation. The command uses the agent shown in the bar if it supports temporary conversations, or another agent that does. For Claude Code, the command opens a tab even if the bar last opened a conversation in the sidebar.
 
 If the command can't find an agent to use, it shows `None of the agents in this window can start temporary conversations.`
 
@@ -35,9 +35,9 @@ The window that showed the conversation displays `Temporary conversation "<title
 - **Keep**: Make it an ordinary conversation again and return it to the list. A conversation you made temporary with **Make Temporary...** returns to its group with its pin and title colour. One you started as temporary returns to `Ungrouped`.
 - **Delete Now**: Delete the conversation without waiting.
 
-The wait starts once no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. Reopening the conversation anywhere or having it start running cancels the wait, and a new wait starts once the conversation is closed everywhere and nothing is running or waiting in it.
+The wait starts once no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. Reopening the conversation anywhere or having it start running cancels the wait.
 
-Agent Tower deletes the conversation when the time set in `agentTower.temporaryConversations.deleteAfterMinutes` has passed. For a temporary conversation from another extension, that extension deletes it when the wait ends. You can make such a conversation temporary only if its extension supports temporary conversations.
+Agent Tower deletes the conversation when the time set in `agentTower.temporaryConversations.deleteAfterMinutes` has passed. For a temporary conversation from another extension, that extension deletes it when the wait ends.
 
 ### What is deleted
 

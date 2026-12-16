@@ -52,20 +52,20 @@ Agent Tower skips [temporary conversations](temporary-conversations.md), the con
 
 ### Links to a conversation
 
-You can open a conversation in Agent Tower from anywhere that asks VS Code to open a `vscode://` address. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A malformed session ID or an unknown source does nothing.
+You can open a conversation in Agent Tower from anywhere that asks VS Code to open a `vscode://` address. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing.
 
-Click a conversation link in a reply on a chat page to open that conversation. Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervwang.claude-code-plus/open?...`); these also open from a chat page.
+Click a conversation link in a reply to open it. Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervwang.claude-code-plus/open?...`); these also open from a chat page.
 
 ## Open a conversation in the sidebar
 
-You can open a conversation from any of the three agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The title bar shows the conversation's title after the view's name. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
+You can open a conversation from any of the three agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The conversation's title follows the view's name in the title bar. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
 
 ![A Claude Code conversation in the Agent Tower Chat view in the sidebar, beside an open file](../images/shots/chat-sidebar.png)
 
 - To start a conversation with the agent shown on the **New** bar, click **New in sidebar**. To use the agent your settings pick, run **New Conversation in the Sidebar** or click **+** in the view's title bar. To open an existing conversation, right-click its row in the **Conversations** sidebar and choose **Open in Sidebar**. This option appears when the conversation isn't open in this window.
 - To switch conversations, click the history button in the view's title bar or run **Session History**, then pick a conversation. While the list is open, click **Hide Session History** to close it.
 
-A conversation has only one page in a window. If you open it again, including with **Open Conversation** or a link in a reply, its tab or sidebar page comes to the front. If another VS Code window has the conversation open, the view offers to take it over, as a chat tab does.
+A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view offers to take it over, as a chat tab does.
 
 Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default).
 
@@ -77,7 +77,7 @@ When the view is empty and **New Conversation** would start Claude Code or Codex
 
 Opening the new conversation page doesn't start a program. If Claude Code already trusts the folder, `claude` starts when you type. Otherwise, it starts when you send your first message and asks whether you trust the folder.
 
-For Codex, no thread starts and no MCP servers run until you send your first message. That message starts the conversation with the model, effort, approval mode and plan mode you picked.
+For Codex, no thread starts and no MCP servers run until you send your first message, which starts the conversation with the model, effort, approval mode and plan mode you picked.
 
 While nothing has been sent from the page, the view has no close button, and **Close the Sidebar's Conversation** does nothing. If you open another conversation or reload without sending, the page appears with your selections the next time the view is empty. If you change `agentTower.chat.engine` or `agentTower.chat.model` so that **New Conversation** starts another agent or model, Agent Tower replaces the unused page.
 
@@ -119,7 +119,7 @@ Type `@` to list files and folders. Select a folder or drop it on the page to in
 
 In Claude Code and OpenCode, pasting more than 50k characters adds a **Pasted text** chip to the message box. A smaller paste that takes the box above 50k characters also becomes a chip if it contains more than 800 characters or more than two line breaks. Click the chip, or focus it and press Enter or Space, to read the text in a read-only editor tab named `Attachment`. Select the chip's **x** to remove it.
 
-Each chip counts toward the limit of 8 PDF and text files per message. If the text in the box, the chips and the new paste together exceed 150 KB, the page adds nothing. A banner at the top of the message box shows how many KB over the limit the message would be. Models with a context window under 200k tokens have a lower limit.
+Each chip counts toward the limit of 8 PDF and text files per message. If the text in the box, the chips and the new paste together exceed 150 KB, the paste isn't added. A banner at the top of the message box shows how many KB over the limit the message would be. Models with a context window under 200k tokens have a lower limit.
 
 In Codex, pasted text goes straight into the message box, as it does in Codex's own panel.
 
@@ -134,7 +134,7 @@ On the last queued message, select **Send now** to stop the agent's current work
 
 In Claude Code and OpenCode, select **+** under the message box, then **Attach file** to open a file dialog. To reference a project file, select **Mention file**, which starts an `@` in the box.
 
-With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Claude Code and OpenCode also accept PDF and text files. Codex accepts text files but skips PDFs. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
+With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
 
 The page recognizes text files the same way Claude Code's panel does: by a text file type, an extension used for code, configuration, logs or diffs, a name such as `README` or `LICENSE`, or content that starts as text. Each attached PDF or text file appears as a chip with its name in the message box. Once you send the message, each file appears on it as a card. The card is still there when you reopen the conversation.
 
@@ -168,7 +168,7 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 
 Select the handle on the rail at the right edge of the page to list your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
-Select the history button to see your conversations just below the header, or use `/history` to see the same list above the message box. The list marks conversations that are running or waiting for you. **New conversation** and `/new` start a conversation.
+Select the history button to see your conversations just below the header; `/history` shows the same list above the message box. The list marks conversations that are running or waiting for you. **New conversation** and `/new` start a conversation.
 
 To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab.
 
@@ -198,13 +198,13 @@ When Claude Code starts a turn on its own, the first line tells you what trigger
 
 Hover over the context ring under the message box or move focus to it to see how much of the context window is in use and how much is left before the agent automatically compacts the conversation. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
 
-The background pill under the message box counts the subagents and background work the conversation started that are still running. The count includes commands the current turn is running.
+The background pill under the message box counts the subagents and background work the conversation started that are still running. Commands the current turn is running count too.
 
-The pill's dot is red while the conversation waits for you and green while work it started is running. If all that's left is a pending Codex wake-up or a Claude Code scheduled prompt that's due to be sent, the dot is orange. A grey dot means only a paused wake-up, a goal or ended work remains.
+The pill's dot is red while the conversation waits for you and green while anything it started is still running. If all that's left is a pending Codex wake-up or a Claude Code scheduled prompt that's due to be sent, the dot is orange. A grey dot means only a paused wake-up, a goal or ended work remains.
 
 #### Agent map
 
-Click the pill to open **Agent map**. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work even when nothing is running in the background, in which case you see only the conversation's own card.
+Click the pill to open **Agent map**. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work even when nothing is running in the background, in which case the map holds a single card for the conversation.
 
 The map covers the chat page. It shows the conversation's own card first, then a section for its subagents and a section for work it left running after its turn. On macOS and Windows, the map leaves out commands the conversation left running detached; see [macOS and Windows](#macos-and-windows).
 
@@ -212,7 +212,7 @@ Each card has a dot, a title and a line showing the item's kind, process ID and 
 
 In Claude Code and OpenCode conversations, the first card says `Main agent` and names the model. Click a subagent's card to see its details in place of the list. Press Esc or use the back button to return to the list.
 
-In a Codex conversation, click a subagent in **Sub-agents** to open it in a tab. An envelope marks a subagent with a reply you haven't read.
+The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. An envelope marks a subagent with a reply you haven't read.
 
 | Agent | Besides subagents, the map lists | More |
 | --- | --- | --- |
@@ -222,7 +222,7 @@ In a Codex conversation, click a subagent in **Sub-agents** to open it in a tab.
 
 #### Selections, links, images and the page menu
 
-On Claude Code and OpenCode pages, selecting text in a reply shows a bar beside the selection. Select **Quote** to put the text in the message box with `> ` before each line. In Claude Code, the bar also has **Side question**; see [Side questions and suggestions](claude.md#side-questions-and-suggestions). With any agent, you can right-click the selection and choose **Quote Reply Text** to quote it the same way.
+On Claude Code and OpenCode pages, selecting text in a reply shows a bar beside the selection. Select **Quote** to put the text in the message box with `> ` before each line. In Claude Code, the bar also has **Side question**; see [Side questions and suggestions](claude.md#side-questions-and-suggestions). With any agent, **Quote Reply Text** in the selection's right-click menu does the same.
 
 Right-click a web link in a reply and select **Open in Integrated Browser** to open it in VS Code. In versions without an integrated browser, the link opens in **Simple Browser**. Right-click a file link for **Reveal in Explorer View**, or select **Copy Link** for either kind of link.
 
@@ -248,13 +248,13 @@ Select **View diff** to open a request's diff or bring it to the front. In a Cla
 
 In OpenCode and Codex, a file edit request's diff has **Allow Once**, **Allow in This Project** and **Deny** in its title bar.
 
-When a tab opens on a conversation's history, no diff opens for the requests in that history. Select **View diff** on an answered request to see its change without the response buttons.
+When a tab shows a conversation's history, its requests don't open diffs. Select **View diff** on an answered request to see its change without the response buttons.
 
 ## Images in replies
 
 You can view local PNG, JPEG, GIF, WebP and SVG images in a reply when the agent uses an absolute path or a `file://` URL. Replies can also show images from `data:` URLs. The chat page can't resolve a relative path because it doesn't know which folder the path starts in. The limit per image is 8 MB for OpenCode and Claude Code, and 32 MB for Codex.
 
-When you use Remote-SSH, the chat page reads the file on the remote machine where the agent wrote it. If the page can't read an image, you see the reason and the path in its place.
+When you use Remote-SSH, the chat page reads the file on the remote machine where the agent wrote it. If the page can't read an image, it shows the reason and the path instead.
 
 The chat page doesn't load images from `http` or `https` addresses. You see a link with the image's alt text, or its address if it has no alt text. Hover over the link to see `Web images are not loaded here. Click to open in the browser.`
 
@@ -327,7 +327,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 
 ## Commands
 
-In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New OpenCode Conversation**. You can use each command in the table in conversations with at least two of the three agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#commands); for **Stop Background Conversations** and **Restart Background Host**, see [Conversations in the background](background.md#commands).
+In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New OpenCode Conversation**. You can use each command in the table in conversations with at least two of the three agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#commands). [Conversations in the background](background.md#commands) has **Stop Background Conversations** and **Restart Background Host**.
 
 | Command | What it does |
 | --- | --- |
@@ -372,7 +372,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 
 Agent Tower reads `/proc` to find processes a conversation left running. macOS and Windows don't have `/proc`, so the [Agent map](#agent-map) leaves out these processes:
 
-- Commands a conversation left running detached with `nohup` or `setsid`
+- Commands detached with `nohup` or `setsid`
 - `codex exec` runs from a Codex conversation
 - `claude -p` workers and `claude --bg` sessions
 - `opencode run` sessions from an OpenCode conversation

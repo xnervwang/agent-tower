@@ -6,7 +6,7 @@ You can archive a conversation in Agent Tower to move it to the **Archived** sec
 
 Click **Archive** on a conversation's row or choose **Archive** from its menu. You can archive any conversation this way, even one that's open or running. Archiving removes the conversation from its group and unpins it without stopping it or closing it.
 
-From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. You can also run **Agent Tower: Archive Conversation** in the **Command Palette**. The tab stays open and shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
+From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. You can also run **Agent Tower: Archive Conversation** in the **Command Palette**. The tab shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
 
 For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive** to continue. If a Codex conversation has a scheduled wake-up, choose **Archive and remove** when the tab asks `Archive chat and remove scheduled task?`.
 
@@ -39,9 +39,9 @@ Agent Tower can delete its own Claude Code, Codex and OpenCode conversations. If
 
 In a trusted workspace, the list checks the project at most once an hour, and only one window of the project checks at a time. It also checks half a second after you change `agentTower.sessions.archiveAfterDays`, `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays`. Both checks skip [temporary conversations](temporary-conversations.md).
 
-You don't get a notification when the list archives or deletes conversations. The **Agent Tower** channel of the **Output** panel lists what it archived, for example `session list: archived 3 conversations inactive for 14 days or more`, and what it deleted, for example `session list: deleted 2 archived conversations: "<title>", "<title>"`.
+You don't get a notification when the list archives or deletes conversations. The **Agent Tower** channel of the **Output** panel lists what it archived and deleted, in lines such as `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
 
-If you used Codex Plus, Agent Tower reads `codexPlus.deleteArchivedAfterDays`, or the older `codexExtras.deleteArchivedAfterDays`, from your user settings at startup and leaves any Agent Tower setting you've already set there alone. A value of 0 turns off `agentTower.sessions.deleteArchived`; a value over 90 becomes `agentTower.sessions.deleteAfterDays`, up to its maximum of 3650. Agent Tower leaves its settings alone if the Codex Plus setting is missing or set to 1 through 90: it doesn't copy a shorter period because its two settings cover archived conversations from every agent, while the Codex Plus setting covered only Codex.
+If you used Codex Plus, Agent Tower reads `codexPlus.deleteArchivedAfterDays`, or the older `codexExtras.deleteArchivedAfterDays`, from your user settings at startup and doesn't change an Agent Tower setting you've already set there. A value of 0 turns off `agentTower.sessions.deleteArchived`; a value over 90 becomes `agentTower.sessions.deleteAfterDays`, up to its maximum of 3650. Agent Tower leaves its settings alone if the Codex Plus setting is missing or set to 1 through 90: it doesn't copy a shorter period because its two settings cover archived conversations from every agent, while the Codex Plus setting covered only Codex.
 
 ### See when a conversation is deleted
 
@@ -59,7 +59,7 @@ Some rows in **Archived** show the time since the last message instead, and thei
 
 ### Claude Code's own cleanup of old conversations
 
-Agent Tower automatically stops Claude Code's cleanup from deleting the conversations your **Conversations** list keeps. Claude Code deletes a conversation's transcript and the folder beside it once the transcript has gone `cleanupPeriodDays` days without a change (30 by default). Before cleanup reaches a transcript the list keeps, Agent Tower gives it a later modification time without changing its contents.
+Agent Tower automatically stops Claude Code's cleanup from deleting the conversations your **Conversations** list keeps. Claude Code deletes a conversation's transcript and the folder beside it once the transcript has gone `cleanupPeriodDays` days without a change (30 by default). Before the cleanup would delete a transcript the list keeps, Agent Tower gives it a later modification time without changing its contents.
 
 The list keeps conversations that aren't archived, are pinned or haven't reached their deletion date. With `agentTower.sessions.deleteArchived` off, it also keeps every archived conversation.
 
@@ -81,11 +81,11 @@ When a check updates any file or runs into an error, the **Agent Tower Chat** ch
 
 Choose **Delete...** from a conversation's row menu, or from a selection's menu to delete several conversations. The menu offers **Delete...** for any unpinned conversation whose agent can delete it, even one that's archived, open or running.
 
-For one conversation, the dialog asks `Delete “<title>”?` and cuts the title to 60 characters. The message reads `This removes it from this computer. You can’t undo this. Files that <agent> changed stay as they are.` For Claude Code, the message uses `Claude`; for other agents, it uses the agent's name, such as `Codex` or `OpenCode`.
+For one conversation, the dialog asks `Delete “<title>”?`, with the title cut to 60 characters. The message reads `This removes it from this computer. You can’t undo this. Files that <agent> changed stay as they are.` For Claude Code, the message uses `Claude`; for other agents, it uses the agent's name, such as `Codex` or `OpenCode`.
 
 Below the message, a line names the agent and what deletion removes, for example `Codex: the rollout (91.9 KB)`. Deleting a Codex conversation also deletes its sub-agent conversations, and the line includes them, as in `the rollout and 2 sub-agent conversations`.
 
-When you select several conversations, the `Delete <N> conversations?` dialog warns `This removes them from this computer. You can’t undo this.` Files changed by any of the agents in your selection stay as they are. The dialog names each agent, for example `Files that Claude and Codex changed stay as they are.` Each conversation has its own line, as in `“<title>” (Codex): the rollout (91.9 KB)`. A pinned conversation stays in the list and appears as `Left alone: “<title>”: it is pinned`.
+When you select several conversations, the `Delete <N> conversations?` dialog warns `This removes them from this computer. You can’t undo this.` The dialog names each agent in your selection, for example `Files that Claude and Codex changed stay as they are.` Each conversation has its own line, as in `“<title>” (Codex): the rollout (91.9 KB)`. A pinned conversation stays in the list and appears as `Left alone: “<title>”: it is pinned`.
 
 If any selected conversation is open somewhere, or is still running or waiting for you, the dialog shows `Can’t delete “<title>” yet` instead. It names the first such conversation and deletes none of the selection. The reason depends on where the conversation is open or whether it's running:
 
