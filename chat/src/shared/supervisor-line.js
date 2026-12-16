@@ -69,18 +69,21 @@ function firstLine({ title, key } = {}) {
   return `${HEAD}${t && t !== k ? `"${t}" ` : ''}(${k})${TAIL}`;
 }
 
+/* Whether `s` begins with the words of the first line before the title, for `word`, in any case. */
+const opens = (s, word) => fold(s.slice(0, `sent by the ${word} `.length)) === `sent by the ${word} `;
+
 /*
  * { key, title, sourceId, sessionId } when `line` is the whole first line, else null. Spaces and tabs at its end, then
- * one carriage return, are allowed.
+ * one carriage return, are allowed. Only the words before the title and after the key match in any case, so only those
+ * are folded, and a line that does not begin with those words is read no further.
  */
 function parse(line) {
-  if (typeof line !== 'string') return null;
+  if (typeof line !== 'string' || !WORDS.some((w) => opens(line, w))) return null;
   let s = line.endsWith('\r') ? line.slice(0, -1) : line;
   s = s.replace(/[ \t]+$/, '');
-  const low = fold(s);
-  const word = WORDS.find((w) => low.startsWith(`sent by the ${w} `));
+  const word = WORDS.find((w) => opens(s, w));
   const tail = ')' + fold(TAIL);
-  if (word === undefined || !low.endsWith(tail)) return null;
+  if (word === undefined || fold(s.slice(-tail.length)) !== tail) return null;
   const start = `sent by the ${word} `.length;
   if (s.length < start + tail.length) return null;
   const inner = s.slice(start, s.length - tail.length);
