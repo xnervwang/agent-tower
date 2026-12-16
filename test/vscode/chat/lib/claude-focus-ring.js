@@ -151,7 +151,9 @@ async function run(t) {
         expect: 'A Claude Code chat tab in Dark Modern, a request card "Allow this bash command?" over the message box and the mode menu open over the box\'s right end. The row under the menu\'s current one is on a faint grey fill with a thin light blue ring just inside its rounded edges; no other row has a ring.' });
       await c.f.locator('.mode-menu:not([hidden]) .mode-row:not(.off)').first().hover();
       const under = (await c.f.evaluate(readPart, { what: 'otherRow', focus: false })).part;
-      const pointed = await c.f.evaluate(() => { const r = document.querySelector('.mode-menu:not([hidden]) .mode-row:hover'); if (!r) return null; const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d'); cx.fillStyle = getComputedStyle(r).backgroundColor; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; });
+      /* Read on a canvas kept in memory, as readPart reads: one drawn by the graphics card gives back a faint colour's
+         channels rounded otherwise. */
+      const pointed = await c.f.evaluate(() => { const r = document.querySelector('.mode-menu:not([hidden]) .mode-row:hover'); if (!r) return null; const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = getComputedStyle(r).backgroundColor; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; });
       check(!!pointed && same(pointed, want.menu), `${name}: a row of the mode menu under the pointer is on the menu's fill`, { pointed, under, want: want.menu });
       await page.keyboard.press('Escape');
       await until(() => c.f.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
