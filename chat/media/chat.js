@@ -8375,6 +8375,65 @@
     const at = document.activeElement;
     if (due && (!at || at === document.body || at === document.documentElement)) input.focus();
   });
+  /* Where the focus goes once the page has it back with nothing on the page holding it, as the agent's own panel puts
+     it. VS Code takes the focus out of the page when it gives it to another part of the window, and gives the page
+     the focus back with nothing on it focused. Claude Code's panel then puts it back on the card of the request that
+     waits when the focus was last on that card (its answers, its command, the menu of places opened from it) rather
+     than in the message box: on the card's box of words to deny with when the focus was last there and it holds words,
+     else on the answer the focus was last on, else on the one the card lights; on a question's card, on what the focus
+     was last on there. Otherwise it puts it in the message box. Codex's panel puts it in the message box while nothing
+     waits and leaves nothing focused while a request waits, its approval taking the box's place; a press on the page
+     that brought the focus back leaves it where the press put it. Nothing moves while a dialog of the page's is open,
+     which keeps its own focus. */
+  const lastFocus = { place: '', el: null };
+  let pressedAt = -1, leftAt = 0;
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t === input) { lastFocus.place = 'box'; lastFocus.el = null; return; }
+    if (t && typeof t.closest === 'function' && t.closest('.cc-place-cover')) { lastFocus.place = 'card'; lastFocus.el = null; return; }
+    if (waitingAsk(t)) { lastFocus.place = 'card'; lastFocus.el = t; }
+  });
+  window.addEventListener('pointerdown', () => { pressedAt = performance.now(); }, true);
+  window.addEventListener('blur', () => { leftAt = performance.now(); });
+  window.addEventListener('focus', () => { setTimeout(focusBack, 0); });
+  /* The request still waiting whose card holds `at`, or with no `at` the first one waiting: a permission request, a
+     question or a dialog not yet answered. */
+  function waitingAsk(at) {
+    for (const e of nodes.values()) {
+      if (at && !(e.el && e.el.contains(at))) continue;
+      if (e.item && (e.item.kind === 'permission' || e.item.kind === 'question' || e.item.kind === 'dialog' || e.approvalCard)
+        && !e.item.decision && !e.sent && !e.el.hidden) return e;
+    }
+    return null;
+  }
+  /* Whether `x` is on the page, shown and enabled, so that it can take the focus; `canFocusIn`, whether dialog `d` is shown. */
+  const canFocus = (x) => !!x && x.isConnected && !x.hidden && !x.disabled && x.getClientRects().length > 0;
+  const canFocusIn = (d) => !d.hidden && d.getClientRects().length > 0;
+  function focusBack() {
+    if (!document.hasFocus()) return;
+    const at = document.activeElement;
+    if (at && at !== document.body && at !== document.documentElement) return;
+    if ([...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
+    const waiting = waitingAsk();
+    if (AGENT === 'Codex') {
+      if (!waiting && pressedAt < leftAt && canFocus(input)) input.focus();
+      return;
+    }
+    const entry = waiting && lastFocus.place === 'card' ? (lastFocus.el && waitingAsk(lastFocus.el)) || waiting : null;
+    if (entry && !entry.el.classList.contains('folded')) {
+      const last = lastFocus.el;
+      if (entry.decide) {
+        const deny = entry.denyBox;
+        if (last === deny && canFocus(deny) && String(deny.value || '').trim()) { deny.focus(); return; }
+        const shown = entry.decide.filter(canFocus);
+        const lit = shown.includes(last) ? last : (RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide) : null)
+          || shown.find((b) => b.classList.contains('primary')) || shown[0];
+        if (canFocus(lit)) { lit.focus(); return; }
+      } else if (canFocus(last)) { last.focus(); return; }
+      return;
+    }
+    if (canFocus(input)) input.focus();
+  }
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
      and after the last is the last, as both Plus extensions' , and . and rail arrows stop there, or the end when
      `toEnd`, as Claude Code's Next Prompt command scrolls there. The staged rows all come before those in the log, so
