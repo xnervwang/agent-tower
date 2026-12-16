@@ -1799,13 +1799,14 @@ async function main() {
                   const probe = (prop, v) => { const t = document.createElement('span'); t.style[prop] = v; document.body.append(t); const out = getComputedStyle(t)[prop]; t.remove(); return out; };
                   const r = document.getElementById('ring');
                   return { track: getComputedStyle(r.querySelector('.track')).stroke, fill: getComputedStyle(r.querySelector('.fill')).stroke,
-                    text: probe('color', 'var(--vscode-foreground)'), page: probe('backgroundColor', 'var(--page-bg)'), high: r.classList.contains('high') };
+                    text: probe('color', 'var(--vscode-foreground)'), page: probe('backgroundColor', 'var(--page-bg)'), high: r.classList.contains('high'),
+                    accent: probe('color', 'var(--vscode-focusBorder)'), border: probe('color', 'var(--vscode-contrastBorder)') };
                 });
                 looks.push({ theme, themed: !!themed, colours: c, entry: e, send, ring });
                 if (name) {
                   const hc = /High Contrast/.test(theme);
                   await shot(name, { features: ['plan bar', 'plan bar bubbles', ...(hc ? ['context ring in high contrast'] : [])],
-                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Plan", then four small rounded bubbles, each with a state's icon and a number on a light tint of the icon's colour: a blue triangle 1, a grey clock 1, an amber speech bubble 1 and a purple circle 2; the grey clock's tint is the palest of the four. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The four bubbles must be easy to tell apart, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s own text colour; the rest of the circle is a mix of that colour, clearly fainter than the arc.' : ''}`,
+                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Plan", then four small rounded bubbles, each with a state's icon and a number on a light tint of the icon's colour: a blue triangle 1, a grey clock 1, an amber speech bubble 1 and a purple circle 2; the grey clock's tint is the palest of the four. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The four bubbles must be easy to tell apart, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s accent colour, the edge of the focused message box (orange in the dark high contrast theme, blue in the light one); the rest of the circle is a thin line in the theme\'s contrast border colour.' : ''}`,
                     part: '#workbench\\.parts\\.editor' });
                 }
                 if (status) {
@@ -1831,8 +1832,10 @@ async function main() {
               const ratioOf = (a, b) => { const [x, y] = [lumOf(a), lumOf(b)].sort((p, q) => q - p); return Math.round(((x + 0.05) / (y + 0.05)) * 10) / 10; };
               const hcRings = looks.filter((l) => /High Contrast/.test(l.theme)).map((l) => ({ theme: l.theme, ...l.ring,
                 arcOnTrack: ratioOf(l.ring.fill, l.ring.track), arcOnPage: ratioOf(l.ring.fill, l.ring.page), trackOnPage: ratioOf(l.ring.track, l.ring.page) }));
-              check(hcRings.length === 2 && hcRings.every((r) => (r.high || r.fill === r.text) && r.arcOnTrack >= 3 && r.arcOnPage > r.trackOnPage),
-                'in the high contrast themes the context ring\'s arc is in the text colour and stands out from a fainter track', hcRings);
+              /* As the Claude Code panel's new look draws it in high contrast: the track the contrast border, the arc the
+                 panel's working mark, which an OpenCode page draws in the theme's accent, the colour of the focused box's edge. */
+              check(hcRings.length === 2 && hcRings.every((r) => r.fill === r.accent && r.track === r.border && r.arcOnPage >= 3),
+                'in the high contrast themes the context ring\'s arc is in the theme\'s accent and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
               check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
@@ -2125,14 +2128,16 @@ async function main() {
               expect: 'Your two latest messages, each followed by its reply. The first, "What colour is this image? …", has above its words a small grey chip: a blue square thumbnail and "Image". The second, "What is the code word in @codeword.txt ? …", has "@codeword.txt" drawn in its words as a chip in the link colour on a faint blue ground, and no card of its own above or under the words.',
               part: '#workbench\\.parts\\.editor' });
 
-            /* The box is as tall as its text, from one line up to 200 pixels, past which it scrolls. */
+            /* The box is as tall as its text, from one line up to 36% of the page's height for its words and its 11px
+               paddings above and below them, past which it scrolls, as the Claude Code panel's box grows. */
             const boxSizes = [];
             for (const text of ['one line', 'line 1\nline 2\nline 3', Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n'), '']) {
               await chat.fill('#input', text);
-              boxSizes.push(await chat.evaluate(() => { const b = document.getElementById('input'); return { height: Math.round(b.getBoundingClientRect().height), scrolls: b.scrollHeight > b.clientHeight + 1 }; }));
+              boxSizes.push(await chat.evaluate(() => { const b = document.getElementById('input');
+                return { height: Math.round(b.getBoundingClientRect().height), scrolls: b.scrollHeight > b.clientHeight + 1, most: Math.round((window.innerHeight * 0.36 + 22) * 10) / 10 }; }));
             }
-            check(boxSizes[0].height >= 40 && boxSizes[1].height > boxSizes[0].height && boxSizes[2].height === 200 && boxSizes[2].scrolls && boxSizes[3].height === boxSizes[0].height,
-              'the message box is as high with no text as with one line, higher with three, and 200 pixels high and scrolling with thirty', boxSizes);
+            check(boxSizes[0].height >= 40 && boxSizes[1].height > boxSizes[0].height && Math.abs(boxSizes[2].height - boxSizes[2].most) <= 1 && boxSizes[2].scrolls && boxSizes[3].height === boxSizes[0].height,
+              'the message box is as high with no text as with one line, higher with three, and with thirty as high as 36% of the page and its paddings and scrolling', boxSizes);
 
             // 3j. A selection in an editor: the page offers it, and it goes with the message.
             const gapBeforeSplit = await logGap();
@@ -2244,7 +2249,8 @@ async function main() {
                 return { width: px, box: Math.round(box.width), fromRight: Math.round(box.right - send.right), fromBottom: Math.round(tools.bottom - send.bottom),
                   afterMode: Math.round(send.left - mode.right), rowHeight: Math.round(tools.height), page, dockLeft: Math.round(dock.left),
                   logLeft: parseFloat(getComputedStyle(document.getElementById('log')).paddingLeft),
-                  mineLeft: mine ? Math.round(mine.getBoundingClientRect().left) : null, mineToEdge: mine ? Math.round(page - mine.getBoundingClientRect().right) : null };
+                  mineLeft: mine ? Math.round(mine.getBoundingClientRect().left) : null, mineToEdge: mine ? Math.round(page - mine.getBoundingClientRect().right) : null,
+                  sb: parseFloat(getComputedStyle(document.body).getPropertyValue('--sb')) || 0, rail: !/(^|\s)conversationNavigation(\s|$)/.test(document.body.dataset.off || '') };
               }, width));
             }
             await chat.evaluate(() => document.body.style.removeProperty('--dock'));
@@ -2255,9 +2261,12 @@ async function main() {
             if (sideShown) await call('await vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility"); return true;').catch(() => {});
             check(sendEnds.every((e) => Math.abs(e.box - e.width) <= 4 && e.fromRight <= 8 && e.fromBottom <= 8 && e.afterMode >= 0 && e.afterMode <= 8),
               'in a message box 400, 500 and 600px wide the send button is at the right end of the row of buttons, after the mode pill', sendEnds);
+            /* The log ends as far from the page's right side as the box does, as the Claude Code panel's column does, but no
+               nearer than the rail's 35px beside the scrollbar while the rail can show. */
+            const mineEnd = (e) => Math.max(16, (e.page - e.width) / 2, e.rail ? 35 + e.sb : 0);
             check(sendEnds.every((e) => e.page < e.width + 40 || (Math.abs(e.dockLeft - Math.round((e.page - e.width) / 2)) <= 2 && Math.abs(e.logLeft - (e.page - e.width) / 2) <= 2
-              && (e.mineLeft === null || (Math.abs(e.mineLeft - e.logLeft) <= 2 && e.mineToEdge >= 35 && e.mineToEdge <= 50)))),
-              'with the message box narrower than the page, it is centred, the log starts at its left edge and your message runs from there to the log\'s right padding', sendEnds);
+              && (e.mineLeft === null || (Math.abs(e.mineLeft - e.logLeft) <= 2 && Math.abs(e.mineToEdge - mineEnd(e)) <= 2)))),
+              'with the message box narrower than the page, it is centred, the log starts at its left edge and your message runs from there to as far from the right side as the box ends, or the rail\'s room', sendEnds.map((e) => ({ ...e, mineEnd: mineEnd(e) })));
             await turn('What colour of the day does the attached selection name? One word, no tools.', '11d');
             const dayColour = await lastReply();
             const dayChips = await lastUserChips();
@@ -3598,8 +3607,8 @@ async function main() {
       if (process.platform === 'win32' || process.platform === 'darwin') await require('./lib/host-detach').run({ check, until, sleep, frameWith, home: p.home, chatHome: p.agentHome, window: ownWindow });
       else console.log('  note  host-detach runs on Windows and macOS; agent-host checks with its reloads that the host outlives the extension host here');
     }
-    if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
-    if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris });
+    if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, folder: p.folder });
+    if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris, folder: p.folder });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-bash')) await require('./lib/claude-bash').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('group-chat')) await require('./lib/group-chat').run({ page, call, check, shot, until, sleep, frameWith });
