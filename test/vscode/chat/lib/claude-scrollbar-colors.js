@@ -188,16 +188,19 @@ async function run(t) {
       const img = pixels.decode(await page.screenshot({ clip }));
       const px = (x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       const half = Math.floor(img.height / 2);
-      let best = { x: -1, n: 0 };
+      /* The run starts under the few rows the track's margin and the thumb's clear border keep above it. */
+      let best = { x: -1, n: 0, y: 1 };
       for (let x = 0; x < img.width; x++) {
         const ground = px(x, half);
+        let y = 1;
+        while (y < 16 && close(px(x, y), ground, 6)) y++;
         let n = 0;
-        while (n < half - 1 && !close(px(x, n + 1), ground, 6)) n++;
-        if (n > best.n) best = { x, n };
+        while (y + n < half && !close(px(x, y + n), ground, 6)) n++;
+        if (n > best.n) best = { x, n, y };
       }
       if (best.n < 8) return { found: false, box: b, clip };
       const scale = img.width / clip.width;
-      const cy = Math.floor((best.n + 1) / 2);
+      const cy = best.y + Math.floor((best.n - 1) / 2);
       return { found: true, at: { x: clip.x + best.x / scale, y: clip.y + cy / scale }, clip, cx: best.x, cy, pixel: px(best.x, cy), ground: px(best.x, half), size: [1, best.n / scale] };
     };
     /* The pixel at the middle of thumb `th` once it is drawn within 2 of `want` over its ground, or the last read. */
@@ -322,4 +325,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readColors };
+module.exports = { run, readColors, longLog, longDialog, settled, hideThumb, boxOf, over, close };

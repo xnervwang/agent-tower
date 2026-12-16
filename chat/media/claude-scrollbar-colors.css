@@ -10,8 +10,9 @@
    thumb (workbench.colorCustomizations, scrollbarSlider.*), which claude-thumb-colors.js puts in --cc-own-thumb-<name>,
    is drawn in place of the new look's. The bars that do not draw their own take the body's standard scrollbar-color,
    set again from those colours over no track: VS Code sets one on the page's root, worked out there from its own
-   colours, which the body's do not change. Without round() the slider colours stay VS Code's, as the panel's do. A
-   Codex page keeps VS Code's colours. */
+   colours, which the body's do not change. Without round() the slider colours stay VS Code's, as the panel's do. The
+   log's bar and the model popup's list's take the panel's shapes too (the end of the sheet). A Codex page keeps VS
+   Code's colours and shapes. */
 @supports (width: round(1px, 1px)) {
   body:not([data-agent="Codex"]):not(.vscode-high-contrast) {
     --vscode-scrollbarSlider-background: var(--cc-own-thumb-background, color-mix(in srgb, var(--cc-quiet) var(--cc-thumb-share, 72%), transparent));
@@ -30,7 +31,35 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) {
 body:not([data-agent="Codex"]) {
   scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
 }
-/* The log's thumb held, which chat.css's rule for it under the pointer would keep in the hover colour. */
+/* The log's thumb held, which chat.css's rule for it under the pointer would keep in the hover colour. Only its colour:
+   the background shorthand would draw it under its clear border (below). */
 body:not([data-agent="Codex"]) #log::-webkit-scrollbar-thumb:active {
-  background: var(--vscode-scrollbarSlider-activeBackground);
+  background-color: var(--vscode-scrollbarSlider-activeBackground);
+}
+/* The log's bar in the shape of the bar beside the panel's conversation, in the 10px lane chat.css gives it: the track
+   stops 4px short of the log's top and bottom, and the thumb's clear border, 2px at its ends and 4px at its right,
+   leaves it drawn 6px wide against the lane's left side with corners 3px round, never shorter than 32px. In forced
+   colours the thumb is the text colour, its border the page's. */
+body:not([data-agent="Codex"]) #log::-webkit-scrollbar-track {
+  margin-block: 4px;
+}
+body:not([data-agent="Codex"]) #log::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 2px solid transparent;
+  border-width: 2px 4px 2px 0;
+  border-radius: 3px 7px 7px 3px / 5px;
+  background-clip: padding-box;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) #log::-webkit-scrollbar-thumb {
+    background-color: CanvasText;
+    border-color: Canvas;
+  }
+}
+/* The thumb of the model popup's list, which claude-look.css insets 2px in its 9px lane: 3px from the lane's left, as
+   the panel's list of models has it (the 2px and the 1px more its lane has), so that it is drawn 4px wide 2px from the
+   lane's right, its left corners 1px rounder. */
+body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar-thumb {
+  border-left-width: calc(2px + 1px);
+  border-radius: calc(4px + 1px) 4px 4px calc(4px + 1px) / 4px;
 }
