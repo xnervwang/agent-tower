@@ -7257,6 +7257,17 @@ button.fork.msg-actions.open {
     max-width: 100%;
   }
 }
+/* A row's time line, its time, its delay and its figures (chat.js callFiguresInto), wraps as Claude Code Plus wraps that
+   stamp where the log is too narrow for it: between the parts, each part whole, only one longer than the line breaking.
+   On one line it would run past the log's column and put a scrollbar under the log, which takes 10px of its height. */
+.meta > .call-figures {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.meta > .call-figures > :is(.fig, .dur) {
+  display: inline-block;
+  max-width: 100%;
+}
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
    lists wrap around it. */
 .tl > .meta.with-figures {

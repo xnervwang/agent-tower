@@ -17,6 +17,11 @@ body:not([data-agent="Codex"]) {
 body:not([data-agent="Codex"]) #log {
   padding-left: max(var(--chat-edge), calc((100% - var(--dock)) / 2));
 }
+/* The log does not scroll sideways, as the panel's message list does not (its overflow-x is hidden): what is wider than
+   the column wraps or scrolls in a box of its own, and nothing puts a scrollbar under the log that would take its height. */
+body:not([data-agent="Codex"]) #log {
+  overflow-x: hidden;
+}
 body:not([data-agent="Codex"]) #pinned {
   left: max(var(--chat-edge), calc((100% - var(--dock)) / 2));
 }
