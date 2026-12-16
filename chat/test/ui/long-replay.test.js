@@ -212,4 +212,7 @@ test('chat.js makes a reset\'s rows with makeRows and takes the extension\'s mes
   assert.match(fnSource('function showStaged(until, through) {'), /if \(!staged\.lastChild \|\| makingRows\) return false;/, 'no staged row goes in while the rows are made');
   assert.match(fnSource('function drawFrame() {'), /frame = 0;\n(\s*\/\*[^*]*\*\/\n)?\s*if \(makingRows\) return;/, 'nor does a frame draw them meanwhile');
   assert.match(fnSource('function makeRows(items, done) {'), /budget: SLICE_MS,/, 'a slice has the frame budget the staged rows have');
+  assert.match(fnSource('function scheduleSide() {'), /requestAnimationFrame\(\(\) => \{ sideFrame = 0; if \(!makingRows\) renderSide\(\); \}\);/,
+    'the side, which walks every row so far, is not drawn between the slices');
+  assert.match(branch, /noteAsks\(\);\n(\s*\/\*[^*]*\*\/\n)?\s*scheduleSide\(\);/, 'and is drawn again once the last row is made');
 });

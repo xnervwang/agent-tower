@@ -7756,7 +7756,9 @@
   }
   function scheduleSide() {
     if (sideFrame) return;
-    sideFrame = requestAnimationFrame(() => { sideFrame = 0; renderSide(); });
+    /* Not while a reset's rows are made a slice at a time: it walks every row so far, and the reset asks again once
+       the last is made (makeRows). */
+    sideFrame = requestAnimationFrame(() => { sideFrame = 0; if (!makingRows) renderSide(); });
   }
   /* The date line goes where the day changes, the date between two lines, as the Claude Code panel's new look draws it:
      on the first message of each day but the conversation's first message. */
