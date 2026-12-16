@@ -60,7 +60,7 @@ Press Escape to clear the selection. A plain click clears it and opens the conve
 
 ## Use the keyboard
 
-With the list focused, type a character to open the search box with that character already entered.
+With the list focused, type a character to open the search box with it already entered.
 
 In the search box, press Down to highlight the first visible row. Enter opens the highlighted row, or the first one if none is highlighted. Press Escape to clear the box and Escape again to close it.
 

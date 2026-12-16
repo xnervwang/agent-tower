@@ -241,7 +241,7 @@ Run **Agent Tower: Find Conversation by Title or ID...** from the view's **...**
 
 You can search across the list regardless of your choices in the filter menu, search box and agent filter. The command leaves out temporary conversations and the background conversations the list hides. It uses the same search rules as the search box and highlights the part you typed in each matching session ID.
 
-You see up to 200 conversations, with open conversations first, then the newest. Each item shows the title and agent's name, with ` · archived` after the name for an archived conversation. The session ID appears below.
+You see up to 200 conversations, with open conversations first, then the newest. Each item shows the title and agent's name, with ` · archived` after the name if it's archived. The session ID appears below.
 
 ![Find Conversation by Title or ID with "budget" typed](../images/shots/conversations-find.png)
 
