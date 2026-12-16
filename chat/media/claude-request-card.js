@@ -262,7 +262,8 @@
   /*
    * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
-   * has them; `counts` { added, removed } or null; `note` what it says of a review (`review`, reviewOf's), with
+   * has them; `counts` { added, removed, rough? } or null, `rough` when the change's lines were too many to compare in
+   * full; `note` what it says of a review (`review`, reviewOf's), with
    * `version` the words of its button ('' for none). After a review, Claude's change is not what Yes makes
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
@@ -282,7 +283,8 @@
     const rows = base ? cardRows(base.rows) : [];
     const shown = base ? { ...base, rows: edit ? rows.map(unnumbered) : rows } : null;
     const whole = !base || (tool === 'Write' && base.kind === 'write');
-    const counts = !whole && (!note || !theirs) && (base.added || base.removed) ? { added: base.added || 0, removed: base.removed || 0 } : null;
+    const counts = !whole && (!note || !theirs) && (base.added || base.removed)
+      ? { added: base.added || 0, removed: base.removed || 0, ...(base.rough === true ? { rough: true } : {}) } : null;
     return {
       change: shown,
       folder: folderOf(r.path, inFolder),

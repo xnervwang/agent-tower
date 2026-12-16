@@ -1189,8 +1189,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
         if (got !== null) ev.fetched = got;
       }
-      /* The lines an Edit changed, numbered as in the file, for its row. */
-      const patch = ev.isError ? null : patchOf(toolNames.get(id), meta);
+      /* The lines an Edit changed, numbered as in the file, for its row; a Write's whole text in their place where a
+         plugin screened its result (edit-patch.js). */
+      const patch = ev.isError ? null : patchOf(toolNames.get(id), meta, (resultMetaOf(msg.tool_result_meta, id) || {}).screened_by_plugin === true);
       if (patch) ev.display = { patch };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);

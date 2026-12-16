@@ -2652,6 +2652,8 @@
      panel's new look and its request card do: a minus sign (U+2212) before a line removed and before the count of
      those removed (claude-request-card.js signOf, countParts). */
   const MARKS = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* The words a count has before its numbers there ("3 lines · ", "Up to "; claude-count-lead.js). */
+  const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
@@ -4140,11 +4142,14 @@
     if (change.kind === 'write' && AGENT === 'Codex') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
     /* On a Claude Code or OpenCode page as the request card counts them, which is how the panel's new look counts a
        row's lines: "+N" and a minus sign before N, the thousands grouped, each only when it is not nought
-       (MARKS.countParts). */
-    const parts = MARKS ? MARKS.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
+       (MARKS.countParts), with the words it has before them (CLEAD.labelOf). CLEAD is undeclared where a check runs
+       changeLabel on its own. */
+    const lead = MARKS && typeof CLEAD !== 'undefined' && CLEAD;
+    const said = lead ? CLEAD.labelOf(change, MARKS.countParts) : { lead: '', parts: MARKS ? MARKS.countParts(change) : [] };
+    const parts = said.parts.map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t));
     if (!MARKS && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
     if (!MARKS && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
-    target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
+    target.replaceChildren(...(said.lead ? [el('span', 'n-lead', said.lead)] : []), ...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
   }
 
   /* A todowrite call's list, a row per item, and under it the explanation Codex gives with its plan update. */
@@ -6376,7 +6381,10 @@
     /* Its hover and what it is read out as: the whole path, its unseen characters by their code (RC.pathShown). */
     entry.fileDir.title = RC.pathShown((entry.item && entry.item.request && entry.item.request.path) || '');
     entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
-    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
+    /* "Up to" before the counts of lines too many to compare in full (CLEAD.labelOf). */
+    const lead = typeof CLEAD !== 'undefined' && CLEAD && file.counts ? CLEAD.labelOf(file.counts, RC.countParts).lead.trim() : '';
+    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...(lead ? [document.createTextNode(lead)] : []),
+      ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
     entry.fileEffect.hidden = !said.length;
     put(entry.fileNoteText, file.note);
