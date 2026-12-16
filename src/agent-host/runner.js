@@ -34,8 +34,11 @@
  *   host → auth { proof }                         proof = HMAC-SHA256(key, nonce) in hex; anything else ends it
  *   runner → ready { pid, size, exit }            pid: the program's; size: the bytes of output so far; exit: null or
  *                                                 what exit.json holds
- *   host → follow { from }                        the output from byte `from` on, then as it comes:
- *   runner → out { at, data }                     data: base64 of the bytes from position `at`
+ *   host → follow { from, frames? }               the output from byte `from` on, then as it comes:
+ *   runner → out { at, data }                     data: base64 of the bytes from position `at`; to a host that
+ *                                                 followed with `frames`, out { at, bytes } instead, the line followed
+ *                                                 by those `bytes` bytes as they are, which the host reads without
+ *                                                 decoding a line of base64
  *   runner → gap { from }                         the output before `from` is no longer kept
  *   runner → err { data }                         standard error as it comes (not kept, past a short tail); what the
  *                                                 program wrote before any host followed comes first, on the first
@@ -55,9 +58,10 @@
  *                                                 host starts a runner for it; error: the start failed as it would have
  *                                                 in a runner of its own, and exit.json in `dir` says why
  *
- * `hello` also carries `carries`, the most programs the process takes in all (CARRY_MAX); a runner that does not say
- * it is not asked to carry. An error in what the runner does for one program (writing its output, reading it back)
- * stops that program rather than the process.
+ * `hello` also carries `carries`, the most programs the process takes in all (CARRY_MAX), and `frames` (1), that it
+ * sends output as frames to a host that asks; a runner that does not say so is not asked to carry, or for frames, and
+ * a host that does not ask for frames gets base64 as before. An error in what the runner does for one program (writing
+ * its output, reading it back) stops that program rather than the process.
  *
  * After the program exits the runner waits up to KEEP_MS for a host to release it, then lets it go and leaves the folder.
  * A runner that was asked to stop its program (`stop`, or SIGTERM to the runner) does not wait: once the program has
@@ -121,6 +125,11 @@ function run(dir, specText, programEnv = process.env) {
   const self = { stop: (graceMs) => stop(graceMs) };
 
   const send = (c, msg) => { if (!c.destroyed && c.writable) { try { c.write(`${JSON.stringify(msg)}\n`); } catch (_) { /* gone */ } } };
+  /* Output from position `at`, as a frame to a host that asked for frames (follow), else as base64. */
+  const sendOut = (c, at, buf) => {
+    if (!c.frames) { send(c, { t: 'out', at, data: buf.toString('base64') }); return; }
+    if (!c.destroyed && c.writable) { try { c.write(`{"t":"out","at":${at},"bytes":${buf.length}}\n`); c.write(buf); } catch (_) { /* gone */ } }
+  };
   const segments = () => fs.readdirSync(dir).map((n) => /^out-(\d+)\.log$/.exec(n)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
 
   function openSegment(at) {
@@ -148,7 +157,7 @@ function run(dir, specText, programEnv = process.env) {
     if (size - segStart >= SEGMENT) openSegment(size);
     fs.writeSync(segFd, buf);
     size += buf.length;
-    for (const c of conns) if (c.following) send(c, { t: 'out', at, data: buf.toString('base64') });
+    for (const c of conns) if (c.following) sendOut(c, at, buf);
   }));
   child.stderr.on('data', (buf) => {
     stderrTail = (stderrTail + buf.toString('utf8')).slice(-STDERR_TAIL);
@@ -245,7 +254,7 @@ function run(dir, specText, programEnv = process.env) {
           if (e && e.code === 'ENOENT') continue;
           throw e;
         } finally { if (fd !== null) fs.closeSync(fd); }
-        send(c, { t: 'out', at, data: buf.subarray(0, got).toString('base64') });
+        sendOut(c, at, buf.subarray(0, got));
         at += n;
         if (c.writableNeedDrain) {
           const resume = () => { c.off('drain', resume); c.off('close', resume); guarded(step)(); };
@@ -294,7 +303,7 @@ function run(dir, specText, programEnv = process.env) {
       send(c, { t: 'ready', pid: child.pid || 0, size, exit });
       return;
     }
-    if (msg.t === 'follow') follow(c, msg.from);
+    if (msg.t === 'follow') { c.frames = msg.frames === true; follow(c, msg.from); }
     else if (msg.t === 'carry') carry(c, msg);
     else if (msg.t === 'write') { if (!exited) { try { child.stdin.write(Buffer.from(String(msg.data || ''), 'base64')); } catch (_) { /* closed */ } } }
     else if (msg.t === 'end') { try { child.stdin.end(); } catch (_) { /* closed */ } }
@@ -327,7 +336,7 @@ function run(dir, specText, programEnv = process.env) {
     });
     c.on('error', () => {});
     c.on('close', () => { conns.delete(c); leaveIfStopped(); });
-    send(c, { t: 'hello', protocol: RUNNER_PROTOCOL, id: spec.id, nonce: c.nonce, carries: CARRY_MAX });
+    send(c, { t: 'hello', protocol: RUNNER_PROTOCOL, id: spec.id, nonce: c.nonce, carries: CARRY_MAX, frames: 1 });
   });
   server.on('error', () => { stop(0); });
   server.listen(socket, () => { if (process.platform !== 'win32') { try { fs.chmodSync(socket, 0o600); } catch (_) { /* the folder is 0700 */ } } });

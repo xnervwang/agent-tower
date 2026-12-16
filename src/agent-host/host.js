@@ -197,6 +197,8 @@ class HostError extends Error {
 }
 
 const keyOf = (engine, id) => `${engine}:${id}`;
+/* JSON.stringify(ev), or '' for an event it cannot write. */
+const jsonOf = (ev) => { try { return JSON.stringify(ev) || ''; } catch (_) { return ''; } };
 
 /* The well-formed items of a `pending` event. */
 function pendingItems(ev) {
@@ -526,8 +528,10 @@ function createHost(deps) {
 
   function onEvent(rec, ev) {
     if (!ev || typeof ev !== 'object' || records.get(rec.key) !== rec) return;
-    const seq = rec.ring.push(ev);
-    rec.journal.append(seq, ev);
+    /* Serialized once, for the ring's count and the journal's line. */
+    const json = jsonOf(ev);
+    const seq = rec.ring.push(ev, json ? json.length : undefined);
+    rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
     rec.owner.event(ev);
@@ -564,7 +568,7 @@ function createHost(deps) {
     if (saved) {
       base = saved.base;
       ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
-      for (const x of saved.events) ring.push(x.ev);
+      for (const x of saved.events) ring.push(x.ev, x.size);
       epoch = saved.meta.epoch;
       writer = saved.writer();
     } else {
@@ -772,8 +776,9 @@ function createHost(deps) {
   /*
    * Offers the runners an earlier host left (kept) to their engines' adopt(children), which resolves
    * { conversations: [{ conv, replaysTurn }], start() }: each conversation gets its record back from its journal, and
-   * start() lets the engine read its programs' output on. Runners no engine took and journals no conversation came
-   * back for are let go of.
+   * start() lets the engine read its programs' output on. The engines do this side by side, so that one slow to take
+   * its programs on keeps no other engine's conversations waiting. Runners no engine took and journals no conversation
+   * came back for are let go of.
    */
   async function adoptLeft() {
     const began = now();
@@ -783,38 +788,42 @@ function createHost(deps) {
     const byEngine = new Map();
     for (const k of kept.splice(0)) { if (!byEngine.has(k.engine)) byEngine.set(k.engine, []); byEngine.get(k.engine).push(k.child); }
     const ids = typeof backend.engines === 'function' ? backend.engines().map((x) => x.id) : [];
-    for (const eid of ids) {
-      const e = typeof backend.engine === 'function' ? backend.engine(eid) : null;
-      const engineBegan = now();
-      const children = byEngine.get(eid) || [];
-      byEngine.delete(eid);
-      if (!e || typeof e.adopt !== 'function') { for (const c of children) c.stop(3000); continue; }
-      let r = null;
-      try { r = await e.adopt(children); } catch (err) { log(`${eid} did not take on what an earlier host left: ${(err && err.message) || err}`); for (const c of children) c.stop(3000); continue; }
-      let n = 0;
-      for (const x of (r && Array.isArray(r.conversations) ? r.conversations : [])) {
-        const conv = x && x.conv ? x.conv : x;
-        if (!conv || !conv.id) continue;
-        const key = keyOf(eid, String(conv.id));
-        const folder = folders.get(key);
-        const saved = folder ? journal.load(folder, x.replaysTurn ? { cutAt: String(x.replaysTurn), epoch: `${instanceId}.${++gen}` } : {}) : null;
-        if (folder) taken.add(folder);
-        /* Without its journal, an idle one reads its history from the engine's record. */
-        if (!saved && turnOver(conv) && typeof conv.reload === 'function') { try { await conv.reload(); } catch (err) { log(`reading ${key} again: ${(err && err.message) || err}`); } }
-        try { await lease(eid, String(conv.id)); } catch (err) { log(`the lease of ${key}: ${err.message}`); }
-        const rec = await makeRecord(eid, conv, { saved });
-        /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
-        const open = saved && !x.replaysTurn && turnOver(conv) ? openTurnOf(saved.events) : '';
-        if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background host stopped before this message reached the agent. Send it again.' } });
-        n += 1;
-      }
-      log(`${eid} took on ${n} conversation(s) and ${children.length} program(s) an earlier host left`);
-      log(`${eid} took ${now() - engineBegan} ms to take on what an earlier host left`);
-      if (r && typeof r.start === 'function') { try { r.start(); } catch (err) { log(`${eid} could not go on reading its programs: ${(err && err.message) || err}`); } }
-    }
+    await Promise.all(ids.map((eid) => adoptBy(eid, byEngine, folders, taken)));
     for (const children of byEngine.values()) for (const c of children) c.stop(3000);
     for (const f of journal.list()) if (!taken.has(f)) journal.remove(f);
     log(`took on what an earlier host left in ${now() - began} ms`);
+  }
+
+  /* Engine `eid`'s part of adoptLeft(): its runners (taken out of byEngine at once), and the records of the conversations
+     it takes on from their journals (folders, by key), whose folders go into `taken`. */
+  async function adoptBy(eid, byEngine, folders, taken) {
+    const e = typeof backend.engine === 'function' ? backend.engine(eid) : null;
+    const engineBegan = now();
+    const children = byEngine.get(eid) || [];
+    byEngine.delete(eid);
+    if (!e || typeof e.adopt !== 'function') { for (const c of children) c.stop(3000); return; }
+    let r = null;
+    try { r = await e.adopt(children); } catch (err) { log(`${eid} did not take on what an earlier host left: ${(err && err.message) || err}`); for (const c of children) c.stop(3000); return; }
+    let n = 0;
+    for (const x of (r && Array.isArray(r.conversations) ? r.conversations : [])) {
+      const conv = x && x.conv ? x.conv : x;
+      if (!conv || !conv.id) continue;
+      const key = keyOf(eid, String(conv.id));
+      const folder = folders.get(key);
+      const saved = folder ? journal.load(folder, x.replaysTurn ? { cutAt: String(x.replaysTurn), epoch: `${instanceId}.${++gen}` } : {}) : null;
+      if (folder) taken.add(folder);
+      /* Without its journal, an idle one reads its history from the engine's record. */
+      if (!saved && turnOver(conv) && typeof conv.reload === 'function') { try { await conv.reload(); } catch (err) { log(`reading ${key} again: ${(err && err.message) || err}`); } }
+      try { await lease(eid, String(conv.id)); } catch (err) { log(`the lease of ${key}: ${err.message}`); }
+      const rec = await makeRecord(eid, conv, { saved });
+      /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
+      const open = saved && !x.replaysTurn && turnOver(conv) ? openTurnOf(saved.events) : '';
+      if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background host stopped before this message reached the agent. Send it again.' } });
+      n += 1;
+    }
+    log(`${eid} took on ${n} conversation(s) and ${children.length} program(s) an earlier host left`);
+    log(`${eid} took ${now() - engineBegan} ms to take on what an earlier host left`);
+    if (r && typeof r.start === 'function') { try { r.start(); } catch (err) { log(`${eid} could not go on reading its programs: ${(err && err.message) || err}`); } }
   }
 
   /* The turnId of the last turn `events` ([{ ev }]) begin and do not end, or ''. */
