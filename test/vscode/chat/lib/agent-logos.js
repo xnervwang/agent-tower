@@ -59,11 +59,15 @@ const WANT = Object.fromEntries(AGENTS.map((a) => { const f = logoFiles(CHAT_ROO
 const agentOf = (source) => AGENTS.find((a) => SOURCE[a].includes(source)) || '';
 
 /* What the window's settings file holds for this step: the stand-ins as the agents' channels, and no Learn Claude Code
-   on a Claude Code page's empty page, which would take the place of the latest conversations there. `root` is the
-   run's folder, for the stand-ins' logs. */
+   on a Claude Code page's empty page, which would take the place of the latest conversations there. The Claude Code
+   stand-in writes its transcripts, from which the engine lists a Claude Code conversation whose program has stopped,
+   as it lists Claude Code's own: the empty pages of AL7 come after AL6 closed every tab, and there the Claude Code
+   conversation of AL1 is one of the latest conversations they list, whichever of the others are listed by then.
+   `root` is the run's folder, for the stand-ins' logs. */
 function settings(root) {
   return {
-    'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: path.join(root, 'logos-claude.jsonl') } }],
+    'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
+      env: { CLAUDE_STAND_IN_LOG: path.join(root, 'logos-claude.jsonl'), CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
     'agentTower.chat.codex.channels': [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(root, 'logos-codex.jsonl'), FAKE_CODEX_EXTRA: CODEX_LIST } }],
     'agentTower.chat.hideOnboarding': true,
   };
