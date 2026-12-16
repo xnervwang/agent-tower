@@ -2448,7 +2448,8 @@ ${hl}<script src="${media('kit.js')}"></script>
         const kind = /^[\w-]{1,40}$/.test(line(msg.kind, 40)) ? line(msg.kind, 40) : '';
         const at = line(msg.at, 120);
         const who = this.conversation && typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
-        this.logLine(`the chat page${who} could not draw ${kind ? `a ${kind} row` : 'a row'}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
+        const row = kind ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind} row` : 'a row';
+        this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
         break;
       }
       case 'ready':

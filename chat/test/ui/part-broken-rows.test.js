@@ -127,8 +127,10 @@ test('the panel writes a row the page could not draw to the extension\'s log, it
     panel.fromPage({ type: 'partBroke', kind: 'tool', what: 'TypeError: cannot draw t2', at: 'chat.js:5510:12' });
     panel.fromPage({ type: 'partBroke', kind: 7, what: `RangeError: ${'x'.repeat(500)}\nsecond line`, at: { no: 1 } });
     panel.fromPage({ type: 'partBroke' });
+    panel.fromPage({ type: 'partBroke', kind: 'aside', what: 'Error: x' });
     const told = lines.filter((l) => /could not draw/.test(l));
-    assert.equal(told.length, 3);
+    assert.equal(told.length, 4);
+    assert.match(told[3], /could not draw an aside row: Error: x$/);
     assert.match(told[0], /^the chat page( of \S+)? could not draw a tool row: TypeError: cannot draw t2 \(chat\.js:5510:12\)$/);
     assert.match(told[1], /could not draw a row: RangeError: x+$/, 'no kind and no place when they are not words, and one line');
     assert.ok(told[1].length < 400, 'cut');
