@@ -5064,6 +5064,20 @@
   /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
      reply is listed with your messages; the page's saved state keeps the bookmarks. */
   let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
+  /* A reply's bookmark put on or taken off, by its Bookmark or the Bookmarks panel's Remove bookmark. */
+  function toggleMark(entry) {
+    if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
+    keep({ bookmarks: [...marked].slice(-200) });
+    api.postMessage({ type: 'bookmarks', ids: [...marked] });
+    paintMark(entry);
+    renderSide();
+  }
+  /* The header's Bookmarks opens the Bookmarks panel (media/bookmarks-panel.js) on every agent's page in a tab. */
+  const MP = headMarks && window.BookmarksPanel ? window.BookmarksPanel.create({ api, el, icon, button: headMarks, middle: $('middle'), bottom,
+    render: (target, text) => renderMarkdown(target, text), items: () => ordered.map((e) => e.item).filter(Boolean),
+    marks: () => marked, now: hostNow, jump: (id) => jumpTo(nodes.get(id)),
+    shown: (id) => { const e = nodes.get(id); return !!e && !!e.el && e.el.isConnected && !e.el.hidden; },
+    unmark: (id) => { const e = nodes.get(id); if (e && e.item && marked.has(id)) toggleMark(e); } }) : null;
   function actButton(cls, name, label) {
     const b = el('button', `reply-act ${cls}`);
     b.type = 'button';
@@ -6773,10 +6787,7 @@
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
-    if (headMarks) {
-      headMarks.disabled = !rows.length;
-      headMarks.setAttribute('aria-pressed', outlineOpen && rows.length ? 'true' : 'false');
-    }
+    if (MP) MP.paint();
     if (AGENT !== 'Codex') navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
     /* While the list is open, the buttons on your messages move to their left end, out from under it. */
@@ -6928,11 +6939,10 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
-  /* The header's buttons: Bookmarks opens the list of your messages and bookmarks, the history button the folder's other
-     conversations under the header, its right edge at the buttons', and New conversation runs /new. Without the history
-     list's script the host's /history opens it. */
+  /* The header's buttons: Bookmarks opens the Bookmarks panel (MP), the history button the folder's other conversations
+     under the header, its right edge at the buttons', and New conversation runs /new. Without the history list's script
+     the host's /history opens it. */
   if (pageHead) {
-    headMarks.addEventListener('click', toggleOutline);
     headHistory.addEventListener('click', () => {
       const H = window.ChatHistory;
       if (!H) { api.postMessage({ type: 'pageCommand', name: 'history' }); return; }
@@ -7168,7 +7178,7 @@
     }
     return null;
   }
-  /* The list of your messages and bookmarks, opened and closed by the rail's handle and the header's Bookmarks. */
+  /* The list of your messages and bookmarks, opened and closed by the rail's handle. */
   function toggleOutline() { outlineOpen = !outlineOpen; keep({ outline: outlineOpen }); renderSide(); if (outlineOpen) outlineFilter.focus(); }
   navBtn.addEventListener('click', toggleOutline);
   function closeOutline() {
@@ -8742,9 +8752,9 @@
     /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
        details, the back button) and so took the clicked element out of the page. */
     if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
-    /* The list of your messages closes on a click anywhere else, as a popup does; the buttons that open it close it
-       themselves. */
-    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target) && !(headMarks && headMarks.contains(e.target))) closeOutline();
+    /* The list of your messages closes on a click anywhere else, as a popup does; the rail's handle, which opens it,
+       closes it itself. */
+    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
   P.keepTakenLinks(document);
 
@@ -10990,13 +11000,7 @@
         act.title = 'Copied';
         act.setAttribute('aria-label', 'Copied');
         setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY); }, AGENT === 'Codex' ? 2000 : 1500);
-      } else {
-        if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
-        keep({ bookmarks: [...marked].slice(-200) });
-        api.postMessage({ type: 'bookmarks', ids: [...marked] });
-        paintMark(entry);
-        renderSide();
-      }
+      } else toggleMark(entry);
       return;
     }
     const more = target.closest('button.out-more');

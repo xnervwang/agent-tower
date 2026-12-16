@@ -176,7 +176,7 @@ test("a Codex page in a tab has the header the other agents' pages have there, B
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
   assert.equal(codex, head('claude'), 'the same header');
-  assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks and your messages" aria-label="Bookmarks and your messages">/,
+  assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks">/,
     'Bookmarks, as the Claude Code panel has it');
   assert.doesNotMatch(codex, / hidden>/, 'every button shown');
   assert.equal(head('codex', { inSidebar: true }), '', 'in the sidebar the page draws Codex\'s own (codex-chrome.js)');
