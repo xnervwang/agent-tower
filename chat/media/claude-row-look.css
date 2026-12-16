@@ -208,6 +208,15 @@ body:not([data-agent="Codex"]).vscode-high-contrast .tool.state-aborted > .tool-
   outline-color: var(--vscode-contrastBorder);
   background: none;
 }
+/* The dot of such a row, and of a call the turn left without a result, is a ring 1.5px wide in the quiet ink with
+   nothing inside it, in every theme, as the panel draws the dot of a call that ended so; a call that failed keeps its
+   red dot. */
+body:not([data-agent="Codex"]) .tool.tl:not(.state-done):has(> .tool-head > .tool-state.declined:not(:empty))::before,
+body:not([data-agent="Codex"]) .tool.tl.state-aborted::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
+  background: transparent;
+}
 
 /* Open diff on an edit's row, as the panel's new look has it, and Copy command on a command's row the same way (the
    panel shows no copy button on that row): no room in the row; while the row is pointed at or holds the focus, a 24px

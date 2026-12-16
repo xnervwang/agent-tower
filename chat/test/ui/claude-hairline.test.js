@@ -94,7 +94,7 @@ function compound(s) {
 
 /* A selector of the root or the body, an ancestor compound of the root before the body's allowed: { el, test, spec }. */
 function target(sel) {
-  /* Split at the spaces outside brackets, so that ":has(> body…)" stays one compound. */
+  /* Split at the spaces outside brackets, so that `:root:has(> body…)` stays one compound. */
   const parts = [];
   let depth = 0, cur = '';
   for (const ch of sel) {

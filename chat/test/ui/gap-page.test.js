@@ -116,7 +116,7 @@ test("a closed tool row gets its input and output once it is opened; a subagent'
   assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\) && !\(declined && !declined\.reason && !feedback\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\n\s*else if \(feedback\) showPlanFeedback\(entry, feedback\);\n\s*else showOutput\(entry, result\);/,
     'after a failed call has opened its row');
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]*?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);/, 'the output goes in whole or folded');
-  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\)\) \{ setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
+  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
   assert.match(CSS, /\.tool\.open > \.tool-body \{/, 'a closed row hides its body');
 });
 

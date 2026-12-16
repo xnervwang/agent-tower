@@ -1,0 +1,11 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The icon of the button at the right of a call's row on a Claude Code or OpenCode page shows what it opens, as on the
+   Claude Code panel's new look: on a write's row that shows its whole text, Open in editor's, a box with an arrow out of
+   it (media/claude-write-open.js); on any other row, Open diff's. */
+body:not([data-agent="Codex"]) .tool-head > .tool-open-diff.opens-text > :not(.open-text-icon),
+body:not([data-agent="Codex"]) .tool-head > .tool-open-diff:not(.opens-text) > .open-text-icon {
+  display: none;
+}
