@@ -3741,15 +3741,33 @@
     let timer = 0;
     function show(n) {
       clearTimeout(timer);
+      const from = entry.qPage;
       entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
       boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
+      /* On a Claude Code page another question starts at the top of the card, as the panel's does: the question and
+         every box around it up to the card scrolled back to their start. */
+      if (entry.ccTabs && entry.qPage !== from) for (const box of cardLayers(boxes[entry.qPage])) box.scrollTop = 0;
       paintPages();
     }
-    /* Puts the focus on question `n`'s picked answer, else on its first. */
+    /* Node `from` and each element around it up to the card; none when the card does not hold it. */
+    function cardLayers(from) {
+      const out = [];
+      for (let node = from; node; node = node.parentElement) {
+        out.push(node);
+        if (node === entry.el) return out;
+      }
+      return [];
+    }
+    /* Puts the focus on question `n`'s picked answer, else on its first. On a Claude Code page the first answer takes
+       it where the question stands, the card's scroll kept, as the panel's does; a picked one is scrolled into view. */
     function focusAnswer(n) {
       const choices = [...boxes[n].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
-      const to = choices.find((i) => i.checked) || choices[0];
-      if (to) to.focus();
+      const picked = choices.find((i) => i.checked);
+      const to = picked || choices[0];
+      if (!to) return;
+      const kept = !picked && entry.ccTabs ? cardLayers(to).map((box) => [box, box.scrollTop]) : [];
+      to.focus();
+      for (const [box, top] of kept) box.scrollTop = top;
     }
     /* The question Next question goes to: the first unanswered one after this one, else before it. */
     entry.nextQuestion = () => {
@@ -3807,10 +3825,7 @@
            the panel's does, rather than being lost with the question it hides. */
         const held = !!focused && boxes[from].contains(focused);
         show(from + 1);
-        if (!held) return;
-        const choices = [...boxes[entry.qPage].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
-        const next = choices.find((i) => i.checked) || choices[0];
-        if (next) next.focus();
+        if (held) focusAnswer(entry.qPage);
       }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
