@@ -18,8 +18,10 @@
  *             down puts it away
  *   look      the official rules over the theme's variables: the raised surface, the control's edge, corners of 8px, a
  *             menu's shadow, the read ink at 12/13 of the chat's text with lines 1.4 high, 5px by 10px round its words
- *   narrowed  on a page 400px wide, from the arrow, the tip at the menu's left as wide as the room there, so 8px from
- *             the page's left side
+ *   narrowed  on a page at most 400px wide and narrow enough that the room at the menu's left is less than the tip's
+ *             words need, from the arrow, the tip at the menu's left as wide as the room there, so 8px from the page's
+ *             left side; the page with no room is narrow enough that neither side leaves 150px. Both widths are worked
+ *             out from the menu's width and the tip's on the wide page, which the fonts of the system change
  *
  * Lengths within half a pixel; colours a channel off by one at most. The theme, the editor layout and the channel
  * setting are put back as they were.
@@ -35,9 +37,23 @@ const ARROW = '.permission:not(.settled) .perm-actions > button[data-decision] >
 const PLACE_WORDS = '.permission:not(.settled) .perm-actions > button[data-decision] .perm-place-at > .perm-place';
 const LABEL = '.cc-place-menu .cc-place-item > .cc-place-label';
 const CHECKED = '.cc-place-menu .cc-place-item[aria-checked="true"]';
-/* The page widths of the narrow checks: one with no room for a tip beside the menu, one with less than a tip needs. */
+/* The page widths of the narrow checks at the most: one with no room for a tip beside the menu, one with less than a
+   tip needs. */
 const NO_ROOM = 347;
 const SOME_ROOM = 400;
+/* The panel's room for a tip at a menu's side and the lengths it is worked out from: the menu 8px from the page's right
+   side, the tip 6px from the menu and 8px from the page's left side. */
+const TIP_ROOM = 150;
+const MENU_EDGE = 8;
+const TIP_GAP = 6;
+const TIP_EDGE = 8;
+/* The widths of the narrow pages for a menu `menu` px wide at the page's right side and a tip `tip` px wide on one line:
+   the page with no room leaves 10px less than a tip's 150px at the menu's left, the other 20px less than the tip's
+   words, and 160px at least, so that they wrap; each no wider than the most above. */
+function narrowPages(menu, tip) {
+  const page = (room) => Math.floor(room + TIP_EDGE + TIP_GAP + menu + MENU_EDGE);
+  return { none: Math.min(NO_ROOM, page(TIP_ROOM - 10)), some: Math.min(SOME_ROOM, page(Math.max(TIP_ROOM + 10, tip - 20))) };
+}
 /* How long the panel waits before it shows a tip; a millisecond less is allowed for the timer's own rounding. */
 const WAIT_MS = 499;
 
@@ -170,6 +186,8 @@ async function run(t) {
         `${what}: each place's label carries its tip, each button is described by it, and none has a title`, x.rows.map((r) => ({ tip: r.tip, onKeys: r.onKeys, described: r.described, titles: r.titles })));
     };
 
+    /* The menu's width from the arrow and the one-line tip of "This session" on the wide page, in Dark Modern. */
+    let wide = null;
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
@@ -188,6 +206,7 @@ async function run(t) {
       if (check(!!p, `${tag}: the pointer resting on "This session" shows its tip, "${a.rows[0].tip}"`, p || await read())) {
         check(r1.shown - r1.move >= WAIT_MS, `${tag}: half a second after the pointer's last move or later (${Math.round(r1.shown - r1.move)}ms)`, r1);
         placed(p, 0, 'left', `${tag}, from the arrow`);
+        if (name === 'dark') wide = { menu: p.menu.width, tip: p.tip.box.width };
         const s = p.tip.style;
         const col = await f.evaluate(sameColours, [[s.bg, p.wanted.bg], [s.edge, p.wanted.edge], [s.ink, p.wanted.ink]]);
         check(col.every((v) => v.same), `${tag}: the tip's fill, edge and words in the panel's colours for the theme`, col);
@@ -235,8 +254,10 @@ async function run(t) {
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
 
     // PT4. Narrow pages.
+    const pages = wide ? narrowPages(wide.menu, wide.tip) : { none: NO_ROOM, some: SOME_ROOM };
+    check(!!wide, `the narrow pages worked out from the menu's width and the tip's on the wide page: ${pages.none}px and ${pages.some}px`, { wide, pages });
     const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, NO_ROOM / area)) : 0.28;
+    let share = area > 0 ? Math.min(0.8, Math.max(0.15, pages.none / area)) : 0.28;
     /* The page made `w` wide: the group's share set, then the page's width waited for until it is within a pixel of
        `w` or has changed from what it was, a few times over while it is not yet within that pixel. */
     const sized = async (w) => {
@@ -249,19 +270,19 @@ async function run(t) {
       }
       return v;
     };
-    const v1 = await sized(NO_ROOM);
+    const v1 = await sized(pages.none);
     const n = await open(ARROW);
-    if (check(!!n && !!n.menu && near(v1.width, NO_ROOM, 1), `on a page ${NO_ROOM}px wide the arrow opens the menu`, n)) {
+    if (check(!!n && !!n.menu && near(v1.width, pages.none, 1), `on a page ${pages.none}px wide the arrow opens the menu`, n)) {
       check(n.rows.every((r) => r.tip === undefined && r.onKeys === null && !!r.described && r.titles.every((x) => x === null)),
         `${n.view.width}px: no room for a tip at either side of the menu, so no label carries one; the buttons are still described, none titled`, n.rows);
       await f.locator(LABEL).nth(0).hover();
       await shot('place-tip-05-narrow-none', { features: ['claude-place-tip'], part: EDITOR,
-        expect: `The chat about ${NO_ROOM}px wide on the left, an empty group on the right; the menu of places under the second answer, its right edge close to the page's, the pointer on "This session". No box of words beside the menu, nor a tooltip of the browser's own.` });
+        expect: `The chat about ${pages.none}px wide on the left, an empty group on the right; the menu of places under the second answer, its right edge close to the page's, the pointer on "This session". No box of words beside the menu, nor a tooltip of the browser's own.` });
       await close();
     }
-    const v2 = await sized(SOME_ROOM);
+    const v2 = await sized(pages.some);
     const w = await open(ARROW);
-    if (check(!!w && !!w.menu && near(v2.width, SOME_ROOM, 1), `on a page ${SOME_ROOM}px wide the arrow opens the menu`, w)) {
+    if (check(!!w && !!w.menu && near(v2.width, pages.some, 1), `on a page ${pages.some}px wide the arrow opens the menu`, w)) {
       roomy(w, `${w.view.width}px`);
       await f.locator(LABEL).nth(0).hover();
       const z = await tipShown(w.rows[0].tip);
@@ -271,7 +292,7 @@ async function run(t) {
           `${z.view.width}px: the tip at the menu's left as wide as the ${Math.round(room * 10) / 10}px there, 8px from the page's left side, its words over two lines`, { tip: z.tip, menu: z.menu });
         placed(z, 0, 'left', `${z.view.width}px`);
         await shot('place-tip-06-narrowed', { features: ['claude-place-tip'], part: EDITOR,
-          expect: `The chat about ${SOME_ROOM}px wide. The menu of places at the page's right side and, between the page's left edge and the menu, level with "This session", the box saying "Only for this session (not saved)" over two lines. The box is not cut off at the page's left edge and does not cover the menu.` });
+          expect: `The chat about ${pages.some}px wide. The menu of places at the page's right side and, between the page's left edge and the menu, level with "This session", the box saying "Only for this session (not saved)" over two lines. The box is not cut off at the page's left edge and does not cover the menu.` });
       }
       await close();
     }
@@ -288,4 +309,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readTip, tipRule };
+module.exports = { run, readTip, tipRule, narrowPages };

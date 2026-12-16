@@ -11,7 +11,8 @@
  * no line removed, not the change of the file its request brings, and "20 lines" at the row's right in the quiet ink
  * at 12/13 of the chat's text, in a dark, a light and a high contrast theme; once declined, the same text; a second
  * Write of the same text, allowed, shows the lines it changed, numbered as in the file, and its counts "+1 −1". The
- * theme is put back.
+ * theme is put back. The row shows the text's first 6 lines while the request waits and its first 4 once declined,
+ * as a change not applied, with a button for the rest (chat/media/claude-diff-fold.js).
  */
 const C = require('./t2-cards');
 
@@ -63,6 +64,8 @@ async function run(t) {
   C.putFiles(folder, { [PLAN.file]: PLAN.before });
   const text = PLAN.after.split('\n').slice(0, -1);
   const whole = text.map((l, i) => `+:${i + 1}:${l}`);
+  const asking = whole.slice(0, 6);
+  const notApplied = whole.slice(0, 4);
   const themeWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorTheme").globalValue;');
   const setTheme = (id) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
     id === undefined ? null : id);
@@ -80,8 +83,8 @@ async function run(t) {
 
     // WO1. While the request waits: the text the Write writes, numbered from 1, and "20 lines" in the quiet ink.
     const waiting = await until(async () => { const x = await rowOf(0); return x && x.state === '20 lines' ? x : null; }, 15000, 300) || await rowOf(0);
-    check(!!waiting && waiting.running && waiting.whole && JSON.stringify(waiting.rows) === JSON.stringify(whole),
-      "while its request waits the row holds the text the Write writes, lines 1 to 20 numbered from 1, no line removed: not the file's change the request brings", waiting && { whole: waiting.whole, rows: waiting.rows.slice(0, 6), n: waiting.rows.length });
+    check(!!waiting && waiting.running && waiting.whole && JSON.stringify(waiting.rows) === JSON.stringify(asking),
+      "while its request waits the row holds the text the Write writes, its first 6 of 20 lines numbered from 1, no line removed: not the file's change the request brings", waiting && { whole: waiting.whole, rows: waiting.rows.slice(0, 6), n: waiting.rows.length });
     const inks = (x) => !!x && x.state === '20 lines' && x.lines && x.color === x.quiet && near(x.size, x.small);
     check(inks(waiting), 'and at its right "20 lines", in the quiet ink at 12/13 of the chat\'s text, as the panel writes it', waiting && { state: waiting.state, color: waiting.color, quiet: waiting.quiet, size: waiting.size, small: waiting.small });
     await f.evaluate(bringIn, 0);
@@ -98,7 +101,7 @@ async function run(t) {
         changedTheme = true;
         await setTheme(themes[which]);
         const x = await until(async () => { const v = await rowOf(0); return v && (which === 'light' ? v.light : v.contrast) && v.color !== waiting.color ? v : null; }, 20000, 300) || await rowOf(0);
-        check(inks(x) && x.color !== waiting.color && JSON.stringify(x.rows) === JSON.stringify(whole),
+        check(inks(x) && x.color !== waiting.color && JSON.stringify(x.rows) === JSON.stringify(asking),
           `with the ${which} theme ${themes[which]} the row says "20 lines" in that theme's quiet ink, over the same text`, x && { state: x.state, color: x.color, quiet: x.quiet, size: x.size, small: x.small });
         await f.evaluate(bringIn, 0);
         await t.page.mouse.move(5, 5);
@@ -118,12 +121,12 @@ async function run(t) {
     // WO3. Declined: the row still holds the text the Write would have written.
     await answer(first.request, 'deny');
     const declined = await until(async () => { const x = await rowOf(0); return x && x.state === 'Declined' ? x : null; }, 15000, 300) || await rowOf(0);
-    check(!!declined && declined.state === 'Declined' && !declined.lines && declined.whole && JSON.stringify(declined.rows) === JSON.stringify(whole),
-      'once declined the row shows the text it would have written, lines 1 to 20, as the panel\'s row of a declined Write', declined && { state: declined.state, whole: declined.whole, rows: declined.rows.slice(0, 6), n: declined.rows.length });
+    check(!!declined && declined.state === 'Declined' && !declined.lines && declined.whole && JSON.stringify(declined.rows) === JSON.stringify(notApplied),
+      'once declined the row shows the text it would have written, its first 4 of 20 lines, as the panel\'s row of a declined Write', declined && { state: declined.state, whole: declined.whole, rows: declined.rows.slice(0, 6), n: declined.rows.length });
     await f.evaluate(bringIn, [0, true]);
     await t.page.mouse.move(5, 5);
     await shot('write-own-text-04-declined', { features: ['claude-write-own-text'], part: C.EDITOR,
-      expect: 'Near the top of the log, under the message, the row "Write plan.txt" marked Declined, open on the first lines of the text, "step 01: item number 1" and on, each with its number from 1 in grey at the left, no + or − before any line and no green or red fill; the card of the second Write over the rest of the log. Not: lines 9 to 11 of the file with a − line and a + line, or "20 lines" at the row\'s right.' });
+      expect: 'Near the top of the log, under the message, the row "Write plan.txt" marked Declined, open on the first four lines of the text, "step 01: item number 1" to "step 04: item number 4", each with its number from 1 in grey at the left, no + or − before any line and no green or red fill, and "16 more lines" under them; the card of the second Write over the rest of the log. Not: lines 9 to 11 of the file with a − line and a + line, or "20 lines" at the row\'s right.' });
 
     // WO4. The second Write, allowed: the lines it changed, numbered as in the file, and its counts.
     const second = await cardWith((x) => x.label === 'Allow write to' && x.tool === 'plan.txt?' && x.request !== first.request);
@@ -140,7 +143,7 @@ async function run(t) {
     await f.evaluate(bringIn, 1);
     await t.page.mouse.move(5, 5);
     await shot('write-own-text-05-allowed', { features: ['claude-write-own-text'], part: C.EDITOR,
-      expect: 'Above, the end of the declined Write\'s text, its lines numbered up to 20 with no + or −; under it the row "Write plan.txt" with "+1 −1" at its right, open on line 9, line 10 removed ("item number 10") and added ("item number ten") with their − and +, and line 11; then the reply "Line ten of the plan now reads ten.". Not: "20 lines" on the second row, or twenty lines under it.' });
+      expect: 'Above, the declined Write\'s first lines numbered from 1 with no + or − and "16 more lines" under them; under it the row "Write plan.txt" with "+1 −1" at its right, open on line 9, line 10 removed ("item number 10") and added ("item number ten") with their − and +, and line 11; then the reply "Line ten of the plan now reads ten.". Not: "20 lines" on the second row, or twenty lines under it.' });
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
     await t.page.mouse.move(5, 5).catch(() => {});
