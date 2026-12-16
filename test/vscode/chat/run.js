@@ -4007,6 +4007,11 @@ async function main() {
        "Stopped: " before it for a call that did not make it, in a dark and a light theme, on the stand-in claude program
        (lib/claude-diff-name.js). */
     if (!real && step('claude-diff-name')) await require('./lib/claude-diff-name').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The kinds the names and marks of a change's code and of a reply's code block are coloured in, as the Claude Code
+       panel's new look tells them: names as variables, properties and functions, = and * as operators, a script's => as
+       a declaration, a changed number in the strong ink, on the request cards, the calls' rows and a code block, in a
+       dark and a light theme, on the stand-in claude program (lib/claude-code-kinds.js). */
+    if (!real && step('claude-code-kinds')) await require('./lib/claude-code-kinds').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
