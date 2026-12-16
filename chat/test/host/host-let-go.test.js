@@ -1,0 +1,189 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A conversation the Agent Tower background process still has open, opened in a window that runs its conversations
+ * itself (src/host/host-let-go.js): the window asks that process to let go of it first, opens it once it has, and while
+ * it waits its tab (src/host/chat-editor.js) says what the conversation does in that process, shows its history as that
+ * process has it (src/host/held-page.js read), and opens it once that process lets go of it.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fake = require('./fake-vscode');
+
+const { vscode, control } = fake.create();
+fake.install(vscode);
+const { createHostLetGo, WORDS } = require('../../src/host/host-let-go');
+const { ChatEditorProvider } = require('../../src/host/chat-editor');
+const { createSessionManager } = require('../../src/host/session-manager');
+const { uriOf } = require('../../src/host/agenttower-source');
+
+const A = '3f2b6c1e-0000-4000-8000-0000000000b3';
+const tick = () => new Promise((r) => setImmediate(r));
+const refusal = (where = 'another VS Code window') => Object.assign(new Error(`This conversation is open in ${where}. Close it there to continue it here.`),
+  { code: 'elsewhere', where, retryable: true, engine: 'claude' });
+
+/* A host with `row` for A (null: none), answering letGo with `answer`. */
+function hostOf({ row = { sessionId: A, engine: 'claude', state: 'stopped', attached: 0, lastActiveAt: 1 }, answer = { outcome: 'released' }, events = null } = {}) {
+  const h = { row, answer, asked: [], events };
+  h.deps = {
+    rows: () => (h.row ? [h.row] : []),
+    ask: async (method, params) => {
+      h.asked.push([method, params]);
+      if (method === 'letGo') { if (h.answer instanceof Error) throw h.answer; return h.answer; }
+      if (method === 'peek') return h.events ? { events: h.events, state: h.row ? h.row.state : 'stopped' } : null;
+      return null;
+    },
+    sleep: async () => {}, waitMs: 1000, stepMs: 1, everyMs: 5, leaveRetryMs: 30, log: () => {},
+  };
+  return h;
+}
+
+test('with nothing of the background process in the way the conversation opens as it would otherwise, asking nothing', async () => {
+  const none = hostOf({ row: null });
+  assert.equal(await createHostLetGo(none.deps).open(A, async () => 'opened'), 'opened');
+  const shown = hostOf({ row: { sessionId: A, engine: 'claude', state: 'stopped', attached: 1, lastActiveAt: 1 } });
+  assert.equal(await createHostLetGo(shown.deps).open(A, async () => 'opened'), 'opened', 'one a window that uses the process shows is left to the engine');
+  assert.deepEqual([none.asked, shown.asked], [[], []]);
+});
+
+test('one the background process lets go of at once opens here, tried again while its program lets go of it', async () => {
+  const h = hostOf();
+  let tries = 0;
+  const c = await createHostLetGo(h.deps).open(A, async () => { if (++tries < 3) throw refusal(); return 'opened'; });
+  assert.deepEqual([c, tries, h.asked], ['opened', 3, [['letGo', { id: A }]]]);
+});
+
+test("one that runs a turn or waits for an answer there fails as busy in the background process, in words that name it and not another window", async () => {
+  for (const state of ['working', 'waiting', 'background']) {
+    const h = hostOf({ answer: { outcome: 'later', state } });
+    let opened = 0;
+    const err = await createHostLetGo(h.deps).open(A, async () => { opened++; return 'opened'; }).then(() => null, (e) => e);
+    assert.ok(err, state);
+    assert.deepEqual([err.code, err.background, err.retryable, err.engine, err.where, opened], ['elsewhere', state, true, 'claude', 'the Agent Tower background process', 0], state);
+    assert.equal(err.message, WORDS[state]);
+    assert.match(err.message, /Agent Tower background process/);
+    assert.doesNotMatch(err.message, /another VS Code window/);
+  }
+  assert.match(WORDS.waiting, /To answer it, turn that setting on again and reload the window\./);
+});
+
+test('one whose program still holds it after the wait fails as being let go of; an older process that knows no letGo leaves it to the engine', async () => {
+  const h = hostOf();
+  const err = await createHostLetGo({ ...h.deps, waitMs: 1, now: (() => { let t = 0; return () => (t += 10); })() }).open(A, async () => { throw refusal(); }).then(() => null, (e) => e);
+  assert.deepEqual([err && err.code, err && err.background], ['elsewhere', 'leaving']);
+  assert.doesNotMatch(err.message, /another VS Code window/);
+  const old = hostOf({ answer: Object.assign(new Error('no such request: letGo'), { code: 'unsupported' }) });
+  const engine = await createHostLetGo(old.deps).open(A, async () => { throw refusal(); }).then(() => null, (e) => e);
+  assert.equal(engine && engine.where, 'another VS Code window', "the engine's own refusal, as before");
+});
+
+test('watch tells of each change of the process\'s account with the words for it, and once the process has let go of it', async () => {
+  const h = hostOf({ row: { sessionId: A, engine: 'claude', state: 'working', attached: 0, lastActiveAt: 1 } });
+  const seen = [];
+  const w = createHostLetGo(h.deps).watch(A, { gone: () => seen.push('gone'), changed: (x) => seen.push(x) });
+  await new Promise((r) => setTimeout(r, 20));
+  h.row = { ...h.row, state: 'waiting', lastActiveAt: 2 };
+  await new Promise((r) => setTimeout(r, 20));
+  h.row = null;
+  await new Promise((r) => setTimeout(r, 20));
+  w.dispose();
+  assert.deepEqual(seen, [{ state: 'waiting', words: WORDS.waiting }, 'gone']);
+});
+
+/* A chat tab of A in a window whose conversations open through `letGo` (createHostLetGo with `h`). */
+function tabSetup(h, { page = true } = {}) {
+  const letGo = createHostLetGo(h.deps);
+  const state = { refusing: false };
+  const manager = createSessionManager({
+    info: async (id) => ({ id, title: 'Saved title', cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => letGo.open(id, async () => {
+      if (state.refusing) throw refusal();
+      return { on: () => () => {}, send() {}, abort() {}, dispose() {} };
+    }, 'claude'),
+  });
+  const views = [], shown = [], watches = [];
+  const provider = new ChatEditorProvider({
+    manager,
+    show: (panel, entry) => { const v = { panel, entry, dispose() {} }; shown.push(v); return v; },
+    focus: () => {},
+    busy: async () => false,
+    heldPage: page ? (panel, held) => {
+      const v = { panel, held, banners: [held.banner], refreshed: 0, disposed: 0, banner(b) { v.banners.push(b); }, refresh() { v.refreshed++; }, dispose() { v.disposed++; } };
+      views.push(v);
+      return v;
+    } : () => null,
+    watchBackground: (id, on) => { const w = { id, on, disposed: false, dispose() { w.disposed = true; } }; watches.push(w); return w; },
+    backgroundHistory: (id) => letGo.history(id),
+    onReleased: () => ({ dispose() {} }),
+  });
+  return { provider, manager, views, shown, watches, state };
+}
+
+test("a restored tab of a conversation running in the background process shows its history from there under a banner that says so, and opens once that process lets go of it", async () => {
+  const events = [{ type: 'userMessage', text: 'Fix the build', at: 1 }, { type: 'text', delta: 'Working on it', at: 2 }];
+  const h = hostOf({ answer: { outcome: 'later', state: 'working' }, events, row: { sessionId: A, engine: 'claude', state: 'working', attached: 0, lastActiveAt: 1 } });
+  const s = tabSetup(h);
+  const panel = control.panel();
+  await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  assert.equal(s.shown.length, 0, 'not opened here while it runs there');
+  assert.equal(s.views.length, 1);
+  assert.deepEqual(s.views[0].banners[0], { text: WORDS.working, retry: true, busy: false });
+  assert.equal(s.views[0].held.engine, 'claude');
+  assert.deepEqual(await s.views[0].held.read(), events, 'its history is what the background process has');
+  assert.equal(s.watches.length, 1, 'it watches the background process');
+
+  s.watches[0].on.changed({ state: 'waiting', words: WORDS.waiting });
+  assert.deepEqual([s.views[0].banners.at(-1), s.views[0].refreshed], [{ text: WORDS.waiting, retry: true, busy: false }, 1], 'a change of what it does there changes the banner and reads its history again');
+
+  h.row = null;
+  h.answer = { outcome: 'notOpen' };
+  await s.watches[0].on.gone();
+  for (let i = 0; i < 5 && !s.shown.length; i++) await tick();
+  assert.equal(s.shown.length, 1, 'once the process has let go of it, it opens in the same tab');
+  assert.equal(s.shown[0].panel, panel);
+  assert.equal(s.watches[0].disposed, true, 'and stops watching');
+  assert.ok(!s.views[0].banners.some((b) => /another VS Code window/.test(b.text)), 'no banner names another window');
+});
+
+test('without a history page the tab still says where it runs, and opens once that process lets go of it', async () => {
+  const h = hostOf({ answer: { outcome: 'later', state: 'working' } });
+  const s = tabSetup(h, { page: false });
+  const panel = control.panel();
+  await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  assert.match(panel.webview.html, /Running in the Agent Tower background process/);
+  assert.doesNotMatch(panel.webview.html, /another VS Code window|could not be opened/);
+  h.row = null;
+  await s.watches[0].on.gone();
+  for (let i = 0; i < 5 && !s.shown.length; i++) await tick();
+  assert.equal(s.shown.length, 1);
+});
+
+test('an idle conversation of the background process opens in its restored tab at once', async () => {
+  const h = hostOf();
+  const s = tabSetup(h);
+  const panel = control.panel();
+  await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  assert.deepEqual([s.shown.length, s.views.length, h.asked.map((x) => x[0])], [1, 0, ['letGo']]);
+  assert.doesNotMatch(String(panel.webview.html || ''), /another VS Code window/);
+});
+
+test('the history page reads its history with `read` when it is given, whatever the engine can read', async () => {
+  const { createHeldPage } = require('../../src/host/held-page');
+  const made = [];
+  const heldPage = createHeldPage({ backend: { engine: () => ({}), engineOf: () => 'claude' }, makePanel: (opts) => {
+    const c = { opts, replaced: [], disposed: false, replaceHistory(e) { c.replaced.push(e); }, setReadOnly() {}, dispose() {} };
+    made.push(c);
+    return c;
+  } });
+  const panel = control.panel();
+  const events = [{ type: 'userMessage', text: 'hi', at: 5 }];
+  const v = heldPage(panel, { sessionId: A, engine: 'claude', banner: { text: 'x' }, read: async () => events });
+  assert.ok(v, 'a page, though the engine reads no history');
+  await tick(); await tick();
+  assert.equal(made[0].replaced.length, 1);
+  assert.equal(made[0].replaced[0][0].text, 'hi');
+  assert.equal(heldPage(panel, { sessionId: A, engine: 'claude', banner: { text: 'x' } }), null, 'and none without `read`');
+});

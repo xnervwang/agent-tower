@@ -88,6 +88,15 @@
  *                                         to start on it
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
+ *   letGo { id }                          { outcome, state? }, from a window that runs its conversations itself
+ *                                         (agentTower.chat.runInBackground off) and opens one this host has open
+ *                                         (chat/src/host/host-let-go.js): 'released' when it did nothing and no window
+ *                                         showed it, and is closed now; 'later' when it runs a turn, waits for an
+ *                                         answer or runs work in the background (`state`, stateOf()), and is closed
+ *                                         once that is over, stopping nothing it does, unless a window attaches to it
+ *                                         first; 'shown' when a window shows it; 'notOpen'
+ *   peek { id }                           { events, state } of a conversation open here, its events as attach gives
+ *                                         them whole, for the window that waits for it to be let go; null otherwise
  *   yield { build, loadedAt, installed, version } or { now }
  *                                         { yielding }: hands the host over to a newer build once that cuts off
  *                                         nothing a conversation does (holdsHandover()), or at once with `now`
@@ -167,6 +176,8 @@ const RUNNERS_STOP_MS = 3000;
 /* The kinds of `background` event that are conversations of their own (a `claude --bg` session, a `claude -p` worker),
    which stopping the host leaves running. */
 const OWN_SESSIONS = new Set(['session', 'worker']);
+/* Why the host closes a conversation a window asked it to let go of (letGo). */
+const LET_GO = 'a window that runs its conversations itself opens it';
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
@@ -434,7 +445,25 @@ function createHost(deps) {
   function mayClose(rec) {
     return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
   }
+  /* Whether `rec` can be let go of now (letGo): no window shows it, it does nothing, and it has taken every message
+     handed to it. */
+  const letGoNow = (rec) => !rec.clients.size && !rec.receipts.size && stateOf(rec) === 'stopped';
+  /* A conversation a window waits to have let go of (letGo 'later') is closed once it can be, and kept when a window
+     attaches to it meanwhile. */
+  function reviewLetGo(rec) {
+    if (!rec.letGo) return;
+    if (rec.clients.size) { rec.letGo = false; return; }
+    if (rec.letGoSoon || !letGoNow(rec)) return;
+    rec.letGoSoon = true;
+    setImmediate(() => {
+      rec.letGoSoon = false;
+      if (records.get(rec.key) !== rec || !rec.letGo || !letGoNow(rec)) return;
+      log(`closing ${rec.key}: ${LET_GO}`);
+      closeRecord(rec, { why: LET_GO });
+    });
+  }
   function review(rec) {
+    reviewLetGo(rec);
     const may = records.get(rec.key) === rec && mayClose(rec);
     if (may && !rec.idleTimer) {
       rec.idleTimer = setTimeout(() => {
@@ -1082,6 +1111,25 @@ function createHost(deps) {
       const n = records.size;
       setImmediate(() => { stopTurns().then(() => close({ byUser: true })); });
       return { stopped: n };
+    },
+    letGo(p) {
+      const id = String((p && p.id) || '');
+      const recs = [...records.values()].filter((r) => r.id === id);
+      /* One a window that uses this host is opening counts as shown. */
+      if (id && opening.has(id)) return { outcome: 'shown' };
+      if (!id || !recs.length) return { outcome: 'notOpen' };
+      if (recs.some((r) => r.clients.size)) return { outcome: 'shown' };
+      const later = [];
+      for (const rec of recs) {
+        if (letGoNow(rec)) { log(`closing ${rec.key}: ${LET_GO}`); closeRecord(rec, { why: LET_GO }); } else { rec.letGo = true; later.push(rec); }
+      }
+      if (!later.length) return { outcome: 'released' };
+      log(`${later.map((r) => r.key).join(', ')}: a window waits for this host to let go of it, once it is idle`);
+      return { outcome: 'later', state: stateOf(later[0]) };
+    },
+    peek(p) {
+      const rec = [...records.values()].find((r) => r.id === String((p && p.id) || ''));
+      return rec ? { events: rec.ring.all(), state: stateOf(rec) } : null;
     },
     yield(p, c) {
       if (!capabilities.includes('yield')) throw new HostError('unsupported', 'no such request: yield');
