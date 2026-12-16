@@ -216,7 +216,7 @@ test("a write's request is headed as the panel heads it, and the card is drawn f
   assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) : null;/);
   assert.match(PAGE, /entry\.cardDiff\.hidden = !shown \|\| \(!!file && file\.hidesChange\);/);
   assert.match(PAGE, /if \(decided\) \{ diffReviews\.delete\(item\.requestId\);/, "a review's words go once the request is answered");
-  assert.match(CSS, /\.cc-file-line\.has-words \.cc-file-effect \{\n\s*flex-basis: 100%;/, "a write's words go under its folder");
+  assert.match(CSS, /\.cc-file-line\.has-words \.cc-file-effect \{\n\s*margin-left: 0;\n\}/, "a write's words stay beside its folder while they fit, and start at the left under it");
 });
 
 /* chat.js's question form and its headers, as the page has them. */
