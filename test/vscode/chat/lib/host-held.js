@@ -42,6 +42,14 @@ async function run(t) {
   }).catch((e) => ({ error: e.message }));
   const toasts = () => page.evaluate(() => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent)).catch(() => []);
   const pageOf = async (id) => { await front(`${SCHEME}${id}`); return frameWith(page, '#input', 30000, id); };
+  /* The page of `id` once `test` holds for what it shows ({ f, s }), found again each time: a tab whose conversation
+     opens here once the host has let go of it gets a page of its own in place of the one that showed its history. */
+  const settled = (id, test, ms) => until(async () => {
+    const g = await frameWith(page, '#input', 3000, id).catch(() => null);
+    const s = g ? await look(g) : null;
+    return s && !s.error && test(s) ? { f: g, s } : null;
+  }, ms);
+  const lookAt = async (id) => { const g = await frameWith(page, '#input', 3000, id).catch(() => null); return g ? look(g) : null; };
   const fresh = async (title) => {
     const known = (await chatUris()) || [];
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
@@ -84,19 +92,23 @@ async function run(t) {
       expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}". The message box below is dimmed, out of use. Nothing says "another VS Code window" or "could not be opened".` });
 
     // HH5. Held idle's tab opens at once, the host having let go of it, and a message there is answered.
-    f = await pageOf(idle.id);
-    const open = f ? await until(async () => { const s = await look(f); return !s.banner && !s.inert && s.status === 'idle' && s.log.includes('heldfirst') ? s : null; }, 30000) : null;
+    await front(`${SCHEME}${idle.id}`);
+    const opened = await settled(idle.id, (s) => !s.banner && !s.inert && s.status === 'idle' && s.log.includes('heldfirst'), 30000);
+    const open = opened && opened.s;
+    f = opened && opened.f;
     const idleHeld = await held(idle.id);
-    check(!!open && idleHeld.length === 0, "Held idle's restored tab opens it here at once: no banner, its message box in use, and the host has let go of it", { page: open || (f && await look(f)), host: idleHeld });
+    check(!!open && idleHeld.length === 0, "Held idle's restored tab opens it here at once: no banner, its message box in use, and the host has let go of it", { page: open || await lookAt(idle.id), host: idleHeld });
     const idleSaid = open ? await (async () => { await say(f, 'Reply with only the word heldagain.'); return answered(f, 'heldagain'); })() : null;
     check(!!idleSaid, 'a message typed there is answered');
 
     // HH6. Held busy's tab opens by itself once its turn has run to its end in the host.
-    f = await pageOf(busy.id);
-    const after = f ? await until(async () => { const s = await look(f); return !s.banner && !s.inert && s.status === 'idle' && /heldlate/.test(s.log.replace(BUSY_TEXT, '')) ? s : null; }, 90000) : null;
+    await front(`${SCHEME}${busy.id}`);
+    const done = await settled(busy.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /heldlate/.test(s.log.replace(BUSY_TEXT, '')), 90000);
+    const after = done && done.s;
+    f = done && done.f;
     const busyHeld = await held(busy.id);
     check(!!after && busyHeld.length === 0, "once its turn has run to its end there, Held busy's tab opens it here by itself with the turn's reply, and the host has let go of it",
-      { page: after || (f && await look(f)), host: busyHeld });
+      { page: after || await lookAt(busy.id), host: busyHeld });
     const busySaid = after ? await (async () => { await say(f, 'Reply with only the word heldnext.'); return answered(f, 'heldnext'); })() : null;
     check(!!busySaid, 'and a message typed there is answered');
     const told = (await toasts()).filter((x) => OTHER_WINDOW.test(x));
