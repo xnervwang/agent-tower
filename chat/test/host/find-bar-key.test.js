@@ -109,5 +109,5 @@ test('the window sets the context key from the tab in front and again as a page 
   assert.match(INDEX, /chats\.add\(chat\);\n\s+const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);\n\s+links\.settingChanged\(\);\n(?:\s+\/\*[^]*?\*\/\n)?\s+noteRename\(\);/,
     'a page opening, which for a tab VS Code brought back comes after the tab came forward');
   const dispose = INDEX.slice(INDEX.indexOf('panel.onDidDispose(() => { off();'), INDEX.indexOf('panel.onDidDispose(() => { off();') + 400);
-  assert.match(dispose, /chats\.delete\(chat\); noteRename\(\);/, 'a page closing');
+  assert.match(dispose, /chats\.delete\(chat\); noteAddTarget\(\); noteRename\(\);/, 'a page closing');
 });
