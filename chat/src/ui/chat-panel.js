@@ -997,6 +997,7 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
 <script src="${media('plan-notes.js')}"></script>
+<script src="${media('notice-queue.js')}"></script>
 <script src="${media('chat.js')}"></script>
 <script src="${rows('session-row.js')}"></script>
 <script src="${media('history-list.js')}"></script>

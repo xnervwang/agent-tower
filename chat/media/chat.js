@@ -9791,6 +9791,8 @@
      that dismisses it. It stays until dismissed; the next files added replace it, and sending a message takes it away.
      Codex's page says these in its notifications, as Codex's own page does. */
   let leftOut = { text: '', fromFiles: '' };
+  /* The notices over a Claude Code or OpenCode page's box that take turns, one shown with "N of M" (notice-queue.js). */
+  const noticeQueue = AGENT !== 'Codex' && window.NoticeQueue ? window.NoticeQueue.create({ el, icon }) : null;
   const leftOutEl = AGENT === 'Codex' ? null : (() => {
     const bar = el('div', 'att-banner');
     bar.setAttribute('role', 'alert');
@@ -9810,6 +9812,10 @@
     const [head, rest] = C.noticeHead(leftOut.text);
     leftOutEl.querySelector('.att-banner-text').replaceChildren(el('span', 'att-banner-head', head), document.createTextNode(rest));
     leftOutEl.hidden = !leftOut.text;
+    /* It takes its turn among the notices over the box as an answer to what the user just did, as on Claude Code's panel. */
+    if (!noticeQueue) return;
+    if (leftOut.text) noticeQueue.put(leftOutEl, 'answer', leftOut.text, leftOutEl.querySelector('.att-banner-close'));
+    else noticeQueue.drop(leftOutEl);
   }
   /* What the files just added left out (`note`, '' when all of them went in). */
   function showLeftOut(note) {
