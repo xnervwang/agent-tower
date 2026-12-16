@@ -30,3 +30,7 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) {
 body:not([data-agent="Codex"]) {
   scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
 }
+/* The log's thumb held, which chat.css's rule for it under the pointer would keep in the hover colour. */
+body:not([data-agent="Codex"]) #log::-webkit-scrollbar-thumb:active {
+  background: var(--vscode-scrollbarSlider-activeBackground);
+}
