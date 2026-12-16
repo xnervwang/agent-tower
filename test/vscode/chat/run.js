@@ -3847,6 +3847,9 @@ async function main() {
     if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
     /* A file's call rows on a narrow Claude Code page, its name whole and its folder cut at its start (lib/tool-file-row.js). */
     if (!real && step('tool-file-row')) await require('./lib/tool-file-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A narrow Claude Code page's column and call rows: its 16px margin, a row's box, the words' weight and the arrow
+       (lib/claude-row-look.js). */
+    if (!real && step('claude-row-look')) await require('./lib/claude-row-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
