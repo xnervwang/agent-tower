@@ -60,6 +60,8 @@ test('Agent Tower declares a process wrapper and a sign-in prompt setting of its
   const p = PROPS[OWN_PROMPT];
   assert.deepEqual([w && w.type, w && w.default, w && w.scope], ['string', '', 'machine'], 'the wrapper is a machine setting, as Claude Code\'s is');
   assert.deepEqual([p && p.type, p && p.default, p && p.scope], ['boolean', false, undefined]);
+  const restricted = PKG.capabilities.untrustedWorkspaces.restrictedConfigurations;
+  assert.deepEqual([restricted.includes(OWN_WRAPPER), restricted.includes(OWN_PROMPT)], [true, false], 'the wrapper decides what program runs, so Restricted Mode leaves it out');
   assert.match(w.markdownDescription, /claudeCode\.claudeProcessWrapper/);
   assert.match(p.markdownDescription, /claudeCode\.disableLoginPrompt/);
   assert.deepEqual(Object.keys(PROPS).filter((k) => k.startsWith('claudeCode.')), [], 'VS Code keeps only the first declaration of a setting, so Claude Code\'s are left to it');
