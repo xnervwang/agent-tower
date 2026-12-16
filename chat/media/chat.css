@@ -3693,7 +3693,7 @@ body.vscode-high-contrast .att-banner {
   background: var(--at-fill-hover);
 }
 .att-banner-close > .codicon {
-  font-size: 12px;
+  font-size: 16px;
 }
 
 #composer {
