@@ -72,7 +72,9 @@ function createTrustGate({ vscode, viewType, views = [], commands, log = () => {
   };
   /* enableFindWidget: VS Code's find box, which VS Code takes for the view type and so for every agent's tab. Every
      agent's page takes Ctrl+F (Cmd+F) for its own Find in session bar before VS Code hears of it (media/claude-find.js),
-     so the box is there only for a page without one: the Restricted Mode page, and a page that cannot light words. */
+     so the box is there only for a page without one: the Restricted Mode page, a page that cannot light words, and a
+     Claude Code page while its sign-in page covers the conversation (media/claude-find.js, src/host/find-bar-tab.js),
+     as the Claude Code panel then has no bar of its own. */
   subs.push(vscode.window.registerCustomEditorProvider(viewType, provider, { supportsMultipleEditorsPerDocument: false, webviewOptions: { retainContextWhenHidden: true, enableFindWidget: true } }));
 
   /* The same for the sidebar's views: view -> [disposables] while one shows the Restricted Mode page. */

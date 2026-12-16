@@ -13,6 +13,9 @@
  *   - The line under Anthropic Console is the panel's quiet ink, which this step works out from the theme's foreground
  *     and the page's background with the panel's formula, apart from the page's CSS, and compares.
  *   - Tab from the heading puts the focus on the first way in, ringed in the page's accent, 1px wide, 2px outside it.
+ *   - Ctrl+F (Cmd+F on macOS), with the keyboard in the page or on the tab's title, opens no Find in session bar: the
+ *     panel shows no conversation under its sign-in page, so it has no bar then. In the page the key goes to VS Code,
+ *     whose own find box opens over the tab; the step closes it with VS Code's command.
  *   - Picking Claude.ai subscription shows "Signing in…" with the heading focused; once the terminal is open and has
  *     the keyboard, the step is drawn again under the same heading. Back in the page with the focus on nothing, as after
  *     a click on an empty part of it, Esc is Back, to the ways in with the heading focused, and, the focus on nothing
@@ -28,6 +31,9 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const CHANNEL = 'Look';
 const TERMINAL = `Claude Code: Sign In (${CHANNEL})`;
 const TERMINAL_LINE = 'Complete the sign-in in the terminal.';
+const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
+/* VS Code's find box over a webview, shown (as test/vscode/chat/lib/claude-find.js reads it). */
+const VSCODE_FIND = '.simple-find-part-wrapper .simple-find-part.visible';
 const NO_SIGN_IN = Object.freeze({ CLAUDE_CODE_USE_BEDROCK: '0', CLAUDE_CODE_USE_VERTEX: '0', CLAUDE_CODE_USE_FOUNDRY: '0',
   ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', CLAUDE_CODE_OAUTH_TOKEN: '' });
 /* The clay of Claude Code's buttons, mixed with 8% black for the main card. */
@@ -167,6 +173,31 @@ async function run(t) {
     const ring = tabbed && tabbed.ring;
     check(!!ring && tabbed.focused === 'Claude.ai subscription' && ring.visible && ring.color === tabbed.accent && ring.width === '1px' && ring.offset === '2px',
       'Tab puts the focus on Claude.ai subscription, ringed 1px in the page\'s accent 2px outside the card', tabbed || await f.evaluate(measure));
+
+    // L2b. Ctrl+F on the sign-in page: no Find in session bar; in the page the key is VS Code's.
+    const barShown = () => f.evaluate(() => { const b = document.getElementById('claudeFind'); return !!b && !b.hidden; });
+    const vscodeFind = () => page.locator(VSCODE_FIND).count();
+    await f.locator('#clSignIn .signin-logo').first().click();
+    await page.keyboard.press(FIND_KEY);
+    const boxed = await until(async () => ((await vscodeFind()) > 0) || null, 5000);
+    check(!(await barShown()), 'Ctrl+F with the keyboard in the sign-in page opens no Find in session bar', await barShown());
+    check(!!boxed, "the key goes to VS Code, whose own find box opens over the tab", await vscodeFind());
+    check((await f.evaluate(readSignIn)).shown, 'and the sign-in page stays', await f.evaluate(readSignIn));
+    await page.mouse.move(24, 600).catch(() => {});
+    await shot('claude-signin-look-03-find', { features: ['claude-signin-look'], part: EDITOR,
+      expect: 'The same sign-in page with VS Code\'s own find box open at the top right of the tab: a small field with the placeholder "Find", greyed up and down arrows and a close button. No "Find in session" bar of the page\'s, which would be a row with a magnifier and the placeholder "Find in session" under the tab\'s title; the sign-in page is all there under VS Code\'s box.' });
+    await call('await vscode.commands.executeCommand("editor.action.webvieweditor.hideFind"); return true;').catch(() => {});
+    check(!!await until(async () => ((await vscodeFind()) === 0) || null, 5000), "VS Code's command closes its find box again", await vscodeFind());
+    await page.locator(`${EDITOR} .tabs-container .tab.active`).first().focus();
+    await sleep(500);
+    await page.keyboard.press(FIND_KEY);
+    await sleep(800);
+    const titled = { bar: await barShown(), vscodeBox: await vscodeFind() };
+    console.log(`  note  Ctrl+F with the tab's title focused: the page's bar ${titled.bar ? 'opened' : 'did not open'}, VS Code's find box ${titled.vscodeBox ? 'opened' : 'did not open'}`);
+    check(!titled.bar, "Ctrl+F with the tab's title focused opens no Find in session bar either: Find in Conversation does not take the key", titled);
+    await call('await vscode.commands.executeCommand("editor.action.webvieweditor.hideFind"); return true;').catch(() => {});
+    await until(async () => ((await vscodeFind()) === 0) || null, 5000);
+    await f.locator('#clSignIn .signin-logo').first().click();
 
     // L3. Signing in: the heading is the page's focus at once; the terminal then takes the keyboard, and the heading is
     // still the same element. The step notes where the page's focus is then and each time the heading lost it.

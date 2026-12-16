@@ -8,7 +8,10 @@
  * (media/claude-signin.css over media/signin-page.css): the first way in in Claude's clay a shade darker with white
  * words, the quiet ink under the other ways from the foreground and the page, the focus ring in the page's accent; and
  * its keys: the heading keeps the focus while a step is drawn again, and Esc works with the focus on nothing, Back while
- * signing in and Cancel on the ways in. Codex's sign-in page keeps the shared colours.
+ * signing in and Cancel on the ways in. Codex's sign-in page keeps the shared colours. While the sign-in page covers the
+ * conversation the page has no Find in session bar (media/claude-find.js), as the panel then shows its sign-in page
+ * alone: Ctrl+F is VS Code's, and the host's context key for Find in Conversation (src/host/find-bar-tab.js) is off, as
+ * the host part (src/host/claude-extras.js signInUp) says.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -222,4 +225,117 @@ test('Esc is left alone in a dialog over the page, with a modifier, held down, w
   }
   p.press('Escape', { target: p.button('Back') });
   assert.equal(p.part.state().view, 'start', 'on the page itself it is Back');
+});
+
+/* ---- Ctrl+F while the sign-in page covers the conversation: the page has no Find in session bar then, as the Claude
+   Code panel shows its sign-in page alone, and the key is VS Code's; the host's context key says so too ---- */
+
+const ClaudeFind = require('../../media/claude-find.js');
+const HomeDom = require('./home-dom');
+const H = require('../../src/host/claude-extras');
+const { findBarTab } = require('../../src/host/find-bar-tab');
+const { createFakeVscode } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+/* A conversation's page with its Find in session bar and its Claude Code sign-in page, on the stand-in DOM, whose
+   window's keys are heard on the document first, as a listener on the window in the capture phase hears them. */
+function findPage() {
+  if (typeof HomeDom.El.prototype.select !== 'function') HomeDom.El.prototype.select = function select() {};
+  const doc = new HomeDom.Doc();
+  const said = [];
+  const win = {
+    navigator: { platform: 'Linux x86_64' },
+    CSS: { highlights: new Map() },
+    Highlight: class { constructor(...r) { this.ranges = r; } },
+    StaticRange: class { constructor(o) { Object.assign(this, o); } },
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', clipPath: 'none' }),
+    getSelection: () => ({ isCollapsed: true, rangeCount: 0 }),
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    performance: { now: () => 0 },
+    addEventListener(type, fn, capture) { if (type === 'message') said.push(fn); else doc.addEventListener(type, fn, capture); },
+  };
+  const middle = doc.createElement('div');
+  middle.id = 'middle';
+  const log = doc.createElement('main');
+  log.id = 'log';
+  middle.append(log);
+  const input = doc.createElement('textarea');
+  input.id = 'input';
+  doc.body.append(middle, input);
+  const find = ClaudeFind.create({ log, doc, win, back: () => input.focus() });
+  const sent = [];
+  const signIn = Claude.create({ api: { postMessage: (m) => sent.push(m) }, doc, input });
+  input.focus();
+  const ctrlF = (target = doc.activeElement) => target.dispatchEvent(doc.event('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, keyCode: 70, timeStamp: 0 }));
+  const hostFind = () => { for (const fn of said) fn({ data: { type: 'find' } }); };
+  return { doc, find, signIn, sent, input, ctrlF, hostFind, bar: () => doc.getElementById('claudeFind') };
+}
+
+test('while the sign-in page covers the conversation, Ctrl+F is left to VS Code and opens no Find in session bar; before and after, the page takes it', () => {
+  const p = findPage();
+  assert.ok(p.find, 'the page has its bar');
+  assert.equal(p.ctrlF(), false, 'the page takes the key while the conversation shows');
+  assert.equal(p.find.isOpen, true);
+  p.find.close();
+  assert.equal(p.find.isOpen, false);
+  p.signIn.onMessage({ type: 'claudeSignIn', needed: true });
+  assert.equal(p.signIn.state().view, 'start');
+  assert.equal(p.ctrlF(), true, 'on the sign-in page the key is not taken: VS Code gets it');
+  assert.equal(p.find.isOpen, false, 'and no bar opens under the sign-in page');
+  assert.equal(p.bar().hidden, true);
+  assert.equal(p.ctrlF(p.doc.body), true, 'nor with the focus on nothing');
+  p.hostFind();
+  assert.equal(p.find.isOpen, false, 'the host\'s Find opens none either');
+  p.signIn.onMessage({ type: 'claudeSignInState', state: 'pending' });
+  assert.equal(p.ctrlF(), true, 'nor while signing in');
+  assert.equal(p.find.isOpen, false);
+  p.signIn.onMessage({ type: 'claudeSignIn', needed: false });
+  assert.equal(p.signIn.state().view, 'none');
+  assert.equal(p.ctrlF(), false, 'once the page goes the key is the page\'s again');
+  assert.equal(p.find.isOpen, true);
+});
+
+/* The host's part of a Claude Code page whose engine reads the account from `account()`; `read()` has it read again. */
+function host(account, onSignIn) {
+  const vscode = createFakeVscode();
+  vscode.workspace.getConfiguration = () => ({ get: (_k, d) => d, inspect: () => undefined });
+  vscode.workspace.onDidChangeConfiguration = () => ({ dispose() {} });
+  vscode.commands.executeCommand = async () => true;
+  const c = createFakeConversation();
+  Object.assign(c, { engine: 'claude', id: 'conv-find', cwd: '/w', readSessionChanges: async () => ({ files: [] }) });
+  c.options = () => [{ id: 'mode', value: 'default' }];
+  const listeners = new Set();
+  const e = { accountInfo: () => account(), onDidChangeAccountInfo: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } };
+  const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: () => {}, passesWords: true, env: {}, onSignIn });
+  return { x, read: () => { for (const fn of [...listeners]) fn(); } };
+}
+
+test('the host says while the sign-in page covers the conversation and tells each change, and the tab\'s Find key is then VS Code\'s', () => {
+  let links = [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['claude'] }];
+  const told = [];
+  const t = host(() => ({ rows: [], links }), (on) => told.push(on));
+  const tab = { panel: { inSidebar: false }, conversation: { id: 'conv-find', engine: 'claude' }, claudeExtras: t.x };
+  assert.equal(t.x.signInUp(), false, 'nothing before the page is ready');
+  assert.equal(findBarTab('conv-find', [tab]), true);
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.equal(t.x.signInUp(), true, 'no sign-in found: the page shows it');
+  assert.deepEqual(told, [true]);
+  assert.equal(findBarTab('conv-find', [tab]), false, 'the tab in front has no Find in session bar, so Find in Conversation does not take Ctrl+F');
+  t.x.onMessage({ type: 'claudeSignInClose' });
+  assert.equal(t.x.signInUp(), false, 'Cancel puts it away');
+  assert.deepEqual(told, [true, false]);
+  assert.equal(findBarTab('conv-find', [tab]), true, 'and the bar is the tab\'s again');
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth' }, at: 1 });
+  assert.equal(t.x.signInUp(), true, 'a turn refused for want of a sign-in brings it back');
+  links = [];
+  t.read();
+  t.x.onEvent({ type: 'turnEnd', reason: 'endTurn', at: 2 });
+  assert.equal(t.x.signInUp(), false, 'a sign-in found and a turn that ends well take it away');
+  assert.deepEqual(told, [true, false, true, false], 'each change told once');
+  assert.equal(findBarTab('conv-find', [{ ...tab, claudeExtras: { signInUp: () => { throw new Error('gone'); } } }]), true, 'a part that cannot say leaves the bar');
+  t.x.dispose();
+  const INDEX = read('index.js');
+  assert.match(INDEX, /onSignIn: \(\) => noteRename\(\),/, 'the extension reads the context key again on each change');
 });
