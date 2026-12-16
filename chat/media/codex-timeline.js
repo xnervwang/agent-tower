@@ -1010,6 +1010,8 @@
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
       entry.el.classList.add('cx-call');
       marksBack(entry.el);
+      /* chat.js says anew whether the row is open: a gallery's row says whether its images are (galleryRow). */
+      if (entry.el.classList.contains('cx-gallery')) entry.head.setAttribute('aria-expanded', entry.el.classList.contains('cx-gallery-open') ? 'true' : 'false');
       const shell = isShell(item.name);
       const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
       /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
@@ -2513,7 +2515,7 @@
       }
       first.cxShown = true;
       if (added && live && first.cxFollow && typeof strip.scrollTo === 'function') strip.scrollTo({ left: strip.scrollWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
-      first.el.classList.toggle('cx-gallery-open', open);
+      mark(first.el, 'cx-gallery-open', open);
       if (first.head) first.head.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
     /* Marks `box`, an image in `first`'s gallery, ready once it shows and its picture has loaded (cx-ready), which
@@ -2582,9 +2584,12 @@
         const shown = gal.ids.map((id) => byId.get(id)).filter((e) => e && e.el.parentNode);
         if (!shown.length) continue;
         let at = null;
+        /* Kept on the rows (mark): chat.js draws a row again over its own classes whenever its item changes, as a
+           look's does once the usage of the call that made it comes, with nothing new in the log to draw the
+           galleries again. */
         shown.forEach((e, n) => {
-          e.el.classList.toggle('cx-gallery-more', n > 0);
-          e.el.classList.toggle('cx-gallery', n === 0);
+          mark(e.el, 'cx-gallery-more', n > 0);
+          mark(e.el, 'cx-gallery', n === 0);
           if (at && at.nextElementSibling !== e.el) at.after(e.el);
           at = e.el;
           inGallery.add(e);
@@ -2599,7 +2604,7 @@
       }
       for (const e of entries) {
         if (inGallery.has(e) || !e.madeBox) continue;
-        e.el.classList.remove('cx-gallery', 'cx-gallery-more');
+        for (const cls of ['cx-gallery', 'cx-gallery-more', 'cx-gallery-open']) mark(e.el, cls, false);
         if (e.madeBox.parentNode !== e.el && e.head) e.head.after(e.madeBox);
         if (e.cxDisc) e.cxDisc.hidden = true;
       }

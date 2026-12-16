@@ -5,10 +5,9 @@
 'use strict';
 /*
  * The command menu's text sizes and where its list stands when drawn (media/chat.css, media/chat.js renderMenu):
- *   sizes      on a Claude Code or OpenCode page as Claude Code's panel's new look sizes them, relative to the rows'
- *              text: a section's name at 12/13 in weight 500 (600 in a high contrast theme), the words beside a row's
- *              name at .85, Switch model's model at its right at 12/13; on a Codex page as Codex's composer sizes its
- *              list: a section's name and a row's words at 12/13, the name in the usual weight
+ *   sizes      as Claude Code's panel's new look sizes them, relative to the rows' text: a section's name at 12/13
+ *              in weight 500 (600 in a high contrast theme), the words beside a row's name at .85, Switch model's
+ *              model at its right at 12/13; on a Codex page too, the menu being one all the pages share
  *   scrolling  a list opened anew starts at its top, as does the command menu for other words typed; drawn again for
  *              the same words it stays where it was; the lit row comes into view the least way, a section's first row
  *              with the section's name over it and the list's first row with the list at its top
@@ -61,10 +60,13 @@ test("on a Claude Code or OpenCode page the words beside a row's name are 11.05p
   assert.match(PAGE, /const row = el\('div', `menu-item slash panel\$\{it\.page \? ' page' : ''\}/);
 });
 
-test("on a Codex page a section's name and a row's words are 12px in the usual weight, as Codex's composer sizes its list", () => {
-  const codex = ruleOf('body[data-agent="Codex"] #menu[data-kind="slash"] :is(.model-group-label.panel-section, .menu-item.slash .menu-desc)');
-  assert.equal(px(codex['font-size']), 12);
-  assert.equal(codex['font-weight'], undefined, 'no weight of its own: the heading keeps the usual one');
+test("on a Codex page a section's name is 12px at weight 500 and a row's words 11.05px, as on the other pages", () => {
+  const head = ruleOf('body[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section');
+  assert.equal(px(head['font-size']), 12);
+  assert.equal(head['font-weight'], '500');
+  assert.equal(ruleOf('body.vscode-high-contrast[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section')['font-weight'], '600',
+    'heavier in a high contrast theme, as on the other pages');
+  assert.equal(px(ruleOf('body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc')['font-size']), 11.05);
 });
 
 /* ---------- scrolling ---------- */

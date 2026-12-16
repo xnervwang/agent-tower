@@ -3750,7 +3750,8 @@ async function main() {
     if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('page-files')) await require('./lib/page-files').run({ page, call, check, shot, until, sleep, frameWith });
-    /* Last: it restarts the extension host. */
+    /* It restarts the extension host, so the steps after it each open the pages they look at and rely on nothing an
+       earlier step left. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
     /* Windows only: the banner of Codex's Windows sandbox setup, on the stand-in app-server. */
     if (!real && step('cx-winsandbox')) await require('./lib/cx-winsandbox').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
@@ -3805,6 +3806,8 @@ async function main() {
     /* A message the window sends a Codex conversation while the trust dialog of the work plan hooks is open: its page says what
        it waits for over the message box, on the stand-in app-server (lib/cx-trustwait.js). */
     if (!real && step('cx-trustwait')) await require('./lib/cx-trustwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
+    /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
+    if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('host-autostop-reload')) {
       /* A window of its own for lib/host-autostop-reload.js, which reloads it: a home, a chat home and a Codex home of its
          own, as for host-autostop, its Claude Code channel the stand-in claude program, and the processes idle sooner
@@ -3837,6 +3840,11 @@ async function main() {
     /* The lines of Claude Code's request card for a file: their code in the theme's colours and what a changed line changed
        marked, in a dark and a light theme and not applied, on the stand-in claude program (lib/claude-card-diff.js). */
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A narrow chat's log on a Codex, a Claude Code and an OpenCode page: a notice and a thinking row stay inside its column. */
+    if (!real && step('narrow-log-lines')) await require('./lib/narrow-log-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
+    if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

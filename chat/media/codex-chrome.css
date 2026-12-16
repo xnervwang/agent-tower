@@ -483,6 +483,40 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
     min-width: 54px;
   }
 }
+/* Plan and IDE context, Codex's own switches, give their words up before anything else in the row gives way, as
+   Codex's composer footer gives up the words of its lesser controls: each keeps its icon and takes for its words only
+   the room the row has left, up to its own width, so that the model keeps its name as on the other pages; where the row
+   is no wider than 440px, the width at which Codex's footer hides its Plan label, each shows its icon alone. */
+body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx {
+  box-sizing: border-box;
+  flex: 100 1 28px;
+  min-width: 28px;
+  max-width: max-content;
+}
+body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon {
+  flex: none;
+}
+body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container tools (max-width: 440px) {
+  body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
+    display: none;
+  }
+}
+/* Narrower still, where the row has no room for the sub-agent filter's words even once those two show their icons
+   alone, the filter's words are cut short too, as Codex cuts short the value of a control in its footer, rather than
+   the row running past the box. */
+@container tools (max-width: 400px) {
+  body.cx-chrome #tools #subBtn {
+    box-sizing: border-box;
+    flex-shrink: 1;
+    min-width: 32px;
+  }
+}
 .cx-mode.warn {
   color: var(--vscode-editorWarning-foreground);
 }

@@ -137,8 +137,12 @@ const NEEDS = {
   'claude-quiet-closed': [],
   'host-autostop': [],
   'cx-trustwait': [],
+  'cx-tl-gallery-live': [],
   'host-autostop-reload': [],
   'claude-card-diff': [],
+  'narrow-log-lines': [],
+  'cx-find': [],
+  'host-held': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

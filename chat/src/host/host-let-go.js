@@ -1,0 +1,155 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A conversation the Agent Tower background process (the conversation host, src/agent-host/host.js) still has open,
+ * opened in a window that runs its conversations itself (agentTower.chat.runInBackground off), as a tab restored after
+ * the setting was turned off and the window reloaded. Only one program may run a conversation, and the engines in this
+ * window take the host's for another window's, so the window asks the host to let go of it first (its letGo request).
+ * One that does nothing is closed there at once, its program stopping, and opens here. One that runs a turn, waits for
+ * an answer or runs work in the background is closed there once that is over, which stops nothing it does: until then
+ * opening it fails with an `elsewhere` error whose `background` is what it does there and whose words say so, and the
+ * tab shows its history as the host has it (peek), read again whenever the host's account of it changes, and opens it
+ * once the host has let go of it. One a window that uses the host shows, or one the host does not have, opens as it
+ * would otherwise, its engine deciding.
+ *
+ * A conversation the host has just let go of can still be held by its program for a moment, as Claude Code's exits or
+ * Codex keeps its lock: opening it is tried again while its engine says it is open elsewhere, for at most waitMs, and
+ * after that it fails as `leaving` (the engine tells when it is free, as Codex's does, and the tab is tried again every
+ * leaveRetryMs besides).
+ *
+ * createHostLetGo(deps)
+ *   deps.rows()                  optional: the host's rows (src/agent-host/alive.js list()); this machine's host by default
+ *   deps.ask(method, params)     optional: src/agent-host/remote.js askHost on this machine's folder by default: the
+ *                                host's answer, or null when none runs; never starts a host
+ *   deps.log(line), sleep(ms), now(), waitMs, stepMs, everyMs, leaveMs, leaveRetryMs   optional
+ * Returns:
+ *   open(id, openHere, engine)   Promise of openHere()'s once nothing of the host's is in the way, as above
+ *   history(id)                  Promise of the conversation's events as the host has them, or null
+ *   watch(id, { gone, changed }) gone() once the host no longer has the conversation open, after it had it (or every
+ *                                leaveRetryMs for one that is `leaving`), changed({ state, words }) when the host's
+ *                                account of it changes, `words` what the tab says for that state ('' for one it lets
+ *                                go of now); returns { dispose }
+ */
+
+/* How long opening a conversation the host has let go of is tried again while its engine says it is open elsewhere. */
+const WAIT_MS = 15000;
+const STEP_MS = 500;
+/* How often a tab waiting for the host reads the host's account of the conversation. */
+const EVERY_MS = 2000;
+/* How long after the host let go of a conversation its engine's refusal is taken for its program letting go: Codex keeps
+   its lock about a minute (src/engines/codex/holders.js LET_GO_MS). */
+const LEAVE_MS = 90000;
+const LEAVE_RETRY_MS = 20000;
+
+const WHERE = 'the Agent Tower background process';
+/* What the tab says while the host has the conversation, by what it does there. */
+const SINCE = 'from when agentTower.chat.runInBackground was on';
+const WORDS = Object.freeze({
+  working: `Running in ${WHERE}, ${SINCE}. This tab opens it here once it is done there.`,
+  background: `Running work in the background in ${WHERE}, ${SINCE}. This tab opens it here once that is done.`,
+  waiting: `Waiting for an answer in ${WHERE}, ${SINCE}. To answer it, turn that setting on again and reload the window.`,
+  leaving: `The Agent Tower background process is letting go of this conversation. This tab opens it here shortly.`,
+});
+
+/* The error opening conversation `id` fails with while the host has it, doing `state`. */
+function backgroundError(state, engine) {
+  const s = Object.prototype.hasOwnProperty.call(WORDS, state) ? state : 'working';
+  return Object.assign(new Error(WORDS[s]), { code: 'elsewhere', where: WHERE, retryable: true, background: s, ...(engine ? { engine } : {}) });
+}
+
+function createHostLetGo(deps = {}) {
+  const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
+  const sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const now = deps.now || Date.now;
+  const waitMs = deps.waitMs > 0 ? deps.waitMs : WAIT_MS;
+  const stepMs = deps.stepMs > 0 ? deps.stepMs : STEP_MS;
+  const everyMs = deps.everyMs > 0 ? deps.everyMs : EVERY_MS;
+  const leaveMs = deps.leaveMs > 0 ? deps.leaveMs : LEAVE_MS;
+  const leaveRetryMs = deps.leaveRetryMs > 0 ? deps.leaveRetryMs : LEAVE_RETRY_MS;
+  let alive = null;
+  const rows = deps.rows || (() => {
+    if (!alive) alive = require('../../../src/agent-host/alive').createAlive({ instancesDir: require('../../../src/agent-host/dirs').dirs().instances, everyMs: 250 });
+    return alive.list();
+  });
+  const ask = deps.ask || ((method, params) => require('../../../src/agent-host/remote').askHost(method, { params }));
+  const rowOf = (id) => { try { return (rows() || []).find((r) => r && r.sessionId === id) || null; } catch (_) { return null; } };
+  /* When the host let go of each conversation, or said it would: until leaveMs after, its engine's refusal is taken for
+     the host's program letting go of it. */
+  const letAt = new Map();
+
+  async function open(id, openHere, engine = '') {
+    const row = rowOf(id);
+    if (row && row.attached === 0) {
+      let a = null;
+      try { a = await ask('letGo', { id }); } catch (e) { log(`asking the background process to let go of ${id}: ${(e && e.message) || e}`); }
+      const outcome = a && typeof a.outcome === 'string' ? a.outcome : '';
+      if (outcome === 'released' || outcome === 'later') {
+        letAt.set(id, now());
+        log(outcome === 'released' ? `the background process let go of ${id}, which opens here` : `the background process lets go of ${id} once it is ${a.state === 'waiting' ? 'answered and ' : ''}done`);
+      }
+      if (outcome === 'later') throw backgroundError(String(a.state || ''), row.engine || engine);
+    }
+    const since = letAt.get(id);
+    if (since === undefined) return openHere();
+    const began = now();
+    for (;;) {
+      try {
+        const c = await openHere();
+        letAt.delete(id);
+        return c;
+      } catch (e) {
+        if (!e || e.code !== 'elsewhere' || e.background) throw e;
+        if (now() - since > leaveMs) { letAt.delete(id); throw e; }
+        if (now() - began >= waitMs) throw backgroundError('leaving', e.engine || row && row.engine || engine);
+        await sleep(stepMs);
+      }
+    }
+  }
+
+  async function history(id) {
+    try {
+      const r = await ask('peek', { id });
+      return r && Array.isArray(r.events) ? r.events : null;
+    } catch (e) {
+      log(`reading ${id} from the background process: ${(e && e.message) || e}`);
+      return null;
+    }
+  }
+
+  function watch(id, { gone = () => {}, changed = () => {} } = {}) {
+    const stampOf = (r) => (r ? JSON.stringify([r.state, r.attached, r.lastActiveAt, r.lastReplyAt || 0, r.waitingFor || null]) : '');
+    const first = rowOf(id);
+    let had = !!first;
+    let stamp = stampOf(first);
+    let last = now();
+    let done = false;
+    const timer = setInterval(() => {
+      if (done) return;
+      const r = rowOf(id);
+      if (r) {
+        had = true;
+        const s = stampOf(r);
+        if (s !== stamp) {
+          stamp = s;
+          const words = Object.prototype.hasOwnProperty.call(WORDS, r.state) ? WORDS[r.state] : '';
+          try { changed({ state: r.state, words }); } catch (_) { /* the next change tells it again */ }
+        }
+        return;
+      }
+      const leaving = letAt.has(id) && now() - last >= leaveRetryMs;
+      if (!had && !leaving) return;
+      had = false;
+      last = now();
+      try { gone(); } catch (_) { /* the tab tries again on its own */ }
+    }, everyMs);
+    if (typeof timer.unref === 'function') timer.unref();
+    return { dispose() { done = true; clearInterval(timer); } };
+  }
+
+  return { open, history, watch };
+}
+
+module.exports = { createHostLetGo, backgroundError, WORDS, WHERE };

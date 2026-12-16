@@ -67,7 +67,8 @@ async function run(t) {
   const home = path.join(work, 'codex-home');
   fs.mkdirSync(home, { recursive: true });
   const config = path.join(home, 'config.toml');
-  await setting('agentTower.chat.codex.channels', [{ name: 'Codex', program: process.execPath, args: [FAKE],
+  /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
+  await setting('agentTower.chat.codex.channels', [{ name: 'Trust stand-in', program: process.execPath, args: [FAKE],
     env: { FAKE_CODEX_EXTRA: PLUGINS, CODEX_HOME: home, FAKE_CODEX_LOG: path.join(work, 'app-server.jsonl') } }]);
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});

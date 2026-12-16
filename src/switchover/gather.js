@@ -122,15 +122,26 @@ const isRealDir = (p) => { const s = lstatOr(p); return !!s && s.isDirectory(); 
 const codexPlusDirs = (home) => CODEX_OLD.slice(1).map((o) => path.join(home, 'plugins', 'data', o.data)).filter(isRealDir);
 const codexPlusCopies = (home) => namesIn(home).filter((n) => RESCUE.test(n) && isRealDir(path.join(home, n))).map((n) => path.join(home, n)).sort();
 const codexPlusSources = (home, ap) => [...codexPlusDirs(home), ...(isRealDir(precopyOf(ap, 'codex')) ? [precopyOf(ap, 'codex')] : []), ...codexPlusCopies(home)];
-/* The conversations of `sources` whose plan mergePlans() would copy into `target`: each one's newest group with a plan
-   that parses, where `target` has no such group or one older by more than a millisecond. */
-function codexPending(target, sources) {
-  const have = codexPlans.groupsIn(target);
+/* Each conversation's group of `sources` (codexPlans.groupsIn) whose plans parse: one that holds a plan before one that
+   does not, then the newest. Map of key -> group. */
+function codexBest(sources) {
   const best = new Map();
   for (const dir of sources) {
-    for (const [key, g] of codexPlans.groupsIn(dir)) { const b = best.get(key); if (g.plan && (!b || g.time > b.time)) best.set(key, g); }
+    for (const [key, g] of codexPlans.groupsIn(dir)) {
+      const b = best.get(key);
+      if (g.plan && (!b || (holdsPlan(g.id, g.files) !== holdsPlan(b.id, b.files) ? holdsPlan(g.id, g.files) : g.time > b.time))) best.set(key, g);
+    }
   }
-  return [...best].filter(([key, g]) => { const mine = have.get(key); return !mine || !mine.plan || g.time > mine.time + 1; }).map(([, g]) => g.id);
+  return best;
+}
+/* The conversations of `sources` whose plan the gather would copy into `target`: those mergePlans() copies, where
+   `target` has no group with a plan that parses or one older by more than a millisecond, and those fillCodex() fills. */
+function codexPending(target, sources) {
+  const have = codexPlans.groupsIn(target);
+  return [...codexBest(sources)].filter(([key, g]) => {
+    const mine = have.get(key);
+    return !mine || !mine.plan || (holdsPlan(g.id, g.files) && !holdsPlan(mine.id, mine.files)) || g.time > mine.time + 1;
+  }).map(([, g]) => g.id);
 }
 
 /*
@@ -816,6 +827,8 @@ function makeRun(c, command, apply, { print = () => {}, stopAt = '', exit = (cod
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/* plural() as the owner of what follows it: 1 conversation's, 2 conversations'. */
+const possessive = (n, one, many = `${one}s`) => `${plural(n, one, many)}${n === 1 ? '\'s' : '\''}`;
 const listOf = (items) => (items.length ? items.join(', ') : 'none');
 
 /* ---------------------------------------------------------------------------------------------------------------- */
@@ -1105,18 +1118,51 @@ function groupsOf(run, dir) {
   return out;
 }
 
+/* Whether `files`, the group of conversation `id` in a plan folder, hold its plan: <id>.json or closed/<id>.json. */
+const holdsPlan = (id, files) => files.some((f) => f === `${id}.json` || f === `closed/${id}.json`);
+
+/*
+ * Copies into `target` the files of a source's group `g` ({ dir, files }) that the target does not have, or has an older
+ * copy of (by a millisecond or more), for a conversation whose group in the target holds no plan. Such a group is
+ * what a window that lists the conversations before its gather starts leaves there: a title record of each
+ * (chat/src/host/title-record.js), newer than anything of the old extensions', which would otherwise keep the whole
+ * group out. Returns the files copied, or due.
+ */
+function fillGroup(run, target, g) {
+  const out = [];
+  for (const rel of g.files) {
+    const from = join(g.dir, rel), dst = join(target, rel);
+    const st = statOr(from), d = statOr(dst);
+    if (!st || (d && st.mtimeMs - d.mtimeMs < 1)) continue;
+    if (run.apply) {
+      try { copyKeep(from, dst, st); } catch (err) { if (!vanishedError(err) || lstatOr(from)) throw err; continue; }
+      run.written.add(dst);
+    }
+    out.push(rel);
+  }
+  return out;
+}
+
 /*
  * The plans of the chat page's OpenCode conversations, merged as plugin-plans.js merges Codex's: a conversation's
- * files move as one group, from the source that wrote one of them last, unless the target's group is as new. The
- * other folders (retitle/, stewards-told/) are merged file by file. Returns { copied: [id], expect: [id], files }.
+ * files move as one group, from the source with a plan of it that wrote one of them last, unless the target's group
+ * is as new; a target group that holds no plan is filled file by file (fillGroup). The other folders (retitle/,
+ * stewards-told/) are merged file by file. Returns { copied: [id], expect: [id], plans: [id], loose }, `plans` the
+ * conversations of `expect` whose plan the target must have.
  */
 function mergeChatPlans(run, target, sources) {
   const best = new Map();
-  for (const src of sources) for (const [k, g] of groupsOf(run, src)) { const b = best.get(k); if (!b || g.time > b.time) best.set(k, g); }
+  for (const src of sources) {
+    for (const [k, g] of groupsOf(run, src)) {
+      const b = best.get(k);
+      if (!b || (holdsPlan(k, g.files) !== holdsPlan(k, b.files) ? holdsPlan(k, g.files) : g.time > b.time)) best.set(k, g);
+    }
+  }
   const have = groupsOf({ unparsed: [] }, target);
   const copied = [];
   for (const [k, g] of best) {
     const h = have.get(k);
+    if (h && !holdsPlan(k, h.files)) { if (fillGroup(run, target, g).length) copied.push(k); continue; }
     if (h && g.time - h.time < 1) continue;
     copied.push(k);
     if (!run.apply) continue;
@@ -1127,7 +1173,7 @@ function mergeChatPlans(run, target, sources) {
     }
   }
   const loose = mergeFiles(run, target, sources, (rel, d) => (d ? rel === 'closed' : groupOf(rel) !== null));
-  return { copied, expect: [...best.keys()], loose };
+  return { copied, expect: [...best.keys()], plans: [...best].filter(([k, g]) => holdsPlan(k, g.files)).map(([k]) => k), loose };
 }
 
 /* Rewrites the absolute paths in every JSON file under `dirs`, keeping each file's times. Returns the files changed. */
@@ -1240,6 +1286,23 @@ function gatherClaude(run) {
   }
 }
 
+/*
+ * After mergePlans(): the conversations whose group in `target` still holds no plan, while a group of `sources` holds
+ * one, filled from that group file by file (fillGroup). mergePlans() keeps a target group as new as the sources' though
+ * it holds only side files, such as the title record a window writes for each conversation it lists before its gather
+ * starts, and of the sources it takes the newest group, which may be another such record. Returns the ids filled.
+ */
+function fillCodex(run, target, sources) {
+  const have = codexPlans.groupsIn(target);
+  const out = [];
+  for (const [key, g] of codexBest(sources)) {
+    const mine = have.get(key);
+    if (!holdsPlan(g.id, g.files) || (mine && holdsPlan(mine.id, mine.files))) continue;
+    if (fillGroup(run, target, g).length) out.push(g.id);
+  }
+  return out;
+}
+
 /* Step 3: each CODEX_HOME's Codex plans. */
 function gatherCodex(run) {
   const { c } = run;
@@ -1253,21 +1316,22 @@ function gatherCodex(run) {
     if (!sources.length) { run.say('    no plans of Agent Plus or Codex Plus here'); continue; }
     run.say(`    from ${sources.join(', ')}`);
     /* The copies the uninstalls left, Codex Plus's in the CODEX_HOME and Agent Plus's in its backup folder: every one is
-       a source above. Each conversation comes from the one that wrote it last (plugin-plans.js mergePlans). */
+       a source above. Each conversation comes from the one that wrote it last (plugin-plans.js mergePlans), and one
+       whose plan the target still lacks then from the newest that has it (fillCodex). */
     const copies = [...codexPlusCopies(x.dir), ...backups].filter((d) => sources.includes(d));
     if (copies.length) {
       run.say(`    of them, ${plural(copies.length, 'copy', 'copies')} the uninstalls left (Codex Plus's, then Agent Plus's, each oldest first): `
         + `${copies.map((d) => `${d} (${plural([...codexPlans.groupsIn(d).values()].filter((g) => g.plan).length, 'conversation')})`).join(', ')}`);
     }
-    const ids = new Set();
-    for (const d of sources) for (const g of codexPlans.groupsIn(d).values()) if (g.plan) ids.add(g.id.toLowerCase());
+    const best = codexBest(sources);
     let due = codexPending(target, sources);
     if (due.length && run.apply) {
       try {
         const r = codexPlans.mergePlans(target, sources);
-        due = r.copied;
         for (const s of r.skipped) run.say(`    left out ${s.id}: ${s.why}`);
         for (const id of r.copied) run.written.add(path.join(target, `${id}.json`));
+        const filled = fillCodex(run, target, sources);
+        due = [...new Map([...r.copied, ...filled].map((id) => [id.toLowerCase(), id])).values()];
       } catch (e) { run.problem(`merging the Codex plans into ${target}: ${msgOf(e)}`); }
     }
     run.say(`    ${plural(due.length, 'conversation')} to copy${due.length ? `: ${relList(due)}` : ''}`);
@@ -1275,7 +1339,9 @@ function gatherCodex(run) {
     const extras = mergeFiles(run, target, [own], (rel, d) => NOT_CARRIED.has(rel.split('/')[0])
       || (d ? rel === codexPlans.CLOSED_DIR : !rel.includes('/') && codexPlans.SIDE_FILE.test(rel)));
     if (extras.copied.length) run.say(`    and from ${own}: ${relList(extras.copied)}`);
-    run.expects.push({ kind: 'codex', what: `Codex plans in ${x.dir}`, target, items: [...ids] });
+    const planned = (g) => holdsPlan(g.id, g.files);
+    run.expects.push({ kind: 'codex', what: `Codex plans in ${x.dir}`, target, items: [...best].filter(([, g]) => !planned(g)).map(([key]) => key) });
+    run.expects.push({ kind: 'plans', what: `Codex plans in ${x.dir}`, target, items: [...best.values()].filter(planned).map((g) => g.id) });
     run.expects.push({ kind: 'files', what: `the rest of Agent Plus's Codex plan folder in ${x.dir}`, target, items: extras.expect });
   }
 }
@@ -1396,11 +1462,12 @@ function gatherChat(run, finishing) {
   const useOap = !c.opts.noOpencodeAgentPlus;
   const planSources = [path.join(c.apChat, 'plans'), useOap ? path.join(c.oap, 'plans') : ''];
   const plans = mergeChatPlans(run, path.join(c.towerChat, 'plans'), planSources);
-  run.say(`    ${plural(plans.copied.length, 'conversation')}' plans to copy into plans/${useOap ? ` (with ${path.join(c.oap, 'plans')})` : ''}${plans.loose.copied.length ? `, and ${plural(plans.loose.copied.length, 'other file')}` : ''}`);
+  run.say(`    ${possessive(plans.copied.length, 'conversation')} plans to copy into plans/${useOap ? ` (with ${path.join(c.oap, 'plans')})` : ''}${plans.loose.copied.length ? `, and ${plural(plans.loose.copied.length, 'other file')}` : ''}`);
   run.count('chat', plans.copied.length);
   run.count('files', plans.loose.copied.length);
   run.expects.push({ kind: 'files', what: 'the chat page\'s folder', target: c.towerChat, items: rest.expect });
-  run.expects.push({ kind: 'groups', what: 'the chat page\'s plans', target: path.join(c.towerChat, 'plans'), items: plans.expect });
+  run.expects.push({ kind: 'groups', what: 'the chat page\'s plans', target: path.join(c.towerChat, 'plans'), items: plans.expect.filter((k) => !plans.plans.includes(k)) });
+  run.expects.push({ kind: 'plans', what: 'the chat page\'s plans', target: path.join(c.towerChat, 'plans'), items: plans.plans });
   run.expects.push({ kind: 'files', what: 'the chat page\'s plan records', target: path.join(c.towerChat, 'plans'), items: plans.loose.expect });
   if (useOap) {
     const scratch = mergeFiles(run, path.join(c.towerChat, 'scratch'), [path.join(c.oap, 'scratch')]);
@@ -1566,7 +1633,8 @@ function verifyGather(run) {
     const missing = missingOf(x);
     if (missing.length) { run.problem(`${x.what}: ${x.target} lacks ${relList(missing)}`); bad++; }
   }
-  if (run.unparsed.length) run.say(`  note: ${plural([...new Set(run.unparsed)].length, 'JSON file')} that do not parse were left out: ${relList([...new Set(run.unparsed)], 6)}`);
+  const unparsed = [...new Set(run.unparsed)];
+  if (unparsed.length) run.say(`  note: ${plural(unparsed.length, 'JSON file')} that ${unparsed.length === 1 ? 'does' : 'do'} not parse ${unparsed.length === 1 ? 'was' : 'were'} left out: ${relList(unparsed, 6)}`);
   run.say(bad ? `  ${plural(bad, 'check')} failed` : `  every written JSON file parses, and every target has all ${plural(run.expects.reduce((n, x) => n + x.items.length, 0), 'item')} of its sources`);
 }
 
@@ -1602,6 +1670,7 @@ function missingOf(x) {
   if (x.kind === 'files') return x.items.filter((rel) => !isTempWrite(rel) && !lstatOr(join(x.target, rel)));
   if (x.kind === 'codex') { const have = codexPlans.groupsIn(x.target); return x.items.filter((id) => !have.has(id)); }
   if (x.kind === 'groups') { const have = groupsOf({ unparsed: [] }, x.target); return x.items.filter((k) => !have.has(k)); }
+  if (x.kind === 'plans') return x.items.filter((id) => !isFile(join(x.target, `${id}.json`)) && !isFile(join(x.target, `closed/${id}.json`)));
   if (x.kind === 'choices') { const have = readChoices(x.target) || {}; return x.items.filter((id) => !Object.prototype.hasOwnProperty.call(have, id)); }
   if (x.kind === 'stewards') { const t = readJson(x.target); const s = (t && t.stewards) || {}; return x.items.filter((k) => !Object.prototype.hasOwnProperty.call(s, k)); }
   return [];

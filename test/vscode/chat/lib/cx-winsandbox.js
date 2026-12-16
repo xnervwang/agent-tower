@@ -67,7 +67,8 @@ async function run(t) {
   fs.writeFileSync(handler, HANDLER);
   const asked = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } })
     .filter((r) => r.method === method).length : 0);
-  await setting('agentTower.chat.codex.channels', [{ name: 'Codex', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: handler, FAKE_CODEX_LOG: log } }]);
+  /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
+  await setting('agentTower.chat.codex.channels', [{ name: 'Sandbox stand-in', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: handler, FAKE_CODEX_LOG: log } }]);
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     await sleep(1500);

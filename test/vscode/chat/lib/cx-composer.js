@@ -229,8 +229,19 @@ async function menu(t) {
   const under = (m, s) => (m ? m.rows.filter((r) => r.section === s).map((r) => r.text) : []);
   check(!!all && under(all, 'Settings').some((x) => /^Extension settings\b/.test(x)) && under(all, 'Codex').length > 0,
     'the "/" menu of a Codex page lists Extension settings under Settings, as every agent\'s page does, beside Codex\'s own section', all);
-  await shot('cx-composer-slash', { features: ['codex slash extension settings'], part: EDITOR,
-    expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
+  const sizes = await chat.evaluate(() => {
+    const menu = document.getElementById('menu');
+    const of = (n) => (n ? { size: parseFloat(getComputedStyle(n).fontSize), weight: getComputedStyle(n).fontWeight, text: n.textContent.trim() } : null);
+    const row = menu.querySelector('.menu-item.slash');
+    return { row: row ? parseFloat(getComputedStyle(row).fontSize) : 0, head: of(menu.querySelector('.panel-section')),
+      note: of([...menu.querySelectorAll('.menu-item.slash .menu-desc')].find((d) => d.textContent.trim())) };
+  });
+  const near = (got, want) => !!got && Math.abs(got.size - want) < 0.06;
+  check(near(sizes.head, sizes.row * 12 / 13) && sizes.head.weight === '500',
+    `a section's name is ${(sizes.row * 12 / 13).toFixed(2)}px in weight 500, 12/13 of the rows' ${sizes.row}px, as on a Claude Code page`, sizes);
+  check(near(sizes.note, sizes.row * 0.85), `the words beside a row's name are ${(sizes.row * 0.85).toFixed(2)}px, .85 of the rows' text, as on a Claude Code page`, sizes);
+  await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
+    expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
   check(!!ext && !!ext.rows[0] && /^Extension settings\b/.test(ext.rows[0].text) && ext.rows[0].lit && ext.rows[0].section === 'Settings',
     '"/ext" puts Extension settings first, lit, under Settings', ext);
@@ -350,6 +361,26 @@ async function pageStep(t) {
   const after = await until(() => left([LAST]).then((x) => (x.length ? null : true)), 9000);
   console.log(`  note  back over the log, that toast ${after ? 'went' : 'was still shown 9 s later'}`);
   /* Any left are closed by their ×, so that they are not in the next picture. */
+  await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
+
+  /* A PDF dropped on the page, a file Codex takes none of from the computer: one toast says so, once. */
+  const dropped = await chat.evaluate(() => {
+    const dt = new DataTransfer();
+    /* A PDF's start, its second line the bytes a PDF puts there to say it is binary, so it does not read as text. */
+    dt.items.add(new File([new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10])], 'notes.pdf', { type: 'application/pdf' }));
+    const ev = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+    document.getElementById('input').dispatchEvent(ev);
+    return ev.defaultPrevented;
+  });
+  const refusal = (r) => r.toasts.filter((x) => x.text.startsWith('Couldn’t attach notes.pdf.'));
+  const said = await until(() => chat.evaluate(readToasts).then((r) => (refusal(r).length ? r : null)), 5000);
+  /* Two frames later, for any other toast the same drop would add. */
+  await chat.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const once = await chat.evaluate(readToasts);
+  check(dropped && !!said && refusal(once).length === 1 && /Only PNG, JPG, GIF, WebP/.test(refusal(once)[0].text),
+    'a PDF dropped on the page is refused in one toast, which says which files work', { dropped, toasts: once.toasts });
+  await shot('cx-composer-pdf-refused', { features: ['codex-pdf-refused-once'], settle: 100,
+    expect: 'At the top of the Codex page, one toast with a close ×: "Couldn’t attach notes.pdf. Only PNG, JPG, GIF, WebP, and common text files work." and how to give the file instead. The same words are not shown in a second toast, and no card for notes.pdf is over the message box.' });
   await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
 
   /* The button back to the end, on a log long enough to scroll. */

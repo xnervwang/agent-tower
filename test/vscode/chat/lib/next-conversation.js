@@ -126,7 +126,10 @@ async function run(t) {
       await shot('next-03-past-new', { features: ['next conversation'], part: LIST,
         expect: 'Agent Tower\'s session list with a "New conversation" row near the top that is not highlighted, and the row of the active chat tab, below it, marked as the one in front.' });
       const sidePage = await pageIn(part, '#input');
-      if (sidePage) await sidePage.click('#log').catch(() => sidePage.click('#input').catch(() => {}));
+      /* A Claude Code page with no sign-in shows its sign-in page over the whole page once the host has read the
+         account, which may be before or after this click, and the page under it takes no clicks then. The click goes to
+         the page's top left corner, where neither has a control. */
+      if (sidePage) await sidePage.click('body', { position: { x: 4, y: 4 } }).catch(() => {});
       check(!!sidePage && !!await until(async () => ((await current()) === N) || null, 10000), 'a click into the sidebar\'s page puts its new conversation in front', await now());
       await step(-1);
       check(!!await until(async () => { const n = await now(); return n.list === U && n.tab === U ? n : null; }, 10000),

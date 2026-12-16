@@ -1,0 +1,38 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A thinking row in a log too narrow for it, on every agent's page: its time, its delay, its model and its words wrap
+ * as Claude Code Plus wraps the stamp it puts before a thinking row (after the time, after each "·", each part whole),
+ * and the words stay with their arrow, as the Claude Code panel's new look keeps them in one box. Nothing of the row
+ * runs past the log's right edge.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
+
+test('a thinking row breaks only after its time, its delay, the dot and its model, on every page', () => {
+  assert.match(rule('details.reasoning:not(.aside) > summary'), /white-space: nowrap;/, 'nowhere else, so the arrow stays with the words');
+  const breaks = rule('details.reasoning:not(.aside) > summary > :is(.time, .elapsed, .call-figures)::after');
+  assert.match(breaks, /content: '\\200b';/, 'a break that shows nothing');
+  assert.match(breaks, /white-space: normal;/, 'that the row may take');
+  assert.ok(!/body\[data-agent[^{]*details\.reasoning:not\(\.aside\) > summary/.test(CSS), 'the same on Codex, Claude Code and OpenCode pages');
+});
+
+test("a thinking row's dot ends its line, as in Claude Code Plus, and a call's figures are written as before", () => {
+  const dot = rule('body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .elapsed + .call-figures::before');
+  assert.match(dot, /content: '\\00a0\\00b7\\00a0\\200b';/, 'glued to the delay, the break after it');
+  assert.match(dot, /white-space: normal;/);
+  assert.match(rule('body:not([data-off~="timestamps"]) .elapsed + .call-figures::before'), /content: ' \\00b7  ';/, "a call's row keeps its own");
+});
+
+test("a hook's feedback and a notice, drawn as a thinking row, keep their own wrapping", () => {
+  assert.match(rule('details.reasoning.aside > summary .label'), /overflow-wrap: anywhere;/);
+  assert.ok(!/details\.reasoning > summary \{[^}]*white-space/.test(CSS), 'no rule for every thinking row');
+});

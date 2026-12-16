@@ -354,6 +354,9 @@ function start(context, log, gate, channel, core) {
      conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
   const inHost = vscode.workspace.getConfiguration(brand.prefix).get('runInBackground', true) !== false;
   if (inHost) log('conversations run in the background conversation host');
+  /* With the setting off, a conversation the conversation host still has open, as one it ran while the setting was on,
+     is let go of there before it opens here (src/host/host-let-go.js). */
+  const hostLetGo = inHost ? null : require('./src/host/host-let-go').createHostLetGo({ log });
   /* The conversations the conversation host has open, read from its state file (src/agent-host/alive.js): one whose tab
      closed while its agent goes on counts as open, and its engine is known from there when this window has not listed
      it. Nothing while the conversations run in this window. */
@@ -572,7 +575,8 @@ function start(context, log, gate, channel, core) {
           /* The window's folders, none or more: where a Codex conversation whose own folder is gone goes on. */
           const here = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
           if (backend.engineOf(id) === 'codex') beforeCodex();
-          inner = await backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
+          const openHere = () => backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
+          inner = await (hostLetGo ? hostLetGo.open(id, openHere, backend.engineOf(id)) : openHere());
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
           usedEngine(backend.engineOf(id) || 'opencode', e);
@@ -2306,6 +2310,7 @@ function start(context, log, gate, channel, core) {
     heldPage: (panel, held) => showHeld(panel, held),
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
+    ...(hostLetGo ? { watchBackground: (id, on) => hostLetGo.watch(id, on), backgroundHistory: (id) => hostLetGo.history(id) } : {}),
     engineOf: (id) => backend.engineOf(id),
     /* A tab that found no OpenCode, or one too old that the path setting does not name, offers to download it, where a
        download is published; the download then opens it (refound()), and the page leaves out the sentence that names

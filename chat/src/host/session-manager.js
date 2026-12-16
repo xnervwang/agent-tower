@@ -107,7 +107,8 @@ const modelOf = (conv) => {
 };
 /* What an engine's error (an EngineError of src/engines/contract.js) says beyond its message, for the tab that shows it:
    its code, such as 'elsewhere', and for that code where the conversation is open and whether opening it again may
-   work. Fields of the wrong type are left out. */
+   work, and what it does in the Agent Tower background process when that has it (src/host/host-let-go.js). Fields of
+   the wrong type are left out. */
 const failureOf = (err) => {
   const out = {};
   if (!err || typeof err !== 'object') return out;
@@ -115,6 +116,7 @@ const failureOf = (err) => {
   if (typeof err.where === 'string') out.where = err.where.slice(0, 200);
   if (typeof err.retryable === 'boolean') out.retryable = err.retryable;
   if (typeof err.engine === 'string' && err.engine) out.engine = err.engine;
+  if (typeof err.background === 'string' && err.background) out.background = err.background.slice(0, 40);
   return out;
 };
 

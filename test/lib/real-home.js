@@ -22,8 +22,30 @@ const FOLDERS = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'AGENT_WORK_PLAN_HOME', 'AGE
 const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
 const under = (p, dir) => { const r = real(p), d = real(dir); return r === d || r.startsWith(d + path.sep); };
 
-/** Points HOME (and USERPROFILE) into a new temporary folder unless it is already a temporary one, and clears any of
-    FOLDERS that names a place outside a temporary folder, so that it follows HOME. Returns the home folder in use. */
+/* The agents' own programs, which the extension finds on PATH and a test never starts. */
+const AGENT_PROGRAM = /^(?:claude|codex|opencode)(?:\.(?:exe|cmd|bat))?$/i;
+/* `value`, a PATH, as on a machine without the agents' programs: each folder that holds one of them is replaced by a
+   folder made under `into` of links to all else it holds, so that the other programs there are still found. A folder
+   the links cannot be made for is left out. */
+function withoutAgentPrograms(value, into, platform = process.platform) {
+  const sep = platform === 'win32' ? ';' : ':';
+  const names = (dir) => { try { return fs.readdirSync(dir); } catch (_) { return []; } };
+  const view = (dir) => {
+    try {
+      fs.mkdirSync(into, { recursive: true });
+      const made = fs.mkdtempSync(path.join(into, 'path-'));
+      for (const n of names(dir)) if (!AGENT_PROGRAM.test(n)) fs.symlinkSync(path.join(dir, n), path.join(made, n));
+      return made;
+    } catch (_) { return null; }
+  };
+  return String(value || '').split(sep).map((d) => (d && names(d).some((n) => AGENT_PROGRAM.test(n)) ? view(d) : d)).filter((d) => d !== null).join(sep);
+}
+
+/** Points HOME (and USERPROFILE) into a new temporary folder unless it is already a temporary one, clears any of
+    FOLDERS that names a place outside a temporary folder, so that it follows HOME, and takes the folders of the
+    agents' programs off PATH: an extension activated in a test runs the claude it finds there (the work plan plugin
+    registers itself through it), and a claude that is a wrapper sets itself up first in the test's empty home, in
+    processes that go on after the test. Returns the home folder in use. */
 function isolate(env = process.env) {
   const tmp = os.tmpdir();
   const home = realHome();
@@ -32,6 +54,7 @@ function isolate(env = process.env) {
     env.HOME = env.USERPROFILE = made;
   }
   for (const k of FOLDERS) if (env[k] && (!under(env[k], tmp) || (home && under(env[k], home)))) delete env[k];
+  for (const k of ['PATH', 'Path']) if (typeof env[k] === 'string') env[k] = withoutAgentPrograms(env[k], path.join(env.HOME, '.agent-tower-test-path'));
   return env.HOME;
 }
 
@@ -133,4 +156,4 @@ function changed(before, home = realHome()) {
   return out.slice(0, 12).join(', ') + (out.length > 12 ? `, and ${out.length - 12} more` : '');
 }
 
-module.exports = { isolate, snapshot, changed, realHome, assertIsolated };
+module.exports = { isolate, withoutAgentPrograms, snapshot, changed, realHome, assertIsolated };

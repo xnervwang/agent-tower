@@ -80,7 +80,8 @@ async function onCodexPage(t, what, body) {
      the message box in the pictures. */
   await setting(QUIET, false).catch(() => {});
   try {
-    await setting(CHANNELS, [{ name: 'Codex', program: process.execPath, args: [FAKE],
+    /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
+    await setting(CHANNELS, [{ name: 'Messages stand-in', program: process.execPath, args: [FAKE],
       env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: GOALS, FAKE_CODEX_GOALS: goals } }]);
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});

@@ -30,14 +30,14 @@ messages/ folder Agent Tower's windows share and waits for one of them to answer
 events. Such a call can wait about a minute, so it runs on its own thread and the other
 tools keep answering.
 
-The six supervise_* tools are for a conversation the user picked as a supervisor in Agent Tower's Supervisor panel
+The seven supervise_* tools are for a conversation the user picked as a supervisor in Agent Tower's Supervisor panel
 (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Agent Tower's key for the
 conversation, codex:<thread>. supervise_list prints the conversations the supervisor looks after (steward.py --key <key>
 --list), and supervise_peek prints one conversation's state, plan and latest reply (peeking.peek()); both read files on
-this machine only. The other four hand their request to supervising.py (request_relay and the other request_*
+this machine only. The other five hand their request to supervising.py (request_relay and the other request_*
 functions), which puts it in the supervisors' relay folder and waits for the Agent Tower window that shows this
 conversation to answer. Before carrying a request out, that window confirms that this conversation's rollout records
-the call. All six run on their own threads too.
+the call. All seven run on their own threads too.
 """
 import importlib.util
 import json
