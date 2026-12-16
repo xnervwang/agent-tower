@@ -4147,6 +4147,10 @@ async function main() {
        whose text colour is a middling grey and in two high contrast themes, on the stand-in claude program
        (lib/claude-hairline.js). */
     if (!real && step('claude-hairline')) await require('./lib/claude-hairline').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The first Claude Code conversation in a new home folder, its message sent the moment the folder is trusted and
+       before the program has listed its models: the message reaches the program in auto mode and the page says Auto, on
+       the stand-in claude program (lib/claude-fresh-first-send.js). */
+    if (!real && step('claude-fresh-first-send')) await require('./lib/claude-fresh-first-send').run({ page, call, check, shot, until, frameWith, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
