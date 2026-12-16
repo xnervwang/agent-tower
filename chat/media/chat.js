@@ -8540,16 +8540,14 @@
   const usageCompacts = () => agentHas('compact') || caps.compact === true;
   const CU = window.ChatUsage || null;
   /* The window and the compaction point of the agent's last account, kept across the heads that lose them
-     (context-usage.js keeper); accountHead(h) is `h` with them, and with the tokens a compaction left while it is the
-     latest thing in the log: the head keeps the count from before it until a reply counts again. */
+     (context-usage.js keeper); accountHead(h) is `h` with them, and with what the latest compaction left while the
+     head still counts the context from before it (context-usage.js leftByCompaction). */
   const heldAccount = AGENT !== 'Codex' && CU ? CU.keeper() : null;
-  function leftByCompaction() {
-    const last = lastEntry((e) => e.item && ((e.item.kind === 'compaction' && e.item.status === 'completed') || e.item.kind === 'figures' || e.item.kind === 'user'));
-    return last && last.item.kind === 'compaction' && last.item.postTokens > 0 ? last.item.postTokens : 0;
-  }
+  const compactionSeen = { id: '', used: -1 };
+  const lastItem = (ok) => { const e = lastEntry((x) => x.item && ok(x.item)); return e ? e.item : null; };
   const accountHead = (h) => {
     const k = heldAccount ? heldAccount.head(h) : h;
-    const left = k && heldAccount ? leftByCompaction() : 0;
+    const left = k && heldAccount ? CU.leftByCompaction(lastItem, k, compactionSeen) : 0;
     return left ? { ...k, contextUsed: left } : k;
   };
   function fillCtxBox() {

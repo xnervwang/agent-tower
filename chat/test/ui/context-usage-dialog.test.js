@@ -400,18 +400,35 @@ test("the box over the ring has the panel's two lines and neither Compact now no
   assert.doesNotMatch(PAGE, /ctxKeepUntil/, 'nothing opens the box from the slash menu any more');
 });
 
-test('right after a compaction the ring, its box and the dialog count what the compaction left, until a message or a reply counts again', () => {
-  const left = /function leftByCompaction\(\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
-  assert.match(left, /const last = lastEntry\(\(e\) => e\.item && \(\(e\.item\.kind === 'compaction' && e\.item\.status === 'completed'\) \|\| e\.item\.kind === 'figures' \|\| e\.item\.kind === 'user'\)\);/);
-  assert.match(left, /return last && last\.item\.kind === 'compaction' && last\.item\.postTokens > 0 \? last\.item\.postTokens : 0;/);
-  assert.match(PAGE, /const left = k && heldAccount \? leftByCompaction\(\) : 0;\n\s*return left \? \{ \.\.\.k, contextUsed: left \} : k;/);
-  /* The view keeps what the compaction left on its row. */
+test('right after a compaction the ring, its box and the dialog count what the compaction left, until the head counts again or a message follows', () => {
+  const lastOf = (items) => (ok) => { for (let i = items.length - 1; i >= 0; i--) if (items[i] && ok(items[i])) return items[i]; return null; };
+  const user = (id) => ({ id, kind: 'user', text: '/compact' });
+  const done = { id: 'c1', kind: 'compaction', status: 'completed', turn: 't2', postTokens: 12478 };
+  /* /compact from the dialog: its own turn ends with figures that still count the context from before it. */
+  let seen = { id: '', used: -1 };
+  const manual = [user('u1'), { id: 'f1', kind: 'figures', turn: 't1' }, user('u2'), done, { id: 'f2', kind: 'figures', turn: 't2' }];
+  assert.equal(U.leftByCompaction(lastOf(manual), { contextUsed: 39114 }, seen), 12478);
+  assert.deepEqual(seen, { id: 'c1', used: 39114 }, 'the count it had when the compaction was first seen');
+  assert.equal(U.leftByCompaction(lastOf(manual), { contextUsed: 39114 }, seen), 12478, 'the same count, the same answer');
+  /* An auto-compaction in a turn that goes on: the next call counts again. */
+  assert.equal(U.leftByCompaction(lastOf(manual), { contextUsed: 14002 }, seen), 0);
+  /* A message after it: the head's count is the one to say. */
+  seen = { id: '', used: -1 };
+  assert.equal(U.leftByCompaction(lastOf([...manual, user('u3')]), { contextUsed: 39114 }, seen), 0);
+  /* A compaction that does not say what it left, or none. */
+  assert.equal(U.leftByCompaction(lastOf([user('u1'), { ...done, postTokens: undefined }]), { contextUsed: 5 }, { id: '', used: -1 }), 0);
+  assert.equal(U.leftByCompaction(lastOf([user('u1')]), { contextUsed: 5 }, { id: '', used: -1 }), 0);
+  assert.equal(U.leftByCompaction(lastOf(manual), null, { id: '', used: -1 }), 0);
+  assert.equal(U.leftByCompaction(lastOf([{ ...done, status: 'running' }]), { contextUsed: 5 }, { id: '', used: -1 }), 0, 'one still running');
+  /* The view keeps what a compaction left on its row, and with the kept window the ring says it. */
   const s = vm.reduceAll([MODEL, USED, ACCOUNT, { type: 'compaction', status: 'running' }, { type: 'compaction', status: 'completed', summary: 's', trigger: 'manual', preTokens: 19900, postTokens: 3100 }], vm.initialState(), 1);
   assert.equal(s.items.filter((it) => it.kind === 'compaction').pop().postTokens, 3100);
   const k = U.keeper();
   k.see(headOf(USED, ACCOUNT));
   const after = { ...k.head(vm.head(s)), contextUsed: 3100 };
   assert.deepEqual([U.ringShare(after), U.usageView(after, { breakdown: true }).figures], [1, '3.1k / 400k tokens (1%)']);
+  assert.match(PAGE, /const left = k && heldAccount \? CU\.leftByCompaction\(lastItem, k, compactionSeen\) : 0;\n\s*return left \? \{ \.\.\.k, contextUsed: left \} : k;/);
+  assert.match(PAGE, /const lastItem = \(ok\) => \{ const e = lastEntry\(\(x\) => x\.item && ok\(x\.item\)\); return e \? e\.item : null; \};/);
   const fill = /function fillCtxBox\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(fill, /if \(m\.kinds\.length && !\(usage && caps\.contextUsage\)\) \{/, 'the box leaves out the last call\'s counts by kind of token where the agent gives an account');
 });

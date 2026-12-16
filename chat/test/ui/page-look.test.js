@@ -145,8 +145,9 @@ test('a quiet reply shows as written, a SendMessage sender is no link, and the r
   assert.match(PAGE, /if \(s\.sessionId \|\| s\.kind === 'subagent' \|\| s\.kind === 'job'\) p\.name\.setAttribute\('href', '#'\); else p\.name\.removeAttribute\('href'\);/);
   assert.match(PAGE, /else if \(peer\.dataset\.session\) api\.postMessage\(\{ type: 'openConversation'/, 'a click opens only a sender with a session, or a subagent\'s card or a session\'s row on the map');
   assert.match(CSS, /a\.peer-name:not\(\[href\]\) \{\n\s*color: var\(--vscode-foreground\);\n\s*cursor: default;/);
-  /* The box over the ring lists them (media/composer.js contextBox, chat/test/ui/bottom-bar-cc.test.js). */
-  assert.match(PAGE, /if \(m\.kinds\.length\) \{\n\s*const kinds = el\('div', 'ctx-kinds'\);/);
+  /* The box over the ring lists them (media/composer.js contextBox, chat/test/ui/bottom-bar-cc.test.js), for an agent
+     that gives no account of its context (chat/test/ui/context-usage-dialog.test.js). */
+  assert.match(PAGE, /if \(m\.kinds\.length && !\(usage && caps\.contextUsage\)\) \{\n\s*const kinds = el\('div', 'ctx-kinds'\);/);
 });
 
 test("an open edit request shows the call's change in the card, and names the file and then its folder", () => {

@@ -203,6 +203,21 @@
     };
   }
 
+  /*
+   * What the latest compaction left, for a head that still counts the context from before it: the head keeps the count
+   * of the last call until another call counts again, and the figures of the turn the compaction ran in say that count
+   * too. `last(ok)` gives the latest item of the log that `ok` accepts, or null; `seen` is { id, used }, the latest
+   * compaction and the head's count when it was first seen, which this keeps. The compaction's postTokens while the
+   * head's count is the one it had then and no message of the user's follows the compaction, else 0.
+   */
+  function leftByCompaction(last, h, seen) {
+    const done = last((it) => it.kind === 'compaction' && it.status === 'completed');
+    if (!h || !done || !(num(done.postTokens) > 0)) return 0;
+    if (seen.id !== done.id) { seen.id = done.id; seen.used = h.contextUsed; }
+    const later = last((it) => it === done || it.kind === 'user');
+    return later === done && h.contextUsed === seen.used ? num(done.postTokens) : 0;
+  }
+
   /* ---------- the dialog ---------- */
 
   /*
@@ -437,5 +452,5 @@
     return { open, close, refresh: fill, isOpen: () => !!cur };
   }
 
-  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, keeper, bareModel, create, gauge, SHOWN, COLOURS };
+  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, keeper, bareModel, leftByCompaction, create, gauge, SHOWN, COLOURS };
 }));
