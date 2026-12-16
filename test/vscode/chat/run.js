@@ -4096,6 +4096,11 @@ async function main() {
        Space picking, as the Claude Code panel's new look takes them, in a dark, a light and a high contrast theme, on the
        stand-in claude program (lib/claude-ask-arrows.js). */
     if (!real && step('claude-ask-arrows')) await require('./lib/claude-ask-arrows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The focus ring of a high contrast theme round a Claude Code page's message box under the auto mode line, as the
+       Claude Code panel rings its input under a notice: the part under the line ringed 2px in the focus colour and the
+       line keeping its own edge, and no ring with the focus on the line's Learn more, in Default High Contrast and
+       Default High Contrast Light, on the stand-in claude program (lib/claude-mode-line-hc-focus.js). */
+    if (!real && step('claude-mode-line-hc-focus')) await require('./lib/claude-mode-line-hc-focus').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
