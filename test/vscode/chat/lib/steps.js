@@ -252,6 +252,9 @@ const NEEDS = {
   'claude-stopped-request': [],
   'claude-switch-default': [],
   'claude-write-open-editor': [],
+  'claude-slash-filter': [],
+  'claude-menu-hover': [],
+  'claude-bypass-ring': [],
   'claude-served-label': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

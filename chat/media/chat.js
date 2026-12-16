@@ -11182,6 +11182,14 @@
   document.addEventListener('mousedown', (e) => {
     if (!modelMenu.hidden && !modelMenu.contains(e.target) && !modelSel.contains(e.target)) closeModels(false);
   });
+  /* The row under the pointer is the lit row of the / and @ lists and of the model list, as on Claude Code's panel
+     (media/claude-pointer-leads.js); Codex's composer keeps its own. */
+  if (AGENT !== 'Codex' && window.ClaudePointerLeads) {
+    window.ClaudePointerLeads.leadLists(document, [
+      { el: menuEl, rows: () => [...menuEl.querySelectorAll('.menu-item[data-index]')], pick: (row) => { if (menu) menu.index = Number(row.dataset.index); } },
+      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); } },
+    ]);
+  }
 
   /* ---------- mode and effort ---------- */
 
@@ -11337,7 +11345,9 @@
     }
     modeMenu.replaceChildren(head, ...rows);
   }
-  function openModeMenu() {
+  /* Opened with the pointer (`byPointer`), the row it puts the focus on shows no ring of the keys, as no row of the
+     Claude Code panel's menu has one until a key moves among them. */
+  function openModeMenu(byPointer) {
     if (modeSelect.hidden || modeSelect.disabled || !modeList().length) return;
     closeModels(false);
     closeMenu();
@@ -11347,7 +11357,7 @@
     modeMenu.style.bottom = `${Math.round(dock.getBoundingClientRect().bottom - form.getBoundingClientRect().top + 6)}px`;
     modePick.setAttribute('aria-expanded', 'true');
     const at = modeMenu.querySelector('.mode-row.current') || modeMenu.querySelector('.mode-row');
-    if (at) at.focus({ preventScroll: true });
+    if (at) at.focus({ preventScroll: true, ...(byPointer ? { focusVisible: false } : {}) });
   }
   function closeModeMenu(refocus) {
     if (modeMenu.hidden) return;
@@ -11361,7 +11371,7 @@
     modePick.addEventListener('mousedown', (e) => {
       if (!ownModeMenu() || e.button !== 0) return;
       e.preventDefault();
-      if (modeMenu.hidden) openModeMenu(); else closeModeMenu(true);
+      if (modeMenu.hidden) openModeMenu(true); else closeModeMenu(true);
     });
     modeSelect.addEventListener('keydown', (e) => {
       if (!ownModeMenu() || !['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;

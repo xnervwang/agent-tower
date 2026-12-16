@@ -4249,6 +4249,19 @@ async function main() {
        request waits, declined and for a file it made, in a dark, a light and a high contrast theme; the row of a Write
        that replaced the file keeps Open diff, on the stand-in claude program (lib/claude-write-open-editor.js). */
     if (!real && step('claude-write-open-editor')) await require('./lib/claude-write-open-editor').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The Slash commands dialog's filter, with no fill of its own but the dialog's well in a dark theme and 26px high,
+       and the dialog's ground, worked out from the editor's background in a light theme's side bar, in the side bar
+       and in a tab, in a dark, a light and the two high contrast themes, on the stand-in claude program
+       (lib/claude-slash-filter.js). */
+    if (!real && step('claude-slash-filter')) await require('./lib/claude-slash-filter').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The model menu, the / and @ lists, the mode menu and a message's Fork or rewind menu under the pointer as Claude
+       Code's panel draws them, in two high contrast themes and Dark Modern, on the stand-in claude program
+       (lib/claude-menu-hover.js). */
+    if (!real && step('claude-menu-hover')) await require('./lib/claude-menu-hover').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The ring round the lit answer of "Switch to bypass permissions?" drawn whole on all four sides, its answers after
+       its words rather than in the part that scrolls, in a dark, a light and two high contrast themes and in a window
+       too low for the dialog, on the stand-in claude program (lib/claude-bypass-ring.js). */
+    if (!real && step('claude-bypass-ring')) await require('./lib/claude-bypass-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The model button's name once a reply came from another model than the one picked: that model, until another is
        picked, on the stand-in claude program (lib/claude-served-label.js). */
     if (!real && step('claude-served-label')) await require('./lib/claude-served-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
