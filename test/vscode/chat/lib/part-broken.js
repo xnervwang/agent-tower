@@ -6,10 +6,10 @@
 /*
  * A row the chat page cannot draw, for test/vscode/chat/run.js. Rows are posted to a new conversation's page the way the
  * extension posts them, and the page is made to throw while it draws one reply (its innerHTML throws for one word): that
- * reply alone gives way to the card the Claude Code panel's new look draws for a part it could not show, the error mark,
- * Something went wrong, Couldn't show this part., a rule and the error, with the rows before and after it drawn as usual,
- * and the extension's log has the error. The same reply posted again with words that draw is drawn in its place and the
- * card goes. Reloaded, the page shows the conversation as the extension has it.
+ * reply alone gives way to the card the Claude Code panel's new look draws for a part it could not show, a box with
+ * Something went wrong, Couldn't show this part., Show logs and the error, with the rows before and after it drawn as
+ * usual, and the extension's log has the error, which Show logs opens. The same reply posted again with words that draw
+ * is drawn in its place and the card goes. Reloaded, the page shows the conversation as the extension has it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,10 +34,11 @@ async function run(t) {
       set(v) { if (String(v).includes(word)) throw new TypeError(why); own.set.call(this, v); },
     });
   }, { word: WORD, why: WHY });
-  const post = (items) => chat.evaluate((list) => {
-    const now = Date.now();
+  /* Every row at the same time, the reply posted again too, as the extension posts a row that changes. */
+  const at = Date.now();
+  const post = (items) => chat.evaluate(({ list, now }) => {
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'update', now, items: list.map((x) => ({ ...x, at: now })) } }));
-  }, items);
+  }, { list: items, now: at });
   const turn = 'pb-turn';
   await post([
     { id: 'pb1', kind: 'user', turn, text: 'Write three short replies.' },
@@ -52,8 +53,13 @@ async function run(t) {
     const out = [];
     for (const n of document.getElementById('log').children) {
       if (n.classList.contains('part-broken')) {
-        out.push({ card: true, shown: shown(n), role: n.getAttribute('role'), mark: !!n.querySelector('.codicon-error'), head: (n.querySelector('.part-broken-head') || {}).textContent,
-          what: (n.querySelector('.part-broken-what') || {}).textContent, why: (n.querySelector('.part-broken-why') || {}).textContent, rule: !!n.querySelector('.part-broken-rule') });
+        const part = (s) => n.querySelector(s) || null;
+        const css = (s, k) => (part(s) ? getComputedStyle(part(s))[k] : '');
+        const box = getComputedStyle(n);
+        out.push({ card: true, shown: shown(n), role: n.getAttribute('role'), mark: shown(part('.codicon-error')), head: (part('.part-broken-head') || {}).textContent,
+          what: (part('.part-broken-what') || {}).textContent, logs: (part('a.part-broken-logs') || {}).textContent, why: (part('.part-broken-why') || {}).textContent,
+          edge: box.borderTopWidth, fill: box.backgroundColor, headColor: css('.part-broken-head', 'color'), whatColor: css('.part-broken-what', 'color'),
+          headWeight: css('.part-broken-head', 'fontWeight'), whyFill: css('.part-broken-why', 'backgroundColor') });
       } else if (n.dataset && /^pb\d$/.test(n.dataset.id || '')) out.push({ id: n.dataset.id, shown: shown(n), steps: n.dataset.steps || '', text: n.textContent.replace(/\s+/g, ' ').trim() });
     }
     return out;
@@ -63,8 +69,11 @@ async function run(t) {
   const card = (broken || []).find((x) => x.card);
   check(!!broken && ids(broken) === 'pb1 pb2 card [pb3] pb4 pb5',
     'a reply the page cannot draw gives way to a card in its place; the message, the reply before it, the call and the reply after it are drawn', { rows: broken || await rows() });
-  check(!!card && card.shown && card.role === 'alert' && card.mark && card.rule && card.head === 'Something went wrong' && card.what === "Couldn't show this part."
-    && card.why === `Error rendering content: ${WHY}`, "the card has the error mark, Something went wrong, Couldn't show this part., a rule and the error", card);
+  check(!!card && card.shown && card.role === 'alert' && card.head === 'Something went wrong' && card.what === "Couldn't show this part." && card.logs === 'Show logs'
+    && card.why === `Error rendering content: ${WHY}`, "the card says Something went wrong, Couldn't show this part., Show logs and the error", card);
+  check(!!card && !card.mark && card.edge === '1px' && !/rgba\(0, 0, 0, 0\)|transparent/.test(card.fill) && card.headColor !== card.whatColor && card.headWeight === '500'
+    && /rgba\(0, 0, 0, 0\)|transparent/.test(card.whyFill),
+  "as in a message's row of the new look: a box with an edge and a fill, no error mark, its head in another colour at weight 500, the error with no fill", card);
   /* The hidden reply is no step of the turn's line, so the call after the card starts no line to it. */
   const after = (broken || []).find((x) => x.id === 'pb4');
   check(!!after && after.steps === '', "the call after the card is a step alone, not the end of a line to the hidden reply", after);
@@ -82,8 +91,15 @@ async function run(t) {
     await chat.evaluate(() => { const c = document.querySelector('#log .part-broken'); const l = document.getElementById('log'); if (c) l.scrollTop += c.getBoundingClientRect().top - l.getBoundingClientRect().top - 120; });
     await page.mouse.move(2, 450);
     await shot('pb1-part-broken', { features: ['part could not be drawn'],
-      expect: 'In the log the user message "Write three short replies." and the reply "The first reply is drawn as usual.", then in place of the second reply a card with a large red error mark, "Something went wrong" in bold, "Couldn\'t show this part.", a thin rule and "Error rendering content: row made to throw by the window test" in small grey code type; under it the bash row "echo after" and the reply "The last reply is drawn as usual too.". No other reply is missing.',
+      expect: 'In the log the user message "Write three short replies." and the reply "The first reply is drawn as usual.", then in place of the second reply a box as wide as the log\'s rows, with rounded corners, a thin edge and a darker fill, holding on four lines "Something went wrong" in a light red, "Couldn\'t show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test" in small grey code type with no fill of its own; no error icon. Under it the bash row "echo after", whose dot has no line above it, and the reply "The last reply is drawn as usual too.". No other reply is missing.',
       part: '#workbench\\.parts\\.editor' });
+  }
+  /* Show logs opens the extension's log in the Output panel. */
+  if (card) {
+    await chat.click('#log .part-broken a.part-broken-logs');
+    const opened = await until(() => call('return vscode.workspace.textDocuments.some((d) => d.uri.scheme === "output" && decodeURIComponent(d.uri.toString()).includes(arg)) || null;', id), 10000);
+    check(!!opened, "Show logs on the card opens the extension's log in the Output panel");
+    await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
   }
   /* The reply comes again with words that draw: it is drawn where it was and the card goes. */
   await post([{ id: 'pb3', kind: 'text', turn, text: 'The second reply is drawn now.' }]);
