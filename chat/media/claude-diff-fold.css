@@ -1,0 +1,84 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* An edit's or a write's change on its call row on a Claude Code or OpenCode page, folded to its first lines as the Claude
+   Code panel's new look folds it (claude-diff-fold.js). After chat.css, whose rules for the row's lines these replace.
+   A Codex page keeps its own. */
+
+/* The row's lines show at their height, as many as the fold lets them: they do not scroll. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows {
+  max-height: none;
+  overflow: visible;
+}
+
+/* The buttons under them, 2px in: the change's words in the meta size and the quiet ink on no fill, 7px in at their
+   sides and 3px at their ends, corners of 6px, a chevron 12px after them that points down, or up on Show less; the
+   pointer finds them over 24px; the read ink under it. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 2px;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more {
+  position: relative;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cc-quiet);
+  font-family: var(--vscode-chat-font-family, inherit);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, 50% - 12px) 0;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:hover {
+  color: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:focus-visible {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more > .codicon {
+  margin: 0 -2px 0 3px;
+  font-size: 12px;
+  vertical-align: round(.3em - 6px, 1px);
+}
+
+/* The text of the lines left out, which the page's find reveals: then a box of its own between two hairlines, in the
+   lines' font and size, scrolling past 21 of its lines. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest[hidden] {
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest:not([hidden]) {
+  max-height: 21lh;
+  overflow: auto;
+  padding: 6px 10px;
+  border-block: 1px solid var(--at-box-border);
+  font-family: var(--mono);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 2;
+}
+
+/* A high contrast theme underlines the buttons, with a dashed outline under the pointer, and draws a focused one's ring
+   2px wide. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:focus-visible {
+  outline-width: 2px;
+}

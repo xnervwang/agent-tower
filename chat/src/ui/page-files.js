@@ -76,11 +76,17 @@ const STYLES = Object.freeze([
   ['media', 'claude-whole-file.css'],
   /* An edit's or a write's row's count of unchanged lines left out, after chat.css, whose rules for it it replaces. */
   ['media', 'claude-row-context.css'],
+  /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
+     replaces. */
+  ['media', 'claude-diff-fold.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for
      the card and the box it adds to. */
   ['media', 'claude-command-cap.css'],
+  /* A file's change and the other boxes on a request card held in their boxes; after claude-look.css and
+     claude-command-cap.css, whose rules for the card and the boxes it adds to. */
+  ['media', 'claude-box-cap.css'],
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
      levels it replaces. */
   ['media', 'effort-slider.css'],
@@ -139,7 +145,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-row-context.js'],
+  ['media', 'claude-diff-fold.js'],
   ['media', 'claude-command-cap.js'],
+  /* After claude-command-cap.js, whose measures it uses. */
+  ['media', 'claude-box-cap.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
