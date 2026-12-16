@@ -36,12 +36,12 @@ If the rebuilt `.vsix` changes a view's `when` clause, quit VS Code and open it 
 
 ## Screenshots
 
-`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots in `images/shots/`. It opens a separate copy of VS Code with the Claude Code and Codex extensions from the marketplace and the Agent Tower `.vsix` you supply. It copies the demo conversations from the demo pack (below) into a throwaway home folder. The script's header lists its requirements.
+`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots. It opens a separate copy of VS Code with only the Agent Tower `.vsix` you supply installed. It uses neither the Claude Code nor the Codex extension and runs no `claude`, `codex` or `opencode` program. The demo conversations run on the same stand-ins as the window tests, so the pages show what the conversations recorded. No model is called. The script's header lists its requirements and describes how a shot is written.
 
-The demo pack contains a demo project and the Claude Code and Codex conversations listed in its `pack.json`. To take the screenshots, run:
+The script copies the demo project and conversations from the demo pack into a throwaway home folder. The pack's `pack.json` lists the Claude Code and Codex conversations. Its `opencode` entry names the folder that holds OpenCode's records of its conversations. If your machine has a copy of the work tree but not the pack, copy the pack into `.shots-pack/` at the work tree's root and pass `--pack .shots-pack`. The records contain paths from the machine where the conversations were recorded, so `.gitignore` keeps `.shots-pack/` out of git.
 
 ```sh
-xvfb-run -a -s '-screen 0 3200x2000x24' node test/vscode/readme-shots.js --pack <demo pack> --vsix <the Agent Tower .vsix> [--claude-code <version>] [--out <folder>] [<shot> ...]
+xvfb-run -a -s '-screen 0 3200x2000x24' node test/vscode/readme-shots.js --pack <demo pack> --vsix <the Agent Tower .vsix> [--out <folder>] [--list] [<shot> | <prefix>* ...]
 ```
 
-If you specify `--claude-code`, choose a Claude Code build that Claude Code Plus supports. Without `--out`, the script saves the screenshots in `images/shots/`.
+In `test/vscode/shots/`, `shared.js` lists shots common to all three kinds of conversation. `opencode.js`, `claude.js` and `codex.js` list each agent's own shots. Those names start with the agent's name, as in `claude-…`. Use `--list` to print the names without taking a screenshot. A trailing `*` takes all shots whose names start with the preceding text. Without `--out`, the script saves screenshots in `images/shots/`.

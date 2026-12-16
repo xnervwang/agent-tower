@@ -107,7 +107,8 @@ function sessionEvents(session, messages, parts, { fix, shift }) {
 }
 
 /*
- * Writes <chatHome>/fake-backend.json with the database's sessions, their folder `folder`, and demo-opencode.json from
+ * Writes <chatHome>/fake-backend.json with the database's sessions, their folder `folder` and their ids as `fix` gives
+ * them, and demo-opencode.json from
  * the pack's model list (`models`, the model option OpenCode Agent Plus kept), `version` and `program`.
  */
 function seed({ db, chatHome: home, folder, fix, shift, models, version, program }) {
@@ -118,10 +119,12 @@ function seed({ db, chatHome: home, folder, fix, shift, models, version, program
     const events = sessionEvents(s, d.messages, d.parts, { fix, shift });
     const users = events.filter((e) => e.type === 'userMessage' && !e.synthetic).map((e) => e.at);
     const ends = events.filter((e) => e.type === 'turnEnd').map((e) => e.at);
-    sessions[s.id] = { id: s.id, title: s.title || '', cwd: folder, createdAt: shift(s.time_created), lastActiveAt: shift(s.time_updated),
+    /* The session's id as the window has it: o.fix gives each conversation its new id. */
+    const id = fix(s.id);
+    sessions[id] = { id, title: s.title || '', cwd: folder, createdAt: shift(s.time_created), lastActiveAt: shift(s.time_updated),
       lastUserAt: users.length ? users[users.length - 1] : 0, lastReplyAt: ends.length ? ends[ends.length - 1] : 0,
       model: model.providerID && model.id ? `${model.providerID}/${model.id}` : '', events, cost: Number(s.cost) || 0,
-      tokensIn: Number(s.tokens_input) || 0, tokensOut: Number(s.tokens_output) || 0, ...(s.parent_id ? { parent: s.parent_id } : {}) };
+      tokensIn: Number(s.tokens_input) || 0, tokensOut: Number(s.tokens_output) || 0, ...(s.parent_id ? { parent: fix(s.parent_id) } : {}) };
   }
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(path.join(home, 'fake-backend.json'), JSON.stringify({ sessions }));

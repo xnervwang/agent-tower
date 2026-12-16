@@ -5,11 +5,14 @@
 'use strict';
 /*
  * Usage: xvfb-run -a -s "-screen 0 3200x2000x24" node test/vscode/readme-shots.js --pack <dir> --vsix <Agent Tower .vsix>
- *          [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--list] [<shot> | <prefix>* ...]
+ *          [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--fonts <fonts.conf>] [--list] [--debug]
+ *          [<shot> | <prefix>* ...]
  *
  * Takes the handbook's screenshots in a separate VS Code with Agent Tower alone installed, from --vsix, so that a change
  * shows before it is published. With shot names it takes only those; a name that ends in * takes every shot it begins,
- * such as claude-*. --list prints the shots and takes none. Needs @vscode/test-electron and playwright-core where node
+ * such as claude-*. --list prints the shots and takes none. --debug also saves the whole window as each shot is taken,
+ * in <out>/debug/<shot>.png. --fonts gives the window a fontconfig file of its own (FONTCONFIG_FILE), for a machine
+ * without a colour emoji font, where the marks the pages put after a title would be drawn as boxes. Needs @vscode/test-electron and playwright-core where node
  * finds them (NODE_PATH), as run.js does, python3 and a display (xvfb-run on Linux); the window is 1600 by 1000 CSS
  * pixels at twice the pixel density.
  *
@@ -30,14 +33,17 @@
  *             without .png. `arrange` (async) puts the window as the picture shows it. `area` (async) gives the box to
  *             take in the window's CSS pixels, { x, y, width, height }: t.body(), t.editor(), t.sidebar(), t.panel(),
  *             or a box around elements (t.box(), t.around(), t.union()); null takes none, and says so. `restore`, when
- *             there is one, puts back what `arrange` changed that the next pictures must not show. After each picture
- *             the script presses Escape, clears the notifications and moves the pointer away.
+ *             there is one, puts back what `arrange` changed that the next pictures must not show. Before each picture
+ *             the script clears the notifications, unless the shot has `notices: true`; after it, it presses Escape,
+ *             clears them and moves the pointer away.
  *   prepare   optional, prepare(demo) before the window opens: may write files under demo.home or demo.folder, and
- *             returns nothing or { settings }, VS Code settings the window starts with besides the script's own.
+ *             returns nothing or { settings, dev }: VS Code settings the window starts with besides the script's own,
+ *             and folders of extensions to load beside Agent Tower (as --extensionDevelopmentPath does).
  *
  * Each function gets the same context t:
- *   t.demo          { root, home, folder, claude, codex, opencode }: the folders, and the demo conversations' ids in the
- *                   window, in the order the pack lists them
+ *   t.demo          { root, home, folder, claude, codex, opencode, pack, fix }: the folders, the demo conversations' ids
+ *                   in the window in the order the pack lists them, the pack's folder, and fix(text), which rewrites
+ *                   the pack's paths and ids in `text` as they are in the window
  *   t.open(kind, n = 0)   opens the n-th demo conversation of `kind` ('claude', 'codex' or 'opencode') in a chat tab and
  *                   resolves with its page's frame once its messages are drawn (null when it did not open in 90 s)
  *   t.chat(id)      the frame of the chat page of conversation `id` shown now, or null
@@ -79,6 +85,8 @@ const KINDS = ['claude', 'codex', 'opencode'];
 /* A made-up key, so that Claude Code's conversations count as signed in with an API key. */
 const KEY = 'sk-ant-made-up-for-the-readme-shots-0000';
 const STAND_IN = path.join(__dirname, 'chat', 'helper', 'claude-stand-in.js');
+/* The stand-in's profile that names the models Claude Code lists, not its own (chat/helper/stand-in-profiles/). */
+const STAND_IN_PROFILE = 'readme-shots';
 const FAKE_CODEX = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const CODEX_EXTRA = [path.join(SHOTS_DIR, 'demo-codex.js'), path.join(REPO, 'test', 'fake-codex', 'account.js')];
 /* How long before the run each kind's conversations last spoke. */
@@ -90,8 +98,9 @@ function options(argv) {
   const flag = (name, dflt = '') => { const i = args.indexOf(name); if (i < 0) return dflt; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
   const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
   const o = { pack: flag('--pack'), vsix: flag('--vsix'), out: flag('--out', path.join(REPO, 'images', 'shots')),
-    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')), version: flag('--vscode-version', 'stable'), list: has('--list') };
-  for (const k of ['pack', 'vsix', 'out', 'cache']) if (o[k]) o[k] = path.resolve(o[k]);
+    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')), version: flag('--vscode-version', 'stable'), list: has('--list'),
+    debug: has('--debug'), fonts: flag('--fonts') };
+  for (const k of ['pack', 'vsix', 'out', 'cache', 'fonts']) if (o[k]) o[k] = path.resolve(o[k]);
   return { ...o, only: args };
 }
 
@@ -211,21 +220,18 @@ function seed(pack, manifest, home, folder) {
     const chatHome = path.join(home, '.agent-tower-chat');
     const db = path.join(from, 'home', '.local', 'share', 'opencode', 'opencode.db');
     const modelsFile = path.join(from, 'home', '.opencode-agent-plus', 'opencode-models.json');
-    const kept = path.join(from, 'home', '.opencode-agent-plus', 'plans');
+    /* The work plans OpenCode Agent Plus kept for them, which shots/shared.js puts where it kept them. */
+    const kept = path.join(from, 'home', '.opencode-agent-plus');
     /* OpenCode's times are epoch milliseconds; the newest of all its sessions' is moved to AGO.opencode before now. */
     const last = Number(cp.spawnSync('python3', ['-I', '-c', 'import sqlite3,sys; d=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro&immutable=1", uri=True); print(d.execute("select max(time_updated) from session_v2").fetchone()[0])', db],
       { encoding: 'utf8' }).stdout.trim()) || now;
     const delta = now - AGO.opencode - last;
     require(path.join(SHOTS_DIR, 'demo-opencode.js')).seed({ db, chatHome, folder, fix, shift: (t) => (Number(t) ? Number(t) + delta : 0),
       models: fs.existsSync(modelsFile) ? JSON.parse(fs.readFileSync(modelsFile, 'utf8')) : null, version: oc.opencodeVersion || '', program: path.join(home, '.opencode', 'bin', 'opencode') });
-    /* The work plans OpenCode Agent Plus kept for them, which Agent Tower's chat keeps in its own plans folder. */
-    for (const [id, as] of ids.opencode) {
-      const f = path.join(kept, `${id}.json`);
-      if (fs.existsSync(f)) write(path.join(chatHome, 'plans', `${as}.json`), shiftTimes(fix(fs.readFileSync(f, 'utf8')), delta));
-    }
-    opencode = { model: oc.model || '' };
+    opencode = { model: oc.model || '', delta, kept };
   }
-  const demo = { claude: ids.claude.map((x) => x[1]), codex: ids.codex.map((x) => x[1]), opencode: ids.opencode.map((x) => x[1]) };
+  const demo = { claude: ids.claude.map((x) => x[1]), codex: ids.codex.map((x) => x[1]), opencode: ids.opencode.map((x) => x[1]), fix,
+    opencodeShift: opencode ? (text) => shiftTimes(text, opencode.delta) : (text) => text };
   return { demo, opencode, question: newestQuestion(path.join(pack, 'claude', (manifest.claude || [])[0] || '', 'plan.json')) };
 }
 
@@ -249,8 +255,6 @@ function writeSettings(user, s) {
     'workbench.startupEditor': 'none', 'workbench.tips.enabled': false, 'security.workspace.trust.enabled': false, 'window.restoreWindows': 'none',
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.newWindowDimensions': 'maximized', 'window.dialogStyle': 'custom', 'workbench.secondarySideBar.defaultVisibility': 'hidden',
-    /* Conversations run in the window's own extension host and stop with it; a background host would outlive the run. */
-    'agentTower.chat.runInBackground': false,
     'agentTower.webviewRequestLimit': 'leave', 'agentTower.tokenMode': 'all',
     ...s,
   }, null, 2));
@@ -286,7 +290,7 @@ async function main() {
   const { modules, shots } = loadShots();
   if (opt.list) { for (const s of shots) console.log(`${s.name}\t${s.module}`); return; }
   if (!fs.existsSync(path.join(opt.pack || '', 'pack.json')) || !fs.existsSync(opt.vsix || '')) {
-    throw new Error('usage: readme-shots.js --pack <dir with pack.json> --vsix <Agent Tower .vsix> [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--list] [<shot> | <prefix>* ...]');
+    throw new Error('usage: readme-shots.js --pack <dir with pack.json> --vsix <Agent Tower .vsix> [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--fonts <fonts.conf>] [--list] [--debug] [<shot> | <prefix>* ...]');
   }
   const unknown = opt.only.filter((w) => !shots.some((s) => wanted([w], s.name)));
   if (unknown.length) throw new Error(`no such shot: ${unknown.join(', ')} (--list names them)`);
@@ -299,7 +303,8 @@ async function main() {
     control: path.join(ROOT, 'ctl'), home: path.join(ROOT, 'home') };
   for (const d of [p.exts, p.user, p.folder, p.control, p.home, path.join(ROOT, 'run'), opt.out]) fs.mkdirSync(d, { recursive: true });
   const chatHome = path.join(p.home, '.agent-tower-chat');
-  const env = cleanEnv(ROOT, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(SHOTS_DIR, 'demo-opencode.js'), AGENT_TOWER_CHAT_FAKE_DEMO: '1' });
+  const env = cleanEnv(ROOT, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(SHOTS_DIR, 'demo-opencode.js'), AGENT_TOWER_CHAT_FAKE_DEMO: '1',
+    ...(opt.fonts ? { FONTCONFIG_FILE: opt.fonts } : {}) });
   for (const k of ['XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME']) if (env[k]) fs.mkdirSync(env[k], { recursive: true });
 
   const exe = await te.downloadAndUnzipVSCode({ version: opt.version, cachePath: path.join(opt.cache, 'vscode') });
@@ -314,16 +319,18 @@ async function main() {
   log('installed', code(['--list-extensions', '--show-versions']).out.replace(/\n/g, ', '));
 
   const seeded = seed(opt.pack, manifest, p.home, p.folder);
-  const demo = { root: ROOT, home: p.home, folder: p.folder, ...seeded.demo };
+  const demo = { root: ROOT, home: p.home, folder: p.folder, pack: opt.pack, opencodeKept: seeded.opencode ? seeded.opencode.kept : '', ...seeded.demo };
   const model = await deadModel();
   let extra = {};
+  const dev = [];
   for (const { mod } of modules) {
     const got = typeof mod.prepare === 'function' ? await mod.prepare(demo) : null;
     if (got && got.settings) extra = { ...extra, ...got.settings };
+    if (got && Array.isArray(got.dev)) dev.push(...got.dev);
   }
   writeSettings(p.user, {
     'agentTower.chat.claude.channels': [{ name: 'Claude Code', program: process.execPath, args: [STAND_IN],
-      env: { ANTHROPIC_BASE_URL: model.url, ANTHROPIC_API_KEY: KEY, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' } }],
+      env: { ANTHROPIC_BASE_URL: model.url, ANTHROPIC_API_KEY: KEY, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', CLAUDE_STAND_IN_PROFILE: STAND_IN_PROFILE } }],
     'agentTower.chat.codex.channels': [{ name: 'Codex', program: process.execPath, args: [FAKE_CODEX],
       env: { CODEX_HOME: path.join(p.home, '.codex'), FAKE_CODEX_EXTRA: CODEX_EXTRA.join(path.delimiter) } }],
     ...(seeded.opencode && seeded.opencode.model ? { 'agentTower.chat.model': seeded.opencode.model } : {}),
@@ -333,7 +340,7 @@ async function main() {
   let w = null;
   let failed = 0;
   try {
-    w = await win.open({ exe, profile: p, env, playwright, log: path.join(ROOT, 'vscode-window.log'), args: [`--force-device-scale-factor=${SCALE}`] });
+    w = await win.open({ exe, profile: p, env, playwright, log: path.join(ROOT, 'vscode-window.log'), dev, args: [`--force-device-scale-factor=${SCALE}`] });
     const { page, call } = w;
     await w.hostUp();
     await sleep(5000);
@@ -405,9 +412,22 @@ async function main() {
       await sleep(1500);
       return f || null;
     };
+    /* Showing the list moves the focus, which closes a menu open in it, so a list already on screen is left as it is. */
+    const shownList = async () => {
+      for (const f of page.frames()) {
+        try {
+          if (!(await f.$('.sl-root .sl-new'))) continue;
+          const el = await f.frameElement();
+          if (await el.isVisible()) return f;
+        } catch (_) { /* detached */ }
+      }
+      return null;
+    };
     t.list = async () => {
+      const f = await shownList();
+      if (f) return f;
       await exec('workbench.view.extension.agentTowerSessions');
-      return frame(() => !!document.querySelector('.sl-root .sl-new'), 30000);
+      return until(shownList, 30000, 300);
     };
 
     /* The window as every picture starts from: no secondary side bar, no panel, the side bar 460 px wide with the
@@ -419,13 +439,17 @@ async function main() {
     await sideTo(page, 460);
     const listed = await frame(() => !!document.querySelector('.sl-root .sl-new') && document.querySelectorAll('.sl-row').length >= 3, 60000);
     if (!listed) log('the Conversations sidebar listed fewer than three conversations in 60 s');
-    await t.quiet();
     await t.away();
 
     for (const s of todo) {
       try {
+        if (s.notices !== true) await t.quiet();
         await s.arrange(t);
         const clip = await s.area(t);
+        if (opt.debug) {
+          fs.mkdirSync(path.join(opt.out, 'debug'), { recursive: true });
+          await page.screenshot({ path: path.join(opt.out, 'debug', `${s.name}.png`), animations: 'disabled' }).catch(() => {});
+        }
         if (!clip) { log(`${s.name}: nothing to take`); failed++; } else {
           const c = { x: Math.max(0, Math.round(clip.x)), y: Math.max(0, Math.round(clip.y)), width: Math.round(clip.width), height: Math.round(clip.height) };
           await page.screenshot({ path: path.join(opt.out, `${s.name}.png`), animations: 'disabled', clip: c });

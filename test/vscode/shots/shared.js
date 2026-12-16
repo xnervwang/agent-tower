@@ -7,9 +7,101 @@
  * The README's and the handbook's pictures of what the three kinds of conversation share: the Conversations list, the
  * chat page, the work plan, the Conversations panel and the rest. Each is a shot of test/vscode/readme-shots.js, whose
  * header says what a shot is and what the context `t` gives.
+ *
+ * prepare() leaves on the machine what OpenCode Agent Plus kept for the pack's OpenCode conversations, their work plans
+ * among them, and a stand-in of that extension, an empty one with its id: Agent Tower copies the data over when it
+ * first starts and asks whether to uninstall the extension (migrate-notice), and the copied plans are those the
+ * OpenCode pages show.
  */
+const fs = require('fs');
+const path = require('path');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+/* What the second OpenCode conversation tells the first through Agent Tower. */
+const MESSAGE = 'The importer keeps its category keywords in expenses/rules.json; read them from there if the --category filter needs the list.';
+
+/* The side bar down to `bottom`, so that a short list leaves no empty half below. */
+async function sidebarDown(t, bottom) {
+  const sb = await t.sidebar();
+  return sb && bottom ? { ...sb, height: Math.min(sb.height, Math.max(200, bottom - sb.y + 24)) } : sb;
+}
+/* The bottom of the last thing the Conversations list draws, in the window's pixels. */
+async function listBottom(sl) {
+  const el = await sl.frameElement().catch(() => null);
+  const fb = el && await el.boundingBox().catch(() => null);
+  if (!fb) return null;
+  const b = await sl.evaluate(() => Math.max(0, ...[...document.querySelectorAll('.sl-row, .sl-head, .sl-hover, .sl-ctx, .sl-ctx-item, .sl-new, .sl-search, .sl-section')]
+    .filter((e) => e.offsetWidth && !e.closest('.sl-hidden')).map((e) => e.getBoundingClientRect().bottom)));
+  return fb.y + b;
+}
+const listArea = async (t) => sidebarDown(t, await listBottom(await t.list()));
+const treeBottom = (t) => t.page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('#workbench\\.parts\\.sidebar .monaco-list-row')]
+  .filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().bottom)));
+/* The box of the first element `selector` finds in the window itself. */
+const winBox = (t, selector) => t.page.evaluate((s) => {
+  const e = [...document.querySelectorAll(s)].find((x) => x.offsetWidth);
+  if (!e) return null;
+  const b = e.getBoundingClientRect();
+  return { x: b.left, y: b.top, width: b.width, height: b.height };
+}, selector);
+/* A status bar entry and the hover it opens. */
+async function statusHover(t, id) {
+  const item = t.page.locator(`.statusbar-item[id="xnervwang.agent-tower.${id}"]`).first();
+  if (!await item.count()) { t.log(`no ${id} entry in the status bar`); return null; }
+  await item.hover();
+  const hover = await t.until(() => winBox(t, '.monaco-hover'), 5000, 200);
+  return t.around(t.union(hover, await item.boundingBox()), 10);
+}
+/* The list's row of conversation `id`. */
+const rowOf = (sl, id) => sl.locator(`.sl-row[data-key*="${id}"]`).first();
+/* Opens a menu of the list's page with `open` and waits for it; once more when the first try showed none. */
+async function listMenu(t, sl, open) {
+  for (let i = 0; i < 2; i++) {
+    await open();
+    if (await t.until(() => sl.evaluate(() => { const m = document.querySelector('.sl-ctx'); return !!m && !!m.offsetHeight; }), 4000, 200)) return true;
+    await t.page.keyboard.press('Escape');
+    await t.sleep(400);
+  }
+  t.log('the list opened no menu');
+  return false;
+}
+/*
+ * The OpenCode conversations' plans, put where Agent Tower's chat keeps them when they are not there yet. The copy
+ * Agent Tower makes of OpenCode Agent Plus's data when it first starts skips a conversation's plan once the window has
+ * written a file of its own beside it, which listing the conversations does at once.
+ */
+function openCodePlans(t) {
+  const from = path.join(t.demo.home, '.opencode-agent-plus', 'plans');
+  const to = path.join(t.demo.home, '.agent-tower-chat', 'plans');
+  for (const id of t.demo.opencode) {
+    const src = path.join(from, `${id}.json`), dst = path.join(to, `${id}.json`);
+    if (fs.existsSync(src) && !fs.existsSync(dst)) { fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(src, dst); t.log(`put the plan of ${id} in place`); }
+  }
+}
+/* The n-th OpenCode conversation opened in a chat tab, with its plan. */
+async function openCode(t, n = 0) {
+  openCodePlans(t);
+  return t.open('opencode', n);
+}
+/* Waits until the frame `f` of a chat page shows no turn at work. */
+const idle = (t, f) => t.until(() => f.evaluate(() => { const s = document.getElementById('stop'); return !s || s.hidden; }), 30000);
 
 const shots = [
+  {
+    /* The notice Agent Tower gives once it has copied the old extensions' data, at the window's first start. */
+    name: 'migrate-notice',
+    notices: true,
+    async arrange(t) {
+      const toast = await t.until(() => winBox(t, '.notifications-toasts .notification-toast'), 90000, 500);
+      if (!toast) t.log('migrate-notice: no notice came in 90 s');
+      await t.sleep(800);
+    },
+    restore: async (t) => openCodePlans(t),
+    async area(t) {
+      const toast = await winBox(t, '.notifications-toasts .notification-toast');
+      return toast ? t.around(toast, 12) : null;
+    },
+  },
   {
     /* The list with the three kinds of conversation, a Claude Code conversation's tab with its plan bar beside it, and
        the Conversations panel answering that conversation's newest question. */
@@ -26,6 +118,390 @@ const shots = [
     area: (t) => t.body(),
     restore: (t) => t.exec('workbench.action.closePanel').catch(() => {}),
   },
+  {
+    name: 'conversations',
+    arrange: async (t) => { await t.list(); await t.sleep(800); },
+    area: listArea,
+  },
+  {
+    /* The pointer on a row: its buttons at its end. */
+    name: 'conversations-hover',
+    async arrange(t) {
+      const sl = await t.list();
+      await sl.locator('.sl-row').first().hover();
+      await t.sleep(1500);
+    },
+    area: listArea,
+  },
+  {
+    name: 'conversations-search',
+    async arrange(t) {
+      await t.list();
+      await t.exec('agentTower.searchSessions');
+      await t.sleep(600);
+      await t.page.keyboard.type('import', { delay: 60 });
+      await t.sleep(1200);
+    },
+    area: listArea,
+    async restore(t) { await t.exec('agentTower.searchSessions').catch(() => {}); await t.sleep(500); },
+  },
+  {
+    /* Find Conversation: a title or an id typed in its box. */
+    name: 'conversations-find',
+    async arrange(t) {
+      await t.exec('agentTower.findConversation');
+      await t.sleep(1200);
+      await t.page.keyboard.type('import', { delay: 60 });
+      await t.sleep(1200);
+    },
+    area: async (t) => t.around(await winBox(t, '.quick-input-widget'), 6),
+  },
+  {
+    /* A row's context menu, with its Title Color submenu open. */
+    name: 'conversations-menu',
+    async arrange(t) {
+      const sl = await t.list();
+      await listMenu(t, sl, () => sl.locator('.sl-row').first().click({ button: 'right' }));
+      await t.sleep(400);
+      const color = sl.locator('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: 'Title Color' }).first();
+      if (await color.count()) { await color.hover(); await t.sleep(800); }
+    },
+    area: listArea,
+    async restore(t) {
+      const sl = await t.list();
+      /* Escape closes only the innermost menu. */
+      for (let i = 0; i < 4 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await t.page.keyboard.press('Escape');
+    },
+  },
+  {
+    /* The New bar with its list of agents open. */
+    name: 'new-conversation',
+    async arrange(t) {
+      const sl = await t.list();
+      await listMenu(t, sl, () => sl.locator('.sl-new-agent').click());
+      await t.sleep(600);
+    },
+    async area(t) {
+      const sl = await t.list();
+      const sb = await t.sidebar();
+      const menu = await t.box(sl, '.sl-ctx');
+      const bar = await t.box(sl, '.sl-new');
+      const bottom = Math.max(menu ? menu.y + menu.height : 0, bar ? bar.y + bar.height : 0);
+      return sb && bottom ? { x: sb.x, y: sb.y, width: sb.width, height: bottom - sb.y + 16 } : null;
+    },
+    async restore(t) {
+      const sl = await t.list();
+      for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await t.page.keyboard.press('Escape');
+    },
+  },
+  {
+    /* An OpenCode conversation in a chat tab: its replies, the plan bar and the message box with the model. */
+    name: 'chat-tab',
+    async arrange(t) { await openCode(t); await t.sleep(1500); await t.away(); },
+    area: (t) => t.editor(),
+  },
+  {
+    /* The message box's "/" list. */
+    name: 'chat-slash-menu',
+    async arrange(t) {
+      const f = await openCode(t);
+      await f.click('#input');
+      await f.fill('#input', '/');
+      await t.until(() => f.evaluate(() => { const m = document.getElementById('menu'); return !!m && !!m.offsetHeight; }), 10000);
+      await t.sleep(800);
+    },
+    area: (t) => t.editor(),
+    async restore(t) { const f = await t.chat(t.demo.opencode[0]); if (f) await f.fill('#input', '').catch(() => {}); },
+  },
+  {
+    /* Find in session, with a word typed and its matches lit. */
+    name: 'chat-find',
+    async arrange(t) {
+      const f = await openCode(t);
+      await f.click('#log');
+      await t.page.keyboard.press('Control+F');
+      await t.sleep(800);
+      await t.page.keyboard.type('refund', { delay: 60 });
+      await t.sleep(1200);
+    },
+    area: (t) => t.editor(),
+    async restore(t) { await t.page.keyboard.press('Escape'); },
+  },
+  {
+    /* The same kind of page in the Agent Tower Chat view, opened from the list's Open in Sidebar. */
+    name: 'chat-sidebar',
+    async arrange(t) {
+      const sl = await t.list();
+      await listMenu(t, sl, () => rowOf(sl, t.demo.opencode[1]).click({ button: 'right' }));
+      const item = sl.locator('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: 'Open in Sidebar' }).first();
+      if (await item.count()) await item.click(); else t.log('chat-sidebar: the row has no Open in Sidebar');
+      await t.until(async () => !!(await t.chat(t.demo.opencode[1])), 30000);
+      await t.sleep(2500);
+      await t.away();
+    },
+    area: (t) => t.body(),
+    async restore(t) {
+      await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
+      await t.exec('workbench.action.closeAuxiliaryBar').catch(() => {});
+    },
+  },
+  {
+    name: 'work-plan',
+    async arrange(t) {
+      await t.open('claude');
+      await t.exec('workbench.view.extension.agentTower');
+      await t.sleep(2000);
+      await t.away();
+    },
+    area: async (t) => sidebarDown(t, await treeBottom(t)),
+  },
+  {
+    /* A row's dialog; a parked row has a description to show. */
+    name: 'work-plan-dialog',
+    async arrange(t) {
+      await t.open('claude');
+      await t.exec('workbench.view.extension.agentTower');
+      await t.sleep(1500);
+      const row = t.page.locator('[id="workbench.view.extension.agentTower"] .monaco-list-row').filter({ has: t.page.locator('.label-name', { hasText: /Document export/ }) }).first();
+      if (await row.count()) { await row.click(); await t.sleep(1200); } else t.log('work-plan-dialog: the parked row is not in view');
+    },
+    area: async (t) => t.around(await winBox(t, '.monaco-dialog-box'), 8),
+  },
+  {
+    /* The plan bar with the list its question pill opens, over the message box. A screenshot makes the page see the
+       pointer leave, which closes the list, so the page holds those events back until the picture is taken and then
+       gives the bar one, to close it as it closes itself. */
+    name: 'plan-bar',
+    async arrange(t) {
+      const f = await t.open('claude');
+      if (!f) return;
+      await f.evaluate(() => {
+        window.__shotHold = true;
+        const stop = (e) => { if (window.__shotHold) e.stopImmediatePropagation(); };
+        for (const type of ['pointerleave', 'mouseleave', 'pointerout', 'mouseout']) document.addEventListener(type, stop, true);
+      });
+      const cap = await t.box(f, '[data-agent-tower-plan-bar] .apb-q');
+      /* The list opens only once the pointer moves onto a part of the bar. */
+      if (cap) {
+        await t.page.mouse.move(cap.x - 30, cap.y + cap.height / 2);
+        await t.page.mouse.move(cap.x + cap.width / 2, cap.y + cap.height / 2, { steps: 8 });
+        await t.sleep(1500);
+      }
+    },
+    async area(t) {
+      const f = await t.chat(t.demo.claude[0]);
+      const bar = f && await t.box(f, '[data-agent-tower-plan-bar]');
+      const ed = await t.editor();
+      if (!bar || !ed) return null;
+      const list = await t.box(f, '[data-agent-tower-plan-bar-list]');
+      const top = Math.min(bar.y, list ? list.y : bar.y) - 16;
+      return { x: ed.x, y: Math.max(ed.y, top), width: ed.width, height: ed.y + ed.height - Math.max(ed.y, top) };
+    },
+    async restore(t) {
+      const f = await t.chat(t.demo.claude[0]);
+      if (f) await f.evaluate(() => { window.__shotHold = false; const bar = document.querySelector('[data-agent-tower-plan-bar]'); if (bar) for (const type of ['pointerleave', 'mouseleave']) bar.dispatchEvent(new MouseEvent(type, { bubbles: false })); }).catch(() => {});
+    },
+  },
+  {
+    /* The Conversations panel with the Answer view on the newest question. */
+    name: 'panel',
+    async arrange(t) {
+      await t.open('claude');
+      await t.exec('agentTower.answerQuestionOf', t.ask);
+      await t.sleep(1500);
+      await t.panelTo(470);
+      await t.quiet();
+    },
+    area: (t) => t.panel(),
+  },
+  {
+    /* An answer typed in the Answer view. */
+    name: 'answer',
+    async arrange(t) {
+      await t.exec('agentTower.answerQuestionOf', t.ask);
+      await t.sleep(1500);
+      await t.panelTo(470);
+      const box = 'textarea[placeholder^="Your answer"]';
+      const f = await t.frame(() => !!document.querySelector('textarea[placeholder^="Your answer"]'), 15000);
+      if (f) {
+        await f.click(box);
+        await f.fill(box, 'Both: warnings always go to stderr, and report exits with status 1 only when it is run with --strict.');
+        await t.sleep(600);
+      } else t.log('answer: no answer box');
+      await t.quiet();
+    },
+    area: (t) => t.panel(),
+  },
+  {
+    /* A conversation's brief, picked in the Conversations view. */
+    name: 'brief',
+    async arrange(t) {
+      await t.exec('agentTower.conversations.focus');
+      await t.panelTo(470);
+      await t.sleep(600);
+      const row = t.page.locator('[id="workbench.parts.panel"] .monaco-list-row').filter({ has: t.page.locator('.label-name') }).first();
+      if (await row.count()) { await row.click(); await t.sleep(2000); }
+    },
+    area: (t) => t.panel(),
+    restore: (t) => t.exec('workbench.action.closePanel').catch(() => {}),
+  },
+  {
+    /* Account & usage at the top of the list, open. */
+    name: 'account-usage',
+    async arrange(t) {
+      await openCode(t);
+      const sl = await t.list();
+      const head = sl.locator('.sl-head').filter({ has: sl.locator('.sl-head-label', { hasText: /^Account & usage$/i }) }).first();
+      if (await head.count() && !await head.evaluate((e) => e.parentElement.classList.contains('sl-open'))) await head.click();
+      await t.sleep(1500);
+    },
+    area: listArea,
+    async restore(t) {
+      const sl = await t.list();
+      const head = sl.locator('.sl-head').filter({ has: sl.locator('.sl-head-label', { hasText: /^Account & usage$/i }) }).first();
+      if (await head.count() && await head.evaluate((e) => e.parentElement.classList.contains('sl-open'))) await head.click();
+    },
+  },
+  {
+    /* A message the second OpenCode conversation sends the first through Agent Tower, in the first's page. */
+    name: 'messages',
+    async arrange(t) {
+      const [to, from] = t.demo.opencode;
+      await openCode(t, 0);
+      const f = await openCode(t, 1);
+      await f.fill('#input', `Use the message_conversation tool to send opencode:${to} this message: ${MESSAGE}`);
+      await f.press('#input', 'Enter');
+      await idle(t, f);
+      const g = await openCode(t, 0);
+      const got = await t.until(() => g.evaluate((words) => document.getElementById('log').textContent.includes(words.slice(0, 40)), MESSAGE), 30000, 500);
+      if (!got) t.log(`messages: ${from} sent nothing that came`);
+      await idle(t, g);
+      await t.sleep(1000);
+      await t.away();
+    },
+    area: (t) => t.editor(),
+  },
+  {
+    /* A conversation whose tab is closed while its turn goes on in the background, in the list. */
+    name: 'background',
+    async arrange(t) {
+      const f = await openCode(t, 1);
+      await f.fill('#input', 'Demo: running');
+      await f.press('#input', 'Enter');
+      await t.until(() => f.evaluate(() => { const s = document.getElementById('stop'); return !!s && !s.hidden; }), 15000);
+      await t.sleep(1500);
+      await t.exec('workbench.action.closeActiveEditor');
+      await t.sleep(3000);
+      await t.list();
+      await t.sleep(1000);
+    },
+    area: listArea,
+  },
+  {
+    /* An OpenCode conversation asks a question and its tab is closed while it waits, its turn going on in the
+       background: the notification that comes once no tab shows it. */
+    name: 'notification',
+    async arrange(t) {
+      /* Only a focused window shows notifications. */
+      await t.page.bringToFront().catch(() => {});
+      const f = await openCode(t, 0);
+      if (!f) return;
+      await f.fill('#input', 'Demo: question');
+      await f.press('#input', 'Enter');
+      await t.until(() => f.evaluate(() => !!document.querySelector('#log .question:not(.settled)')), 15000, 300);
+      await t.sleep(1000);
+      await t.exec('workbench.action.closeActiveEditor');
+      const toast = await t.until(() => t.page.evaluate(() => [...document.querySelectorAll('.notifications-toasts .notification-toast')]
+        .some((e) => e.textContent.includes('has a question for you'))), 60000, 500);
+      if (!toast) t.log(`notification: none came in 60 s; the window is ${await t.call('return vscode.window.state.focused === true;') ? '' : 'not '}focused`);
+      await t.sleep(800);
+    },
+    async area(t) {
+      const toast = await winBox(t, '.notifications-toasts .notification-toast');
+      return toast ? t.around(toast, 12) : null;
+    },
+  },
+  {
+    /* The status bar's entries for the conversations that need you, the token mode and Agent Tower, with the first's
+       hover. */
+    name: 'status',
+    arrange: async (t) => { await t.sleep(500); },
+    area: (t) => statusHover(t, 'agentTower.conversations'),
+  },
+  {
+    name: 'token-mode-hover',
+    arrange: async (t) => { await t.sleep(300); },
+    area: (t) => statusHover(t, 'agentTower.tokenMode'),
+  },
+  {
+    name: 'token-mode',
+    async arrange(t) {
+      /* The command waits for the choice, so it is started without waiting for it. */
+      await t.call('setTimeout(() => vscode.commands.executeCommand("agentTower.chooseTokenMode"), 0); return true;');
+      await t.sleep(1500);
+    },
+    area: async (t) => t.around(await winBox(t, '.quick-input-widget'), 6),
+  },
+  {
+    /* The Supervisor panel of the OpenCode conversation in front, managing the other two open conversations. */
+    name: 'supervisor',
+    async arrange(t) {
+      await t.open('claude');
+      await openCode(t, 1);
+      await openCode(t, 0);
+      await t.exec('agentTower.supervisor.focus');
+      await t.panelTo(420);
+      await t.sleep(1500);
+      const f = await t.frame(() => !!document.querySelector('input[type="checkbox"][data-key]'), 20000);
+      if (!f) { t.log('supervisor: the panel lists no conversation'); return; }
+      const boxes = f.locator('input[type="checkbox"][data-key]:not([disabled]):not(:checked)');
+      for (let i = await boxes.count(); i > 0; i--) { await boxes.first().click(); await t.sleep(700); }
+      await t.sleep(1000);
+    },
+    area: (t) => t.panel(),
+    restore: (t) => t.exec('workbench.action.closePanel').catch(() => {}),
+  },
+  {
+    name: 'walkthrough',
+    async arrange(t) {
+      await t.exec('workbench.action.closeAllGroups');
+      await t.sleep(800);
+      await t.exec('agentTower.chat.openWalkthrough');
+      await t.sleep(2000);
+      /* It opens beside the editors, in a group of its own. */
+      await t.exec('workbench.action.joinAllGroups').catch(() => {});
+      await t.sleep(1500);
+      await t.quiet();
+      await t.away();
+    },
+    /* The editor group that shows it, which VS Code may open beside the others. */
+    area: async (t) => (await winBox(t, '.editor-group-container.active')) || t.editor(),
+    restore: (t) => t.exec('workbench.action.closeActiveEditor').catch(() => {}),
+  },
 ];
 
-module.exports = { shots };
+/* What OpenCode Agent Plus kept for the pack's conversations, under the names they have here, and the stand-in of the
+   extension. */
+function prepare(demo) {
+  if (demo.opencodeKept && fs.existsSync(demo.opencodeKept)) {
+    const to = path.join(demo.home, '.opencode-agent-plus');
+    const copy = (from, rel) => {
+      for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+        const src = path.join(from, e.name);
+        const name = demo.fix(e.name);
+        if (e.isDirectory()) { copy(src, path.join(rel, name)); continue; }
+        const dest = path.join(to, rel, name);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, demo.opencodeShift(demo.fix(fs.readFileSync(src, 'utf8'))));
+      }
+    };
+    copy(demo.opencodeKept, '');
+  }
+  const ext = path.join(demo.root, 'old-extension');
+  fs.mkdirSync(ext, { recursive: true });
+  fs.writeFileSync(path.join(ext, 'package.json'), JSON.stringify({ name: 'opencode-agent-plus', publisher: 'xnervwang', displayName: 'OpenCode Agent Plus',
+    version: '1.0.0', engines: { vscode: '^1.90.0' } }, null, 2));
+  return { dev: [ext] };
+}
+
+module.exports = { shots, prepare, EDITOR };
