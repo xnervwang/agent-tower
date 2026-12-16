@@ -143,6 +143,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
+  ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
   ['media', 'claude-row-sides.js'],

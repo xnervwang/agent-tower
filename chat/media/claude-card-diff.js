@@ -18,8 +18,9 @@
  *   half of what they say are not alike enough, and none of theirs is marked.
  * - Its code in colour (codeOf): the lines of each side, the old one without the added lines and the new one without
  *   the removed ones, are coloured by highlight.js in the language the file's name gives (languageOf), as one text so
- *   that what runs over a line end is coloured on both; each piece takes the kind of code it is (kindOf), drawn in that
- *   kind's colour (media/claude-card-diff.css). A side over SIDE_LINES lines or SIDE_CHARS characters is coloured
+ *   that what runs over a line end is coloured on both; each piece takes the kind of code it is (kindOf), the names and
+ *   marks highlight.js gives none told as the panel tells them (media/claude-code-kinds.js), drawn in that kind's colour
+ *   (media/claude-card-diff.css). A side over SIDE_LINES lines or SIDE_CHARS characters is coloured
  *   that far, one with a line over LINE_CHARS characters not at all. Notes and plain text stay plain. A stretch of a
  *   call's row that begins after lines left out, inside a string running over several lines, is coloured from the
  *   quotes that open it, told from its first line and the line above that (openingOf).
@@ -28,10 +29,9 @@
  *   that stands out enough from the page's ground (fitted).
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.ClaudeCardDiff = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-code-kinds.js'));
+  else root.ClaudeCardDiff = factory(root.ClaudeCodeKinds);
+}(typeof self !== 'undefined' ? self : this, (CK) => {
   /* ---------- the characters a line changed ---------- */
 
   /* A word (letters, marks, digits, underscores; a letter of a script written without spaces between its words stands
@@ -277,21 +277,23 @@
     }
     return root;
   }
-  /* The lines of the text of tree `tree`, each a list of pieces { text, kind }, in language `language`. */
+  /* The lines of the text of tree `tree`, each a list of pieces { text, kind }, in language `language`; the names and
+     marks highlight.js gives no kind of their own told as the Claude Code panel's new look tells them
+     (claude-code-kinds.js). */
   function linesOf(tree, language) {
     const lines = [[]];
     const whole = (n) => (typeof n === 'string' ? n : n.children.map(whole).join(''));
-    const walk = (n, kind) => {
+    const walk = (n, kind, sub) => {
       for (const c of n.children) {
-        if (typeof c !== 'string') { walk(c, kindOf(c.scope, whole(c), language) || kind); continue; }
+        if (typeof c !== 'string') { walk(c, kindOf(c.scope, whole(c), language) || kind, c.scope === 'subst' ? c : sub); continue; }
         c.split('\n').forEach((t, i) => {
           if (i) lines.push([]);
-          if (t) lines[lines.length - 1].push({ text: t, kind });
+          if (t) lines[lines.length - 1].push({ text: t, kind, scope: n.scope, sub });
         });
       }
     };
-    walk(tree, '');
-    return lines;
+    walk(tree, '', null);
+    return CK ? lines.map((l) => CK.refine(l, language)) : lines.map((l) => l.map(({ text, kind }) => ({ text, kind })));
   }
 
   /* The lines of a side coloured, the characters of them, and the longest a line coloured may be. */
