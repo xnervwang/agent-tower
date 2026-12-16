@@ -86,8 +86,8 @@ test("a thinking row on every agent's page shows its arrow without the pointer o
 
 test("a narrow message box on every agent's page puts the model over its buttons and keeps them all, the mode with its words", () => {
   assert.match(CSS, /\nbody\[data-agent\] #composer \{\n\s*container: composer \/ inline-size;\n\}/);
-  const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) {'));
-  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
+  const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {'));
+  assert.match(narrow, /^@container composer \(max-width: 400px\) or style\(--fit-lines: 1\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
   assert.doesNotMatch(CSS, /#tools \.mode-pick select \{\n\s*max-width: 0;/);
   assert.doesNotMatch(read('media', 'codex-chrome.css'), /\.cx-mode-words \{\n\s*display: none;/, 'Codex\'s approval mode keeps its words too');
 });
