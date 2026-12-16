@@ -114,8 +114,9 @@
  * unresolved. The next host offers those runners to adopt(), which opens the conversation of each one left as it runs
  * and has it take the program on (conversation.js takeOver()), giving those conversations back to the host, whose
  * start() has them go on (goOn()); it lets each one kept finishing run to its end, reading none of its output: that
- * conversation opens there from its transcript, a message sent to it waits for that program to exit (processes.js
- * settle()), and the turns it added show once it has (catchUp()). adopt() stops a runner kept otherwise.
+ * conversation opens there from its transcript, the turn that program runs shown running and what it writes to the
+ * transcript given as it comes until it exits (conversation.js history(), left-turn.js), and a message sent to it waits
+ * for that program to exit. adopt() stops a runner kept otherwise.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
