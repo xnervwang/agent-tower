@@ -170,6 +170,10 @@ const AGENTS = Object.freeze([
 ]);
 const PLACES = Object.freeze(['tab', 'sidebar']);
 const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
+/* Where an agent starts a temporary conversation: Claude Code's only in a tab, as Claude Code Plus has it, Codex's in
+   either, as Codex Plus has it. The list greys out the other half of its New bar while the hourglass is on. */
+const TAB_ONLY = Object.freeze(['tab']);
+const temporaryPlaces = (agent) => (agent.engine === 'claude' ? TAB_ONLY : PLACES);
 /* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row, as Codex Plus's
    list has them. */
 const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
@@ -178,7 +182,7 @@ const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause 
 const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
 /* The first place of `open` is where the list opens a row that names none and has no last place (src/session-list.js). */
 const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES, create: PLACES,
-  rename: true, delete: true, close: true,
+  temporary: temporaryPlaces(agent), rename: true, delete: true, close: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status, as Codex Plus words it; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
@@ -902,7 +906,9 @@ function createEngineSource(agent, deps) {
       const temporary = !!args && args.temporary === true;
       if (temporary && !canTemp()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
       try {
-        const id = await deps.create(agent.engine, placeOf(args), temporary ? { temporary: true } : undefined);
+        /* A temporary one asked for where this agent starts none opens in a tab. */
+        const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
+        const id = await deps.create(agent.engine, where, temporary ? { temporary: true } : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
       } catch (e) {

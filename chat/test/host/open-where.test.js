@@ -215,3 +215,29 @@ test('the agents of the chat pages list the sidebar first for the Conversations 
   control.setConfig(KEY, 'panel');
   assert.deepStrictEqual(api.test.source.sessionActions.open, ['tab', 'sidebar']);
 });
+
+/* Claude Code Plus starts a temporary Claude Code conversation only in a tab, and the Conversations list greys out
+   New in sidebar while its hourglass is on (src/session-list.js capsOf `temporary`); Codex Plus starts one in either. */
+test('a temporary Claude Code conversation starts only in a tab, also when asked for the sidebar; a Codex one in either', async (t) => {
+  const { registerAll } = require('../../src/host/engine-source');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'na-open-where-temp-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const backend = { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => '', engine: () => null, engines: () => [], canFork: () => false };
+  const manager = { has: () => false, snapshot: () => null, get: () => null, list: () => [], panelOf: () => null, send: () => {}, onDidChange: () => ({ dispose() {} }) };
+  const plain = { Uri: { file: (fsPath) => ({ fsPath }) }, extensions: { getExtension: () => undefined }, workspace: { isTrusted: true },
+    window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } } };
+  const regs = [];
+  const made = [];
+  const temps = { supported: () => true, answered() {}, registered: () => false, starting() {} };
+  const all = registerAll({ vscode: plain, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend, manager,
+    open: async () => true, create: async (engine, where, opts) => { made.push([engine, where, !!(opts && opts.temporary)]); return ''; },
+    isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], log: () => {}, env: {}, home, temporary: () => temps, firstPlace: () => 'sidebar' });
+  t.after(() => all.dispose());
+  const claude = regs.find((s) => s.id === 'claude-code');
+  const codex = regs.find((s) => s.id === 'codex');
+  assert.deepStrictEqual([claude.sessionActions.temporary, codex.sessionActions.temporary], [['tab'], ['tab', 'sidebar']]);
+  await claude.runSessionAction('create', [], { where: 'sidebar', temporary: true });
+  await claude.runSessionAction('create', [], { where: 'sidebar' });
+  await codex.runSessionAction('create', [], { where: 'sidebar', temporary: true });
+  assert.deepStrictEqual(made, [['claude', 'tab', true], ['claude', 'sidebar', false], ['codex', 'sidebar', true]]);
+});
