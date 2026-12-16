@@ -169,6 +169,10 @@
        account (src/host/claude-chrome.js); it opens the Claude in Chrome dialog. */
     chrome: { id: 'chrome-settings', label: 'Claude in Chrome', description: 'Open Claude in Chrome settings', section: 'Settings', place: 3 },
     usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
+    /* Listed while the host offers its 'login' and 'logout' commands, which it does while Claude Code signs in to an
+       Anthropic account (src/host/claude-account.js accountActionsOffered). */
+    login: { id: 'login', label: 'Switch account', description: 'Sign in to Claude with another account', section: 'Account', place: 1, only: CLAUDE },
+    logout: { id: 'logout', label: 'Sign out', description: 'Sign out of Claude on this computer', section: 'Account', place: 2, only: CLAUDE },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
   });
