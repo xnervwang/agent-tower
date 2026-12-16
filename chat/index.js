@@ -1021,7 +1021,7 @@ function start(context, log, gate, channel, core) {
         return list;
       },
       runPageCommand: (name, text) => {
-        if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
+        if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode', waits: true });
         /* The history list above the message box, which the history button also opens and closes; without the
            session list's rows, the Command Palette's Open Conversation. */
         if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
@@ -1265,7 +1265,7 @@ function start(context, log, gate, channel, core) {
   async function toFrontChat(fn) {
     let chat = frontChat();
     if (!chat) {
-      const id = await newConversationId();
+      const id = await newConversationId({ waits: true });
       if (!id) return false;
       for (let i = 0; i < 150 && !chat; i++) {
         chat = [...chats].find((c) => c.conversation && c.conversation.id === id) || null;
@@ -1929,7 +1929,7 @@ function start(context, log, gate, channel, core) {
     setTimeout(async () => {
       try {
         const temp = e.temporary === true && (e.engine ? temporaries.of(e.engine) : temporaries.forId(id)).registered(id);
-        const next = await newConversationId({ engine: e.engine || '', temporary: temp, where: inSidebar && !tabs.length ? 'sidebar' : 'tab' });
+        const next = await newConversationId({ engine: e.engine || '', temporary: temp, where: inSidebar && !tabs.length ? 'sidebar' : 'tab', waits: true });
         if (next && temp) temporaries.forId(next).answered(next);
         if (next) for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true);
       } catch (err) { log(`replacing ${id} failed: ${(err && err.message) || err}`); }
@@ -1967,7 +1967,7 @@ function start(context, log, gate, channel, core) {
   }));
 
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '' } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '' } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -1990,6 +1990,14 @@ function start(context, log, gate, channel, core) {
     /* `standby`: a Codex conversation for the sidebar's empty view, which has no thread (codexStandby): it gets no
        title record, and one that could not be made is said only in the log, the view showing its home page. */
     if (standby) opts.standby = true;
+    /* `waits`: one for the user to type into, as New Conversation makes one. A Codex one waits for its first message with
+       no thread, as Codex's page starts the thread with that message (the engine's createSession standby), and is kept
+       to open again as it was where VS Code brings its tab back (reopens); that message starts a conversation in its
+       place (startFromStandby). A temporary one is started as before, Agent Tower registering it as started. */
+    const waiting = waits === true && engine === 'codex' && !temp && !standby;
+    if (waiting) { opts.standby = true; opts.reopens = true; }
+    /* `replaces`: the one that waited that this one is started in place of, whose record the engine lets go. */
+    if (replaces) opts.replaces = String(replaces);
     if (engine === 'codex') beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
@@ -2012,7 +2020,7 @@ function start(context, log, gate, channel, core) {
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
-    if (!standby) titleRecords.noteCreated(s.id);
+    if (!standby && !waiting) titleRecords.noteCreated(s.id);
     made.set(s.id, s);
     /* `givenTitle`: the name its caller has for it before its agent has one, which its page and the view take as it
        opens, as the one started for the first message of the sidebar's Codex conversation that was renamed while it
@@ -2020,9 +2028,10 @@ function start(context, log, gate, channel, core) {
     if (typeof givenTitle === 'string' && plainTitle(givenTitle).trim()) titles.set(s.id, plainTitle(givenTitle));
     if (temp) temporaries.of(engine).starting(s.id);
     if (where === 'none') return s.id;
-    return (await openSession(s.id, where)) || temp ? s.id : '';
+    /* `viewColumn`, the group its caller picked, as that of the tab of the one it is started in place of. */
+    return (await openSession(s.id, where, viewColumn ? { viewColumn } : {})) || temp ? s.id : '';
   }
-  const newConversation = () => newConversationId().then((id) => !!id);
+  const newConversation = () => newConversationId({ waits: true }).then((id) => !!id);
 
   async function folderConversations() {
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
@@ -2343,12 +2352,13 @@ function start(context, log, gate, channel, core) {
     if (standbyNames.has(conv.id)) out.name = standbyNames.get(conv.id);
     return out;
   }
-  /* The first message of the sidebar's Codex conversation that waits (codexStandby), or a goal set on its page: a
-     conversation of its own is started in the sidebar in its place, in its folder and channel, with the model, effort,
-     approval mode and plan mode picked on its page (the engine keeps an approval mode and memory switches picked there
-     for the next new conversation too), and is sent the message with what goes with it, or given the goal; it takes the
-     view, and over the page the view has (the sidebar's inPlaceOf), which lets the one that waited go. Resolves whether
-     it started. */
+  /* The first message of a Codex conversation that waits, the sidebar's (codexStandby) or one New Conversation made
+     (newConversationId `waits`), or a goal set on its page: a conversation of its own is started in its place, in its
+     folder and channel, with the model, effort, approval mode and plan mode picked on its page (the engine keeps an
+     approval mode and memory switches picked there for the next new conversation too), and is sent the message with what
+     goes with it, or given the goal. In the sidebar it takes the view, and over the page the view has (the sidebar's
+     inPlaceOf), which lets the one that waited go; in a tab it opens in a tab of the same group, and the tabs of the
+     one that waited close. Resolves whether it started. */
   async function startFromStandby(id, { text = '', extra = {}, goal = false } = {}) {
     const e = manager.get(id);
     const conv = e && e.conversation;
@@ -2363,14 +2373,19 @@ function start(context, log, gate, channel, core) {
     const value = (k) => { const o = options.find((x) => x && x.id === k); return o ? String(o.value || '') : ''; };
     let model = '';
     try { model = String(conv.getModel() || ''); } catch (_) { model = ''; }
+    const tabs = sidebar.current() === id ? [] : chatTabs(id);
+    const inTab = tabs.length ? { where: 'tab', viewColumn: tabs[0].group.viewColumn } : {};
     /* A goal's words are not shown as a message: the goal is. */
-    sidebar.inPlaceOf(id, { text: goal === true ? '' : text });
+    if (!tabs.length) sidebar.inPlaceOf(id, { text: goal === true ? '' : text });
     let next = '';
     try {
       next = await codexCmds.startInSidebar({ engine: 'codex', text, folder: conv.cwd || '', model, effort: value('effort'), mode: value('mode'),
-        plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {}, name });
+        plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {}, name, replaces: id, ...inTab });
     } finally {
-      sidebar.inPlaceOf(null);
+      if (!tabs.length) sidebar.inPlaceOf(null);
+    }
+    if (next && tabs.length) {
+      for (const t of chatTabs(id)) await Promise.resolve(vscode.window.tabGroups.close(t, true)).catch((err) => log(`closing the tab of ${id}: ${(err && err.message) || err}`));
     }
     /* Recorded as the user's name for it, and given to Codex once more, should Codex not have kept the one its first
        message gave it. */
@@ -2558,10 +2573,10 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window' }).then((id) => !!id)),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
        conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
        sidebar starts the agent New Conversation would. Ctrl+Shift+Esc (`setsPreferredLocation`) is the Claude Code
@@ -2570,7 +2585,7 @@ function start(context, log, gate, channel, core) {
       const where = arg && arg.where === 'sidebar' ? 'sidebar' : 'tab';
       const tab = activeTab();
       const id = where === 'sidebar' ? sidebar.current() : (ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '');
-      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where }).then((made) => !!made);
+      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where, waits: true }).then((made) => !!made);
       return where === 'tab' && arg && arg.setsPreferredLocation === true ? ok.then(inNewTab) : ok;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
