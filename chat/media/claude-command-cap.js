@@ -1,0 +1,425 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A long command on a Claude Code or OpenCode request card, held as the Claude Code panel's new look holds one, for the
+ * chat page (media/chat.js calls paint for each request card it fills; the look is media/claude-command-cap.css). The
+ * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
+ *
+ * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
+ *   lets a card rise into, at most the page's, less the bar under the log. The card is at most its room (`--room`); the
+ *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
+ *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
+ * - A command at most half the view and 39px tall is first given more room (takes): the card's room grows to the view
+ *   less 118px and the command's share to half, then to the view less 90px, then the box takes its whole height as long
+ *   as a line is left under it.
+ * - The row (rowState, rowWords): "N more lines ↓" for the lines that reach below the box, "More ↓" when that is a
+ *   single line more than two rows tall, "N more lines ↑" for the lines above once nothing is below, "All lines in
+ *   view" with nothing either way; a ↳ before it while the line it cuts goes on; "End of command" at its right, and
+ *   under both the end of the command's last line, cut at its start to what fits in about two of the box's lines
+ *   (endLines). A line cut at the box's top fades out there.
+ * - Its button scrolls the box down by what shows over the row less a line, to the start of a line (pageStep), and
+ *   back to its top once nothing is below; Down and Up on it scroll by a line.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ClaudeCommandCap = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  /* How far over the log the panel lets a card reach: the height of the page's head. */
+  const OVER_TOP = 35;
+  /* A command at most half the view and this many pixels (at the chat's 13px) tall is given more room before it scrolls. */
+  const ROOM_SLACK = 39;
+  /* The fewest characters the command's end shows, and the characters two lines of it lose to the ↳ of the second. */
+  const END_LEAST = 60;
+  const END_INDENT = 8;
+  /* The width of a character of the editor's font, in ems, as the panel reckons it for the end. */
+  const CHAR_EM = 0.61;
+  const END_CUT = '\u2026\u2060';
+
+  /* The height a card may take on a page `pageHeight` tall whose log is `logHeight` tall with `under` of it behind the
+     bar under the log. */
+  function viewOf(logHeight, pageHeight, under) {
+    return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
+  }
+  /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
+  function wantsRoom(full, view, scale = 1) {
+    return full <= view / 2 + ROOM_SLACK * scale;
+  }
+
+  /* How many characters of the command's last line its end shows, in a box `boxWidth` wide with text `fontSize` high. */
+  function endWidth(boxWidth, fontSize) {
+    const perLine = Math.floor((boxWidth - 18) / (fontSize * CHAR_EM)) - 2;
+    if (!(perLine > END_LEAST / 2)) return END_LEAST;
+    const lines = Math.ceil((END_LEAST + 1) / perLine);
+    return Math.max(END_LEAST, lines * perLine - (lines - 1) * END_INDENT - 1);
+  }
+  const tail = (text, n) => (n > 0 ? Array.from(text).slice(-n).join('') : '');
+  /* A character that would not show, as «U+XXXX». */
+  const ODD = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+  const shown = (text) => text.replace(ODD, (c) => (c === '\t' ? c : `«U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}»`));
+  /* The end of line `line` in at most `n` characters: from the start of a word when that leaves at least END_LEAST,
+     after END_CUT once it is cut. */
+  function endPiece(line, n) {
+    const width = /^[ -~]*$/.test(tail(line, n)) ? n : END_LEAST;
+    const room = shown(tail(line, width + 1));
+    const cut = tail(room, width);
+    if (cut === room) return cut;
+    const word = /\s$/.test(room.slice(0, room.length - cut.length)) ? cut : cut.replace(/^\S*\s+/, '');
+    return `${END_CUT}${Array.from(word).length < END_LEAST ? cut : word}`;
+  }
+  /* What the row shows of command `command`, at most `n` characters a line: its last line; when comments end it, the
+     last line that is not one, how many lines are between, and the last. Lines are taken without the spaces at their
+     ends, and empty ones are skipped. */
+  function endLines(command, n = END_LEAST) {
+    const lines = String(command == null ? '' : command).split('\n')
+      .map((l) => l.replace(/^[ \t]+/, '').replace(/(?<![ \t\r])[ \t\r]+$/, ''))
+      .filter((l) => l !== '' && l !== '\r');
+    const last = lines.length - 1;
+    let said = last;
+    while (said >= 0 && lines[said].startsWith('#')) said--;
+    if (said < 0 || said === last) return [endPiece(lines[last] || '', n)];
+    const between = last - said - 1;
+    return [endPiece(lines[said], n), ...(between > 0 ? [`… +${between} ${between === 1 ? 'line' : 'lines'}`] : []), endPiece(lines[last], n)];
+  }
+  /* Piece `text` of the end in runs, { text, word }: a word of 2 to 18 characters with a hyphen in it is a run that does
+     not break. */
+  function endWords(text) {
+    return String(text).split(/((?<!\S)(?=[!-~]{2,18}(?!\S))[!-~]*-[!-~]*)/).map((t, i) => ({ text: t, word: i % 2 === 1 })).filter((r) => r.text);
+  }
+
+  /* The first of `lines` (each with getBoundingClientRect) whose `side` is at `y` or below. */
+  function firstAt(lines, y, side) {
+    let lo = 0, hi = lines.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (lines[mid].getBoundingClientRect()[side] < y) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+  /* How far into its line point `y` is, and the line's height `line`: [offset, line]. */
+  function offsetAt(lines, y, line) {
+    const at = lines[firstAt(lines, y, 'bottom')];
+    if (!at) return [0, 0];
+    return [Math.max(0, y - at.getBoundingClientRect().top) % line, line];
+  }
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  /*
+   * What the row says, from measures of the page: `box` the command's box on the page, `area` the part of the card
+   * that shows, `lines` the command's lines (each with getBoundingClientRect), `scroll` the box's { top, height, client },
+   * `pad` its top and bottom padding, `line` its line height and `edge` its top edge. `above` and `below` count the
+   * lines that reach over and under what shows of the box; `uncounted` that the one line there is more than two rows;
+   * `goesOn` that the line it cuts at the bottom shows more than three quarters of a row and goes on; `left` and `fade`
+   * how much of a line cut at the top shows and how far it is faded.
+   */
+  function rowState({ box, area, lines, scroll, pad, line, edge = 0 }) {
+    const top = Math.max(box.top, area.top);
+    const bottom = Math.min(box.bottom, area.bottom);
+    const above = scroll.top + top - box.top - pad[0] > 2 ? firstAt(lines, top - 1, 'top') : 0;
+    const under = scroll.height - scroll.top - scroll.client + box.bottom - bottom > pad[1] + 2;
+    const cutAt = firstAt(lines, bottom + 1, 'bottom');
+    const below = under ? lines.length - cutAt : 0;
+    const cut = lines[cutAt] ? lines[cutAt].getBoundingClientRect() : null;
+    const end = below > 0 ? lines[lines.length - 1] : lines[0];
+    const uncounted = (below || above) === 1 && !!end && end.getBoundingClientRect().height > 2 * line;
+    const goesOn = below > 0 && !!cut && cut.height > 1.5 * line && bottom - cut.top > 0.75 * line;
+    const [into, whole] = above > 0 && top === box.top && bottom - top > 1.5 * line ? offsetAt(lines, top + edge, line) : [0, 0];
+    return { above, below, uncounted, goesOn, inView: Math.round(bottom - top), left: Math.round(whole - into),
+      fade: clamp(Math.round((into / (whole || 1) - 0.2) * 100) / 10, 0, 1) };
+  }
+  /* The button's words, its label for a screen reader, its arrow ('down', 'up', '') and whether it can be pressed. */
+  function rowWords(state) {
+    const down = state.below > 0;
+    const n = down ? state.below : state.above;
+    if (!(n > 0)) return { words: 'All lines in view', label: '', arrow: '', disabled: true };
+    const words = state.uncounted ? 'More' : `${n.toLocaleString('en-US')} more ${n === 1 ? 'line' : 'lines'}`;
+    return { words, label: `Show ${words.toLowerCase()} ${down ? 'below' : 'above'}`, arrow: down ? 'down' : 'up', disabled: false };
+  }
+  /* How far the button scrolls down: what shows `over` the row, less a line `line`, ending at the start of a line
+     (`offsetFor(step)` how far into its line the box's top would then be), unless that leaves under half a line. */
+  function pageStep(over, line, offsetFor) {
+    const step = Math.max(line, over - line);
+    const lined = step - offsetFor(step);
+    return lined >= line / 2 ? lined : step;
+  }
+  /* A key's step: the part of a line `rest` it moves by, a whole line `line` once that is over one and a half. */
+  const lineStep = (rest, line) => (rest == null || rest > 1.5 * line ? line : rest);
+
+  /* ---------- the page ---------- */
+
+  /* The boxes held, each with its state, and the order the takes are tried in. */
+  const held = new WeakMap();
+  const TAKES = ['room', 'room top', ''];
+  const overflows = (e) => e.scrollHeight - e.clientHeight > 1;
+
+  /* The command's lines in box `box`, each with getBoundingClientRect: its elements marked as lines when it has them;
+     else its text split at its line breaks, a line taking its break and a break at the very end starting none, each
+     reaching the half of its line height its letters leave over and under them, so that it spans its rows as a line's
+     element would. */
+  function linesOf(box, doc) {
+    const marked = box.querySelectorAll('[data-line]');
+    if (marked.length) return Array.from(marked);
+    const line = parseFloat(doc.defaultView.getComputedStyle(box).lineHeight) || 0;
+    const nodes = [];
+    let at = 0;
+    const walk = doc.createTreeWalker(box, 4);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { nodes.push({ n, from: at }); at += n.data.length; }
+    if (!nodes.length) return [];
+    const text = nodes.map((x) => x.n.data).join('');
+    const place = (k) => {
+      let i = nodes.length - 1;
+      while (i > 0 && nodes[i].from >= k) i--;
+      return [nodes[i].n, Math.min(k - nodes[i].from, nodes[i].n.data.length)];
+    };
+    const out = [];
+    const body = text.replace(/\n$/, '');
+    let start = 0;
+    for (const part of body.split('\n')) {
+      const from = start, to = Math.min(start + part.length + 1, text.length);
+      start += part.length + 1;
+      out.push({ getBoundingClientRect() {
+        const r = doc.createRange();
+        r.setStart(...place(from));
+        r.setEnd(...place(to));
+        const all = r.getBoundingClientRect();
+        const row = Array.from(r.getClientRects()).find((q) => q.height > 0);
+        const half = row ? Math.max(0, (line - row.height) / 2) : 0;
+        return { left: all.left, right: all.right, width: all.width, top: all.top - half, bottom: all.bottom + half, height: all.height + 2 * half };
+      } });
+    }
+    return out;
+  }
+  const styleOf = (s, e) => s.doc.defaultView.getComputedStyle(e);
+  const lineOf = (s) => parseFloat(styleOf(s, s.box).lineHeight) || 18;
+  /* What shows of the card: its box inside its edge. */
+  function areaOf(s) {
+    const r = s.card.getBoundingClientRect();
+    const top = r.top + s.card.clientTop;
+    return { top, bottom: top + s.card.clientHeight };
+  }
+  function measures(s) {
+    const c = styleOf(s, s.box);
+    return { box: s.box.getBoundingClientRect(), area: areaOf(s), lines: linesOf(s.box, s.doc), line: lineOf(s), edge: s.box.clientTop,
+      scroll: { top: s.box.scrollTop, height: s.box.scrollHeight, client: s.box.clientHeight }, pad: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingBottom) || 0] };
+  }
+
+  /* The card's view, from the page around it. */
+  function viewNow(s) {
+    const log = s.doc.getElementById('log');
+    const bar = s.doc.getElementById('bottom');
+    const win = s.doc.defaultView;
+    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, bar ? bar.offsetHeight : 0);
+  }
+  const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
+  /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
+     over its room, a line of what follows the box under the box. */
+  function fitsWhole(s) {
+    if (overflows(s.box)) return false;
+    const answers = s.card.querySelector(':scope > .perm-actions');
+    const end = answers && answers.getClientRects().length ? answers.getBoundingClientRect().top : areaOf(s).bottom;
+    let next = s.box.nextElementSibling;
+    while (next && (next === s.row || !next.getClientRects().length)) next = next.nextElementSibling;
+    const need = next ? parseFloat(styleOf(s, next).lineHeight) || 0 : 0;
+    return end - Math.max(0, s.card.scrollHeight - s.card.clientHeight) - s.box.getBoundingClientRect().bottom >= need;
+  }
+  /* The room the card gives a command that may show whole (wantsRoom), each take tried while the card or the box is still
+     over. */
+  function takes(s) {
+    setTakes(s.card, '');
+    const over = () => overflows(s.box) || overflows(s.card);
+    const scale = parseFloat(styleOf(s, s.card).fontSize) / 13 || 1;
+    if (!over() || !wantsRoom(s.box.scrollHeight, s.view, scale)) return;
+    for (const v of TAKES) if (over()) setTakes(s.card, v);
+    if (!s.card.dataset.commandTakes && overflows(s.box)) {
+      setTakes(s.card, 'room top whole');
+      if (!fitsWhole(s)) setTakes(s.card, '');
+    }
+  }
+  /* Puts the row away and lets the box take its spare line again, as before the command first showed. */
+  function unheld(s) {
+    s.box.removeAttribute('data-full');
+    s.shown = false;
+    s.state = null;
+    s.row.hidden = true;
+  }
+
+  function drawEnd(s) {
+    const width = endWidth(s.box.offsetWidth, parseFloat(styleOf(s, s.box).fontSize) || 13);
+    const key = `${width}\n${s.text}`;
+    if (s.endKey === key) return;
+    s.endKey = key;
+    const pieces = endLines(s.text, width);
+    for (const e of s.ends) e.remove();
+    s.ends = pieces.map((p, i) => {
+      const line = s.doc.createElement('div');
+      line.className = 'cmd-end';
+      line.setAttribute('aria-hidden', 'true');
+      const words = s.doc.createElement('span');
+      if (pieces.length === 3 && i === 1) words.className = 'cmd-end-count';
+      const cut = p.startsWith(END_CUT);
+      words.append(...(cut ? [END_CUT] : []), ...endWords(cut ? p.slice(END_CUT.length) : p).map((r) => {
+        if (!r.word) return r.text;
+        const w = s.doc.createElement('span');
+        w.className = 'cmd-word';
+        w.textContent = r.text;
+        return w;
+      }));
+      line.append(words);
+      return line;
+    });
+    s.fadeEl.before(...s.ends);
+  }
+  function paintRow(s, st) {
+    const w = rowWords(st);
+    s.row.hidden = false;
+    s.row.toggleAttribute('data-below', st.below > 0);
+    s.row.toggleAttribute('data-goes-on', st.goesOn);
+    s.row.style.setProperty('--in-view', `${st.inView}px`);
+    if (s.words.textContent !== w.words) s.words.textContent = w.words;
+    if (w.label) s.more.setAttribute('aria-label', w.label); else s.more.removeAttribute('aria-label');
+    if (w.disabled) s.more.setAttribute('aria-disabled', 'true'); else s.more.removeAttribute('aria-disabled');
+    s.arrow.className = w.arrow ? `cmd-more-arrow codicon codicon-arrow-${w.arrow}` : 'cmd-more-arrow';
+    s.arrow.hidden = !w.arrow;
+    s.fadeEl.hidden = !(st.left > 0 || st.fade > 0);
+    s.fadeEl.style.setProperty('--left', `${st.left}px`);
+    s.fadeEl.style.opacity = String(st.fade);
+    drawEnd(s);
+  }
+  /* Holds the box to its 40% once it is over, and shows the row once a line reaches under the box; the row then stays
+     until the card is laid out again. */
+  function update(s) {
+    if (!s.box.isConnected) return;
+    if (overflows(s.box)) s.box.setAttribute('data-full', '');
+    const st = rowState(measures(s));
+    if (!s.shown && st.below === 0) { s.row.hidden = true; return; }
+    s.shown = true;
+    s.state = st;
+    paintRow(s, st);
+  }
+  /* Lays the card out for its view: on a new command, and once the view, the card's width or its text size changes while
+     the box and the card are at their tops, the takes again, and the row away unless the focus is on the card. A card not
+     yet on the page is laid out once it is. */
+  function measure(s, anew) {
+    if (!s.box.isConnected) { s.anew = s.anew || anew; return; }
+    const view = viewNow(s);
+    if (view !== s.view) { s.view = view; s.card.style.setProperty('--view', `${view}px`); }
+    const shape = `${view} ${s.card.offsetWidth} ${styleOf(s, s.card).fontSize}`;
+    const moved = shape !== s.shape;
+    s.shape = shape;
+    if (anew || moved) {
+      const still = s.box.scrollTop === 0 && s.card.scrollTop === 0;
+      if (anew || (still && !s.card.contains(s.doc.activeElement))) unheld(s);
+      if (anew || still) takes(s);
+    }
+    update(s);
+  }
+  function soon(s, anew) {
+    s.anew = s.anew || !!anew;
+    if (s.frame) return;
+    const win = s.doc.defaultView;
+    const run = () => { s.frame = 0; const a = s.anew; s.anew = false; measure(s, a); };
+    s.frame = win.requestAnimationFrame ? win.requestAnimationFrame(run) : win.setTimeout(run, 0);
+  }
+
+  /* Scrolls the box by `by`, or the card while the row covers the box's end. */
+  function scrollBy(s, by) {
+    const covered = s.box.getBoundingClientRect().bottom - s.row.getBoundingClientRect().top;
+    if (covered > 2) s.card.scrollTop += Math.min(by, covered);
+    else s.box.scrollTop += by;
+  }
+  function pageDown(s) {
+    const line = lineOf(s);
+    const lines = linesOf(s.box, s.doc);
+    const top = Math.max(s.box.getBoundingClientRect().top, areaOf(s).top);
+    const over = s.row.getBoundingClientRect().top - top;
+    scrollBy(s, pageStep(over, line, (step) => offsetAt(lines, top + s.box.clientTop + step, line)[0]));
+  }
+  /* Down or Up on the button: the rest of the line the row cuts, or of the line over the box's top. */
+  function lineKey(s, down) {
+    const was = s.box.scrollTop + s.card.scrollTop;
+    const line = lineOf(s);
+    const lines = linesOf(s.box, s.doc);
+    const b = s.box.getBoundingClientRect();
+    const top = Math.max(b.top, areaOf(s).top);
+    const bottom = Math.min(b.bottom, s.row.getBoundingClientRect().top);
+    if (down) {
+      const cut = lines[firstAt(lines, bottom + 1, 'bottom')];
+      scrollBy(s, lineStep(cut ? cut.getBoundingClientRect().bottom - bottom : null, line));
+    } else {
+      const over = lines[firstAt(lines, top - 1, 'top') - 1];
+      const by = lineStep(over ? top - over.getBoundingClientRect().top : null, line);
+      if (s.box.scrollTop > 0) s.box.scrollTop -= by;
+      else s.card.scrollTop -= by;
+    }
+    return s.box.scrollTop + s.card.scrollTop !== was;
+  }
+
+  function start(card, box, doc) {
+    const el = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
+    const s = { card, box, doc, text: null, view: null, shape: '', shown: false, state: null, ends: [], endKey: '', frame: 0, anew: false,
+      row: el('div', 'cmd-row'), more: el('button', 'cmd-more'), words: el('span', 'cmd-more-words'), arrow: el('span', 'cmd-more-arrow'),
+      label: el('span', 'cmd-end-label'), fadeEl: el('span', 'cmd-top-fade') };
+    s.more.type = 'button';
+    s.more.dataset.moreLines = '';
+    s.arrow.setAttribute('aria-hidden', 'true');
+    s.label.setAttribute('aria-hidden', 'true');
+    s.label.textContent = 'End of command';
+    s.fadeEl.hidden = true;
+    s.more.append(s.words, s.arrow);
+    s.row.append(s.more, s.label, s.fadeEl);
+    s.row.hidden = true;
+    box.after(s.row);
+    s.more.addEventListener('click', () => {
+      const st = s.state;
+      if (!st || !rowWords(st).arrow) return;
+      if (st.below > 0) pageDown(s);
+      else { s.box.scrollTop = 0; s.card.scrollTop = 0; }
+      update(s);
+    });
+    s.more.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      if (s.state && lineKey(s, e.key === 'ArrowDown')) { e.preventDefault(); update(s); }
+    });
+    box.addEventListener('scroll', () => soon(s), { passive: true });
+    card.addEventListener('scroll', () => soon(s), { passive: true });
+    held.set(box, s);
+    return s;
+  }
+  function stop(s) {
+    if (s.watch) s.watch.disconnect();
+    s.watch = null;
+    unheld(s);
+    setTakes(s.card, '');
+    s.card.style.removeProperty('--view');
+    s.view = null;
+    s.shape = '';
+    s.text = null;
+  }
+  /*
+   * Holds the command in box `box` of request card `card` (a page's document `doc`) while the card waits for its answer
+   * and the box shows a command: the box gets its view and its row; any other card, or one answered, lets go of it.
+   */
+  function paint(card, box, doc) {
+    let s = box ? held.get(box) : null;
+    const on = !!card && !!box && !!doc && !card.classList.contains('settled') && !box.hidden && box.classList.contains('mono') && !!box.textContent;
+    if (!on) { if (s && s.text !== null) stop(s); return; }
+    if (!s) s = start(card, box, doc);
+    /* The card, the box, the row, the log and the bar under it: any of them resized can change the view or what shows. */
+    if (!s.watch && typeof doc.defaultView.ResizeObserver === 'function') {
+      s.watch = new doc.defaultView.ResizeObserver(() => soon(s));
+      for (const e of [card, box, s.row, doc.getElementById('log'), doc.getElementById('bottom')]) if (e) s.watch.observe(e);
+    }
+    const text = box.textContent;
+    if (s.text !== text) {
+      s.text = text;
+      box.scrollTop = 0;
+      soon(s, true);
+    } else soon(s);
+  }
+
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, viewOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
+    rowState, rowWords, pageStep, lineStep, linesOf, paint };
+}));

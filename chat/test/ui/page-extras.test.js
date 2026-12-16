@@ -269,7 +269,7 @@ test("on every agent's page a code block's head names its language as the Claude
   assert.equal(X.codeLangName('', 'Output:\nsum(2, 3) = 5\n'), '', 'nor a Text block whose first line has 14 plain characters or fewer');
   assert.equal(X.codeLangName('python', 'Output:\nsum(2, 3) = 5\n'), 'Python', 'that is for Text only');
   const head = CSS.slice(CSS.indexOf('\n.code > .code-lang {'));
-  assert.match(head, /^\n\.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--vscode-font-family\);\n  font-weight: 500;/);
+  assert.match(head, /^\n\.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--at-page-font\);\n  font-weight: 500;/);
   assert.match(head, /\n\.code:has\(> \.code-lang\) > pre \{\n  padding-top: calc\(11px \+ var\(--small\) \* 1\.4\);/, 'the code starts under it');
   assert.match(head, /\ndetails \.code > \.code-lang \{\n  display: none;/, 'a thinking row draws none');
   assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .code > .code-lang'), 'a Codex page too');

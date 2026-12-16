@@ -185,7 +185,7 @@ test('a file\'s folder line straight under the title in the quiet ink; a command
   assert.equal(of(`body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add`).color, 'oklab(from var(--cc-added-text) max(l, .76) a b)', 'held to at least .76 on a dark card');
   assert.equal(of(`body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del`).color, 'oklab(from var(--cc-removed-text) min(l, .47) a b)', 'and at most .47 on a light one');
   const cmd = of(`${CARD} .perm-what.mono`);
-  assert.deepEqual([cmd.margin, cmd.padding, cmd['border-radius'], cmd.background, cmd.color], ['2px 0 6px', '5px 8px', '8px', 'var(--cc-card-well)', 'var(--at-ink-strong)']);
+  assert.deepEqual([cmd.margin, cmd.padding, cmd['border-radius'], cmd.background, cmd.color], ['2px 0 6px', '5px 0 5px 8px', '8px', 'var(--cc-card-well)', 'var(--at-ink-strong)']);
   assert.equal(of(`${CARD} .perm-desc`).color, 'var(--cc-quiet)');
 });
 

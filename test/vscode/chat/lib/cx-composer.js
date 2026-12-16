@@ -10,7 +10,8 @@
  * list of conversations (handle() below), so that a new Codex conversation's page is a Codex page with Codex's composer.
  * Each step sets the channel, opens its pages, closes them and takes the channel away again.
  *
- *   cx-composer-menu   a new conversation's "/" menu: Extension settings under Settings, as on every agent's page, found
+ *   cx-composer-menu   a new conversation's "/" menu, floating over the conversation as on every agent's page, the
+ *                      bottom bar as high as before (lib/menu-float.js): Extension settings under Settings, found
  *                      by "ext" and by its other name "general"; "No commands" when nothing matches, the menu still open;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
  *                      row before the first message, closed by Esc, by its × and by a click beside it.
@@ -29,6 +30,7 @@ const path = require('path');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(REPO, 'chat', 'src', 'ui', 'view-model.js'));
+const { readFloat, checkFloat } = require('./menu-float');
 const FAKE = path.join(REPO, 'test', 'fake-codex-app-server.js');
 /* This file is one of them too (handle() at its end). */
 const EXTRA = [__filename, ...['account', 'status', 'approvals'].map((n) => path.join(REPO, 'test', 'fake-codex', `${n}.js`))];
@@ -225,7 +227,9 @@ async function menu(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a new Codex conversation opens a Codex page, Codex being the stand-in app-server')) { await leave(t, 1); return; }
 
+  const shut = await chat.evaluate(readFloat, 'menu');
   const all = await slash(t, chat, '');
+  if (all) checkFloat(check, shut, await chat.evaluate(readFloat, 'menu'), { name: 'the "/" menu', gap: 7, left: true });
   const under = (m, s) => (m ? m.rows.filter((r) => r.section === s).map((r) => r.text) : []);
   check(!!all && under(all, 'Settings').some((x) => /^Extension settings\b/.test(x)) && under(all, 'Codex').length > 0,
     'the "/" menu of a Codex page lists Extension settings under Settings, as every agent\'s page does, beside Codex\'s own section', all);
@@ -397,7 +401,9 @@ async function pageStep(t) {
   const seen = new Set(first.items.map((i) => i.id));
   await chat.evaluate((x) => window.postMessage({ type: 'update', items: x.items, head: x.head, now: Date.now() }, '*'), { items: more.items.filter((i) => !seen.has(i.id)), head: more.head });
   const news = await until(() => chat.evaluate(readToBottom).then((b) => (b.news ? b : null)), 5000);
-  check(!!news && news.title === 'Jump to bottom: new messages' && news.dot === '7px' && news.dotColour === 'rgb(217, 119, 87)' && /0px 0px 0px 2px/.test(news.ring),
+  /* The dot is 7px wide in chat.css. In a window zoomed out, as on a macOS runner, its width is laid out in steps of
+     1/64 of a zoomed pixel and read back a little under 7px (6.9975px at two levels down), so it is compared as a number. */
+  check(!!news && news.title === 'Jump to bottom: new messages' && Math.abs(parseFloat(news.dot) - 7) < 0.05 && news.dotColour === 'rgb(217, 119, 87)' && /0px 0px 0px 2px/.test(news.ring),
     'rows that come in below mark it with the orange dot, ringed in the page\'s colour, and its name says there are new messages', news || await chat.evaluate(readToBottom));
   await shot('cx-composer-tobottom', { features: ['codex to bottom'], part: EDITOR,
     expect: 'A Codex conversation scrolled to its top ("What does part 1 of the parser do?" and its answer). Just above the bottom area, in the middle of the page, a small round button with a down arrow and a small orange dot on its top right corner. No three dots under it and no pill with words.' });

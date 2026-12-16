@@ -5,13 +5,13 @@ With Agent Tower, you can chat with Claude Code, Codex and OpenCode in VS Code. 
 ## What you need
 
 - VS Code 1.96 or later on Linux, macOS or Windows. A few features work only on Linux, such as finding the commands a conversation left running detached: see [Known limits](known-limits.md#only-on-linux).
-- Each agent's program on the machine where Agent Tower runs. Install `claude` for [Claude Code](claude.md) and `codex` for [Codex](codex.md) yourself if you use those agents. If Agent Tower can't find OpenCode, it offers to download it: [Install OpenCode](opencode.md#install-opencode).
+- Each agent's program on the machine where Agent Tower runs. Install `claude` for [Claude Code](claude.md) and `codex` for [Codex](codex.md) yourself if you use those agents. If Agent Tower can't find OpenCode, it [offers to download it](opencode.md#install-opencode).
 - The work plan needs Python 3.7 or later on the agent's machine.
-- With Remote-SSH, install Agent Tower on the remote machine. The agents run there.
+- With Remote-SSH, install Agent Tower on the remote machine, where the agents run.
 
 ## Install
 
-Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower), or run `code --install-extension xnervwang.agent-tower` from the command line. If you used one of the extensions Agent Tower replaces, read [Coming from another extension](migrate.md). If VS Code opens your workspace in [Restricted Mode](known-limits.md#restricted-mode), Agent Tower's chat pages start only after you trust the workspace.
+Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower), or run `code --install-extension xnervwang.agent-tower` from the command line. If you used one of the extensions Agent Tower replaces, read [Coming from another extension](migrate.md). In a workspace in [Restricted Mode](known-limits.md#restricted-mode), Agent Tower's chat pages start only after you trust it.
 
 When Agent Tower starts for the first time, [choose a token mode](token-costs.md#the-first-time) at the prompt. You may also see a prompt asking whether to [raise VS Code's request limit](request-limit.md).
 

@@ -1,0 +1,13 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The count of the lines a write's row shows at its right before the call's result, on a Claude Code or OpenCode page
+   (media/claude-whole-file.js linesWord, its wiring in media/chat.js), as the Claude Code panel's new look writes the
+   words there: in the quiet ink at 12/13 of the chat's text, the figures all one width, not in the text colour chat.css
+   gives a running row's words. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state.write-lines {
+  color: var(--cc-quiet, var(--muted));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-variant-numeric: tabular-nums;
+}

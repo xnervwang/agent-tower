@@ -112,7 +112,7 @@ test("an unchanged line of the card's change stays on one row, cut with an ellip
   assert.match(CSS, /\n\.perm-diff\.cc-card \.diff-row\.d-ctx \.diff-text \{\n\s*overflow: hidden;\n\s*text-overflow: ellipsis;\n\}/);
   assert.doesNotMatch(CSS, /\.cc-card \.diff-row\.d-(?:add|del)/, 'a line it changes keeps the rule every diff has');
   assert.match(CSS, /\n\.diff-row \{\n[^}]*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;/, 'which wraps');
-  assert.match(CSS, /\n\.perm-diff\.cc-card \.diff-row\.d-gap \{\n\s*font-family: var\(--vscode-font-family\);\n\s*font-style: normal;\n\}\n\.perm-diff\.cc-card \.diff-row\.d-gap::before \{\n\s*content: none;\n\}/,
+  assert.match(CSS, /\n\.perm-diff\.cc-card \.diff-row\.d-gap \{\n\s*font-family: var\(--at-page-font\);\n\s*font-style: normal;\n\}\n\.perm-diff\.cc-card \.diff-row\.d-gap::before \{\n\s*content: none;\n\}/,
     'the lines left out are said in the words of the page, with no dots before them');
 });
 
@@ -234,7 +234,8 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
 test("the place's hover says what the place means and no more, the arrow's the same, and the second answer has none of its own", () => {
   const doc = fakeDocument();
   const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
-  const putGrant = new Function('el', 'document', 'RC', 'openPlaces', 'PLACE_KEYS', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(el, doc, RC, () => {}, PLACE_KEYS);
+  /* Without the name's places to wrap (NB, claude-name-breaks.test.js), which this fake document cannot make. */
+  const putGrant = new Function('el', 'document', 'RC', 'NB', 'openPlaces', 'PLACE_KEYS', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(el, doc, RC, null, () => {}, PLACE_KEYS);
   const entry = { decide: [el('button'), el('button'), el('button')], places: P.grantPlaces(COMMAND) };
   putGrant(entry, P.allowLabel(COMMAND, 'Claude Code', 'session'));
   const second = entry.decide[1];
