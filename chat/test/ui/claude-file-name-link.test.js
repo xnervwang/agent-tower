@@ -60,7 +60,7 @@ test('pointed at, the link keeps the colour of links and is underlined; in a hig
 });
 
 test('a file named by the last part of its path, a long name cut in its middle, as the Claude Code panel names it', () => {
-  assert.equal(missing.notFoundWords('/work/demo/f53-new.txt'), 'Couldn’t find f53-new.txt. It may have been moved or deleted.');
+  assert.equal(missing.notFoundWords('/work/demo/notes-new.txt'), 'Couldn’t find notes-new.txt. It may have been moved or deleted.');
   assert.equal(missing.notFoundWords('src/report.js'), 'Couldn’t find report.js. It may have been moved or deleted.', 'a path relative to the workspace');
   assert.equal(missing.shortName('/a/12345678901234567890123456789.txt'), '12345678901234567890123456789.txt'.slice(0, 17) + '…' + '12345678901234567890123456789.txt'.slice(-12),
     'more than 29 characters: the first 17 and the last 12');
@@ -87,7 +87,7 @@ function setup(root) {
 
 test('a click on the file of a Write still waiting for its answer warns that it cannot be found, and opens it once it is written', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-file-link-'));
-  const file = path.join(root, 'f53-new.txt');
+  const file = path.join(root, 'notes-new.txt');
   const { vscode, panel, chat } = setup(root);
   try {
     panel.fromPage({ type: 'ready' });
@@ -96,7 +96,7 @@ test('a click on the file of a Write still waiting for its answer warns that it 
     const errors = vscode.rec.errors.length;
     await chat.openFile(file, 0, 0);
     assert.equal(opened().length, 0, 'nothing is opened');
-    assert.deepEqual(vscode.rec.warnings.slice(warned).map((w) => w[0]), ['Couldn’t find f53-new.txt. It may have been moved or deleted.'], 'a warning in the panel\'s words');
+    assert.deepEqual(vscode.rec.warnings.slice(warned).map((w) => w[0]), ['Couldn’t find notes-new.txt. It may have been moved or deleted.'], 'a warning in the panel\'s words');
     assert.equal(vscode.rec.errors.length, errors, 'and no error');
     assert.deepEqual(panel.posted.filter((m) => m.type === 'paths').pop().results, [{ path: file, ok: false }], 'the page is told the file is not there');
 
