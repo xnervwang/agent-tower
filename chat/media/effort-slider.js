@@ -4,14 +4,21 @@
 
 'use strict';
 /*
- * The effort levels of a Claude Code page as one slider, as Claude Code's panel draws its effort control in the model
- * list and in the command menu's Effort row: the row of levels (chat.js effortSteps) is a slider named Effort, its value
- * the level's place and name; a press takes the level under the pointer and a drag the ones it crosses, ArrowLeft and
- * ArrowRight move one level, Home and End go to the first and the last.
+ * The effort levels of a Claude Code or OpenCode page as one slider, as Claude Code's panel draws its effort control in
+ * the model list and in the command menu's Effort row: the row of levels (chat.js effortSteps) is a slider named
+ * Effort, its value the level's place and name; a press takes the level nearest the pointer and a drag the ones it
+ * crosses, ArrowLeft and ArrowRight move one level, Home and End go to the first and the last.
+ *
+ * It is drawn as the panel draws it (effort-slider.css): a track, a fill from its left end up to and round the knob, a
+ * mark for each level and the knob on the level in use. The knob and the marks sit at the level's share of the room the
+ * knob travels, which the slider puts on them as --effort-at and --notch-at (0 for the first level, 1 for the last);
+ * the marks of the levels under the one in use carry data-passed.
  *
  * keyLevel(e, values, value)  the level a key moves to: a value, null for a key taken with no level to move to (past
  *                             either end), undefined for a key the slider leaves alone
- * levelAt(x, left, width, n)  the level under a pointer at x across a row `width` wide of n levels side by side
+ * levelAt(x, left, width, n)  the level nearest a pointer at x across a row `width` wide of n levels, the first at its
+ *                             left end and the last at its right
+ * shareOf(i, n)               where the `i`th of n levels is along the knob's travel: 0 to 1
  * attach(box, e, how)         makes `box` the slider of the effort `e` ({ values, value, name, fixed })
  */
 (function (root, factory) {
@@ -33,11 +40,14 @@
     return to >= 0 && to < list.length ? list[to] : null;
   }
 
-  /* The levels share the row evenly, each its part of it; a pointer past either end is at that end's level. */
+  /* As the panel's slider reads a pointer: its place across the row, held to the row, rounded to the nearest of the n
+     levels spread from one end to the other. */
   function levelAt(x, left, width, n) {
     if (!(n > 1) || !(width > 0)) return 0;
-    return Math.max(0, Math.min(n - 1, Math.floor(((x - left) / width) * n)));
+    return Math.round(Math.max(0, Math.min(1, (x - left) / width)) * (n - 1));
   }
+
+  const shareOf = (i, n) => (n > 1 ? Math.max(0, Math.min(n - 1, i)) / (n - 1) : 0);
 
   /* A level's name as the slider says it: the effort's own name for the level in use. */
   function nameAt(e, i) {
@@ -47,14 +57,62 @@
   }
 
   /*
+   * The track's parts round the marks already in `box` (one per level, in order): the fill first and the knob last, so
+   * that the marks lie over the fill and the knob over them, as on the panel. A slider drawn in place of `from` starts
+   * where that one's knob was and moves on to its own level, so that the knob and the fill slide there as the panel's do
+   * (effort-slider.css gives them a transition): the page draws the slider anew with each level it takes.
+   */
+  function draw(box, at, n, doc, from) {
+    const make = (cls) => {
+      const part = doc.createElement('span');
+      part.className = cls;
+      return part;
+    };
+    Array.from(box.children).forEach((mark, i) => {
+      mark.style.setProperty('--notch-at', String(shareOf(i, n)));
+      if (i < at) mark.setAttribute('data-passed', '');
+    });
+    box.prepend(make('effort-fill'));
+    const knob = make('effort-thumb');
+    box.append(knob);
+    const share = String(shareOf(Math.max(0, at), n));
+    const was = from && from.style ? from.style.getPropertyValue('--effort-at') : '';
+    if (!was || was === share || typeof queueMicrotask !== 'function') {
+      box.style.setProperty('--effort-at', share);
+      return;
+    }
+    box.style.setProperty('--effort-at', was);
+    queueMicrotask(() => {
+      const view = box.isConnected && box.ownerDocument && box.ownerDocument.defaultView;
+      /* Its style read at the old level once in the page, so that the change to the new one is a change to slide. */
+      if (view) void view.getComputedStyle(knob).left;
+      box.style.setProperty('--effort-at', share);
+    });
+  }
+
+  /* The slider last drawn for each `pick`, which a slider drawn for the same pick while that one is still shown takes the
+     place of: the model list's, and the command menu's Effort row's. */
+  const lastFor = new Map();
+  const onPage = (box) => !!box && box.isConnected && typeof box.getClientRects === 'function' && box.getClientRects().length > 0;
+
+  /*
    * `how`: `pick(value)` for a level taken, which the slider leaves to the page (it is drawn anew with the level then);
-   * `doc` the document the drag is followed in. A press keeps the focus where it is and is no click on what holds the
-   * slider (a row of the command menu), as on the panel; a drag goes on over the page until the button is let go, the
-   * row it started on being drawn anew as it goes.
+   * `doc` the document the drag is followed in and the parts are made in; `from` the slider this one is drawn in place
+   * of, by default the one last drawn for the same pick while it is still on the page. A press keeps the focus where it
+   * is and is no click on what holds the slider (a row of the command menu), as on the panel; a drag goes on over the
+   * page until the button is let go, the row it started on being drawn anew as it goes.
    */
   function attach(box, e, how = {}) {
     const values = (Array.isArray(e && e.values) ? e.values : []).map((v) => v.value);
     const at = values.indexOf(e.value);
+    const doc = how.doc || (typeof document !== 'undefined' ? document : null);
+    let from = how.from || null;
+    if (typeof how.pick === 'function') {
+      const before = lastFor.get(how.pick);
+      if (!from && before !== box && onPage(before)) from = before;
+      lastFor.set(how.pick, box);
+    }
+    if (doc && typeof doc.createElement === 'function') draw(box, at, values.length, doc, from);
     box.setAttribute('role', 'slider');
     box.setAttribute('aria-label', 'Effort');
     box.setAttribute('aria-valuemin', '1');
@@ -64,7 +122,6 @@
     box.tabIndex = 0;
     box.title = e.fixed || TITLE;
     const pick = typeof how.pick === 'function' ? how.pick : () => {};
-    const doc = how.doc || (typeof document !== 'undefined' ? document : null);
     let shown = e.value;
     const take = (value) => {
       if (value == null || value === shown) return;
@@ -101,5 +158,5 @@
     return box;
   }
 
-  return { TITLE, keyLevel, levelAt, nameAt, attach };
+  return { TITLE, keyLevel, levelAt, shareOf, nameAt, attach };
 }));

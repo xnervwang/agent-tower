@@ -507,8 +507,8 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked .prompt-hint {
    rows in the menu's ink: each row 5px in from the menu's sides, 7px round its words, corners of 4px; the lit one on
    the faint fill, its name in the strong ink and its line a step over the quiet one; "Model", the lines under the
    names and the level in use after Effort in the menu's quiet ink. The list fades out over its last 16px (1.75em on a
-   wide page) while there is more under it, and over its first 16px once it is scrolled. Effort's slider sits on the
-   strong hairline, the Ultracode switch off in the page's well inside the control's edge. */
+   wide page) while there is more under it, and over its first 16px once it is scrolled. The Ultracode switch is off in
+   the page's well inside the control's edge; Effort's slider is drawn by effort-slider.css. */
 /* The menu is 29em wide over a message box 35em wide or more inside its edges, and as wide as the box under that: the
    panel's own formula, with the box's width inside its 1px edges for the panel's 100% (here 100% is the box's whole
    width). */
@@ -594,9 +594,6 @@ body:not([data-agent="Codex"]) #modelMenu > .model-list {
 @keyframes cc-fade-bottom {
   0%, to { --fade-bottom: var(--fade, 16px); --fade-clear: transparent; }
 }
-body:not([data-agent="Codex"]) #modelMenu .model-effort-steps {
-  background: var(--at-hairline-strong);
-}
 body:not([data-agent="Codex"]) #modelMenu .model-switch .switch-track:not(.on) {
   background: var(--cc-well);
   box-shadow: inset 0 0 0 1px var(--cc-control-border);
@@ -676,9 +673,9 @@ body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-desc {
 
 /* In a high contrast theme, as the panel draws it there: every answer framed by the contrast border, the lit one not
    filled but its words a little bolder, a 2px ring of the accent round the one with the focus; the command's box and
-   the box for other words framed too; "Model" in the quiet ink and semibold; the effort slider framed with no fill; a
-   main button in the text colour with the page's colour for its words, framed by the contrast border; the question
-   card's header shown underlined twice over where there are several. */
+   the box for other words framed too; "Model" in the quiet ink and semibold; a main button in the text colour with
+   the page's colour for its words, framed by the contrast border; the question card's header shown underlined twice
+   over where there are several. */
 body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .cl-cover,
 body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked:not(.settled) {
   --at-main-button-fill: var(--cc-main-fill);
@@ -715,10 +712,6 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-
 body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title {
   color: var(--cc-quiet);
   font-weight: 600;
-}
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-effort-steps {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
 }
 
 /* ---------- the sign-in page ---------- */

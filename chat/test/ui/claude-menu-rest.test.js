@@ -128,7 +128,7 @@ test("a Claude Code page's levels are the marks of one slider, which takes them 
   fire(effortSteps(effort('medium'), (v) => asked.push(v)), 'keydown', { key: 'ArrowLeft' });
   assert.deepEqual([asked, picked], [['low'], ['high']], 'the Effort row gives its own');
   assert.match(PAGE, /const steps = effortSteps\(e\);\n\s*effortBox\.replaceChildren\(label, steps, \.\.\.\(Array\.isArray\(e\.after\) \? e\.after : \[\]\)\);/, 'the model list draws the same levels');
-  assert.match(PAGE, /const ES = AGENT === 'Claude Code' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on a Claude Code page alone');
+  assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on a Claude Code or OpenCode page, not a Codex one');
 });
 
 /* ---------- the slider ---------- */
@@ -163,8 +163,8 @@ test('a key moves the level as the panel\'s slider takes it: one level, the firs
   assert.deepEqual([k('ArrowUp'), k('Enter'), k(' ')], [undefined, undefined, undefined], 'others left to the page');
 });
 
-test('a pointer is over the level whose share of the row holds it, an end past either side', () => {
-  assert.deepEqual([0, 14, 15, 37, 74, 75, -20, 300].map((x) => ES.levelAt(100 + x, 100, 75, 5)), [0, 0, 1, 2, 4, 4, 0, 4]);
+test('a pointer is at the level nearest it, the levels spread from one end of the row to the other, an end past either side', () => {
+  assert.deepEqual([0, 9, 10, 14, 15, 37, 74, 75, -20, 300].map((x) => ES.levelAt(100 + x, 100, 75, 5)), [0, 0, 1, 1, 1, 2, 4, 4, 0, 4]);
   assert.deepEqual([ES.levelAt(150, 100, 0, 5), ES.levelAt(150, 100, 75, 1)], [0, 0]);
 });
 
@@ -207,7 +207,7 @@ test('keys on the slider move its level and stay off the menu around it', () => 
 });
 
 test('a slider that had the focus has it again once drawn anew; the effort box\'s other parts and the rest of the page give it none', () => {
-  const src = partOf('  function renderEffort() {', "\n  /* A Claude Code page's levels are one slider");
+  const src = partOf('  function renderEffort() {', "\n  /* A Claude Code or OpenCode page's levels are one slider");
   /* The page's el, whose elements take words among their children as the page's do. */
   const words = (tag, cls, text) => {
     const e = el(tag, cls, text);
@@ -301,12 +301,12 @@ test("Left and Right move the Effort row's level once Up or Down lit the row, sa
 });
 
 /* The model list's keys, with `rows` its rows, the `index`th lit. */
-function modelKeysOf(rows, index, { now = effort('medium'), es = ES, hidden = false } = {}) {
+function modelKeysOf(rows, index, { now = effort('medium'), es = ES, hidden = false, filtered = false } = {}) {
   const src = `${partOf('  const modelKeys = (e) => {', '\n  /* The level a key takes')}\n${partOf('  function stepEffortByKey(e, pick) {', "\n  modelFilter.addEventListener('keydown', modelKeys);")}`;
   const got = { picked: [], said: [], toggled: [] };
   // eslint-disable-next-line no-new-func
   const modelKeys = new Function('modelRows', 'modelIndex', 'markModel', 'activateModelRow', 'closeModels', 'modelFilter', 'toggleFamily', 'ES', 'effortBox', 'effortShown', 'pickEffort', 'sayToReader',
-    `${src}\nreturn modelKeys;`)(() => rows, index, () => {}, () => {}, () => {}, { value: '' }, (f, open) => got.toggled.push([f, open]), es, { hidden }, () => now,
+    `${src}\nreturn modelKeys;`)(() => rows, index, () => {}, () => {}, () => {}, { value: '', hidden: !filtered }, (f, open) => got.toggled.push([f, open]), es, { hidden }, () => now,
     (v) => got.picked.push(v), (w) => got.said.push(w));
   const key = (k, extra = {}) => { const ev = { key: k, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, ...extra }; modelKeys(ev); return ev; };
   return { got, key };
@@ -327,7 +327,9 @@ test('in the model list Left and Right with the model in use lit move the effort
   fam.key('ArrowRight');
   assert.deepEqual([fam.got.toggled, fam.got.picked], [[['opus', true]], []], 'a family row lit unfolds, as before');
   assert.deepEqual(modelKeysOf(rows, 1, { hidden: true }).key('ArrowRight').prevented, false, 'no effort shown');
-  assert.deepEqual(modelKeysOf(rows, 1, { es: null }).key('ArrowRight').prevented, false, 'another agent\'s page');
+  assert.deepEqual(modelKeysOf(rows, 1, { es: null }).key('ArrowRight').prevented, false, 'a Codex page');
+  const boxed = modelKeysOf(rows, 1, { filtered: true });
+  assert.deepEqual([boxed.key('ArrowRight').prevented, boxed.got.picked], [false, []], 'a list with a filter box (an OpenCode page\'s): the caret moves');
   const top = modelKeysOf(rows, 1, { now: effort('max') });
   assert.deepEqual([top.key('ArrowRight').prevented, top.got.picked], [true, []]);
 });

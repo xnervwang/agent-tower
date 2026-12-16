@@ -69,6 +69,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-card-diff.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
+  /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
+     levels it replaces. */
+  ['media', 'effort-slider.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
