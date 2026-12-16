@@ -6753,7 +6753,6 @@
         else changeLabel(entry.state, change);
         /* Words in place of a count: read out as themselves (changeLabel). */
         if (!entry.state.firstElementChild) countRole(entry.state, '');
-        if (EF) EF.paint(entry.state, EF.folds({ item, words: entry.state.textContent, declined, change }), entry.open);
         /* "No problems reported", Fetched, and No findings with nothing else to show are the whole of their row, as on the
            Claude Code panel: a line with nothing to open, those words a link at its end (dataset.opens: the result, the
            input; Fetched opens the page it got). No findings opens the input also above a result of its own. */
@@ -6767,6 +6766,8 @@
            pointed at; the problems' box has no OUT, as the Claude Code panel's new look draws them. */
         entry.el.classList.toggle('diag-row', !!problems && AGENT !== 'Codex');
         entry.el.classList.toggle('tool-card', AGENT !== 'Codex' && ((!!problems && problems.rows.length > 0) || (!!review && !!review.view)));
+        /* How a call ended, where it folds the row's change, is a button with the caret after it (claude-ended-fold.js). */
+        if (EF) EF.paint(entry.state, EF.folds({ item, words: entry.state.textContent, declined, change }), entry.open);
         /* Its lines in the colours of their code, the characters a changed line changed marked, a line removed marked
            with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
            it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
