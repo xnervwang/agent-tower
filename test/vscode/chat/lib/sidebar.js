@@ -8,9 +8,14 @@
  * a turn, the session list's source says the sidebar shows it, opening it again brings the sidebar forward instead of
  * opening a tab, and closing it leaves the view's empty page; a draft stays with its conversation when the sidebar goes
  * to another one and comes back to it from the home page; while New Conversation starts Claude Code, the empty view is a
- * new Claude Code conversation's page with no Close button. VS Code 1.106 and later show the view in the secondary side
- * bar ('agentTower.chat.sidebarSecondary'); earlier ones in its own activity bar container ('agentTower.chat.sidebar').
+ * new Claude Code conversation's page with no Close button. A reply that lands while the view shows its conversation is
+ * read, also with a text editor as the tab in front, and one that lands while the view is hidden is unread until the
+ * view shows it again; the view's history button is Session History, and Hide Session History while its list is open,
+ * as Claude Code's. VS Code 1.106 and later show the view in the secondary side bar ('agentTower.chat.sidebarSecondary');
+ * earlier ones in its own activity bar container ('agentTower.chat.sidebar').
  */
+const sessionList = require('./session-list');
+
 const SCHEME = 'agenttowerchat-session:';
 const VIEWS = ['agentTower.chat.sidebar', 'agentTower.chat.sidebarSecondary'];
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
@@ -67,6 +72,41 @@ async function run(t) {
   await shot('sidebar-01-chat', { features: ['sidebar chat'], part,
     expect: 'The side bar holds the chat page of a conversation: its title bar names Agent Tower Chat and shows as many of the view\'s buttons as fit (here its close button), the others under its … menu; the conversation\'s title, which the view\'s description holds, may be left out where VS Code draws the view as a tab, as here; below are the user\'s message "Reply with only the word sidebar." and the reply "sidebar", and the message box with its model pill at the bottom. The page fits the side bar\'s width, with nothing cut off on the right.' });
 
+  // S1b. With a text editor as the tab in front, a reply that lands while the view shows its conversation is read, as one
+  // in the tab in front is; one that lands while the view is hidden is unread until the view has shown it again. Only
+  // where the view is in the secondary side bar, beside the session list in the primary one.
+  if (where.viewId === 'agentTower.chat.sidebarSecondary') {
+    const sl = sessionList.create({ page, call, until, sleep });
+    check(!!await sl.show(), "Agent Tower's session list opens beside the view");
+    const unread = () => (sl.sl ? sl.row(id).evaluate((r) => !!r.querySelector('.sl-unread')).catch(() => null) : null);
+    const file = await call('const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const d = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(e.extensionUri, "package.json")); await vscode.window.showTextDocument(d, { preview: false }); return d.uri.toString();').catch(() => null);
+    const textInFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return !!t && t.input instanceof vscode.TabInputText && t.input.uri.toString() === arg;', file).catch(() => false);
+    check(!!file && await textInFront(), 'a text editor is the tab in front', file);
+    const replies = () => f.evaluate(() => (document.body.dataset.status === 'idle' ? document.querySelectorAll('#log .msg.reply').length : -1)).catch(() => -1);
+    const had = await replies();
+    await f.fill('#input', 'Reply with only the word beside.');
+    await f.press('#input', 'Enter');
+    check(!!await until(async () => ((await replies()) > had) || null, 30000), 'a turn runs in the view while the text editor is in front', { had, now: await replies() });
+    await sleep(2500);
+    check((await unread()) === false && await textInFront(), "its reply is read: the session list's row has no envelope, the text editor still in front", { unread: await unread(), front: await textInFront() });
+    await sl.away();
+    await shot('sidebar-01b-read-beside-a-tab', { features: ['sidebar chat', 'unread envelope'],
+      expect: 'The primary side bar shows Agent Tower\'s session list, the editor area the extension\'s package.json, and the secondary side bar the chat view of the conversation "Reply with only the word sidebar.", ending with the message "Reply with only the word beside." and its reply, in which the fake model reads out the package.json that went with the message as the open file. The list\'s row of that conversation, with the solid blue stripe of one open here, has no envelope. Rows from earlier steps may be listed too. No error notice.' });
+    const before = ((await snapshot(id)) || {}).lastReplyAt || 0;
+    await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+    await sleep(500);
+    await ext('return api.test.send(arg[0], arg[1]);', [id, 'Reply with only the word hidden.']);
+    const replied = await until(async () => { const sn = await snapshot(id); return sn && sn.activity === 'stopped' && sn.lastReplyAt > before ? sn : null; }, 30000);
+    check(!!replied, 'a turn runs while the view is hidden', await snapshot(id));
+    check(!!await until(async () => ((await unread()) === true ? true : null), 15000), 'and its reply is unread: the row has the envelope', await unread());
+    await sl.away();
+    await shot('sidebar-01c-unread-while-hidden', { features: ['sidebar chat', 'unread envelope'],
+      expect: 'The primary side bar shows Agent Tower\'s session list and the editor area the extension\'s package.json; there is no secondary side bar. The list\'s row of the conversation "Reply with only the word sidebar.", with the solid blue stripe, ends with an envelope. No error notice.' });
+    await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
+    check(!!await until(async () => ((await unread()) === false ? true : null), 15000), 'once the view shows it again for a moment, the reply is read', await unread());
+    await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === arg); await vscode.window.tabGroups.close(tabs); return true;', file).catch(() => {});
+  }
+
   // S2. Opening it again brings the sidebar forward; no tab opens.
   await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
   await sleep(800);
@@ -81,6 +121,34 @@ async function run(t) {
   check(!!empty, 'the sidebar shows its home page with a message box that starts a conversation');
   await shot('sidebar-02-empty', { features: ['sidebar chat'], part,
     expect: 'The side bar shows the chat view with no conversation, as Codex\'s sidebar home looks: at the top a dim "Chats" heading over up to three conversations, each a title with its time on the right, and a dim "View all (N)" link under them; at the bottom a rounded message box with the placeholder "Do anything" and a round send button with an up arrow in the theme\'s button colour. The title bar has a plus button and no close button.' });
+
+  // S3b. The view's history button, as Claude Code's: Session History, and Hide Session History while its list is open.
+  // With a conversation in the view its title bar has three buttons, and a narrow side bar keeps only the last of them
+  // out of its … menu; the empty view has two, both shown.
+  const button = (label) => page.locator(`${part} .title-actions .action-label[aria-label="${label}"]`);
+  const listOpen = () => (empty ? empty.evaluate(() => { const b = document.querySelector('.hl-root'); return !!b && !b.hidden; }).catch(() => null) : null);
+  check((await button('Session History').count()) === 1 && (await button('Hide Session History').count()) === 0,
+    "the view's title bar has Session History", { show: await button('Session History').count(), hide: await button('Hide Session History').count() });
+  if (await button('Session History').count()) {
+    await button('Session History').click();
+    const opened = await until(async () => ((await listOpen()) && (await button('Hide Session History').count()) === 1 && (await button('Session History').count()) === 0) || null, 10000);
+    check(!!opened, 'a click opens the list at the top of the view, and the button is Hide Session History then', { open: await listOpen(), hide: await button('Hide Session History').count() });
+    await button('Hide Session History').hover();
+    await sleep(1500);
+    await shot('sidebar-02b-history-open', { features: ['sidebar chat', 'history list'], part,
+      expect: 'The secondary side bar shows the chat view with no conversation, and over its top the history list: a search field reading "Search conversations", a line with "0 in progress", and the rows of the conversations, "Reply with only the word sidebar." among them. In the title bar the pointer is on the history button (a clock with an arrow), whose hover reads "Hide Session History".' });
+    await button('Hide Session History').click();
+    const closed = await until(async () => ((await listOpen()) === false && (await button('Session History').count()) === 1) || null, 10000);
+    check(!!closed, 'Hide Session History closes the list, and the button is Session History again', { open: await listOpen(), show: await button('Session History').count() });
+    await page.mouse.move(5, 5);
+  }
+  /* The same from the Command Palette's commands. */
+  await call('return vscode.commands.executeCommand("agentTower.chat.showHistory");').catch(() => {});
+  check(!!await until(async () => ((await listOpen()) && (await button('Hide Session History').count()) === 1) || null, 10000),
+    'Session History run as a command opens the list, with Hide Session History in the title bar', { open: await listOpen(), hide: await button('Hide Session History').count() });
+  await call('return vscode.commands.executeCommand("agentTower.chat.hideHistory");').catch(() => {});
+  check(!!await until(async () => ((await listOpen()) === false && (await button('Session History').count()) === 1) || null, 10000),
+    'and Hide Session History run as a command closes it', { open: await listOpen(), show: await button('Session History').count() });
 
   // S4. A draft stays with its conversation: the sidebar goes to another one, whose box is empty, and comes back to it
   // from the home page with the draft in its own box.
