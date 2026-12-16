@@ -106,7 +106,9 @@
  *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
  *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
  *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
- *              `busy` says the conversation is being opened again, and Retry waits meanwhile. A page of an open
+ *              `busy` says the conversation is being opened again, and Retry waits meanwhile. With `live` the message
+ *              box stays in use under the banner: its messages, Stop and Run in background go to the conversation, as
+ *              for one whose turn runs on in the Agent Tower background process (src/host/held-page.js). A page of an open
  *              conversation is held the same way while a program outside this window writes it (hold(info, retry),
  *              src/opencode/outside.js), and release() takes the banner down ('readOnly' { clear: true })
  *   retry      called when the banner's Retry is pressed ('retry')
@@ -2654,7 +2656,7 @@ ${files.scripts}
         break;
       }
       case 'send': {
-        if (this.readOnly) break;
+        if (this.readOnly && !this.readOnly.live) break;
         const text = String(msg.text || '');
         /* In a folder Claude Code does not trust no session starts, as in Claude Code's panel: the message goes back to
            the box and the page's line says why. A folder this window's answer trusts is judged again first, which tells
@@ -3676,10 +3678,11 @@ function toOff(disposable) {
 }
 
 /* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
-   conversation that did not open (src/host/resume-failed.js). */
+   conversation that did not open (src/host/resume-failed.js), and `live` for one whose message box stays in use. */
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
-  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}),
+    ...(info.live === true ? { live: true } : {}) };
 }
 
 module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };

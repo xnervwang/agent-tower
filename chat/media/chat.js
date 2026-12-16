@@ -85,7 +85,8 @@
  * of the log, and go in above while the row being read stays where it is on the screen.
  *
  * A tab whose conversation another program has open shows its history only: 'readOnly' { text, retry, busy } puts a
- * banner above the log, whose Retry sends 'retry', and leaves the message box out of use.
+ * banner above the log, whose Retry sends 'retry', and leaves the message box out of use, but while `live` says the
+ * conversation's turn runs on there and takes what the page sends.
  */
 
 /* The page's logic that needs no DOM, for the tests (require) and the page (window.ChatPage). */
@@ -13465,7 +13466,9 @@
   /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
      asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
      extension builds the page anew once the conversation opens here. With `error` the banner is the red row Codex's
-     own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). */
+     own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). With
+     `live` the conversation's turn runs on where it is open, which takes what the page sends (src/host/held-page.js):
+     the box stays in use under the banner, its Stop, Esc and the messages queued behind the turn going there. */
   let heldBar = null;
   let childNote = '';
   /* 'readOnly' { clear: true }: the program outside this window that wrote the open conversation is done; the banner
@@ -13502,10 +13505,17 @@
     retry.classList.toggle('secondary', !failed);
     /* One that did not open: a close button after Retry, and the header and placeholder of Codex's page (resume-failed.js). */
     if (window.ResumeFailed) window.ResumeFailed.decorate(heldBar, failed, icon);
-    document.body.classList.add('read-only');
-    form.inert = true;
-    form.setAttribute('aria-disabled', 'true');
-    form.title = m.child === true || failed ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
+    if (m.live === true && !failed && m.child !== true) {
+      document.body.classList.remove('read-only');
+      form.inert = false;
+      form.removeAttribute('aria-disabled');
+      form.title = '';
+    } else {
+      document.body.classList.add('read-only');
+      form.inert = true;
+      form.setAttribute('aria-disabled', 'true');
+      form.title = m.child === true || failed ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
+    }
     /* A sub-agent's box says why it sends nothing, in its place for the words. */
     childNote = m.child === true ? String(m.text || '') : '';
     placeholder();
