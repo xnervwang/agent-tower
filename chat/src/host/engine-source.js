@@ -324,7 +324,7 @@ function leftOf(v) {
 
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
    Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
-   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null;
+   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt, quietAt }, hostRuns()), or null;
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
    that the conversation is a supervisor, which the list crowns. */
@@ -380,9 +380,15 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   const procs = procsOf(row.procs);
   if (procs.length) out.procs = procs;
   const lastUser = Math.max(Number(row.lastUserAt) || 0, (here && Number(here.lastUserAt)) || 0);
-  const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0, (!here && host && Number(host.lastReplyAt)) || 0);
+  /* The engine's last reply is that of a turn that ended with quiet replies only when it is no later than the end of
+     that turn (`quietAt`) as this window or the conversation host saw it: there is nothing in it to read, and the session
+     list counts the conversation seen up to then. */
+  const quietAt = here ? Number(here.quietAt) || 0 : (host && Number(host.quietAt)) || 0;
+  const listed = Number(row.lastReplyAt) || 0;
+  const lastReply = Math.max(quietAt && listed <= quietAt ? 0 : listed, (here && Number(here.lastReplyAt)) || 0, (!here && host && Number(host.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
   if (lastReply) out.lastReplyAt = lastReply;
+  if (quietAt) out.quietAt = quietAt;
   if (here) {
     const c = toConversation(here);
     out.activity = c.activity;
@@ -747,8 +753,9 @@ function createEngineSource(agent, deps) {
      never rejects. */
   let checkProgram = () => Promise.resolve();
   /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
-     turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, and lastTurnByUser false
-     when a message from another conversation or a notice started its last turn and the user wrote nothing in it. */
+     turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, quietAt when its latest
+     turn ended answering with quiet replies only, and lastTurnByUser false when a message from another conversation or
+     a notice started its last turn and the user wrote nothing in it. */
   async function hostRuns() {
     const out = new Map();
     if (typeof deps.hosted !== 'function') return out;
@@ -762,8 +769,9 @@ function createEngineSource(agent, deps) {
         if (c.state === 'waiting') r.waitingFor = (c.waitingFor && typeof c.waitingFor === 'object' && reasonOf(c.waitingFor)) || { kind: 'permission' };
       }
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
+      if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
       if (c.lastTurnByUser === false) r.lastTurnByUser = false;
-      if (r.activity || r.lastReplyAt || r.lastTurnByUser === false) out.set(c.id, r);
+      if (r.activity || r.lastReplyAt || r.quietAt || r.lastTurnByUser === false) out.set(c.id, r);
     }
     return out;
   }

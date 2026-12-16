@@ -886,3 +886,19 @@ test('an OpenCode conversation waiting in the conversation host at a question or
   assert.deepEqual([by.ses_form.activity, by.ses_form.waitingFor.kind, needsYou(by.ses_form), dialogOf(by.ses_form)], ['waiting', 'question', true, true]);
   assert.deepEqual([by.ses_plan.activity, by.ses_plan.waitingFor.kind, needsYou(by.ses_plan), dialogOf(by.ses_plan)], ['waiting', 'plan', true, true]);
 });
+
+test('rows: OpenCode\'s record of a reply in a turn that ended with quiet replies only is not the last reply, open here or in the conversation host', async () => {
+  const records = [rec('ses_here', { lastActiveAt: 2008, lastReplyAt: 2008 }), rec('ses_host', { lastActiveAt: 2008, lastReplyAt: 2008 }),
+    rec('ses_loud', { lastActiveAt: 3008, lastReplyAt: 3008 }), rec('ses_after', { lastActiveAt: 2600, lastReplyAt: 2600 })];
+  const { source } = setup({
+    records,
+    here: { ses_here: { sessionId: 'ses_here', title: 'Lead', activity: 'stopped', lastUserAt: 0, lastReplyAt: 1010, quietAt: 2015 },
+      ses_loud: { sessionId: 'ses_loud', title: 'Lead', activity: 'stopped', lastUserAt: 0, lastReplyAt: 3010 } },
+    hosted: async () => [{ id: 'ses_host', state: 'stopped', lastReplyAt: 1010, quietAt: 2015 }, { id: 'ses_after', state: 'stopped', lastReplyAt: 1010, quietAt: 2015 }],
+  });
+  const by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((s) => [s.sessionId, s]));
+  assert.deepEqual([by.ses_here.lastReplyAt, by.ses_here.quietAt], [1010, 2015], 'open here');
+  assert.deepEqual([by.ses_host.lastReplyAt, by.ses_host.quietAt], [1010, 2015], 'in the conversation host with no page here');
+  assert.equal(by.ses_after.lastReplyAt, 2600, 'a reply OpenCode records after the quiet turn counts');
+  assert.deepEqual([by.ses_loud.lastReplyAt, 'quietAt' in by.ses_loud], [3010, false], 'a turn that said something is a reply as before');
+});
