@@ -4060,6 +4060,10 @@ async function main() {
        page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
        theme, on the stand-in claude program (lib/claude-trust-line.js). */
     if (!real && step('claude-trust-line')) await require('./lib/claude-trust-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The prompt before a command on Claude Code's request card, ">" for a PowerShell command and "$" for a bash one, as
+       the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-powershell-prompt.js). */
+    if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The box for an answer of one's own on Claude Code's question card, once Other is picked, as the Claude Code panel
        draws it: its place and size, its placeholder, words, edge, ring and fill with the focus in it and elsewhere, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-other-box.js). */
