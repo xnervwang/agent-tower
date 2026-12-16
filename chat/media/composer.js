@@ -143,6 +143,8 @@
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
     bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
+    /* Listed once the host offers a 'clear' command of the page's, which starts a new session in the page's place. */
+    clear: { id: 'clear-conversation', label: 'Clear session', description: 'Start a new session', note: 'Start a new session', section: 'Session', place: 3, only: CLAUDE },
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
     history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
     model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
@@ -818,6 +820,15 @@
       background: [], detached: [], runs: [], subagents: [] };
   }
 
+  /* The map /workflows and /tasks open while the conversation has nothing in the background, as Claude Code's panel
+     opens its agent map then: this conversation's card alone, its dot as the conversation is (the page's `head`):
+     waiting for you, running, or idle. */
+  function soloMap(head = null) {
+    const h = head && typeof head === 'object' ? head : {};
+    const dot = h.status === 'waiting' ? 'waiting' : h.status && h.status !== 'idle' ? 'working' : 'stopped';
+    return { type: 'agentMap', shown: true, me: { title: typeof h.title === 'string' ? h.title : '', dot }, background: [], detached: [], runs: [], subagents: [] };
+  }
+
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
      any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
      wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
@@ -1292,5 +1303,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, soloMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint };
 }));

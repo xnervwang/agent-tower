@@ -24,7 +24,9 @@
  *                             alone, and { mcpServers: [] } while no program runs: it does not start one
  *   sandboxInfo()             Promise of the sandbox's settings and what may be changed in them (get_sandbox_dialog,
  *                             program-dialogs.js sandboxDialogOf), or { error }
- *   skillsInfo()              Promise of { skills } (get_skills_dialog), or { error }
+ *   skillsInfo({ start })     Promise of { skills } (get_skills_dialog), or { error }; with `start` false it starts
+ *                             no program, as Claude Code's panel's Slash commands dialog reads them: { skills: [] }
+ *                             while none runs
  *   setSandboxSetting(edit)   Promise of sandboxInfo()'s answer once the sandbox dialog shows `edit`, one of { mode },
  *                             { allowUnsandboxedCommands }, { excludeCommand } (program-dialogs.js); with `pending`,
  *                             `unconfirmed` and the panel's `notice` when it does not show it yet; rejects with the
@@ -409,7 +411,10 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         try { return { mcpServers: dialogs.mcpOf(await s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS })) }; } catch (e) { return errorOf(e); }
       };
       c.sandboxInfo = async () => { try { return dialogs.sandboxDialogOf(await ask(c, 'get_sandbox_dialog')) || errorOf(); } catch (e) { return errorOf(e); } };
-      c.skillsInfo = async () => { try { return { skills: dialogs.skillsOf(await ask(c, 'get_skills_dialog')) }; } catch (e) { return errorOf(e); } };
+      c.skillsInfo = async (o) => {
+        if (o && typeof o === 'object' && o.start === false && (!s.proto || s.proto.closed)) return { skills: [] };
+        try { return { skills: dialogs.skillsOf(await ask(c, 'get_skills_dialog')) }; } catch (e) { return errorOf(e); }
+      };
       c.setSandboxSetting = (edit) => queued(c, async () => {
         const e = dialogs.sandboxEditOf(edit);
         if (!e) throw ops.refused('Not a sandbox settings edit.', 'invalid');

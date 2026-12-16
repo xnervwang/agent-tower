@@ -39,8 +39,10 @@
  *     written or deleted (readMemoryFile, writeMemoryFile, deleteMemoryFile), a memory or a CLAUDE.md shown in the
  *     editor (memoryFileToOpen) and a memory folder in the file manager (memoryFolderToOpen), and the settings file a
  *     hook edit's refusal names opened; and this conversation's MCP servers read again (mcpStatus), which the dialog
- *     does while a plugin's server is connecting. After a CLAUDE.md is opened, the notice that the session reads it when
- *     it starts offers Restart Claude, which saves the memory files opened from the dialog first. The plugin calls name
+ *     does while a plugin's server is connecting, and one added with `claude mcp add` (mcpAdd { name, scope, config },
+ *     src/host/claude-mcp-add.js), which the MCP servers dialog offers ({ mcpAdd: true } with its data). After a
+ *     CLAUDE.md is opened, the notice that the session reads it when it starts offers Restart Claude, which saves the
+ *     memory files opened from the dialog first. The plugin calls name
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - what Show MCP Servers writes for a Claude Code conversation (mcpText): its program's MCP servers, worded as the
@@ -69,6 +71,8 @@
  *     there, as the panel makes it;
  *   - Account and usage: /usage opens the page's dialog, which 'claudeDialog' { kind: 'usage' } fills with the figures
  *     the engine keeps for this conversation (its accountInfo()'s `details`);
+ *   - Open Claude in Terminal: /terminal starts a new claude, with no arguments, in a terminal of the panel, in this
+ *     conversation's folder and channel (src/host/claude-terminal.js), as Claude Code's panel runs it;
  *   - a card over the message box while Claude Code finds no sign-in, or after a turn it ended for want of one
  *     ('claudeSignIn' { needed, failed }); its Sign in ('claudeSignIn') runs Sign In to Claude Code in a terminal.
  */
@@ -129,11 +133,14 @@ const COMMANDS = Object.freeze([
   { name: 'context', kind: 'context', call: '', program: 'context', bare: true, description: 'Show current context usage', icon: 'pie-chart' },
   { name: 'usage', kind: 'usage', call: '', engineCall: 'accountInfo', bare: true, description: 'View account info and usage', icon: 'graph' },
   { name: 'feedback', aliases: ['bug'], kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
+  { name: 'terminal', kind: 'terminal', call: '', description: 'Open a new Claude instance in the Terminal', icon: 'terminal' },
 ]);
 /* The dialogs whose data the page asks for ('claudeDialog'). */
 const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'feedback', 'usage']);
 /* The command that signs in to Claude Code in a terminal (src/host/sign-in.js), which the page's sign-in card runs. */
 const SIGN_IN = 'agentTower.chat.signIn';
+/* The command that starts a new claude in a terminal (src/host/claude-terminal.js), which /terminal runs. */
+const TERMINAL = require('./claude-terminal').COMMAND;
 const MAX_ERROR = 2000;
 /* The longest report the page's feedback box sends, and the button of the notice that a report was saved here. */
 const FEEDBACK_MAX = 100000;
@@ -287,12 +294,14 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  *               ('draft') for the user to send
  * passesWords   whether run(name, text) is given what was typed after a command: the commands that take words
  *               (COMMANDS' `words`) say so to the page only then, so that none of what is typed is lost
+ * addMcpServer(o)  optional: adds an MCP server with `claude mcp add` (src/host/claude-mcp-add.js add()), for the MCP
+ *               servers dialog's Add server, which is offered only with it
  * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), dispose() }, or null
  * for a conversation whose engine gives none of this.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
-  execFile = childProcess.execFile }) {
+  addMcpServer = null, execFile = childProcess.execFile }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -431,8 +440,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   }
 
   /* What fills dialog `kind` (FILLED: 'status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags'
-     or 'outputStyle'), sent to the page under `seq`. */
-  async function fill(kind, seq, again = false) {
+     or 'outputStyle'), sent to the page under `seq`. With `start` false the skills are read only from a program that
+     runs, as the Slash commands dialog asks for them. */
+  async function fill(kind, seq, again = false, { start = true } = {}) {
     const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...fields }); };
     if (kind === 'plugins') {
       const e = eng();
@@ -468,9 +478,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const c = COMMANDS.find((x) => x.kind === kind);
     if (!c || !has(c.call)) { answer({ state: 'ready', data: null, error: 'Claude Code does not give this here.' }); return; }
     try {
-      let data = await conv[c.call]();
+      let data = kind === 'skills' && start === false ? await conv.skillsInfo({ start: false }) : await conv[c.call]();
       /* The Status dialog turns the MCP servers on or off and connects them again where the conversation can. */
       if (kind === 'status' && data && typeof data === 'object' && has('mcpToggle') && has('mcpReconnect')) data = { ...data, mcpActions: true };
+      /* Its MCP servers page adds one where the host can (Add server). */
+      if (kind === 'status' && data && typeof data === 'object' && typeof addMcpServer === 'function') data = { ...data, mcpAdd: true };
       answer({ state: 'ready', data: data && typeof data === 'object' ? data : null, ...(data && data.error ? { error: String(data.error).slice(0, MAX_ERROR) } : !data ? { error: 'Claude Code gave nothing.' } : {}) });
     } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
   }
@@ -503,6 +515,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       /* An MCP server of the running program turned on or off, or connected again: the servers as they are after it. */
       case 'mcpToggle': own('mcpToggle'); return conv.mcpToggle(str(m.name, 200), m.enabled === true);
       case 'mcpReconnect': own('mcpReconnect'); return conv.mcpReconnect(str(m.name, 200));
+      /* A server added to Claude Code's settings for the scope picked, which the next session has. */
+      case 'mcpAdd':
+        if (typeof addMcpServer !== 'function') throw Object.assign(new Error('Claude Code does not add servers here.'), { code: 'unavailable' });
+        return addMcpServer({ name: str(m.name, 200), scope: str(m.scope, 20), config: plainOf(m.config, RESULT_MAX) || {}, cwd: typeof conv.cwd === 'string' ? conv.cwd : '', channel: channelNow() });
       case 'feedbackSubmit': own('submitFeedback'); return submitReport(str(m.text, FEEDBACK_MAX));
       case 'feedbackShow': own('feedbackFolder'); return showReport(str(m.bundlePath, 4096));
       case 'restart': own('restartProgram'); return conv.restartProgram();
@@ -562,7 +578,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'marketRefresh', 'mcpStatus',
     'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
     'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen', 'pluginUpdate', 'pluginOptions', 'pluginOptionsSave', 'tagsFind', 'tagsSet',
-    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit', 'feedbackShow', 'mcpToggle', 'mcpReconnect']);
+    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit', 'feedbackShow', 'mcpToggle', 'mcpReconnect', 'mcpAdd']);
   /*
    * Report a problem, as Claude Code's panel sends the feedback box's words and then says how it went in a notification:
    * the panel's error; or, for a report saved on this machine, where it is, with Show folder; or the thanks with the
@@ -817,6 +833,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (!c) return undefined;
       const words = typeof text === 'string' ? text.trim() : '';
       if (c.kind === 'plan') return plan(words);
+      /* A new claude in the panel's terminal, in this conversation's folder and channel: not this session. */
+      if (c.kind === 'terminal') {
+        const channel = channelNow();
+        Promise.resolve(vscode.commands.executeCommand(TERMINAL, { cwd: typeof conv.cwd === 'string' ? conv.cwd : '', ...(channel ? { channel } : {}), location: 'bottom' }))
+          .catch((e) => log(`opening Claude Code in a terminal failed: ${messageOf(e)}`));
+        return true;
+      }
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
       /* /feedback [report] opens the feedback box with the words typed after it, and its words and button; while reports
          are turned off it says so in a notification, as Claude Code's panel does. */
@@ -873,7 +896,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (msg.type === 'claudeReview') { review().catch((e) => log(`opening the session's changes failed: ${messageOf(e)}`)); return true; }
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
-        if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true);
+        if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true, { start: msg.start !== false });
         return true;
       }
       if (msg.type === 'claudeAutoAnswer') {

@@ -941,12 +941,14 @@
   }
   /* Whether Tab takes the prompt suggestion: there is one, and the box is empty. */
   const takesSuggestion = (value, suggestion) => !!suggestion && !String(value || '');
-  /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
-     anything else, a command with words after it included. */
+  /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`), or one of
+     the page's by another of its names (`aliases`: /continue for Resume session), as Enter takes it with the menu open;
+     null for anything else, a command with words after it included. */
   function bareOver(text, page) {
     const m = /^\/([A-Za-z][\w:-]*)$/.exec(String(text == null ? '' : text).trim());
     if (!m) return null;
-    return (Array.isArray(page) ? page : []).find((c) => c && c.over === true && c.name === m[1]) || null;
+    const list = Array.isArray(page) ? page : [];
+    return list.find((c) => c && c.over === true && c.name === m[1]) || list.find((c) => c && Array.isArray(c.aliases) && c.aliases.includes(m[1])) || null;
   }
   /* What the box over the context ring says of the breakdown it asked for, as the Claude Code panel's Context usage
      says it: while it is read and none is shown yet, and when reading it failed, with why. */
@@ -2047,7 +2049,7 @@
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
     rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
     /* /tasks, /model and /effort, and /context, as the Claude Code panel opens them. */
-    openTasks: () => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; },
+    openTasks: () => openAfterPick(openMap),
     openModels: (page) => {
       if (modelSel.hidden || modelSel.disabled) return;
       if (modelMenu.hidden) openModels();
@@ -7818,6 +7820,7 @@
     headWaits = h.status === 'waiting';
     if (C.inTurnOf(h) !== inTurn || (inTurn && !agentMap)) { inTurn = C.inTurnOf(h); drawMap(); }
     else if (waitsChanged) drawMap();
+    else if (soloOpen) drawMap();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -7883,8 +7886,6 @@
   const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
-  /* What /tasks says while the map has nothing to show. */
-  const NO_TASKS = 'Nothing is running in the background in this session.';
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec',
     claudeWorker: 'claude -p', claudeBg: 'claude --bg' };
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
@@ -8462,9 +8463,21 @@
     const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
     return own.length ? Number(own[own.length - 1].item.at) || 0 : 0;
   }
+  /* /workflows and /tasks open the agent map, also while nothing runs in the background, as Claude Code's panel opens
+     it then: with this conversation's card alone (C.soloMap) and no pill under the box, until it closes. */
+  let soloOpen = false;
+  function openMap() {
+    if (bgEl.hidden) { soloOpen = true; drawMap(); }
+    if (!bgEl.hidden) bgEl.open = true;
+  }
   function drawMap() {
     const m = C.pillMap(shownMap(agentMap), inTurn, head);
+    paintMap(m || (soloOpen ? C.soloMap(head) : null), !m);
+  }
+  /* Draws map `m`, `solo` for the one /workflows and /tasks open while nothing runs in the background. */
+  function paintMap(m, solo) {
     bgEl.hidden = !m;
+    bgEl.classList.toggle('solo', solo && !!m);
     /* The details of a subagent the map no longer lists give way to the list. */
     if (mapDetail && !(m && listOf(m.subagents).some((s) => s.key === mapDetail))) mapDetail = '';
     if (!m) {
@@ -8536,6 +8549,7 @@
   }
   bgEl.addEventListener('toggle', () => {
     if (!bgEl.open) {
+      if (soloOpen) { soloOpen = false; drawMap(); }
       setMapTicker();
       /* The map opens again on its list. */
       if (mapDetail) { mapDetail = ''; drawMap(); }
@@ -10173,15 +10187,21 @@
   const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
     commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
     before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } }) : null;
-  /* Whether the menu's row was picked with the mouse, which picks it on mousedown: the click that follows lands beside
-     the menu, so a box that closes on a click elsewhere opens after it (openAfterPick), and at once for the keyboard. */
-  let pickByMouse = false;
-  function openAfterPick(open) {
-    if (!pickByMouse) { open(); return; }
+  /* The menu's row is picked with the mouse on mousedown: the click that follows lands beside the menu, so a box that
+     closes on a click elsewhere opens once that click has gone through the page (openAfterPick), at the latest a
+     second on, and at once for the keyboard. A box the host opens for the pick (/tasks) waits for it as well, however
+     soon the host answers. `clickToCome` holds the boxes waiting, from the pick until then. */
+  let clickToCome = null;
+  function awaitClick() {
+    const waiting = [];
     let done = false;
-    const go = () => { if (!done) { done = true; open(); } };
+    const go = () => { if (done) return; done = true; if (clickToCome === waiting) clickToCome = null; for (const open of waiting) open(); };
+    clickToCome = waiting;
     document.addEventListener('click', () => setTimeout(go, 0), { capture: true, once: true });
     setTimeout(go, 1000);
+  }
+  function openAfterPick(open) {
+    if (clickToCome) clickToCome.push(open); else open();
   }
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
@@ -10216,14 +10236,14 @@
       list.push({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,
         run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,
-        run: () => openAfterPick(() => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; }) });
+        run: () => openAfterPick(openMap) });
       if (SD) list.push({ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: () => SD.open() });
-      /* Its Bookmarks, the list of your messages and bookmarks the header's Bookmarks opens; its MCP servers, the
-         Status dialog, which lists the MCP servers with their switches, while the host offers it. */
+      /* Its Bookmarks, the list of your messages and bookmarks the header's Bookmarks opens; its MCP servers, the MCP
+         servers dialog (claude-extras.js), while the host offers the Status dialog it is a page of. */
       own({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,
         run: () => openAfterPick(() => { if (!outlineOpen) toggleOutline(); }) });
       if (hostCommands.some((c) => c.name === 'status')) {
-        own({ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: () => api.postMessage({ type: 'pageCommand', name: 'status' }) });
+        own({ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: () => { if (CL) CL.openMcp(); } });
       }
       /* Its Resume session is /resume and /continue too, which open it when typed in full. */
       const resume = list.find((c) => c.name === 'history');
@@ -10592,8 +10612,8 @@
     const row = e.target.closest('.menu-item');
     if (!row) return;
     e.preventDefault();
-    pickByMouse = true;
-    try { accept(Number(row.dataset.index)); } finally { pickByMouse = false; }
+    awaitClick();
+    accept(Number(row.dataset.index));
   });
   slashBtn.addEventListener('mousedown', (e) => e.preventDefault());
   slashBtn.addEventListener('click', () => {

@@ -4851,6 +4851,14 @@ body.vscode-high-contrast .menu-item.active {
 .menu-item.panel .menu-name {
   min-width: 7.5em;
 }
+/* A name too long for the row is cut with an ellipsis, as the panel cuts a command's name, rather than widening the
+   list past its box. */
+body[data-agent="Claude Code"] #menu[data-kind="slash"] .menu-name {
+  flex-shrink: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .menu-item.slash.panel .menu-desc {
   text-align: left;
 }
@@ -5199,6 +5207,10 @@ button.ctx-compact {
   list-style: none;
 }
 #background > summary::-webkit-details-marker {
+  display: none;
+}
+/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box. */
+#background.solo > summary {
   display: none;
 }
 #background > summary::before {
