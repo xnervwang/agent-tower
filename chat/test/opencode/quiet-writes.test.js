@@ -15,7 +15,7 @@ const quiet = require('../../src/opencode/quiet-writes');
 const { fakeStarter } = require('./fake-agent');
 
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
-const SID = 'ses_df2534a3cffeV5DpIbep0DaQLs';
+const SID = 'ses_df2530004ffeFakeSession014';
 const WS = '/work/batch/runs/rewind/ws';
 const OPTIONS = [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'always', kind: 'allow_always', name: 'Always allow' },
   { optionId: 'reject', kind: 'reject_once', name: 'Reject' }];

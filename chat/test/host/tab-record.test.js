@@ -12,7 +12,7 @@ const { createTabRecord, dropped, read, LIMIT } = require('../../src/host/tab-re
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 const B = '3f2b6c1e-0000-4000-8000-00000000000b';
-const C = 'ses_c1ca27cc37cd11f3';
+const C = 'ses_c1caFakeSession0';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function setup(record, { tabs = [], shown = [], elsewhere = [], skip = [], fail = [] } = {}) {

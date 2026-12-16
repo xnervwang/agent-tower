@@ -1,6 +1,6 @@
 {
   "info": {
-    "id": "ses_df253483effeDS9GAB4SMCCKaz",
+    "id": "ses_df2530002ffeFakeSession012",
     "slug": "nimble-panda",
     "projectID": "global",
     "directory": "/work/project",
@@ -50,14 +50,14 @@
           "diffs": []
         },
         "id": "msg_20dacb7ef001aFhDxICVL0meIJ",
-        "sessionID": "ses_df253483effeDS9GAB4SMCCKaz"
+        "sessionID": "ses_df2530002ffeFakeSession012"
       },
       "parts": [
         {
           "type": "text",
           "text": "Reply with the word KESTREL only.",
           "id": "prt_20dacb7f3001gdr0tqw2E6ZKqS",
-          "sessionID": "ses_df253483effeDS9GAB4SMCCKaz",
+          "sessionID": "ses_df2530002ffeFakeSession012",
           "messageID": "msg_20dacb7ef001aFhDxICVL0meIJ"
         }
       ]
@@ -92,13 +92,13 @@
         },
         "finish": "stop",
         "id": "msg_20dacb8000012mg2thfzifdIMr",
-        "sessionID": "ses_df253483effeDS9GAB4SMCCKaz"
+        "sessionID": "ses_df2530002ffeFakeSession012"
       },
       "parts": [
         {
           "type": "step-start",
           "id": "prt_20dacbba0001ttDpDfColMpqU2",
-          "sessionID": "ses_df253483effeDS9GAB4SMCCKaz",
+          "sessionID": "ses_df2530002ffeFakeSession012",
           "messageID": "msg_20dacb8000012mg2thfzifdIMr"
         },
         {
@@ -109,7 +109,7 @@
             "end": 1795525754832
           },
           "id": "prt_20dacbfcd001aAEP8SjIdqjzvd",
-          "sessionID": "ses_df253483effeDS9GAB4SMCCKaz",
+          "sessionID": "ses_df2530002ffeFakeSession012",
           "messageID": "msg_20dacb8000012mg2thfzifdIMr"
         },
         {
@@ -125,7 +125,7 @@
             }
           },
           "id": "prt_20dacbfd2001j92ab9CQp4m4f4",
-          "sessionID": "ses_df253483effeDS9GAB4SMCCKaz",
+          "sessionID": "ses_df2530002ffeFakeSession012",
           "messageID": "msg_20dacb8000012mg2thfzifdIMr"
         },
         {
@@ -136,7 +136,7 @@
             "end": 1795525754839
           },
           "id": "prt_20dacbfd5001z2rP9hGbSkJ8Jz",
-          "sessionID": "ses_df253483effeDS9GAB4SMCCKaz",
+          "sessionID": "ses_df2530002ffeFakeSession012",
           "messageID": "msg_20dacb8000012mg2thfzifdIMr"
         },
         {
@@ -154,7 +154,7 @@
           },
           "cost": 0.05335715,
           "id": "prt_20dacbfd90014pcvOIz0h5knkv",
-          "sessionID": "ses_df253483effeDS9GAB4SMCCKaz",
+          "sessionID": "ses_df2530002ffeFakeSession012",
           "messageID": "msg_20dacb8000012mg2thfzifdIMr"
         }
       ]

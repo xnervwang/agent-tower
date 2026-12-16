@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
 
-const PASTE_ID = '5c11685f-8f0b-4c0c-8f85-5f5556c3e7dc';
+const PASTE_ID = 'fa4efa4e-0000-4000-8000-000000000016';
 const OLD = '01a2f000-0000-7000-8000-0000000000b1';
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {

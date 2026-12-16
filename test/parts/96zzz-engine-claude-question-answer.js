@@ -17,7 +17,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 
-const SID = '7d1e5c3a-2b4f-4a6e-8c9d-0e1f2a3b4c5d';
+const SID = 'fa4efa4e-0000-4000-8000-000000000019';
 
 /* A spawn that starts a stand-in program in this process; `script(api)` runs once per start, as in
    96y-engine-claude-asks.js: api.next(pred) resolves with the next message the conversation writes that `pred` takes,

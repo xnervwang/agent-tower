@@ -198,7 +198,7 @@ test('launch adds the plugin environment and configuration to the settings OpenC
   assert.ok(o.config(2).permissions.some((r) => r.action === 'read' && r.resource === `${path.join(home, 'plans')}/*`));
   assert.match(o.config(1).plugin[0], /^file:\/\/.*\/agent-work-plan\/index\.js$/);
   /* Writes into a conversation's own image folder go without asking (src/opencode/quiet-writes.js). */
-  assert.equal(o.quietFolder('ses_df3c28ab2ffe0TYFbXAnoBpqy6'), path.join(home, 'scratch', 'ses_df3c28ab2ffe0TYFbXAnoBpqy6'));
+  assert.equal(o.quietFolder('ses_df3c20000ffeFakeSession016'), path.join(home, 'scratch', 'ses_df3c20000ffeFakeSession016'));
   assert.equal(o.quietFolder('../x'), null);
   assert.deepEqual(plan.launch(undefined).env, { AGENT_TOWER_CHAT_HOOKS_DIR: workplan.scriptsDir(home), AGENT_TOWER_CHAT_HOME: home, AGENT_TOWER_OPENCODE_ID: 'opencode' });
   const record = path.join(workplan.scriptsDir(home), 'pythons', require('../../src/claude-workplan/pythons').machineName());

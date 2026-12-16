@@ -996,7 +996,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
 async function launchPart({ eq, root }) {
   const L = require(path.join(root, 'src', 'engines', 'claude', 'launch.js'));
   const { launchOf } = require(path.join(root, 'src', 'engines', 'channels.js'));
-  const SID = '3f6c1a52-7d0e-4b8a-9c41-5e2d8b7a6f10';
+  const SID = 'fa4efa4e-0000-4000-8000-000000000012';
   const unix = { PATH: ['/opt/a', '/opt/b'].join(':') };
   const has = (set) => (p) => set.includes(p);
   eq([L.findProgram({ env: unix, platform: 'linux', exists: has([path.join('/opt/b', 'claude')]), fallbacks: [] }),

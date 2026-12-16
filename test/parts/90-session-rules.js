@@ -172,8 +172,8 @@ module.exports = async ({ eq, root }) => {
 
   /* ── Search ── */
   const s = row({ title: 'Fix the Login', sessionId: '0199aaaa-bbbb-7ccc-8ddd-eeeeffff0000', branch: 'feature/auth' });
-  const o = row({ title: 'x', sessionId: 'ses_df3c28ab2ffe0TYFbXAnoBpqy6' });
-  eq([R.matches(s, 'login'), R.matches(s, 'AUTH'), R.matches(s, 'bbbb-7c'), R.matches(s, 'bbb'), R.matches(o, 'TYFbX'), R.matches(s, 'nothing'), R.matches(s, '')],
+  const o = row({ title: 'x', sessionId: 'ses_df3c20000ffeFakeSession016' });
+  eq([R.matches(s, 'login'), R.matches(s, 'AUTH'), R.matches(s, 'bbbb-7c'), R.matches(s, 'bbb'), R.matches(o, 'eSess'), R.matches(s, 'nothing'), R.matches(s, '')],
     [true, true, true, false, true, false, true], 'search matches the title or branch in any case, and four or more characters of any agent\'s id');
   eq([R.matchesIds('bbbb'), R.matchesIds(' bbb '), R.matchesIds('bb bb'), R.matchesIds(''), R.matchesIds(undefined)], [true, false, false, false, false],
     'matchesIds() is true only for text of four or more characters with no space');

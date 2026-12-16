@@ -12,7 +12,7 @@ const url = require('url');
 const workplan = require('../../src/workplan');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-workplan-'));
-const SID = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
+const SID = 'ses_df3c20000ffeFakeSession016';
 
 test('sourceFile is the plugin this repository ships', () => {
   const file = workplan.sourceFile();

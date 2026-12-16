@@ -11,9 +11,9 @@ const os = require('os');
 const path = require('path');
 const { createSupervisorMarks, supervisorsIn, tablePath } = require('../../src/host/supervisor-marks');
 
-const X = 'ses_0b30fc9f72497c16aaaa';
-const Y = 'ses_0b30fc9f72497c16bbbb';
-const Z = 'ses_0b30fc9f72497c16cccc';
+const X = 'ses_0b30FakeSession0aaaa';
+const Y = 'ses_0b30FakeSession0bbbb';
+const Z = 'ses_0b30FakeSession0cccc';
 const CLAUDE = '3f2b6c1e-0000-4000-8000-00000000000a';
 const key = (id) => `opencode-plus:${id}`;
 

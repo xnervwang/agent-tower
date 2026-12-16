@@ -18,7 +18,7 @@ const ap = require('../../src/host/agenttower-source');
 const links = require('../../src/host/conversation-links');
 
 const A = 'ses_target0000000001';
-const SUP = '5b1f0c2e-7d3a-4e8b-9c41-2a6d8e0f1b73';
+const SUP = 'fa4efa4e-0000-4000-8000-000000000014';
 const TEXT = `Sent by the supervisor "Fleet lead" (${SUP}) for the user:\nRun the tests.`;
 const settle = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 

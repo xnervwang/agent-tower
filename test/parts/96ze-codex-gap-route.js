@@ -28,7 +28,7 @@ module.exports = async ({ eq, bad, root }) => {
     });
     const backend = createBackend({ engines: { opencode: {}, claude: {}, codex: {} }, loadEngine: stub });
     const codexShaped = '01a00000-0000-7000-8000-000000000000';
-    const claudeShaped = '3f2b6c1e-8d4a-4f7b-9a21-5c6d7e8f9a0b';
+    const claudeShaped = 'fa4efa4e-0000-4000-8000-000000000008';
     eq([await backend.ownerOf(codexShaped), await backend.ownerOf(claudeShaped), await backend.ownerOf('ses_abc'), await backend.ownerOf('known-claude')],
       ['codex', 'opencode', 'opencode', 'claude'],
       'an id none of the engines owns goes to Codex when it has the shape of a Codex thread id, and to the default engine otherwise; an owned one to its owner');

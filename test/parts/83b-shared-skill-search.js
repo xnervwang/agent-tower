@@ -17,7 +17,7 @@ const path = require('path');
 
 const AGENTS = ['claude', 'codex', 'opencode'];
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-  opencode: 'ses_df3c28ab2ffe0TYFbXAnoBpqy6' };
+  opencode: 'ses_df3c20000ffeFakeSession016' };
 const VENDORED = ['LICENSE', 'skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py',
   'skillfind/frontmatter.py', 'skillfind/reader.py', 'skillfind/store.py'];
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');

@@ -19,9 +19,9 @@ const { fakeStarter } = require('./fake-agent');
 
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const CWD = '/work/project';
-const BG = 'ses_df2534a3bffe2Zq2ljHj1Y23t9';
-const FORK = 'ses_df253107effes96gJ1V26vgNKO';
-const ORIGINAL = 'ses_df2534a3cffeV5DpIbep0DaQLs';
+const BG = 'ses_df2530003ffeFakeSession013';
+const FORK = 'ses_df2530000ffeFakeSession010';
+const ORIGINAL = 'ses_df2530004ffeFakeSession014';
 const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
 
 function setup(t, script, { exported = {}, alive = () => false, calls = [] } = {}) {

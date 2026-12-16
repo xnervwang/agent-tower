@@ -47,7 +47,7 @@ const close = () => {
 test.after(() => close());
 
 const OC = 'ses_restorednames00000001';
-const CL = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5143';
+const CL = 'fa4efa4e-0000-4000-8000-000000000010';
 const CX = '019b2c4e-0000-7000-8000-00000000e143';
 const UN = 'ses_restorednames00000002';
 const chatUri = (id, name) => vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}/${name}` });

@@ -16,7 +16,7 @@ const { fakeStarter } = require('./fake-agent');
 const V1 = { major: 1, minor: 19, patch: 6, text: '1.19.6' };
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const CWD = '/work/project';
-const LOADED = 'ses_df3c3e455ffe3KZVShQ00LZ15D';
+const LOADED = 'ses_df3c30000ffeFakeSession031';
 
 function setup(t, version, execFile) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-rename-'));

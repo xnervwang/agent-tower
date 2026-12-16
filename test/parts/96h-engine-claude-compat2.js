@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SID = '3f6b2a91-7c4e-4d8a-9b1f-2e5c8d0a6b47';
+const SID = 'fa4efa4e-0000-4000-8000-000000000011';
 const OTHER = 'a1d4e7f0-2b3c-4d5e-8f9a-0b1c2d3e4f5a';
 const HERE = 'linux:0123456789abcdef0123456789abcdef:pid:[4026531836]';
 const THERE = 'linux:fedcba9876543210fedcba9876543210:pid:[4026531836]';

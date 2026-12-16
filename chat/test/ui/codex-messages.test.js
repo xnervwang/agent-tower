@@ -309,7 +309,7 @@ test('the extension writes a long paste in the conversation\'s own folder and re
   fs.writeFileSync(other, 'x');
   assert.equal(await files.dropPaste(other, { env, home }), false, 'not one it made');
   assert.equal(fs.existsSync(other), true);
-  const stray = path.join(codexHome, 'attachments', '6f9619ff-8b86-4011-b42d-00c04fc964ff', 'Pasted text.txt');
+  const stray = path.join(codexHome, 'attachments', 'fa4efa4e-0000-4000-8000-000000000018', 'Pasted text.txt');
   fs.mkdirSync(path.dirname(stray), { recursive: true });
   fs.writeFileSync(stray, 'x');
   assert.equal(await files.dropPaste(stray, { env, home }), false, 'nor one outside a conversation\'s folder');
@@ -326,7 +326,7 @@ test('deleting a conversation removes the pastes in each of its own folders and 
   const b = await files.writePaste('two', path.join(files.conversationFolder(codexHome, '/w/moved', THREAD), 'attachments'));
   const theirs = path.join(files.conversationFolder(codexHome, '/w/app', THREAD), 'chart.png');
   fs.writeFileSync(theirs, 'png');
-  const odd = path.join(files.conversationFolder(codexHome, '/w/app', THREAD), 'attachments', '6f9619ff-8b86-4011-b42d-00c04fc964ff');
+  const odd = path.join(files.conversationFolder(codexHome, '/w/app', THREAD), 'attachments', 'fa4efa4e-0000-4000-8000-000000000018');
   fs.mkdirSync(odd, { recursive: true });
   fs.writeFileSync(path.join(odd, 'notes.md'), 'x');
   const other = await files.writePaste('three', path.join(files.conversationFolder(codexHome, '/w/app', '01a20000-0000-7000-8000-00000000aa02'), 'attachments'));

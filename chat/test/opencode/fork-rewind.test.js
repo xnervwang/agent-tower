@@ -20,9 +20,9 @@ const { fakeStarter } = require('./fake-agent');
 const V1 = { major: 1, minor: 19, patch: 6, text: '1.19.6' };
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const CWD = '/work/project';
-const ORIGINAL = 'ses_df2534a3cffeV5DpIbep0DaQLs';
-const FORK = 'ses_df253107effes96gJ1V26vgNKO';
-const V1_FORK = 'ses_df2533677ffedlpVGbbUysWD4r';
+const ORIGINAL = 'ses_df2530004ffeFakeSession014';
+const FORK = 'ses_df2530000ffeFakeSession010';
+const V1_FORK = 'ses_df2530001ffeFakeSession011';
 const MSG = 'msg_20dacbf6a0018X6RZP6hV4o0Fe';
 const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
 
@@ -134,8 +134,8 @@ test('the user messages of a conversation come from its export, oldest first', a
 
 test('1.x exports with `opencode export <id>`, no --standalone', async (t) => {
   const { oc, calls } = setup(t, 'v1-fork.jsonl', V1, () => [null, fixture('v1-export.json'), 'Exporting session: x']);
-  const users = await oc.userMessages('ses_df253483effeDS9GAB4SMCCKaz');
-  assert.deepEqual(calls[0].args, ['export', 'ses_df253483effeDS9GAB4SMCCKaz']);
+  const users = await oc.userMessages('ses_df2530002ffeFakeSession012');
+  assert.deepEqual(calls[0].args, ['export', 'ses_df2530002ffeFakeSession012']);
   assert.deepEqual(users.map((u) => u.text), ['Reply with the word KESTREL only.']);
 });
 

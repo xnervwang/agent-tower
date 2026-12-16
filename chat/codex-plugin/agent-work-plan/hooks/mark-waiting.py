@@ -127,7 +127,7 @@ def selftest():
             bad += 1
         print("%-4s %s%s" % ("PASS" if got == want else "FAIL", what, "" if got == want else ": got %r, want %r" % (got, want)))
 
-    main_id, sub_id = "01a1b8e8-f7e2-7251-95a9-a95b65992849", "01a1b8e8-f7e2-7251-95a9-a95b6599284a"
+    main_id, sub_id = "01a2fa4e-0000-7000-8000-000000000003", "01a2fa4e-0000-7000-8000-000000000004"
     listed = lambda: sorted(os.path.basename(p) for p in glob.glob(os.path.join(root, WAITING_DIR, "*.json")))
     ask = {"hook_event_name": "PermissionRequest", "session_id": main_id, "turn_id": "t1", "tool_name": "Bash",
            "tool_input": {"command": "make test", "description": "Run the tests outside the sandbox"}}

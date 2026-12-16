@@ -19,8 +19,8 @@ const { STAND_INS, DISPOSE } = require('./messages');
 
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
-const CC = '7a1d0c2e-3333-4a8b-9c41-2a6d8e0f1b03';
-const LEAD = '7a1d0c2e-4444-4a8b-9c41-2a6d8e0f1b04';
+const CC = 'fa4efa4e-3333-4000-8000-000000000003';
+const LEAD = 'fa4efa4e-4444-4000-8000-000000000004';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62';
 const WORDS = 'Hold the merge until the nightly run is green.';
 /* The supervisor's purple (chat.css .peer-sup) in a dark theme; another conversation's mark with no title colour is grey. */

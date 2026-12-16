@@ -26,7 +26,7 @@ const PYTHON = PYTHONS.find(([cmd, ...pre]) => {
   return r.status === 0 && String(r.stdout).trim() === '3';
 }) || null;
 
-const SID = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
+const SID = 'ses_df3c20000ffeFakeSession016';
 const OTHER = 'ses_aaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 const RECORDER = `
