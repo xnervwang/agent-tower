@@ -2694,6 +2694,9 @@
   /* A search's row with its pattern a part of its own on a Claude Code or OpenCode page, as the Claude Code panel's new
      look draws a Grep or a Glob (claude-search-row.js). */
   const SR = AGENT !== 'Codex' && window.ClaudeSearchRow ? window.ClaudeSearchRow : null;
+  /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
+     Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
+  const FL = window.ClaudeFileNameLink || null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -2878,12 +2881,13 @@
       node.replaceWith(frag);
     }
   }
-  /* The file of a read, edit or write row; the summary links it once the panel confirms the file exists. */
+  /* The file of a read, edit or write row; the summary links it once the panel confirms the file exists, or from the
+     start where the Claude Code panel's new look does (FL). */
   function paintToolFile(entry, ended) {
     const f = entry.item && entry.item.file;
     if (f && ended && !(fileState.get(f.path) || {}).ok) { fileState.delete(f.path); fileAsked.delete(f.path); fileFresh.add(f.path); }
     filesSeen = entry.paths = new Set();
-    const ok = !!f && fileOk(f.path);
+    const ok = !!f && (fileOk(f.path) || (!!FL && FL.linksAlways(AGENT, entry.item.name)));
     filesSeen = null;
     entry.summary.classList.toggle('file-link', ok);
     if (ok) {

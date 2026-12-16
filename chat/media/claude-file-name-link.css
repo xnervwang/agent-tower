@@ -1,0 +1,13 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The file a call's row names as a link on a Claude Code or OpenCode page (media/claude-file-name-link.js, chat.js
+   paintToolFile), as the Claude Code panel's new look draws that link: pointed at, underlined in the colour it has at
+   rest, not in chat.css's colour of an active link; in a high contrast theme underlined at rest too. */
+body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover {
+  color: var(--vscode-textLink-foreground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head .tool-summary.file-link {
+  text-decoration: underline;
+}

@@ -348,7 +348,7 @@ test('a click on a file link opens the file beside the chat at its line, after c
     panel.fromPage({ type: 'openFile', path: 'a.js', line: 1 });
     await settle(60);
     assert.equal(vscode.rec.commands.filter((c) => c[0] === 'vscode.open').length, 1, 'a file that no longer exists is not opened');
-    assert.match(vscode.rec.errors.pop(), /a\.js is not there any more/);
+    assert.equal(vscode.rec.warnings.pop()[0], 'Couldn’t find a.js. It may have been moved or deleted.');
     assert.deepEqual(panel.posted.filter((m) => m.type === 'paths').pop().results, [{ path: 'a.js', ok: false }], 'and the page drops its link');
   } finally { panel.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
 });

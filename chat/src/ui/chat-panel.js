@@ -315,6 +315,7 @@ const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
 const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
+const missingFile = require('../host/claude-missing-file');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent, asChangedParts, partWraps } = require('../host/open-content');
@@ -2387,7 +2388,13 @@ ${files.scripts}
   async openFile(ref, line, col) {
     if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
-    if (!file) { this.post({ type: 'paths', results: [{ path: ref, ok: false }] }); throw new Error(`${ref || 'That file'} is not there any more.`); }
+    /* A file not there, also one a call waiting for its answer is to write, is said so as the Claude Code panel says it
+       (claude-missing-file.js). */
+    if (!file) {
+      this.post({ type: 'paths', results: [{ path: ref, ok: false }] });
+      Promise.resolve(noticeTime.warning(this.vscode, missingFile.notFoundWords(ref || ''))).catch(() => {});
+      return;
+    }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
     const options = { preview: true };
     if (ViewColumn) options.viewColumn = ViewColumn.Beside;
