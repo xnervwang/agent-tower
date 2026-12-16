@@ -28,8 +28,19 @@ const P = 'body:not([data-agent="Codex"])';
 const ADDED = `${P} .focus-line .focus-added`;
 const REMOVED = `${P} .focus-line .focus-removed`;
 
-/* The declarations, by property, of the rules in `css` whose selector list is exactly `selector`, outside any @media
-   or @supports block, the later over the earlier. */
+/* The selectors of selector list `head`, split at its commas outside brackets. */
+function selectorsOf(head) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of head) {
+    if (ch === '(' || ch === '[') depth++;
+    if (ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  return [...out, cur.trim()].filter(Boolean);
+}
+/* The declarations, by property, of the rules in `css` with `selector` in their selector list, outside any @media or
+   @supports block, the later over the earlier. */
 function setBy(css, selector) {
   const out = {};
   let depth = 0, start = 0;
@@ -38,7 +49,7 @@ function setBy(css, selector) {
       if (depth === 0) {
         const head = css.slice(start, i).trim().replace(/\s+/g, ' ');
         const close = css.indexOf('}', i);
-        if (head === selector) {
+        if (selectorsOf(head).includes(selector)) {
           for (const part of css.slice(i + 1, close).split(';')) {
             const k = part.indexOf(':');
             if (k > 0) out[part.slice(0, k).trim()] = part.slice(k + 1).trim().replace(/\s+/g, ' ');
