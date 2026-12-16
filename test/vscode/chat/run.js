@@ -3922,6 +3922,11 @@ async function main() {
     /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
        resolves to, on the stand-in claude program (lib/claude-default-label.js). */
     if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* How wide the column of a Claude Code page is and so an edit's row and its box, as the panel lays its column out:
+       centred and 1280px at most, its right edge the panel's with the rail turned off and 35px beside the scrollbar
+       while it is on, an open request as wide as the message box, at three widths and in a light theme, on the
+       stand-in claude program (lib/claude-row-width.js). */
+    if (!real && step('claude-row-width')) await require('./lib/claude-row-width').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
