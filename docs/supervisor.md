@@ -28,7 +28,7 @@ The number beside the eye counts the other supervisors that manage the conversat
 
 ## Make a conversation a supervisor
 
-Tick a row to have the conversation the panel shows manage the conversation in that row. The first tick makes it a supervisor. A supervisor's row identifies it as a supervisor. Its checkbox is disabled because another supervisor cannot manage it.
+Tick a row to have the conversation the panel shows manage the conversation in that row. The first tick makes it a supervisor. A supervisor's row reads "a supervisor" after its title. Hover over "a supervisor" to see "This conversation is a supervisor, and a supervisor is not managed by another". Its checkbox is disabled because another supervisor cannot manage it.
 
 A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. A Codex conversation has them only outside Restricted Mode, while the work plan is on and its plugin is installed in Codex. If the conversation in front cannot be a supervisor, you see a message such as: "Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there. If the conversation has no title yet, you see "The tab in front" in place of the quoted title. For an agent other than Claude Code, Codex or OpenCode, the panel says the conversation "can neither be a supervisor nor be managed".
 

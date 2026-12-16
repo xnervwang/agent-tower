@@ -79,8 +79,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([/<input type="checkbox" data-group="s:Codex" data-mixed="1" title="Every conversation in Codex that is not a supervisor"><span class="gname">Codex<\/span><span class="count">1\/4<\/span>/.test(h1),
     /<label class="ghead" title="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(hs1)], [true, true],
   'a group\'s box with its count, part ticked, and greyed out when every conversation in it is a supervisor');
-  eq(/<span class="box" title="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1), true,
-    'a supervisor\'s box is greyed out, its hover on a wrapper');
+  eq([/<span class="box" title="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
+    /data-open="codex:O2"[^>]*>[^<]*<\/a><span class="by" title="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
+  'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
 
   /* ── A ticked row ── */
   list.find((c) => c.key === 'codex:A1').plan = planFile('A1', [{ title: 'Port the lexer', state: 'doing' }, { title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name?' }]);

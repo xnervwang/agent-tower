@@ -254,7 +254,7 @@ function body(m) {
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
       + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.supervisor ? titleMarks.withMarks(r.title, { steward: true }) : r.title)}</a>`
-      + `${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
+      + `${r.supervisor ? `<span class="by" title="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
     const on = g.rows.filter((r) => r.ticked).length, free = g.rows.filter((r) => !r.supervisor).length;
@@ -318,6 +318,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
+.by{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
