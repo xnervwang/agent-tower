@@ -4217,7 +4217,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await showSessions('agentTower.sessions');
     const first = await until(() => sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label')), 5000, 200);
     check(/starts? in Claude Code\b/.test(first || ''), 'the New bar starts with Claude Code, the first of Claude Code, Codex and OpenCode in the order it picks from, though Codex registered earlier', first);
+    /* A hover of VS Code's own, such as an editor tab's left up by a pick in the step before, goes away only when the
+       pointer moves in the workbench; while it is up it can lie over the New bar. */
     for (const sel of ['.sl-new-agent', '.sl-new-half[data-where="tab"]', '.sl-new-half[data-where="sidebar"]', '.sl-new-temp']) {
+      await unhover();
       await slAway();
       await sl.locator(sel).first().hover();
       const said = await until(() => sl.evaluate((s) => {
