@@ -3644,6 +3644,10 @@ async function main() {
     if (!real && step('cx-chrome-signin')) await require('./lib/cx-chrome').runSignIn({ page, call, ext, check, shot, until, sleep, root });
     if (!real && step('cx-chrome')) await require('./lib/cx-chrome').run({ page, call, ext, check, shot, until, sleep, frameWith, root });
     if (!real && step('cx-chrome-settings')) await require('./lib/cx-chrome').runSettings({ page, call, ext, check, shot, until, sleep, frameWith, root });
+    /* A Codex page's message box and what is around it, with Codex the stand-in app-server (lib/cx-composer.js). */
+    if (!real && step('cx-composer-menu')) await require('./lib/cx-composer').menu({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-composer-page')) await require('./lib/cx-composer').page({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-composer-turn')) await require('./lib/cx-composer').turn({ page, call, ext, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
