@@ -2710,6 +2710,8 @@
   /* Whether such a row draws its change side by side, as the new look decides it by the width of the row's box, on a
      Claude Code or OpenCode page (claude-row-sides.js). */
   const SIDES = AGENT !== 'Codex' && window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
+  /* How much of its change such a row shows, as the new look folds it (claude-diff-fold.js). */
+  const DF = AGENT !== 'Codex' && CD && window.ClaudeDiffFold ? window.ClaudeDiffFold.folds(window, SIDES ? SIDES.widthOf : null) : null;
   let codeColors = null;
   function themeColors() {
     if (!codeColors) {
@@ -4180,9 +4182,14 @@
      fills the text of row i in colour (claude-card-diff.js painter). */
   function drawChange(box, change, split = false, signOf = null, painter = null) {
     if (!change) { box.replaceChildren(); return; }
+    const args = [box, change, split, signOf, painter];
     /* A whole file's text (WF), never side by side. WF is undeclared where a check runs drawChange on its own. */
     const whole = typeof WF !== 'undefined' && WF ? WF.wholeFile(change) : null;
     if (whole) { change = whole.change; split = false; }
+    /* The first lines of a call row's change that DF holds, the rest's text and the buttons for it under them, each line
+       painted as it is in the whole change; DF is as undeclared. */
+    const kept = typeof DF !== 'undefined' && DF ? DF.fold(box, change, split, !!whole) : null;
+    if (kept) { painter = DF.painterOf(kept, painter, change.rows); change = kept.change; if (whole) whole.digits = kept.digits; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -4200,13 +4207,14 @@
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
     const list = el('div', whole ? 'diff-rows whole-file' : 'diff-rows');
-    /* The columns the widest number takes, for the number column (chat.css); DC is undeclared where a check runs
-       drawChange on its own. */
+    /* The columns the widest number takes, of the lines drawn, for the number column (chat.css); DC is undeclared where
+       a check runs drawChange on its own. */
     const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
     if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
+    if (kept) DF.foot(box, kept, () => drawChange(...args));
   }
   function changeLabel(target, change) {
     /* A new file's lines: on a Codex page how many; elsewhere, as in Claude Code's panel, as the lines added. */
@@ -6782,10 +6790,13 @@
            it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
            removes some and its box is wide enough, drawn again as the box's width crosses that, on a Claude Code or
            OpenCode page (SIDES); whenever it removes lines on a Codex page. The colours worked out once are kept for
-           drawing it again. */
+           drawing it again. Its first lines only, with a button under them for the rest, on a Claude Code or OpenCode
+           page (DF, which drawChange asks), the fewer of them while the change is not applied, drawn again once that
+           changes; DF is undeclared where a check runs this on its own. */
         if (entry.change !== change) {
           entry.change = change;
           const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
+          if (typeof DF !== 'undefined' && DF) DF.hold(entry.diffBox, () => !!change && CD.rowNotApplied(entry.item));
           const painter = rowPainter(change);
           let paint = null;
           const draw = () => drawChange(entry.diffBox, change, split(), MARKS ? MARKS.signOf : null, paint && (() => paint));
@@ -6797,6 +6808,7 @@
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
         /* An edit's lines without numbers keep the room of their numbers while the call has no result or failed. */
         entry.diffBox.classList.toggle('keeps-room', !!DC && !!change && DC.keepsNumberRoom(item, !!CD && CD.rowNotApplied(item)));
+        if (DF) DF.recheck(entry.diffBox);
         entry.diffBox.hidden = !change;
         /* A group named for its file, as the Claude Code panel's new look names a call's change (claude-diff-name.js). */
         if (DN) DN.nameRow(entry.diffBox, change, item, { wf: WF, claude: AGENT === 'Claude Code' });
@@ -7064,6 +7076,9 @@
         entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
         /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
         if (AGENT !== 'Codex' && window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
+        /* A file's change is held in its box the same way, and a card without a command is given its view
+           (claude-box-cap.js). */
+        if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
         /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
            Claude Code panel's card; last, once every part is in place. */
         if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document });

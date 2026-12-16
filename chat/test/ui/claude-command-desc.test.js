@@ -113,18 +113,24 @@ test('the floor reaches the line under a command only: a command\'s box comes be
   assert.deepEqual([tool.mono, tool.desc], [false, ''], 'any other tool has no line under a command');
 });
 
-test('no rule changes the line\'s size, its lines or its height after these, and the card never caps its height to shrink it', () => {
+test('no rule changes the line\'s size, its lines or its height after these, and the card\'s cap never shrinks it', () => {
   const later = descRules().filter((r) => !(r.file === 'claude-look.css' && [DESC, UNDER_COMMAND].includes(r.selector)) && r.file !== 'chat.css'
     && r.selector.startsWith(NOT_CODEX)
     && ['font-size', 'font', 'line-height', 'min-height', 'height', 'max-height', 'overflow', 'overflow-y', 'flex', 'flex-shrink'].some((k) => k in r.decl));
   assert.deepEqual(later.map((r) => `${r.file}: ${r.selector}`), []);
   const base = descRules().filter((r) => r.file === 'chat.css' && !codexOnly(r.selector) && ['line-height', 'min-height', 'height', 'max-height'].some((k) => k in r.decl));
   assert.deepEqual(base.map((r) => r.selector), [], 'chat.css sets none of these for the line either');
-  /* The card is a column of its parts as high as they are: with a cap, the line under a command could be pushed down to
-     its 1.5em floor and its words run over what follows. */
+  /* The card is a column of its parts as high as they are: a cap that let them give way could push the line under a
+     command down to its 1.5em floor and its words run over what follows. The one cap is the room every open card has,
+     as on the panel, and on a card with a command all but the command's box keep their height under it, the card
+     scrolling instead. */
   const capped = SHEETS.flatMap((s) => s.rules.filter((r) => /\.permission(:not\(\.settled\))?$/.test(r.selector) && !codexOnly(r.selector)
     && ['max-height', 'height'].some((k) => k in r.decl)).map((r) => `${s.file}: ${r.selector}`));
-  assert.deepEqual(capped, []);
+  assert.deepEqual(capped, [`claude-command-cap.css: ${CARD}`], 'only the room of every open card');
+  const room = SHEETS.find((s) => s.file === 'claude-command-cap.css').rules;
+  assert.equal(Object.assign({}, ...room.filter((r) => r.selector === CARD).map((r) => r.decl))['overflow-y'], 'auto', 'a card over its room scrolls');
+  const keep = room.filter((r) => r.selector === `${CARD}:has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono)`);
+  assert.equal(Object.assign({}, ...keep.map((r) => r.decl))['flex-shrink'], '0', 'what is under a command does not give way to the room');
 });
 
 test('the rules reach every page but a Codex one, after the page\'s own sheet', () => {
