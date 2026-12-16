@@ -6740,6 +6740,10 @@
         const asking = P.questionAsking(item, asked && asked.item);
         /* A call waiting on a permission request has a grey dot and no state word, as in Claude Code. */
         const waiting = item.state === 'running' && !!item.permissionItem;
+        /* The card of the request it waits on, which a change's row follows (HR): held while the card is open, freed,
+           with its count and opened once, while the card is folded to its title. */
+        const card = HR ? HR.cardOf(item, nodes, foldedAsks) : null;
+        const freed = !!HR && HR.freed(item, card);
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}${backgroundEnd(item)}`;
@@ -6851,6 +6855,8 @@
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
         else if (failedWord) entry.state.textContent = failedWord;
+        /* A change's row whose request's card is folded counts its lines as the panel's does then (HR.freed). */
+        else if (freed && change) changeLabel(entry.state, change);
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
@@ -6913,6 +6919,9 @@
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
+        /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed);
+           shut by the user, it stays shut. */
+        if (freed && change && !entry.shownOnce) { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
         /* The editor's problems show at once, without the call's input, as the Claude Code panel's card has them. */
         if (problems && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
@@ -7001,10 +7010,7 @@
         else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
         /* Nor does a change's row while its own request waits with its card open (HR.holds; that card, once drawn,
            draws this row again as it folds, unfolds or is answered). */
-        if (HR) {
-          const ask = item.permissionItem ? nodes.get(item.permissionItem) : null;
-          HR.paint(entry, HR.holds(item, ask && ask.item ? { decided: !!ask.item.decision, folded: foldedAsks.includes(ask.item.requestId) } : null));
-        }
+        if (HR) HR.paint(entry, HR.holds(item, card), freed);
         /* How a call ended, where it folds the row's change, is a button with the caret after it (claude-ended-fold.js);
            after HR, which gives a row that is not held its arrow back, as this hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change }), entry.open);
