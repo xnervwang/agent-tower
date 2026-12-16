@@ -2,51 +2,167 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* Codex's sign-in page over the sidebar's home page (codex-signin.js), laid out as Codex's own: a column at most 360px
-   wide, "Codex" in the middle of the room above the ways in, and the ways in at its foot, 160px buttons 36px high and
-   round one under the other 8px apart, More options under them; a box in their place for the API key or the device
-   code. The home page's note stays over it. */
+/* The sign-in page over the sidebar's home page (codex-signin.js), laid out as the Claude Code panel lays out its own
+   sign-in page: a column at most 400px wide in the middle of the page, the question over a column of full-width
+   buttons 2px round, each with a line beneath it in the secondary colour, the first filled in the primary colour; the
+   steps after a pick in the same column. The home page's note stays over it. */
 .cx-signin {
   position: fixed;
   inset: 0;
   z-index: 20;
-  overflow: hidden;
-  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
-  color: var(--vscode-foreground);
-  font-family: var(--vscode-font-family);
-}
-.cx-signin[hidden] { display: none; }
-/* What the home page has under it is out of the way while it shows, as Codex's page has nothing else; the home page's
-   note stays. */
-body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(script) { display: none !important; }
-/* The colours of Codex's boxes over the side bar: the box a tint of the text colour, its edge a stronger one. */
-.cx-signin { --cx-signin-box: color-mix(in srgb, var(--vscode-foreground) 14%, var(--vscode-sideBar-background, var(--vscode-editor-background)));
-  --cx-signin-edge: color-mix(in srgb, var(--vscode-foreground) 20%, var(--vscode-sideBar-background, var(--vscode-editor-background))); }
-.cx-signin-col {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: 100%;
-  max-width: 360px;
-  height: 100%;
-  margin: 0 auto;
-  padding: 24px 16px 32px;
-}
-.cx-signin-top {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
+  justify-content: safe center;
   align-items: center;
-  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  line-height: 1.4;
 }
+.cx-signin[hidden] { display: none; }
+/* What the home page has under it is out of the way while it shows; the home page's note stays. */
+body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(script) { display: none !important; }
+/* The edge of the buttons, faint over the side bar, and of the boxes that hold a value. */
+.cx-signin {
+  --cx-signin-edge: #ffffff1a;
+  --cx-signin-input-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
+}
+body.vscode-light .cx-signin { --cx-signin-edge: #00000012; }
+body.vscode-high-contrast .cx-signin, body.vscode-high-contrast-light .cx-signin { --cx-signin-edge: var(--vscode-contrastBorder); }
+.cx-signin-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 400px;
+}
+.cx-signin-page p { margin: 1em 0; }
 .cx-signin-title {
-  margin: 0;
+  margin: 0 0 8px;
   font-size: 48px;
   line-height: 1.25;
   font-weight: 500;
   text-align: center;
   color: var(--vscode-foreground);
 }
+.cx-signin-methods { display: flex; flex-direction: column; gap: 0; }
+.cx-signin-wide {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: .5em;
+  padding: 6px 8px;
+  border: 1px solid var(--cx-signin-edge);
+  border-radius: 2px;
+  background-color: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+  font-family: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 500;
+  cursor: pointer;
+}
+.cx-signin-wide.primary {
+  background-color: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.cx-signin-wide:hover:not(:disabled) { filter: brightness(1.1); }
+body.vscode-light .cx-signin-wide:hover:not(:disabled), body.vscode-high-contrast-light .cx-signin-wide:hover:not(:disabled) { filter: brightness(.95); }
+.cx-signin-wide:disabled { opacity: .66; cursor: default; }
+.cx-signin-wide.busy { cursor: progress; }
+.cx-signin-wide:focus-visible, .cx-signin-copy:focus-visible, .cx-signin-link:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.cx-signin-note {
+  margin: 4px 0 0;
+  color: var(--vscode-descriptionForeground);
+  text-align: left;
+  font-size: .9em;
+}
+.cx-signin-page .cx-signin-note { margin: 4px 0 0; }
+.cx-signin-error {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--vscode-errorForeground);
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--vscode-sideBar-background, var(--vscode-editor-background)) 96%, var(--vscode-errorForeground) 4%);
+  white-space: pre-line;
+  overflow-wrap: break-word;
+  user-select: text;
+}
+/* "Signing in…" with Back. */
+.cx-signin-signing { text-align: center; }
+/* "Continue in browser", and the step that asks for an API key. */
+.cx-signin-browser { box-sizing: border-box; margin-top: 16px; padding: 12px; }
+.cx-signin-browser > h3 { margin: 0 0 8px; font-size: 1.17em; font-weight: 600; }
+.cx-signin-field { display: flex; align-items: center; gap: 8px; }
+.cx-signin-url {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--cx-signin-input-edge);
+  border-radius: 4px;
+  outline: none;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: .85em;
+}
+.cx-signin-usercode {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 1.5em;
+  text-align: center;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.cx-signin-copy {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px;
+  border: 1px solid var(--cx-signin-input-edge);
+  border-radius: 4px;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  transition: all .15s;
+}
+.cx-signin-copy:hover { background: var(--vscode-toolbar-hoverBackground); }
+.cx-signin-copy:active { opacity: .5; }
+.cx-signin-label { display: block; }
+.cx-signin-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--cx-signin-input-edge);
+  border-radius: 4px;
+  background-color: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+.cx-signin-url:focus, .cx-signin-input:focus { border-color: var(--vscode-focusBorder); outline: 1px solid transparent; }
+.cx-signin-input::placeholder { color: var(--vscode-input-placeholderForeground); }
+.cx-signin-keynote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; }
+.cx-signin-page .cx-signin-keynote { margin: 8px 0 4px; }
+.cx-signin-link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+.cx-signin-link:hover { text-decoration: underline; }
+.cx-signin-getkey { display: inline-flex; align-items: center; gap: 4px; }
+/* The step after a sign-in, as Codex's page has it: three lines and Continue at the foot of a column at most 360px
+   wide. */
+.cx-signin.legal { justify-content: stretch; align-items: stretch; padding: 0; }
+.cx-signin-col {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+}
+.cx-signin-top { flex: 1 1 auto; min-height: 0; }
 .cx-signin-foot {
   display: flex;
   flex-direction: column;
@@ -54,150 +170,21 @@ body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(scrip
   gap: 16px;
   min-height: 192px;
 }
-.cx-signin-ways {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: max-content;
-  min-width: 160px;
-  margin: 0 auto;
-}
-.cx-signin-ways > * + * { margin-top: 8px; }
-/* Cancel Sign-in is as wide as its words, as on Codex's page. */
-.cx-signin-ways.pending { min-width: 0; }
-.cx-signin-ways.pending .cx-signin-btn { width: auto; min-width: 0; }
 .cx-signin-btn {
   box-sizing: border-box;
-  width: 100%;
-  min-width: 160px;
   height: 36px;
   padding: 0 16px;
-  border: 1px solid var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 12%, transparent));
+  border: 1px solid transparent;
   border-radius: 9999px;
-  background: var(--vscode-editor-background);
-  color: var(--vscode-foreground);
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
 }
-.cx-signin-btn.primary {
-  border-color: transparent;
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-}
-.cx-signin-btn:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, var(--vscode-editor-background)); }
-.cx-signin-btn.primary:hover { background: var(--vscode-button-hoverBackground); }
-.cx-signin-btn:focus-visible, .cx-signin-more:focus-visible, .cx-signin-ghost:focus-visible, .cx-signin-ok:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
-/* Use device code unfolds under the two, as Codex's grid row grows from nothing. */
-.cx-signin-fold {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 0.2s ease-out, opacity 0.2s ease-out;
-}
-.cx-signin-ways > .cx-signin-fold { margin-top: 0; }
-.cx-signin-fold.open { grid-template-rows: 1fr; opacity: 1; }
-.cx-signin-fold-in { overflow: hidden; }
-.cx-signin-fold.open .cx-signin-fold-in { padding-top: 8px; }
-@media (prefers-reduced-motion: reduce) { .cx-signin-fold { transition: none; } }
-.cx-signin-more {
-  align-self: center;
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--vscode-descriptionForeground);
-  cursor: pointer;
-}
-.cx-signin-more:hover { text-decoration: underline; }
-/* The box of the API key and of the device code. */
-.cx-signin-panel {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 16px;
-  border: 1px solid var(--cx-signin-edge);
-  border-radius: 16px;
-  background: var(--cx-signin-box);
-  box-shadow: 0 -1px 4px rgb(0 0 0 / 0.15);
-}
-.cx-signin-label { display: block; font-size: 12px; line-height: 18px; color: var(--vscode-foreground); }
-.cx-signin-input {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  height: 36px;
-  margin-top: 4px;
-  padding: 0 10px;
-  border: 1px solid var(--cx-signin-edge);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--vscode-input-foreground);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-}
-.cx-signin-input:focus { border-color: var(--vscode-focusBorder); }
-.cx-signin-input::placeholder { color: var(--vscode-input-placeholderForeground); }
-.cx-signin-cloud { margin: 12px 0 0; font-size: 10px; line-height: 14px; color: var(--vscode-descriptionForeground); }
-.cx-signin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
-.cx-signin-panel .cx-signin-says + .cx-signin-code + .cx-signin-row { margin-top: 12px; }
-.cx-signin-row-end { display: flex; gap: 8px; margin-left: auto; }
-.cx-signin-link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
-.cx-signin-link:hover { text-decoration: underline; }
-.cx-signin-getkey { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
-@media (max-width: 280px) { .cx-signin-getkey { display: none; } }
-.cx-signin-ghost, .cx-signin-ok {
-  box-sizing: border-box;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: 9999px;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.cx-signin-ghost { background: none; color: var(--vscode-descriptionForeground); }
-.cx-signin-ghost:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent); color: var(--vscode-foreground); }
-.cx-signin-ok { min-width: 51px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-.cx-signin-ok:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
-.cx-signin-ok:disabled { opacity: 0.5; cursor: default; }
-.cx-signin-ok.busy { cursor: progress; }
-.cx-signin-says { margin: 0; font-size: 12px; line-height: 18px; }
-.cx-signin-code {
-  position: relative;
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--cx-signin-edge);
-  border-radius: 12px;
-  background: transparent;
-  cursor: pointer;
-}
-.cx-signin-copy {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--vscode-descriptionForeground);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.cx-signin-copy:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent); color: var(--vscode-foreground); }
-.cx-signin-code-label { margin: 0; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--vscode-descriptionForeground); }
-.cx-signin-code-value { margin: 8px 0 0; overflow-x: auto; text-align: center; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); font-size: 28px; line-height: 42px; font-weight: 600; letter-spacing: 0.12em; }
-/* The step after a sign-in: three lines and Continue at the foot. */
-.cx-signin.legal .cx-signin-top { flex: 1 1 auto; }
+.cx-signin-btn:hover { background: var(--vscode-button-hoverBackground); }
+.cx-signin-btn:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 .cx-signin-legal-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; padding: 0 16px; }
 .cx-signin-legal { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
 .cx-signin-legal-row { display: flex; gap: 12px; align-items: flex-start; }
