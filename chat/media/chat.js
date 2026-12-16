@@ -9628,12 +9628,14 @@
     metaParts(meta, [...(AGENT !== 'Codex' ? ['Main agent'] : []), ...(bits.length ? bits : [ME_STATE[me.dot] || ''])]);
     return mapCard('me', me.dot || 'stopped', me.title || 'This conversation', meta, '');
   }
-  /* The model of the last reply, or the one chosen, by the name the model button gives it (paintModelBtn). */
+  /* The model of the last reply, or the one chosen, by the name the model button gives it (paintModelBtn): a Claude Code
+     page's Default by the model the program resolves it to, as the Claude Code panel's card names it, "Opus 5.5". */
   function mapModelName() {
     const id = (head && head.model && head.model.id) || modelSel.dataset.current || '';
     if (!id) return '';
-    const known = models.list.find((x) => x.id === id);
-    return (known && known.name) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
+    const known = models.list.find((x) => x.id === id) || models.list.find((x) => x.id === C.listedCurrent(models.list, id));
+    const named = MN ? MN.pillName(known || MN.defaultFor(models.list, id)) : '';
+    return named || (known && listedName(known)) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
   }
   /* `cmd`, when given, goes before the label in a code font that keeps its case: "claude --bg SESSIONS". */
   function mapSection(cls, label, count, note, items, cmd) {
