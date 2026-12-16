@@ -8,7 +8,9 @@
    - to Write WRITE.file, which the folder holds as WRITE.before, with WRITE.after: two changes four unchanged lines
      apart, the line before the first one longer than a card is wide;
    - to Write LIST.file, held as LIST.before, with LIST.after: a line changed, then two lines removed;
-   - to Edit EDIT.file, held as EDIT.before, replacing EDIT.old with EDIT.new.
+   - to Edit EDIT.file, held as EDIT.before, replacing EDIT.old with EDIT.new;
+   - to Edit DEEP.file, held as DEEP.before, replacing DEEP.old with DEEP.new: a file in a folder whose path is longer
+     than a card is wide, its names joined with underscores, where a line does not break by itself.
    An allow writes the file with the input the answer gives, as the program would run the call; the model then says
    what was written. */
 const fs = require('fs');
@@ -32,7 +34,14 @@ const EDIT = Object.freeze({
   old: '- second item\n',
   new: '- second item, revised\n- third item\n',
 });
-const DONE = 'The three files are written.';
+const DEEP = Object.freeze({
+  file: ['cards', 'deep', 'the_first_level_of_a_long_folder', 'the_second_level_of_it', 'the_third_level_of_it', 'the_fourth_level_of_it',
+    'the_fifth_level_of_it', 'the_sixth_level_of_it', 'the_seventh_level_of_it', 'the_eighth_level_of_it', 'the_ninth_level_of_it', 'deep.md'].join('/'),
+  before: 'depth = 9\n',
+  old: 'depth = 9\n',
+  new: 'depth = 10\n',
+});
+const DONE = 'The four files are written.';
 
 /* The changes from text `a` to text `b` as the program's structuredPatch gives them: hunks { oldStart, oldLines,
    newStart, newLines, lines }, each line marked ' ', '-' or '+', with three unchanged lines of context and hunks that
@@ -101,8 +110,10 @@ async function play(ctx) {
   await call(ctx, 'Write', { file_path: at(LIST.file), content: LIST.after }, write, session);
   await call(ctx, 'Edit', { file_path: at(EDIT.file), old_string: EDIT.old, new_string: EDIT.new, replace_all: false },
     (i) => fs.writeFileSync(i.file_path, fs.readFileSync(i.file_path, 'utf8').replace(i.old_string, i.new_string)), session);
+  await call(ctx, 'Edit', { file_path: at(DEEP.file), old_string: DEEP.old, new_string: DEEP.new, replace_all: false },
+    (i) => fs.writeFileSync(i.file_path, fs.readFileSync(i.file_path, 'utf8').replace(i.old_string, i.new_string)), session);
   ctx.answer([{ type: 'text', text: DONE }], 'end_turn');
   ctx.end(DONE);
 }
 
-module.exports = { play, WRITE, LIST, EDIT, DONE };
+module.exports = { play, WRITE, LIST, EDIT, DEEP, DONE };

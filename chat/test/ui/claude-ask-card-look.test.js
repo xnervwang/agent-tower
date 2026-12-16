@@ -230,7 +230,11 @@ test('Enter on the card does what its main button does; over the message box the
   const held = CSS.indexOf('\n.question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {\n');
   assert.ok(held > 0, 'a main button that cannot be pressed has a look of its own');
   const rule = CSS.slice(held, CSS.indexOf('}', held));
-  for (const line of ['background: none;', 'outline: 1px dashed var(--at-box-border);', 'color: var(--at-ink-quiet);', 'opacity: 1;']) assert.ok(rule.includes(line), `no fill, a dashed edge, quiet words: ${line}`);
+  for (const line of ['background: color-mix(in srgb, var(--at-fill-control) 55%, transparent);', 'border-color: transparent;', 'outline: none;', 'color: color-mix(in srgb, var(--at-ink-quiet) 80%, transparent);', 'opacity: 1;']) {
+    assert.ok(rule.includes(line), `a faint fill, no edge, quiet words: ${line}`);
+  }
+  const contrast = CSS.indexOf('\nbody.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {\n');
+  assert.ok(contrast > 0 && CSS.slice(contrast, CSS.indexOf('}', contrast)).includes('outline: 1px dashed var(--at-box-border);'), 'a dashed edge in a high contrast theme');
 });
 
 test("a Codex page's question card keeps its ways: its button is not held, Enter submits once one is answered", () => {
