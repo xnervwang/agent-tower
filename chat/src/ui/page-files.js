@@ -92,6 +92,9 @@ const STYLES = Object.freeze([
   /* A command on a request card in lines, words and steps (command-lines.js), after the sheets whose rules for its box
      it adds to. */
   ['media', 'command-lines.css'],
+  /* The odd characters of a command on a request card and the card's words on them (command-lines.js), after
+     command-lines.css, whose box they are in. */
+  ['media', 'command-odd.css'],
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
      levels it replaces. */
   ['media', 'effort-slider.css'],
@@ -167,6 +170,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   ['media', 'claude-command-cap.js'],
+  ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],
   ['media', 'claude-diff-name.js'],
   ['media', 'mermaid-view.js', 'library'],
