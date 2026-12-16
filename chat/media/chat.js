@@ -6035,12 +6035,16 @@
     put(entry.editing.note, String(m.error || 'Failed to edit message'));
     entry.editing.note.hidden = false;
   }
-  /* The idle state and caps the user messages' buttons were last set for. */
+  /* The idle state and caps the user messages' buttons were last set for, and the latest message then: a view drawn
+     again whole has rows of its own, each of which was the latest as it was drawn. */
   let rewindKey = '';
+  let rewindLast = null;
   function showRewinds() {
     const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${caps.codeRewind} ${(caps.rewindModes || []).join()} ${userEntries.length}`;
-    if (key === rewindKey) return;
+    const last = userEntries[userEntries.length - 1] || null;
+    if (key === rewindKey && last === rewindLast) return;
     rewindKey = key;
+    rewindLast = last;
     for (const entry of userEntries) showRewind(entry);
     /* An open menu closes once what it offers changes, as when a turn starts or ends. */
     if (msgMenu && !msgMenu.hidden && (NEW_LOOK ? menuActs(msgMenu.entry) !== msgMenu.acts : !(caps.codeRewind === 'menu' && !!head && head.status === 'idle'))) closeMsgMenu();

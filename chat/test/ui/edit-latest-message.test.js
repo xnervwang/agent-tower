@@ -26,6 +26,7 @@ function slice(from, to) {
   return PAGE.slice(a, b);
 }
 const SHOW = slice('  function showRewind(entry) {', '\n  /* The box in which Edit message changes the message');
+const SHOW_ALL = () => slice('  /* The idle state and caps the user messages\' buttons were last set for', '\n  /* What Rewind to here does');
 
 /* A page with user messages `items`, each drawn and its buttons shown by the page's showRewind; `status` is the
    conversation's, `newLook` the Claude Code panel's new look of a Claude Code or OpenCode page. */
@@ -61,6 +62,29 @@ test('a message a supervisor passed on, latest, offers Edit message and yours be
 
 test('a message a wake-up began, latest, offers Edit message and yours before it does not', () => {
   assert.deepEqual(page([MINE, { text: 'Check the build', wakeup: { id: 'w1' } }]), [false, true]);
+});
+
+test('a view drawn again whole with as many messages leaves Edit message on the latest alone', () => {
+  const userEntries = [];
+  const head = { status: 'idle' };
+  const caps = { editMessage: true, rewind: true, forkFrom: true };
+  const { showRewind, showRewinds } = new Function('head', 'NEW_LOOK', 'caps', 'userEntries', 'msgMenuRows', 'rewindTitle', 'msgMenu', 'menuActs', 'closeMsgMenu',
+    `${SHOW}\n${SHOW_ALL()}\nreturn { showRewind, showRewinds };`)(head, false, caps, userEntries, () => [], () => 'Rewind to here', null, () => '', () => {});
+  /* Each row's buttons are set as it is drawn (fill), then the whole view's once its head comes (applyHead). */
+  const draw = (items) => {
+    userEntries.length = 0;
+    for (const item of items) {
+      const entry = { el: el('div', 'msg user'), editBtn: el('button', 'fork edit-msg') };
+      entry.editBtn.hidden = true;
+      entry.item = { kind: 'user', ...item };
+      userEntries.push(entry);
+      showRewind(entry);
+    }
+    showRewinds();
+    return userEntries.map((e) => !e.editBtn.hidden);
+  };
+  assert.deepEqual(draw([MINE, LATER]), [false, true]);
+  assert.deepEqual(draw([MINE, LATER]), [false, true], 'drawn again: the first row, the latest as it was drawn, offers none');
 });
 
 test('your latest message offers it as before, none while a turn runs, and one withdrawn counts for none', () => {
