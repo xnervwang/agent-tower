@@ -4,8 +4,11 @@
 
 'use strict';
 /*
- * How test/vscode/ui.js's run ends: it does not end the window stage's Node before its summary line by waiting on
- * nothing but an unreferenced timer once its last window has closed (lib/window.js every()).
+ * How test/vscode/run.js ends: its window stage, run as a child (test/vscode/lib/stage.js), fails the run when it ends
+ * before its summary line, whatever its exit status, and names the step it was in; a step pattern that picks none of
+ * ui.js's steps runs nothing and passes, with its summary line. Also that ui.js's run does not end the window stage's
+ * Node before that line, by waiting on nothing but an unreferenced timer once its last window has closed (lib/window.js
+ * every()).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -16,6 +19,45 @@ module.exports = ({ eq, tmp, root }) => {
   const { annotations } = require(path.join(vscode, 'annotate.js'));
   const dir = tmp('window-stage');
   const node = (args, opts = {}) => cp.spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60000, ...opts });
+
+  /* windowStage() on a stand-in child, in a Node of its own so that what it prints stays out of this suite's output. */
+  const stage = (name, body) => {
+    const child = path.join(dir, `${name}.js`);
+    fs.writeFileSync(child, body);
+    const r = node(['-e', `require(${JSON.stringify(path.join(vscode, 'lib', 'stage.js'))}).windowStage(${JSON.stringify(child)}, [], { label: 'VS Code window', shots: '/s' })
+      .then((code) => { process.exitCode = code; });`]);
+    return { status: r.status, lines: r.stdout.split('\n').filter(Boolean) };
+  };
+  const SAY = (lines) => `console.log(${JSON.stringify(lines.join('\n'))});`;
+  const steps = ['── a', '  ok    one', '  note  two', '── b', '  ok    three'];
+  const cut = (how) => `  FAIL  the window stage ran to its end: it stopped in step b, before its summary line, with ${how}`;
+  const after = 'VS Code window: 2 passed, 1 failed, 1 notes; screenshots in /s';
+
+  const quiet = stage('quiet', SAY(steps));
+  eq(quiet, { status: 1, lines: [...steps, cut('exit status 0'), after] },
+    'a window stage that exits with 0 before its summary line fails the run, with a FAIL line naming the step it was in and the summary line after it');
+  eq(annotations(quiet.lines.join('\n'), 'core'), [`::error title=core failed::b: ${cut('exit status 0').slice(8)}`],
+    'and the job\'s annotations give that FAIL line under the step');
+  const drained = stage('drained', `${SAY(steps)} (async () => { await new Promise((r) => setTimeout(r, 500).unref()); console.log('VS Code window: 2 passed, 0 failed, 1 notes'); })();`);
+  eq(drained, { status: 1, lines: [...steps, cut('exit status 0'), after] },
+    'so does one whose Node ends on its own while it waits on nothing but an unreferenced timer');
+  eq(stage('killed', `${SAY(steps)} process.kill(process.pid, 'SIGKILL');`), { status: 1, lines: [...steps, cut('signal SIGKILL'), after] }, 'and one that is killed');
+  eq(stage('silent', 'process.exitCode = 0;'), { status: 1, lines: ['  FAIL  the window stage ran to its end: it stopped before its first step, before its summary line, with exit status 0',
+    'VS Code window: 0 passed, 1 failed, 0 notes; screenshots in /s'] }, 'and one that printed nothing');
+  const done = [...steps, 'VS Code window: 2 passed, 0 failed, 1 notes; screenshots in /x'];
+  eq([stage('passed', SAY(done)), stage('failed', `${SAY(done)} process.exitCode = 1;`)], [{ status: 0, lines: done }, { status: 1, lines: done }],
+    'a window stage that prints its summary line ends the run with its own verdict, and nothing is added');
+
+  /* run.js itself, with a pattern that picks none of ui.js's steps: no window, and no VS Code fetched. */
+  const env = { ...process.env, AGENT_TOWER_UI_STEPS: '^(no-such-step)$', HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9' };
+  delete env.CI;
+  const none = node([path.join(vscode, 'run.js'), path.join(root, 'package.json'), '--local'], { env, cwd: dir });
+  eq([none.status, none.stdout.split('\n').filter(Boolean), annotations(none.stdout, 'core')],
+    [0, ['  note  AGENT_TOWER_UI_STEPS (^(no-such-step)$) picks none of the window test\'s steps; nothing to run', 'VS Code window: 0 passed, 0 failed, 1 notes; nothing to run'], []],
+    'run.js with a step pattern that picks none of the steps opens no window, prints its summary line and passes, and its annotations are empty');
+  const run = fs.readFileSync(path.join(vscode, 'run.js'), 'utf8');
+  eq([/process\.exitCode = await windowStage\(__filename, \['--stage', 'test'/.test(run), /spawnSync\(process\.execPath/.test(run)], [true, false],
+    'run.js runs its window stage through windowStage(), so that the stage\'s exit status alone does not pass the run');
 
   /* every(): a loop whose wait does not keep Node running, stopped at once. */
   const loop = (body) => node(['-e', `const { every } = require(${JSON.stringify(path.join(vscode, 'lib', 'window.js'))}); ${body}`], { timeout: 20000 });
