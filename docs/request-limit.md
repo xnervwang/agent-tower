@@ -1,64 +1,74 @@
 # VS Code's request limit
 
-VS Code shares a limit of 32 requests in flight across all webview tabs in all your windows. A Claude Code or Codex tab can stay blank while it waits for a free request slot. Agent Tower can raise the limit to 1000000.
+You can use Agent Tower to raise VS Code's limit from 32 to 1000000 requests in flight at once by changing VS Code's own files on the computer where it runs. Webview tabs share the limit across all your windows, so any of Agent Tower's Claude Code, Codex or OpenCode chat tabs can stay blank while it waits for a free request slot.
 
 ## When Agent Tower asks
 
-About 8 seconds after you open a window, Agent Tower checks the limit. While the setting `agentTower.webviewRequestLimit` is `ask`, its default, Agent Tower offers to raise it once for each VS Code build on your computer. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
+About 8 seconds after Agent Tower starts in a trusted window, it checks the limit. It asks only when VS Code's files set the limit to 32, as they do starting with VS Code 1.130. In Restricted Mode, Agent Tower doesn't check or ask.
+
+With `agentTower.webviewRequestLimit` set to its default, `ask`, you see the notice once per VS Code build on your computer. If several windows start at once, only one asks:
 
 `Across all windows, VS Code lets webview tabs such as Claude Code's and Codex's have 32 requests in flight at once, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code's own files?`
 
-- **Raise it, now and after updates** also sets `agentTower.webviewRequestLimit` to `raise`.
-- **Raise it this time** raises the limit for this build only, and Agent Tower asks again after the next update.
-- **Leave it** keeps the current limit and sets `agentTower.webviewRequestLimit` to `leave`.
+- **Raise it, now and after updates**: Raises the limit and sets `agentTower.webviewRequestLimit` to `raise`.
+- **Raise it this time**: Raises the limit for this build only. Agent Tower asks again after the next VS Code update.
+- **Leave it**: Keeps the current limit and sets `agentTower.webviewRequestLimit` to `leave`.
 
-Closing the notice changes nothing, and Agent Tower does not ask again for this build.
+You can also close the notice. This changes nothing, and Agent Tower won't ask again for this build.
 
-On Linux, the notice adds: `VS Code added the limit for Linux, where too many open files can crash a window.` You can choose only **Raise it this time** or **Leave it**. Agent Tower asks after every update even if `agentTower.webviewRequestLimit` is set to `raise`.
+If you run VS Code on a Linux computer, the notice adds `VS Code added the limit for Linux, where too many open files can crash a window.` You can choose **Raise it this time** or **Leave it**. On Linux, Agent Tower asks after every VS Code update, even with `agentTower.webviewRequestLimit` set to `raise`.
 
 ## What raising it changes
 
-Agent Tower edits one line of VS Code's `service-worker.js`.
+When you raise the limit, Agent Tower changes one piece of text in `service-worker.js`, at `out/vs/workbench/contrib/webview/browser/pre/service-worker.js` under VS Code's application folder. It replaces `maxActiveHostResourceResponseBodies=32,` with `maxActiveHostResourceResponseBodies=1000000,`.
 
-The file is `out/vs/workbench/contrib/webview/browser/pre/service-worker.js` under VS Code's application folder. Agent Tower replaces `maxActiveHostResourceResponseBodies=32,` with `maxActiveHostResourceResponseBodies=1000000,`.
+After the change, you see `VS Code's request limit is now 1000000. Quit and reopen VS Code for this to apply.` Reloading the window isn't enough.
 
-After the edit, you see: `VS Code's request limit is now 1000000. Quit and reopen VS Code for this to apply.` Reloading the window is not enough.
+A VS Code update replaces the file and brings back the limit of 32. With `agentTower.webviewRequestLimit` set to `raise`, Agent Tower raises the limit again without asking the next time a window starts after an update.
 
-A VS Code update replaces the file and restores the limit of 32. With `agentTower.webviewRequestLimit` set to `raise`, Agent Tower raises the limit again the next time you start VS Code, except on Linux, where it asks first.
+When you change `agentTower.webviewRequestLimit` to `raise`, Agent Tower raises the limit right away. On Linux, Agent Tower asks you immediately unless it has already asked about this build.
 
 Only one window on your computer can change the limit at a time. A window that tries while another is changing it shows `Another window is changing VS Code's request limit. Try again in a minute.`
 
 ## When Agent Tower cannot write the file
 
-If you do not have permission to write to VS Code's application folder, Agent Tower shows:
+If you don't have permission to write to VS Code's application folder, you see `Could not change VS Code's request limit (no permission to write the file). To change it yourself: <command>`
 
-`Could not change VS Code's request limit (no permission to write the file). To change it yourself: <command>`
+Choose **Copy the command** to put the command on your clipboard. It's `sudo sed -i ...` on Linux, `sudo sed -i '' ...` on macOS, and a PowerShell command on Windows.
 
-**Copy the command** puts the `sudo sed -i ...` command on the clipboard on Linux or macOS, or the PowerShell command on Windows.
-
-In a desktop window, you can also choose **Change It in an Editor**. The file opens with the number already changed. Save the file, choose **Retry as Root** or **Retry as Admin** when VS Code offers it, and enter your password. Then quit and reopen VS Code.
+In desktop VS Code, you can also choose **Change It in an Editor**. This opens the file with the number already changed and shows `The request limit reads 1000000 in the editor; save the file, choose Retry as Root (or Retry as Admin) when VS Code offers it, enter your password, then quit and reopen VS Code.` **Retry as Root** and **Retry as Admin** are VS Code's own buttons for saving a file that needs administrator rights.
 
 ## Put the limit back
 
-Run **Agent Tower: Put Back VS Code's Request Limit** to return the limit to 32 and stop Agent Tower from raising it again. The command first sets `agentTower.webviewRequestLimit` to `leave`, then shows `VS Code's request limit is back to 32 and will stay there. Quit and reopen VS Code for this to apply.`
+Run **Agent Tower: Put Back VS Code's Request Limit** to return the limit to 32 and stop Agent Tower from raising it again. The command first sets `agentTower.webviewRequestLimit` to `leave`. After it restores the limit, you see `VS Code's request limit is back to 32 and will stay there. Quit and reopen VS Code for this to apply.`
 
-In Restricted Mode, the command only shows `In Restricted Mode VS Code's files are left alone. Trust the workspace first.`
+If the limit is already 32, you see `VS Code's request limit is already 32.` A value other than 32 or 1000000 gives this message: `VS Code's request limit is not 1000000 (<what it read>), so it was left alone. It will not be raised again.`
 
-The command stays in the **Command Palette** after you uninstall the extensions that use Agent Tower. Uninstalling Agent Tower itself does not restore the limit, so run the command [before you uninstall](uninstall.md#before-you-uninstall).
+When Agent Tower can't find the VS Code installation for your window, you see `The VS Code installation this window belongs to could not be found on the client, so its request limit was left alone. It will not be raised again.` If it finds the file but can't write it, you see the same `Could not change VS Code's request limit (…)` notice, with a command that puts 32 back.
+
+In Restricted Mode, the command leaves both the file and the setting alone. You see `In Restricted Mode VS Code's files are left alone. Trust the workspace first.`
+
+Uninstalling Agent Tower doesn't put the limit back. Run the command [before you uninstall](uninstall.md#before-you-uninstall).
 
 ## Remote windows
 
-The limit belongs to the copy of VS Code on your computer. A remote window can change it only if that copy is installed in one of the standard folders listed below. In a local window, Agent Tower changes the copy you are running, wherever you install it.
+The limit belongs to the copy of VS Code on your computer. In a local window, Agent Tower changes the copy you're running, wherever it's installed.
 
-From a Remote-SSH window, Agent Tower reaches files on your computer through VS Code. It looks for a copy of the same build as your window in these locations:
+In a remote window, such as Remote-SSH, WSL or a dev container, Agent Tower reaches the files on your computer through VS Code. It looks only in the following folders for a copy of the same VS Code build as your window.
 
-- macOS: `/Applications` and each user's `~/Applications`, for both VS Code and VS Code Insiders
-- Linux: `/usr/share/code`, `/usr/share/code-insiders`, `/opt/visual-studio-code`, and the snap installation (`/snap/code/current`)
-- Windows: `Program Files` and each user's `AppData\Local\Programs`, for both VS Code and VS Code Insiders
+| System | Folders |
+| --- | --- |
+| macOS | `/Applications` and each user's `~/Applications`, for VS Code and VS Code Insiders |
+| Linux | `/usr/share/code`, `/usr/share/code-insiders`, `/opt/visual-studio-code`, and the snap installation (`/snap/code/current`) |
+| Windows | Under `Program Files` and each user's `AppData\Local\Programs` on drive C: the VS Code and VS Code Insiders folders and their immediate subfolders (including version folders) |
 
-If Agent Tower finds no matching copy, it doesn't ask and leaves the limit alone. The **Agent Tower** channel of the **Output** panel shows `webview request limit: no installation found`. To raise the limit yourself, edit the `service-worker.js` line described above in the VS Code on your computer, then quit and reopen it.
+If Agent Tower doesn't find a matching copy, it leaves the limit alone without asking. You'll see `webview request limit: no installation found` in the **Agent Tower** channel of the **Output** panel.
+
+To raise the limit yourself, make the `service-worker.js` text change described above in the copy of VS Code on your computer, then quit and reopen VS Code.
 
 ## Settings
+
+`agentTower.webviewRequestLimit` is a user setting, so you can't set it for one workspace.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
