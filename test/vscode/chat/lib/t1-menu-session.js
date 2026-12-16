@@ -196,7 +196,7 @@ async function run(t) {
       'its page is a new, empty Claude Code conversation', newPage && { agent: newPage.agent, log: newPage.log.slice(0, 300) });
     if (newPage) {
       await shot('t1-menu-session-05-cleared', { features: ['claude-menu-session'], part: EDITOR,
-        expect: `The editor area with a Claude Code chat tab titled "Claude Code" in front, a new conversation: an empty page with the Claude Code mark in its middle and under it "Recent sessions" with one row, "(untitled)" with the OpenCode mark, the window's first conversation; no messages (no "${READY}", no "${HOLD.RELEASED}"), the message box empty with its "Ask Claude" hint. The tab strip has no tab titled "[turn:echo] Ready." any more.` });
+        expect: `The editor area with a Claude Code chat tab titled "Claude Code" in front, a new conversation: an empty page with the Claude Code mark in its middle and no "Recent sessions" under it: the window's first conversation, an OpenCode one never sent a message, is not listed there; no messages (no "${READY}", no "${HOLD.RELEASED}"), the message box empty with its "Ask Claude" hint. The tab strip has no tab titled "[turn:echo] Ready." any more.` });
     }
   } finally {
     if (listening) {

@@ -510,5 +510,7 @@
 { "id": "subagent-transcript-unread", "what": "A subagent that ended with none of its steps in the log says This agent’s transcript isn’t available in its agent map details, as the Claude Code panel's details do",
   "steps": ["timeline-rows"], "looks": ["tt05-transcript-unavailable"], "settings": [], "commands": [], "views": [] },
 { "id": "step-line-gaps", "what": "The line joining a reply's steps stops 7px short of each dot's middle, above it and below it, as the Claude Code panel's new look draws its rail, so nothing of it shows inside a hollow ring; and the rows on it never overlap, so no stretch of it is drawn twice",
-  "steps": ["timeline-rows"], "looks": ["tt01-background-ends", "tt03-thinking-rows"], "settings": [], "commands": [], "views": [] }
+  "steps": ["timeline-rows"], "looks": ["tt01-background-ends", "tt03-thinking-rows"], "settings": [], "commands": [], "views": [] },
+{ "id": "recent-sessions-sent", "what": "An empty page's Recent sessions leaves out a conversation with no title that was never sent a message, as the Claude Code panel's new look lists only the sessions that have a summary; one with no title that was sent one is named New conversation, as its tab and the session list name it ((untitled) for a Codex one, as Codex Plus does)",
+  "steps": ["shared-page"], "looks": ["pt02-pasted-cards"], "settings": [], "commands": [], "views": [] }
 ]

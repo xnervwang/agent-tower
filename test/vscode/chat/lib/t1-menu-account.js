@@ -77,7 +77,7 @@ async function run(t) {
       check(sentIn(bedrockLog).length === before && !now.log.includes('/logout'), 'and nothing goes to the program: no message, no turn', { sent: sentIn(bedrockLog).slice(before), log: now.log.slice(0, 500) });
       if (said) {
         await shot('t1-menu-account-02-unavailable', { features: ['claude-menu-account'], part: EDITOR,
-          expect: 'A Claude Code chat tab with no messages and no menu open: the empty page\'s Claude Code mark in its middle, under it "Recent sessions" with one row, "(untitled)" with the OpenCode mark, the window\'s first conversation; the message box empty with its "Ask Claude" hint, and just above the box, at its left, a line in yellow reading "/logout isn\'t available in this environment." No "/logout" message and no turn in the conversation, no error card.' });
+          expect: 'A Claude Code chat tab with no messages and no menu open: the empty page\'s Claude Code mark in its middle and no "Recent sessions" under it: the window\'s first conversation, an OpenCode one never sent a message, is not listed there; the message box empty with its "Ask Claude" hint, and just above the box, at its left, a line in yellow reading "/logout isn\'t available in this environment." No "/logout" message and no turn in the conversation, no error card.' });
       }
     }
   } finally {

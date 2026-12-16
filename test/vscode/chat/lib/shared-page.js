@@ -172,6 +172,12 @@ async function run(t) {
   await part('the Pasted text checks', async () => {
     const { f } = await openNew();
     if (!f) return;
+    /* The conversation of the part before was never sent a message; as the Claude Code panel's new look lists only the
+       sessions that have a summary, the empty page's Recent sessions leaves it out, and names no row "(untitled)". */
+    const recent = await until(() => f.evaluate(() => { const r = [...document.querySelectorAll('#recent .recent-title')].map((e) => e.textContent); return r.length ? r : null; }), 5000)
+      || await f.evaluate(() => [...document.querySelectorAll('#recent .recent-title')].map((e) => e.textContent));
+    check(!recent.includes('(untitled)') && !recent.includes('New conversation'),
+      'the empty page\'s Recent sessions lists no conversation that was never sent a message, as the Claude Code panel lists only the sessions that have a summary', recent);
     const tooLarge = await paste(f, { text: LONG });
     const banner = await until(() => f.evaluate(() => { const b = document.querySelector('.att-banner'); return b && !b.hidden ? b.textContent : null; }), 5000);
     const none = await chips(f);
@@ -207,8 +213,8 @@ async function run(t) {
     const img = (both || []).find((c) => c.kind === 'image') || {};
     check(img.name === 'Image' && img.xTitle === 'Remove attachment' && img.xLabel === 'Remove attachment Image' && img.xShown,
       'a pasted image\'s × too is hovered Remove attachment, named with the card, and shows with the pointer away', both);
-    await shot('pt02-pasted-cards', { features: ['pasted text card', 'attachment card remove'], part: EDITOR,
-      expect: 'A conversation with no messages yet: the empty page with the OpenCode wordmark and a list of recent sessions. Inside the message box, above the empty text area, two small cards on a light fill: "Image" with a red thumbnail, then "Pasted text" with a file icon; each card ends with a × that shows although the pointer is away. The model under the box is Fake Large.' });
+    await shot('pt02-pasted-cards', { features: ['pasted text card', 'attachment card remove', 'recent sessions'], part: EDITOR,
+      expect: 'A conversation with no messages yet: the empty page with the OpenCode wordmark and a list of recent sessions, each row a title and how long ago, none of them "(untitled)" or "New conversation". Inside the message box, above the empty text area, two small cards on a light fill: "Image" with a red thumbnail, then "Pasted text" with a file icon; each card ends with a × that shows although the pointer is away. The model under the box is Fake Large.' });
     await f.click('#attachments .att-chip.att-image .att-remove');
     await until(async () => ((await chips(f)).length === 1 ? true : null), 5000);
     const went = await send(f, 'Here is the build log.');
