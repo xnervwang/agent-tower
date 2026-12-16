@@ -10120,11 +10120,14 @@
       if (SD) list.push({ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: () => SD.open() });
       /* Its Bookmarks, the list of your messages and bookmarks the header's Bookmarks opens; its MCP servers, the
          Status dialog, which lists the MCP servers with their switches, while the host offers it. */
-      list.push({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,
+      own({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,
         run: () => openAfterPick(() => { if (!outlineOpen) toggleOutline(); }) });
       if (hostCommands.some((c) => c.name === 'status')) {
-        list.push({ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: () => api.postMessage({ type: 'pageCommand', name: 'status' }) });
+        own({ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: () => api.postMessage({ type: 'pageCommand', name: 'status' }) });
       }
+      /* Its Resume session is /resume and /continue too, which open it when typed in full. */
+      const resume = list.find((c) => c.name === 'history');
+      if (resume && !resume.aliases) resume.aliases = ['resume', 'continue'];
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     /* Claude Code's Mention file from this project: an @ at the start of the box, which opens the project's files. */

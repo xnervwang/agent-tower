@@ -362,10 +362,30 @@ test("Bookmarks under Session, MCP servers under Customize and the Account secti
   assert.deepEqual(all.map((c) => c.section).filter((s, i, a) => a.indexOf(s) === i), ['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support'],
     'Account between Settings and the slash commands');
   assert.equal(all.some((c) => c.section === 'Slash Commands' && ['mcp', 'usage', 'bookmarks'].includes(c.name)), false, "in place of the program's /mcp and /usage");
-  assert.match(PAGE_JS, /list\.push\(\{ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,\n\s*run: \(\) => openAfterPick\(\(\) => \{ if \(!outlineOpen\) toggleOutline\(\); \}\) \}\);/,
+  assert.match(PAGE_JS, /own\(\{ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,\n\s*run: \(\) => openAfterPick\(\(\) => \{ if \(!outlineOpen\) toggleOutline\(\); \}\) \}\);/,
     'Bookmarks opens the list of your messages and bookmarks, as the header\'s Bookmarks does');
-  assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*list\.push\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'status' \}\) \}\);/,
+  assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*own\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'status' \}\) \}\);/,
     'MCP servers opens the Status dialog, with its MCP servers and their switches, while the host offers it');
+  const oc = C.slashItems([], [{ name: 'mcp', description: "List OpenCode's MCP servers" }], 'mcp', { agentName: 'OpenCode' });
+  assert.deepEqual(oc.map((c) => [c.section, c.name, !!c.action]), [['Slash Commands', 'mcp', false]], "an OpenCode page's /mcp stays its own slash command");
+});
+
+test('/resume and /continue find Resume session and open it when typed in full, as on Claude Code\'s panel; so do the other names of the page\'s commands', () => {
+  const resume = { name: 'history', description: 'Open another conversation of this folder', aliases: ['resume', 'continue'], run() {} };
+  const rewind = { name: 'rewind', description: 'Go back to before one of your messages', aliases: ['checkpoint', 'undo'], over: true, run() {} };
+  const page = PAGE.filter((c) => c.name !== 'history').concat([resume, rewind]);
+  for (const q of ['resume', 'continue', 'CONTINUE']) {
+    const items = C.slashItems(AGENT, page, q, how);
+    const at = items.findIndex((c) => c.label === 'Resume session');
+    assert.ok(at >= 0, `/${q} lists Resume session`);
+    assert.deepEqual(C.slashEnter({ items, index: -1, query: q, moved: false }), { pick: at }, `/${q} and Enter opens it`);
+  }
+  const undo = C.slashItems(AGENT, page, 'undo', how);
+  assert.deepEqual(C.slashEnter({ items: undo, index: -1, query: 'undo', moved: false }), { pick: undo.findIndex((c) => c.name === 'rewind') }, '/undo opens Rewind');
+  assert.deepEqual(C.slashEnter({ items: C.slashItems(AGENT, page, 'contin', how), index: -1, query: 'contin', moved: false }), { send: true }, 'part of a name runs nothing');
+  assert.deepEqual(C.slashEnter({ items: C.filterCommands([{ name: 'compact', aliases: ['squash'] }], 'squash'), index: 0, query: 'squash', moved: false }), { send: true },
+    "an agent's command goes as typed");
+  assert.match(PAGE_JS, /const resume = list\.find\(\(c\) => c\.name === 'history'\);\n\s*if \(resume && !resume\.aliases\) resume\.aliases = \['resume', 'continue'\];/, "a Claude Code page's Resume session has them");
 });
 
 test("Open Claude in Terminal is Customize's last row, found by /terminal, once the host offers the page's terminal command; none before", () => {

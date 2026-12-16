@@ -149,7 +149,8 @@
     ultracode: { id: 'ultracode', label: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)', note: 'Run workflows', section: 'Model', place: 3 },
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged', description: '', section: 'Model', place: 6 },
-    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0 },
+    /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], description: 'Install, enable, or disable plugins', section: 'Customize', place: 1 },
     'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
     hooks: { id: 'hooks-config', label: 'Hooks', description: 'View and edit hooks', section: 'Customize', place: 3 },
@@ -239,7 +240,8 @@
     const words = String(query || '').trim();
     const bySection = new Map(CLAUDE_SECTIONS.map((name) => [name, []]));
     for (const c of own) {
-      const a = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      const found = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      const a = found && (!found.only || found.only === agentName) ? found : null;
       if (a && a.filterOnly && !words) continue;
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
@@ -264,14 +266,16 @@
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
-     moved the highlight to it (`moved`) or typed the whole name of one of the page's own commands (`page`), which run
-     here; else `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu
-     only matches by part, or by its description, does not run another command. */
+     moved the highlight to it (`moved`) or typed the whole name, or one of the other names (`aliases`: /undo for
+     /rewind, /continue for Resume session), of one of the page's own commands (`page`), which run here; else
+     `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu only
+     matches by part, or by its description, does not run another command. */
   function slashEnter({ items, index, query, moved }) {
     const list = Array.isArray(items) ? items : [];
     if (moved && list[index]) return { pick: index };
     const q = String(query || '').toLowerCase();
-    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && c.name.toLowerCase() === q) : -1;
+    const named = (c) => c.name.toLowerCase() === q || (Array.isArray(c.aliases) && c.aliases.some((a) => typeof a === 'string' && a.toLowerCase() === q));
+    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && named(c)) : -1;
     return exact >= 0 ? { pick: exact } : { send: true };
   }
 
