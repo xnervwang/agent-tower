@@ -4373,6 +4373,10 @@ async function main() {
        command menu's, the model popup's and the Status dialog's, in a dark, a light and both high contrast themes, and in the user's own colour from their settings, on the stand-in claude
        program (lib/claude-scrollbar-colors.js). */
     if (!real && step('claude-scrollbar-colors')) await require('./lib/claude-scrollbar-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A click on a header of the question card puts the focus on that question's picked answer, else its first, and the
+       header of the question shown keeps it, as on the Claude Code panel, in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-ask-tab-focus.js). */
+    if (!real && step('claude-ask-tab-focus')) await require('./lib/claude-ask-tab-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
