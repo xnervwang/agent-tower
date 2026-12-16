@@ -3803,6 +3803,28 @@
     };
     if ((NEW_LOOK || AGENT === 'Codex') && entry.form) entry.form.addEventListener('change', sayEnter);
     if (entry.ccTabs && entry.form) entry.form.addEventListener('input', sayEnter);
+    /* The arrow keys on the new look's card, as its panel takes them: Up and Down move the focus to the answer of the
+       question shown above or below the one that has it, from the last round to the first, from the headers' row to the
+       first or the last, and pick nothing; Enter on an answer not picked picks it, as Space does. The answers are radio
+       buttons, whose own arrow keys pick as they move, Left and Right too where there is no question to go to: on the
+       card no arrow key picks. Not while the question is folded, nor in Other's box. */
+    if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const choice = !!t && t.tagName === 'INPUT' && (t.type === 'radio' || t.type === 'checkbox');
+      if (!t || entry.askFolded || (!choice && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
+      if (!entry.askHead.contains(t) && !entry.form.contains(t)) return;
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (t.type === 'radio' && plain) e.preventDefault(); return; }
+      if (e.key === 'Enter' && choice && !t.checked && plain) { e.preventDefault(); e.stopPropagation(); t.click(); return; }
+      if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || (e.altKey && (e.ctrlKey || e.metaKey))) return;
+      const shown = [...entry.form.querySelectorAll('.q-field')].find((f) => !f.hidden);
+      const answers = shown ? [...shown.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox') : [];
+      if (!answers.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const at = answers.indexOf(t);
+      answers[e.key === 'ArrowUp' ? (at <= 0 ? answers.length - 1 : at - 1) : (at >= answers.length - 1 ? 0 : at + 1)].focus();
+    });
     /* Out of the log the log's own click handling does not see its buttons. */
     entry.el.addEventListener('click', (e) => {
       if (entry.el.parentElement !== dock) return;
