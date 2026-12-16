@@ -2104,7 +2104,9 @@ ${files.scripts}
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function',
       sideQuestion: typeof this.conversation.sideQuestion === 'function',
-      sendBlock: sendBlocked.blockOf(this.conversation) });
+      sendBlock: sendBlocked.blockOf(this.conversation),
+      /* The system this extension host runs on, which stops the agent map's work: the page words a worker's Stop by it. */
+      hostOs: process.platform });
     this.postIdeContext();
   }
 

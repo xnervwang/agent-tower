@@ -3841,6 +3841,7 @@ async function main() {
     if (!real && step('narrow-log-lines')) await require('./lib/narrow-log-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
     if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

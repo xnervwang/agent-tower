@@ -21,10 +21,12 @@ const REFUSED = 'This conversation is open elsewhere, so this tab shows its hist
  *   folderOf(id)     optional: the conversation's folder, or ''
  *   log(line)        optional
  *
- * Returns heldPage(panel, { sessionId, engine, banner, retry, history, surface }) for the chat editor: { banner(next),
- * refresh(), dispose() }, or null when the conversation's engine has no readHistory. With `history` false the page has
- * no history to read, as for a conversation that did not open (src/host/resume-failed.js), and refresh() reads none;
- * `surface` (resume-failed.js surfaceOf) is what such a page offers beyond that.
+ * Returns heldPage(panel, { sessionId, engine, banner, retry, history, surface, read }) for the chat editor:
+ * { banner(next), refresh(), dispose() }, or null when the conversation's engine has no readHistory and no `read` is
+ * given. With `history` false the page has no history to read, as for a conversation that did not open
+ * (src/host/resume-failed.js), and refresh() reads none; `surface` (resume-failed.js surfaceOf) is what such a page
+ * offers beyond that. `read()`, when given, reads the history in place of the engine: a Promise of its events, or of
+ * null when there are none to read (the Agent Tower background process's account of a conversation, host-let-go.js).
  */
 function createHeldPage(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -35,7 +37,8 @@ function createHeldPage(deps) {
     try { if (!engine) engine = String(deps.backend.engineOf(id) || ''); } catch (_) { engine = ''; }
     let eng = null;
     try { eng = engine ? deps.backend.engine(engine) : null; } catch (_) { eng = null; }
-    if (!eng || typeof eng.readHistory !== 'function') return null;
+    const own = typeof held.read === 'function' ? held.read : null;
+    if (!own && (!eng || typeof eng.readHistory !== 'function')) return null;
     let cwd = '';
     try { cwd = (deps.folderOf && deps.folderOf(id)) || ''; } catch (_) { cwd = ''; }
     const surface = held.surface && typeof held.surface === 'object' ? held.surface : {};
@@ -54,8 +57,8 @@ function createHeldPage(deps) {
     const read = () => {
       if (held.history === false) return;
       const n = ++reads;
-      return Promise.resolve().then(() => eng.readHistory(id)).then((events) => {
-        if (n === reads && !chat.disposed) chat.replaceHistory(historyFor(events).events);
+      return Promise.resolve().then(() => (own ? own() : eng.readHistory(id))).then((events) => {
+        if (n === reads && !chat.disposed && !(own && !events)) chat.replaceHistory(historyFor(events).events);
       }, (e) => log(`reading the history of ${id}, which is open elsewhere: ${(e && e.message) || e}`));
     };
     read();

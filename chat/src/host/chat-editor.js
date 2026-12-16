@@ -13,7 +13,10 @@
  * downloaded for a tab that found none. One that another program has open (an `elsewhere` error of
  * src/engines/contract.js) shows, where the conversation's engine can read it without opening it (heldPage), its
  * history under a banner that says where it is open, and opens it on its own once that program lets it go
- * (onReleased) or when the banner's Retry is pressed. A Codex conversation that failed to open otherwise shows the row
+ * (onReleased) or when the banner's Retry is pressed. One the Agent Tower background process has while it is busy there,
+ * in a window that runs its conversations itself (src/host/host-let-go.js), shows its history as that process has it
+ * under a banner that says what it does there, and opens once that process lets it go (watchBackground). A Codex
+ * conversation that failed to open otherwise shows the row
  * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js). One whose failure deps.failAction
  * has something to do about gets a button for it under the text.
  */
@@ -103,6 +106,14 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   onReleased(sessionId, fn)
  *                            optional: fn() once the program that had the conversation open lets it go; returns
  *                            something with dispose()
+ *   watchBackground(sessionId, { gone, changed })
+ *                            optional: for a conversation the Agent Tower background process has while it is busy
+ *                            there (an `elsewhere` failure with `background`, src/host/host-let-go.js): gone() once that
+ *                            process lets go of it, changed({ words }) when its account of it changes; returns
+ *                            something with dispose()
+ *   backgroundHistory(sessionId)
+ *                            optional: Promise of that conversation's events as the background process has them, or
+ *                            null
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
  *   log(line)                optional
  */
@@ -266,6 +277,7 @@ class ChatEditorProvider {
     let engine = r.engine || '';
     try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
     tab.failure = { code: r.code || '', engine, pid: r.pid || 0 };
+    if (r.code === 'elsewhere' && !r.pid && r.background && this.background(id, tab, r)) return;
     if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
     if (this.resumeFailed(id, tab, r)) return;
     this.dropView(tab);
@@ -311,6 +323,48 @@ class ChatEditorProvider {
     this.log(`${id} is open elsewhere (${r.where || 'unnamed'}): its tab shows the history`);
     if (!tab.released && this.deps.onReleased) {
       try { tab.released = this.deps.onReleased(id, () => this.retry(id, tab)) || null; } catch (_) { tab.released = null; }
+    }
+    return true;
+  }
+
+  /* Shows `id`, which the Agent Tower background process has while it is busy there (host-let-go.js): its history as
+     that process has it, read again as its account changes, under a banner that says what it does there (the error's
+     words), and opens it once that process lets go of it. Where no history page can be made, the words alone. */
+  background(id, tab, r) {
+    let engine = r.engine || '';
+    try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
+    const text = String(r.error || '');
+    const banner = { text, retry: true, busy: false };
+    if (tab.view) {
+      try {
+        tab.view.banner(banner);
+        if (typeof tab.view.refresh === 'function') tab.view.refresh();
+      } catch (e) { this.log(`showing what ${id} does in the background process failed: ${(e && e.message) || e}`); }
+    } else {
+      const read = this.deps.backgroundHistory ? () => this.deps.backgroundHistory(id) : null;
+      let view = null;
+      try { view = this.deps.heldPage && read ? this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), read }) || null : null; } catch (e) {
+        this.log(`showing the history of ${id} from the background process failed: ${(e && e.stack) || e}`);
+        view = null;
+      }
+      if (view) tab.view = view;
+      else tab.panel.webview.html = page(text);
+    }
+    this.titleHeld(id, tab);
+    this.log(`${id} is ${r.background} in the Agent Tower background process: its tab opens it once that lets go of it`);
+    if (!tab.released) {
+      const subs = [];
+      const again = () => this.retry(id, tab);
+      const changed = (info) => {
+        if (!tab.view) return;
+        try {
+          if (info && info.words) tab.view.banner({ text: info.words, retry: true, busy: false });
+          if (typeof tab.view.refresh === 'function') tab.view.refresh();
+        } catch (_) { /* the next change tells it again */ }
+      };
+      try { const w = this.deps.watchBackground ? this.deps.watchBackground(id, { gone: again, changed }) : null; if (w) subs.push(w); } catch (_) { /* tried again by hand */ }
+      try { const s = this.deps.onReleased ? this.deps.onReleased(id, again) : null; if (s) subs.push(s); } catch (_) { /* tried again by hand */ }
+      tab.released = { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
     }
     return true;
   }
