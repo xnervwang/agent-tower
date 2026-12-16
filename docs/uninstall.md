@@ -1,12 +1,12 @@
 # Uninstall
 
-Before you can uninstall Agent Tower, you must remove the extensions that depend on it.
+If another extension depends on Agent Tower, uninstall that extension first.
 
 ## Before you uninstall
 
 If you let Agent Tower raise [VS Code's request limit](request-limit.md), put it back.
 
-Run [**Agent Tower: Put Back VS Code's Request Limit**](request-limit.md#put-the-limit-back) from the **Command Palette**. The command stays there after you uninstall the extensions that use Agent Tower.
+Run [**Agent Tower: Put Back VS Code's Request Limit**](request-limit.md#put-the-limit-back) from the **Command Palette**.
 
 Agent Tower's uninstall script cannot do this. In a remote window, the script runs on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, the extension has already lost its connection to the window.
 
@@ -31,7 +31,7 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-tower-chat/` (or the folder `AGENT_TOWER_CHAT_HOME` names) | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.agent-tower-chat/scratch/` | Images and other files the model saved for each OpenCode conversation |
-| `~/.agent-tower-chat/opencode/2.4.1/` | The OpenCode you downloaded with **Download OpenCode 2.4.1**, or the copy Agent Tower made of the one OpenCode Agent Plus downloaded ([Install OpenCode](chat.md#install-opencode)) |
+| `~/.agent-tower-chat/opencode/2.4.1/` | The OpenCode you downloaded with **Download OpenCode 2.4.1**, or the copy Agent Tower made of the one OpenCode Agent Plus downloaded ([Install OpenCode](opencode.md#install-opencode)) |
 | `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
 | `scratch/<project>/<session id>/` in Claude Code's folder, and `$CODEX_HOME/scratch/<folder>/<session id>/` (`~/.codex` when `CODEX_HOME` is unset) | Images and other files the model saved for each Claude Code and Codex conversation |
 | `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` | The plans of Agent Tower's work plan plugin for Codex. When removing the plugin from Codex fails, its entries in `config.toml` and Codex's copy of the plugin stay as well; see [Remove what is left](#remove-what-is-left) |
@@ -39,7 +39,7 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 | `~/.agent-tower/marketplace/` | Agent Tower's work plan plugins for Claude Code and Codex. The script normally deletes `~/.agent-tower/marketplace/claude/` when you uninstall Agent Tower and no other editor on the machine still has it; see [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code). |
 | `~/.agent-work-plan/supervisors/` | Once Agent Tower keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-tower/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Tower keeps until it takes them over |
-| `~/.agent-tower/switchover.json` | What Agent Tower copied from the extensions it replaces on this machine, when, and your answer to its question about uninstalling them; see [Moving from Claude Code Plus, Codex Plus and OpenCode Agent Plus](getting-started.md#moving-from-claude-code-plus-codex-plus-and-opencode-agent-plus) |
+| `~/.agent-tower/switchover.json` | What Agent Tower copied from the extensions it replaces on this machine, when, and your answer to its question about uninstalling them; see [Coming from another extension](migrate.md) |
 | `~/.agent-tower-migration/<time>/` | The backup Agent Tower made before each copy of those extensions' data: the folders as they were, with `manifest.json` (each file's size and sha256), `gather.json` and `report.txt` |
 | `$CODEX_HOME/agent-work-plan-plans-<time>/` | The plans of Agent Tower's work plan plugin for Codex, each conversation's files named by its thread id, with `WHAT-THIS-IS.txt` beside them, copied there when the plugin is removed from Codex as the last copy of Agent Tower on the machine is uninstalled. If you install Agent Tower again, it copies each conversation's files back into the plugin's plans folder, unless that folder already has a plan for the conversation |
 | `~/.agent-tower/backup/plans-<time>/claude/` | The plans of Agent Tower's work plan plugin for Claude Code, copied there when the plugin is removed from Claude Code as the last copy of Agent Tower on the machine is uninstalled |
@@ -63,7 +63,7 @@ If another editor on the machine still has Agent Tower, the script leaves the re
 
 If the script cannot find `claude` or copy the plans, it leaves the registration and plans in place but deletes `~/.agent-tower/marketplace/claude/`. The same happens if the script cannot write a Claude Code file it needs to update during removal. `claude plugin list` then shows `agent-work-plan@agent-tower` as "failed to load". If the `claude plugin uninstall` or `claude plugin marketplace remove` that the script runs leaves the plugin registered, the script keeps `~/.agent-tower/marketplace/claude/`, so Claude Code can still load the plugin from there.
 
-If a Claude Code [channel](chat.md#choose-how-each-program-starts) uses a different `CLAUDE_CONFIG_DIR`, that folder retains its plugin registration and plans. That channel uses the same marketplace folder, so deleting it stops Claude Code from loading the plugin. You can remove a remaining registration with the commands in [Remove what is left](#remove-what-is-left).
+If a Claude Code [channel](claude.md) uses a different `CLAUDE_CONFIG_DIR`, that folder retains its plugin registration and plans. That channel uses the same marketplace folder, so deleting it stops Claude Code from loading the plugin. You can remove a remaining registration with the commands in [Remove what is left](#remove-what-is-left).
 
 ## What stays in OpenCode
 

@@ -18,7 +18,6 @@ Agent Tower cannot bring a window to the front if it has no folder, has an untit
 
 If a Remote-SSH window reloads before reconnecting, Agent Tower reopens any chat tab you closed during the disconnection. Close it again after the window reconnects. Turning off `agentTower.chat.reopenDroppedTabs` prevents this, but Agent Tower also skips reopening any chat tabs that VS Code did not restore.
 
-OpenCode runs on the remote machine, so keep its configuration, AWS profiles and provider credentials there. **Set Amazon Bedrock API Key** stores the key in VS Code's secret storage on your computer, and OpenCode gets it from Agent Tower.
 
 ## Restricted Mode
 
@@ -26,18 +25,20 @@ In an untrusted workspace, Agent Tower reads and displays information. In the [*
 
 Agent Tower does not send or accept answers or messages, archive or delete conversations automatically, or change VS Code's [request limit](request-limit.md). Agent Tower starts its [chat pages](chat.md) only once you trust the workspace.
 
-If VS Code disables the agent's extension in an untrusted window, Agent Tower shows its views without that agent's conversations until you trust the workspace.
+VS Code can disable another extension in an untrusted window. If it does, Agent Tower stops showing that agent's conversations in its views until you trust the workspace.
 
 ## Languages
 
 | Part | Languages |
 | --- | --- |
 | The Conversations panel and its Answer view, the status bar entry, the waiting words of plan rows (`waiting for ...`), and the pen's text and title | English, or Simplified Chinese when VS Code's display language is Simplified Chinese |
-| The [plan bar](plan-bar.md)'s supervisor label, `to decide` and waiting words | English, Simplified Chinese or Traditional Chinese, as the extension that draws the bar asks |
+| The [plan bar](plan-bar.md)'s supervisor label, `to decide` and waiting words | English, Simplified Chinese or Traditional Chinese, as `agentTower.chat.supervisorBadgeLanguage` picks: at `auto`, VS Code's display language |
 | The supervisors line in a row's details in the Conversations sidebar | English, Simplified Chinese or Traditional Chinese, following VS Code's display language |
 | Everything else: the Conversations sidebar, the notifications, the dialogs, the other command titles | English |
 
 ## What depends on the agent's extension
+
+Agent Tower supports the features below for its own Claude Code, Codex and OpenCode conversations. For conversations another extension lists through Agent Tower's [protocol](protocol.md), you can use only the features that extension provides.
 
 - In the Conversations sidebar: opening a new conversation in VS Code's sidebar with **New in sidebar**, temporary conversations, renaming and deleting conversations, account and usage information, and the agent's own menu items
 - In the work plan and the Conversations panel: the pen on a plan row, the brief, and a supervisor's suggested answers
@@ -60,22 +61,16 @@ Work the agent itself keeps running in the background is listed on every system:
 
 You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-limit.md) is in VS Code's files in version 1.130 and later.
 
-## OpenCode next to OpenCode Agent Plus
-
-Agent Tower intentionally handles OpenCode restarts and version selection differently from OpenCode Agent Plus.
-
-If you change a setting that OpenCode starts with, Agent Tower waits until no OpenCode conversation is running a turn before it restarts OpenCode. Examples include `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region`, and the stored Bedrock API key. This lets running turns finish. Messages you send while it waits go to the running OpenCode. OpenCode Agent Plus restarts OpenCode at once, so a running turn ends with an error.
-
-If `agentTower.chat.opencode.path` is empty, Agent Tower skips copies older than 1.19.6 on `PATH` or in an installer's folder and keeps looking, including for a copy installed with **Download OpenCode 2.4.1**. It uses an old copy only if it finds nothing else. OpenCode Agent Plus uses the first copy it finds and reports it if it is too old, so an old copy on `PATH` can block the conversation list and keep you from starting conversations even when a working copy is installed. If you set `agentTower.chat.opencode.path`, both extensions use the copy you specify, even if it is too old.
-
 ## Limits in other chapters
 
 - The envelope in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).
 - A remote window changes the request limit only in a VS Code installed in one of the standard folders: [Remote windows](request-limit.md#remote-windows).
+- Over Remote-SSH, OpenCode and its provider credentials are on the remote machine: [OpenCode](opencode.md#limits).
 - In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).
 - Agent Tower shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
-- OpenCode 1 lacks several features, and a conversation that Agent Tower reads back from OpenCode shows fewer details: [Chat pages](chat.md#limits).
+- OpenCode 1 lacks several features, and a conversation that Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#limits).
 - With every VS Code window closed, supervisors cannot tell what Codex and OpenCode conversations are doing: [Supervisor panel](supervisor.md#limits).
 - A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
+- Limits of Claude Code or Codex conversations alone: [Claude Code](claude.md) and [Codex](codex.md).

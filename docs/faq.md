@@ -1,8 +1,20 @@
 # FAQ
 
+### Do I need the Claude Code or Codex VS Code extension?
+
+No. Agent Tower runs `claude` and `codex` itself. If you have the Claude Code extension installed, Agent Tower uses the copy of `claude` that comes with it. See [Claude Code](claude.md) and [Codex](codex.md) for where Agent Tower looks for each program.
+
+### Where did my data and settings from Claude Code Plus, Codex Plus or OpenCode Agent Plus go?
+
+The first time Agent Tower started on your machine, it backed up those extensions' folders under `~/.agent-tower-migration/<time>/` and copied their work plans and other data into its own folders. It also carried over the settings you had changed in those extensions. See [Coming from another extension](migrate.md).
+
+### Does a turn keep running if I close its tab?
+
+Yes. With `agentTower.chat.runInBackground` on by default, a turn keeps running after you close its tab. The Conversations sidebar shows the conversation as working until the turn ends, then marks it unread. If you turn the setting off, [closing a conversation's chat tab stops its running turn](background.md).
+
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
-In the **Conversations** sidebar, check the filter menu, the search box and the agent filter. To open the filter menu, click the funnel button below the New bar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. Each agent's extension decides [which conversations belong to this workspace](conversations.md#what-the-list-shows).
+In the **Conversations** sidebar, check the filter menu, the search box and the agent filter. To open the filter menu, click the funnel button below the New bar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. The sidebar shows [conversations that started in this window's folders](conversations.md#what-the-list-shows).
 
 ### Why did I get no notification?
 
@@ -16,9 +28,9 @@ The [status bar](notifications.md#the-status-bar-count) counts conversations tha
 
 In the **Work plan** view's title bar, select **Agent Tower: Open the Work Plan File**. Rows closed for more than a day can move to a second file beside the [plan file](work-plan.md#open-the-plan-file).
 
-### My Claude Code or Codex tab stays blank.
+### My Agent Tower chat tab stays blank.
 
-The likely cause is VS Code's limit of 32 requests in flight across all webview tabs, such as Claude Code's and Codex's. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
+VS Code allows 32 requests in flight across all webview tabs in all windows, including Agent Tower's chat tabs. A blank chat tab is likely waiting for a free request slot. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
 
 ### How do I keep the agent from spending tokens on these features?
 
@@ -26,7 +38,7 @@ Click the token mode entry in the status bar, which shows a dashboard icon and t
 
 ### Does it work over Remote-SSH?
 
-Yes. Install Agent Tower and the extension that uses it on the remote machine. Windows share notifications and conversation states only with [other windows connected to the same machine](known-limits.md#windows-of-one-machine).
+Yes. Install Agent Tower on the remote machine. Both the extension and the agent programs it starts run there. Windows share notifications and conversation states only with [other windows connected to the same machine](known-limits.md#windows-of-one-machine).
 
 ### What happens to an archived conversation?
 
