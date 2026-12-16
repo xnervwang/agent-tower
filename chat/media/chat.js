@@ -6519,8 +6519,8 @@
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         /* An MCP tool's question names the tool and then its server, both in the editor's font (O.mcpAsk). */
         if (mcpAsk && !lines.headed && lines.label === 'Allow MCP tool') {
-          entry.heading.querySelector('.tool-name').classList.add('perm-path');
-          entry.heading.querySelector('.perm-summary').replaceChildren('from ', el('span', 'perm-path', mcpAsk.server), '?');
+          entry.heading.querySelector('.tool-name').classList.add('perm-mono');
+          entry.heading.querySelector('.perm-summary').replaceChildren('from ', el('span', 'perm-mono', mcpAsk.server), '?');
           entry.heading.querySelector('.perm-summary').classList.add('perm-from');
         }
         /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */

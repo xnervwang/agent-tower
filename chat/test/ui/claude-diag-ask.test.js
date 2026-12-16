@@ -40,12 +40,14 @@ test('the page asks about an MCP tool in the new look as "Allow MCP tool <tool> 
   assert.match(PAGE, /mcpAsk = O\.mcpAsk\(tool\);/);
   assert.match(PAGE, /else if \(mcpAsk\) Object\.assign\(lines, \{ label: 'Allow MCP tool', tool: mcpAsk\.tool, what: lines\.what\.toLowerCase\(\) === mcpAsk\.tool\.toLowerCase\(\) \|\| lines\.what === tool \? '' : lines\.what \}\);/,
     'the tool after the words, and the display name the program gives (GetDiagnostics) not again under them');
-  assert.match(PAGE, /if \(mcpAsk && !lines\.headed && lines\.label === 'Allow MCP tool'\) \{\n\s*entry\.heading\.querySelector\('\.tool-name'\)\.classList\.add\('perm-path'\);\n\s*entry\.heading\.querySelector\('\.perm-summary'\)\.replaceChildren\('from ', el\('span', 'perm-path', mcpAsk\.server\), '\?'\);/,
+  assert.match(PAGE, /if \(mcpAsk && !lines\.headed && lines\.label === 'Allow MCP tool'\) \{\n\s*entry\.heading\.querySelector\('\.tool-name'\)\.classList\.add\('perm-mono'\);\n\s*entry\.heading\.querySelector\('\.perm-summary'\)\.replaceChildren\('from ', el\('span', 'perm-mono', mcpAsk\.server\), '\?'\);/,
     'then "from" and the server');
   const at = PAGE.indexOf('let mcpAsk = null;');
   assert.ok(at > 0 && PAGE.indexOf('if (NEW_LOOK && AGENT === \'Claude Code\' && !decided && !lines.headed) {', at) - at < 40, 'only in the new look of a Claude Code page, for a request still open');
   assert.match(CSS, /\.perm-title \.perm-summary\.perm-from \{\n\s*font-weight: 700;\n\}/, 'the whole question is bold');
-  assert.match(CSS, /\.perm-title \.perm-path \{\n\s*font-family: var\(--mono\);\n\s*font-size: inherit;\n\}/, 'the tool and the server in the editor\'s font');
+  assert.match(CSS, /\.perm-title \.perm-mono \{\n\s*font-family: var\(--mono\);\n\s*font-size: inherit;\n\}/, 'the tool and the server in the editor\'s font');
+  assert.equal(CSS.split('perm-mono').length - 1, 1, 'and in the title\'s colour: no other rule names the class, as .perm-path, the card\'s grey path line, does');
+  assert.equal(PAGE.split('perm-mono').length - 1, 2, 'the page sets the class only on the question\'s two names');
 });
 
 test('the box of problems has the file in the text\'s own colour and a long problem\'s further lines set in', () => {
