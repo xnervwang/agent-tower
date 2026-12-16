@@ -147,6 +147,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       `${name}: a supervisor's model change to a conversation whose agent goes on in the host with no window goes to this window's source at once, asking no other window`);
     h.close();
   }
+  /* ── The same right after this window opened it without a page for a message and let go of it, its own entry still
+     listing it: no reason to ask the other windows; another window that shows it is ── */
+  {
+    const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+    const h = withHost(row('opencode', OC, 'stopped'), {}, { viewOptions: { ...viewOptions, openWaitMs: 300, modelWaitMs: 300 } });
+    const planDir = tmp('alive-model-entries');
+    const entry = (pid, sessions) => windowEntries.publisher(planDir, () => ({ name: 'w', sessions }), { pid, domain: ownDomain() })();
+    const asked = [];
+    const requests = () => { try { return fs.readdirSync(path.join(h.b.home, 'open')); } catch (_) { return []; } };
+    const change = () => h.b.api.setModel({ sourceId: 'opencode', sessionId: OC, model: 'new-model', by: { key: 'codex:lead', title: 'Lead' } });
+    entry(process.pid, [OC]);
+    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['setModel'], planDir: () => planDir, listConversations: async () => [],
+      setModel: async (x, a) => { asked.push([x, a.model, a.shown]); return { outcome: 'set', reason: '', model: a.model, effort: '', label: a.model, from: { model: 'old', effort: '' } }; } });
+    await wait(60);
+    const at = Date.now();
+    const r = await change();
+    eq([r.outcome, asked, requests(), Date.now() - at < 250], ['set', [[OC, 'new-model', false]], [], true],
+      "a model change while this window's own entry still lists the conversation the host runs goes to this window's source at once, asking no other window");
+    entry(process.ppid, [OC]);
+    asked.length = 0;
+    const r2 = await change();
+    eq([r2.outcome, requests().length > 0], ['set', true], 'one another window shows is asked of that window first');
+    h.close();
+  }
   {
     /* Not in the host: the other windows are asked first, then it opens here, or, when it cannot, that is said. */
     const h = withHost({}, {}, { viewOptions: { ...viewOptions, openWaitMs: 300 } });
@@ -189,8 +214,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
-  /* ── A supervisor's message to one whose agent goes on in the host with no window opens its tab here first ── */
-  {
+  /* ── A supervisor's message to one whose agent goes on in the host with no window opens its tab here first, also
+     right after this window let go of it, its own entry still listing it ── */
+  for (const stale of [false, true]) {
     const crypto = require('crypto');
     const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
     let views = null;
@@ -202,7 +228,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
       listConversations: async () => [{ sessionId: SUP, title: 'Codex supervisor', cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' }],
       shows: (x) => x === SUP, canDeliver: () => false, deliverAnswer: async () => ({ outcome: 'notReceived' }), madeRequest: () => true });
-    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['openHere', 'messages'], listConversations: async () => [],
+    const planDir = tmp('alive-relay-entries');
+    if (stale) {
+      const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+      const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+      windowEntries.publisher(planDir, () => ({ name: 'w', sessions: [OC] }), { pid: process.pid, domain: ownDomain() })();
+    }
+    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['openHere', 'messages'], planDir: () => planDir, listConversations: async () => [],
       openHere: async (x) => { order.push(['openHere', x]); return true; }, canDeliver: (x) => x === OC,
       deliverAnswer: async (x, text) => { order.push(['deliver', x, text.split('\n').pop()]); return { outcome: 'submitted' }; }, madeRequest: () => false });
     const listen = h.b.api.onDidChangeAllConversations(() => {});
@@ -221,8 +253,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await svc.take();
     await until(() => fs.existsSync(path.join(svc.dir, 'relay', `${id}.result.json`)));
     const answer = JSON.parse(fs.readFileSync(path.join(svc.dir, 'relay', `${id}.result.json`), 'utf8'));
-    eq([answer.outcome, order.map((o) => o.slice(0, 2))], ['submitted', [['openHere', OC], ['deliver', OC]]],
-      "a supervisor's message, carried out in a window, to a conversation whose agent goes on in the host with no window opens its tab here first, then goes to it");
+    eq([answer.outcome, order.map((o) => o.slice(0, 2))], ['submitted', [['openHere', OC], ['deliver', OC]]], stale
+      ? "and so it does while this window's own entry still lists the conversation, which it let go of a moment before"
+      : "a supervisor's message, carried out in a window, to a conversation whose agent goes on in the host with no window opens its tab here first, then goes to it");
     listen.dispose();
     h.close();
   }
