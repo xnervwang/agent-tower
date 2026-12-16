@@ -198,7 +198,7 @@ async function run(t) {
           }
           if (name === 'light' && w === 230 && question !== 'Allow this bash command?') {
             await shot('claude-answer-number-top-02-mcp-230-light', { features: ['claude-answer-number-top'], part: EDITOR,
-              expect: 'A Claude Code chat tab in Light Modern, its request card about 230 pixels wide, asking "Allow MCP tool getDiagnostics from claude-vscode?" in bold over three lines. Answer 2 reads "Yes, allow", the bold rule name mcp__claude-vscode__getDiagnostics and "for this project (just you)" over three or more lines, dark ink on the light card; its number 2 sits at the left of the first of those lines, beside "Yes, allow", not beside a later line of the rule's name. Numbers 1 and 3 sit beside Yes and No on their single lines.' });
+              expect: 'A Claude Code chat tab in Light Modern, its request card about 230 pixels wide, asking "Allow MCP tool getDiagnostics from claude-vscode?" in bold over three lines. Answer 2 reads "Yes, allow", the bold rule name mcp__claude-vscode__getDiagnostics and "for this project (just you)" over three or more lines, dark ink on the light card; its number 2 sits at the left of the first of those lines, beside "Yes, allow", not beside a later line of the rule\'s name. Numbers 1 and 3 sit beside Yes and No on their single lines.' });
           }
         }
       }
