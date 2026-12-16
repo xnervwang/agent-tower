@@ -641,10 +641,11 @@ function summarizeInput(name, input) {
       const from = Number(input.offset) || 1;
       return input.limit ? `${where}:${from}-${from + Number(input.limit) - 1}` : `${where}:${from}-`;
     }
-    return oneLine(where);
+    return oneLine(where, FILE_PATH_MAX);
   }
   const first = Object.values(input).find((v) => typeof v === 'string');
-  if (first) return oneLine(first);
+  /* OpenCode's tools name their file filePath: words that are the file's path are cut as a path is. */
+  if (first) return oneLine(first, first === pick(input, PATH_KEYS) ? FILE_PATH_MAX : undefined);
   const json = JSON.stringify(input);
   return json === '{}' ? '' : oneLine(json);
 }
@@ -1538,11 +1539,15 @@ function todoSummary(todos) {
   return `${todos.length} item${todos.length === 1 ? '' : 's'}${done ? ` · ${done} done` : ''}`;
 }
 
+/* The longest path a call's file may have. A call's words that are its path are cut no shorter (summarizeInput), so
+   that a row still finds its file at their start, however deep the folder the file is in. */
+const FILE_PATH_MAX = 1024;
+
 /* The file a call reads or writes: { path, line? }. */
 function fileOf(input, change) {
   const where = input && typeof input === 'object' ? pick(input, PATH_KEYS) : undefined;
   const p = where || (change && change.path) || '';
-  if (!p || p.length > 1024 || /[\n\0]/.test(p)) return null;
+  if (!p || p.length > FILE_PATH_MAX || /[\n\0]/.test(p)) return null;
   const from = input && Number(input.offset);
   return from >= 1 ? { path: p, line: Math.floor(from) } : { path: p };
 }
@@ -2145,7 +2150,7 @@ function reduce(s, ev, now) {
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
-        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
+        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
