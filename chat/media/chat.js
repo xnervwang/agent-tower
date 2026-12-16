@@ -12180,7 +12180,8 @@
     row.setAttribute('role', 'option');
     const q = menu.token.query;
     if (typeof it.toggle === 'boolean') {
-      const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+      /* Ultracode's switch in Ultracode's colour, as the panel's command menu draws it. */
+      const track = el('span', `switch-track${it.toggle ? ' on' : ''}${it.name === 'ultracode' ? ' ultracode' : ''}`);
       track.append(el('span', 'switch-thumb'));
       row.classList.add('menu-switch');
       row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
@@ -12228,7 +12229,7 @@
       else if (menu.kind === 'add') { row.append(icon(it.icon), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.hint)); row.title = it.title; }
       else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
         /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
-        const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+        const track = el('span', `switch-track${it.toggle ? ' on' : ''}${it.name === 'ultracode' ? ' ultracode' : ''}`);
         track.append(el('span', 'switch-thumb'));
         row.classList.add('menu-switch');
         row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');

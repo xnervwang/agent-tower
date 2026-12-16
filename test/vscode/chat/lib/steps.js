@@ -254,6 +254,9 @@ const NEEDS = {
   'claude-write-open-editor': [],
   'claude-slash-filter': [],
   'claude-menu-hover': [],
+  'claude-bypass-ring': [],
+  'claude-switch-on': [],
+  'claude-file-row-long-path': [],
   'claude-edit-failure': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
