@@ -4223,6 +4223,14 @@ async function main() {
        each keeping its place, as the Claude Code panel's new look hides them, in a dark, a light and a high contrast
        theme, on the stand-in claude program (lib/claude-focus-hides-number.js). */
     if (!real && step('claude-focus-hides-number')) await require('./lib/claude-focus-hides-number').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The ground of a Claude Code or OpenCode page whose theme has its editor or side bar background on the other side
+       of its kind, as the Claude Code panel's new look draws its page then, in Dark 2026, Light 2026 and the two high
+       contrast themes as they are and with backgrounds set on them, a Codex page with none (lib/page-ground.js). */
+    if (!real && step('page-ground')) await require('./lib/page-ground').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* The message box's sides and placeholder ink on a Claude Code and an OpenCode page, and its row of buttons at the
+       widths of a side bar and of a tab on every agent's page, in a dark, a light and a high contrast theme, on the
+       stand-ins (lib/composer-sides.js). */
+    if (!real && step('composer-sides')) await require('./lib/composer-sides').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
