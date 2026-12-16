@@ -33,8 +33,11 @@
  *                  Reset to default does, then the models by Codex's names, the experimental ones under Experiments;
  *                  in its efforts' row the stops of Codex's slider by Codex's names with Persistent after them and,
  *                  Ultra or Persistent picked while the choice is explicit, "Consumes usage limits faster" under them
- *                  for a while (usageNote); Codex's speed control in a row of its own (speedControl); a model Codex
- *                  does not list named "Custom Medium" after the effort Codex runs the conversation with, which the
+ *                  for a while (usageNote); Codex's speed control in a row of its own (speedControl); the model in use
+ *                  that model/list marks hidden, which the host sends ('cxChromeModel'), named by its name with its
+ *                  own efforts in the row and no row of the list, as Codex's composer adds it to the list it names
+ *                  models from (pillKnown, hiddenOption); a model Codex
+ *                  does not have named "Custom Medium" after the effort Codex runs the conversation with, which the
  *                  host sends ('cxChromeEffort'), and that effort in the row; and the pill while the models load or,
  *                  after Codex's own asks again (modelRetries), could not be listed (modelPillState), with the bolt
  *                  of the speed in use before the model's name
@@ -85,6 +88,17 @@
   }
   /* The model pill's two words: the model, then the effort's name ('' without one). */
   const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
+  /* The model the pill names for model `id`: `known`, the window's list's, else `hidden`, the model in use that
+     model/list marks hidden ({ id, name, efforts, defaultEffort }, the host's 'cxChromeModel'), which Codex's composer
+     adds to the list it names models from; null for a model Codex does not have, which is Custom. */
+  const pillKnown = (id, known, hidden) => known || (hidden && id && hidden.id === id ? hidden : null);
+  /* The host's 'cxChromeModel' model, every field checked, or null. */
+  function hiddenOf(m) {
+    const s = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
+    if (!m || typeof m !== 'object' || !s(m.id) || !s(m.name)) return null;
+    return { id: s(m.id), name: s(m.name), efforts: (Array.isArray(m.efforts) ? m.efforts : []).filter((v) => s(v, 40)).slice(0, 20).map((v) => s(v, 40)),
+      defaultEffort: s(m.defaultEffort, 40) };
+  }
 
   /* The efforts Codex's composer offers a model it does not list, and of those the ones its slider shows by default. */
   const GIVEN_EFFORTS = Object.freeze(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
@@ -106,6 +120,19 @@
   const EFFORT_ORDER = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']);
   const OFFERED_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'ultra', 'persistent']);
   const offeredOf = (efforts, effort) => (Array.isArray(efforts) ? efforts : []).filter((v) => typeof v === 'string' && v && (OFFERED_EFFORTS.includes(v) || v === effort));
+  /* The effort of the hidden model in use (`hidden`, pillKnown's) as the page's effort option, as Codex's composer
+     takes a model's efforts from its catalog: the effort Codex runs the conversation with while the model takes it,
+     else the model's default, else the first it offers; the row has the efforts the model controls offer
+     (OFFERED_EFFORTS) and that one. The conversation's options have no effort for a model the window's list leaves
+     out, so a pick goes to the host as 'cxChromeEffortPick' (`given`). Null for a model with no efforts. */
+  function hiddenOption(effort, hidden) {
+    const efforts = hidden && Array.isArray(hidden.efforts) ? hidden.efforts.filter((v) => EFFORT_ORDER.includes(v)) : [];
+    if (!efforts.length) return null;
+    const e = typeof effort === 'string' ? effort.trim().toLowerCase() : '';
+    const value = efforts.includes(e) ? e : efforts.includes(hidden.defaultEffort) ? hidden.defaultEffort : offeredOf(efforts, '')[0] || efforts[0];
+    const values = offeredOf(efforts, value).map((v) => ({ value: v, name: effortName(v) }));
+    return { values, value, name: effortName(value), fixed: '', given: true };
+  }
   /*
    * The effort a model picked from the list runs at, as Codex's composer picks it (a conversation's engine does the same,
    * src/engines/codex/effort-pick.js): the effort the composer shows, Medium for one the model in use does not offer,
@@ -2194,7 +2221,7 @@
       if (modelPillState(btn, modelsState)) return;
       if (loading || !current) return;
       if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
-      const w = modelWords(current, known, effort && effort.value);
+      const w = modelWords(current, pillKnown(current, known, hidden), effort && effort.value);
       const name = btn.querySelector('.model-name');
       const eff = btn.querySelector('.model-effort');
       if (name) name.textContent = w.model;
@@ -2382,7 +2409,12 @@
 
     /* ---- the effort Codex gives a model it does not list ---- */
     let given = '';
-    const givenEffort = (known) => givenOption(given, known);
+    /* The hidden model in use, as the host last told it ('cxChromeModel'), or null: its efforts are its own. */
+    let hidden = null;
+    const givenEffort = (known) => {
+      const h = known ? null : pillKnown(modelNow(), null, hidden);
+      return h ? hiddenOption(given, h) : givenOption(given, known);
+    };
 
     /* ---- the meter ---- */
     function fillCtxBox(box, plan) {
@@ -2550,6 +2582,11 @@
         const e = typeof m.effort === 'string' ? m.effort.slice(0, 40) : '';
         if (e === given) return;
         given = e;
+        if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      } else if (m.type === 'cxChromeModel') {
+        const h = hiddenOf(m.model);
+        if (JSON.stringify(h) === JSON.stringify(hidden)) return;
+        hidden = h;
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'cxChromeDefault') {
         const names = {};
@@ -2760,7 +2797,7 @@
 
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
-    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
+    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, agentsShown, approvalRows, approvalWord, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

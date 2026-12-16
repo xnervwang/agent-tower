@@ -52,8 +52,12 @@ document.getElementById('failAction').addEventListener('click', () => vscode.pos
 
 /* The banner over the history of a conversation another program has open. `where` is the engine's name for that
    program (its error's `where`); without one the engine could not name it, nor may it follow it, so the banner does
-   not say the tab will open the conversation by itself. */
+   not say the tab will open the conversation by itself. A Codex conversation's is Codex's own page's, its title over
+   its line (the Codex page's stylesheet sets the first line apart), whichever program has it: the session list says
+   where. */
+const CODEX_HELD = 'This is open in another app\nClose it there to continue here.';
 function heldText(where, engine) {
+  if (engine === 'codex') return CODEX_HELD;
   if (where) return `Open in ${where}. This tab opens it here once it is closed there.`;
   return AGENTS[engine] ? `Open in another ${AGENTS[engine]} process.` : 'Open in another program.';
 }

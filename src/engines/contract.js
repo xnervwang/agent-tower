@@ -165,7 +165,7 @@
  *   listModels()               Promise<ModelInfo[]>. For Claude Code and Codex, `providerId` is the engine's id and `id`
  *                              `<engine id>/<model>`; OpenCode's ids are its own `<provider>/<model>`. Codex's, and
  *                              everything else of Codex's that reads its models (defaultModel, defaultChoice,
- *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade), share one model/list
+ *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade, catalogModel), share one model/list
  *                              of the app-server while it is under way, with its answer or its failure; the next ask
  *                              after it settled sends another (src/engines/codex/model-catalog.js).
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
@@ -442,6 +442,9 @@
  *                              replacement: { id, model, displayName, defaultReasoningEffort, efforts }, retirementAt
  *                              (epoch milliseconds) | null, hasRetired, upgradeCopy, modelLink, migrationMarkdown }; only
  *                              for a ChatGPT sign-in, and when the replacement is a model the account can use
+ *     catalogModel({ sessionId?, channel?, model? })   null, or the model as model/list has it with the hidden models:
+ *                              { id, model, name, efforts, defaultEffort, hidden }, for the pill of a conversation on a
+ *                              hidden model, which listModels() leaves out
  *     onDidChangeCodexSettings(fn)   { dispose }; fn({ what, channel, ... }), `what` 'skills' (Codex says its skills
  *                              changed), 'mcpServers' (a server started or failed, with name, status, error, threadId,
  *                              or one was switched or written, or its sign-in ended, with `login` { success, error,

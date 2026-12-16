@@ -19,9 +19,12 @@
  *                         model the account can use: the data of the composer's upgrade banner ("<model> is retiring",
  *                         "<model> retires on <date>", "<model> was retired") and of its Switch now, which the composer
  *                         shows only for a ChatGPT sign-in.
+ *   catalogModel(o)       the model as the catalog has it, hidden or not: the composer adds the model in use to the
+ *                         list it names models from, so that a conversation on a model model/list marks hidden has the
+ *                         model's name on its pill and the model's own efforts, while its list of models leaves it out.
  *
  * `o` is { sessionId?, channel?, model? }: a conversation open in this window, whose app-server and model are used, or
- * else the channel (the default one when not named) and `model`. Both read model/list with the hidden models, as
+ * else the channel (the default one when not named) and `model`. They read model/list with the hidden models, as
  * Codex's page does for the model a conversation already runs; persistentModels() then leaves the hidden ones out, as
  * the composer's list does. The composer's other source of upgrades, a remote configuration of the ChatGPT backend that
  * the app-server does not give, is left out.
@@ -100,6 +103,17 @@ function create(api) {
         const [acct, all] = await Promise.all([accountOf(s), models(s)]);
         if (!acct || !acct.account || acct.account.type !== 'chatgpt') return null;
         return upgradeOf(all, model, now());
+      },
+      /* { id: 'codex/<model>', model, name, efforts, defaultEffort, hidden }, the name written as the composer writes
+         a model's (native.js modelLabel); null for a model the catalog does not have, which the composer calls Custom. */
+      async catalogModel(o = {}) {
+        const { s, model } = await where(o);
+        const want = model.replace(/^codex\//, '');
+        if (!want) return null;
+        const m = (await models(s)).find((x) => sameModel(x, want));
+        if (!m) return null;
+        return { id: `codex/${want}`, model: str(m.model) || str(m.id), name: modelLabel(str(m.displayName) || str(m.model) || str(m.id)),
+          efforts: effortsOf(m), defaultEffort: str(m.defaultReasoningEffort), hidden: m.hidden === true };
       },
     },
     conversation(conv) {

@@ -30,6 +30,10 @@
  *   the effort           the effort Codex runs the conversation with (its givenEffort()), which the model pill names for
  *                        a model Codex does not list: sent once the page has loaded (ready()), and again each time the
  *                        conversation's options, model or turn change it
+ *   a hidden model       the model in use when model/list marks it hidden (the engine's catalogModel()), which the
+ *                        window's list of models leaves out: Codex's composer adds the model in use to the list it names
+ *                        models from, so the pill names it and the efforts' row has its own efforts; sent once the page
+ *                        has loaded and again each time the conversation's model changes, null for any other model
  *   Reset to default     the effort box's: Codex's default slider, the model and effort pairs of it Codex lists
  *                        (media/codex-chrome.js defaultSet) with the names Codex gives their models, and the model
  *                        Codex marks as its default with its default effort (the engine's defaultChoice()), sent once
@@ -37,7 +41,7 @@
  *
  * A pick on the slider of such an effort comes as 'cxChromeEffortPick' { value }: the page's own setOption sets only an
  * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
- * efforts Codex's composer offers then (media/codex-chrome.js GIVEN_EFFORTS).
+ * efforts Codex's composer offers then (media/codex-chrome.js GIVEN_EFFORTS) or one of the hidden model's own.
  *
  * The page asks with 'cxChromeCopyLink', 'cxChromeLogOut', 'cxChromeSignIn', 'cxChromeShortcuts', 'cxChromePick',
  * 'cxChromeMcp' { seq }, 'cxChromeCompact' { seq } and 'cxChromeRecent' { seq }, and hears 'copied' { tag: 'deeplink',
@@ -47,8 +51,8 @@
  * autoReview?, memoryCitations? }] }, 'cxChromePicked' { paths, images: [{ name, dataUrl }] }, 'cxChromeMcp' { seq,
  * servers: [{ name, state, how }], error? }, 'cxChromeCompacted' { seq, outcome: 'started' | 'failed', reason },
  * 'cxChromeRecent' { seq, rows: [{ model, name, effort, tier, tierName }] }, 'cxChromeWhere' { git, branch },
- * 'cxChromeEffort' { effort } ('' for none) and 'cxChromeDefault' { set: ['model:effort'], model, effort, names:
- * { model: name } }.
+ * 'cxChromeEffort' { effort } ('' for none), 'cxChromeModel' { model: { id, name, efforts, defaultEffort } | null } and
+ * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } }.
  */
 const fs = require('fs');
 const path = require('path');
@@ -92,6 +96,17 @@ function serverForPage(s) {
 
 /* The longest effort name sent to the page; Codex's are a word. */
 const MAX_EFFORT = 40;
+/* The most efforts sent for a model; Codex knows nine. */
+const MAX_EFFORTS = 20;
+
+/* The engine's catalogModel() answer as the page's 'cxChromeModel' model: { id, name, efforts, defaultEffort } for a
+   model model/list marks hidden, every field checked; null for any other, which the window's list has or Codex calls
+   Custom. */
+function hiddenForPage(m) {
+  if (!m || typeof m !== 'object' || m.hidden !== true || !str(m.id) || !str(m.name)) return null;
+  return { id: str(m.id), name: str(m.name), efforts: (Array.isArray(m.efforts) ? m.efforts : []).filter((e) => str(e, MAX_EFFORT)).slice(0, MAX_EFFORTS).map((e) => str(e, MAX_EFFORT)),
+    defaultEffort: str(m.defaultEffort, MAX_EFFORT) };
+}
 
 /* How Codex is signed in, for the header's Settings menu, as the page's 'cxChromeAuth': from the engine's authState()
    ({ authMethod, openAIAuth, requiresAuth, email, planType, workspace, userId }), or null before it answers; every
@@ -295,8 +310,32 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     effortSent = e;
     say({ type: 'cxChromeEffort', effort: e });
   }
+  /* The hidden model in use as last sent (hiddenForPage), the model it was read for, and the JSON sent; reads that
+     overlap keep the last one asked for. */
+  let hiddenNow = null;
+  let hiddenOf = null;
+  let hiddenSent = null;
+  let hiddenSeq = 0;
+  const modelOf = () => { try { return String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || ''); } catch (_) { return ''; } };
+  async function sendHidden(again = false) {
+    const e = codex();
+    if (disposed || !conversation || !e || typeof e.catalogModel !== 'function') return;
+    const model = modelOf();
+    if (!again && model === hiddenOf) return;
+    hiddenOf = model;
+    const n = ++hiddenSeq;
+    let m = null;
+    if (model) { try { m = await e.catalogModel({ sessionId: String(conversation.id || ''), model }); } catch (err) { log(`the model of ${conversation.id} in Codex's catalog: ${messageOf(err)}`); m = null; } }
+    if (n !== hiddenSeq || disposed) return;
+    hiddenNow = hiddenForPage(m);
+    const json = JSON.stringify(hiddenNow);
+    if (!again && json === hiddenSent) return;
+    hiddenSent = json;
+    say({ type: 'cxChromeModel', model: hiddenNow });
+  }
+  const hiddenEffort = (value) => !!hiddenNow && hiddenNow.id === modelOf() && hiddenNow.efforts.includes(value);
   async function pickEffort(value) {
-    if (!conversation || typeof conversation.setOption !== 'function' || typeof conversation.givenEffort !== 'function' || !GIVEN_EFFORTS.includes(value)) return;
+    if (!conversation || typeof conversation.setOption !== 'function' || typeof conversation.givenEffort !== 'function' || !(GIVEN_EFFORTS.includes(value) || hiddenEffort(value))) return;
     let listed = false;
     try { listed = (conversation.options() || []).some((o) => o && o.id === 'effort' && Array.isArray(o.values) && o.values.length); } catch (_) { listed = false; }
     if (listed) return;
@@ -307,7 +346,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     if (offConv || !conversation || typeof conversation.on !== 'function') return;
     try {
       const o = conversation.on((ev) => {
-        if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) sendEffort();
+        if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) { sendEffort(); sendHidden(); }
         else if (ev && ev.type === 'turnEnd') heardTurn(ev);
         /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
         else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
@@ -342,6 +381,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
       effortSent = null;
       followEffort();
       sendEffort();
+      sendHidden(true);
       sendDefault();
       sendWhere();
       authSent = '';
@@ -371,4 +411,4 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
   };
 }
 
-module.exports = { createCodexChrome, deeplinkOf, serverForPage, authForPage, turnExtrasOf };
+module.exports = { createCodexChrome, deeplinkOf, serverForPage, authForPage, turnExtrasOf, hiddenForPage };
