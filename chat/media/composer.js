@@ -663,6 +663,32 @@
     const data = base64Of(text);
     return { kind: 'text', name, mediaType: 'text/plain', data, size: new TextEncoder().encode(text).length, text, editor: true };
   }
+  /* A long paste goes with the message as a Pasted text attachment, as on Claude Code's panel: the characters a
+     message's words may have, the fewest a paste so taken has, and how long or how many lines make a paste long. */
+  const PASTE_LIMIT = 50000;
+  const PASTE_MIN = 20;
+  const PASTE_LONG = 800;
+  const PASTE_LINES = 2;
+  const PASTE_NAME = 'Pasted text';
+  /* Whether a paste of `text` into a box of `box` characters, `selected` of them selected (which the paste replaces),
+     goes as a Pasted text attachment, as Claude Code's panel decides: a paste over PASTE_LIMIT characters, or a long one
+     (over PASTE_LONG characters or PASTE_LINES line breaks) of at least PASTE_MIN that would take the box past
+     PASTE_LIMIT. Line breaks count as one character and the paste is trimmed first. */
+  function pasteAttaches({ box = 0, selected = 0, text = '' } = {}) {
+    const t = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+    if (t.length > PASTE_LIMIT) return true;
+    const long = t.length > PASTE_LONG || (t.match(/\n/g) || []).length > PASTE_LINES;
+    return (Number(box) || 0) - (Number(selected) || 0) + t.length > PASTE_LIMIT && t.length >= PASTE_MIN && long;
+  }
+  /* What Claude Code's panel says of a paste that would take a message past its limit, in UTF-8 bytes of the words and
+     the pastes together (`bytes`, those of a selection the paste replaces left out), where `contextWindow` is the
+     model's window in tokens (none for 200,000): nothing is added. '' when it fits. */
+  function pasteTooLarge(bytes, contextWindow) {
+    const window = Math.min(Number(contextWindow) > 0 ? Number(contextWindow) : Infinity, 200000);
+    const limit = Math.max(window - 50000, 50000);
+    const n = Number(bytes) || 0;
+    return n > limit ? `That paste is ${Math.ceil((n - limit) / 1000)} KB over the limit of ${Math.floor(limit / 1000)} KB for this message · nothing was added, paste less or @-mention a file` : '';
+  }
 
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
      image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
@@ -1319,5 +1345,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, pasteAttaches, pasteTooLarge, PASTE_NAME };
 }));
