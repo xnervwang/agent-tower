@@ -154,6 +154,29 @@ test('a box of no width keeps its width; one taken off the page is no longer wat
   assert.ok(!w.watchers[0].targets.has(b), 'off the page');
 });
 
+test('the boxes that crossed 1200 are drawn again in the next frame, once each, not while the observer reports', () => {
+  const w = fakeWindow({ innerWidth: 1600 });
+  const frames = [];
+  w.win.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  const s = RS.sides(w.win);
+  const a = box();
+  const b = box();
+  const drawn = [];
+  s.follow(a, () => drawn.push(['a', s.of(a, EDIT)]));
+  s.follow(b, () => drawn.push(['b', s.of(b, EDIT)]));
+  w.fire([[a, 900], [b, 900]]);
+  assert.deepEqual(drawn, [], 'nothing drawn while the observer reports');
+  assert.equal(frames.length, 1, 'one frame asked for');
+  w.fire([[a, 1300]]);
+  assert.equal(frames.length, 1, 'a box that crosses back before then is not asked for again');
+  frames.shift()();
+  assert.deepEqual(drawn, [['a', true], ['b', false]], 'each drawn once, as wide as it is by then');
+  w.fire([[b, 1300]]);
+  assert.equal(frames.length, 1, 'a later crossing asks for another frame');
+  frames.shift()();
+  assert.deepEqual(drawn.slice(2), [['b', true]]);
+});
+
 test('without a ResizeObserver a box keeps the width it was first taken to have', () => {
   const s = RS.sides(fakeWindow({ innerWidth: 1000, observer: false }).win);
   const b = box();

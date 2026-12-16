@@ -17,7 +17,8 @@
  *   whichever is less, as the panel takes it before it has measured. Once measured, a change of STEP pixels or less is
  *   not followed unless the page's own width changed with it and it crossed WIDE, so that what drawing the change the
  *   other way does to the box (a scroll bar that comes or goes) does not draw it back again. A box of no width (a closed
- *   row) keeps the width it had. When a box's width crosses WIDE, its change is drawn again (follow's `flip`).
+ *   row) keeps the width it had. When a box's width crosses WIDE, its change is drawn again (follow's `flip`), in the
+ *   next frame, all the boxes that crossed together.
  */
 (function (root, factory) {
   const api = factory();
@@ -53,6 +54,24 @@
       return Math.min(win.innerWidth - PAGE_ROOM, dock - DOCK_ROOM);
     };
     let watch = null;
+    /* The boxes to draw again, drawn in the next frame rather than while the observer reports: drawing a change the
+       other way changes the height of the rows around it, which other observers of the page watch, and their reports
+       would then be put off past this frame. */
+    const due = new Set();
+    let frame = false;
+    const drawDue = () => {
+      frame = false;
+      const list = [...due];
+      due.clear();
+      for (const k of list) if (k.flip) k.flip();
+    };
+    const flipLater = (k) => {
+      due.add(k);
+      if (frame) return;
+      if (typeof win.requestAnimationFrame !== 'function') { drawDue(); return; }
+      frame = true;
+      win.requestAnimationFrame(drawDue);
+    };
     const resized = (entries) => {
       for (const e of entries) {
         const was = known.get(e.target);
@@ -70,7 +89,7 @@
         was.width = width;
         was.page = page;
         was.measured = true;
-        if (flips && was.flip) was.flip();
+        if (flips) flipLater(was);
       }
     };
     function widthOf(box) {

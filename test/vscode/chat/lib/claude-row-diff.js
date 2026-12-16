@@ -8,19 +8,21 @@
  * panel's new look draws them, for test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js,
  * helper/stand-in-turns/claude-row-diff.js).
  *
- * An Edit raises the version in pyproject.toml from "0.4.0" to "0.5.0", allowed: its row draws the change side by side,
- * the removed line on the left and the added one on the right, the key "version" and the string each in a colour of
- * their own, the string's the theme's colour of strings, and of the strings only the digit that changed marked, 4 on
- * the left and 5 on the right, on a stronger fill than the line's and in the strong ink. A Write of a new file total.js,
- * allowed: its row draws its lines in one column, its keywords in the colours of their kinds (for and return in one,
- * let and const in another, the numbers in a third), nothing marked. A second Edit of total.js, declined: its row draws
- * the change not applied, nothing in it coloured or filled. The reply then holds a JavaScript code block: its code in
- * the same kinds and colours as the rows, none of highlight.js's own classes. With a light theme picked the rows and
- * the block take that theme's colours, and with the first theme back again their own.
+ * The window's side bars are closed, so that the rows' boxes are wide enough to draw a change side by side, and opened
+ * again at the end. An Edit raises the version in pyproject.toml from "0.4.0" to "0.5.0", allowed: its row draws the
+ * change side by side, the removed line on the left and the added one on the right, the key "version" and the string
+ * each in a colour of their own, the string's the theme's colour of strings, and of the strings only the digit that
+ * changed marked, 4 on the left and 5 on the right, on a stronger fill than the line's and in the strong ink. A Write
+ * of a new file total.js, allowed: its row draws its lines in one column, its keywords in the colours of their kinds
+ * (for and return in one, let and const in another, the numbers in a third), nothing marked. A second Edit of total.js,
+ * declined: its row draws the change not applied, nothing in it coloured or filled. The reply then holds a JavaScript
+ * code block: its code in the same kinds and colours as the rows, none of highlight.js's own classes. With a light
+ * theme picked the rows and the block take that theme's colours, and with the first theme back again their own.
  */
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const { roomFor } = require('./claude-two-sides');
 
 const MESSAGE = '[turn:claude-row-diff] Raise the version, write the total and raise its limit.';
 
@@ -89,6 +91,8 @@ async function run(t) {
   const answer = (request, decision) => C.tap(f, `#log .permission:not(.settled) button[data-decision="${decision}"][data-request="${request}"]`);
   const rowOf = (has) => f.evaluate(readRow, has);
   let changedTheme = false;
+  /* The side bars closed, so that the rows' boxes are wide enough for the change side by side (lib/claude-two-sides.js). */
+  const reopen = await roomFor(t.page, call);
   try {
     await C.send(f, MESSAGE);
     const e = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'pyproject.toml?');
@@ -191,6 +195,7 @@ async function run(t) {
     }
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
+    await reopen();
     await t.page.mouse.move(5, 5).catch(() => {});
     await conv.close();
   }
