@@ -192,6 +192,7 @@ const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
 const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, mentions, withoutNamedFiles } = require('./attachments');
+const { approvalOf } = require('./cloud');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -2047,10 +2048,12 @@ function createConversation(opts) {
     if (ask.isPlan) return answerPlan(requestId, ask, decision, opts);
     const edited = opts && typeof opts === 'object' && opts.input && typeof opts.input === 'object' && !Array.isArray(opts.input) ? opts.input : null;
     const input = { ...(ask.req.input || {}), ...(edited || {}) };
-    if (decision === 'allowOnce') return settle(requestId, decision, { behavior: 'allow', updatedInput: input });
+    /* What an allow adds for a call whose message the user had to read to its end (cloud.js approvalOf); {} for any other. */
+    const approved = approvalOf(ask.req.tool_name, ask.req.input, { readToEnd: !!(opts && typeof opts === 'object' && opts.readToEnd === true), edited: !!edited });
+    if (decision === 'allowOnce') return settle(requestId, decision, { behavior: 'allow', updatedInput: input, ...approved });
     if (decision === 'allowSession') {
       const at = opts && typeof opts === 'object' && typeof opts.destination === 'string' ? opts.destination : '';
-      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions, at) });
+      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions, at), ...approved });
     }
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
