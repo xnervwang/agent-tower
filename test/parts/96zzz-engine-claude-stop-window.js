@@ -102,9 +102,10 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       const rows = () => [conv(SUP, 'Claude supervisor'), conv(OPEN, 'Release notes', { processes: 3, procs: [ownOpen, term, witness] }),
         conv(SHUT, 'Changelog', { processes: 2, procs: [shutOwn, shutTerm] })];
       const delivered = [], stops = [];
+      /* Changelog's window is gone: this window has no tab of it, so its entry does not list it. */
       b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows', 'sessions'],
         listConversations: async () => rows(), listSessions: async () => ({ sessions: rows(), cursor: null }), onDidChangeSessions: () => ({ dispose() {} }),
-        shows: () => true, canDeliver: () => true,
+        shows: (id) => id !== SHUT, canDeliver: () => true,
         deliverAnswer: async (id, text) => { delivered.push([id, text]); return { outcome: 'submitted' }; },
         madeRequest: () => true });
       subs.push(b.api.onDidChangeAllConversations(() => {}));
