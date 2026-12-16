@@ -100,6 +100,22 @@
   /* The words for a question the agent answered by itself or was let go of, in place of "Dismissed". */
   const selfAnswered = (item, agent = 'Codex') => (item && item.blocking === false && item.decision === 'dismissed' ? `${agent} went on without your answer` : '');
 
+  /* What one box of an answered question's form shows, filled with the question's `answer` (its values by field key):
+     { checked } for a choice, a tick box and Claude Code's Other row, which is picked when the answer has words of the
+     user's own; { value } for a box to type in. `input` is the box as the page builds it ({ name, type, value,
+     dataset }), named `<requestId>:<field key>`. */
+  function answeredInput(input, answer, requestId) {
+    const a = answer && typeof answer === 'object' ? answer : {};
+    const i = input || {};
+    const d = i.dataset || {};
+    const v = a[str(i.name).slice(`${requestId}:`.length)];
+    if (d.other) { const own = a[d.other]; return { checked: typeof own === 'string' && !!own.trim() }; }
+    if (i.type === 'radio' || i.type === 'checkbox') {
+      return { checked: d.bool ? v === true : d.yesNo ? String(v) === i.value && typeof v === 'boolean' : Array.isArray(v) ? v.includes(i.value) : v === i.value };
+    }
+    return { value: v == null ? '' : String(v) };
+  }
+
   /* ---------- questions in a reply, answered by the next message ---------- */
 
   const optionText = (o) => line(typeof o === 'string' ? o : o && typeof o === 'object' ? o.label || o.title || o.value : '');
@@ -187,6 +203,6 @@
     return out;
   }
 
-  return { mcpTool, isApproval, approvalChoices, approvalMessage, approvalTitle, approvalResult, selfAnswerLine, selfAnswered, isAsk, asksOf,
+  return { mcpTool, isApproval, approvalChoices, approvalMessage, approvalTitle, approvalResult, selfAnswerLine, selfAnswered, answeredInput, isAsk, asksOf,
     asksOfText, askOpen, askFields, askAnswer, askPicks, MAX_CHOICES, MAX_ASKS };
 }));

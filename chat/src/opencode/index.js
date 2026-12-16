@@ -1514,7 +1514,9 @@ function createOpenCode(opts = {}) {
         q.resolve(action === 'accept' ? { action, content } : { action });
         const k = h.turnAsks.get(q.rpcId);
         if (k) { k.action = action; if (action === 'accept') k.content = content; }
-        emit([{ type: 'questionSettled', requestId, action }]);
+        /* The answer goes with it: a page drawn again from the events the conversation host keeps shows the form as
+           it was filled in. */
+        emit([{ type: 'questionSettled', requestId, action, ...(action === 'accept' ? { answer: { ...content } } : {}) }]);
         settleStatus();
         ownArm();
         saveAfter();
@@ -1625,7 +1627,8 @@ function createOpenCode(opts = {}) {
         if (k.kind === 'question') {
           const ev = { type: 'question', requestId: k.requestId, message: String(params.message || ''), schema: params.requestedSchema };
           if (typeof params.toolCallId === 'string' && params.toolCallId) ev.toolId = params.toolCallId;
-          emit(k.action ? [ev, { type: 'questionSettled', requestId: k.requestId, action: k.action }] : [ev]);
+          const given = k.action === 'accept' && k.content && typeof k.content === 'object' && !Array.isArray(k.content) ? { answer: { ...k.content } } : {};
+          emit(k.action ? [ev, { type: 'questionSettled', requestId: k.requestId, action: k.action, ...given }] : [ev]);
         } else {
           const r = m.permission(k.requestId, params.toolCall);
           const from = subagentOf(params.toolCall && params.toolCall.toolCallId);

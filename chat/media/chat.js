@@ -3209,16 +3209,9 @@
     noteAsks();
   }
 
+  /* The form filled in as `item.answer` says (A.answeredInput). */
   function restoreAnswer(entry, item) {
-    const prefix = `${item.requestId}:`;
-    for (const i of entry.inputs || []) {
-      const v = item.answer[i.name.slice(prefix.length)];
-      /* Claude Code's Other row is picked when the answer has words of the user's own. */
-      const own = i.dataset.other ? item.answer[i.dataset.other] : undefined;
-      if (i.dataset.other) i.checked = typeof own === 'string' && !!own.trim();
-      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : i.dataset.yesNo ? String(v) === i.value && typeof v === 'boolean' : Array.isArray(v) ? v.includes(i.value) : v === i.value;
-      else i.value = v == null ? '' : String(v);
-    }
+    for (const i of entry.inputs || []) Object.assign(i, A.answeredInput(i, item.answer, item.requestId));
   }
 
   /* P.inputText(raw) for a tool row, cached on the entry until the raw input changes. */
