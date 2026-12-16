@@ -370,6 +370,12 @@ function start(context, log, gate, channel, core) {
     return aliveReader;
   };
   const hostEngine = (id) => { try { const a = hostAlive(); return a ? a.engineOf(id) : ''; } catch (_) { return ''; } };
+  /* What the conversation host says each of `engine`'s conversations does, from its state file (src/host/host-states.js),
+     for the session list's rows that no page of this window runs. Read whether this window runs its conversations there
+     or not: with the setting off the host still runs the ones it had until it lets go of them (hostLetGo), a tab of
+     this window waiting for that meanwhile, and their rows show what they do there as they did before the reload. */
+  const hostStates = (engine) => require('./src/host/host-states').hostConversations({ engine,
+    instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates });
   /* Whether the host has conversation `id` open with no window attached to it: no VS Code window shows it, and a
      message, a model change or a rename reaches it once this window opens it with no page (openUnshown below). */
   /* The conversations of `engine` the host has open with no window attached. */
@@ -3304,8 +3310,7 @@ function start(context, log, gate, channel, core) {
     locked: () => locks.locked(),
     otherWindows: () => windows.readAll(),
     /* A conversation whose tab or window closed during a turn runs on in the conversation host. */
-    hosted: async () => (inHost ? require('./src/host/host-states').hostConversations({ engine: 'opencode',
-      instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
+    hosted: async () => hostStates('opencode'),
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
     open: (id, where) => openSession(id, where, { fromList: true }),
@@ -3360,13 +3365,12 @@ function start(context, log, gate, channel, core) {
     backend.onDidChangeSessions((e) => sessionSource.touched(e && e.sessionId)));
   sessionListChanged = () => sessionSource.changed();
   /* The conversation host's conversations, read from its state file: the list follows a turn that runs with no page of it
-     here, and a window that closes, as they happen (src/host/host-states.js). */
+     here, and a window that closes, as they happen (src/host/host-states.js); with the setting off too, for the ones the
+     host still runs (hostStates). */
   const hostChanged = new vscode.EventEmitter();
   subs.push(hostChanged);
-  if (inHost) {
-    subs.push(require('./src/host/host-states').watchHost({ instancesDir: require('../src/agent-host/dirs').dirs().instances,
-      readStates: require('../src/agent-host/state').readStates, onChange: () => { sessionSource.touched(); hostChanged.fire(); } }));
-  }
+  subs.push(require('./src/host/host-states').watchHost({ instancesDir: require('../src/agent-host/dirs').dirs().instances,
+    readStates: require('../src/agent-host/state').readStates, onChange: () => { sessionSource.touched(); hostChanged.fire(); } }));
 
   /* Agent Tower. Everything above works the same when Agent Tower is not installed or turns down this registration. */
   let logo;
@@ -3629,8 +3633,7 @@ function start(context, log, gate, channel, core) {
         onDidChangeHost: hostChanged.event,
         /* What the conversation host's state file says of each Claude Code and Codex conversation it runs, for the rows
            no page of this window shows, as for the OpenCode source. */
-        hosted: async (engine) => (inHost ? require('./src/host/host-states').hostConversations({ engine,
-          instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
+        hosted: async (engine) => hostStates(engine),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
         /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
