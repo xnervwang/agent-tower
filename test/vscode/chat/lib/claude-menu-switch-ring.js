@@ -117,7 +117,9 @@ async function run(t) {
       const wide = hc ? 2 : 1;
       check(!!keyed && keyed.focused && keyed.visible && keyed.outline.style === 'solid' && near(keyed.outline.width, wide) && near(keyed.outline.offset, -2) && same(keyed.outline.color, want.ring),
         `(${name}) with the keys on it the row is ringed 2px inside it, ${wide}px of ${hc ? 'the focus colour' : "the theme's accent"}`, { keyed, want: want.ring });
-      /* Ultracode off again. */
+      /* Ultracode off again, the focus given back to the menu first: the press draws the switches anew, and a focus left
+         on the row would drop to the page with it. */
+      await f.evaluate(() => document.getElementById('modelMenu').focus({ preventScroll: true }));
       await f.click(MODEL_ROW);
       check(!!await opened(false), `(${name}) a second press turns Ultracode off`, await row('model'));
       check(await shut('model'), `(${name}) Escape closes the popup`);
