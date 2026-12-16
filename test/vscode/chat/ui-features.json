@@ -552,5 +552,7 @@
 { "id": "thinking-row-spacing", "what": "A thinking row's room as in the Claude Code panel's new look after a reply's words and after an open call, and before the call and the reply's words under it",
   "steps": ["timeline-rows"], "looks": ["tt03-thinking-rows"], "settings": [], "commands": [], "views": [] },
 { "id": "subagent-transcript-unread", "what": "A subagent that ended with none of its steps in the log says This agent’s transcript isn’t available in its agent map details, as the Claude Code panel's details do",
-  "steps": ["timeline-rows"], "looks": ["tt05-transcript-unavailable"], "settings": [], "commands": [], "views": [] }
+  "steps": ["timeline-rows"], "looks": ["tt05-transcript-unavailable"], "settings": [], "commands": [], "views": [] },
+{ "id": "codex-gallery-live", "what": "On a Codex page, the images a turn looks at from one code-mode script stay one row while the turn runs, Viewed N images with its chevron and the images under it, as Codex's page keeps them: from the moment the script ends, when the usage of the call that ran it comes and the looks' rows are drawn again, to the reply, with no row of each image's own; one image keeps its chevron, and a gallery folded meanwhile stays folded (chat/test/ui/codex-panel-galleryrun.test.js)",
+  "steps": ["cx-tl-gallery-live"], "looks": ["cx-tl-gallery-live"], "settings": [], "commands": [], "views": [] }
 ]
