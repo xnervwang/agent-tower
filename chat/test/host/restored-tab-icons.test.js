@@ -9,8 +9,7 @@
  * theme's icon for the tab's resource, which goes by the language VS Code guesses from the resource's path. package.json
  * gives each agent's chat tab resources (agenttowerchat-session:/<session id>/<name>) a language of their own, named
  * nowhere, whose icon is the icon src/host/logo.js draws for that agent's stopped tab (tabDrawings), so that a tab looks
- * the same before its page is made as after: the OpenCode mark, and Claude Code's and Codex's official logos packed
- * with Agent Tower. Its file name pattern is one on the path that only the session ids of that agent match, and no
+ * the same before its page is made as after: the agents' official logos packed with Agent Tower. Its file name pattern is one on the path that only the session ids of that agent match, and no
  * ordinary file's path.
  */
 const test = require('node:test');
@@ -48,14 +47,16 @@ test('each agent\'s chat tabs have a language named nowhere, with the icon of th
         `${lang.icon[theme]} is what logo.js draws for a stopped ${engine} tab in a ${theme} theme; write it again from that drawing when the drawing changes`);
     }
   }
-  /* Claude Code's and Codex's are the official logos packed with Agent Tower, with no dot: Claude Code's in both themes,
-     Codex's as it is in a light theme and in white in a dark one. */
+  /* They are the official logos packed with Agent Tower, with no dot: Claude Code's in both themes, Codex's as it is in a
+     light theme and in white in a dark one, OpenCode's file of each theme. */
   const logo = (engine) => read(`chat/images/logos/${engine}.svg`);
   const icon = (engine, theme) => read(langOf(engine).icon[theme]);
   assert.strictEqual(icon('claude', 'light'), logo('claude'));
   assert.strictEqual(icon('claude', 'dark'), logo('claude'));
   assert.strictEqual(icon('codex', 'light'), logo('codex'));
   assert.strictEqual(icon('codex', 'dark'), logo('codex').replace(/fill="black"/g, 'fill="white"'));
+  assert.strictEqual(icon('opencode', 'light'), logo('opencode-light'));
+  assert.strictEqual(icon('opencode', 'dark'), logo('opencode-dark'));
 });
 
 test('the patterns take each agent\'s chat tab resources and nothing else', () => {

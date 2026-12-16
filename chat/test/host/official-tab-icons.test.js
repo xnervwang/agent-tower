@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The chat tab icons of Claude Code's and Codex's conversations: their official logos, packed with Agent Tower
- * (images/logos/), plain once stopped and with a dot for each other state cut into them, as Claude Code Plus and Codex
- * Plus dot their tabs; the same whether or not those agents' official extensions are installed, which Agent Tower does
- * not look for (src/host/logo.js tabIcons, tabIconSets, index.js iconFor).
+ * The chat tab icons of Claude Code's, Codex's and OpenCode's conversations: their official logos, packed with Agent
+ * Tower (images/logos/), plain once stopped and with a dot for each other state cut into them, as Claude Code Plus and
+ * Codex Plus dot their tabs; the same whether or not Claude Code's and Codex's official extensions are installed, which
+ * Agent Tower does not look for (src/host/logo.js tabIcons, tabIconSets, index.js iconFor).
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -26,11 +26,15 @@ const temp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `agent-tower-${name
 /* The logo inside the dotted icon: the packed file's drawing, inside the mask cut round the dot. */
 const inner = (svg) => { const open = /<svg\b[^>]*>/.exec(svg); return svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')); };
 
-test('the packed logos are the official files: resources/claude-logo.svg of Claude Code 2.1.347 and resources/blossom-black.svg of Codex 26.1212.32238', () => {
-  assert.deepStrictEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex.svg'], 'one logo for each agent, no badged or second-theme copy');
+test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
+  assert.deepStrictEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
+    "one logo for Claude Code and Codex, no badged or second-theme copy; OpenCode's has one for each theme");
   assert.strictEqual(sha(path.join(LOGOS, 'claude.svg')), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
   assert.strictEqual(sha(path.join(LOGOS, 'codex.svg')), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
+  assert.strictEqual(sha(path.join(LOGOS, 'opencode-light.svg')), '8fb1cffb7171c85d4c12a8219250f31a397e316b53e94ca14c171452eb3efed7');
+  assert.strictEqual(sha(path.join(LOGOS, 'opencode-dark.svg')), '502ff18efbef0432d8a702481669767c0738d744d18c45d6c3bd3b776d2d6a8e');
   for (const f of ['claude.svg', 'codex.svg']) assert.match(read(path.join(LOGOS, f)), /<svg\b[^>]*viewBox="0 0 24 24"/);
+  for (const f of ['opencode-light.svg', 'opencode-dark.svg']) assert.match(read(path.join(LOGOS, f)), /<svg\b[^>]*viewBox="0 0 240 300"/);
 });
 
 test("Claude Code's tabs carry its packed logo: as it is once stopped, the same in both themes, cut round a green dot, a red dot or a green ring otherwise", () => {
@@ -88,6 +92,26 @@ test("Codex's tabs carry its packed logo, black in a light theme and white in a 
   } finally { fs.rmSync(store, { recursive: true, force: true }); }
 });
 
+test("OpenCode's tabs carry its packed logo, the light theme's file in a light theme and the dark one's in a dark one: as it is once stopped, cut round a dot otherwise", () => {
+  const store = temp('opencode-tabs');
+  try {
+    const files = tabIcons(ROOT, store, 'opencode');
+    const logo = { light: read(path.join(LOGOS, 'opencode-light.svg')), dark: read(path.join(LOGOS, 'opencode-dark.svg')) };
+    assert.deepStrictEqual(Object.keys(files), TAB_STATES);
+    for (const theme of ['light', 'dark']) {
+      assert.strictEqual(read(files.stopped[theme]), logo[theme], `stopped, ${theme} theme: the packed logo as it is`);
+      assert.strictEqual(new Set(TAB_STATES.map((s) => read(files[s][theme]))).size, 4, `${theme}: four pictures, one for each state`);
+      for (const state of TAB_STATES) assert.match(path.basename(files[state][theme]), new RegExp(`^tab-${state}-${theme}-[0-9a-f]{10}\\.svg$`));
+      assert.ok(read(files.working[theme]).includes(`<g mask="url(#cut)"><svg width="24" height="24" viewBox="0 0 240 300" fill="none">${inner(logo[theme])}</svg></g>`),
+        `${theme}: the packed logo, inside the mask`);
+    }
+    const working = read(files.working.light);
+    assert.ok(working.includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.working}"/>`) && working.includes('<circle cx="18.5" cy="5.5" r="6.5" fill="black"/>'), working);
+    assert.ok(read(files.waiting.dark).includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.waiting}"/>`));
+    assert.ok(read(files.background.dark).includes(`<circle cx="18.5" cy="5.5" r="4.5" fill="none" stroke="${DOTS.background.ring}" stroke-width="2"/>`), 'background: a green ring');
+  } finally { fs.rmSync(store, { recursive: true, force: true }); }
+});
+
 test('the tab icons read only files packed with Agent Tower, so whether the official extensions are installed changes nothing', () => {
   const store = temp('tabs-read');
   const opened = [];
@@ -103,13 +127,13 @@ test('the tab icons read only files packed with Agent Tower, so whether the offi
   assert.ok(drawn.every(Boolean));
   const outside = opened.filter((f) => !f.startsWith(path.join(ROOT, 'images') + path.sep) && !f.startsWith(store + path.sep));
   assert.deepStrictEqual(outside, [], 'nothing read from outside images/ and the storage it writes');
-  assert.ok(opened.includes(path.join(LOGOS, 'claude.svg')) && opened.includes(path.join(LOGOS, 'codex.svg')));
-  assert.ok(!opened.some((f) => f.includes(`${path.sep}marks${path.sep}`)), "Claude Code's and Codex's tabs do not fall back to Agent Tower's marks");
+  for (const f of ['claude.svg', 'codex.svg', 'opencode-light.svg', 'opencode-dark.svg']) assert.ok(opened.includes(path.join(LOGOS, f)), f);
+  assert.ok(!opened.some((f) => f.includes(`${path.sep}marks${path.sep}`) || f === path.join(ROOT, 'images', 'sidebar.svg')), 'no tab falls back to a mark Agent Tower draws');
   const SRC = read(path.join(ROOT, 'src', 'host', 'logo.js'));
   assert.doesNotMatch(SRC, /vscode|getExtension|anthropic\.claude-code|openai\.chatgpt/, 'logo.js asks VS Code for no extension');
 });
 
-test("an agent's set is made the first time it is asked for and kept the same after that; OpenCode's tabs keep the OpenCode mark", () => {
+test("an agent's set is made the first time it is asked for and kept the same after that", () => {
   const store = temp('tab-sets');
   try {
     const setOf = tabIconSets({ extensionPath: ROOT, storageDir: store, uri: (f) => ({ fsPath: f }) });
@@ -119,8 +143,7 @@ test("an agent's set is made the first time it is asked for and kept the same af
     assert.strictEqual(setOf('claude'), claude, 'the same objects, so a tab is not given a new icon for the same state');
     assert.match(path.basename(setOf('codex').waiting.light.fsPath), /^codex-tab-waiting-light-/);
     assert.match(path.basename(setOf().stopped.light.fsPath), /^tab-stopped-light-/, 'OpenCode by default');
-    const oc = tabDrawings(ROOT, 'opencode');
-    assert.strictEqual(oc.stopped.dark, read(path.join(ROOT, 'images', 'sidebar.svg')).replace(/currentColor/g, logo.COLORS.dark), 'the OpenCode mark in the theme colour');
+    assert.strictEqual(tabDrawings(ROOT, 'opencode').stopped.dark, read(path.join(LOGOS, 'opencode-dark.svg')), "OpenCode's dark theme logo");
     assert.strictEqual(tabIconSets({ extensionPath: '/no/such/extension', storageDir: store, uri: (f) => f })('claude'), null);
   } finally { fs.rmSync(store, { recursive: true, force: true }); }
 });

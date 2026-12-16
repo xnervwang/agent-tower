@@ -280,6 +280,12 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   height: calc(var(--wordmark) * 0.88);
   color: var(--cc-orange, currentColor);
 }
+/* OpenCode's official logo has a file for each theme; the mark holds both and shows the one of the theme
+   (chat-panel.js AGENT_MARKS). */
+body.vscode-dark .oc-light, body.vscode-high-contrast:not(.vscode-high-contrast-light) .oc-light,
+body:not(.vscode-dark):not(.vscode-high-contrast) .oc-dark, body.vscode-high-contrast-light .oc-dark {
+  display: none;
+}
 #welcome .wordmark-name {
   font-family: Georgia, "Times New Roman", Times, serif;
   font-size: var(--wordmark);
