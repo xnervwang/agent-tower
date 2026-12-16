@@ -2465,6 +2465,9 @@
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
   let outlineOpen = kept.outline === true;
   let subView = C.savedSubagentView(kept);
+  /* A Claude Code page's line over the log while the filter shows a subagent with nothing of its own there
+     (subagent-unread.js). */
+  const SU = AGENT === 'Claude Code' && window.SubagentUnread ? window.SubagentUnread.create(document, C.subagentOwner) : null;
   /* Whether the page has drawn a reset since it loaded, so a subagent the saved filter names can be looked for. */
   let drawnOnce = false;
   /* Ids of the folded permission requests; the page's saved state keeps them across a reload. */
@@ -8086,6 +8089,7 @@
     if (!e.item) return;
     const out = subView !== 'all' && subView !== 'main' && !C.subagentShown(e.item, subView);
     if (out !== e.el.classList.contains('sub-out')) e.el.classList.toggle('sub-out', out);
+    if (SU && SU.shown()) SU.saw(e.item, subView);
   }
   function paintSubFilter(entries) {
     subViews = C.subagentViews(entries.map((e) => e.item).filter(Boolean));
@@ -8107,6 +8111,7 @@
     /* Every row is marked while a subagent's entry is chosen, and cleared once when the choice goes back. */
     if (one || subOut) for (const e of entries) markSubOut(e);
     subOut = one;
+    if (SU) SU.paint(one ? entries.map((e) => e.item) : [], subView);
     if (!subMenu.hidden) renderSubMenu();
   }
   function renderSubMenu() {

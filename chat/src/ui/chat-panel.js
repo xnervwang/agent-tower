@@ -1069,6 +1069,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('claude-find.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
 <script src="${media('learn.js')}"></script>
+<script src="${media('subagent-unread.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('agent-map-detail.js')}"></script>
 <script src="${media('notice-queue.js')}"></script>
