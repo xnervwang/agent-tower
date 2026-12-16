@@ -32,8 +32,10 @@ const AGENT = [{ name: 'compact', description: 'Summarize the conversation to fr
   { name: 'init', description: 'Create an AGENTS.md file with instructions for Codex' }];
 const PAGE = ['new', 'history', 'export', 'instructions', 'extension-settings', 'rename', 'fork', 'goal', 'feedback', 'ultrafast', 'mcp',
   'settings', 'copy', 'status', 'docs', 'plan', 'ide'].map((name) => ({ name, description: `the page's ${name}` }));
-/* The speed's id as Codex has it, which the page gives from the speeds it was told (codex-chrome.js slashIdOf). */
-const idOf = (c) => (c.name === 'ultrafast' ? 'service-tier:ultrafast' : '');
+/* The speed's id as Codex has it, which the page gives from the speeds it was told (codex-chrome.js slashIdOf, for a
+   command of the page's alone). */
+const SPEEDS = { tiers: [{ id: 'ultrafast', name: 'Ultrafast', command: 'ultrafast' }] };
+const idOf = (c) => CH.slashIdOf(c, SPEEDS);
 const how = { agentName: 'Codex', titleOf: CH.slashTitle, idOf };
 const items = (q, h = how) => C.slashItems(AGENT, PAGE, q, h);
 const codex = (q, h = how) => items(q, h).filter((c) => c.section === C.CODEX_SECTION).map((c) => c.name);

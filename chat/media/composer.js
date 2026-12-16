@@ -252,13 +252,15 @@
     const words = String(query || '').trim();
     const sections = CLAUDE_SECTIONS.map((s) => (s === SLASH_SECTION ? CODEX_SECTION : s));
     const agentWords = AGENT_WORDS[CODEX];
+    /* Each command with `page` already, so that it is scored and ordered by the title and the id the page shows it by
+       (a speed's, which only a page command has). */
     const entries = [];
     for (const c of own) {
       const a = CODEX_SHARED.includes(c.name) ? CLAUDE_ACTIONS[c.name] : null;
       if (a && a.filterOnly && !words) continue;
-      entries.push({ c, page: true, a });
+      entries.push({ c: { ...c, page: true }, page: true, a });
     }
-    for (const c of theirs) entries.push({ c, page: false, a: null });
+    for (const c of theirs) entries.push({ c: { ...c, page: false }, page: false, a: null });
     const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
     const item = (x) => {
       if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION };
