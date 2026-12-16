@@ -95,6 +95,11 @@ jobs:
       - name: node test/check.js
         run: node test/check.js
 
+      # vsce packs what is in the checkout, so the chat page's bundle that build/pack.sh adds to its package
+      # (build/pack-stage.js) is made into the checkout first.
+      - name: Make the chat page's bundle
+        run: node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd())"
+
       # vsce packs the release, because build/pack.sh leaves the README's relative links as they are. .vscodeignore
       # gives the two the same files.
       - name: Package
