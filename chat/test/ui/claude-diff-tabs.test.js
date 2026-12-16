@@ -126,23 +126,24 @@ test('View diff on a request whose diff the request opened already brings that t
     conversation.emit({ type: 'permission', requestId: 'r1', request: editRequest('/w/pyproject.toml') });
     await settle();
     assert.equal(ui.diffCalls.length, 1, 'the request opened its diff by itself');
-    assert.equal(ui.groups.length, 2, 'beside the editor that was in front');
-    assert.equal(ui.active().viewColumn, 2, 'and the diff\'s group is the active one');
+    assert.equal(ui.diffCalls[0].column, undefined, "in the active group, as Claude Code's panel opens one for a conversation in the side bar");
+    assert.equal(ui.groups.length, 1, 'in front of the editor that was in front, no group added');
+    assert.equal(ui.active().viewColumn, 1, 'and the diff\'s group is the active one');
     const right = ui.diffTabs()[0].input.modified;
     panel.fromPage({ type: 'viewDiff', requestId: 'r1' });
     await settle();
     assert.equal(ui.diffCalls.length, 2);
-    assert.equal(ui.diffCalls[1].column, 2, 'View diff opens it in the group that has it, not beside that group');
-    assert.equal(ui.groups.length, 2, 'no new group');
+    assert.equal(ui.diffCalls[1].column, 1, 'View diff opens it in the group that has it, named, not beside it');
+    assert.equal(ui.groups.length, 1, 'no new group');
     assert.equal(ui.diffTabs().length, 1, 'one tab of the diff');
-    assert.equal(ui.groups[1].activeTab, ui.diffTabs()[0]);
-    /* Back in the first group, View diff still brings the same tab to the front. */
+    assert.equal(ui.groups[0].activeTab, ui.diffTabs()[0]);
+    /* Again from the first group, View diff still brings the same tab to the front. */
     await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
     assert.equal(ui.active().viewColumn, 1);
     panel.fromPage({ type: 'viewDiff', requestId: 'r1' });
     await settle();
-    assert.equal(ui.diffCalls[2].column, 2);
-    assert.deepEqual([ui.groups.length, ui.diffTabs().length], [2, 1]);
+    assert.equal(ui.diffCalls[2].column, 1);
+    assert.deepEqual([ui.groups.length, ui.diffTabs().length], [1, 1]);
     assert.deepEqual(context(OPEN_DIFFS_KEY), [right.path], 'its answers still in its title bar');
     assert.deepEqual(context(PROPOSED_DIFFS_KEY), [right.path]);
   } finally { chat.dispose(); }
@@ -159,8 +160,8 @@ test('two View diff clicks while the diff is still opening open one tab', async 
     panel.fromPage({ type: 'viewDiff', requestId: 'r1' });
     panel.fromPage({ type: 'viewDiff', requestId: 'r1' });
     await settle();
-    assert.deepEqual(ui.diffCalls.map((c) => c.column), [-2, 2], 'the second waits for the first tab and brings it to the front');
-    assert.deepEqual([ui.groups.length, ui.diffTabs().length], [2, 1]);
+    assert.deepEqual(ui.diffCalls.map((c) => c.column), [undefined, 1], 'the second waits for the first tab and brings it to the front in its group');
+    assert.deepEqual([ui.groups.length, ui.diffTabs().length], [1, 1]);
   } finally { chat.dispose(); }
 });
 
@@ -188,7 +189,7 @@ test('a tab restored with a history of answered requests opens none of their dif
     assert.equal(context(PROPOSED_DIFFS_KEY), undefined);
     panel.fromPage({ type: 'viewDiff', requestId: 'req-2' });
     await settle();
-    assert.deepEqual([ui.groups.length, ui.diffTabs().length], [2, 1], 'and a second click brings that one to the front');
+    assert.deepEqual([ui.groups.length, ui.diffTabs().length], [1, 1], 'and a second click brings that one to the front');
   } finally { chat.dispose(); }
 });
 

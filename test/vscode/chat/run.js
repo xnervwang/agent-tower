@@ -3774,7 +3774,7 @@ async function main() {
         return { ...two, ext: ext2 };
       };
       await require('./lib/host-autostop').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeA, folder: p.folder, env: qEnv, log: standInLog,
-        termLog: path.join(root, 'autostop-terminal.jsonl') });
+        termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
     /* A message the window sends a Codex conversation while the trust dialog of the work plan hooks is open: its page says what
        it waits for over the message box, on the stand-in app-server (lib/cx-trustwait.js). */

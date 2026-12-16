@@ -6159,7 +6159,7 @@
      review in the diff tab rejected, with Show or Hide Claude's version. */
   function paintFileCard(entry, file) {
     if (!file) {
-      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; }
+      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
       return;
     }
     if (!entry.fileLine) {
@@ -6181,9 +6181,10 @@
     }
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
-    /* The folder may wrap after each of its slashes (chat.css .cc-file-dir). */
-    if (entry.fileDir.textContent !== file.folder) entry.fileDir.replaceChildren(...RC.folderParts(file.folder).flatMap((t, i) => [...(i ? [el('wbr')] : []), document.createTextNode(t)]));
+    /* The folder wraps after its slashes, a long one cut in its middle and opened by the focus (RC.paintFolder). */
+    RC.paintFolder(entry.fileDir, file.folder, document);
     entry.fileDir.title = (entry.item && entry.item.request && entry.item.request.path) || '';
+    entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
     const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
     entry.fileEffect.hidden = !said.length;

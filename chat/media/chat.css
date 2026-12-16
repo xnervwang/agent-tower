@@ -1949,7 +1949,10 @@ body .permission.settled {
 .question.cc-ask.cc-tabs .q-card-title {
   display: none;
 }
+/* The head row is the container the headers' spacing is measured against: 2px between them and 3% of the row's width
+   less 3px more after the first, from .3 to .9 of their text, as the panel's new look spaces its headers. */
 .question.cc-ask.cc-tabs .q-card-head {
+  container-type: inline-size;
   gap: 6px;
   margin: -4px 0 10px;
   font-weight: 400;
@@ -1958,9 +1961,12 @@ body .permission.settled {
   display: flex;
   flex: 1;
   flex-wrap: nowrap;
-  gap: 10px;
+  gap: 2px;
   min-width: 0;
   margin: 0;
+}
+.question.cc-ask.cc-tabs .q-card-head .q-tab + .q-tab {
+  margin-left: clamp(.3em, 3cqw - 3px, .9em);
 }
 /* A header is at 12/13 of the chat's text in a medium weight, 28px high with its line; the one shown is in the strong
    ink, under the line of the theme's active panel title, one answered quiet, and one under the pointer strong over a
@@ -2119,10 +2125,15 @@ body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
 body .question.cc-ask.cc-tabs.docked {
   width: 100%;
 }
-/* The card keeps 8px at its sides, 12px once the page is 400px wide, as the panel's new look sizes its cards. */
+/* The card keeps 8px at its sides, 12px once the page is 400px wide, and 10px above and below while it is not folded,
+   as the panel's new look sizes its cards. */
 .question.cc-ask.cc-tabs.docked {
   padding-left: 8px;
   padding-right: 8px;
+}
+.question.cc-ask.cc-tabs.docked:not(.q-folded) {
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
 @media (min-width: 400px) {
   .question.cc-ask.cc-tabs.docked {
@@ -8667,27 +8678,59 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 /* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey, what a write does to
    the file under it and the lines added and removed after that, or at the right of the folder for an edit; then what a
-   review in the diff tab rejected, with Show Claude's version. The line is at 12/13 of the chat's text, as the panel's
-   new look sets it. The folder takes the room the counts leave it and wraps after a slash (chat.js puts a break after
-   each), balanced over its lines, so that an edit's counts stay at the right end of the folder's first line. */
+   review in the diff tab rejected, with Show Claude's version. The line is at 12/13 of the chat's text on lines 1.5
+   high, as the panel's new look sets it. The folder takes the room the counts leave it and wraps after a slash
+   (claude-request-card.js paintFolder puts a break after each), balanced over its lines, so that an edit's counts stay
+   at the right end of the folder's first line. */
 .cc-file-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
   column-gap: 12px;
   margin-top: 4px;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
 }
 .cc-file-line[hidden], .cc-file-note[hidden], .cc-file-version[hidden] {
   display: none;
 }
+/* A folder taller than four lines shows its last four and three quarters of a line above them, fading out at its top
+   (--whole); once it has the focus (data-open, a cut one only) it shows the whole folder in that height and scrolls. */
 .cc-file-dir {
+  --whole: 6em;
+  display: flex;
+  align-items: flex-end;
   flex: 1 1 9em;
   min-width: 0;
+  max-height: calc(var(--whole) + .75em);
+  overflow: hidden;
+  mask-image: linear-gradient(to top, black var(--whole), transparent calc(var(--whole) + 1em));
   color: var(--at-ink-quiet, var(--muted));
   overflow-wrap: anywhere;
-  line-height: 1.5;
+  user-select: text;
+}
+.cc-file-words {
+  min-width: 0;
   text-wrap: balance;
+}
+.cc-file-dir[data-open] {
+  overflow-y: auto;
+  mask-image: none;
+  align-items: flex-start;
+}
+.cc-file-dir:focus-visible {
+  margin-left: -4px;
+  padding-left: 4px;
+  border-radius: 4px;
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -2px;
+}
+.cc-file-dir::-webkit-scrollbar {
+  width: 8px;
+}
+.cc-file-dir::-webkit-scrollbar-thumb {
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 4px;
 }
 .cc-file-effect {
   max-width: 100%;

@@ -441,6 +441,16 @@
         if (row) cache.delete(row);
       }
     }
+    /* While a sign-in page covers the page (media/signin-page.js), the bar is not there, as the Claude Code panel shows
+       no conversation then: the page takes neither the Find key, which VS Code's own find box gets, nor the host's Find,
+       and a bar open when one comes over it closes, staying closed once it goes. While the bar is open, the sign-in
+       pages are watched for that: whether each is hidden, and the page's own parts for one added. */
+    const covered = () => typeof doc.querySelector === 'function' && !!doc.querySelector('.signin-root:not([hidden])');
+    const cover = new win.MutationObserver(() => { if (!open) return; if (covered()) hide(); else watchCover(); });
+    function watchCover() {
+      cover.observe(doc.body, { childList: true });
+      if (typeof doc.querySelectorAll === 'function') for (const r of doc.querySelectorAll('.signin-root')) cover.observe(r, { attributes: true, attributeFilter: ['hidden'] });
+    }
     const watch = new win.MutationObserver((list) => {
       takeChanges(list);
       if (!open || settle) return;
@@ -575,6 +585,7 @@
 
     /* Opens the bar, or puts the keyboard back in its field, with the words selected on one line when there are such. */
     function show() {
+      if (covered()) return;
       let picked = false;
       let from = null;
       if (!bar.contains(doc.activeElement)) {
@@ -599,6 +610,7 @@
         cache = new WeakMap();
         watch.observe(log, { childList: true, characterData: true, attributes: true, subtree: true });
         watch.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
+        watchCover();
         warm();
       }
       field.focus();
@@ -612,6 +624,7 @@
       bar.hidden = true;
       if (log.scrollTop > 0) log.scrollTop -= h;
       watch.disconnect();
+      cover.disconnect();
       if (settle) { win.clearTimeout(settle); settle = 0; }
       if (warming) { win.clearTimeout(warming); warming = 0; }
       found = [];
@@ -621,14 +634,13 @@
       paint();
       const to = backTo;
       backTo = null;
+      /* Closed by a sign-in page over it, the keyboard stays where that page put it. */
+      if (covered()) return;
       if (to && to !== doc.body && to !== log && to.isConnected && (typeof to.checkVisibility !== 'function' || to.checkVisibility())) to.focus({ preventScroll: true });
       else back();
     }
 
     const chord = chords(mac);
-    /* While a sign-in page covers the page (media/signin-page.js), the bar is not there, as the Claude Code panel shows
-       no conversation then: the page takes neither the Find key, which VS Code's own find box gets, nor the host's Find. */
-    const covered = () => typeof doc.querySelector === 'function' && !!doc.querySelector('.signin-root:not([hidden])');
     /* The Find key, before the page's other keys and before VS Code's own, which would open its find box; and, while the
        keyboard is in the bar, Esc, Enter and what is typed in the field, before the page's keys that would take them. */
     const onKey = (e) => {

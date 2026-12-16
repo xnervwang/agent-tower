@@ -20,6 +20,10 @@
  *     the keyboard, the step is drawn again under the same heading. Back in the page with the focus on nothing, as after
  *     a click on an empty part of it, Esc is Back, to the ways in with the heading focused, and, the focus on nothing
  *     again, Esc there is Cancel, which shows the conversation with the message box focused.
+ *   - The ring before "Signing in…" is the panel's working mark: the page's Claude edge (chat.css --cc-edge) mixed half
+ *     and half with the faint light that lifts a middling dark page, worked out here apart from the page's CSS.
+ *   - A Find in session bar open when a turn the program refuses for want of a sign-in brings the page back closes with
+ *     the conversation under it, and is still closed once the page's Cancel shows the conversation.
  *
  * The step runs on Linux and macOS, as claude-signin does: its channel's program is a shell script.
  */
@@ -60,6 +64,7 @@ function measure() {
   const fg = parse(colourOf(fgText));
   const bg = parse(colourOf(bgText));
   const accent = colourOf('var(--at-accent)');
+  const edge = parse(colourOf('var(--cc-edge, #d97757)'));
   probe.remove();
   /* sRGB 0-1 to Oklab and back. */
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -78,6 +83,11 @@ function measure() {
     return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s].map(gam);
   };
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  /* The alpha of the faint light over the page: none on a page darker than .245 or lighter than .6. */
+  const liftOf = (g) => clamp((g[0] - 0.245) * 8, 0, 0.3) * clamp((0.6 - g[0]) * 20, 0, 1);
+  /* The working mark: the edge and that light mixed half and half, its alpha then made whole. */
+  let working = null;
+  if (edge && bg) { const lift = liftOf(toOk(bg)); working = edge.map((x) => (x * 0.5 + 255 * 0.5 * lift) / (0.5 + 0.5 * lift)); }
   let quiet = null;
   if (fg && bg && document.body.classList.contains('vscode-dark')) {
     const f = toOk(fg);
@@ -85,13 +95,14 @@ function measure() {
     const primary = [Math.max(f[0], clamp((f[0] - 0.45) * 1000, 0, 0.79)), f[1], f[2]];
     const faded = primary.map((v, i) => 0.8 * v + 0.2 * g[i]);
     const held = fromOk([Math.min(faded[0], 0.72), faded[1], faded[2]]);
-    const lift = clamp((g[0] - 0.245) * 8, 0, 0.3) * clamp((0.6 - g[0]) * 20, 0, 1);
+    const lift = liftOf(g);
     const alpha = 0.67 + 0.33 * lift;
     quiet = held.map((c) => ((c * 0.67 + 0.33 * lift) / alpha) * 255);
   }
   const card = box.querySelector('.signin-method.main');
   const other = [...box.querySelectorAll('.signin-method')].find((m) => !m.classList.contains('main') && /Anthropic Console/.test(m.textContent));
   const c = (el, prop, pseudo) => (el ? getComputedStyle(el, pseudo || null)[prop] : '');
+  const busy = box.querySelector('.signin-signing .signin-busy');
   const way = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('signin-way') ? document.activeElement : null;
   return {
     theme: [...document.body.classList].filter((x) => /^vscode-/.test(x)).join(' '),
@@ -101,6 +112,7 @@ function measure() {
     mainLabel: parse(c(card && card.querySelector('.signin-way'), 'color')), mainNote: parse(c(card && card.querySelector('.signin-note'), 'color')),
     note: parse(c(other && other.querySelector('.signin-note'), 'color')), noteText: c(other && other.querySelector('.signin-note'), 'color'),
     quiet,
+    working, spinner: parse(c(busy, 'borderLeftColor', '::before')), spinnerText: c(busy, 'borderLeftColor', '::before'), spinnerTop: c(busy, 'borderTopColor', '::before'),
     focused: way ? way.textContent.trim() : '',
     ring: way ? { color: c(way, 'outlineColor', '::after'), width: c(way, 'outlineWidth', '::after'), offset: c(way, 'outlineOffset', '::after'), visible: way.matches(':focus-visible') } : null,
   };
@@ -215,6 +227,10 @@ async function run(t) {
     const picked = await f.evaluate(() => window.signInLookPicked || { on: '', onLogo: false });
     const pending = await until(async () => { const r = await f.evaluate(readSignIn); return r.shown && r.busy === 'Signing in…' && r.note === TERMINAL_LINE ? r : null; }, 20000);
     check(!!pending && JSON.stringify(pending.buttons) === JSON.stringify(['Back']), `Claude.ai subscription shows "Signing in…" and "${TERMINAL_LINE}" with Back`, pending || await f.evaluate(readSignIn));
+    const spin = await f.evaluate(measure);
+    console.log(`  note  the ring before "Signing in…": ${spin.spinnerText}, its gap ${spin.spinnerTop}; the panel's working mark for this page ${JSON.stringify(round(spin.working))}`);
+    check(!!spin.working && near(spin.spinner, spin.working, 1.5) && spin.spinnerTop === 'rgba(0, 0, 0, 0)',
+      'the ring before "Signing in…" is the panel\'s working mark: the page\'s Claude edge mixed half and half with the faint light, with its turning gap', spin);
     check(!!await until(async () => (await terminals()) === 1 || null, 10000), `VS Code's terminal "${TERMINAL}" opens`, await terminals());
     await sleep(500);
     const signing = await f.evaluate(focusNow);
@@ -245,6 +261,20 @@ async function run(t) {
     await page.keyboard.press('Escape');
     const gone = await until(async () => { const r = await f.evaluate(focusNow); return !r.view ? r : null; }, 5000);
     check(!!gone && gone.onInput, 'Esc with the focus on nothing on the ways in is Cancel: the conversation, its message box focused', gone || await f.evaluate(focusNow));
+
+    // L6. A Find in session bar open when a turn refused for want of a sign-in brings the sign-in page back closes with
+    // the conversation under it, and stays closed after the page's Cancel.
+    await page.keyboard.press(FIND_KEY);
+    check(!!await until(async () => (await barShown()) || null, 5000), 'with the conversation showing, Ctrl+F opens the page\'s Find in session bar', await barShown());
+    const words = '[turn:t5-signin-refused] Look';
+    await f.fill('#input', words);
+    await f.press('#input', 'Enter');
+    const refusedNow = await until(async () => { const r = await f.evaluate(readSignIn); return r.shown && r.error.length ? r : null; }, 30000);
+    check(!!refusedNow, 'a turn the program refuses for want of a sign-in brings the sign-in page back', refusedNow || await f.evaluate(readSignIn));
+    check(!!await until(async () => !(await barShown()) || null, 5000), 'and the Find in session bar that was open closes with the conversation under it', await barShown());
+    await f.locator('#clSignIn .signin-button', { hasText: 'Cancel' }).first().click();
+    const shownAgain = await until(async () => { const r = await f.evaluate(readSignIn); return !r.shown ? r : null; }, 10000);
+    check(!!shownAgain && !(await barShown()), 'Cancel shows the conversation with the bar still closed', { shown: !!shownAgain, bar: await barShown() });
   } finally {
     await closeTerminals();
     if (id) await closeTab(id);
