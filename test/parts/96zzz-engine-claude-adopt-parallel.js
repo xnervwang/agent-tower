@@ -272,8 +272,8 @@ module.exports = async ({ eq, ok, note, tmp, root, wait }) => {
     queued: c.queued().length, options: c.options().map((o) => `${o.id}=${o.value}`).join(' ') });
   const handed = convs.map(digest);
   await a.suspend();
-  eq([progs.length, progs.map((p) => p.kept && p.kept.live), progs.map((p) => p.kept && p.kept.sessionId), progs.every((p) => Buffer.concat(p.bytes).length > 4 * FILL.length)],
-    [N, Array(N).fill(1), convs.map((c) => c.id), true], 'each program is handed over as it runs, with a checkpoint, after more than a megabyte of output');
+  eq([progs.length, progs.map((p) => p.kept && p.kept.live), progs.map((p) => p.kept && p.kept.sessionId), progs.every((p) => Buffer.concat(p.bytes).length > 4 * Buffer.byteLength(FILL))],
+    [N, Array(N).fill(1), convs.map((c) => c.id), true], 'each program is handed over as it runs, with a checkpoint, after four of the large texts in its output');
 
   /* ---------- taken on one at a time ---------- */
   const one = createEngine({ env, storageDir: tmp('adopt-store-one'), channels, spawn, log: () => {}, adoptAtOnce: 1 });
