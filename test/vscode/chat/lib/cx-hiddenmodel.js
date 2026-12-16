@@ -72,7 +72,7 @@ async function run(t) {
     check(!!menu && menu.efforts.join(',') === 'low,medium,high,xhigh,ultra', "its efforts' row has the hidden model's own efforts, Ultra among them", menu && menu.efforts);
     await page.mouse.move(2, 450);
     await shot('cxh1-hidden-model', { features: ['codex hidden model'], part: EDITOR,
-      expect: 'A Codex conversation tab with "Earlier question" and "Earlier answer" in its log. The model popup is open over the message box: under "Model" the rows "6.2 Sol" and "6.1 Terra" (and Default when there is one), none of them checked and no row "5.6 Sol"; under them the efforts\' row with five stops, the third (High) lit. The model pill under the popup reads "5.6 Sol High". The word "Custom" is nowhere on the page.' });
+      expect: 'A Codex conversation tab with "Earlier question" and "Earlier answer" in its log, and under them a "Working folder changed" line saying the stand-in\'s folder /w is no longer there. The model popup is open over the message box: under "Model" the rows "6.2 Sol" and "6.1 Terra" (and Default when there is one), the first highlighted as the popup\'s focus, none with a check mark, and no row "5.6 Sol"; under them "Effort (High)" with a row of five stops, the third lit. The model pill under the popup reads "5.6 Sol High". The word "Custom" is nowhere on the page.' });
     await page.keyboard.press('Escape');
     await sleep(300);
 
@@ -80,14 +80,22 @@ async function run(t) {
     await open(HELD_THREAD);
     const held = await frameWith(page, '#input', 30000, HELD_THREAD);
     if (!check(!!held, 'a Codex conversation another process holds opens a tab with its history')) return;
-    const bar = await until(async () => { const b = await held.evaluate(readHeld); return b.shown && b.text ? b : null; }, 30000);
-    check(!!bar && bar.agent === 'Codex' && bar.text === HELD_WORDS && !bar.error && bar.buttons.join(', ') === 'Retry',
+    /* Codex refuses the resume only once it has waited for the lock, about 20 seconds, the banner saying meanwhile that
+       the tab opens the conversation. */
+    const bar = await until(async () => { const b = await held.evaluate(readHeld); return b.shown && b.text === HELD_WORDS ? b : null; }, 60000);
+    check(!!bar && bar.agent === 'Codex' && !bar.error && bar.buttons.join(', ') === 'Retry',
       "the banner has Codex's title and line and Retry, and no other words", bar || await held.evaluate(readHeld));
     check(!!bar && bar.whiteSpace === 'pre-line' && bar.lines >= 2, 'the title is a line of its own over the line under it', bar && { whiteSpace: bar.whiteSpace, lines: bar.lines });
     check(!!bar && bar.inert && /Earlier answer/.test(bar.log), 'the history shows under it and the message box is out of use', bar && { inert: bar.inert, log: bar.log.slice(0, 200) });
     await page.mouse.move(2, 450);
     await shot('cxh2-open-elsewhere', { features: ['codex open elsewhere'], part: EDITOR,
-      expect: 'A Codex conversation tab: above the log a yellow-edged banner with a lock and, in two lines, "This is open in another app" standing out over "Close it there to continue here.", with a Retry button at its right. Nothing says "Open in another Codex process". The log shows "Earlier question" and "Earlier answer"; the message box below is dimmed.' });
+      expect: 'A Codex conversation tab: above the log a yellow-edged banner with a lock and, in two lines, "This is open in another app" standing out over "Close it there to continue here.", with a Retry button at its right. Nothing says "Open in another Codex process" or "Opening this conversation here". The log shows "Earlier question" and "Earlier answer"; the message box below is dimmed.' });
+    /* What the banner says over the next half minute, longer than Codex waits for a lock, for the log: nothing tells
+       the tab the conversation was let go, so nothing should open it again meanwhile. */
+    const said = [];
+    const watchEnd = Date.now() + 30000;
+    while (Date.now() < watchEnd) { const b = await held.evaluate(readHeld).catch(() => null); const s = b && b.shown ? b.text : ''; if (said[said.length - 1] !== s) said.push(s); await sleep(500); }
+    console.log(`  note  the held banner over the next 30 s: ${JSON.stringify(said)}`);
   } finally {
     await call('const ids = arg; const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && ids.some((id) => x.input.uri.path.includes(id))); if (tabs.length) await vscode.window.tabGroups.close(tabs); return tabs.length;',
       [HIDDEN_THREAD, HELD_THREAD]).catch(() => {});
