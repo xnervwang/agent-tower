@@ -255,7 +255,8 @@ body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {
   display: none;
 }
 
-/* A long paste in the message box: its first line and Show in text field under it. */
+/* A long paste an older message sent as a file of its own, on the message (codex-messages.js sentPasteCard): its
+   first words over Pasted text. */
 body[data-agent="Codex"] .att-card.att-paste {
   max-width: 260px;
   padding: 6px 8px;
@@ -265,7 +266,6 @@ body[data-agent="Codex"] .att-paste .cx-paste-words {
   flex-direction: column;
   min-width: 0;
 }
-body[data-agent="Codex"] .att-paste .cx-paste-show,
 body[data-agent="Codex"] .att-paste .cx-paste-sub {
   display: inline-flex;
   align-items: center;
@@ -276,16 +276,7 @@ body[data-agent="Codex"] .att-paste .cx-paste-sub {
   color: var(--muted);
   font: inherit;
   font-size: var(--small);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-body[data-agent="Codex"] .att-paste .cx-paste-sub {
-  text-decoration: none;
   cursor: default;
-}
-body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
-  font-size: 10px;
 }
 
 /* ---------- your messages, a supervisor's and another conversation's ---------- */
@@ -435,6 +426,55 @@ body[data-agent="Codex"] .cx-comment-path {
   direction: ltr;
   unicode-bidi: isolate;
 }
+/* The card a comment's row shows on hover (codex-messages.js showHover), as Codex's page draws it over the row: its
+   priority and where it is over a line, then its title and its words; on the page's body, placed by the script. */
+body[data-agent="Codex"] .cx-comment-hover {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, var(--rule)));
+  border-radius: 10px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editor-background, var(--page-bg)));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+  font-size: var(--vscode-font-size, 13px);
+  line-height: 1.45;
+  pointer-events: none;
+}
+body[data-agent="Codex"] .cx-comment-hover[hidden] {
+  display: none;
+}
+body[data-agent="Codex"] .cx-comment-hover-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--rule));
+}
+body[data-agent="Codex"] .cx-comment-hover-head .cx-comment-badge {
+  padding: 0 6px;
+  font-size: var(--small);
+  font-weight: 500;
+  color: var(--vscode-descriptionForeground);
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 4px;
+}
+body[data-agent="Codex"] .cx-comment-hover-where {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body[data-agent="Codex"] .cx-comment-hover-title {
+  padding: 12px 16px 4px;
+}
+body[data-agent="Codex"] .cx-comment-hover-body {
+  padding: 4px 16px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 /* ---------- the list of your messages (agentTower.chat.conversationNavigation) ---------- */
 
@@ -483,6 +523,29 @@ body[data-agent="Codex"] .msg.user .att-card.cx-sent-paste .cx-paste-sub {
   white-space: nowrap;
   user-select: none;
   pointer-events: none;
+}
+
+/* A plugin a message names (codex-messages.js pluginMention): the plugin's mark and its name in the link colour, in
+   the line of the words, as Codex's page draws it. */
+body[data-agent="Codex"] .msg.user .cx-plugin-mention {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
+body[data-agent="Codex"] .msg.user .cx-plugin-mention .codicon {
+  align-self: center;
+  font-size: 13px;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+body[data-agent="Codex"] .msg.user .cx-plugin-mention:hover .cx-plugin-name {
+  text-decoration: underline;
+}
+body[data-agent="Codex"] .msg.user .cx-plugin-mention:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+  border-radius: 2px;
 }
 
 /* A message that answers the model's questions: each question's line in the quieter colour Codex's page gives it. */

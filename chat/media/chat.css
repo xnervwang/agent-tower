@@ -6713,10 +6713,12 @@ details.reasoning.aside > summary .label {
   border-radius: 6px;
   white-space: nowrap;
 }
-/* Review mode under a message, as Codex's page writes it there: small words in the description colour, no box. */
-.wake-badge.review-badge {
-  padding: 0;
-  border: none;
+/* Review mode under a message at its right, as Codex's page writes it there: small words in the description colour,
+   no box, where a goal's Sent as goal is (.sent-goal). */
+.review-mark {
+  margin-top: 4px;
+  text-align: right;
+  font-size: var(--small);
   color: var(--vscode-descriptionForeground, var(--muted));
 }
 /* The explanation Codex gives with a plan update, under its list. */

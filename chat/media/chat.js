@@ -4509,10 +4509,11 @@
       entry.box.after(entry.goalMark);
     }
   }
-  /* A request for a code review is marked Review mode, as on Codex's own page. */
+  /* A request for a code review is marked Review mode on a line under it at its right, as on Codex's own page and as
+     a goal's Sent as goal is. */
   function paintReview(entry, item) {
     if (!item.review) { if (entry.reviewMark) { entry.reviewMark.remove(); entry.reviewMark = null; } return; }
-    if (!entry.reviewMark) { entry.reviewMark = el('span', 'wake-badge review-badge', 'Review mode'); entry.meta.appendChild(entry.reviewMark); }
+    if (!entry.reviewMark) { entry.reviewMark = el('div', 'review-mark', 'Review mode'); entry.box.after(entry.reviewMark); }
   }
   function paintWakeup(entry, item) {
     paintFired(entry, item.wakeup && typeof item.fired === 'string' ? item.fired : '');
@@ -10312,7 +10313,8 @@
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
-      if (menu.kind === 'review') row.append(icon(it.kind === 'branch' ? 'git-branch' : it.kind === 'retry' ? 'refresh' : 'diff'), el('span', 'menu-name', it.label));
+      /* Code review's rows are their words alone, as on Codex's page. */
+      if (menu.kind === 'review') row.append(el('span', 'menu-name', it.label));
       else if (menu.kind === 'add') { row.append(icon(it.icon), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.hint)); row.title = it.title; }
       else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
         /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
@@ -10344,14 +10346,17 @@
     if (!rows.length && menu.kind === 'slash' && NEW_LOOK) rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'));
     if (!rows.length && menu.kind === 'skill') rows.push(el('div', 'menu-empty', 'No skills or apps found'));
     if (menu.kind === 'review') {
-      if (!branchHead) {
+      /* Codex's page heads no branches with nothing under them: the heading shows over the branches, or over Loading
+         branches… or Unable to load branches. */
+      if (!branchHead && (reviewState.loading || reviewState.error)) {
         const at = rows.findIndex((r) => r.classList && r.classList.contains('menu-item')) + 1;
         rows.splice(at, 0, el('div', 'model-group-label', 'Review against a base branch'));
       }
       if (reviewState.loading) rows.push(el('div', 'menu-empty', 'Loading branches…'));
       else if (reviewState.error) {
-        const retry = rows.find((r) => r.classList && r.classList.contains('menu-item') && r.textContent === 'Retry');
-        if (retry) retry.before(el('div', 'menu-empty', 'Unable to load branches'));
+        /* Over Retry in the list being made: its row is in no element yet. */
+        const retry = rows.findIndex((r) => r.classList && r.classList.contains('menu-item') && r.textContent === 'Retry');
+        if (retry >= 0) rows.splice(retry, 0, el('div', 'menu-empty', 'Unable to load branches'));
       }
     }
     if (!rows.length) { closeMenu(); return; }
