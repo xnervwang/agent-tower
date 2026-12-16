@@ -6459,22 +6459,24 @@ body:not([data-agent="Codex"]) .diff-sign:first-child {
 /* An edit's or a write's lines in its row on a Claude Code or an OpenCode page (chat.js gives the box cc-row there), as
    the Claude Code panel's new look sizes them by the width of the box: in the editor's font size once the box is 448px
    wide, but never under 12/13 of the chat's size; at 12/13 of the chat's size in a change not applied; at 0.85 of it in
-   a narrower box. A line has 10px before it and 8px after; the lines 6px above and below them, a red or green line at
-   either end filling that space too; side by side, no more than that between one line and the next. */
+   a narrower box. A size the user chose for the chat's code (--cc-chosen-code-size, src/ui/chat-fonts.js) takes the
+   place of all three, as it does on the panel. A line has 10px before it and 8px after; the lines 6px above and below
+   them, a red or green line at either end filling that space too; side by side, no more than that between one line and
+   the next. */
 .tool-diff.cc-row {
   container: cc-diff / inline-size;
   padding: 0;
 }
 .tool-diff.cc-row > .diff-rows {
   padding: 6px 0;
-  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * .85));
 }
 @container cc-diff (width >= 448px) {
   .tool-diff.cc-row > .diff-rows {
-    font-size: max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
+    font-size: var(--cc-chosen-code-size, max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13)));
   }
   .tool-diff.cc-row.not-applied > .diff-rows {
-    font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+    font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
   }
 }
 .tool-diff.cc-row .diff-row {
@@ -9009,6 +9011,11 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 .perm-diff.not-applied .diff-sign {
   color: var(--muted);
+}
+/* The lines of the change on Claude Code's card for a file in the size the user chose for the chat's code, when there
+   is one, as the panel draws them; the box's own size otherwise. */
+.perm-diff.cc-card > .diff-rows {
+  font-size: var(--cc-chosen-code-size, 1em);
 }
 /* An unchanged line of that card's change stays on one row, cut with an ellipsis, while a line added or removed
    wraps; a run of unchanged lines left out is said in quiet words (chat.js, the permission's cardDiff). */
