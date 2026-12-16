@@ -1716,14 +1716,15 @@
   }
 
   /* The callbacks Agent Tower's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
-     named under a waiting one, and onSupervisor posts the same message as the supervisor badge. */
+     named under a waiting one, and onSupervisor posts the same message as the supervisor badge, saying it came from the
+     plan bar, whose words for a supervisor Agent Tower does not know of are not those for a message's sender. */
   function planBarCalls(post) {
     return {
       onOpen: (at) => post(at && at.row ? { type: 'planBarOpen', part: 'plan', row: String(at.row) } : { type: 'planBarOpen', part: 'plan' }),
       onAnswer: () => post({ type: 'planBarOpen', part: 'answer' }),
       /* A supervisor's own label (Leads N · Observes M) opens the Supervisor panel at its list, as Claude Code Plus's does. */
       onManaged: () => post({ type: 'planBarOpen', part: 'managed' }),
-      onSupervisor: (t) => post({ type: 'openSupervisor', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }),
+      onSupervisor: (t) => post({ type: 'openSupervisor', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title, from: 'planBar' }),
       onConversation: (t) => post({ type: 'planBarConversation', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }),
     };
   }
