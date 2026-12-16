@@ -7,9 +7,9 @@
  * Codex's page in the chat sidebar while Codex has no credentials and its model provider takes an OpenAI sign-in, laid
  * over the whole home page (chat/src/host/chat-sidebar.js embeds this file; the host says when, with
  * homeCodex { signIn: true }). It is the sign-in page the three kinds of conversation share, laid out as the Claude
- * Code panel lays out its own: "Codex", a line on what the ways in are, the question "How do you want to sign in?" and
- * a column of full-width buttons, one for each of Codex's ways in, the first in the primary colour, each with a line
- * beneath it that says what it does.
+ * Code panel's new look lays out its own: the name over each step; on the first, the question "How do you want to sign
+ * in?" over Codex's ways in, the first a card in the primary colour and the others one framed list under it, each way
+ * its name with a line beneath that says what it does.
  *
  *   Sign in with ChatGPT   Codex's own sign-in: the host starts it and opens its page in the browser; the page says
  *                          "Signing in…" with Back, which cancels it, until Codex says it ended, and "Continue in
@@ -21,7 +21,7 @@
  *
  * A sign-in that ends well shows the step Codex's page shows after one, once for each way of signing in: three lines on
  * what to keep in mind and Continue, which goes to the home page. When the host gives the reason a sign-in failed with
- * the state, the page says it under the question until another way in is picked.
+ * the state, the page says it over the question until another way in is picked.
  *
  * The page asks with homeSignIn { how }: 'chatgpt', 'deviceCode', 'cancel' { loginId }, 'apiKey' { apiKey }, 'envKey',
  * 'open' { url }, 'copy' { text }, 'accepted' { kind }, and 'refresh' for the home page drawn anew; it hears
@@ -34,8 +34,7 @@
   else root.CodexSignIn = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   const WORDS = Object.freeze({
-    title: 'Codex', intro: 'Codex can be used with your ChatGPT plan or billed based on API usage through your OpenAI API key.',
-    question: 'How do you want to sign in?',
+    title: 'Codex', signInTo: 'Sign in to Codex', question: 'How do you want to sign in?',
     chatgpt: 'Sign in with ChatGPT', chatgptNote: 'Use your ChatGPT plan and its rate limits',
     apiKey: 'Use API Key', apiKeyNote: 'Pay for API usage with an OpenAI API key',
     device: 'Use device code', deviceNote: 'Sign in with ChatGPT by entering a code in the browser, for remote and headless machines',
@@ -55,11 +54,12 @@
     Object.freeze({ id: 'apiKey', label: WORDS.apiKey, note: WORDS.apiKeyNote, primary: false }),
     Object.freeze({ id: 'deviceCode', label: WORDS.device, note: WORDS.deviceNote, primary: false }),
   ]);
-  /* What the page shows over its ways in: { title, intro, question, methods: [{ id, label, note, primary }] }. */
-  const page = () => ({ title: WORDS.title, intro: WORDS.intro, question: WORDS.question, methods: METHODS.map((m) => ({ ...m })) });
+  /* What the page shows over its ways in: { title, question, methods: [{ id, label, note, primary }] }. */
+  const page = () => ({ title: WORDS.title, question: WORDS.question, methods: METHODS.map((m) => ({ ...m })) });
   /* How long Copy says Copied. */
   const COPIED_MS = 2000;
   const COPY_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+  const ERROR_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.75v4M8 11h.01" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const COPIED_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   /* What the page shows for `s`: 'start' (the ways in), 'pending' ("Signing in…"), 'browser' ("Continue in browser"
@@ -88,9 +88,17 @@
     box.hidden = true;
     doc.body.append(box);
     const button = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', onClick); return b; };
-    const wide = (text, onClick, primary) => button(`cx-signin-wide${primary ? ' primary' : ''}`, text, onClick);
+    /* Back, Continue: a button as wide as its words. */
+    const action = (text, onClick, primary) => button(`cx-signin-button${primary ? ' primary' : ''}`, text, onClick);
     const link = (text, href) => { const a = el('a', 'cx-signin-link', text); a.href = href; a.addEventListener('click', (e) => { e.preventDefault(); post({ type: 'homeSignIn', how: 'open', url: href }); }); return a; };
-    const errorBox = () => { const e = el('div', 'cx-signin-error', s.error); e.setAttribute('role', 'alert'); return e; };
+    const errorBox = () => {
+      const e = el('div', 'cx-signin-error');
+      e.setAttribute('role', 'alert');
+      const mark = el('span', 'cx-signin-error-mark');
+      mark.innerHTML = ERROR_SVG;
+      e.append(mark, el('span', null, s.error));
+      return e;
+    };
 
     function pick(id) {
       s.error = '';
@@ -110,25 +118,36 @@
       paint();
     }
 
+    /* The name over every step, where the Claude Code panel has its own. */
+    function head() {
+      const h = el('div', 'cx-signin-head');
+      const logo = el('div', 'cx-signin-logo', WORDS.title);
+      logo.setAttribute('role', 'heading');
+      logo.setAttribute('aria-level', '2');
+      logo.setAttribute('aria-label', WORDS.signInTo);
+      h.append(logo);
+      return h;
+    }
     function paintStart(at) {
-      at.append(el('h1', 'cx-signin-title', WORDS.title), el('p', 'cx-signin-intro', WORDS.intro));
+      if (s.error) at.append(errorBox());
       const q = el('p', 'cx-signin-question', WORDS.question);
       q.dataset.question = '';
       at.append(q);
-      if (s.error) at.append(errorBox());
       const list = el('div', 'cx-signin-methods');
       METHODS.forEach((m, i) => {
-        const b = wide(m.label, () => pick(m.id), m.primary);
+        const card = el('div', `cx-signin-method${m.primary ? ' main' : ''}`);
+        const b = button('cx-signin-way', m.label, () => pick(m.id));
         const note = el('p', 'cx-signin-note', m.note);
         note.id = `cxSignInWay${i}`;
         b.setAttribute('aria-describedby', note.id);
-        list.append(b, note);
+        card.append(b, note);
+        list.append(card);
       });
       at.append(list);
     }
     function paintPending(at) {
       const wrap = el('div', 'cx-signin-signing');
-      wrap.append(el('p', null, WORDS.signingIn), wide(WORDS.back, back));
+      wrap.append(el('p', 'cx-signin-busy', WORDS.signingIn), action(WORDS.back, back));
       at.append(wrap);
     }
     /* A value to read and its Copy button side by side: the device code, or the sign-in URL. */
@@ -169,12 +188,12 @@
     }
     function paintBrowser(at) {
       const wrap = el('div', 'cx-signin-browser');
-      wrap.append(el('h3', null, WORDS.browser), ...urlField(WORDS.urlSaysLocal), wide(WORDS.back, back));
+      wrap.append(el('h3', 'cx-signin-busy', WORDS.browser), ...urlField(WORDS.urlSaysLocal), action(WORDS.back, back));
       at.append(wrap);
     }
     function paintDevice(at) {
       const wrap = el('div', 'cx-signin-browser');
-      wrap.append(el('h3', null, WORDS.browser), el('p', null, WORDS.codeSays));
+      wrap.append(el('h3', 'cx-signin-busy', WORDS.browser), el('p', null, WORDS.codeSays));
       const code = el('div', 'cx-signin-usercode', s.userCode || '…');
       wrap.append(field(code, 'code', () => {
         if (!s.userCode) return;
@@ -182,7 +201,7 @@
         copied('code');
       }));
       if (s.url) wrap.append(...urlField(WORDS.urlSays));
-      wrap.append(wide(WORDS.back, back));
+      wrap.append(action(WORDS.back, back));
       at.append(wrap);
     }
     function paintKey(at) {
@@ -206,10 +225,12 @@
       note.append(el('span', null, WORDS.cloud), get);
       wrap.append(note);
       if (s.error) wrap.append(errorBox());
-      const go = wide(WORDS.next, submit, true);
+      const go = action(WORDS.next, submit, true);
       go.disabled = !keyReady(s);
       if (s.keyBusy) go.classList.add('busy');
-      wrap.append(go, wide(WORDS.back, close));
+      const row = el('div', 'cx-signin-actions');
+      row.append(go, action(WORDS.back, close));
+      wrap.append(row);
       at.append(wrap);
       later(() => { if (doc.activeElement !== input && input.isConnected) { input.focus(); input.select(); } }, 0);
     }
@@ -269,7 +290,7 @@
       else if (view === 'browser') paintBrowser(at);
       else if (view === 'device') paintDevice(at);
       else paintKey(at);
-      box.replaceChildren(at);
+      box.replaceChildren(head(), at);
     }
 
     function onMessage(m) {

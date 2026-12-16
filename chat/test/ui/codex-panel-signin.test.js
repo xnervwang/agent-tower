@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The sidebar's Codex sign-in page (media/codex-signin.js) is the sign-in page the three kinds of conversation share,
- * laid out as the Claude Code panel lays out its own: a line on what the ways in are, the question "How do you want to
- * sign in?", one full-width button for each way in with a line beneath it that says what it does, the first in the
- * primary colour; "Signing in…" with Back while the browser has the sign-in; "Continue in browser" with the sign-in
- * URL and, for a device code, the code. The ways in are Codex's own.
+ * laid out as the Claude Code panel's new look lays out its own: the name over every step; the question "How do you
+ * want to sign in?" over the ways in, each a card with its name and a line beneath it that says what it does, the
+ * first filled in the primary colour and the others one framed list; "Signing in…" with Back while the browser has the
+ * sign-in; "Continue in browser" with the sign-in URL and, for a device code, the code. The ways in are Codex's own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -83,38 +83,45 @@ test('the page model: the question, then Codex\'s three ways in, each with a lin
   assert.deepEqual(m.methods.map((x) => !!x.primary), [true, false, false]);
 });
 
-test('the page: a line on the ways in, the question, and one full-width button for each way in with its line beneath, nothing folded away', () => {
+test('the page: the name, the question, and a card for each way in with its line beneath, the first the main one, nothing folded away', () => {
   const { box } = page();
   const m = signIn.page();
   assert.equal(box().hidden, false);
-  assert.deepEqual(texts(box()), ['Codex', m.intro, 'How do you want to sign in?',
+  assert.deepEqual(texts(box()), ['Codex', 'How do you want to sign in?',
     'Sign in with ChatGPT', m.methods[0].note, 'Use API Key', m.methods[1].note, 'Use device code', m.methods[2].note]);
   assert.equal(texts(box()).includes('More options'), false, 'no More options: every way in is listed');
+  const logo = box().find((n) => cls(n, 'cx-signin-logo'));
+  assert.equal(logo.getAttribute('role'), 'heading');
+  assert.equal(logo.getAttribute('aria-label'), 'Sign in to Codex');
   const list = box().find((n) => cls(n, 'cx-signin-methods'));
   assert.ok(list, 'the ways in are one column');
-  const kids = list.children;
-  assert.deepEqual(kids.map((n) => n.tagName), ['BUTTON', 'P', 'BUTTON', 'P', 'BUTTON', 'P'], 'a button, then the line beneath it');
-  for (let i = 0; i < kids.length; i += 2) {
-    assert.ok(cls(kids[i], 'cx-signin-wide'), 'each button is full width');
-    assert.ok(cls(kids[i + 1], 'cx-signin-note'));
-    assert.equal(kids[i].getAttribute('aria-describedby'), kids[i + 1].id, 'the button is described by its line');
+  const cards = list.children;
+  assert.deepEqual(cards.map((n) => n.className), ['cx-signin-method main', 'cx-signin-method', 'cx-signin-method'], 'the first card is the main one');
+  for (const card of cards) {
+    assert.deepEqual(card.children.map((n) => n.tagName), ['BUTTON', 'P'], 'a card is its button, then the line beneath it');
+    const [b, note] = card.children;
+    assert.ok(cls(note, 'cx-signin-note'));
+    assert.equal(b.getAttribute('aria-describedby'), note.id, 'the button is described by its line');
   }
-  assert.deepEqual(kids.filter((n) => n.tagName === 'BUTTON').map((b) => cls(b, 'primary')), [true, false, false]);
   const q = box().find((n) => n.ownText === 'How do you want to sign in?');
   assert.equal(q.dataset.question, '', 'the question is marked as the page\'s question');
 });
 
-test('the look: a column at most 400px wide in the middle of the page, buttons as wide as it, the line beneath in the secondary colour', () => {
+test('the look: a column at most 31em wide; cards framed by hairlines, the main one filled in the primary colour; the question and names bold; Back as wide as its words', () => {
   const rule = (sel) => { const m = CSS.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)); return m ? m[1] : ''; };
   assert.match(rule('.cx-signin'), /justify-content:\s*safe center/);
-  assert.match(rule('.cx-signin'), /align-items:\s*center/);
-  assert.match(rule('.cx-signin-page'), /max-width:\s*400px/);
-  assert.match(rule('.cx-signin-wide'), /width:\s*100%/);
-  assert.match(rule('.cx-signin-wide'), /padding:\s*6px 8px/);
-  assert.match(rule('.cx-signin-wide'), /border-radius:\s*2px/);
-  assert.match(rule('.cx-signin-wide.primary'), /var\(--vscode-button-background\)/);
-  assert.match(rule('.cx-signin-note'), /var\(--vscode-descriptionForeground\)/);
-  assert.match(rule('.cx-signin-note'), /margin:\s*4px 0 0/);
+  assert.match(rule('.cx-signin-head, .cx-signin-page'), /max-width:\s*31em/);
+  assert.match(rule('.cx-signin-question'), /font-weight:\s*600/);
+  assert.match(rule('.cx-signin-method'), /padding:\s*9px 11px 10px/);
+  assert.match(rule('.cx-signin-method'), /border:\s*1px solid var\(--cx-signin-hairline\)/);
+  assert.match(rule('.cx-signin-method + .cx-signin-method'), /margin-top:\s*-1px/);
+  assert.match(rule('.cx-signin-method.main'), /background-color:\s*var\(--vscode-button-background\)/);
+  assert.match(rule('.cx-signin-method.main + .cx-signin-method'), /margin-top:\s*8px/);
+  assert.match(rule('.cx-signin-way'), /font-weight:\s*600/);
+  assert.match(rule('.cx-signin-note'), /color:\s*var\(--cx-signin-quiet\)/);
+  assert.match(rule('.cx-signin-button'), /display:\s*inline-block/);
+  assert.match(rule('.cx-signin-button'), /border-radius:\s*6px/);
+  assert.doesNotMatch(rule('.cx-signin-button'), /width:\s*100%/);
 });
 
 /* ---- after a way in is picked ---- */
@@ -123,9 +130,9 @@ test('Sign in with ChatGPT shows "Signing in…" with Back at once; Back cancels
   const { part, box, sent } = page();
   button(box(), 'Sign in with ChatGPT').click();
   assert.deepEqual(sent.pop(), { type: 'homeSignIn', how: 'chatgpt' });
-  assert.deepEqual(texts(box()), ['Signing in…', 'Back']);
+  assert.deepEqual(texts(box()), ['Codex', 'Signing in…', 'Back']);
   part.onMessage({ type: 'homeSignInState', state: 'pending', loginId: 'l2' });
-  assert.deepEqual(texts(box()), ['Signing in…', 'Back']);
+  assert.deepEqual(texts(box()), ['Codex', 'Signing in…', 'Back']);
   button(box(), 'Back').click();
   assert.deepEqual(sent.pop(), { type: 'homeSignIn', how: 'cancel', loginId: 'l2' });
   part.onMessage({ type: 'homeSignInState', state: 'idle' });
@@ -146,7 +153,7 @@ test('a sign-in whose page is known shows "Continue in browser" with the sign-in
   button(box(), 'Sign in with ChatGPT').click();
   part.onMessage({ type: 'homeSignInState', state: 'pending', loginId: 'l4', url: 'https://auth.openai.com/oauth/authorize?x=1' });
   const t = texts(box());
-  assert.equal(t[0], 'Continue in browser');
+  assert.deepEqual(t.slice(0, 2), ['Codex', 'Continue in browser']);
   assert.ok(t.includes('Back'));
   const url = box().find((n) => n.tagName === 'INPUT');
   assert.equal(url.getAttribute('aria-label'), 'Sign-in URL');
@@ -159,10 +166,10 @@ test('Use device code shows "Continue in browser" with the code, which Copy copi
   const { part, box, sent, later } = page();
   button(box(), 'Use device code').click();
   assert.deepEqual(sent.pop(), { type: 'homeSignIn', how: 'deviceCode' });
-  assert.deepEqual(texts(box()), ['Signing in…', 'Back'], 'until Codex gives the code');
+  assert.deepEqual(texts(box()), ['Codex', 'Signing in…', 'Back'], 'until Codex gives the code');
   part.onMessage({ type: 'homeSignInState', state: 'device', loginId: 'l1', userCode: 'ABCD-1234', url: 'https://auth.openai.com/codex/device' });
   const t = texts(box());
-  assert.equal(t[0], 'Continue in browser');
+  assert.deepEqual(t.slice(0, 2), ['Codex', 'Continue in browser']);
   assert.ok(t.includes('ABCD-1234'));
   assert.ok(t.includes('Back'));
   const copy = box().find((n) => n.tagName === 'BUTTON' && n.getAttribute('aria-label') === 'Copy' && n.dataset.copy === 'code');
@@ -185,7 +192,7 @@ test('Use API Key asks for the key in the page\'s own step: Continue gives it to
   assert.ok(t.includes('Get API Key'));
   assert.equal(t.includes('OK'), false, 'the step goes on with Continue, as the shared page does');
   const go = button(box(), 'Continue');
-  assert.ok(cls(go, 'cx-signin-wide') && cls(go, 'primary'), 'Continue is a full-width primary button');
+  assert.ok(cls(go, 'cx-signin-button') && cls(go, 'primary'), 'Continue is the primary button');
   assert.equal(go.disabled, true, 'Continue waits for a key');
   part.onMessage({ type: 'homeSignInKey', value: 'sk-from-env' });
   assert.equal(box().find((n) => n.tagName === 'INPUT').value, 'sk-from-env');
@@ -200,14 +207,14 @@ test('Use API Key asks for the key in the page\'s own step: Continue gives it to
   assert.ok(button(box(), 'Sign in with ChatGPT'));
 });
 
-test('a sign-in that failed says why on the page, under the question, until the next way in is picked', () => {
+test('a sign-in that failed says why on the page, over the question, until the next way in is picked', () => {
   const { part, box } = page();
   part.onMessage({ type: 'homeSignInState', state: 'idle', error: 'The sign-in timed out.' });
   const alert = box().find((n) => n.getAttribute('role') === 'alert');
   assert.ok(alert);
   assert.equal(alert.textContent, 'The sign-in timed out.');
   const t = texts(box());
-  assert.ok(t.indexOf('The sign-in timed out.') > t.indexOf('How do you want to sign in?'));
+  assert.ok(t.indexOf('The sign-in timed out.') < t.indexOf('How do you want to sign in?'));
   button(box(), 'Use device code').click();
   part.onMessage({ type: 'homeSignInState', state: 'idle' });
   assert.equal(box().find((n) => n.getAttribute('role') === 'alert'), null);
