@@ -52,8 +52,10 @@ test("the ring goes round the part of the box under the line, its top on the lin
   assert.equal(r['border-radius'], '0 0 12px 12px', "the box's corners at its foot, square under the line");
   assert.equal(css.of(CHAT, '#composer')['border-radius'], '12px');
   assert.equal(r['pointer-events'], 'none');
-  /* The box places it: its query container, laid out with layout containment, holds what is placed absolutely. */
-  assert.equal(css.of(CHAT, 'body[data-agent] #composer').container, 'composer / inline-size');
+  /* The box places it, not the dock round it: a box with the line is positioned, the menus over it staying over it. */
+  assert.equal(css.of(MODE, `${HC} #composer:has(> .cl-mode-line)`).position, 'relative');
+  assert.equal(css.of(CHAT, '#composer').position, undefined, 'a box with no line is left as it was');
+  for (const menu of ['#infoBox', '#subMenu', '#ctxBox']) assert.equal(css.of(CHAT, menu)['z-index'], '20', `${menu} over the box`);
 });
 
 test("the line's top and sides stay the contrast border, the edge under it the box's own", () => {

@@ -148,7 +148,10 @@ body.vscode-high-contrast .cl-mode-line-link {
    edge, and not the line over it, so that the edge between them is 2px of that colour. The line is inside this page's
    box, so the box's own ring (chat.css) gives way to one round the part under the line: its top on the line's bottom
    edge, which the line places as its anchor, its sides and foot on the box's outer edge, its corners the box's at the
-   foot and square at the top. */
+   foot and square at the top. The box holds it; the menus over the box (z-index 20) stay over it. */
+body.vscode-high-contrast #composer:has(> .cl-mode-line) {
+  position: relative;
+}
 body.vscode-high-contrast #composer > .cl-mode-line {
   anchor-name: --cl-mode-line;
 }
