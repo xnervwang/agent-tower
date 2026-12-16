@@ -11,7 +11,9 @@
  * keep their buttons. Closed and opened again, the walkthrough still has its first step ticked. The chat tabs' group is
  * locked, so VS Code opens the walkthrough in a new group beside it, half the editor area, where it would leave out the
  * picture: Open Walkthrough maximizes that group, and VS Code puts the chat tabs' group back once it is the active group
- * again.
+ * again. The step starts from the window's layout with the secondary side bar closed, as a step before it may leave it
+ * open: in the test's window, 1440 pixels wide, the editor area is narrower than the 950 pixels the picture needs with
+ * both side bars open, which no group size changes. The secondary side bar is opened again at the end if it was open.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 const TITLES = ['Your AI coding partners', 'Start a conversation', 'Chat with the agent', 'Find your conversations'];
@@ -47,6 +49,8 @@ async function run(t) {
     await vscode.window.tabGroups.close(tabs); return tabs.length;`).catch(() => 0);
 
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  const auxOpen = await page.evaluate(() => { const a = document.getElementById('workbench.parts.auxiliarybar'); return !!a && !!a.offsetParent; }).catch(() => false);
+  if (auxOpen) await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
   await open();
   await until(async () => ((await steps()).length ? true : null), 30000);
   /* The editor groups on the screen, their widths and which one holds the walkthrough; the test neither maximizes nor
@@ -88,6 +92,7 @@ async function run(t) {
   check(closed > 0 && !!again[0] && again[0].title === TITLES[0] && again[0].ticked, 'closed and opened again, the walkthrough still has its first step ticked', { closed, again });
   await closeIt();
   await sleep(500);
+  if (auxOpen) await call('await vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar"); return true;').catch(() => {});
 }
 
 module.exports = { run };
