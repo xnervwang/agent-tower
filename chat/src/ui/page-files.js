@@ -69,6 +69,8 @@ const STYLES = Object.freeze([
   ['media', 'agent-map-detail.css'],
   ['media', 'context-usage.css'],
   ['media', 'claude-card-diff.css'],
+  /* A whole file's lines, after the rules of a change's lines that it replaces (chat.css, claude-card-diff.css). */
+  ['media', 'claude-whole-file.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
@@ -126,6 +128,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-request-card.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-row-sides.js'],
+  ['media', 'claude-whole-file.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
