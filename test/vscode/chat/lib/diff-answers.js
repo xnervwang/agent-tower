@@ -8,10 +8,14 @@
  * backend: in a new conversation the model asks to write a file twice; the first diff is answered with Deny in its title
  * bar and the file is not written, the second with Allow in This Project and it is. The fake backend's turn for "Use the
  * write tool to create a file named <name> containing the word <word>." asks before it writes (fake-backend.js PROMPTS).
+ * Then a third request, for where the focus goes back to once the page has it again with nothing on it focused, as the
+ * Claude Code panel puts it (lib/focus-back.js): from its Deny, on Deny; from the message box, in the box; once it is
+ * answered and nothing waits, in the box.
  */
 const fs = require('fs');
 const path = require('path');
 const { helpers, focusDiffGroup } = require('./window');
+const { awayAndBack } = require('./focus-back');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
@@ -57,6 +61,28 @@ async function run(t) {
     "Allow in This Project in a diff's title bar allows the request: the diff closes and the file is written", { ...allowed, written });
   await shot('diff-03-answered', { features: ['diff title bar answers'], part: EDITOR,
     expect: 'The conversation after the two requests: the write of deny-me.txt has a row ending "· Denied"; the write of project-ok.txt has no row of its own for its request, its write row is done, and the reply says project-ok.txt now holds yes.' });
+
+  /* Where the focus goes back to while a request waits, then once it is answered. */
+  const DENY = '#log .permission:not(.settled) .perm-actions > button[data-decision="deny"]';
+  await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;');
+  await chat.fill('#input', 'Use the write tool to create a file named back-here.txt containing the word back.');
+  await chat.press('#input', 'Enter');
+  const waits = await until(() => chat.$(`${DENY}:not([hidden])`), 30000);
+  if (check(!!waits, 'a third request waits, for where the focus goes back to')) {
+    const agent = await chat.evaluate(() => document.body.dataset.agent);
+    await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
+    const fromDeny = await awayAndBack(t, chat);
+    check(fromDeny.left && fromDeny.back && fromDeny.at === 'answer deny', `${agent}'s page: from the request's Deny, Deny has the focus again once the page has it back`, fromDeny);
+    await chat.evaluate(() => document.getElementById('input').focus());
+    const fromBox = await awayAndBack(t, chat);
+    check(fromBox.left && fromBox.back && fromBox.at === 'message box', `${agent}'s page: from the message box, with the request waiting, the message box`, fromBox);
+    await chat.click(DENY);
+    const idle = await until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)')) || null), 30000);
+    const answered = await awayAndBack(t, chat);
+    check(!!idle && answered.left && answered.back && answered.at === 'message box', `${agent}'s page: the request answered, nothing waits: the message box`, answered);
+    await shot('focus-back-02-opencode', { features: ['focus-back'], part: EDITOR,
+      expect: `The ${agent} conversation after the third request, denied: the write of back-here.txt with a red dot and "The user denied the change." under its line, the reply under it, and the message box at the bottom with the focus, its border in the focus colour. No request card anywhere.` });
+  }
   await page.mouse.move(5, 5);
   await sleep(300);
 }

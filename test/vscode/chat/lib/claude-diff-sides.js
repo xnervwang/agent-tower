@@ -51,7 +51,7 @@ function readSides(has) {
       const r = c.getBoundingClientRect();
       return { kind: c.classList.contains('d-none') ? 'none' : c.classList.contains('d-del') ? 'del' : c.classList.contains('d-add') ? 'add' : 'ctx',
         left: r.left - pr.left, right: r.right - pr.left, width: r.width, height: r.height, shadow: k.boxShadow,
-        border: parseFloat(k.borderLeftWidth) || 0, borderStyle: k.borderLeftStyle, image: k.backgroundImage, size: k.backgroundSize, line: parseFloat(k.lineHeight) || 0 };
+        border: parseFloat(k.borderLeftWidth) || 0, borderStyle: k.borderLeftStyle, borderColor: k.borderLeftColor, image: k.backgroundImage, size: k.backgroundSize, line: parseFloat(k.lineHeight) || 0 };
     }) };
   });
   return { theme, forced: matchMedia('(forced-colors: active)').matches, cc: diff.classList.contains('cc-row'), split: pairs.length > 0, want, pairs };
@@ -121,8 +121,14 @@ function drawnAs(check, r, what, tag, empty) {
   check(lefts.every((x) => x.s && x.s.x === 1 && x.s.y === 0 && x.s.blur === 0 && x.s.spread === 0),
     `${tag}: the left cell of each of ${what}'s pairs, whatever it holds, casts a 1px shadow into the gap`, lefts.map((x) => `${x.kind}: ${x.raw}`));
   check(lefts.every((x) => x.s && sameInk(x.s.color, r.want.hairline)), `${tag}: in the panel's hairline, ${r.want.hairline}`, lefts.map((x) => x.s && x.s.color));
-  check(r.pairs.every((p) => p.cells[1].shadow === 'none' && p.cells[1].border === 0), `${tag}: no right cell of ${what} has a shadow or a left border of its own`,
-    r.pairs.map((p) => [p.cells[1].kind, p.cells[1].shadow, p.cells[1].border]));
+  /* A cell of a line added or removed has that line's left edge (claude-card-diff.css): 2px and clear, the 3px bar in a
+     high contrast theme. */
+  const edgeOf = (c) => (c.kind === 'add' || c.kind === 'del'
+    ? (r.theme === 'hc' ? c.border === 3 && c.borderStyle === 'solid' : c.border === 2 && c.borderColor === 'rgba(0, 0, 0, 0)')
+    : c.border === 0);
+  check(r.pairs.every((p) => p.cells[1].shadow === 'none' && edgeOf(p.cells[1])),
+    `${tag}: no right cell of ${what} has a shadow, and none a left border but the edge of a line added or removed`,
+    r.pairs.map((p) => [p.cells[1].kind, p.cells[1].shadow, p.cells[1].border, p.cells[1].borderColor]));
   const none = r.pairs.flatMap((p, i) => p.cells.map((c, side) => ({ ...c, row: i, side: side ? 'right' : 'left' }))).filter((c) => c.kind === 'none');
   check(none.length === 2 && none.every((c) => c.side === empty), `${tag}: ${what} has two empty cells, on the ${empty}`, none.map((c) => `${c.row}:${c.side}`));
   const hatch = none.map((c) => ({ g: gradientOf(c.image), size: c.size, line: c.line, height: c.height,
@@ -207,7 +213,8 @@ async function run(t) {
     }
     if (changedTheme) { await setTheme(themeWas); changedTheme = false; }
 
-    // SL4. Forced colours: no shadow and no stripes; an unchanged line's right cell draws the line as its left edge.
+    // SL4. Forced colours: no shadow and no stripes; an unchanged line's right cell draws the line as its left edge, and a
+    // changed line's cell its 2px edge.
     await both('dark');
     await page.emulateMedia({ forcedColors: 'active' });
     forcedOn = true;
@@ -219,13 +226,16 @@ async function run(t) {
         const same = r.pairs.filter((p) => p.cells[0].kind === 'ctx' && p.cells[1].kind === 'ctx');
         check(same.length > 0 && same.every((p) => p.cells[1].border === 1 && p.cells[1].borderStyle === 'solid' && p.cells[0].border === 0),
           `forced colours: the right cell of each of ${what}'s unchanged lines has a 1px solid left edge`, same.map((p) => [p.cells[0].border, p.cells[1].border, p.cells[1].borderStyle]));
-        check(r.pairs.filter((p) => p.cells[1].kind !== 'ctx').every((p) => p.cells[1].border === 0), `forced colours: the other right cells of ${what} have none`,
+        check(r.pairs.filter((p) => p.cells[1].kind === 'none').every((p) => p.cells[1].border === 0), `forced colours: an empty right cell of ${what} has none`,
           r.pairs.map((p) => [p.cells[1].kind, p.cells[1].border]));
+        check(cells.filter((c) => c.kind === 'add' || c.kind === 'del').every((c) => c.border === 2 && c.borderStyle === 'solid'),
+          `forced colours: each cell of a line ${what} adds or removes has its 2px edge, which forced colours draw in the text colour as the panel's`,
+          cells.map((c) => [c.kind, c.border, c.borderStyle]));
       }
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
       await page.mouse.move(5, 5);
       await shot('diff-sides-04-forced-colours', { features: ['claude-diff-sides'], part: C.EDITOR,
-        expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"), none beside the changed ones, and no stripes anywhere. Not: stripes in the empty cells, or no line at all between the columns.' });
+        expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"); at the left of each cell of a changed line, in either column, a 2px bar in the text colour; no stripes anywhere. Not: stripes in the empty cells, or no line at all between the columns.' });
     }
     await page.emulateMedia({ forcedColors: null });
     forcedOn = false;

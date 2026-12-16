@@ -7,8 +7,9 @@
  * The conversation host's letGo, around the end of a conversation's background work: the program may begin a turn of
  * its own for that end a moment later (Claude Code tells the model that a background command ended in a turn it begins
  * milliseconds after the command's end), so the host keeps the conversation for letGoSettleMs after the end before it
- * lets go of it. A turn begun meanwhile is let go of as any turn is: at once, its program finishing it, where the
- * engine's conversation leaves it to its program (leavesTurn()). Work that ended while a turn ran counts from that
+ * lets go of it. A turn begun meanwhile is let go of as any turn is: once it has ended, the host keeping it until then
+ * rather than leaving it to its program, which would have to run it with its input closed. Work that ended while a
+ * turn ran counts from that
  * turn's end. One asked about during that time is let go of later. Against the scripted engine of
  * test/fake-host-engine.js, made-up ids.
  */
@@ -33,20 +34,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: base } } });
   const ask = (method, params) => remote.askHost(method, { d, params });
   const listed = async (id) => ((await ask('conversations')) || []).filter((r) => r.id === id).map((r) => ({ state: r.state, attached: r.attached }));
-  /* The conversation's status when the host disposed it: 'working' when it left a turn to its program. */
+  /* The conversation's status when the host disposed it: 'working' had it left a turn to its program. */
   const watchDispose = (conv) => {
     const was = conv.dispose;
     conv.dispose = (...a) => { if (conv.disposedAs === undefined) conv.disposedAs = conv.status; return was.apply(conv, a); };
   };
   /* A conversation of the host that ran `text` (to its end unless `running`), that no window shows any more, and that
      runs a command in the background. */
-  const left = async (text, { running = false, leaves = () => true } = {}) => {
+  const left = async (text, { running = false } = {}) => {
     const c = await w.createSession(base, {});
     await c.history();
     const turn = c.send(text);
     const id = c.id;
     const conv = await until(() => fake.live.get(id) || null);
-    conv.leavesTurn = () => leaves();
     watchDispose(conv);
     if (running) { turn.catch(() => {}); await until(() => conv.status !== 'idle'); } else await turn;
     fake.emitTo(id, { type: 'background', id: 'cmd1', kind: 'command', status: 'running', title: 'sleep 150', at: Date.now() });
@@ -65,6 +65,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fake.emitTo(id, { type: 'turnStart', turnId: `own-${id}`, at: Date.now(), unsolicited: true, origin: 'task-notification' });
     fake.emitTo(id, { type: 'userMessage', text: 'The command sleep 150 completed.', at: Date.now(), synthetic: true, origin: 'task-notification' });
   };
+  /* That turn's end. */
+  const ownEnd = (id, conv) => {
+    conv.status = 'idle';
+    fake.emitTo(id, { type: 'text', delta: 'noticed', at: Date.now() });
+    fake.emitTo(id, { type: 'turnEnd', turnId: `own-${id}`, reason: 'endTurn', at: Date.now() });
+  };
   try {
     await host.listen();
 
@@ -76,9 +82,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([one.conv.disposed, await listed(one.id)], [false, [{ state: 'stopped', attached: 0 }]],
       'once the command has ended, the host keeps it a moment longer, for a turn its program may begin for that end');
     ownTurn(one.id, one.conv);
-    const oneGone = await until(async () => (await listed(one.id)).length === 0);
-    eq([oneGone, one.conv.disposed, one.conv.disposedAs], [true, true, 'working'],
-      'and the turn the program begins then is left to its program as the host lets go of it, not cut off before it begins');
+    await wait(SETTLE_MS + 300);
+    eq([one.conv.disposed, await listed(one.id)], [false, [{ state: 'working', attached: 0 }]],
+      'the turn the program begins then is not cut off before it begins, and the host keeps it while it runs');
+    ownEnd(one.id, one.conv);
+    const oneGone = await until(async () => (await listed(one.id)).length === 0, SETTLE_MS * 4);
+    eq([oneGone, one.conv.disposed, one.conv.disposedAs], [true, true, 'idle'], 'and lets go of it once that turn has ended');
 
     const two = await left('hello');
     workEnds(two.id);
@@ -89,18 +98,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const twoGone = await until(async () => (await listed(two.id)).length === 0, SETTLE_MS * 4);
     eq([twoGone, two.conv.disposed, two.conv.disposedAs], [true, true, 'idle'], 'and with no turn begun, it is let go of once that time is over');
 
-    let leaves = false;
-    const three = await left('stream 40', { running: true, leaves: () => leaves });
-    eq(await ask('letGo', { id: three.id }), { outcome: 'later', state: 'working' }, 'one that runs a turn its conversation cannot leave, and a command, is let go of later');
+    const three = await left('stream 40', { running: true });
+    eq(await ask('letGo', { id: three.id }), { outcome: 'later', state: 'working' }, 'one that runs a turn and a command is let go of later');
     workEnds(three.id);
     await until(() => three.conv.status === 'idle', 8000);
     await wait(50);
     eq([three.conv.disposed, (await listed(three.id)).map((r) => r.state)], [false, ['stopped']],
       'a command that ended while the turn ran keeps it, once the turn has ended, for the turn its program begins for that end');
-    leaves = true;
     ownTurn(three.id, three.conv);
-    const threeGone = await until(async () => (await listed(three.id)).length === 0);
-    eq([threeGone, three.conv.disposedAs], [true, 'working'], 'which the host leaves to its program as it lets go');
+    await wait(100);
+    eq([three.conv.disposed, (await listed(three.id)).map((r) => r.state)], [false, ['working']], 'which the host keeps while it runs');
+    ownEnd(three.id, three.conv);
+    const threeGone = await until(async () => (await listed(three.id)).length === 0, SETTLE_MS * 4);
+    eq([threeGone, three.conv.disposedAs], [true, 'idle'], 'and lets go of once it has ended');
   } finally {
     await w.dispose();
     await host.close();

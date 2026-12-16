@@ -252,14 +252,18 @@ function drawn(e) {
   const style = v['border-left-style'] || 'none';
   const width = style === 'none' || style === 'hidden' ? 0 : px(v['border-left-width']);
   const custom = (s) => String(s || '').replace(/var\((--cc-del-(?:over|under))\)/g, (_, n) => v[n] || '0px');
-  const shadow = v['box-shadow'] ? custom(v['box-shadow']) : '';
+  /* The left cell of two side by side draws the line between them as a shadow out to its right (chat.css
+     .diff-split); that one is the divider, not a line over or under the change's lines. */
+  const all = v['box-shadow'] ? custom(v['box-shadow']) : '';
+  const divider = /^1px 0 var\(--at-hairline\)$/.test(all);
+  const shadow = divider ? '' : all;
   const m = /^inset 0 (\S+) (var\([\w-]+\)), inset 0 calc\(-1 \* (\S+)\) (var\([\w-]+\))$/.exec(shadow);
   if (shadow && !m) throw new Error(`a shadow this check cannot read: ${shadow}`);
   return {
     kind: classesOf(e).find((c) => /^d-/.test(c)),
     edge: { width, style: width ? style : 'none', color: width ? v['border-left-color'] : '' },
     left: px(v['padding-left']), bottom: px(v['padding-bottom']),
-    over: m ? px(m[1]) : 0, under: m ? px(m[3]) : 0, shadow: m ? m[2] : '',
+    over: m ? px(m[1]) : 0, under: m ? px(m[3]) : 0, shadow: m ? m[2] : '', divider,
     by: hit.filter((h) => /^border/.test(Object.keys(h.r.decl).join(' '))).map((h) => `${h.r.file}: ${h.r.selector}`),
   };
 }
@@ -323,7 +327,7 @@ const GREEN = 'var(--cc-diff-add)';
 test('every rule this check reads is one it can match, and the sheet that draws the edges loads after chat.css', () => {
   assert.ok(RULES.length >= 15, `the page's rules for a change's lines are read (${RULES.length})`);
   const own = RULES.filter((r) => r.file === 'claude-card-diff.css');
-  assert.equal(own.length, 8, "a card's lines' start, the clear edges, the bars, the red lines, their ends and the 2px under them");
+  assert.equal(own.length, 9, "a card's lines' start, the clear edges in one column and side by side, the bars, the red lines, their ends and the 2px under them");
   for (const r of own) assert.match(r.selector, /^body(\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\) /, `${r.selector} reaches no Codex page`);
   assert.ok(at('claude-card-diff.css') > at('chat.css') && at('chat.css') >= 0);
   assert.ok(at('claude-whole-file.css') > at('claude-card-diff.css'), "a whole file's lines are drawn after them");
@@ -393,7 +397,7 @@ test("a red line is not drawn at the box's edge, and lines left out between two 
   assert.deepEqual([golf.over, golf.under, golf.bottom], [1, 0, 6], "the box's last line, the lines left out over it: its fill reaches the box's edge, no 2px more");
 });
 
-test('side by side each line has its bar in a high contrast theme but no red lines, and a dark theme keeps the line between the columns', () => {
+test('side by side each line has its bar in a high contrast theme but no red lines, and in a dark theme the clear edge, the left column drawing the line between the two', () => {
   const hc = linesOf(boxOn(), EDIT, true);
   const left = line(hc, 'def monthly(total):', 'left');
   const right = line(hc, 'monthly = lambda total: total / 12', 'right');
@@ -407,9 +411,11 @@ test('side by side each line has its bar in a high contrast theme but no red lin
     assert.deepEqual([l.over, l.under, l.shadow], [0, 0, ''], `"${l.t}" on the ${l.side} has no red lines`);
     assert.equal(l.bottom, line(dark, l.t, l.side).bottom, `nor more space under it than in a dark theme ("${l.t}" on the ${l.side})`);
   }
-  assert.deepEqual(line(dark, 'monthly = lambda total: total / 12', 'right').edge, { width: 1, style: 'solid', color: 'var(--at-hairline)' },
-    'the right column keeps chat.css\'s line between the two');
-  assert.equal(line(dark, 'def monthly(total):', 'left').edge.width, 0);
+  assert.deepEqual(line(dark, 'monthly = lambda total: total / 12', 'right').edge, { width: 2, style: 'solid', color: 'transparent' },
+    'in a dark theme the right column has the clear 2px edge of a line added or removed');
+  assert.deepEqual(line(dark, 'def monthly(total):', 'left').edge, { width: 2, style: 'solid', color: 'transparent' }, 'and so does the left');
+  assert.ok(line(dark, 'def monthly(total):', 'left').divider && !line(dark, 'monthly = lambda total: total / 12', 'right').divider,
+    'the left column draws the line between the two as its shadow (chat.css .diff-split)');
 });
 
 test("a whole file's text and a change not applied have no edge, their lines 10px in", () => {
@@ -445,8 +451,9 @@ test("the bars are the panel's green and red: the theme's added files' colour tu
   const P = 'body:not([data-agent="Codex"])';
   assert.equal(decl(P, '--cc-diff-add'), 'oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)))');
   assert.match(decl(P, '--cc-diff-del'), /^var\(--vscode-gitDecoration-deletedResourceForeground, /);
-  /* Only a dark theme's page turns its red; a high contrast page is not given vscode-dark. */
+  /* Only a dark theme's page turns its red, a high contrast page not being given vscode-dark; and a page drawn on the
+     editor's background or by the other kind's rules (body[data-ground]) takes the success and error marks. */
   const all = SHEETS.map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
-  const setters = [...all.matchAll(/([^{}]+)\{[^{}]*--cc-diff-(?:add|del):/g)].map((m) => m[1].trim());
-  assert.deepEqual(setters, [P, `body.vscode-dark${P.slice(4)}`], 'no other rule sets them');
+  const setters = [...all.matchAll(/([^{}]+)\{[^{}]*--cc-diff-(?:add|del):/g)].map((m) => m[1].trim().replace(/\s+/g, ' '));
+  assert.deepEqual(setters, [P, `body.vscode-dark${P.slice(4)}`, `body[data-ground="editor"]${P.slice(4)}, body[data-ground="both"]${P.slice(4)}`], 'no other rule sets them');
 });

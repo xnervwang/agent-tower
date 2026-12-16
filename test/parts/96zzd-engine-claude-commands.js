@@ -54,7 +54,7 @@ function stand({ configDir, cwd, commands = [], transcriptEffort = null, tags = 
         const sub = m.type === 'control_request' ? m.request.subtype : '';
         if (sub) asked.push(m.request);
         if (sub === 'initialize') {
-          answer(m.request_id, { commands, models: [{ value: 'default', resolvedModel: 'claude-fake-1' }], current_permission_mode: 'default',
+          answer(m.request_id, { commands, models: [{ value: 'default', resolvedModel: 'claude-fake-1', supportsEffort: true }], current_permission_mode: 'default',
             available_output_styles: styles, user_output_styles_dir: path.join(configDir, 'output-styles'), output_style: 'default' });
         } else if (sub === 'get_settings') answer(m.request_id, { applied: { model: 'claude-fake-1', effort }, effective: style ? { outputStyle: style } : {} });
         else if (sub === 'get_plan') answer(m.request_id, plan || { exists: false });

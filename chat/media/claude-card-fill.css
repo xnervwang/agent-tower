@@ -1,0 +1,18 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The text of a Claude Code or OpenCode request card besides its change's (claude-card-diff.css), as the Claude Code
+   panel's new look draws it where forced colours are off and a colour can be worked out from another: in a dark theme
+   each line of a command (command-lines.js) and the text of a box of what the request is about (an address, a query,
+   a host) at a lightness of at least .76 and a chroma of at most .15, each piece from its own colour. The "$" of the
+   command's box is not one of its lines and keeps its colour; while the page is read out for a screen reader the
+   command is one run of text with no lines, and keeps its colours too. A Codex page keeps its own. */
+@media (forced-colors: none) {
+  @supports (writing-mode: sideways-lr) {
+    body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line,
+    body.vscode-dark:not([data-agent="Codex"]) .permission .perm-box-text {
+      -webkit-text-fill-color: oklab(from currentColor max(l, .76) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha);
+    }
+  }
+}

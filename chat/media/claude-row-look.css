@@ -8,8 +8,9 @@
 
 /* The column's least margin, 16px, as the panel's (its --chat-margin is max(16px, half of what is left of 1280px)):
    your messages, the rows, the replies and the message box start 16px in, and so do the pinned message, the header's
-   title and the box of a program that quit. The log's right padding stays 35px. An open request is still as wide as
-   the message box: 35px less the margin wider than the log's column, where chat.css's 15px is that for a 20px margin. */
+   title and the box of a program that quit. The log's right padding is 35px on a narrow page while the rail shows
+   (below). An open request is still as wide as the message box: 35px less the margin wider than the log's column,
+   where chat.css's 15px is that for a 20px margin. */
 body:not([data-agent="Codex"]) {
   --chat-edge: 16px;
   --ask-w: min(var(--dock), calc(100% + 35px - var(--chat-edge) + var(--sb, 0px)));
@@ -30,6 +31,28 @@ body:not([data-agent="Codex"]) #pageHead {
 body:not([data-agent="Codex"]) .exit-box {
   margin-left: max(var(--chat-edge), calc((100% - var(--dock, 1280px)) / 2));
   margin-right: max(var(--chat-edge), calc((100% - var(--dock, 1280px)) / 2));
+}
+
+/* The column's right margin. The panel's column is centred: its right margin is its left one with the scrollbar inside
+   it, so that your messages, the rows, an edit's diff and the replies end where the message box does, and on a wide page
+   the column is 1280px. The rail on the right edge (agentTower.chat.conversationNavigation) needs 35px beside the
+   scrollbar, as Claude Code Plus keeps for its own, so while it is on the right margin is that much until the left one
+   is wider; with the rail turned off it is the left one, as on the panel. The pinned message ends where the column does,
+   and an open request, as wide as the message box, takes nothing more of the padding than the column leaves. */
+body:not([data-agent="Codex"]) #log {
+  padding-right: max(35px, calc((100% - var(--dock)) / 2 - var(--sb, 0px)));
+}
+body:not([data-agent="Codex"]) #pinned {
+  right: max(calc(35px + var(--sb, 0px)), calc((100% - var(--dock)) / 2));
+}
+body:not([data-agent="Codex"])[data-off~="conversationNavigation"] {
+  --ask-w: min(var(--dock), 100%);
+}
+body:not([data-agent="Codex"])[data-off~="conversationNavigation"] #log {
+  padding-right: max(0px, calc(max(var(--chat-edge), (100% - var(--dock)) / 2) - var(--sb, 0px)));
+}
+body:not([data-agent="Codex"])[data-off~="conversationNavigation"] #pinned {
+  right: max(var(--chat-edge), calc((100% - var(--dock)) / 2));
 }
 
 /* A call's row reaches 4px past its words at either side, as the panel's row does, so that the words start at the
@@ -188,6 +211,15 @@ body:not([data-agent="Codex"]).vscode-high-contrast .tool.state-aborted > .tool-
   padding-block: 1px;
   outline-color: var(--vscode-contrastBorder);
   background: none;
+}
+/* The dot of such a row, and of a call the turn left without a result, is a ring 1.5px wide in the quiet ink with
+   nothing inside it, in every theme, as the panel draws the dot of a call that ended so; a call that failed keeps its
+   red dot. */
+body:not([data-agent="Codex"]) .tool.tl:not(.state-done):has(> .tool-head > .tool-state.declined:not(:empty))::before,
+body:not([data-agent="Codex"]) .tool.tl.state-aborted::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
+  background: transparent;
 }
 
 /* Open diff on an edit's row, as the panel's new look has it, and Copy command on a command's row the same way (the
