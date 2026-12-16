@@ -190,11 +190,11 @@ test("the sheet's rules win over the page's and the card's rules for the same ma
   assert.ok(at('claude-diff-colors.css') > at('chat.css') && at('claude-diff-colors.css') > at('claude-card-diff.css') && at('chat.css') >= 0, 'the page loads it after chat.css and claude-card-diff.css');
 });
 
-/* chat.js's changeLabel on a page of `agent`, with the request card's helpers on a Claude Code or OpenCode page as the
-   page has them (MARKS). */
+/* chat.js's changeLabel, with the countRole it calls, on a page of `agent`, with the request card's helpers on a Claude
+   Code or OpenCode page as the page has them (MARKS). */
 function labelOf(agent, change) {
   const from = PAGE.indexOf('  function changeLabel(');
-  const to = PAGE.indexOf('\n  }\n', from) + 4;
+  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function countRole(', from)) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
   const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null);

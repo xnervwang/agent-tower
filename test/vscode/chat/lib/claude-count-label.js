@@ -115,12 +115,16 @@ async function run(t) {
         const v = (await until(async () => { const r = await f.evaluate(readCounts); return r.light === (kind === 'light') && r.rows.length >= calls.length ? r : null; }, 20000, 300)) || await f.evaluate(readCounts);
         check(v.agent === 'Claude Code', 'the page is a Claude Code page', v.agent);
         await judge(tt, f, v, kind, calls, 'Claude Code');
-        /* The first row with a count at the top of the log, the next two under it. */
-        await f.evaluate(() => { const s = document.querySelector('#log .tool > .tool-head > .tool-state[role="img"]'); if (s) s.closest('.tool').scrollIntoView({ block: 'start' }); });
+        /* The conversation from its top: the message, then the first rows with a count under it. */
+        await f.evaluate(() => {
+          const s = document.querySelector('#log .tool > .tool-head > .tool-state[role="img"]');
+          for (let n = s && s.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) n.scrollTop = 0;
+          if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+        });
         await tt.page.mouse.move(5, 5);
         if (kind === 'dark') {
           await shot('count-label-01-claude-dark', { features: ['claude-count-label'], part: C.EDITOR,
-            expect: 'A Claude Code conversation in Dark Modern after the turn, from the top: the row "Edit limits.js" with "+1 −1" at its right end in green and red and its two changed lines under it, the row "Write total.js" with "+3" in green and its three numbered lines, then the row "Edit table.js" with "+1,204 −31" and the start of its removed lines "old row 1", "old row 2"… The words a screen reader says for the counts ("1 line added, 1 removed") are not drawn. Not: a count written out in words, "+0" or "−0", a hyphen in place of the minus sign, or a row without its count.' });
+            expect: 'A Claude Code conversation in Dark Modern after the turn, from its top: the message "[turn:claude-count-label] Make the changes.", then the row "Edit limits.js" with "+1 −1" at its right end in green and red and its two changed lines under it, the row "Write total.js" with "+3" in green and its three numbered lines, then the row "Edit table.js" with "+1,204 −31" and the start of its removed lines "old row 1", "old row 2"… The words a screen reader says for the counts ("1 line added, 1 removed") are not drawn. Not: a count written out in words, "+0" or "−0", a hyphen in place of the minus sign, or a row without its count.' });
         } else {
           await shot('count-label-02-claude-light', { features: ['claude-count-label'], part: C.EDITOR,
             expect: 'The same rows in Light Modern, on white: "+1 −1" at the right end of "Edit limits.js", "+3" at that of "Write total.js" and "+1,204 −31" at that of "Edit table.js", in a dark green and a dark red. Not: a count written out in words, light-coloured counts, or a hyphen in place of the minus sign.' });
