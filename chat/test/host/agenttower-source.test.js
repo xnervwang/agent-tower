@@ -128,6 +128,33 @@ test('with sidebarFront, the one in front while no tab is active is the sidebar\
   assert.strictEqual(got.length, before, 'and a refocus then reports nothing');
 });
 
+test('with sidebarAhead, the sidebar brought forward after the chat tab is in front, as the Claude Code panel steps from the chat page focused last', () => {
+  let ahead = null;
+  let changed = null;
+  const made = make(fakeManager(), { sidebarFront: () => B, sidebarAhead: () => ahead, onDidChangeSidebar: (fn) => { changed = fn; return { dispose() { changed = null; } }; } });
+  const { source } = made;
+  const got = [];
+  source.onDidFocus((e) => got.push(e.sessionId));
+  control.setTabs([control.chatTab(A)], 0);
+  assert.deepStrictEqual([source.isFocused(A), source.isFocused(B)], [true, false], 'the chat tab in front while the sidebar is behind');
+  ahead = B;
+  changed();
+  assert.deepStrictEqual([source.isFocused(A), source.isFocused(B)], [false, true], 'the sidebar came forward: its conversation is in front, though the tab is still the active one');
+  assert.deepStrictEqual(got, [B], 'and is reported');
+  changed();
+  assert.deepStrictEqual(got, [B], 'once');
+  made.refocus();
+  assert.deepStrictEqual(got.slice(-1), [B], 'a refocus reports it too');
+  ahead = '';
+  assert.deepStrictEqual([source.isFocused(A), source.isFocused(B)], [false, false], 'the sidebar in front with no conversation: none of them');
+  ahead = null;
+  changed();
+  assert.deepStrictEqual([source.isFocused(A), got.slice(-1)], [true, [A]], 'the tab came forward again, which is reported');
+  ahead = B;
+  control.setTabs([control.fileTab('/w/a.txt'), control.chatTab(A)], 0);
+  assert.strictEqual(source.isFocused(B), false, 'a tab not ours in front puts the sidebar behind whatever it was');
+});
+
 test('focus reports and refocus fire onDidFocus', () => {
   const made = make(fakeManager());
   const got = [];

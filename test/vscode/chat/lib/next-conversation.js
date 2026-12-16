@@ -1,0 +1,141 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Agent Tower's Next Conversation and Previous Conversation with a conversation in the chat page in the side bar
+ * (chat/src/host/chat-sidebar.js), on the fake backend. From a chat tab, Next lands on the sidebar's conversation and the
+ * next Next goes on to the row after it, though the tab is still VS Code's active tab: the step starts from the chat page
+ * brought forward last, as the Claude Code panel's Next Session does. A click into a chat tab's page puts the step back
+ * on that tab. With the sidebar emptied while New Conversation starts Claude Code, the empty view's new conversation
+ * with no message is passed over from a tab, and is where the step starts once its page has the focus.
+ */
+const SCHEME = 'agenttowerchat-session:';
+const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
+const EDITOR = '#workbench\\.parts\\.editor';
+const LIST = '#workbench\\.parts\\.sidebar';
+
+/* t: { page, call, ext, check, shot, until, sleep, chatUris } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, sleep, chatUris } = t;
+  const exec = (command, arg) => call('return vscode.commands.executeCommand(arg[0], arg[1]);', [command, arg]);
+  const state = () => ext('return api.test.sidebar();');
+  const snapshot = (id) => ext('return api.test.snapshot(arg);', id);
+  const where = await state();
+  const part = where && PARTS[where.viewId];
+  check(!!part, 'the chat pages have a sidebar view', where);
+  if (!part) return;
+  const activeId = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
+  /* The frame with `selector` whose webview lies over `area` of the window. */
+  const pageIn = (area, selector, ms = 20000) => until(async () => {
+    const box = await page.locator(area).first().boundingBox().catch(() => null);
+    if (!box) return null;
+    for (const fr of page.frames()) {
+      try {
+        if (!(await fr.$(selector))) continue;
+        let top = fr;
+        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+        const el = top.parentFrame() ? await top.frameElement() : null;
+        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+        if (b && b.width > 50 && b.x + b.width / 2 >= box.x && b.x + b.width / 2 <= box.x + box.width
+          && b.y + b.height / 2 >= box.y && b.y + b.height / 2 <= box.y + box.height) return fr;
+      } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms);
+  /* Agent Tower's session list, shown once in the primary side bar, and the id of its row in front. */
+  let list = null;
+  const showList = async () => {
+    await exec('workbench.view.extension.agentTowerSessions').catch(() => {});
+    list = await until(async () => {
+      for (const f of page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('.sl-root .sl-new'))) return f; } catch (_) { /* not it */ } }
+      return null;
+    }, 30000);
+    return list;
+  };
+  const current = () => (list ? list.evaluate(() => {
+    const r = document.querySelector('.sl-section:not([data-key="closed"]) .sl-row.sl-current');
+    try { return r ? JSON.parse(r.dataset.key)[1] : ''; } catch (_) { return ''; }
+  }).catch(() => '') : '');
+  const listed = () => (list ? list.evaluate(() => [...document.querySelectorAll('.sl-section:not([data-key="closed"]):not([data-key="archived"]) .sl-row')]
+    .map((r) => { try { return JSON.parse(r.dataset.key)[1]; } catch (_) { return ''; } })).catch(() => []) : []);
+  /* A conversation with one message and its reply: in a tab, or in the sidebar. */
+  const made = async (inSidebar) => {
+    const before = inSidebar ? (((await state()) || {}).current || '') : await activeId();
+    await exec(inSidebar ? 'agentTower.chat.newConversationInSidebar' : 'agentTower.chat.newOpenCodeConversation').catch(() => {});
+    const id = await until(async () => { const now = inSidebar ? (((await state()) || {}).current || '') : await activeId(); return now && now !== before ? now : null; }, 30000);
+    if (!id) return '';
+    await ext('return api.test.send(arg[0], arg[1]);', [id, `Reply with only the word ${inSidebar ? 'side' : 'tab'}.`]);
+    await until(async () => { const s = await snapshot(id); return !!s && s.activity === 'stopped' && !!s.lastReplyAt; }, 30000);
+    return id;
+  };
+  const step = async (dir) => { await exec(dir > 0 ? 'agentTower.nextConversation' : 'agentTower.previousConversation').catch(() => {}); await sleep(1500); };
+  const now = async () => ({ list: await current(), tab: await activeId(), sidebar: ((await state()) || {}).current || '' });
+
+  // N1. Three conversations: T0 in a tab, then S in the sidebar, then T in a tab, which the list shows newest first.
+  await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return true;').catch(() => {});
+  const T0 = await made(false);
+  const S = await made(true);
+  const T = await made(false);
+  check(!!T0 && !!S && !!T, 'two conversations in tabs and one in the sidebar, each with a reply', { T0, S, T });
+  if (!T0 || !S || !T) return;
+  if (!(await showList())) { check(false, "Agent Tower's session list opens"); return; }
+  const order = await until(async () => { const ids = await listed(); const at = [T, S, T0].map((x) => ids.indexOf(x)); return at.every((x) => x >= 0) && at[0] + 1 === at[1] && at[1] + 1 === at[2] ? ids : null; }, 20000);
+  check(!!order, 'the list has them in a row, the newest first: T, the sidebar\'s S, T0', await listed());
+  if (!order) return;
+
+  // N2. From T's tab, Next brings the sidebar forward with S; the next Next goes on to T0 though T's tab stays the active tab.
+  await exec('agentTower.chat.openConversation', T).catch(() => {});
+  check(!!await until(async () => ((await current()) === T) || null, 10000), 'with T\'s tab in front the list has T in front', await now());
+  await step(1);
+  const atS = await until(async () => { const n = await now(); return n.list === S && n.sidebar === S ? n : null; }, 10000);
+  check(!!atS, 'Next from T shows S in the sidebar and puts it in front in the list', await now());
+  await shot('next-01-sidebar', { features: ['next conversation'], part: part,
+    expect: 'The side bar holds the chat page of the conversation whose message is "Reply with only the word side." and its reply "side"; Next Conversation brought it there from the tab to the left.' });
+  await step(1);
+  const atT0 = await until(async () => { const n = await now(); return n.list === T0 && n.tab === T0 ? n : null; }, 10000);
+  check(!!atT0, 'the next Next goes on past S to T0\'s tab, rather than coming back to S', await now());
+  await shot('next-02-past-sidebar', { features: ['next conversation'], part: LIST,
+    expect: 'Agent Tower\'s session list in the primary side bar, with the conversation of the active chat tab marked as the one in front (its row highlighted); the conversation in the chat sidebar on the right is not the highlighted row.' });
+
+  // N3. Previous goes back to S in the sidebar; a click into T0's page puts the step back on T0.
+  await step(-1);
+  check(!!await until(async () => ((await current()) === S) || null, 10000), 'Previous from T0 goes back to S in the sidebar', await now());
+  const tabPage = await pageIn(EDITOR, '#input');
+  if (tabPage) await tabPage.click('#log').catch(() => tabPage.click('#input').catch(() => {}));
+  check(!!tabPage && !!await until(async () => ((await current()) === T0) || null, 10000), 'a click into T0\'s page puts it in front again', await now());
+
+  // N4. The sidebar emptied while New Conversation starts Claude Code: the empty view's new conversation has no message.
+  const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
+  await setEngine('claude');
+  await exec('agentTower.chat.closeSidebarConversation').catch(() => {});
+  const N = await until(async () => ((await state()) || {}).standby || null, 20000);
+  if (!N) {
+    console.log('  note  the empty view held no new conversation of Claude Code here; the steps that pass over it are left out');
+  } else {
+    const U = await made(false);
+    const rows = U ? await until(async () => { const ids = await listed(); return ids.indexOf(U) >= 0 && ids.indexOf(N) === ids.indexOf(U) + 1 && ids.indexOf(T) === ids.indexOf(N) + 1 ? ids : null; }, 20000) : null;
+    check(!!rows, 'a new tab U, then the sidebar\'s new conversation N, then T: newest first', { U, N, T, rows: await listed() });
+    if (rows) {
+      await exec('agentTower.chat.openConversation', U).catch(() => {});
+      check(!!await until(async () => ((await current()) === U) || null, 10000), 'with U\'s tab in front the list has U in front', await now());
+      await step(1);
+      check(!!await until(async () => { const n = await now(); return n.list === T && n.tab === T ? n : null; }, 10000),
+        'Next from U passes over the sidebar\'s new conversation, which has no message, to T', await now());
+      await shot('next-03-past-new', { features: ['next conversation'], part: LIST,
+        expect: 'Agent Tower\'s session list with a "New conversation" row near the top that is not highlighted, and the row of the active chat tab, below it, marked as the one in front.' });
+      const sidePage = await pageIn(part, '#input');
+      if (sidePage) await sidePage.click('#log').catch(() => sidePage.click('#input').catch(() => {}));
+      check(!!sidePage && !!await until(async () => ((await current()) === N) || null, 10000), 'a click into the sidebar\'s page puts its new conversation in front', await now());
+      await step(-1);
+      check(!!await until(async () => { const n = await now(); return n.list === U && n.tab === U ? n : null; }, 10000),
+        'and Previous from there is U, the row before it', await now());
+    }
+  }
+  await setEngine('opencode');
+  await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  check(!(await chatUris()).some((u) => u.startsWith(`${SCHEME}/${T}`)), 'its tabs close again at the end', await chatUris());
+}
+
+module.exports = { run };

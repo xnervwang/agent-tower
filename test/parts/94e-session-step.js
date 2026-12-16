@@ -6,7 +6,9 @@
 /*
  * Agent Tower: Next Conversation and Previous Conversation, as the Claude Code panel's Next and Previous Session: the
  * row after or before the one in front, in the order the session list shows its groups and Ungrouped, from the last
- * round to the first, and with none of them in front the first or the last; Recently closed and Archived are left out.
+ * round to the first, and with none of them in front the first or the last; Recently closed and Archived are left out,
+ * and so is a row with no message yet unless it is the one in front. test/parts/94e-session-step-front.js goes through
+ * the commands in a window.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,9 +31,16 @@ module.exports = async ({ eq, root }) => {
   eq(stepped(model('z:9'), -1), 'b:1', 'an archived one in front is none of them: previous gives the last');
   eq(stepped({ front: '', sections: [] }, 1), '', 'no rows: nothing');
   eq(stepped(null, 1), '', 'no model: nothing');
+  eq(stepped(model('a:1'), 1, { front: 'b:1' }), 'a:1', 'the front given goes before the model\'s');
+  eq(stepped(model('a:1'), 1, { front: '' }), 'a:1', 'and none given in front means none');
+  const blank = (k) => k === 'a:2';
+  eq(stepped(model('a:1'), 1, { skip: blank }), 'b:1', 'a row skip() holds for is passed over');
+  eq(stepped(model('b:1'), -1, { skip: blank }), 'a:1', 'both ways');
+  eq([stepped(model('a:2'), 1, { skip: blank }), stepped(model('a:2'), -1, { skip: blank })], ['b:1', 'a:1'], 'unless it is the one in front, where the step starts');
   const host = fs.readFileSync(path.join(root, 'src', 'session-list-host.js'), 'utf8');
-  eq(/nextConversation: \(\) => \{ const k = stepped\(list\.model\(\), 1\); return k \? list\.open\(k\) : undefined; \},/.test(host), true, 'the command opens it');
-  eq(/previousConversation: \(\) => \{ const k = stepped\(list\.model\(\), -1\); return k \? list\.open\(k\) : undefined; \},/.test(host), true, 'and the other');
+  eq(/nextConversation: \(\) => step\(1\),/.test(host) && /previousConversation: \(\) => step\(-1\),/.test(host), true, 'the commands step both ways');
+  eq(/const k = stepped\(list\.model\(\), dir, \{ front: list\.frontNow\(\), skip \}\);\n    return k \? list\.open\(k\) : undefined;/.test(host), true,
+    'from the conversation in front now, and open the one they land on');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   eq(['agentTower.nextConversation', 'agentTower.previousConversation'].map((id) => (pkg.contributes.commands.find((c) => c.command === id) || {}).title),
     ['Agent Tower: Next Conversation', 'Agent Tower: Previous Conversation'], 'both in package.json');

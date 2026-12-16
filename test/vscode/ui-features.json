@@ -127,5 +127,5 @@
     "steps": ["update-notice"], "looks": ["update-notice-window", "update-notice-cli"], "settings": [], "commands": [], "views": [] },
   { "id": "next-previous-conversation", "what": "Agent Tower: Next Conversation and Previous Conversation open the conversation after or before the one in front, in the order the Conversations sidebar shows its groups and Ungrouped, as the Claude Code panel's Next and Previous Session do",
     "steps": [], "looks": [], "settings": [], "commands": ["agentTower.nextConversation", "agentTower.previousConversation"], "views": [],
-    "notInWindow": "No step of the window test runs them. test/parts/94e-session-step.js covers the order, the step round from the last to the first and the command's open." }
+    "notInWindow": "No step of this window test runs them; the chat window test's next-conversation step (test/vscode/chat/lib/next-conversation.js) runs them with a conversation in the chat sidebar. test/parts/94e-session-step.js covers the order, the step round from the last to the first and the passing over of a conversation with no message, and test/parts/94e-session-step-front.js the conversation in front they step from." }
 ]

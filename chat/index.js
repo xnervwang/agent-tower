@@ -1144,6 +1144,16 @@ function start(context, log, gate, channel, core) {
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); noteAddTarget(); } };
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
+    /* A chat tab coming forward puts the sidebar behind it, and a page taking the focus puts its own in front
+       (src/host/chat-sidebar.js aheadOne()). */
+    {
+      const tell = (fn) => { try { fn(); } catch (_) { /* no sidebar yet */ } };
+      const tabAhead = () => { if (panel.inSidebar !== true && panel.active) tell(() => sidebar.tabInFront()); };
+      const offAhead = [panel.onDidChangeViewState(tabAhead),
+        panel.webview.onDidReceiveMessage((m) => { if (m && m.type === 'pageFocused') tell(() => sidebar.pageFocused(panel)); })];
+      tabAhead();
+      panel.onDidDispose(() => { for (const d of offAhead) d.dispose(); });
+    }
     const draft = drafts.get(entry.id);
     if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
@@ -1820,13 +1830,19 @@ function start(context, log, gate, channel, core) {
     tell('This conversation was taken over by another VS Code window.');
   });
 
+  /* Brings page `p` of a conversation forward. A chat tab's puts the sidebar behind it, which revealing a tab already in
+     front does not tell by itself; the sidebar's page tells the sidebar (src/host/chat-sidebar.js viewPanel). */
+  function bringForward(p) {
+    if (!sidebar.isSidebar(p)) sidebar.tabInFront();
+    p.reveal(p.viewColumn);
+  }
   /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
      with `where` 'sidebar', in the sidebar. A tab or sidebar there that shows only why the conversation did not open
      tries to open it again. Returns false when another window has it open and does not let go. A new tab goes where
      placeChat() puts it, `fromList` for a conversation picked in a list. */
   async function openSession(id, where = 'tab', { fromList = false, viewColumn = 0 } = {}) {
     const panel = manager.panelOf(id);
-    if (panel) { panel.reveal(panel.viewColumn); return true; }
+    if (panel) { bringForward(panel); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
     if (where === 'sidebar') {
       const shown = await sidebar.open(id);
@@ -3213,6 +3229,8 @@ function start(context, log, gate, channel, core) {
     openUnshown: (id) => openUnshown(id),
     show: (id) => showPage(id),
     sidebarFront: () => sidebar.visibleOne(),
+    sidebarAhead: () => sidebar.aheadOne(),
+    onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
     isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
@@ -3230,7 +3248,7 @@ function start(context, log, gate, channel, core) {
        as openSession() brings it. */
     reveal: async (id) => {
       const p = manager.panelOf(id);
-      if (p) { p.reveal(p.viewColumn); return true; }
+      if (p) { bringForward(p); return true; }
       return chatTabs(id).length > 0 ? (await openSession(id)) === true : false;
     },
     openHere: (id) => openSession(id),
@@ -3414,7 +3432,7 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
-        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
+        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
