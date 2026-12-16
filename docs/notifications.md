@@ -32,7 +32,7 @@ Hover over the status bar entry to see the list. Click it to focus the **Convers
 
 The list starts with `N conversations need you:`. Under `Waiting for your answer to a question in their plan:`, each line reads `<title> · N questions`.
 
-Under `Waiting for you to approve something or answer:`, the title is followed by what the conversation is waiting for in parentheses, such as `(approve Bash: npm test)`. If its plan also has questions for you, the line includes ` · N questions`.
+In the `Waiting for you to approve something or answer:` group, the title is followed by what the conversation is waiting for in parentheses, such as `(approve Bash: npm test)`. If its plan also has questions for you, the line includes ` · N questions`.
 
 Each group lists up to 10 conversations, then a line such as `and 3 more` for the rest. For a conversation from another project, the line ends with ` · in <project>`, or ` · in another project` if the project's name isn't known.
 
@@ -112,7 +112,7 @@ Select **Open** to bring the conversation, and its VS Code window, to the front.
 
 If you closed the tab and its agent is still running in Agent Tower's background process, **Open** reopens the tab in your current window right away. Otherwise, Agent Tower asks the other windows where the conversation is open and waits up to 5 seconds for a reply.
 
-When no window shows the conversation, Agent Tower opens its own Claude Code, Codex or OpenCode conversation in your current window. A conversation added by another extension opens there only if that extension can open it. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
+When no window shows the conversation, Agent Tower opens its own Claude Code, Codex or OpenCode conversation in your current window. A conversation added by another extension opens there only if that extension can open it. If it can't, you see `"<title>" is not open in any VS Code window on this machine.`
 
 ## Turn notifications off
 

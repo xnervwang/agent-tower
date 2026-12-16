@@ -30,9 +30,9 @@ A crown follows the title when the conversation manages at least one other conve
 
 The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
 
-You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list, or **Untick it** for one conversation.
+You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list.
 
-You may also see `, K observed`. This counts conversations on the list that this supervisor doesn't lead.
+`, K observed` can also follow the count. It counts conversations on the list that this supervisor doesn't lead.
 
 ### Groups of rows
 
@@ -44,7 +44,7 @@ Within each group, ticked rows come before the fainter unticked ones, and each s
 
 Use the box beside a group name to tick or untick every conversation in that group that isn't a supervisor. A count such as `1/2` means one of the group's two rows is ticked.
 
-The group box shows a dash when only some rows are ticked. When every row is a supervisor, the box is greyed out and its hover reads `Every conversation here is a supervisor`.
+The group box shows a dash when only some rows are ticked. When every row is a supervisor, the box is greyed out.
 
 ### What a row shows
 
@@ -102,7 +102,7 @@ Use **Clear** to untick every conversation on the list. With both switches off, 
 
 A list holds up to 100 conversations. When you tick a row on a full list, the panel makes room by unticking the least recently active conversation among those that aren't in use.
 
-A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as in use for an hour after you add it to the list.
+A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work of its own. It also counts as in use for an hour after you add it to the list.
 
 When all 100 conversations are in use, the row stays unticked and you'll see `Not ticked: <reason>.` A line under the heading reads `This list is full at 100 conversations, all of them in use; untick one first.`
 
@@ -130,7 +130,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and the request must be one you typed there in the last 30 minutes. One request moves up to 100 conversations: those the supervisor leads and those on its list that have no lead.
 
-The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives and gets one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
+The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
 
 Agent Tower gives a reason for each conversation it doesn't move:
 
@@ -228,7 +228,7 @@ A supervisor gets a notice when a turn it started with a message ends. If you ty
 
 A notice that a turn ended gives the conversation's brief status or the first lines of its reply. When you start a turn by typing directly in the conversation, the lead hears about it only if its own plan waits on the conversation or the conversation has a current or past question for you. That notice quotes the first line you typed, up to 200 characters.
 
-Background work can keep running after a turn. When that work ends, the supervisor whose message started the turn and any supervisor whose plan waits on the conversation get a notice, provided no new turn has started.
+Background work can keep running after a turn. When that work ends, a notice goes to the supervisor whose message started the turn and to any supervisor whose plan waits on the conversation, unless a new turn has started.
 
 ### When a conversation stops
 
