@@ -286,13 +286,13 @@ async function run(t) {
 
         /* The pictures: each page in each theme with the focus in the box; on a Claude Code page in Dark Modern the box
            at rest and in plan mode too. */
-        const edgeWords = agent === 'claude' && which !== 'hc' ? `a thin ${which === 'light' ? 'darker, clay-coloured orange' : 'orange'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : 'blue focus colour'}`;
+        const edgeWords = agent === 'claude' && which !== 'hc' ? `a thin ${which === 'light' ? 'darker, clay-coloured orange' : 'orange'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
         const ground = which === 'hc' ? 'black like the page, with' : which === 'light' ? 'white like the page, with' : 'a dark grey a little lighter than the page, with';
         await f.evaluate(readBox, { focus: true }).catch(() => null);
         await picture(`${agent} ${which}`, `A new ${NAMES[agent]} conversation's chat tab in ${THEME_NAMES[which]}, a little under 400 pixels wide, empty, beside an empty editor group. At the bottom the message box with the caret in it: ${ground} ${edgeWords} all round, its corners clearly rounded, and no shadow or glow around it. The row of buttons under the text is inside the box. No dialog covers or dims the page.`);
         if (agent === 'claude' && which === 'dark') {
           await f.evaluate(readBox, { focus: false }).catch(() => null);
-          await picture('claude dark rest', 'The same Claude Code chat tab in Dark Modern with the focus out of the message box: the box a dark grey a little lighter than the page, its edge a faint thin grey line all round, no orange anywhere on it, no shadow around it.');
+          await picture('claude dark rest', 'The same Claude Code chat tab in Dark Modern with the focus out of the message box: the box a dark grey a little lighter than the page, its edge a faint thin grey line all round with no orange in it (the send button keeps its faint orange), no shadow around it.');
           await f.evaluate((v) => { const s = document.getElementById('mode'); if (s && [...s.options].some((o) => o.value === v)) { s.dataset.testWas = s.value; s.value = v; } }, 'plan').catch(() => {});
           await picture('claude dark plan', 'The same Claude Code chat tab in Dark Modern, the mode in use plan mode, with the focus out of the message box: the box a dark grey a little lighter than the page, its thin edge a dull blue grey, bluer than a plain grey line but far fainter than a bright blue, and no shadow around it.');
           await f.evaluate(() => { const s = document.getElementById('mode'); if (s && s.dataset.testWas !== undefined) { s.value = s.dataset.testWas; delete s.dataset.testWas; } }).catch(() => {});
