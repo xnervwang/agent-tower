@@ -1024,8 +1024,11 @@
  * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
  * A 'document' is a PDF or a text file sent with the message (send's extra.documents): `name` is the file's name
  * ('Document' when it had none), `mediaType` 'application/pdf' or 'text/plain', and `size` its bytes; it carries
- * none of the file, live or replayed.
- * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number }} Attachment
+ * none of the file, live or replayed, but a long paste of a Claude Code message (DocumentAttachment `pasted`), which
+ * carries the paste's whole `text` for the page to open: live, from the userMessage the message is sent with on, and
+ * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
+ * pastesRestored()), named Pasted text.
+ * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 
 /**
@@ -1043,7 +1046,11 @@
  * test), named as its card shows it rather than by a file; a Claude Code message sends it with the context Claude
  * Code's panel gives such a text (src/engines/claude/attachments.js EDITOR_CONTEXT), and the other engines as any text
  * file.
- * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string, context?: 'editor' }} DocumentAttachment
+ * `pasted` marks a text the page made of a long paste, named Pasted text; a Claude Code message sends it as Claude
+ * Code's panel sends a paste, as a text block in its place and listed in the message's inline_pastes, so that Claude
+ * Code tells the model it was pasted (src/engines/claude/attachments.js wireContentOf()), and the other engines as any
+ * text file.
+ * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string, context?: 'editor', pasted?: true }} DocumentAttachment
  */
 
 /**
