@@ -155,6 +155,7 @@ const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
 const windowEntries = require('./src/shared/window-entries');
+const windowSessions = require('./src/host/window-sessions');
 const { ownDomain } = require('./src/claude-workplan/pythons');
 const { writeAtomic } = require('./src/shared/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
@@ -3278,11 +3279,18 @@ function start(context, log, gate, channel, core) {
      changed, and otherwise once a minute. */
   /* This window's entry in each agent's plan folder, listing the conversations of that agent shown here: OpenCode's
      always; Claude Code's and Codex's while its home folder exists. A switch that moves an agent's plan folder moves
-     the entry with it. */
+     the entry with it. A chat tab VS Code restored and has not shown since counts as shown, as it does in this
+     window's own list (src/host/window-sessions.js), under the agent this window knows for it or its tab's record
+     kept. */
+  const recordedEngine = (id) => (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
+  const pagelessTabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+    .filter((t) => ap.isChatTab(t) && !editor.resolved(t.input.uri)).map((t) => ap.sessionOfUri(t.input.uri)).filter(Boolean);
   const entryOf = (engine) => () => ({ name: vscode.workspace.name || '',
     pageAt: pageHeardAt ? pageHeardAt - (pageHeardAt % PAGE_AT_STEP_MS) : undefined,
     folders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath),
-    sessions: manager.ids().filter((id) => manager.panelOf(id) && (backend.engineOf(id) || 'opencode') === engine) });
+    sessions: windowSessions.shownSessions(engine, {
+      open: manager.ids().filter((id) => manager.panelOf(id)).map((id) => ({ id, engine: backend.engineOf(id) || 'opencode' })),
+      tabs: pagelessTabs(), engineOf: (id) => engineKnown(id) || hostEngine(id) || recordedEngine(id) }) });
   const entryPlaces = [{ engine: 'opencode', dir: () => workplan.planDir() },
     ...engineAgents.AGENTS.map((a) => ({ engine: a.engine, dir: () => engineAgents.planDirFor(a),
       home: () => a.home(process.env, require('os').homedir()) }))];
