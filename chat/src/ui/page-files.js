@@ -96,6 +96,9 @@ const STYLES = Object.freeze([
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
+  /* The lit row of the model menu of a Claude Code or OpenCode page and the model button while it names it, after
+     chat.css, claude-look.css, effort-slider.css and claude-model-pill.css, whose rules for them it adds to. */
+  ['media', 'model-menu-focus.css'],
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
@@ -138,6 +141,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'side-question.js'],
   ['media', 'claude-find.js'],
   ['media', 'effort-slider.js'],
+  ['media', 'model-menu-focus.js'],
   ['media', 'bookmarks-panel.js'],
   ['media', 'learn.js'],
   ['media', 'subagent-unread.js'],

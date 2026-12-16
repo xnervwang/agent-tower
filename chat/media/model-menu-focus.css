@@ -1,0 +1,66 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The lit row of a Claude Code or OpenCode page's model menu, which the keys move while the model button (or the
+   filter box) keeps the focus (media/model-menu-focus.js), as the Claude Code panel's new look draws it: the Effort row
+   and a switch's row lit as a row of models is, on the list's fill, a rounded box inset 5px in the menu; while the keys
+   moved it last the lit row has the focus's ring 1px inside it (2px wide and 2px inside in a high contrast theme), none
+   under the pointer or after a press (data-pointer-leads, data-pressed-last), and a clear one while the effort slider
+   has the keys, the contrast edge in a high contrast theme. The model button, whose focus the lit row then shows, draws
+   no ring of its own, a dashed one of the focus colour in a high contrast theme. A Codex page keeps Codex's menu. The
+   sheet comes after chat.css, claude-look.css, effort-slider.css and claude-model-pill.css, whose rules for the rows
+   and the button it adds to. */
+
+/* The Effort row's box: the row 26px high under the line over it, as a switch's row, inset as the rows of the list. */
+body:not([data-agent="Codex"]) #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
+  content: '';
+  position: absolute;
+  inset: 5px 5px 0;
+  z-index: -1;
+  border-radius: 4px;
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) #modelMenu > .model-effort-box:has(> .model-effort-label.active):has(+ .model-switch-box[hidden])::after {
+  bottom: 5px;
+}
+body:not([data-agent="Codex"]) #modelMenu .model-switch.active,
+body:not([data-agent="Codex"]) #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
+  background: var(--vscode-list-activeSelectionBackground);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .model-switch.active,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
+  background: var(--at-fill);
+}
+
+/* The focus's ring round the lit row. */
+body:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads], [data-pressed-last]) :is(.menu-item, .model-switch).active:not(:hover),
+body:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads], [data-pressed-last]) > .model-effort-box:not(:hover):has(> .model-effort-label.active)::after {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads]) :is(.menu-item, .model-switch).active,
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads]) > .model-effort-box:has(> .model-effort-label.active)::after {
+  outline: 2px solid var(--at-accent);
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active,
+body:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) > .model-effort-box:has(> .model-effort-label.active)::after {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active,
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) > .model-effort-box:has(> .model-effort-label.active)::after {
+  outline-color: var(--vscode-contrastBorder);
+}
+
+/* The model button while it names the lit row. */
+@media (forced-colors: none) {
+  body:not([data-agent="Codex"]) #tools .model-pill #model[aria-activedescendant]:focus-visible {
+    outline: none;
+  }
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model[aria-activedescendant]:focus-visible {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}

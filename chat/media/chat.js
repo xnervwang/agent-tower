@@ -10600,9 +10600,24 @@
      itself, as the Claude Code panel's model menu passes over its list; with the Effort label passed over too (renderEffort),
      one Tab from the menu reaches the effort slider. */
   if (AGENT !== 'Codex') modelList.tabIndex = -1;
+  /* On a Claude Code or OpenCode page the keys stay where they are while the menu is open (media/model-menu-focus.js),
+     as the Claude Code panel's model button keeps them: on the model button, a combobox named as the panel's that names
+     the lit row of the list, or on an OpenCode page in the filter box; the menu is no dialog of its own. */
+  const MF = AGENT !== 'Codex' && window.ModelMenuFocus ? window.ModelMenuFocus : null;
+  const keyHolder = () => (modelFilter.hidden ? modelSel : modelFilter);
+  if (MF) {
+    modelMenu.removeAttribute('role');
+    modelMenu.removeAttribute('aria-label');
+    modelList.id = 'modelList';
+    keyHolder().setAttribute('role', 'combobox');
+    if (modelFilter.hidden) modelSel.setAttribute('aria-label', 'Switch model or effort');
+    else { modelFilter.setAttribute('aria-autocomplete', 'list'); modelFilter.setAttribute('aria-expanded', 'true'); }
+  }
   /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
   const modelTitle = el('div', 'model-menu-title', 'Model');
   const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
+  /* The list is named by it, as the panel's list by its header. */
+  if (MF) { modelTitle.id = 'modelTitle'; modelList.setAttribute('aria-labelledby', 'modelTitle'); }
   /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
      (composer.js claudeCurrent). */
   const menuCurrent = () => {
@@ -10647,8 +10662,12 @@
   /* The efforts under the model list, the current one lit (effortSteps). A Codex page's are the stops of Codex's slider
      by Codex's names, with Codex's Persistent after them (codex-chrome.js effortRow). */
   const effortBox = el('div', 'model-effort-box');
-  effortBox.setAttribute('role', 'group');
-  effortBox.setAttribute('aria-label', 'Effort');
+  /* A group on a Codex page; on another page's the Effort row is a row of the list and the slider, named Effort, stands
+     alone, as the panel's. */
+  if (!MF) {
+    effortBox.setAttribute('role', 'group');
+    effortBox.setAttribute('aria-label', 'Effort');
+  }
   modelMenu.appendChild(effortBox);
   const effortShown = () => { const e = effortNow(); return CH ? CH.effortRow(e) : e; };
   function renderEffort() {
@@ -10664,6 +10683,9 @@
     /* No stop of Tab beside the slider, as the panel's Effort row, a row of the menu and no button, is none. */
     if (ES) label.tabIndex = -1;
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
+    /* Where the levels are a slider (a Claude Code or OpenCode page), a row of the list to the keys and a screen reader,
+       as the panel's Effort row is (modelRows). */
+    if (ES) label.setAttribute('role', 'option');
     effortBox.title = e.fixed || '';
     /* A slider that had the focus has it again once drawn with the level its keys took. */
     const was = document.activeElement;
@@ -10725,8 +10747,11 @@
   const SLASH_SWITCHES = Object.freeze({ ultracode: { name: 'ultracode', icon: 'rocket' }, thinking: { name: 'thinking', icon: 'lightbulb' },
     switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
   const switchBox = el('div', 'model-switch-box');
-  switchBox.setAttribute('role', 'group');
-  switchBox.setAttribute('aria-label', 'Model switches');
+  /* A group on a Codex page; on another page's its rows are rows of the list (modelRows). */
+  if (!MF) {
+    switchBox.setAttribute('role', 'group');
+    switchBox.setAttribute('aria-label', 'Model switches');
+  }
   modelMenu.appendChild(switchBox);
   function switchesNow() {
     return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
@@ -10743,6 +10768,9 @@
       row.type = 'button';
       row.dataset.option = o.id;
       row.setAttribute('role', 'switch');
+      /* On a Claude Code or OpenCode page a row of the list, checked or not, that the keys light and no stop of Tab, as
+         the panel's Ultracode row (modelRows). */
+      if (MF) { row.setAttribute('role', 'option'); row.tabIndex = -1; }
       row.setAttribute('aria-checked', on ? 'true' : 'false');
       /* Only the name, as the Claude Code panel's model menu has it; what the switch does is its tooltip. */
       const words = el('span', 'model-switch-words');
@@ -10754,11 +10782,14 @@
       return row;
     }));
   }
-  switchBox.addEventListener('click', (e) => {
-    const row = e.target.closest('button.model-switch');
-    if (!row) return;
+  /* A switch's row clicked, or taken with Enter or Space while lit (activateModelRow), asks for the other value. */
+  function flipSwitch(row) {
     const o = switchesNow().find((x) => x.id === row.dataset.option);
     if (o) api.postMessage({ type: 'setOption', id: o.id, value: o.value === 'on' ? 'off' : 'on' });
+  }
+  switchBox.addEventListener('click', (e) => {
+    const row = e.target.closest('button.model-switch');
+    if (row) flipSwitch(row);
   });
 
   function applyModels(m) {
@@ -10859,13 +10890,17 @@
     markModel();
   }
 
-  const modelRows = () => [...modelMenu.querySelectorAll('.model-action, .model-row, .model-variant')].filter((r) => !r.closest('[hidden]'));
+  /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
+     go on to its Effort and Ultracode rows. */
+  const ROWS = MF ? '.model-action, .model-row, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-row, .model-variant';
+  const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
 
   /* Only the list scrolls to the highlighted row: scrollIntoView would move the page too. */
   function markModel() {
     const rows = modelRows();
     modelIndex = Math.max(0, Math.min(modelIndex, rows.length - 1));
     rows.forEach((r, i) => r.classList.toggle('active', i === modelIndex));
+    if (MF) MF.mark({ rows, index: modelIndex, holder: keyHolder(), list: modelList, open: !modelMenu.hidden });
     const a = rows[modelIndex];
     if (!a || !modelList.contains(a)) return;
     /* The first row lit shows the list from its top, with what heads it. */
@@ -10898,7 +10933,8 @@
     const i = modelRows().findIndex((r) => r.dataset.modelId === current || (r.dataset.action === 'default' && r.classList.contains('current')));
     modelIndex = i >= 0 ? i : 0;
     markModel();
-    (modelFilter.hidden ? modelMenu : modelFilter).focus();
+    /* A Claude Code page's model button keeps the keys, as the panel's. */
+    (MF ? keyHolder() : modelFilter.hidden ? modelMenu : modelFilter).focus();
   }
 
   function closeModels(refocus) {
@@ -10906,6 +10942,7 @@
     modelMenu.hidden = true;
     if (CH) CH.modelsClosed();
     modelSel.setAttribute('aria-expanded', 'false');
+    if (MF) markModel();
     if (refocus) input.focus();
   }
 
@@ -10919,6 +10956,14 @@
 
   function activateModelRow(row) {
     if (!row) return;
+    /* The Effort row takes the next level and a switch's row its other value, the menu staying open, as the panel's. */
+    if (row.classList.contains('model-effort-label')) {
+      const now = effortShown();
+      const next = now ? C.nextEffort(now) : '';
+      if (next) pickEffort(next);
+      return;
+    }
+    if (row.classList.contains('model-switch')) { flipSwitch(row); return; }
     if (row.dataset.family) { toggleFamily(row.dataset.family); return; }
     closeModels(true);
     if (row.dataset.action === 'reload') {
@@ -10957,9 +11002,11 @@
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !modelFilter.value && row && row.dataset.family) {
       e.preventDefault();
       toggleFamily(row.dataset.family, e.key === 'ArrowRight');
-    } else if (ES && modelFilter.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden && (!row || row.classList.contains('current'))) {
-      /* In a list with no filter box (a Claude Code page's) Left and Right with the model in use lit move the effort, as
-         the panel passes them to its slider, and a screen reader is told the level; in the box they move the caret. */
+    } else if (ES && modelFilter.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden
+      && (!row || row.classList.contains('current') || row.classList.contains('model-effort-label'))) {
+      /* In a list with no filter box (a Claude Code page's) Left and Right with the model in use or the Effort row lit
+         move the effort, as the panel passes them to its slider, and a screen reader is told the level; in the box they
+         move the caret. */
       stepEffortByKey(e, pickEffort);
     }
   };
@@ -10975,7 +11022,28 @@
     sayToReader(`Effort ${ES.nameAt(now, now.values.findIndex((v) => v.value === to))}`);
   }
   modelFilter.addEventListener('keydown', modelKeys);
-  if (modelFilter.hidden) modelMenu.addEventListener('keydown', modelKeys);
+  /* A Codex page's menu takes the keys pressed in it. A Claude Code page's takes those pressed on the model button, which
+     keeps them, and of those pressed in the menu the ones its slider leaves to it, Escape, as the panel's
+     (media/model-menu-focus.js menuKey); Space there takes the lit row as Enter does. They are taken where they are
+     pressed, before the page's own Esc stops the turn. */
+  if (modelFilter.hidden && !MF) modelMenu.addEventListener('keydown', modelKeys);
+  else if (modelFilter.hidden) {
+    const menuKeys = (e) => {
+      if (modelMenu.hidden || e.isComposing || e.keyCode === 229) return;
+      if (e.key === ' ' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault();
+        if (!e.repeat) activateModelRow(modelRows()[modelIndex]);
+        return;
+      }
+      modelKeys(e);
+    };
+    modelSel.addEventListener('keydown', menuKeys);
+    modelMenu.addEventListener('keydown', (e) => { if (MF.menuKey(e, { menu: modelMenu, own: effortBox })) menuKeys(e); });
+    document.addEventListener('keydown', (e) => { if (e.target === document.body) menuKeys(e); }, true);
+  }
+  /* Tab from the model button to the menu's first stop and from its last on past the button, Shift+Tab from its first
+     back to the button; the menu shut once the focus goes anywhere but the menu, the button and the message box. */
+  if (MF) MF.wire({ doc: document, pill: modelSel, menu: modelMenu, area: dock, isOpen: () => !modelMenu.hidden, close: () => closeModels(false), keep: (to) => to === input });
   /* A click in the list keeps the focus in the filter, or in the menu with no filter, so the keys go on working. */
   modelMenu.addEventListener('mousedown', (e) => { if (e.target !== modelFilter) e.preventDefault(); });
   modelMenu.addEventListener('click', (e) => activateModelRow(e.target.closest('.menu-item')));
