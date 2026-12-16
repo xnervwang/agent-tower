@@ -1689,6 +1689,21 @@
       else if (item.kind === 'notice') paintNotice(entry, item);
       else if (item.kind === 'subagent') paintChild(entry, item);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
+      else if (item.kind === 'other' && entry.forked) paintForked(entry);
+    }
+    /* The line a forked conversation starts with (chat.js createForked), as Codex's page draws it: a branch icon before
+       Continued from chat, the two together between the line's rules. */
+    function paintForked(entry) {
+      if (entry.cxForkLabel || !entry.link || !entry.link.parentNode) return;
+      const wrap = el('span', 'cx-fork-label');
+      const mark = el('span', 'cx-fork-mark');
+      mark.setAttribute('aria-hidden', 'true');
+      mark.append(icon('repo-forked'));
+      const first = entry.label && entry.label.parentNode === entry.link.parentNode ? entry.label : entry.link;
+      first.before(wrap);
+      wrap.append(mark, ...(first === entry.label ? [entry.label] : []), entry.link);
+      entry.cxForkLabel = wrap;
+      entry.el.classList.add('cx-forked');
     }
     /* A sub-agent's tab heads its log with a back arrow and the sub-agent's own name, as Codex's page does: the name
        from its agent path (`parent.agentName`, from the page's parent message), else its title. The arrow opens the

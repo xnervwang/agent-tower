@@ -7,13 +7,16 @@
  * The commands, keys and settings Codex's own VS Code extension has around its panel, for the chat pages' Codex
  * conversations (the page's side is media/codex-cmds.js):
  *
- *   New Chat in ChatGPT Sidebar             a new Codex conversation in the chat sidebar, whatever agent New
- *                                           Conversation starts
+ *   New Chat in ChatGPT Sidebar             a new Codex conversation's page in the chat sidebar, whatever agent New
+ *                                           Conversation starts, which starts no thread before its first message
+ *                                           (codexPage)
  *   Open Codex                              a new Codex conversation where agentTower.chat.tabBarButton opens one: in the
- *                                           sidebar with `sidebar`, else in a tab. It never brings forward one already
- *                                           open; the session list is where an open one is picked
+ *                                           sidebar with `sidebar`, as New Chat in ChatGPT Sidebar, else in a tab, one
+ *                                           that waits for its first message there too. It never brings forward one
+ *                                           already open; the session list is where an open one is picked
  *   Open Codex Sidebar                      the editor title bar's Codex button with tabBarButton set to `sidebar`: the
- *                                           sidebar, with the Codex conversation it holds, else a new one in it
+ *                                           sidebar, with the Codex conversation it holds, else a new Codex
+ *                                           conversation's page in it, as New Chat in ChatGPT Sidebar
  *   Ctrl+N                                  in a Codex chat tab whose message box has the focus, a new Codex conversation
  *                                           in the sidebar, the tab staying as it is; elsewhere on a Codex tab, and in
  *                                           the sidebar while it shows a Codex conversation, the key is VS Code's. The
@@ -217,10 +220,12 @@ function enterBehavior(config) {
 /*
  * deps:
  *   vscode, log(line)
- *   sidebar                 the chat sidebar (src/host/chat-sidebar.js): current(), show(), onDidChangeLook, and
- *                           tellHomePage(msg) for its home page
- *   newConversationId(o)    index.js's: starts a conversation ({ engine, where, folder? }, `folder` the folder it
- *                           runs in, else the one New Conversation picks) and resolves with its id or ''
+ *   sidebar                 the chat sidebar (src/host/chat-sidebar.js): current(), show(), open(id), close(),
+ *                           onDidChangeLook, and tellHomePage(msg) for its home page
+ *   newConversationId(o)    index.js's: starts a conversation ({ engine, where, folder?, viewColumn?, replaces? },
+ *                           `folder` the folder it runs in, else the one New Conversation picks, `viewColumn` the
+ *                           group of a tab, `replaces` the one that waited it is started in place of) and resolves with
+ *                           its id or ''; with `waits` a Codex one that waits for its first message, with no thread
  *   manager                 the session manager: has(id), onDidChange
  *   deliver(id, text)       sends a message to a conversation open in this window
  *   toFrontChat(fn)         runs fn on the chat page in front, or on a new conversation's
@@ -302,14 +307,17 @@ function createCodexCmds(deps) {
    * the sidebar's conversation that waited for this one's first message: `channel`, the channel picked there,
    * `extra`, what goes with the message as that page made it (images, files, mentions, the IDE's state), in place of
    * `files`, `mentions` and `ide`, and `name`, the name it was given there, which this one has from the start: its
-   * title from when it opens, and the name its first message gives it (the message's extra.threadName).
+   * title from when it opens, and the name its first message gives it (the message's extra.threadName); `replaces`,
+   * that conversation's id; and, for that page in a tab, `where` 'tab' and `viewColumn`, its group, where this one opens
+   * in place of the sidebar.
    */
   async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
-    channel = '', extra: given = null, name = '' } = {}) {
+    channel = '', extra: given = null, name = '', replaces = '', where = 'sidebar', viewColumn = 0 } = {}) {
     const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
     const calledAs = typeof name === 'string' ? name.trim() : '';
-    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}),
-      ...(typeof channel === 'string' && channel ? { channel } : {}), ...(calledAs ? { title: calledAs } : {}) });
+    const place = where === 'tab' ? { where: 'tab', ...(Number.isInteger(viewColumn) && viewColumn > 0 ? { viewColumn } : {}) } : { where: 'sidebar' };
+    const id = await deps.newConversationId({ engine, ...place, ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}),
+      ...(typeof channel === 'string' && channel ? { channel } : {}), ...(calledAs ? { title: calledAs } : {}), ...(typeof replaces === 'string' && replaces ? { replaces } : {}) });
     if (!id) return '';
     const words = String(text || '');
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
@@ -637,7 +645,38 @@ function createCodexCmds(deps) {
       def: m.def && typeof m.def.model === 'string' ? { model: word(m.def.model), effort: word(m.def.effort, 40) } : null,
     };
   }
-  const newInSidebar = () => startInSidebar({ engine: 'codex' }).then((id) => !!id);
+  /* Whether conversation `id` waits for its first message with no thread (its standsBy()). */
+  const waits = (id) => {
+    let c = null;
+    try { c = typeof deps.conversationOf === 'function' ? deps.conversationOf(id) : null; } catch (_) { c = null; }
+    try { return !!c && typeof c.standsBy === 'function' && c.standsBy() === true; } catch (_) { return false; }
+  };
+  const newEngineNow = () => { try { return typeof deps.newEngine === 'function' ? String(deps.newEngine() || '') : ''; } catch (_) { return ''; } };
+  /*
+   * The sidebar on a new Codex conversation's page, which starts no thread before its first message, as Codex's own
+   * sidebar opens on its new chat page and starts the conversation with the first message sent there: Codex's
+   * thread/start takes no id of ours, and the thread it starts runs config.toml's MCP servers from then on. While Codex
+   * is the agent of new conversations that page is the sidebar's empty view (src/host/chat-sidebar.js standby), for
+   * which the view lets go of what it holds; otherwise it is a Codex conversation made for the view that waits for its
+   * first message (newConversationId's `waits`), whose first message starts the conversation in its place, as the
+   * empty view's does, and which opens again as it was where the view shows it again after a restart. `keep`: a Codex
+   * conversation the view holds stays, as Open Codex Sidebar shows it; otherwise only one that waits for its first
+   * message stays. Resolves whether the view has the page.
+   */
+  async function codexPage({ keep = false } = {}) {
+    const sidebar = deps.sidebar;
+    const held = sidebarId();
+    if (held && engineOf(held) === 'codex' && (keep || waits(held))) { await sidebar.show(); return true; }
+    if (newEngineNow() === 'codex') {
+      sidebar.close();
+      await sidebar.show();
+      return true;
+    }
+    const id = await deps.newConversationId({ engine: 'codex', where: 'none', waits: true });
+    if (!id) return false;
+    return !!(await sidebar.open(id));
+  }
+  const newInSidebar = () => codexPage();
   const tabBarButton = () => { try { return String(config().get('tabBarButton') || 'tab'); } catch (_) { return 'tab'; } };
 
   /* ── the context keys of the key bindings ── */
@@ -734,11 +773,8 @@ function createCodexCmds(deps) {
   const reg = (id, fn) => subs.push(vscode.commands.registerCommand(id, fn));
   reg(COMMANDS.newInSidebar, () => newInSidebar());
   reg(COMMANDS.openCodex, () => (tabBarButton() === 'sidebar' ? newInSidebar()
-    : deps.newConversationId({ engine: 'codex', where: 'tab' }).then((id) => !!id)));
-  reg(COMMANDS.openSidebar, async () => {
-    if (engineOf(sidebarId()) === 'codex') { await deps.sidebar.show(); return true; }
-    return newInSidebar();
-  });
+    : deps.newConversationId({ engine: 'codex', where: 'tab', waits: true }).then((id) => !!id)));
+  reg(COMMANDS.openSidebar, () => codexPage({ keep: true }));
   reg(COMMANDS.addFile, (...args) => addFile(...args));
   reg(COMMANDS.implementTodo, (arg) => implementTodo(arg));
   /* Open Codex Command Menu, as Codex's own: VS Code's command palette. */

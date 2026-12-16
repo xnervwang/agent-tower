@@ -19,7 +19,7 @@ If you install from `.vsix` files, start with Agent Tower, then the extension th
 
 ## What you see after installing
 
-Agent Tower adds two activity bar icons, two tabs in the bottom panel and two status bar entries.
+Agent Tower adds two activity bar icons, two tabs in the bottom panel and three status bar entries.
 
 | Where | What | Chapter |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ Agent Tower adds two activity bar icons, two tabs in the bottom panel and two st
 | Bottom panel | The **Supervisor** tab, where you choose the conversations a supervisor manages | [Supervisor panel](supervisor.md) |
 | Status bar | `Conversations 2` (running conversations), or `1 conversation needs you` | [Notifications and the status bar](notifications.md) |
 | Status bar | The token mode, for example `All` | [Token costs](token-costs.md) |
+| Status bar | **Agent Tower**, which runs **Open**: back to the chat tab you used last, or to the chat sidebar while `agentTower.chat.preferredLocation` is `sidebar` | [Chat pages](chat.md#commands) |
 | Above the message box of each chat page | The plan bar | [Plan bar](plan-bar.md) |
 
 On first start, you may see two or three notices. One asks you to [choose a token mode](token-costs.md#the-first-time). The other asks whether to [raise VS Code's request limit](request-limit.md). If you used the extensions Agent Tower replaces, a third says what it [copied from them](#moving-from-claude-code-plus-codex-plus-and-opencode-agent-plus).

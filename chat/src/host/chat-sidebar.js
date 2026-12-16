@@ -813,20 +813,22 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       const tab = tabOf(id);
       if (tab && tab !== holder) { tab.reveal(tab.viewColumn); return true; }
       if (holder && shown === id) { await showView(); return true; }
-      /* The one started for the first message of the empty view's conversation that starts another (inPlaceOf()):
-         it takes over that one's page, which is not kept for the empty view any more. */
-      const heirOf = heir && holder && standAnew && shown === heir.from && view ? heir : null;
+      /* The one started for the first message of a conversation in the view that starts another (inPlaceOf()), the
+         empty view's or one opened in it: it takes over that one's page, which, the empty view's, is not kept for the
+         empty view any more. */
+      const heirOf = heir && holder && shown === heir.from && view ? heir : null;
+      const emptyViews = standAnew;
       heir = null;
       drop();
-      if (heirOf) keepStandby(null);
+      if (heirOf && emptyViews) keepStandby(null);
       remember(id);
       if (view) attach(id, false, false, heirOf);
       await showView();
       return true;
     },
-    /* The next conversation open() shows is the one started for the first message `text` of conversation `from`, the
-       empty view's one whose first message starts another in its place: it takes over that one's page. null when none
-       is being started any more. */
+    /* The next conversation open() shows is the one started for the first message `text` of conversation `from`, one
+       in the view whose first message starts another in its place: it takes over that one's page. null when none is
+       being started any more. */
     inPlaceOf(from, { text = '' } = {}) {
       heir = typeof from === 'string' && from ? { from, text: String(text || '') } : null;
     },
