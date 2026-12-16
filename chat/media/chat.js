@@ -2682,6 +2682,9 @@
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
   /* What a screen reader calls a change's lines on a Claude Code or OpenCode page (claude-diff-name.js). */
   const DN = AGENT !== 'Codex' && window.ClaudeDiffName ? window.ClaudeDiffName : null;
+  /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
+     (claude-ended-fold.js). */
+  const EF = AGENT !== 'Codex' && window.ClaudeEndedFold ? window.ClaudeEndedFold : null;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
      lays them out (claude-diff-columns.js, drawChange). */
   const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
@@ -6566,6 +6569,7 @@
     entry.open = open;
     entry.el.classList.toggle('open', open);
     entry.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (EF) EF.expand(entry.state, open);
   }
 
   function fill(entry, item) {
@@ -6749,6 +6753,7 @@
         else changeLabel(entry.state, change);
         /* Words in place of a count: read out as themselves (changeLabel). */
         if (!entry.state.firstElementChild) countRole(entry.state, '');
+        if (EF) EF.paint(entry.state, EF.folds({ item, words: entry.state.textContent, declined, change }), entry.open);
         /* "No problems reported", Fetched, and No findings with nothing else to show are the whole of their row, as on the
            Claude Code panel: a line with nothing to open, those words a link at its end (dataset.opens: the result, the
            input; Fetched opens the page it got). No findings opens the input also above a result of its own. */

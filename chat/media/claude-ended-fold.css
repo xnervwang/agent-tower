@@ -1,0 +1,50 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* How a call ended and the arrow after it, on an edit's or a write's row whose change that button folds, on a Claude Code
+   or OpenCode page, as the Claude Code panel's new look draws that row (claude-ended-fold.js). After
+   claude-row-look.css, whose pill it keeps and whose arrows of the row it replaces there.
+   The arrow is the panel's small icon, 1px less than the chat's text rounded down to an even size, 3px after the pill
+   and its right edge 2px past the words' column, in the row's quiet ink, pointing down while the change shows; the
+   pill stands that much further in. Held by the keyboard, the button has the panel's focus edge round the pill and the
+   arrow, 4px past them at either side, at least 24px high. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold {
+  --cc-fold-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  --cc-fold-gap: 3px;
+  --cc-fold-tuck: 2px;
+  --cc-fold-room: calc(var(--cc-fold-gap) + var(--cc-fold-icon) - var(--cc-fold-tuck));
+  margin-right: var(--cc-fold-room);
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold > .ended-caret {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--cc-fold-gap));
+  width: var(--cc-fold-icon);
+  height: var(--cc-fold-icon);
+  translate: 0 -50%;
+  fill: none;
+  stroke: var(--cc-quiet, var(--at-ink-quiet));
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .tool.open > .tool-head > .tool-state.ended-fold > .ended-caret {
+  rotate: 90deg;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: calc(-4px - var(--cc-fold-room));
+  left: -4px;
+  height: max(24px, 1lh + 4px);
+  translate: 0 -50%;
+  padding: 0;
+  border-radius: 6px;
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  background: none;
+  box-shadow: none;
+}

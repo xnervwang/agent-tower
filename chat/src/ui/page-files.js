@@ -59,6 +59,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-row-look.css'],
   /* Open diff on an edit's or a write's row, after claude-row-look.css, whose placing of it it adds to. */
   ['media', 'claude-open-diff.css'],
+  /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
+     arrows of such a row it replaces. */
+  ['media', 'claude-ended-fold.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -166,6 +169,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-command-cap.js'],
   ['media', 'command-lines.js'],
   ['media', 'claude-diff-name.js'],
+  ['media', 'claude-ended-fold.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
