@@ -270,13 +270,15 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
    theme, down to .17); the reading ink of the titles of Recent sessions is it .07 lighter, up to .9 (.04 darker,
    down to .24). The quiet ink of the list's heading and times is the primary ink a fifth of the way into the page,
    held to at most .72, then a third of the way into the faint light that lifts a middling dark page; a light theme
-   holds it near .5. A high contrast theme keeps its foreground and its description colour. */
+   holds it near .5. A high contrast theme keeps its foreground and its description colour. The page is the colour
+   shown under the empty page, --page-bg as the empty page has it: a Codex page sets its own on its body, which the
+   root's --at-bg, worked out from the root's, does not follow. */
 #welcome {
   --welcome-ink: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
   --welcome-ink-strong: oklab(from var(--welcome-ink) max(l, min(l + .13, .95)) a b / 1);
   --welcome-ink-read: oklab(from var(--welcome-ink) max(l, min(l + .07, .9)) a b / 1);
-  --welcome-faded: color-mix(in oklab, var(--welcome-ink) 80%, var(--at-bg));
-  --welcome-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
+  --welcome-faded: color-mix(in oklab, var(--welcome-ink) 80%, var(--page-bg));
+  --welcome-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
   --welcome-quiet: rgb(from color-mix(in srgb, oklab(from var(--welcome-faded) min(l, .72) a b / 1) 67%, var(--welcome-lift)) r g b / 1);
 }
 body.vscode-light #welcome {
