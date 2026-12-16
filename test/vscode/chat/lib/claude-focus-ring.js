@@ -1,0 +1,197 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The page's keyboard focus ring and hover fill on a Claude Code and an OpenCode page, as the Claude Code panel's new
+ * look draws them from its tokens (--app-focus-ring, --app-focus-outline, --app-fill-hover), for
+ * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-focus-ring.js), in Dark Modern,
+ * Light Modern, Default High Contrast, Default High Contrast Light and Dark 2026, whose focus colour lets 30% through.
+ * Each colour is compared with what the panel's formula gives from the theme's colours, worked out in the page apart
+ * from the page's CSS, a channel off by one at most; each length within half a pixel.
+ *
+ *   the ring        the theme's focus colour at a lightness between .64 and .8 (.4 and .56 in a light theme), with
+ *                   nothing let through whatever that colour's own alpha; the focus colour itself in a high contrast
+ *                   theme; 1px wide, 2px in a high contrast theme
+ *   a button        a request card's fold button and the / button under the message box: the ring 1px outside it
+ *   the answers     a request card's lit answer ringed 2px outside it, the next answer 1px outside it
+ *   a link          a link in a reply ringed 1px outside it, its corners 4px
+ *   a menu's row    the mode menu's row the arrow keys moved to: the ring 2px inside it, on the menu's fill (the text
+ *                   colour 8% over nothing, 6% in a light theme, the list's hover fill in a high contrast theme); a row
+ *                   under the pointer on that fill too
+ *   under the pointer  a request card's other answer and a question's answer on the hover fill: the text colour 14%
+ *                   over nothing (11% in a light theme), nothing in Default High Contrast, the list's hover fill in
+ *                   Default High Contrast Light
+ *   an OpenCode page   its / button ringed as on a Claude Code page
+ *
+ * The theme and the channel setting are put back as they were.
+ */
+const common = require('./t3-replies-common');
+const { inks, EXPECT } = require('./claude-styleset');
+const { RING } = require('../helper/stand-in-turns/claude-focus-ring');
+
+const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast'],
+  ['Default High Contrast Light', 'high-contrast-light'], ['Dark 2026', 'dark']]);
+/* The panel's colours, from the theme's: the focus ring, the hover fill and a menu's fill. */
+const FORMULAS = Object.freeze({
+  dark: { P: EXPECT.dark.P, ring: 'oklab(from var(--vscode-focusBorder) clamp(.64, l, .8) a b / 1)', hover: 'color-mix(in srgb, $P 14%, transparent)', menu: 'color-mix(in srgb, $P 8%, transparent)' },
+  light: { P: EXPECT.light.P, ring: 'oklab(from var(--vscode-focusBorder) clamp(.4, l, .56) a b / 1)', hover: 'color-mix(in srgb, $P 11%, transparent)', menu: 'color-mix(in srgb, $P 6%, transparent)' },
+  'high-contrast': { P: 'var(--vscode-foreground)', ring: 'var(--vscode-focusBorder)', hover: 'transparent', menu: 'var(--vscode-list-hoverBackground)' },
+  'high-contrast-light': { P: 'var(--vscode-foreground)', ring: 'var(--vscode-focusBorder)', hover: 'var(--vscode-list-hoverBackground)', menu: 'var(--vscode-list-hoverBackground)' },
+});
+const CARD = '.permission:not(.settled)';
+const ASK = '.question.cc-ask:not(.settled)';
+
+/* In the page: the theme's kind, and the part `what` names with the keyboard's focus on it (`focus`) or as it is: its
+   ring (outline), corners and fill, or null when it is not shown. */
+function readPart({ what, focus, link }) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const shown = (e) => !!e && e.getClientRects().length > 0 && !e.disabled;
+  const find = {
+    fold: () => document.querySelector('.permission:not(.settled) .perm-fold'),
+    lit: () => document.querySelector('.permission:not(.settled) .perm-actions > button.primary[data-decision]'),
+    other: () => document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision]:not(.primary)'),
+    link: () => [...document.querySelectorAll('#log a')].find((a) => a.textContent.trim() === link),
+    slash: () => document.getElementById('slashBtn'),
+    row: () => document.activeElement && document.activeElement.closest('.mode-menu .mode-row'),
+    otherRow: () => [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row:not(.off)')].find((r) => r !== document.activeElement),
+    option: () => [...document.querySelectorAll('.question.cc-ask:not(.settled) .q-field:not([hidden]) .q-option')][1],
+    optionInput: () => [...document.querySelectorAll('.question.cc-ask:not(.settled) .q-field:not([hidden]) .q-option > input:not(.q-other)')][0],
+  };
+  const cls = document.body.classList;
+  const theme = cls.contains('vscode-high-contrast-light') ? 'high-contrast-light' : cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark';
+  const e = find[what]();
+  if (!shown(e)) return { theme, part: null };
+  if (focus) e.focus({ preventScroll: true });
+  /* A question's answer draws its ring on the answer round the round button that has the focus. */
+  const drawn = what === 'optionInput' ? e.closest('.q-option') : e;
+  const s = getComputedStyle(drawn);
+  return { theme, part: { tag: e.tagName, focused: document.activeElement === e, visible: e.matches(':focus-visible'), hover: drawn.matches(':hover'),
+    style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: rgba(s.outlineColor),
+    radius: s.borderTopLeftRadius, bg: rgba(s.backgroundColor) } };
+}
+
+const same = (a, b) => !!a && !!b && ((a[3] === 0 && b[3] === 0) || (a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01));
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, frameWith } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const c = await common.open(t, 'focus-ring');
+  if (!c) return;
+  let oid = '';
+  try {
+    await c.send('[turn:claude-focus-ring]');
+    const asked = await until(() => c.f.evaluate((s) => !!document.querySelector(s), `${CARD} .perm-actions > button.primary[data-decision]`), 30000, 300);
+    if (!check(!!asked, 'the turn asks to run a command, and its request card shows its answers', await c.state())) return;
+
+    /* The pointer onto the log's empty corner, until nothing in the page is under it. */
+    const away = async (fr = c.f) => {
+      await fr.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
+      await until(() => fr.evaluate(() => !document.querySelector('.perm-actions > button:hover, .q-option:hover, .mode-row:hover')), 5000, 100);
+    };
+    /* The keyboard used in the message box first, so that the focus moved from there shows its ring as after a key. */
+    const keyed = async (fr, what) => {
+      await fr.press('#input', 'Shift');
+      return (await fr.evaluate(readPart, { what, focus: true, link: RING.link })).part;
+    };
+    const inTheme = async (name, tag, fr = c.f) => {
+      await theme(name);
+      const got = await until(async () => { const x = await fr.evaluate(readPart, { what: 'slash', focus: false }); return x.theme === tag ? x : null; }, 20000, 200);
+      check(!!got, `${name}: the page is in the theme`, got);
+      await sleep(300);
+      return fr.evaluate(inks, FORMULAS[tag]);
+    };
+    /* Part `p` ringed as the panel rings it, `out` px outside it (inside when below 0), in theme `tag`. */
+    const ringed = (p, want, tag, out) => {
+      const wide = tag.startsWith('high-contrast') ? 2 : 1;
+      return !!p && p.focused && p.visible && p.style === 'solid' && near(p.width, wide) && near(p.offset, out) && same(p.color, want.ring);
+    };
+
+    for (const [name, tag] of THEMES) {
+      const want = await inTheme(name, tag);
+      const wide = tag.startsWith('high-contrast') ? 2 : 1;
+      const ring = `a ring of ${tag.startsWith('high-contrast') ? 'the focus colour' : "the theme's accent with nothing let through"}, ${wide}px wide`;
+      for (const [what, out, words] of [['fold', 1, "the request card's fold button"], ['slash', 1, 'the / button under the message box'],
+        ['lit', 2, "the request card's lit answer"], ['other', 1, "the request card's next answer"], ['link', 1, 'the link in the reply']]) {
+        const p = await keyed(c.f, what);
+        check(ringed(p, want, tag, out), `${name}: with the keys on it, ${words} has ${ring}, ${out}px outside it`, { part: p, want: want.ring });
+        if (what === 'link') check(!!p && p.radius === '4px', `${name}: the link's ring has corners of 4px`, p && p.radius);
+      }
+      /* The keys moved to a row of the mode menu, then the pointer on another row. */
+      await c.f.locator('.send-group .mode-pick').first().click();
+      await until(() => c.f.evaluate(() => !!document.querySelector('.mode-menu:not([hidden]) .mode-row')), 5000, 100);
+      await page.keyboard.press('ArrowDown');
+      await until(() => c.f.evaluate(() => !!(document.activeElement && document.activeElement.closest('.mode-row'))), 5000, 100);
+      const row = (await c.f.evaluate(readPart, { what: 'row', focus: false })).part;
+      check(ringed(row, want, tag, -2) && same(row.bg, want.menu), `${name}: the mode menu's row the arrow keys moved to has ${ring}, 2px inside it, on the menu's fill`,
+        { row, want: { ring: want.ring, menu: want.menu } });
+      if (tag === 'dark' && name === 'Default Dark Modern') await shot('claude-focus-ring-01-menu-dark', { features: ['claude-focus-ring'], part: common.EDITOR,
+        expect: 'A Claude Code chat tab in Dark Modern, a request card "Allow this bash command?" over the message box and the mode menu open over the box\'s right end. The row under the menu\'s current one is on a faint grey fill with a thin light blue ring just inside its rounded edges; no other row has a ring.' });
+      await c.f.locator('.mode-menu:not([hidden]) .mode-row:not(.off)').first().hover();
+      const under = (await c.f.evaluate(readPart, { what: 'otherRow', focus: false })).part;
+      const pointed = await c.f.evaluate(() => { const r = document.querySelector('.mode-menu:not([hidden]) .mode-row:hover'); if (!r) return null; const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d'); cx.fillStyle = getComputedStyle(r).backgroundColor; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; });
+      check(!!pointed && same(pointed, want.menu), `${name}: a row of the mode menu under the pointer is on the menu's fill`, { pointed, under, want: want.menu });
+      await page.keyboard.press('Escape');
+      await until(() => c.f.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
+
+      /* Under the pointer: the next answer. */
+      await c.f.locator(`${CARD} .perm-actions > button[data-decision]:not(.primary)`).first().hover();
+      const over = (await c.f.evaluate(readPart, { what: 'other', focus: false })).part;
+      check(!!over && over.hover && same(over.bg, want.hover), `${name}: under the pointer the request card's next answer is on the panel's hover fill`, { over, want: want.hover });
+      const look = { features: ['claude-focus-ring'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on the second answer, which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
+      if (name === 'Default Dark Modern') await shot('claude-focus-ring-02-hover-dark', look);
+      else if (tag === 'high-contrast-light') await shot('claude-focus-ring-03-hover-high-contrast-light', look);
+      await away();
+    }
+    await theme('Default Dark Modern');
+
+    /* The question card, once the command is allowed. */
+    await c.f.locator(`${CARD} .perm-actions > button.primary[data-decision]`).first().click();
+    const q = await until(() => c.f.evaluate((s) => !!document.querySelector(`${s} .q-field .q-option`), ASK), 30000, 300);
+    if (check(!!q, 'once the command is allowed the turn asks its question', await c.state())) {
+      for (const [name, tag] of THEMES) {
+        const want = await inTheme(name, tag);
+        const wide = tag.startsWith('high-contrast') ? 2 : 1;
+        const p = await keyed(c.f, 'optionInput');
+        const out = tag.startsWith('high-contrast') ? -2 : -1;
+        check(ringed(p && { ...p, focused: p.focused, visible: p.visible }, want, tag, out), `${name}: with the keys on a question's first answer, the answer has the ring, ${wide}px wide, ${-out}px inside it`, { part: p, want: want.ring });
+        await c.f.locator(`${ASK} .q-field:not([hidden]) .q-option`).nth(1).hover();
+        const o = (await c.f.evaluate(readPart, { what: 'option', focus: false })).part;
+        check(!!o && o.hover && same(o.bg, want.hover), `${name}: under the pointer a question's answer is on the panel's hover fill`, { option: o, want: want.hover });
+        await away();
+      }
+      await theme('Default Dark Modern');
+      await c.f.locator(`${ASK} .q-field:not([hidden]) .q-option`).first().click();
+    }
+
+    /* An OpenCode page's / button. */
+    const known = ((await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.path.split("/")[1]);')) || []);
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    oid = await until(async () => {
+      const x = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.isActive).map((x) => x.input.uri.path.split("/")[1]);');
+      return (x || []).find((y) => !known.includes(y)) || null;
+    }, 30000) || '';
+    const o = oid ? await frameWith(page, 'body[data-agent="OpenCode"] #input', 20000, oid) : null;
+    if (check(!!o, 'New Conversation opens an OpenCode page', oid)) {
+      for (const [name, tag] of THEMES) {
+        const want = await inTheme(name, tag, o);
+        const p = await keyed(o, 'slash');
+        check(ringed(p, want, tag, 1), `${name}: on an OpenCode page, with the keys on it, the / button under the message box is ringed the same way, 1px outside it`, { part: p, want: want.ring });
+      }
+    }
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    if (oid) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', oid).catch(() => false);
+    await c.close();
+  }
+}
+
+module.exports = { run, readPart, FORMULAS };
