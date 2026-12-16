@@ -107,7 +107,7 @@ async function run(t) {
       'each row of reply text has its time and the model after it', { model, rows: [first, ends, last] });
     await toLast(f);
     await shot('tt02-remarks', { features: ['reply remarks'], part: EDITOR,
-      expect: 'A turn whose first line "Checking the test first." has a small grey dot and joins the line down to the read row under it; the next line "That is all this reply says." has no dot and stands apart, though a bash row follows it; then the bash row and the last reply "Both are read: the notes and the source folder." Each line of reply text starts with its time, its delay and the model\'s id (fake-small).' });
+      expect: 'A turn whose first line "Checking the test first." has a small grey dot and joins the line down to the read row under it; the next line "That is all this reply says." has no dot and stands apart, though a bash row follows it; then the bash row and the last reply "Both are read: the notes and the source folder." Each line of reply text starts with its time and the model\'s id (fake-small); the first two with their delay ("0s ·") between them, the last, which ends the turn, with the turn\'s figures there instead, which leave out a duration under a second.' });
   });
 
   // TT3. A thinking row's room after a reply's text and after an open call.
@@ -137,7 +137,7 @@ async function run(t) {
       'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s words and 24px below an open call\'s box, and the call after it and the reply\'s words are 30px below its dot', m);
     await toLast(f);
     await shot('tt03-thinking-rows', { features: ['thinking row spacing'], part: EDITOR,
-      expect: 'A turn: the reply line "The folder holds README.md, notes.txt and src with sum.js in it.", then a thinking row with a grey dot ("Thought for 1s" and an arrow), a bash row "Show the sum" with a green dot, opened to its box with "$ cat src/sum.js" and its output, a second thinking row under that box, and the reply "The sum adds its two numbers and returns the total." The thinking rows sit evenly between the rows round them, about as far from each as the bash row is from the thinking row above it.' });
+      expect: 'A turn: the reply line "The folder holds README.md, notes.txt and src with sum.js in it.", then a thinking row with a grey dot ("Thought for 1s" and an arrow), a bash row "Show the sum" with a green dot, opened to its box with "$ cat src/sum.js" and its output, a second thinking row under that box, and the reply "The sum adds its two numbers and returns the total." Spaced as in the Claude Code panel\'s new look: each thinking row\'s dot is about 30px below the reply\'s words above it, and about 24px below the bash row\'s open box; the bash row\'s dot and the last reply\'s words are about 30px below the thinking row\'s dot over them. So the empty room above a thinking row is not the same as below it.' });
   });
 
   // TT4. The subagent filter's pill, and a subagent whose transcript was not read.

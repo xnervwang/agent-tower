@@ -116,7 +116,7 @@ async function run(t) {
   /* The cards on the last message you sent. */
   const sentCards = (f) => f.evaluate(() => {
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
-    return u ? [...u.querySelectorAll('.att-card')].map((c) => ({ name: (c.querySelector('.att-name') || c).textContent, pasted: c.classList.contains('att-pasted'), role: c.getAttribute('role') })) : [];
+    return u ? [...u.querySelectorAll('.att-card')].map((c) => ({ name: (c.querySelector('.att-name') || c).textContent, tip: c.title, pasted: c.classList.contains('att-pasted'), role: c.getAttribute('role') })) : [];
   });
   const lastReply = (f) => f.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return r ? r.innerText : ''; });
   const toasts = () => page.evaluate(() => [...document.querySelectorAll('.notifications-toasts .notification-list-item-message, .notifications-center .notification-list-item-message')].map((x) => x.innerText));
@@ -221,7 +221,7 @@ async function run(t) {
     check(!!reopened && reopened.length === LONG.length && LONG.startsWith(reopened.start),
       'a click on the sent message\'s Pasted text card opens its words in an Attachment editor, when the engine gives them with the message', reopened);
     await shot('pt03-sent-paste-opened', { features: ['pasted text card'],
-      expect: 'The editor area shows a read-only text editor whose tab reads "Attachment (" and a short id ")", in front of the chat tab; its lines read "Line 1 of the build log, pasted to look at.", "Line 2 of the build log…" and so on.' });
+      expect: 'A text editor whose tab reads "Attachment (" and a short id ")" opened beside the chat, in an editor group to its right (the chat\'s group is locked, as its lock button shows); its lines read "Line 1 of the build log, pasted to look at.", "Line 2 of the build log…" and so on. In the chat, the sent message has a "Pasted text" card above its words, and the reply lists what the paste read, cut short by the fake backend after its first 500 characters.' });
     if (reopened) await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");');
   });
 
@@ -263,7 +263,7 @@ async function run(t) {
       && cover.weight === '400' && cover.shadow === 'none' && cover.label === 'Drop to attach as context',
     'the drop cover is drawn as in the Claude Code panel\'s new look: VS Code\'s drop colour, no frame, and a small label of regular weight with no shadow', cover);
     await shot('pt04-drop-cover', { features: ['drop cover'], part: EDITOR,
-      expect: 'An empty conversation covered all over by VS Code\'s drop colour, a translucent grey in Dark Modern, with no frame or dashed line round the edge; in the middle a small label "Drop to attach as context" in regular weight with a little padding on a slightly lighter fill, no shadow.' });
+      expect: 'An empty conversation (the OpenCode wordmark and its recent sessions) covered all over by VS Code\'s drop colour, a translucent grey in Dark Modern, with no frame or dashed line round the edge; in the middle of the page a small label "Drop to attach as context" in regular weight with a little padding, on an opaque fill a little lighter than the page\'s own background and so darker than the grey cover round it, with no shadow. The label sits over whatever is in the middle of the page.' });
     await f.evaluate(() => window.t1Drag('dragleave'));
     const src = pathToFileURL(path.join(folder, 'src')).href;
     const dropped = await f.evaluate((uri) => { const over = window.t1Drag('dragover', { uri }); window.t1Drag('drop', { uri }); return over; }, src);
@@ -294,10 +294,10 @@ async function run(t) {
     check(!!ran && ran.ran === true && !!card, 'Fix with Agent Tower on a problem whose words have a slash puts a card of its whole name above the box', { ran, card: card || await chips(f) });
     const went = await send(f);
     const sent = await sentCards(f);
-    check(went && sent.some((c) => c.name === named) && !sent.some((c) => c.name === 'b here'),
-      'sent, the message\'s card keeps the problem\'s whole name, slash and all, as OpenCode\'s engine names a text an editor command attached', { went, sent });
+    check(went && sent.some((c) => c.name === named && c.tip === named) && !sent.some((c) => c.name === 'b here'),
+      'sent, the message\'s card keeps the problem\'s whole name, slash and all, in its words and its hover, as OpenCode\'s engine names a text an editor command attached', { went, sent });
     await shot('pt05-problem-card-sent', { features: ['editor text name'], part: EDITOR,
-      expect: `The last message you sent reads "Fix this problem in @notes.txt#L1"; above its words a card with a file icon and the whole name "${named}", the slash in it, not cut to "b here". A reply under it says what the message carried.` });
+      expect: `The last message you sent reads "Fix this problem in @notes.txt#L1"; above its words a card with a file icon and a name starting "Problem: Expected", which a sent card no wider than 14em ends with "…" where it runs out of room, and not "b here". The reply under it starts "${named} reads:", the whole name with its slash, then what the problem says and the selection notes.txt:1.` });
     await call('if (globalThis.__pageTonightProblems) { globalThis.__pageTonightProblems.dispose(); delete globalThis.__pageTonightProblems; } return true;').catch(() => {});
   });
 
