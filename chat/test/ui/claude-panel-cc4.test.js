@@ -48,7 +48,7 @@ function pickFromMenu(agent, { box, item, tab = false, refuse = false, attachmen
     let picked = env.picked;
     let keepSlashOpen = false;
     const { input, images, documents, selections } = env;
-    const CX = null, CH = null, CR = null, caps = {}, hostCommands = [];
+    const CX = null, CH = null, CR = null, EX = null, caps = {}, hostCommands = [];
     const api = { postMessage: (m) => env.log.push(m.type) };
     const closeMenu = () => { menu = null; env.log.push('closeMenu'); };
     const submit = () => {
