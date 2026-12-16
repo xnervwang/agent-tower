@@ -396,7 +396,7 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);\n\s*noteAsks\(\);/, 'a click or a number key');
   assert.match(PAGE, /action: accepting \? 'accept' : 'cancel', values \}\);\n\s*entry\.sent = true;\n\s*noteAsks\(\);/, 'Submit or Cancel of a question');
   assert.match(PAGE, /entry\.cancel\.disabled = false;\n\s*entry\.sent = false;\n\s*\}\n\s*noteAsks\(\);/, 'a question sent back with errors waits again');
-  assert.match(PAGE, /if \(m\.head\) applyHead\(m\.head\);\n\s*noteAsks\(\);\n\s*const at = reading/, 'a page drawn again from scratch');
+  assert.match(PAGE, /if \(m\.head\) applyHead\(m\.head\);\n\s*noteAsks\(\);\n(\s*\/\*[^*]*\*\/\n)?(\s*scheduleSide\(\);\n)?\s*const at = reading/, 'a page drawn again from scratch');
   assert.match(PAGE, /if \(\(m\.items \|\| \[\]\)\.some\(\(it\) => it && \(it\.kind === 'permission' \|\| it\.kind === 'question'\)\)\) noteAsks\(\);/, 'an update that brings a request or question, such as one answered elsewhere');
 });
 

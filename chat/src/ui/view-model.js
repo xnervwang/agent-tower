@@ -2832,6 +2832,7 @@ module.exports = {
   initialState,
   reduce,
   reduceAll,
+  inBatch,
   fromRecords,
   head,
   withdrawnOf,

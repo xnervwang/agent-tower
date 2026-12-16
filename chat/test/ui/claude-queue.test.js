@@ -316,7 +316,7 @@ test('on every agent\'s page the queue is the log\'s last row, each message in i
   assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'a Codex page too: no queue of its own over the message box');
   for (const words of ['if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
-    '      staged.replaceChildren();\n      if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n      keepQueuedLast();', '(h.queued || []).map(queuedBox)',
+    '        log.replaceChildren();\n        if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n        keepQueuedLast();', '(h.queued || []).map(queuedBox)',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
     "box.append(clip, el('span', 'queued-state', 'Queued'));",
     "clip.append(meta, el('div', 'bubble', C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {

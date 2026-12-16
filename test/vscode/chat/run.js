@@ -96,6 +96,8 @@
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
  * (lib/shared-page.js); and the timeline's background rows as each command ended, remarks by the reply they belong to,
  * a thinking row's room and a subagent's details (lib/timeline-rows.js).
+ * A long conversation of each agent, about 4000 rows, opens with its rows drawn a slice at a time while a
+ * message is typed and sent, which reaches the conversation (lib/big-history.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3753,6 +3755,7 @@ async function main() {
     if (!real && step('restored-supervisor')) await require('./lib/restored-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, plans: path.join(p.agentHome, 'plans') });
     if (!real && step('seen-envelope')) await require('./lib/seen-envelope').run({ page, call, ext, check, shot, until, sleep });
     if (!real && step('narrow-sidebar')) await require('./lib/narrow-sidebar').run({ page, call, ext, check, shot, until, sleep, folder: p.folder });
+    if (!real && step('big-history')) await require('./lib/big-history').run({ page, call, check, shot, until, sleep, frameWith, out: OUT, folder: p.folder, proc: w.proc });
     /* It restarts the extension host, so the steps after it each open the pages they look at and rely on nothing an
        earlier step left. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });

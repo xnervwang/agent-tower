@@ -1675,7 +1675,13 @@ ${files.scripts}
     if (this.disposed) return;
     this.replaying = true;
     try {
-      for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+      /* The view's items are copied once for the whole replay (view-model inBatch, as reduceAll does), not once for each
+         event, which for a long conversation takes quadratic time. */
+      this.state = vm.inBatch(this.state, (s) => {
+        this.state = s;
+        for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+        return this.state;
+      });
     } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
   }

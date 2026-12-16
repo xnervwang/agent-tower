@@ -199,6 +199,50 @@
     };
   }
 
+  /* Runs each(item) on the items of `list` in their order, a slice at a time: as many as `budget` milliseconds of now()
+     allow, and at least one. The first slice runs at once and each next one when later(fn) calls it, so that between
+     them the page draws its frames and takes the user's clicks and keys. done() follows the last item, in the same call
+     when the list takes one slice. True when it was all done at once. */
+  function inSlices(list, each, { budget, now, later, done }) {
+    let i = 0;
+    const slice = () => {
+      const until = now() + budget;
+      while (i < list.length) {
+        each(list[i++]);
+        if (now() >= until) break;
+      }
+      if (i < list.length) { later(slice); return false; }
+      done();
+      return true;
+    };
+    return slice();
+  }
+
+  /* Takes the page's messages from the extension in the order they come: put(m) gives one to take(m) at once, unless a
+     hold() is on, from hold() until the function it returns is called; the messages put meanwhile then wait, and are
+     taken in their order once it is called. A message taken may hold again, and the ones after it wait for that one.
+     One that throws as it is taken from the queue goes to fail(err), and the ones after it are still taken. */
+  function messageGate(take, fail) {
+    const waiting = [];
+    let on = null;
+    const drain = () => {
+      while (!on && waiting.length) {
+        const m = waiting.shift();
+        try { take(m); } catch (err) { fail(err); }
+      }
+    };
+    return {
+      put(m) { if (on) waiting.push(m); else take(m); },
+      hold() {
+        const mine = {};
+        on = mine;
+        return () => { if (on !== mine) return; on = null; drain(); };
+      },
+      get holding() { return !!on; },
+      get waiting() { return waiting.length; },
+    };
+  }
+
   /* A path: an optional drive, ./, ../ or root, folders, and a name; then :line, :line:column or #Lline. */
   const SEG = '[A-Za-z0-9_@+\\-][A-Za-z0-9_@+.\\-]*';
   const PATH = new RegExp(`(?<![\\w@+.\\-/\\\\:])((?:[A-Za-z]:[\\\\/]|\\.{1,2}[\\\\/]|[\\\\/])?(?:${SEG}[\\\\/])*${SEG})(?::(\\d{1,7})(?::(\\d{1,5}))?(?:-\\d{1,7})?|#L(\\d{1,7}))?(?![\\w/\\\\])`, 'g');
@@ -2145,7 +2189,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate };
 }));
 
 (function () {
@@ -2980,6 +3024,8 @@
   }
   function drawFrame() {
     frame = 0;
+    /* The rows of a reset still being made are drawn once they all are (makeRows). */
+    if (makingRows) return;
     const until = performance.now() + SLICE_MS;
     const waiting = [...toRender];
     let drew = false;
@@ -3078,7 +3124,7 @@
     closeSteps();
   }
   function showStaged(until, through) {
-    if (!staged.lastChild) return false;
+    if (!staged.lastChild || makingRows) return false;
     const slice = document.createDocumentFragment();
     const folds = [];
     let row;
@@ -3104,6 +3150,32 @@
     if (!frame && (staged.lastChild || toRender.size)) frame = requestAnimationFrame(drawFrame);
     schedulePin();
     return true;
+  }
+  /* True while a reset's rows are made a slice at a time (makeRows): the staged rows go into the log once the last is
+     made, in the order the rows of a reset made at once would. */
+  let makingRows = false;
+  /* Runs `fn` in a task of its own after the ones already due, so that a frame and the user's input come first. */
+  const nextTask = (() => {
+    if (typeof MessageChannel !== 'function') return (fn) => setTimeout(fn, 0);
+    const channel = new MessageChannel();
+    const due = [];
+    channel.port1.onmessage = () => { const fn = due.shift(); if (fn) fn(); };
+    return (fn) => { due.push(fn); channel.port2.postMessage(0); };
+  })();
+  /* Makes the rows of a reset's `items` (upsert) as staged rows, as many as SLICE_MS lets at a time, then calls `done`.
+     A short conversation's are all made at once, as the reset comes; a long one's leave the page to the user's clicks
+     and keys between slices, and the extension's messages that come meanwhile wait for `done` (gate). */
+  function makeRows(items, done) {
+    const release = gate.hold();
+    makingRows = true;
+    const end = () => { makingRows = false; release(); };
+    const guard = (fn) => { try { fn(); } catch (err) { end(); throw err; } };
+    guard(() => P.inSlices(items, (item) => { resetting = true; try { upsert(item); } finally { resetting = false; } }, {
+      budget: SLICE_MS,
+      now: () => performance.now(),
+      later: (slice) => nextTask(() => guard(slice)),
+      done: () => { makingRows = false; try { done(); } finally { end(); } },
+    }));
   }
   /* A streaming reply is drawn at the pace P.pacer sets, so that a long one does not take every frame. */
   const pace = P.pacer({
@@ -7807,7 +7879,9 @@
   }
   function scheduleSide() {
     if (sideFrame) return;
-    sideFrame = requestAnimationFrame(() => { sideFrame = 0; renderSide(); });
+    /* Not while a reset's rows are made a slice at a time: it walks every row so far, and the reset asks again once
+       the last is made (makeRows). */
+    sideFrame = requestAnimationFrame(() => { sideFrame = 0; if (!makingRows) renderSide(); });
   }
   /* The date line goes where the day changes, the date between two lines, as the Claude Code panel's new look draws it:
      on the first message of each day but the conversation's first message. */
@@ -13011,8 +13085,11 @@
 
   /* ---------- messages from the extension ---------- */
 
-  window.addEventListener('message', (e) => {
-    const m = e.data || {};
+  /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
+     then taken in their order, as they would have been after a reset drawn at once. */
+  const gate = P.messageGate((m) => { try { takeMessage(m); } finally { earlyHeard(m.type); } }, (err) => setTimeout(() => { throw err; }));
+  window.addEventListener('message', (e) => gate.put(e.data || {}));
+  function takeMessage(m) {
     if (typeof m.now === 'number') skew = m.now - Date.now();
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
@@ -13046,29 +13123,32 @@
       pace.clear();
       plainOpen.clear();
       for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
-      log.replaceChildren();
       staged.replaceChildren();
-      if (loadBar && !loadBar.hidden) log.prepend(loadBar);
-      keepQueuedLast();
       focusLineOf.clear();
       scheduleSide();
-      resetting = true;
-      try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
-      drawnOnce = true;
-      paintHookWarning();
-      if (PM) PM.refresh();
-      if (m.head) applyHead(m.head);
-      noteAsks();
-      const at = reading && nodes.get(P.shiftedId(reading.id, shift));
-      /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
-         later, when nothing would keep the row in place. */
-      if (at) renderSide();
-      if (at && holdRow(at, reading.offset)) stick = false;
-      else {
-        stick = true;
-        showStaged(performance.now() + SLICE_MS);
-        scrollEnd();
-      }
+      /* The rows shown stay until the new ones are made, so that a long conversation's log is not blank meanwhile. */
+      makeRows(m.items || [], () => {
+        log.replaceChildren();
+        if (loadBar && !loadBar.hidden) log.prepend(loadBar);
+        keepQueuedLast();
+        drawnOnce = true;
+        paintHookWarning();
+        if (PM) PM.refresh();
+        if (m.head) applyHead(m.head);
+        noteAsks();
+        /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
+        scheduleSide();
+        const at = reading && nodes.get(P.shiftedId(reading.id, shift));
+        /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
+           later, when nothing would keep the row in place. */
+        if (at) renderSide();
+        if (at && holdRow(at, reading.offset)) stick = false;
+        else {
+          stick = true;
+          showStaged(performance.now() + SLICE_MS);
+          scrollEnd();
+        }
+      });
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
       for (const item of m.items || []) upsert(item);
@@ -13427,11 +13507,12 @@
       }
       noteAsks();
     }
-  });
+  }
   /* An Enter or a click on the send button before the page has heard from the host, the one pressed before this script
-     ran included, is done once it has (media/early-send.js): told each message's type after the listener above. */
+     ran included, is done once it has (media/early-send.js): told each message's type once the page has taken it,
+     which is later than its arrival while a reset's rows are made (the gate above). */
   const ES2 = window.EarlySend ? window.EarlySend.create({ win: window, input, form, update: () => updateMenu(), keeper: window.ChatEarlyKeys }) : null;
-  if (ES2) window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));
+  function earlyHeard(type) { if (ES2) ES2.hear(type); }
 
   const saved = api.getState();
   /* The sidebar's pages share one saved state: a draft saved there for another conversation is not this one's, and the
