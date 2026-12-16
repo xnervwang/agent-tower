@@ -287,6 +287,36 @@ const messageTool = (asked) => pluginScript('message-tool.py', asked);
 /* The plugin's supervise_* tools ({ kind, session, ...the tool's parameters }), with the plans folder as the plugin
    passes it. */
 const superviseTool = (asked) => pluginScript('supervise-tool.py', asked, [path.join(process.env.AGENT_TOWER_CHAT_HOME || '', 'plans')], 'Not done');
+/* The plugin's set_title tool ({ title, asked }) for `session`, played as the plugin's retitle() plays it
+   (chat/opencode-plugin/agent-work-plan/index.js): the request in <plans>/retitle/, then the window's answer beside it,
+   in the tool's words. */
+function retitleTool(session, input) {
+  const dir = path.join(process.env.AGENT_TOWER_CHAT_HOME || '', 'plans', 'retitle');
+  const key = `${Date.now().toString(16)}${crypto.randomBytes(5).toString('hex')}`;
+  const request = path.join(dir, `${key}.json`), answer = path.join(dir, `${key}.result.json`);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(`${request}.tmp`, JSON.stringify({ format: 1, key, agent: 'OpenCode', sessionId: session, title: input.title, at: Date.now(), via: 'tool',
+      ...(input.asked === true ? { asked: true } : {}) }));
+    fs.renameSync(`${request}.tmp`, request);
+  } catch (e) { return Promise.resolve(`Not renamed: the request could not be written (${e.message}).`); }
+  return new Promise((resolve) => {
+    const end = Date.now() + 15000;
+    const look = () => {
+      let r = null;
+      try { r = JSON.parse(fs.readFileSync(answer, 'utf8')); } catch (_) { /* not yet */ }
+      if (r) {
+        try { fs.unlinkSync(answer); } catch (_) { /* gone */ }
+        resolve(r.outcome === 'done' ? `Renamed: the conversation is now titled ${JSON.stringify(String(r.title || ''))}.`
+          : `Not renamed: ${String(r.reason || r.outcome || 'no reason was given')}.`);
+        return;
+      }
+      if (Date.now() > end) { resolve('Not renamed: no VS Code window took the request within 15 seconds.'); return; }
+      setTimeout(look, 200);
+    };
+    look();
+  });
+}
 /* The turn for supervise_<kind> with `input`: the tool call, then the plugin script's answer, an error unless it
    matches `good`. */
 const supervising = (t, kind, input, good) => {
@@ -345,6 +375,16 @@ const PROMPTS = [
       { type: 'toolCall', id: call, name: 'message_conversation', input },
       () => messageTool({ kind: 'send', session: t.session, ...input }).then((said) => [
         { type: 'toolResult', id: call, content: said, isError: !/^Sent:/.test(said) }, ...streamText(/^Sent:/.test(said) ? 'Sent.' : 'It was not sent.', 12)]),
+    ];
+  }],
+  /* The plugin's set_title tool with asked true: the call, as the window hears of it, then the window's answer. */
+  [/^Use the set_title tool with asked true to rename this conversation to (.+)\.$/, (m, t) => {
+    const call = t.id('title');
+    const input = { title: m[1], asked: true };
+    return [
+      { type: 'toolCall', id: call, name: 'set_title', input },
+      () => retitleTool(t.session, input).then((said) => [
+        { type: 'toolResult', id: call, content: said, isError: !/^Renamed:/.test(said) }, ...streamText(/^Renamed:/.test(said) ? 'Renamed.' : 'It was not renamed.', 12)]),
     ];
   }],
   [/^Retry once, then reply with only the word (\w+)\.$/, (m) => [
