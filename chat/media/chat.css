@@ -6558,11 +6558,17 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   font-weight: 600;
   color: var(--at-ink-strong);
 }
+/* Before the conversation has a title the header has no heading: an empty one is not drawn, so a screen reader finds
+   none there, and the buttons keep to the right without it. */
+#pageHead .page-title:empty {
+  display: none;
+}
 #pageHead .page-acts {
   flex: none;
   display: flex;
   gap: 6px;
   margin-right: -6px;
+  margin-left: auto;
 }
 #pageHead .head-btn {
   width: 24px;
