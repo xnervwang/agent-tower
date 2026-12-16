@@ -17,6 +17,15 @@ module.exports = async ({ eq, root }) => {
   const props = pkg.contributes.configuration.properties;
   const doc = (name) => fs.readFileSync(path.join(root, 'docs', name), 'utf8');
   const rowOf = (text, start) => text.split('\n').find((l) => l.startsWith(start)) || '';
+  /* The body of the section under `heading`, up to the next heading. */
+  const sectionOf = (text, heading) => {
+    const lines = text.split('\n');
+    const at = lines.indexOf(heading);
+    if (at < 0) return '';
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((l) => /^#/.test(l));
+    return (end < 0 ? rest : rest.slice(0, end)).join('\n');
+  };
 
   {
     const said = props['agentTower.chat.codex.detachedEndNotices'].markdownDescription;
@@ -44,10 +53,10 @@ module.exports = async ({ eq, root }) => {
     const skills = props['agentTower.chat.codex.disabledSkills'].markdownDescription;
     eq([/is not changed/.test(budget), /is not changed/.test(skills), /`skills\.max_context_tokens`/.test(budget), /`\[\[skills\.config\]\]` entry with `enabled = false`/.test(skills)],
       [false, false, true, true], 'the two skill settings say they are written into Codex\'s config.toml, as the engine writes them');
-    const table = doc('chat.md');
+    const table = doc('codex.md');
     eq([/config\.toml/.test(rowOf(table, '| `agentTower.chat.codex.skillsListBudget` |')), /config\.toml/.test(rowOf(table, '| `agentTower.chat.codex.disabledSkills` |')),
       /Put both settings back to their defaults before you uninstall/.test(rowOf(doc('uninstall.md'), '| `$CODEX_HOME/config.toml` |'))], [true, true, true],
-      'the chat chapter\'s rows say so too, and the uninstall chapter says what stays in config.toml and how to have it taken out');
+      'the Codex chapter\'s rows say so too, and the uninstall chapter says what stays in config.toml and how to have it taken out');
   }
 
   {
@@ -72,7 +81,7 @@ module.exports = async ({ eq, root }) => {
   }
 
   {
-    const ring = rowOf(doc('chat.md'), '| The context ring |');
+    const ring = sectionOf(doc('codex.md'), '### The context ring');
     eq(/work plan/.test(ring) && /since the last compaction/.test(ring), true, 'the context ring\'s hover is said to give what the work plan added since the last compaction');
   }
 
