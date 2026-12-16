@@ -105,19 +105,44 @@ test('findOpenCode tries the downloaded OpenCode last', () => {
     'a configured path that is not there does not fall back to the download');
 });
 
+test('OpenCode Agent Plus\'s download of the same version is <home>/.opencode-agent-plus/opencode/2.4.1/opencode, and comes after this extension\'s', () => {
+  assert.equal(dl.oldExecutable('/h', 'linux'), path.join('/h', '.opencode-agent-plus', 'opencode', '2.4.1', 'opencode'));
+  assert.equal(dl.oldExecutable('/h', 'win32'), path.join('/h', '.opencode-agent-plus', 'opencode', '2.4.1', 'opencode.exe'));
+  assert.deepEqual(dl.executables('/h', 'linux', '/r'), [dl.executable('/r', 'linux'), dl.oldExecutable('/h', 'linux')]);
+});
+
+test('findOpenCode uses OpenCode Agent Plus\'s download where this extension has none of its own, and asks for no download', () => {
+  const home = '/home/u';
+  const env = { PATH: ['/usr/bin', '/opt/tools'].join(path.delimiter) };
+  const ours = dl.executable('/data', 'linux');
+  const theirs = dl.oldExecutable(home, 'linux');
+  const tools = path.join('/opt/tools', 'opencode');
+  const version = (p) => (p === tools ? { major: 1, minor: 2, patch: 0, text: '1.2.0' } : { major: 2, minor: 4, patch: 1, text: '2.4.1' });
+  const find = (set) => findOpenCode({ env, home, platform: 'linux', arch: 'x64', downloaded: [ours, theirs], isExecutable: (p) => set.includes(p), readVersion: version });
+  const r = find([theirs]);
+  assert.deepEqual([r.path, r.version.text], [theirs, '2.4.1'], 'the one OpenCode Agent Plus downloaded, with no notFound for the download offer');
+  assert.equal(find([ours, theirs]).path, ours, 'this extension\'s own download first');
+  assert.equal(find([theirs, tools]).path, theirs, 'in place of a copy on PATH too old for the conversation list');
+  /* By default the old one is looked for in the home folder given. */
+  const d = findOpenCode({ env: { PATH: '' }, home, platform: 'linux', arch: 'x64', isExecutable: (p) => p === theirs, readVersion: version });
+  assert.equal(d.path, theirs);
+});
+
 test('findOpenCode\'s notFound names the download command where there is an archive for the machine', () => {
   const opts = { env: { PATH: '' }, home: '/h', downloaded: '/d/opencode', isExecutable: () => false, readVersion: () => null };
   assert.throws(() => findOpenCode({ ...opts, platform: 'linux', arch: 'x64' }),
     (e) => e.code === 'notFound' && e.message.endsWith(DOWNLOAD_HINT) && /opencode\.ai\/install/.test(e.message));
   assert.match(DOWNLOAD_HINT, /^Or run "Agent Tower: Download OpenCode 2\.4\.1" from the Command Palette\.$/);
   assert.throws(() => findOpenCode({ ...opts, platform: 'win32', arch: 'ia32' }), (e) => e.code === 'notFound' && !e.message.includes(DOWNLOAD_HINT));
-  /* By default the downloaded copy is looked for under AGENT_TOWER_CHAT_HOME. */
+  /* By default this extension's download is looked for under AGENT_TOWER_CHAT_HOME, and OpenCode Agent Plus's in the home
+     folder after it. */
   const saved = process.env.AGENT_TOWER_CHAT_HOME;
   process.env.AGENT_TOWER_CHAT_HOME = '/agent-home';
   try {
     const seen = [];
     assert.throws(() => findOpenCode({ env: { PATH: '' }, home: '/h', platform: 'linux', isExecutable: (p) => { seen.push(p); return false; }, readVersion: () => null }));
-    assert.equal(seen[seen.length - 1], path.join('/agent-home', 'opencode', '2.4.1', 'opencode'), 'the downloaded copy is the last path tried');
+    assert.deepEqual(seen.slice(-2), [path.join('/agent-home', 'opencode', '2.4.1', 'opencode'), path.join('/h', '.opencode-agent-plus', 'opencode', '2.4.1', 'opencode')],
+      'the two downloaded copies are the last paths tried');
   } finally {
     if (saved === undefined) delete process.env.AGENT_TOWER_CHAT_HOME; else process.env.AGENT_TOWER_CHAT_HOME = saved;
   }

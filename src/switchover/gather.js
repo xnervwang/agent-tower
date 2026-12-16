@@ -265,16 +265,14 @@ function moveAside(from, to) {
   }
 }
 
-/* The temporary name moveInto copies to, beside the target: .<name>.<pid>.migrate-<hex>. */
+/* The temporary name copyInto and moveInto copy to, beside the target: .<name>.<pid>.migrate-<hex>. */
 const TEMP_MOVE = /^\..+\.(\d+)\.migrate-[0-9a-f]{8}$/;
 /*
- * Moves folder `from` to `to`, which is not there, in one rename; across file systems it is copied to a temporary name
- * beside `to` and renamed into place before `from` is removed, so that `to` never holds part of it. Returns 'renamed'
- * or 'copied'. `rename` stands in for fs.renameSync in the tests.
+ * Copies folder `from` to `to`, which is not there, through a temporary name beside `to` that is renamed into place, so
+ * that `to` never holds part of it. `rename` stands in for fs.renameSync in the tests.
  */
-function moveInto(from, to, rename = fs.renameSync) {
+function copyInto(from, to, rename = fs.renameSync) {
   fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
-  try { rename(from, to); return 'renamed'; } catch (e) { if (!e || e.code !== 'EXDEV') throw e; }
   const tmp = path.join(path.dirname(to), `.${path.basename(to)}.${process.pid}.migrate-${random()}`);
   try {
     fs.cpSync(from, tmp, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
@@ -283,6 +281,16 @@ function moveInto(from, to, rename = fs.renameSync) {
     fs.rmSync(tmp, { recursive: true, force: true });
     throw e;
   }
+}
+
+/*
+ * Moves folder `from` to `to`, which is not there, in one rename; across file systems it is copied (copyInto) before
+ * `from` is removed. Returns 'renamed' or 'copied'. `rename` stands in for fs.renameSync in the tests.
+ */
+function moveInto(from, to, rename = fs.renameSync) {
+  fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+  try { rename(from, to); return 'renamed'; } catch (e) { if (!e || e.code !== 'EXDEV') throw e; }
+  copyInto(from, to, rename);
   fs.rmSync(from, { recursive: true, force: true });
   return 'copied';
 }
@@ -332,7 +340,7 @@ const DATA_SEGMENTS = new Set([...CLAUDE_OLD.map((o) => o.data), ...CODEX_OLD.ma
  * `value` with the old folders in it renamed, when the whole of it is an absolute path; anything else comes back as
  * it is. Only a whole path segment is renamed, and only where it is the old folder: .agent-plus and .agent-plus-chat
  * right in the home folder, .opencode-agent-plus there when plans or scratch follows (or opencode, the downloads finish
- * moves, unless `downloads` is false), a plugin data folder under plugins/data, and the extension's folder under
+ * copies, unless `downloads` is false), a plugin data folder under plugins/data, and the extension's folder under
  * globalStorage or workspaceStorage/<hash>.
  */
 function rewritePath(value, forms, { downloads = true } = {}) {
@@ -1323,9 +1331,10 @@ function gatherSupervisors(run) {
 
 /*
  * OpenCode Agent Plus's downloads of OpenCode, <its folder>/opencode/<version>/, into Agent Tower's chat folder, where
- * its chat page looks for the one it downloads (chat/src/opencode/download.js). Only finish moves them, after the
- * uninstalls; a version Agent Tower has already is left to go with the old folder. A name with a leading dot is a
- * download that did not finish.
+ * its chat page looks for the one it downloads (chat/src/opencode/download.js). Only finish copies them, after the
+ * uninstalls, and a version Agent Tower has already is not copied. Each is left where it is: until then the chat page
+ * uses the one of its version from there, and an OpenCode it started runs its subcommands from that path for as long as
+ * it runs. A name with a leading dot is a download that did not finish.
  */
 function gatherDownloads(run, finishing) {
   const { c } = run;
@@ -1335,19 +1344,18 @@ function gatherDownloads(run, finishing) {
   const have = versions.filter((v) => lstatOr(path.join(to, v)));
   const due = versions.filter((v) => !have.includes(v));
   const line = (more) => `    ${plural(due.length, 'download')} of OpenCode in ${from} ${more}${due.length ? `: ${due.join(', ')}` : ''}`
-    + `${have.length ? `; ${have.join(', ')} Agent Tower has already, left in ${from}` : ''}`;
-  if (!finishing) { run.say(line(`for finish to move into ${to}`)); return; }
+    + `${have.length ? `; ${have.join(', ')} Agent Tower has already` : ''}`;
+  if (!finishing) { run.say(line(`for finish to copy into ${to}`)); return; }
   /* What a finish that was killed while copying left. */
   if (run.apply) for (const n of namesIn(to)) { const m = TEMP_MOVE.exec(n); if (m && !c.alive(Number(m[1]))) fs.rmSync(path.join(to, n), { recursive: true, force: true }); }
   const items = [...have];
-  const copied = [];
   for (const v of due) {
     const src = path.join(from, v);
     items.push(v, ...walk(src).filter((e) => e.type !== 'dir').map((e) => `${v}/${e.rel}`));
     if (!run.apply) continue;
-    try { if (moveInto(src, path.join(to, v)) === 'copied') copied.push(v); } catch (e) { run.problem(`moving ${src} into ${to}: ${msgOf(e)}`); }
+    try { copyInto(src, path.join(to, v)); } catch (e) { run.problem(`copying ${src} into ${to}: ${msgOf(e)}`); }
   }
-  run.say(`${line(`to move into ${to}`)}${copied.length ? ` (${copied.join(', ')} copied and removed, the two being on different file systems)` : ''}`);
+  run.say(line(`to copy into ${to}, each left in ${from}`));
   run.count('downloads', due.length);
   run.expects.push({ kind: 'files', what: 'OpenCode Agent Plus\'s downloads of OpenCode', target: to, items });
 }
@@ -1574,7 +1582,7 @@ function missingOf(x) {
 }
 
 /* The gather steps after the backup, in order. `shared` comes from finish, after the uninstalls: the shared folder's
-   paths are rewritten too, and OpenCode Agent Plus's downloads moved. */
+   paths are rewritten too, and OpenCode Agent Plus's downloads copied. */
 async function gatherSteps(run, { shared }) {
   run.say('2. Claude Code plans');
   gatherClaude(run);
@@ -1729,6 +1737,6 @@ module.exports = {
   Blocked, makeRun, discover, oldPlaces, gatherAll, doGather, gatherSteps, gatherPaths, lastGather, missingOf, goneClaudePlans,
   backupRoots, backup, heldAsIs, putBack, heldPath, takeLock, stamps, towerPlaces, storagePairs, rescues, isTempWrite, syncState, sshDefaults,
   homeForms, rewritePath, rewriteText, parseJsonc, plainOf, parseLoose, stringValues, applyEdits, removeMember, settingsObject,
-  groupOf, moveInto, moveAside, walk, sha256, writeAtomic, aliveHere, readChoices, switchState, recordsIn, mergeTables, plural, listOf, relList,
+  groupOf, copyInto, moveInto, moveAside, walk, sha256, writeAtomic, aliveHere, readChoices, switchState, recordsIn, mergeTables, plural, listOf, relList,
   lstatOr, statOr, isDir, isFile, real, readJson, readText, namesIn, subdirs, join, msgOf,
 };

@@ -123,6 +123,25 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'one VS Code has marked for deletion does not, nor a release of one that depends on Agent Tower');
   }
 
+  /* ── OpenCode Agent Plus's download of OpenCode ── */
+  {
+    const k = makeHome(tmp);
+    const dl = require(path.join(root, 'chat', 'src', 'opencode', 'download.js'));
+    const exe = (dir) => path.join(dir, dl.VERSION, process.platform === 'win32' ? 'opencode.exe' : 'opencode');
+    const theirs = exe(path.join(k.home, '.opencode-agent-plus', 'opencode'));
+    const ours = exe(path.join(k.home, '.agent-tower-chat', 'opencode'));
+    put(k.home, { [path.relative(k.home, theirs).split(path.sep).join('/')]: 'opencode', '.opencode-agent-plus/opencode/.2.4.1.99.aa.unpack/opencode': 'half' });
+    eq(dl.oldExecutable(k.home), theirs, 'the chat page looks for this very file');
+    await R.gatherHere(arg(k, ['xnervwang.opencode-agent-plus']), { home: k.home, env: {} });
+    eq([fs.existsSync(theirs), fs.existsSync(ours)], [true, false], 'while OpenCode Agent Plus is installed its download stays where it is, and is not copied');
+    const done = await R.gatherHere(arg(k, []), { home: k.home, env: {} });
+    eq([done.outcome, done.problems, done.counts.downloads, fs.existsSync(ours) && fs.readFileSync(ours, 'utf8'), fs.existsSync(theirs)],
+      ['gathered', 0, 1, 'opencode', true],
+      'once it is gone the last gather copies the download into the chat page\'s folder and leaves the one an OpenCode started from may be running');
+    eq([fs.readdirSync(path.dirname(path.dirname(ours))), fs.existsSync(path.join(path.dirname(path.dirname(ours)), '.2.4.1.99.aa.unpack'))], [[dl.VERSION], false],
+      'with no temporary name left beside it, and no download that did not finish');
+  }
+
   /* ── nothing there ── */
   {
     const empty = fs.realpathSync(tmp('switch-empty'));
