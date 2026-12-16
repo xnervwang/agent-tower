@@ -3861,6 +3861,10 @@ async function main() {
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long command held in its box on Claude Code's command card with a row under it, scrolled by the row's button,
+       and one given more room to show whole, as the Claude Code panel holds them, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-command-cap.js). */
+    if (!real && step('claude-command-cap')) await require('./lib/claude-command-cap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
