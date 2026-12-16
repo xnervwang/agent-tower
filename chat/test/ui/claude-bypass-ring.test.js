@@ -150,9 +150,24 @@ test("the ring round the lit answer, 1px out and at most 2px wide, stands inside
   const reach = offset + Math.max(1, wide);
   assert.equal(reach, 3, 'the ring reaches 3px out of the answer');
   const [top, right, bottom, left] = value(EXTRAS, `${page} .cl-cover > .cl-dialog-box`, 'padding').split(/\s+/).map(px);
-  const side = px(value(EXTRAS, `${page} .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover)`, 'margin-right'));
   assert.ok(left >= reach, `${left}px of padding at the left`);
-  assert.ok(right + side >= reach, `${right + side}px between the answers and the right edge`);
+  assert.ok(right >= reach, `${right}px of padding at the right, inside the room kept for the scroll bar`);
   assert.ok(bottom >= reach && top >= reach, 'and room under the last answer');
   assert.equal(value(EXTRAS, '.cl-switch-choices', 'overflow'), null, 'the list cuts nothing off');
+});
+
+test("in a view too low for it the box scrolls as the panel's dialog does: a scroll bar's room kept, the answer reached kept clear of the edge", () => {
+  const box = 'body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box';
+  assert.equal(value(EXTRAS, box, 'scrollbar-gutter'), 'stable', 'the room for the scroll bar kept whether or not it shows');
+  assert.equal(value(EXTRAS, box, 'scrollbar-color'), 'auto', 'so that the 8px bar of its own is drawn, not one the page sets');
+  assert.equal(value(EXTRAS, `${box}::-webkit-scrollbar`, 'width'), '8px');
+  const kept = px(value(EXTRAS, 'body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover)', 'margin-right'));
+  assert.equal(value(EXTRAS, `${box} > :not(.cl-dialog-head)`, 'margin-right'), '0', 'the bar\'s room in place of the 8px the other dialogs\' parts keep');
+  assert.equal(kept, px(value(EXTRAS, `${box}::-webkit-scrollbar`, 'width')), 'so the answers are as wide as in the other dialogs');
+  const pad = value(EXTRAS, box, 'scroll-padding-block');
+  assert.equal(pad, '20px', 'an answer reached with the keys stops 20px from the top or the foot');
+  const reach = 1 + 2;
+  assert.ok(px(pad) >= reach, 'clear of its ring');
+  assert.deepEqual(['border', 'border-radius', 'background-clip', 'min-height'].map((p) => value(EXTRAS, `${box}::-webkit-scrollbar-thumb`, p)),
+    ['2px solid transparent', '4px', 'padding-box', '24px'], 'its thumb 4px wide inside the 8px, with round ends');
 });

@@ -363,6 +363,26 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
   flex: none;
   overflow: visible;
 }
+/* As the panel's dialog that scrolls: the 8px room at its right kept for a scroll bar 8px wide whether or not it shows,
+   in place of the 8px its parts keep there in the other dialogs, so that the answers stay as wide; an answer reached
+   with the keys stops 20px from the box's top or foot, so that its ring is not cut off there either. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box {
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+  scroll-padding-block: 20px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box > :not(.cl-dialog-head) {
+  margin-right: 0;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar {
+  width: 8px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
 .cl-switch-choices {
   display: flex;
   flex-direction: column;
