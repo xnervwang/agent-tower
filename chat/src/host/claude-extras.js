@@ -69,7 +69,14 @@
  *   - Account and usage: /usage opens the page's dialog, which 'claudeDialog' { kind: 'usage' } fills with the figures
  *     the engine keeps for this conversation (its accountInfo()'s `details`);
  *   - a card over the message box while Claude Code finds no sign-in, or after a turn it ended for want of one
- *     ('claudeSignIn' { needed, failed }); its Sign in ('claudeSignIn') runs Sign In to Claude Code in a terminal.
+ *     ('claudeSignIn' { needed, failed }); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
+ *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's sign-in;
+ *   - Export session (media/claude-export.js): /export, which the page's command menu runs for its Export session, has
+ *     the page write the conversation as Claude Code's export does ('claudeExportOpen' { name, cwd, platform }, `name`
+ *     the words typed after /export); its Copy to clipboard ('claudeExportCopy' { seq, text }) and Save to file
+ *     ('claudeExportSave' { seq, text, filename, typed }) are answered with 'claudeExportDone' { seq, op, ok, error }.
+ *     Save to file opens the text in a new untitled editor named after the file, then VS Code's Save As, as Claude
+ *     Code's panel does; for /export <name> (`typed`) a line in the conversation says how that went.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -132,6 +139,13 @@ const COMMANDS = Object.freeze([
 const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'feedback', 'usage']);
 /* The command that signs in to Claude Code in a terminal (src/host/sign-in.js), which the page's sign-in card runs. */
 const SIGN_IN = 'agentTower.chat.signIn';
+/* The ways of signing in the card asks that command for by name: Anthropic Console's, which is not the default. */
+const SIGN_IN_METHODS = Object.freeze(['console']);
+/* The most text an export brings from the page, the name it is opened under when the page gives none, and what /export
+   <name> says once it is open, as Claude Code's panel says it. */
+const EXPORT_MAX = 64 * 1024 * 1024;
+const EXPORT_NAME = 'conversation.txt';
+const EXPORT_OPENED = 'Export opened in the editor. Choose where to save it.';
 const MAX_ERROR = 2000;
 /* The longest report the page's feedback box sends, and the button of the notice that a report was saved here. */
 const FEEDBACK_MAX = 100000;
@@ -710,9 +724,57 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
     try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) paintSignIn(); }); } catch (_) { accountSub = null; }
   }
-  function signIn() {
+  /* The card's Claude.ai subscription signs in as Sign In to Claude Code does; its Anthropic Console asks that command
+     for Console's sign-in (`method`). */
+  function signIn(method) {
     const channel = channelNow();
-    Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...(channel ? [channel] : []))).catch((e) => log(`signing in to Claude Code failed: ${messageOf(e)}`));
+    const how = SIGN_IN_METHODS.includes(method) ? [channel || undefined, { method }] : channel ? [channel] : [];
+    Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...how)).catch((e) => log(`signing in to Claude Code failed: ${messageOf(e)}`));
+  }
+
+  /* ---------- Export session ---------- */
+
+  /* The folder an export is opened in to be saved: the conversation's, else the window's first, else the home folder. */
+  function exportFolder() {
+    if (typeof conv.cwd === 'string' && path.isAbsolute(conv.cwd)) return conv.cwd;
+    const f = vscode.workspace && Array.isArray(vscode.workspace.workspaceFolders) ? vscode.workspace.workspaceFolders.find((x) => x && x.uri && x.uri.scheme === 'file') : null;
+    return f ? f.uri.fsPath : os.homedir();
+  }
+  /*
+   * The export in an editor to be saved, as Claude Code's panel opens it: a new untitled document named `filename` in
+   * the export's folder, " (2)", " (3)"… added while a file or another untitled document has that name, with `text` in
+   * it; then VS Code's Save As, which offers that name.
+   */
+  async function openExport(text, filename) {
+    const dir = exportFolder();
+    const name = path.basename(String(filename || '').replace(/[\\/]+$/, '')).replace(/:/g, '') || EXPORT_NAME;
+    const untitled = new Set((vscode.workspace.textDocuments || []).filter((d) => d && d.uri && d.uri.scheme === 'untitled').map((d) => d.uri.path));
+    const taken = async (p) => untitled.has(p) || (await fs.promises.lstat(p).then(() => true, () => false));
+    const { name: stem, ext } = path.parse(name);
+    let target = path.resolve(dir, name);
+    for (let n = 2; await taken(target); n++) target = path.resolve(dir, `${stem} (${n})${ext}`);
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'untitled', path: target }));
+    const edit = new vscode.WorkspaceEdit();
+    edit.insert(doc.uri, new vscode.Position(0, 0), text);
+    await vscode.workspace.applyEdit(edit);
+    await vscode.window.showTextDocument(doc, { preview: false });
+    Promise.resolve(vscode.commands.executeCommand('workbench.action.files.saveAs')).catch((e) => log(`Save As for the export failed: ${messageOf(e)}`));
+  }
+  /* Copy to clipboard and Save to file of the page's Export session ('claudeExportCopy', 'claudeExportSave'), answered
+     with 'claudeExportDone' { seq, op, ok, error }; /export <name> says in the conversation how its save went. */
+  function exportOp(op, msg) {
+    const seq = Number(msg.seq) || 0;
+    const text = str(msg.text, EXPORT_MAX);
+    const typed = op === 'save' && msg.typed === true;
+    Promise.resolve().then(() => (op === 'copy' ? vscode.env.clipboard.writeText(text) : openExport(text, str(msg.filename, 1000))))
+      .then(() => {
+        if (typed) note(EXPORT_OPENED);
+        if (!disposed) say({ type: 'claudeExportDone', seq, op, ok: true });
+      }, (e) => {
+        log(`the session's export (${op}) failed: ${messageOf(e)}`);
+        if (typed) note(`Couldn’t export the session: ${messageOf(e)}`);
+        if (!disposed) say({ type: 'claudeExportDone', seq, op, ok: false, error: { message: messageOf(e) } });
+      });
   }
 
   /* The session's plan in the editor, as Claude Code's panel shows it: the plan's file with `inEditor`, else its text in a
@@ -807,12 +869,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
        Claude Code's are commands of its terminal. A `bare` one stands in only for the name typed alone. */
     pageCommands: () => shown().map((c) => ({ name: c.name, description: c.description, icon: c.icon, over: true,
       ...(c.aliases ? { aliases: c.aliases.slice() } : {}), ...(c.words && passesWords ? { args: true } : {}), ...(c.bare ? { bare: true } : {}) })),
-    runs: (name) => !!named(name),
+    /* /export too, which the page's Export session runs (media/claude-export.js). */
+    runs: (name) => name === 'export' || !!named(name),
     /* Runs command `name` (or one of its aliases) with `text`, what was typed after it. */
     run(name, text) {
+      const words = typeof text === 'string' ? text.trim() : '';
+      /* /export opens the page's Export session; /export <name> saves under that name at once. The page writes the text
+         from its rows, with the folder its files are named relative to and the mark this machine's terminal draws. */
+      if (name === 'export') {
+        say({ type: 'claudeExportOpen', name: words, cwd: typeof conv.cwd === 'string' ? conv.cwd : '', platform: process.platform });
+        return true;
+      }
       const c = named(name);
       if (!c) return undefined;
-      const words = typeof text === 'string' ? text.trim() : '';
       if (c.kind === 'plan') return plan(words);
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
       /* /feedback [report] opens the feedback box with the words typed after it, and its words and button. */
@@ -853,7 +922,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (msg.type === 'claudeReady') { ready(); return true; }
-      if (msg.type === 'claudeSignIn') { signIn(); return true; }
+      if (msg.type === 'claudeSignIn') { signIn(typeof msg.method === 'string' ? msg.method : ''); return true; }
+      if (msg.type === 'claudeExportCopy') { exportOp('copy', msg); return true; }
+      if (msg.type === 'claudeExportSave') { exportOp('save', msg); return true; }
       if (msg.type === 'claudeOpenUserSettings') {
         openUserSettings().catch((e) => say({ type: 'note', text: `Claude Code's user settings file could not be opened: ${messageOf(e)}` }));
         return true;

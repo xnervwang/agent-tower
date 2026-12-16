@@ -1,0 +1,43 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Export session (claude-export.js): a narrow box, as the Claude Code panel's is at most 440px wide; the line that says
+   what a button did stands where the size was, with a check mark when it went well. */
+.cl-dialog-box.cl-export-box {
+  width: min(440px, calc(100vw - 32px));
+}
+.cl-export-lines {
+  margin: 0 0 12px;
+}
+.cl-export-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  line-height: 1.5;
+}
+.cl-export-status:empty {
+  display: none;
+}
+.cl-export-status.warn {
+  color: var(--vscode-errorForeground);
+}
+.cl-export-earlier {
+  margin: 4px 0 0;
+}
+.cl-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The sign-in card's ways to sign in (claude-extras.js), as the Claude Code panel lists them: each button with a line
+   under it that says what it is. */
+.cl-sign-in .cl-sign-in-way {
+  margin: -2px 0 4px;
+  font-size: var(--small);
+}
+.cl-sign-in .cl-sign-in-failed {
+  color: var(--vscode-errorForeground);
+}

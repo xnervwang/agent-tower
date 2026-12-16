@@ -2055,6 +2055,8 @@
       if (step) step.focus();
     },
     openContext: () => { if (head) openCtxBox(true); } }) : null;
+  /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
+  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -10513,8 +10515,9 @@
       keepSlashOpen = true;
       return;
     }
-    /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
-    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
+    /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow;
+       Claude Code's Export session opens its dialog at once, as its panel's does (claude-export.js). */
+    if (menu.kind === 'slash' && it.page && (!X.takesWords(it.name, hostCommands) || (EX && EX.opensAtOnce(it)))) {
       /* The command runs here and leaves the box as it was before the slash. */
       const rest = input.value.slice(menu.token.end).replace(/^ /, '');
       input.value = rest;
@@ -11448,6 +11451,7 @@
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
+    if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */
