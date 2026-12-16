@@ -4308,6 +4308,40 @@ async function main() {
        something cut and every line wrapping after it, in a dark and a light theme, on the stand-in claude program
        (lib/claude-out-lines.js). */
     if (!real && step('claude-out-lines')) await require('./lib/claude-out-lines').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* An auto mode line closed on a Claude Code page stays closed for the user on this computer: on a new page, after a
+       reload, after VS Code is quit and opened again with the pages' own storage emptied, and in another VS Code on the
+       same home folder, on the stand-in claude program (lib/claude-mode-line-kept.js). Its windows are its own, on a
+       home, a chat home and a Codex home of their own; `own(name)` opens the window of profile `name`, each profile with
+       its own user data folder. */
+    if (!real && step('claude-mode-line-kept')) {
+      const homes = cleanEnv(path.join(root, 'home-mode-kept'), {});
+      const kEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-mode-kept'), CODEX_HOME: path.join(root, 'codex-home-mode-kept'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (kEnv[k]) fs.mkdirSync(kEnv[k], { recursive: true });
+      const installed = new Set();
+      const own = async (name) => {
+        const q = { exts: path.join(root, `exts-mode-kept-${name}`), user: path.join(root, `user-mode-kept-${name}`), folder: p.folder, control: path.join(root, `ctl-mode-kept-${name}`) };
+        if (!installed.has(name)) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], kEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the mode line's window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+          installed.add(name);
+        }
+        const two = await open({ exe, profile: q, env: kEnv, playwright, log: path.join(OUT, `vscode-mode-kept-${name}-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2,
+          /* VS Code's Quit command, as the user quits it; then only the DevTools connection goes. */
+          quit: async () => {
+            await two.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => {});
+            const gone = await until(() => (two.proc.exitCode !== null || two.proc.signalCode !== null ? true : null), 60000, 500);
+            try { await two.browser.close(); } catch (_) { /* gone */ }
+            return !!gone;
+          } };
+      };
+      await require('./lib/claude-mode-line-kept').run({ check, shot, until, sleep, frameWith, folder: p.folder, root, own, chatHome: kEnv.AGENT_TOWER_CHAT_HOME });
+    }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
