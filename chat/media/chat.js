@@ -2043,6 +2043,14 @@
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
     render: (target, text) => renderMarkdown(target, text), ctrlEnter: () => composerSet.ctrlEnter === true }) : null;
   const asksAside = () => !!SQ && caps.sideQuestion === true;
+  /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). */
+  const PM = AGENT === 'Claude Code' && window.ClaudePermissionMode ? window.ClaudePermissionMode.create({ el, icon, form,
+    mode: () => (optionSels.mode ? optionSels.mode.value : ''), focus: () => input.focus(),
+    empty: () => drawnOnce && !!welcomeEl && !welcomeEl.classList.contains('log-has-rows'),
+    openLink: (href) => api.postMessage({ type: 'openLink', href }),
+    store: (() => { try { return window.localStorage; } catch (_) { return null; } })(),
+    media: (q) => (typeof window.matchMedia === 'function' ? window.matchMedia(q) : null),
+    observe: (fn) => { if (welcomeEl && typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] }); } }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -9177,8 +9185,10 @@
       row.dataset.option = o.id;
       row.setAttribute('role', 'switch');
       row.setAttribute('aria-checked', on ? 'true' : 'false');
+      /* Only the name, as the Claude Code panel's model menu has it; what the switch does is its tooltip. */
       const words = el('span', 'model-switch-words');
-      words.append(el('span', 'model-switch-name', o.name || o.id), ...(o.description ? [el('span', 'model-switch-desc', o.description)] : []));
+      words.append(el('span', 'model-switch-name', o.name || o.id));
+      if (o.description) row.title = o.description;
       const track = el('span', `switch-track${on ? ' on' : ''}${o.id === 'ultracode' ? ' ultracode' : ''}`);
       track.append(el('span', 'switch-thumb'));
       row.append(words, track);
@@ -9207,6 +9217,9 @@
     row.setAttribute('role', 'option');
     Object.assign(row.dataset, data);
     row.append(el('span', 'menu-name', name), el('span', 'menu-desc', desc || ''));
+    /* A Claude Code page checks a model with its line under its name at the right end of the row, as the Claude Code
+       panel does: the line wraps below, and the gap takes the room between. */
+    if (current && AGENT === 'Claude Code' && cls.includes('described')) row.append(el('span', 'cl-grow'));
     if (current) row.append(icon('check'));
     return row;
   }
@@ -11409,6 +11422,7 @@
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
+    if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
@@ -11442,6 +11456,7 @@
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
       drawnOnce = true;
       paintHookWarning();
+      if (PM) PM.refresh();
       if (m.head) applyHead(m.head);
       noteAsks();
       const at = reading && nodes.get(P.shiftedId(reading.id, shift));
@@ -11502,6 +11517,7 @@
       applyOptions(CX ? CX.namedOptions(m.options) : m.options);
       if (CH) CH.channelMoving(m.moving);
       if (CL) CL.modeChanged();
+      if (PM) PM.refresh();
       /* A switch flipped in the open / list shows its new state there. */
       if (keepSlashOpen && menu && menu.kind === 'slash') updateMenu();
       keepSlashOpen = false;
