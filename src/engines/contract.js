@@ -1212,6 +1212,11 @@
  *                    for a program no window was attached to). A process whose last window left less than the idle time
  *                    ago is not idle. Never told, as in a window, the row names the extension host that started the
  *                    process.
+ *   leavesTurn       optional (Claude Code): leavesTurn(), true when dispose() now would leave a turn that runs to the
+ *                    conversation's program, which finishes it by itself while a window that opens the conversation
+ *                    follows it there and can stop it, and nothing else would be cut off (no prompt waiting, no message
+ *                    not taken up, no background work). The conversation host then lets go of the conversation at once
+ *                    for a window that runs its conversations itself (its letGo request) rather than after the turn.
  *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
  *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
  *                    conversation host it is a call, a Promise of the same.

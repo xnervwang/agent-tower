@@ -54,9 +54,10 @@
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. Its list row says where in `elsewhere` (sessions.js openProcesses and placeOf): a terminal,
- * Claude Code's panel, Claude Desktop, a `claude --bg` session, or a claude process another window of this extension
- * drives, as the engine's processes file names it. While a turn runs in such a process its row's status is 'working',
- * and while the process waits for the user (a permission prompt, a question, a dialog) 'waiting', with `waitingFor`
+ * Claude Code's panel, Claude Desktop, a `claude --bg` session, a claude process another window of this extension
+ * drives, as the engine's processes file names it, or one the Agent Tower background process runs, which its own state
+ * files name (tower-host.js), while no window that uses it shows the conversation. While a turn runs in such a process
+ * its row's status is 'working', and while the process waits for the user (a permission prompt, a question, a dialog) 'waiting', with `waitingFor`
  * when its record says what for (sessions.js turnOf). A row of a conversation no program of this engine runs has
  * `leftRunning`, { detached, workers, sessions }, and `hover` lines while the commands it left detached, the
  * `claude -p` workers or the `claude --bg` sessions it started still run (leftOf). A conversation opened here keeps
@@ -140,6 +141,7 @@ const deletion = require('./deletion');
 const { baseModel, withMillionMark } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses, createLaunches, runningJob, descendsFrom } = require('./processes');
+const { createTowerHost } = require('./tower-host');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
@@ -246,9 +248,11 @@ function createEngine(ctx = {}) {
   const figures = replyFigures.create({ dir: ctx.storageDir ? path.join(ctx.storageDir, replyFigures.DIR) : '', log });
   /* The watchers of the sessions folders, by Claude Code folder. */
   const watchers = new Map();
+  /* The Agent Tower background process of this machine, as its state files say (ctx.towerHost for the checks). */
+  const towerHost = ctx.towerHost || createTowerHost();
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
-     conversation waits for it before it starts (processes.js). */
-  const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
+     conversation waits for it before it starts (processes.js). The background process's are told by its pids. */
+  const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log, background: () => towerHost.pids() });
   /* The `claude --bg` sessions the conversations handed out here started, by job id (processes.js createLaunches). */
   const launches = createLaunches({ dir: ctx.storageDir, log });
   let found = null;
@@ -603,6 +607,12 @@ function createEngine(ctx = {}) {
   const snapshotNow = () => (typeof processes.snapshot === 'function' ? processes.snapshot() : processes);
   /* The processes another window of this machine drives (processes.js drivenElsewhere()), as `snap` tells. */
   const drivenElsewhere = (snap = processes) => (typeof snap.drivenElsewhere === 'function' ? snap.drivenElsewhere() : new Set());
+  /* What drives process `pid` from elsewhere, as `snap` tells (processes.js driverOf(): the process or a launcher it
+     runs under), { host, background } or null; a stand-in without driverOf() answers from drivenElsewhere(). */
+  const driverOf = (pid, snap = processes) => {
+    if (typeof snap.driverOf === 'function') { try { return snap.driverOf(pid) || null; } catch (_) { return null; } }
+    return drivenElsewhere(snap).has(pid) ? { host: 0, background: false } : null;
+  };
   /* The extension hosts of the window a listing is for: this process, which is that window's extension host when the
      engine runs in the window, and the one the listing names (`opts.hostPid`), as a window does when the engine runs in
      the conversation host for it. */
@@ -619,8 +629,9 @@ function createEngine(ctx = {}) {
     const out = new Map();
     if (!ids.size) return out;
     const own = ownPids();
-    let driven = null;
-    const drivenBy = (pid) => (driven || (driven = drivenElsewhere(snap))).has(pid);
+    const drivers = new Map();
+    const driverAt = (pid) => { if (!drivers.has(pid)) drivers.set(pid, driverOf(pid, snap)); return drivers.get(pid); };
+    const drivenBy = (pid) => !!driverAt(pid);
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids, start: snap.startOf, own: snap.descendsFrom })) {
         /* A process an earlier window left finishing a turn is not elsewhere, nor the program a launcher of it runs (a
@@ -635,8 +646,11 @@ function createEngine(ctx = {}) {
         /* Which of the processes runs an old copy of the transcript, when they run in different folders. */
         const c = open.get(id);
         const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env, own: snap.descendsFrom });
+        /* A process of the background process while no window that uses it shows the conversation: one this window can
+           take up once that process lets go of it (chat/src/host/host-let-go.js), not another window's. */
+        const background = (pid) => { const d = driverAt(pid); return !!d && d.background === true && !towerHost.shows(id); };
         const places = shown.map((p) => {
-          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, hostPids, descends: snap.descendsFrom, ...(tty ? { tty } : {}) });
+          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, background, root: h.dir, hostPids, descends: snap.descendsFrom, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
           if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap), idle: idleProcess(id, p, h.env) })));
@@ -647,8 +661,13 @@ function createEngine(ctx = {}) {
     }
     return out;
   };
-  /* The extension host that started process `pid`, as the engine's processes file names it (as `snap` tells), or 0. */
-  const hostOf = (pid, snap = processes) => { try { const e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; return e ? e.host : 0; } catch (_) { return 0; } };
+  /* The extension host that started process `pid`, as the engine's processes file names it (as `snap` tells), or that
+     of the launcher it runs under (driverOf()), or 0. */
+  const hostOf = (pid, snap = processes) => {
+    try { const e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; if (e) return e.host; } catch (_) { /* not named */ }
+    const d = driverOf(pid, snap);
+    return d ? d.host : 0;
+  };
   /*
    * Whether process `p` (an openProcesses() entry of conversation `id`, in the Claude Code folder of `env`) is idle, as
    * Claude Code Plus tells one (its src/duplicates.js): its record has said `idle` for PROC_IDLE_MS, and the transcript
