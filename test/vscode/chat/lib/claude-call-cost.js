@@ -14,9 +14,10 @@
  *   the Write answered       "cost $0.047", the count once it is allowed; the Edit's stays
  *   the Read                 no cost: its reply never waited on an answer
  *   the reply                "cost $0.049", the turn's result
- * and, with the page 346 and 393 pixels wide, the Edit's line wrapped between its figures with each figure whole, no
- * line beginning with a "·" and nothing past the row's right edge, the cost in the same ink and size as the figures
- * beside it and the time (--faint, --small), in a dark, a light and a high contrast theme.
+ * and, with the page 346 and 393 pixels wide, the Edit's line wrapped between its figures with each figure whole, each
+ * line beginning at its left and nothing past the row's right edge, the cost in the same ink and size as the figures
+ * beside it and the time, in the stamp's size and opacity (--at-stamp-size, --at-stamp-opacity), in a dark, a light and
+ * a high contrast theme.
  * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -32,10 +33,9 @@ const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]'
 const PROFILE = 'claude-call-cost';
 
 /* The time line of the last call row named `tool` whose summary is `name`: its text, each part with its boxes, the
-   row's box, and the colour the page's figure ink resolves to. */
+   row's box, and the size and opacity the page's stamp variables resolve to. */
 function readLine(tool, name) {
   const r2 = (n) => Math.round(n * 100) / 100;
-  const colour = (value) => { const p = document.createElement('span'); p.style.color = value; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
   const rows = [...document.querySelectorAll('#log .tool.tl')].filter((r) => {
     const h = r.querySelector(':scope > .tool-head');
     return h && (h.querySelector('.tool-name') || {}).textContent === tool && (h.querySelector('.tool-summary') || {}).textContent === name;
@@ -44,12 +44,15 @@ function readLine(tool, name) {
   const meta = row && row.querySelector(':scope > .meta');
   if (!meta) return null;
   const mb = meta.getBoundingClientRect();
+  /* The opacity a part is drawn at: its own for the time and the delay, its line of figures' for a figure. */
+  const opacityOf = (e) => getComputedStyle(e.parentElement === meta ? e : e.parentElement).opacity;
   const parts = [...meta.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > span')].map((e) => ({
-    cls: e.className, text: e.textContent, color: getComputedStyle(e).color, size: getComputedStyle(e).fontSize,
+    cls: e.className, text: e.textContent, color: getComputedStyle(e).color, size: getComputedStyle(e).fontSize, opacity: opacityOf(e),
     boxes: [...e.getClientRects()].filter((b) => b.width > 0).map((b) => ({ left: r2(b.left - mb.left), right: r2(b.right - mb.left), top: r2(b.top - mb.top), bottom: r2(b.bottom - mb.top) })),
   }));
   return { text: meta.textContent.replace(/\s+/g, ' ').trim(), width: r2(mb.width), height: r2(mb.height), waiting: row.classList.contains('waiting'), parts,
-    faint: colour('var(--faint)'),
+    stampSize: (() => { const p = document.createElement('span'); p.style.fontSize = 'var(--at-stamp-size)'; meta.append(p); const v = getComputedStyle(p).fontSize; p.remove(); return v; })(),
+    stampOpacity: (() => { const p = document.createElement('span'); p.style.opacity = 'var(--at-stamp-opacity)'; meta.append(p); const v = getComputedStyle(p).opacity; p.remove(); return v; })(),
     theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark' };
 }
 
@@ -135,8 +138,8 @@ async function run(t) {
     const order = after.edit && after.edit.parts.filter((p) => /\bfig\b/.test(p.cls) && !/fig-sep/.test(p.cls)).map((p) => p.cls.replace(/^fig /, ''));
     check(!!order && order.join(' ') === 'contextShare cost modelName', 'the Edit\'s cost goes between the share of the context and the model, as Claude Code Plus writes them', order);
 
-    /* The Edit's line: wrapped between its figures, each one whole, no line beginning with a "·", nothing past the
-       row; the cost in the figures' ink and size. */
+    /* The Edit's line: wrapped between its figures, each one whole, each line from the line's left, nothing past the
+       row; the cost drawn as the parts beside it. */
     const checkLine = (where, v) => {
       /* The boxes in lines: a box whose middle is within 4px of a line's is on that line (an inline-block figure and the
          text beside it start at slightly different heights). */
@@ -152,12 +155,14 @@ async function run(t) {
         v && { text: v.text, lines: lines.map((l) => l.boxes.sort((x, y) => x.left - y.left).map((b) => b.text).join('')), height: v.height });
       check(figs.length === 3 && figs.every((p) => p.boxes.length === 1), `${where}: each figure stays whole on one line`, figs.map((p) => ({ text: p.text, boxes: p.boxes })));
       const starts = lines.slice(1).map((l) => l.boxes.slice().sort((x, y) => x.left - y.left)[0]);
-      check(starts.every((s) => s && !/fig-sep|dur-sep/.test(s.cls) && Math.abs(s.left) <= NEAR), `${where}: each wrapped line begins at the line's left with a figure, not with a "·"`, starts);
+      check(starts.every((s) => s && Math.abs(s.left) <= NEAR), `${where}: each wrapped line begins at the line's left`, starts);
       const right = v ? Math.max(...v.parts.flatMap((p) => p.boxes.map((b) => b.right))) : Infinity;
       check(right <= v.width + NEAR, `${where}: nothing on the line runs past the row's right edge`, { right, width: v && v.width });
       const time = v ? v.parts.find((p) => p.cls === 'time') : null;
-      check(!!cost && !!time && cost.color === v.faint && cost.color === time.color && cost.size === time.size && figs.every((p) => p.color === cost.color && p.size === cost.size),
-        `${where}: the cost is in the figures' ink (--faint) and the time's small size, as the parts beside it`, cost && { cost: [cost.color, cost.size], faint: v.faint, time: time && [time.color, time.size], figs: figs.map((p) => [p.text, p.color, p.size]) });
+      check(!!cost && !!time && cost.color === time.color && cost.size === time.size && cost.opacity === time.opacity && cost.size === v.stampSize && cost.opacity === v.stampOpacity
+        && figs.every((p) => p.color === cost.color && p.size === cost.size && p.opacity === cost.opacity),
+        `${where}: the cost is drawn as the time and the parts beside it, in the stamp's size and opacity (--at-stamp-size, --at-stamp-opacity)`,
+        cost && { cost: [cost.color, cost.size, cost.opacity], time: time && [time.color, time.size, time.opacity], stamp: [v.stampSize, v.stampOpacity], figs: figs.map((p) => [p.text, p.color, p.size, p.opacity]) });
     };
     for (const [name, label] of THEMES) {
       await theme(name);
@@ -169,7 +174,7 @@ async function run(t) {
       }
       await sizeTo(WIDTHS[0]);
       const opts = { features: ['claude-call-cost'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left. Above "Edit ${editName}" its time line runs over two lines in small grey monospace: the time and "· ctx 0% ·" on the first, and the second beginning with "cost $0.043" and then "· stand-in-1"; above "Write ${writeName}" the same with "cost $0.047". The "Read ${path.basename(READ.file)}" row's line has no cost, and the reply's line under "${END}" ends in "cost $0.049 · stand-in-1". No line starts with a "·" and no figure is cut at the page's right edge.` };
+        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left. Above "Edit ${editName}" its time line runs over two lines in small monospace: the time, "0s", "ctx 0%", "cost $0.043" and "stand-in-1" in that order, separated by dots; above "Write ${writeName}" the same with "cost $0.047". The "Read ${path.basename(READ.file)}" row's line has no cost, and the reply's line over "${END}" ends in "cost $0.049 · stand-in-1". No figure is cut at the page's right edge or split over two lines.` };
       if (label === 'dark') await shot('claude-call-cost-01-dark', opts);
       else if (label === 'light') await shot('claude-call-cost-02-light', opts);
       else await shot('claude-call-cost-03-high-contrast', opts);
