@@ -3971,6 +3971,22 @@ async function main() {
        lightness, in a dark, a light and both high contrast themes, on the stand-in claude program
        (lib/claude-ultracode-pill.js). */
     if (!real && step('claude-ultracode-pill')) await require('./lib/claude-ultracode-pill').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where an MCP tool's request card wraps its question and its second answer, the card 230, 300 and 393 pixels wide,
+       in a dark and a light theme, on the stand-in claude program (lib/claude-mcp-wrap.js). */
+    if (!real && step('claude-mcp-wrap')) await require('./lib/claude-mcp-wrap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The numbers of the lines of the change on Claude Code's request card for a Write of a file that is there, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-card-numbers.js). */
+    if (!real && step('claude-card-numbers')) await require('./lib/claude-card-numbers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* How the menu of places of a Claude Code request closes as the Claude Code panel closes it: a turn of the wheel or a
+       right click beside it, the focus moving elsewhere in the page or out of its window (lib/claude-place-menu-close.js). */
+    if (!real && step('claude-place-menu-close')) await require('./lib/claude-place-menu-close').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A long value in Claude Code's Status dialog breaking after the slashes inside its words, as the Claude Code panel's
+       new look breaks it, and written whole with VS Code's screen reader mode on, in a dark and a light theme, on the
+       stand-in claude program (lib/claude-status-breaks.js). */
+    if (!real && step('claude-status-breaks')) await require('./lib/claude-status-breaks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colours of a stretch of an edit's row that begins, after unchanged lines left out, inside a string running over
+       several lines, in a dark and a light theme, on the stand-in claude program (lib/claude-row-above.js). */
+    if (!real && step('claude-row-above')) await require('./lib/claude-row-above').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

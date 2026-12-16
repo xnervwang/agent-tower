@@ -135,6 +135,12 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title .tool-name 
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title :is(.perm-file, .perm-mono) {
   font-weight: 700;
 }
+/* An MCP tool's question while the card is open: the tool, and "from" with the server, each a block that moves whole
+   to the next line when it does not fit after the words before it, its own lines balanced (media/claude-name-breaks.js). */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) .perm-title [data-tool-name] {
+  display: inline-block;
+  text-wrap: balance;
+}
 /* A space between the question and what it names, at the end of the question: one at the start of the name's block
    would not be drawn. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title > .perm-label:has(+ .tool-name:not(:empty):not([hidden]))::after,
@@ -340,6 +346,20 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
 /* A name longer than 30 characters runs on with the words around it instead of moving whole to the next line. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b[data-long] {
   display: inline;
+}
+/* In what it allows, a short word is kept whole, and so is the last name of a word of up to 20 characters; a longer
+   word wraps at the places media/claude-name-breaks.js marks, and a word with none breaks anywhere rather than run
+   under the arrow at the answer's end. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b .cc-rule-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b .cc-rule-row {
+  display: inline-block;
+  text-indent: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="allowSession"] {
+  overflow-wrap: anywhere;
 }
 /* Where it is kept takes the pointer 4px over and under its words and 3px at their sides. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-place {
