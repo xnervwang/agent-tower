@@ -4258,6 +4258,10 @@ async function main() {
        Code's panel draws them, in two high contrast themes and Dark Modern, on the stand-in claude program
        (lib/claude-menu-hover.js). */
     if (!real && step('claude-menu-hover')) await require('./lib/claude-menu-hover').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The ring round the lit answer of "Switch to bypass permissions?" drawn whole on all four sides, its answers after
+       its words rather than in the part that scrolls, in a dark, a light and two high contrast themes and in a window
+       too low for the dialog, on the stand-in claude program (lib/claude-bypass-ring.js). */
+    if (!real && step('claude-bypass-ring')) await require('./lib/claude-bypass-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The pointer and the keys taking turns over the menu of places of a Claude Code request, as the Claude Code panel's
        new look has them: the row under the pointer lit, the keys moving on from it, Enter and Space picking it, in a
        dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
