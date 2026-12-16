@@ -6,7 +6,8 @@
 /*
  * Downloads OpenCode where none is installed: the command-line archive OpenCode publishes on GitHub for one fixed
  * version, checked against the size and SHA-256 recorded here and unpacked into <root>/opencode/<VERSION>/, where
- * findOpenCode (server.js) looks after the user's own installations.
+ * findOpenCode (server.js) looks after the user's own installations, and before the copy of the same version that
+ * OpenCode Agent Plus downloaded into its own folder (executables()).
  *
  * Nothing is fetched unless the user asks for it (src/host/opencode-download.js). The archive and the folder it is
  * unpacked into have temporary names beside the destination and are renamed into place only once the executable is in
@@ -18,6 +19,7 @@
 const childProcess = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const paths = require('../paths');
 
@@ -65,6 +67,17 @@ const folder = (root = paths.root()) => path.join(root, 'opencode');
 const home = (root = paths.root()) => path.join(folder(root), VERSION);
 const exeName = (platform = process.platform) => (platform === 'win32' ? 'opencode.exe' : 'opencode');
 const executable = (root = paths.root(), platform = process.platform) => path.join(home(root), exeName(platform));
+/* The folder of OpenCode Agent Plus, which this extension replaces, as it chose it: OPENCODE_AGENT_PLUS_HOME, else
+   <home>/.opencode-agent-plus. The switchover reads it the same way (src/switchover/gather.js discover). */
+const oldRoot = (homeDir = os.homedir(), env = process.env) => env.OPENCODE_AGENT_PLUS_HOME || path.join(homeDir, '.opencode-agent-plus');
+/* Where OpenCode Agent Plus unpacked the same archive: <its folder>/opencode/<VERSION>/. */
+const oldExecutable = (homeDir = os.homedir(), platform = process.platform, env = process.env) =>
+  path.join(oldRoot(homeDir, env), 'opencode', VERSION, exeName(platform));
+/* The downloaded copies findOpenCode tries, in order: this extension's, then OpenCode Agent Plus's. Once the old
+   extensions are gone, the switchover's last gather copies the latter into this extension's folder and leaves it where
+   it is, since an OpenCode started from it runs its subcommands from that path (src/switchover/gather.js). */
+const executables = (homeDir = os.homedir(), platform = process.platform, root = paths.root(), env = process.env) =>
+  [executable(root, platform), oldExecutable(homeDir, platform, env)];
 
 function abortError() {
   const e = new Error('The download was cancelled.');
@@ -204,4 +217,4 @@ async function download({ root = paths.root(), platform = process.platform, arch
   }
 }
 
-module.exports = { VERSION, ASSETS, BASE, asset, available, isMusl, folder, home, executable, fetchFile, extract, sweep, download };
+module.exports = { VERSION, ASSETS, BASE, asset, available, isMusl, folder, home, executable, oldRoot, oldExecutable, executables, fetchFile, extract, sweep, download };

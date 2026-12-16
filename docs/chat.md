@@ -19,15 +19,22 @@ When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` 
 1. Each folder on `PATH`.
 2. `~/.opencode/bin`, `~/.local/bin`, `~/.bun/bin`, `~/.npm-global/bin`, `~/.volta/bin` and `~/.local/share/pnpm`.
 3. On Windows, `%APPDATA%\npm` and `%LOCALAPPDATA%\opencode\bin`. On Linux and macOS, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`.
-4. The copy downloaded with **Download OpenCode 2.4.1**.
+4. The copy downloaded with **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`, or in `opencode/2.4.1/` in the folder `AGENT_TOWER_CHAT_HOME` names.
+5. The copy OpenCode Agent Plus downloaded, in `~/.opencode-agent-plus/opencode/2.4.1/`, or in `opencode/2.4.1/` in the folder `OPENCODE_AGENT_PLUS_HOME` names.
 
-Agent Tower skips a copy older than 1.19.6 and keeps looking. It uses that copy only if it finds nothing else ([why](known-limits.md#opencode-next-to-opencode-agent-plus)). A copy you install yourself takes precedence over the download if it meets the version requirement.
+Agent Tower skips a copy older than 1.19.6 and keeps looking. It uses that copy only if it finds nothing else ([why](known-limits.md#opencode-next-to-opencode-agent-plus)). A copy you install yourself takes precedence over the downloaded copies if it meets the version requirement.
 
 If OpenCode is somewhere else, set `agentTower.chat.opencode.path` to its path in your User settings. In a Remote-SSH window, set it in the remote machine's settings. Agent Tower uses the copy you specify even if it is older than 1.19.6.
 
 The first time you start or open an OpenCode conversation in a window, Agent Tower asks whether to download OpenCode 2.4.1 from GitHub if it cannot find OpenCode. The notification shows the download size and has a **Download OpenCode** button. Agent Tower asks only once in that window. You get no prompt if you never open an OpenCode conversation there, or if `agentTower.chat.opencode.path` points to a file that is not a program.
 
 If Agent Tower finds a version older than 1.19.6, the Conversations sidebar shows this message above the list: `OpenCode <version> is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest and reload the window.` If `agentTower.chat.opencode.path` is empty and a download is available for your machine, the message adds `Or download it with the button here.` and a **Download OpenCode** button.
+
+### A copy downloaded with OpenCode Agent Plus
+
+If you downloaded OpenCode with OpenCode Agent Plus, the extension Agent Tower replaces, Agent Tower looks in its folder only for version 2.4.1, the version **Download OpenCode 2.4.1** downloads. If Agent Tower finds no earlier match, it uses that copy without asking you to download it again.
+
+The first time Agent Tower starts after you uninstall the old extensions, it makes [one last copy of their data](getting-started.md#after-the-old-extensions-are-gone), copying `~/.opencode-agent-plus/opencode/2.4.1/` to `~/.agent-tower-chat/opencode/2.4.1/` unless the destination folder already exists. Agent Tower leaves the original and the old extensions' folders in place, but from the next time it starts OpenCode, it runs the copy in its own folder because it checks that folder first.
 
 ## Start a conversation
 

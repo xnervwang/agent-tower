@@ -58,12 +58,13 @@ const namesIn = (dir) => { try { return fs.readdirSync(dir); } catch (_) { retur
 
 /*
  * Whether anything of the old extensions may be on this machine, by looking only at the usual places: their folders in
- * the home folder, their plugins' data folders and their uninstalls' copies in the Claude Code and Codex folders of the
+ * the home folder and the one OPENCODE_AGENT_PLUS_HOME names, their plugins' data folders and their uninstalls' copies in the Claude Code and Codex folders of the
  * home folder and of CLAUDE_CONFIG_DIR and CODEX_HOME, and their storage beside this extension's in `storage`. The
  * gather itself (gather.js discover) looks in more places; this only spares a machine that never had them a process.
  */
 function mayHaveOld({ home = os.homedir(), env = process.env, storage = '' } = {}) {
   const dirs = [path.join(home, '.agent-plus'), path.join(home, '.agent-plus-chat'), path.join(home, '.opencode-agent-plus')];
+  if (env.OPENCODE_AGENT_PLUS_HOME) dirs.push(path.resolve(env.OPENCODE_AGENT_PLUS_HOME));
   const data = ['agent-work-plan-agent-plus', 'agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras',
     'agent-work-plan-codex-plus', 'agent-work-plan-codex-extras'];
   for (const base of new Set([path.join(home, '.claude'), path.join(home, '.codex'), env.CLAUDE_CONFIG_DIR, env.CODEX_HOME].filter(Boolean))) {
