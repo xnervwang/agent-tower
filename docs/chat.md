@@ -54,7 +54,7 @@ Agent Tower skips [temporary conversations](temporary-conversations.md), the con
 
 You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing.
 
-Click a conversation link in a reply to open it. Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervwang.claude-code-plus/open?...`); these also open from a chat page.
+Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervwang.claude-code-plus/open?...`); these also open from a chat page.
 
 ## Open a conversation in the sidebar
 
@@ -166,7 +166,7 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 
 #### Moving between messages and conversations
 
-Select the handle on the rail at the right edge of the page to list your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
+The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
 Select the history button to see your conversations just below the header; `/history` shows the same list above the message box. The list marks conversations that are running or waiting for you. **New conversation** and `/new` start a conversation.
 
@@ -206,7 +206,7 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 Click the pill to open **Agent map**. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work even when nothing is running in the background, in which case the map holds a single card for the conversation.
 
-The map covers the chat page. It shows the conversation's own card first, then a section for its subagents and one for work it left running after its turn. On macOS and Windows, the map leaves out commands the conversation left running detached; see [macOS and Windows](#macos-and-windows).
+The map covers the chat page. It shows the conversation's own card first, then a section for its subagents and one for work it left running after its turn. On macOS and Windows, the map leaves out detached commands the conversation started; see [macOS and Windows](#macos-and-windows).
 
 Each card has a dot, a title and a line showing the item's kind, process ID and start time, and a running item's card has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
 

@@ -14,7 +14,7 @@ For a running Codex conversation, the tab asks `Stop and archive this chat?` fir
 
 In **Archived**, the most recently archived conversations come first. Opening a conversation leaves it in **Archived**. In a trusted workspace, sending it a message from its [chat page](chat.md) or another program moves it to **Ungrouped**.
 
-To move a conversation to **Ungrouped** without sending a message, click **Unarchive** on its row or in its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
+To move an archived conversation to **Ungrouped** without a message, click **Unarchive** on its row or in its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
 
 ## What the list archives and deletes on its own
 

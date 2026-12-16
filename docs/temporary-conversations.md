@@ -30,14 +30,14 @@ The dialog asks `Make "<title>" temporary?` and says `It leaves the Conversation
 
 ## After you close it
 
-The window that showed the conversation displays `Temporary conversation "<title>" was closed. It will be deleted in <n> minutes.` You have two choices:
+The window where the conversation was open shows `Temporary conversation "<title>" was closed. It will be deleted in <n> minutes.` You have two choices:
 
 - **Keep**: Make it an ordinary conversation again and return it to the list. A conversation you made temporary with **Make Temporary...** returns to its group with its pin and title colour. One you started as temporary returns to `Ungrouped`.
 - **Delete Now**: Delete the conversation without waiting.
 
 The wait starts once no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. Reopening the conversation anywhere or having it start running cancels the wait.
 
-Agent Tower deletes the conversation when the time set in `agentTower.temporaryConversations.deleteAfterMinutes` has passed. For a temporary conversation from another extension, that extension deletes it when the wait ends.
+Agent Tower deletes the conversation once those `<n>` minutes have passed. For a temporary conversation from another extension, that extension deletes it when the wait ends.
 
 ### What is deleted
 
