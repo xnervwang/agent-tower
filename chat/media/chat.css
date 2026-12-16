@@ -1025,7 +1025,7 @@ body.vscode-high-contrast .md table {
   min-width: 2em;
   border-top: 1px solid var(--at-box-border);
 }
-.md thead + tbody > tr:first-child > td {
+.md tbody:not(:first-child) > tr:first-child > td {
   border-top-color: var(--at-hairline-strong);
 }
 .md tbody:first-child > tr:first-child > td {
@@ -1201,12 +1201,12 @@ body.vscode-high-contrast .md .md-table.boxed {
   margin-top: 8px;
 }
 /* On a Claude Code page they show as the Claude Code panel's new look shows them: under the last reply of the
-   conversation's last turn while no turn follows it, under another while the pointer or the focus is on it or it is
-   bookmarked, and else not, keeping their place. */
+   conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the pointer
+   or the focus is on it or it is bookmarked, and else not, keeping their place. */
 body[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent="Claude Code"] .msg.reply:not(:has(~ .tl, ~ .msg.user:not(.queued-msg))) > .reply-acts > .reply-act,
+body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,
 body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
@@ -1478,7 +1478,7 @@ body.vscode-high-contrast .exit-code {
   padding-left: 2ch;
   text-indent: -2ch;
 }
-.tool-out .problem > span + span {
+.tool-out .problem > span:not(:first-child) {
   margin-left: 0.6em;
 }
 .tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more {
@@ -2142,11 +2142,15 @@ body .permission.settled {
   border-color: var(--vscode-button-border, var(--at-main-button-fill));
   background: radial-gradient(circle closest-side, var(--at-main-button-text) 0 40%, var(--at-main-button-fill) calc(40% + 0.5px));
 }
-.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other) + span {
+/* Before a + or ~, a part with nothing but a tag and pseudo-classes (`input:checked + span`) puts the rule among
+   those Chromium checks against every element under the log each time a row goes in, which styles a long
+   conversation's log anew for every slice of rows drawn; the part gets an attribute or a class (here
+   :where([type]), which adds no weight), or the rule does without the combinator. */
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:where([type]):not(.q-other) + span {
   color: var(--at-ink-read, var(--vscode-foreground));
   font-weight: 500;
 }
-.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:checked + span {
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:where([type]):checked + span {
   color: var(--at-ink-strong, var(--vscode-foreground));
 }
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option .q-hint {
@@ -2445,11 +2449,11 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
 .question.settled .q-other:placeholder-shown, .question.settled .q-text:placeholder-shown {
   display: none;
 }
-.question.settled .q-option input:checked + span {
+.question.settled .q-option input:where([type]):checked + span {
   font-weight: 600;
 }
-.question.settled .q-option input:not(:checked), .question.settled .q-option input:not(:checked) + span,
-.question.settled .q-option input:not(:checked) ~ .q-hint, .question.settled .q-other, .question.settled .q-text {
+.question.settled .q-option input:not(:checked), .question.settled .q-option input:where([type]):not(:where([type]):checked) + span,
+.question.settled .q-option input:where([type]):not(:where([type]):checked) ~ .q-hint, .question.settled .q-other, .question.settled .q-text {
   opacity: 0.55;
 }
 
@@ -9280,7 +9284,7 @@ body .question.settled .q-num {
 body .question.settled .q-other-row:not(:has(input:checked)) {
   display: none;
 }
-body .question.settled .q-option input:checked + span {
+body .question.settled .q-option input:where([type]):checked + span {
   font-weight: 400;
 }
 /* The answer's round button: 13px, at the box's edge beside the answer's name, filled in the focus colour with a light

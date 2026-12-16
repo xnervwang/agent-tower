@@ -185,7 +185,7 @@ test('the dialog\'s rules are one part of the conversation page\'s style, which 
   assert.match(rule(part, '.cx-fb-details::placeholder'), /color: var\(--vscode-descriptionForeground\);/);
   assert.match(rule(part, '.cx-fb-logs'), /align-items: center;\s*gap: 8px;\s*margin: 12px 0 0;\s*color: var\(--vscode-descriptionForeground\);\s*font-size: 14px;\s*line-height: 21px;/);
   assert.match(rule(part, '.cx-fb-tick'), /width: 14px;\s*height: 14px;\s*border: 1px solid color-mix\(in srgb, var\(--vscode-foreground\) 12%, transparent\);\s*border-radius: 4px;\s*background: var\(--vscode-input-background\);/);
-  assert.match(rule(part, '.cx-fb-logs input:checked + .cx-fb-tick svg'), /visibility: visible;/);
+  assert.match(rule(part, '.cx-fb-logs input:where([type]):checked + .cx-fb-tick svg'), /visibility: visible;/);
   assert.match(rule(part, '.cx-fb-rule'), /margin: 16px 0;\s*border: 0;\s*border-top: 1px solid color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\);/);
   assert.match(rule(part, '.cx-fb-fine'), /color: var\(--vscode-descriptionForeground\);\s*font-size: 12px;\s*line-height: 1\.42857;/);
   assert.match(rule(part, '.cx-fb-learn'), /text-underline-offset: 2px;/);
