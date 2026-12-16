@@ -11,7 +11,8 @@
  *                        state/<channel>/tui/tabs.json, and leaves the file as it is when it exits so as to bring the
  *                        tabs back, so a tab counts as open only while a terminal interface runs in that folder.
  *   opencode run         a process `opencode run …`. A session it creates appears within seconds of the process
- *                        starting, in its folder; with -s or -c it continues one, which keeps the kind it had.
+ *                        starting, in its folder; with -s or -c it continues one, which keeps the kind it had. One
+ *                        given a session with -s (and no --fork) writes that session while it runs (writers()).
  *   background service   its /api/session/active lists the sessions in a turn there: the terminal interface's, an
  *                        `opencode run`'s that went through it, the web and desktop clients'.
  *
@@ -181,6 +182,37 @@ const short = (dir, homes) => {
 };
 const when = (ms) => (ms ? new Date(ms).toISOString().replace('T', ' ').slice(0, 16) : '');
 
+/* Whether OpenCode process `p`, with its role read (roleOf), writes session `id` now: an `opencode run` given it with
+   -s that does not fork it. */
+const writes = (p, id) => p.role === 'run' && !p.fork && !!p.session && p.session === id;
+
+/* The place a run that writes a session has in the list: `folder` is the run's own, '' where it cannot be read. */
+function runPlace(p, folder, homes) {
+  return {
+    kind: 'exec',
+    label: (folder ? `opencode run in ${short(folder, homes)}` : 'opencode run').slice(0, 80),
+    detail: [`Process ${p.pid}${p.tty ? ` on ${p.tty}` : ''}`, ...(folder ? [`Folder: ${folder}`] : []), ...(p.startedAt ? [`Started ${when(p.startedAt)}`] : [])],
+    running: true,
+    pid: p.pid,
+  };
+}
+
+/* The runs among the OpenCode processes `procs` ({ pid, argv, cwd, tty, startedAt }, as processes() gives them) that
+   write each session of `ids`: a Map from session id to their places, oldest first, for the ids some run writes. */
+function writersIn(procs, ids, homes = []) {
+  const want = new Set((Array.isArray(ids) ? ids : []).map(String));
+  const out = new Map();
+  for (const p of [...(Array.isArray(procs) ? procs : [])].sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0) || a.pid - b.pid)) {
+    const r = roleOf(p.argv);
+    if (!r || r.role !== 'run' || !want.has(r.session)) continue;
+    const q = { ...p, ...r };
+    if (!writes(q, r.session)) continue;
+    if (!out.has(r.session)) out.set(r.session, []);
+    out.get(r.session).push(runPlace(q, p.cwd || '', homes));
+  }
+  return out;
+}
+
 /*
  * deps:
  *   platform, proc ('/proc'), fs, execFile, home
@@ -270,9 +302,10 @@ function createElsewhere(deps) {
         running,
       });
     }
+    for (const p of reading.procs) if (writes(p, record.id)) out.push(runPlace(p, p.folder, homes));
     if (known[record.id]) {
       for (const p of reading.procs) {
-        if (p.role !== 'run' || p.folder !== record.cwd || !p.startedAt || Math.abs(known[record.id] - p.startedAt) > RUN_CREATES_WITHIN_MS) continue;
+        if (p.role !== 'run' || writes(p, record.id) || p.folder !== record.cwd || !p.startedAt || Math.abs(known[record.id] - p.startedAt) > RUN_CREATES_WITHIN_MS) continue;
         out.push({
           kind: 'exec',
           label: `opencode run in ${short(p.folder, homes)}`.slice(0, 80),
@@ -284,10 +317,15 @@ function createElsewhere(deps) {
     if (running && !out.length) {
       out.push({ kind: 'other', label: "OpenCode's background service", detail: ['A turn runs in the background service OpenCode\'s terminal interface, its web and desktop apps and `opencode run` share'], running: true });
     }
-    return out.slice(0, 8).map((x) => ({ ...x, detail: x.detail.map((d) => d.slice(0, 200)) }));
+    return out.slice(0, 8).map(({ pid, ...x }) => ({ ...x, detail: x.detail.map((d) => d.slice(0, 200)) }));
   }
 
-  return { scan, tabsStamp, noteRuns, kindOf, placesOf, processes };
+  /* Promise of writersIn() for `ids`, from one reading of the processes. */
+  async function writers(ids) {
+    return writersIn(await processes().catch(() => []), ids, homes);
+  }
+
+  return { scan, tabsStamp, noteRuns, kindOf, placesOf, processes, writers };
 }
 
-module.exports = { createElsewhere, roleOf, readTabs, linuxProcesses, macProcesses, windowsProcesses, splitWindows, isOpenCode, RUN_CREATES_WITHIN_MS };
+module.exports = { createElsewhere, roleOf, readTabs, linuxProcesses, macProcesses, windowsProcesses, splitWindows, isOpenCode, writersIn, RUN_CREATES_WITHIN_MS };

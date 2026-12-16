@@ -207,7 +207,7 @@ test('detached commands: this conversation\'s processes outside the OpenCode\'s 
   const proc = fakeProc(t, session);
   const found = detached.scan({ sessionId: session, rootPid: 500, proc, self: 99999 });
   assert.deepEqual(found, [{ pid: 777, command: 'sleep 287', startedAt: (1795590000 + 123.45) * 1000 }]);
-  assert.deepEqual(detached.scan({ sessionId: session, rootPid: 0, proc, self: 99999 }).map((d) => d.pid), [501, 777], 'without the OpenCode\'s pid, all of them');
+  assert.deepEqual(detached.scan({ sessionId: session, rootPid: 0, proc, self: 99999 }).map((d) => d.pid), [777], 'without the OpenCode\'s pid too: the shell under an OpenCode program is that program\'s');
   assert.deepEqual(detached.scan({ sessionId: '', proc }), []);
   assert.deepEqual(detached.scan({ sessionId: session, proc: path.join(proc, 'missing') }), [], 'without /proc, no detached commands are found');
   assert.equal(detached.supported('linux', proc), true);
