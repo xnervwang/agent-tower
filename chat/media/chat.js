@@ -7756,8 +7756,7 @@
     soundBtn.hidden = !sound.shown;
     soundBtn.textContent = '♪';
     soundBtn.classList.toggle('muted', !sound.on);
-    soundBtn.title = sound.on ? `Chimes when a turn ends or ${AGENT} waits for you. Click to mute.`
-      : 'Chimes are muted. Click to turn them on.';
+    soundBtn.title = C.chimeTitle(sound.on, AGENT);
     soundBtn.setAttribute('aria-pressed', sound.on ? 'true' : 'false');
   }
   soundBtn.addEventListener('click', () => {

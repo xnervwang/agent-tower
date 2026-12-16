@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The ℹ button under the message box and the information box, as Claude Code Plus has them, on every page: the
- * button's words, the box 400 pixels wide and 6 pixels above ℹ, a line for each row with no Copy all, and a value that
- * says "copied" in its place for a moment once a click has copied it.
+ * The ℹ and ♪ buttons under the message box and the information box, as Claude Code Plus has them, on every page: the
+ * buttons' words and a muted ♪'s look, the box 400 pixels wide and 6 pixels above ℹ, a line for each row with no Copy
+ * all, and a value that says "copied" in its place for a moment once a click has copied it.
  *
  * The box's part of the page (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
  * elements.
@@ -29,6 +29,20 @@ const CCP_INFO = 'About this conversation: its session id, process id, the direc
 
 test("the information button's words are Claude Code Plus's", () => {
   assert.equal(C.INFO_TITLE, CCP_INFO);
+});
+
+test("the chime button's words are Claude Code Plus's, with the agent's name", () => {
+  assert.equal(C.chimeTitle(true, 'Claude Code'), 'A chime when a turn finishes, and when Claude is waiting for you - click to mute');
+  assert.equal(C.chimeTitle(true, 'Codex'), 'A chime when a turn finishes, and when Codex is waiting for you - click to mute');
+  assert.equal(C.chimeTitle(true, 'OpenCode'), 'A chime when a turn finishes, and when OpenCode is waiting for you - click to mute');
+  for (const agent of ['Claude Code', 'Codex', 'OpenCode']) assert.equal(C.chimeTitle(false, agent), 'Chimes are muted - click to hear a chime when a turn finishes');
+  assert.match(PAGE, /soundBtn\.title = C\.chimeTitle\(sound\.on, AGENT\);/, 'the page names the chime button so');
+});
+
+test('a muted chime button is drawn as Claude Code Plus draws it: 0.4 opaque and struck through', () => {
+  assert.match(CSS, /\n#sound\.muted \{\n\s*opacity: 0\.4;\n\s*text-decoration: line-through;\n\}/);
+  const home = require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
+  assert.match(home, /#homeSound\.muted \{ opacity: 0\.4; text-decoration: line-through; \}/, "and on Codex's home page");
 });
 
 test('every page names the ℹ button so', async () => {

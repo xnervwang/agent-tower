@@ -268,7 +268,7 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #homeInfo, #homeSound { flex: 0 0 auto; width: 28px; padding: 0; font-size: 14px; }
 /* The two stay 5px apart in the toolbar's row too, as on their own line. */
 #homeTools #homeSound { margin-left: 5px; }
-#homeSound.muted { opacity: 0.45; text-decoration: line-through; }
+#homeSound.muted { opacity: 0.4; text-decoration: line-through; }
 /* Where the toolbar's row has no room for them, the two buttons are on a line of their own under it, as Codex's composer
    puts the controls added to it, and the send button stays on the row. */
 #homeToolsLine { display: flex; gap: 5px; align-items: center; padding: 0 7px 7px; }

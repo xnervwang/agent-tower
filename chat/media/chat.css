@@ -3836,7 +3836,7 @@ button.tool-btn:hover {
   border-radius: 3px;
 }
 #sound.muted {
-  opacity: 0.45;
+  opacity: 0.4;
   text-decoration: line-through;
 }
 .pill {

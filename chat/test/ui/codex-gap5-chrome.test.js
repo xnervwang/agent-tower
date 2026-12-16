@@ -89,13 +89,13 @@ test('the home page\'s information and chime buttons, after the approval mode, a
   assert.ok(html.includes(`<button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button>${tag}<button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button>`),
     "Claude Code Plus's words on the information button");
   assert.match(html, /<div id="homeInfoBox" role="dialog" hidden><\/div><\/form>/);
-  assert.match(html, /#homeSound\.muted \{ opacity: 0\.45; text-decoration: line-through; \}/);
+  assert.match(html, /#homeSound\.muted \{ opacity: 0\.4; text-decoration: line-through; \}/);
   const kit = fs.readFileSync(path.join(ROOT, 'media', 'kit.js'), 'utf8');
   assert.ok(html.includes(`<script nonce="n0nce">${kit}</script>`), 'the kit, whose chime the chime button plays as the chimes come back on');
   assert.match(html, /kit: \(\) => window\.agentTowerKit \}\)/);
   assert.deepEqual(HOME.INFO_ROWS, [{ label: 'Session', value: 'no session id yet' }], "no conversation is started on the home page yet: Claude Code Plus's words for it");
   assert.equal(HOME.INFO_TITLE, C.INFO_TITLE);
-  assert.deepEqual([HOME.chimeTitle(true), HOME.chimeTitle(false)], ['Chimes when a turn ends or Codex waits for you. Click to mute.', 'Chimes are muted. Click to turn them on.']);
+  assert.deepEqual([HOME.chimeTitle(true), HOME.chimeTitle(false)], [C.chimeTitle(true, 'Codex'), C.chimeTitle(false, 'Codex')]);
   for (const [b, f, w, v] of [[{ left: 100, top: 860 }, { left: 20, bottom: 900 }, 422, 1200], [{ left: 200, top: 700 }, { left: 10, bottom: 760 }, 422, 300]]) {
     assert.deepEqual(HOME.infoPlace(b, f, w, v), C.infoPlace(b, f, w, v), "placed as a conversation's box");
   }
