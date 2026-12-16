@@ -297,6 +297,7 @@ const NEEDS = {
   'claude-ask-switch-scroll': [],
   'claude-ask-tab-enter': [],
   'claude-ask-picked-fill': [],
+  'claude-send-once': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
