@@ -14,7 +14,8 @@
  *   the words         after a Read's and an Edit's name the file's name in weight 500 and the colour of links; after
  *                     Bash what the command does in weight 500
  *   the arrow         a Read's and a Bash's of no width and not drawn, so that the folder runs to the row's end; shown
- *                     under the pointer; an Edit's 3px after its counts, drawn
+ *                     under the pointer; after an Edit's counts the new look's caret in its place, 3px after them, drawn
+ *                     (chat/media/claude-ended-fold.js)
  * and first, with the page 346 pixels wide, an Edit that waits for its answer and then the same Edit answered: its folder
  * drawn; while it waits no Open diff, not even under the pointer, and once answered Open diff taking no room and not
  * drawn until the row is pointed at.
@@ -84,7 +85,8 @@ function readColumn() {
       diff: diff && !diff.hidden ? { box: box(diff), opacity: getComputedStyle(diff).opacity, position: getComputedStyle(diff).position } : null,
       waiting: row.classList.contains('waiting'),
       state: state ? { text: state.textContent, box: box(state) } : null,
-      chev: chev ? { box: box(chev), opacity: getComputedStyle(chev, '::before').opacity, content: getComputedStyle(chev, '::before').content } : null };
+      chev: chev ? { box: box(chev), opacity: getComputedStyle(chev, '::before').opacity, content: getComputedStyle(chev, '::before').content } : null,
+      caret: state && state.querySelector(':scope > .ended-caret') ? box(state.querySelector(':scope > .ended-caret')) : null };
   });
   return { width: innerWidth, theme: document.body.className.match(/vscode-(dark|light|high-contrast)/)?.[1] || '', link: colour('var(--vscode-textLink-foreground)'),
     column, user: box(user), userBox: box(user && user.querySelector('.user-box')), dock: box(dock),
@@ -202,8 +204,8 @@ async function run(t) {
           `${tag}: ${r ? r.tool : 'a call'}'s row has no state words and its arrow has no width and is not drawn`, r && { chev: r.chev, state: r.state });
       }
       check(!!read && !!read.dir && near(read.dir.right, read.content.right - 4), `${tag}: the Read's folder runs to the row's end, 4px short of it as the panel's`, read && { dir: read.dir, content: read.content });
-      check(!!edit && !!edit.chev && /^\+1 −1$/.test(edit.state.text) && near(edit.chev.box.width, 12) && near(edit.chev.box.left - edit.state.box.right, 3) && edit.chev.opacity === '1',
-        `${tag}: the Edit's arrow is drawn 3px after its counts`, edit && { state: edit.state, chev: edit.chev });
+      check(!!edit && !!edit.caret && /^\+1 −1$/.test(edit.state.text) && near(edit.caret.width, 12) && near(edit.caret.left - edit.state.box.right, 3),
+        `${tag}: the Edit's caret is drawn 3px after its counts`, edit && { state: edit.state, caret: edit.caret, chev: edit.chev });
 
       /* Under the pointer the Read's arrow shows; the window's picture does not follow the pointer inside the page, so this
          is read from the page. */
