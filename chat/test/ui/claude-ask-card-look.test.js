@@ -221,6 +221,12 @@ test('Enter on the card does what its main button does; over the message box the
      on the new look's card no answer is framed. */
   assert.match(CSS, /\n\.question:not\(\.settled\) \.q-field:not\(:has\(input:checked\)\) \.q-option:first-of-type \{\n\s*border-color: var\(--vscode-focusBorder\);/);
   assert.match(CSS, /\n\.question\.cc-ask\.cc-tabs:not\(\.settled\) \.q-field:not\(:has\(input:checked\)\) \.q-option:first-of-type \{\n\s*border-color: transparent;\n\}/);
+  /* Answered, the row has two columns (body .question.settled .q-option): Other's name and its words go in the second,
+     not in the third the waiting card gives them. */
+  assert.match(CSS, /\nbody \.question\.settled \.q-option \{\n\s*grid-template-columns: auto minmax\(0, 1fr\);/);
+  assert.match(CSS, /\nbody \.question\.cc-ask\.cc-tabs\.settled \.q-other-row \.q-other-name,\nbody \.question\.cc-ask\.cc-tabs\.settled \.q-other-row \.q-other \{\n\s*grid-column: 2;\n\}/);
+  const typed = CSS.indexOf('\nbody .question.cc-ask.cc-tabs.settled .q-other-row .q-other {\n');
+  assert.ok(typed > 0 && /border: none;/.test(CSS.slice(typed, CSS.indexOf('}', typed))) && /background: none;/.test(CSS.slice(typed, CSS.indexOf('}', typed))), 'the words as plain text');
   const held = CSS.indexOf('\n.question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {\n');
   assert.ok(held > 0, 'a main button that cannot be pressed has a look of its own');
   const rule = CSS.slice(held, CSS.indexOf('}', held));
