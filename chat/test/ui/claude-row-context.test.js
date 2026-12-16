@@ -179,13 +179,13 @@ test("the row's count of unchanged lines is drawn as the panel's: quiet words be
   const css = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-context.css'), 'utf8');
   /* The body of the rule whose whole selector is `sel`. */
   const rule = (sel) => { const m = new RegExp(`(?:^|\\}|\\*/)\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css); return m ? m[1] : ''; };
-  const gap = rule('.tool-diff.cc-row .diff-row.d-gap');
+  const SEL = ':is(.perm-diff.cc-card, .tool-diff.cc-row) .diff-row.d-gap';
+  const gap = rule(SEL);
   for (const d of ['display: flex;', 'align-items: center;', 'gap: 8px;', 'padding: 0 10px;', 'color: var(--cc-quiet);', 'font-style: normal;', 'white-space: nowrap;',
     'font-family: var(--vscode-chat-font-family, var(--vscode-font-family));', 'font-size: calc(var(--vscode-chat-font-size, 13px) * .85);']) assert.ok(gap.includes(d), d);
-  const lines = rule('.tool-diff.cc-row .diff-row.d-gap::before,\n.tool-diff.cc-row .diff-row.d-gap::after');
+  const lines = rule(`${SEL}::before,\n${SEL}::after`);
   for (const d of ['content: "";', 'flex: 0 1 12px;', 'border-top: 1px solid var(--at-hairline);']) assert.ok(lines.includes(d), d);
-  assert.ok(rule('.tool-diff.cc-row .diff-row.d-gap::after').includes('flex: 1;'), 'the hairline after the words runs to the end of the row');
-  assert.ok(!/perm-diff|cc-card/.test(css), "the request card's count is left as it is");
+  assert.ok(rule(`${SEL}::after`).includes('flex: 1;'), 'the hairline after the words runs to the end of the row');
   assert.ok(at('chat.css') >= 0 && at('chat.css') < at('claude-row-context.css'), 'after chat.css, whose rules for the row it replaces');
 });
 
