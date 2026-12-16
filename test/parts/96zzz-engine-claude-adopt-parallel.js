@@ -17,10 +17,9 @@
  * under the id the first engine gave it.
  *
  * A line of megabytes that comes in many chunks is read whole, by the protocol and by the runner's connection, as are
- * several lines in one chunk; an `out` line the connection reads without JSON.parse is read as JSON reads it. A runner
- * that sends a program's output again (runner.js follow) answers what else it is asked meanwhile, and the output comes
- * whole, what the program wrote meanwhile after it. The programs of the engine part are stand-ins in this process, the
- * runner's a node script; ids and words are made up.
+ * several lines in one chunk, each as JSON reads it. A runner that sends a program's output again (runner.js follow)
+ * answers what else it is asked meanwhile, and the output comes whole, what the program wrote meanwhile after it. The
+ * programs of the engine part are stand-ins in this process, the runner's a node script; ids and words are made up.
  */
 const net = require('net');
 const path = require('path');
@@ -180,7 +179,8 @@ module.exports = async ({ eq, ok, note, tmp, root, wait }) => {
           if (m.t === 'follow') {
             const line = `${JSON.stringify({ t: 'out', at: 0, data })}\n`;
             for (let k = 0; k < line.length; k += 1000) c.write(line.slice(k, k + 1000));
-            /* `out` lines written otherwise than the runner writes them, with an escape, with the keys in another order. */
+            /* `out` lines written otherwise than the runner writes them, with an escape and with the keys in another
+               order, in one chunk. */
             c.write('{"t":"out","at":5,"data":"a\\u0041"}\n{"at":7,"t":"out","data":"QQ=="}\n');
             c.write(`${JSON.stringify({ t: 'err', data: 'eA==' })}\n${JSON.stringify({ t: 'exit', code: 0, signal: null })}\n`);
           }
