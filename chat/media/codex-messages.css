@@ -294,7 +294,14 @@ body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
 body[data-agent="Codex"] .msg.user.cx-implement .edit-msg {
   display: none !important;
 }
-
+/* A wake-up's badge on a line of its own at the top of the message, its time at the start of the line under it
+   (codex-messages.js wakeTime), as far from the box's top and from that line as the Claude Code panel's badge over a
+   scheduled prompt (chat.css .msg.user.fired .meta). */
+body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
+  display: block;
+  width: fit-content;
+  margin: 1px 0 8px;
+}
 
 /* ---------- replies ---------- */
 
