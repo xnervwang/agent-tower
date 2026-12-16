@@ -264,15 +264,32 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
+/* The inks of an empty page, on every agent's page, worked out from the theme's colours as the Claude Code panel's new
+   look works out its own: the primary ink is the foreground at a lightness of at least .79 in a dark theme and at most
+   .5 in a light one, and the strong ink of its wordmark is that ink .13 lighter, up to .95 (.08 darker in a light
+   theme, down to .17); a high contrast theme keeps its foreground. */
+#welcome {
+  --welcome-ink: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
+  --welcome-ink-strong: oklab(from var(--welcome-ink) max(l, min(l + .13, .95)) a b / 1);
+}
+body.vscode-light #welcome {
+  --welcome-ink: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
+  --welcome-ink-strong: oklab(from var(--welcome-ink) min(l, max(l - .08, .17)) a b / 1);
+}
+body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome {
+  --welcome-ink: var(--vscode-foreground);
+  --welcome-ink-strong: var(--welcome-ink);
+}
 /* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's logo
-   (chat-panel.js AGENT_MARKS) and its name in large serif letters, in the text's colour. */
+   (chat-panel.js AGENT_MARKS) and its name in large serif letters, in the strong ink, as the panel draws the letters of
+   its own. */
 #welcome .wordmark {
   --wordmark: 24px;
   display: flex;
   align-items: center;
   gap: calc(var(--wordmark) * 0.3);
   margin-bottom: 6px;
-  color: var(--vscode-foreground);
+  color: var(--welcome-ink-strong);
 }
 #welcome .wordmark-mark {
   flex: none;

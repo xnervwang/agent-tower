@@ -117,3 +117,35 @@ test("Learn Claude Code, while it shows, takes the place of the line and the lis
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.wordmark \{\n\s*--wordmark: 17px;\n\}/);
 });
+
+/* The declarations of the rules of chat.css whose selector is `sel` exactly, a later rule's over an earlier one's, each
+   value with its runs of white space made one space. */
+function declsOf(sel) {
+  const out = {};
+  const open = `\n${sel} {\n`;
+  for (let i = CSS.indexOf(open); i >= 0; i = CSS.indexOf(open, i + 1)) {
+    const body = CSS.slice(i + open.length, CSS.indexOf('\n}', i)).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const part of body.split(';')) {
+      const m = /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(part);
+      if (m) out[m[1]] = m[2].replace(/\s+/g, ' ');
+    }
+  }
+  return out;
+}
+const HC_WELCOME = 'body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome';
+
+test("the wordmark's name is in the strong ink of the Claude Code panel's wordmark, worked out from the theme's foreground as its new look works it out", () => {
+  assert.equal(declsOf('#welcome .wordmark').color, 'var(--welcome-ink-strong)');
+  const dark = declsOf('#welcome'), light = declsOf('body.vscode-light #welcome'), hc = declsOf(HC_WELCOME);
+  assert.equal(dark['--welcome-ink'], 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)',
+    'the primary ink: the foreground at a lightness of at least .79 in a dark theme');
+  assert.equal(dark['--welcome-ink-strong'], 'oklab(from var(--welcome-ink) max(l, min(l + .13, .95)) a b / 1)', 'and the strong ink .13 lighter, up to .95');
+  assert.equal(light['--welcome-ink'], 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)', 'at most .5 in a light theme');
+  assert.equal(light['--welcome-ink-strong'], 'oklab(from var(--welcome-ink) min(l, max(l - .08, .17)) a b / 1)', 'and the strong ink .08 darker, down to .17');
+  assert.deepEqual([hc['--welcome-ink'], hc['--welcome-ink-strong']], ['var(--vscode-foreground)', 'var(--welcome-ink)'], 'a high contrast theme keeps its foreground');
+  for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => n.endsWith('.css'))) {
+    const css = fs.readFileSync(path.join(ROOT, 'media', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const other = [...css.matchAll(/([^{}]*\.wordmark[^{}]*)\{([^}]*)\}/g)].filter((m) => /(^|[;\s])color\s*:/.test(m[2]) && m[1].trim() !== '#welcome .wordmark');
+    assert.deepEqual(other.map((m) => `${f}: ${m[1].trim()}`), [], "the same ink on every agent's page");
+  }
+});
