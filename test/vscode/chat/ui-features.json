@@ -615,4 +615,6 @@
   "steps": ["claude-command-room"], "looks": ["claude-command-room-01-dark", "claude-command-room-02-high-contrast"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "code-block-ink", "what": "A reply's code block on a Claude Code or an OpenCode page, as Claude Code's panel draws it in its new look: its plain text in the editor's text colour rather than the page's, and its code in the kinds and colours of a change's lines, in a dark, a light and a high contrast theme; a block without a language plain",
   "steps": ["code-block-ink"], "looks": ["code-ink-01-claude-dark", "code-ink-02-claude-light", "code-ink-03-claude-hc", "code-ink-04-opencode-dark", "code-ink-05-opencode-light"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-error-ink", "what": "The word Error of a problem in a getDiagnostics call's box on a Claude Code page, in the error ink Claude Code's panel works out from the theme's error colour in its new look, in the Dark 2026, Light 2026, Dark Modern, Light Modern and both high contrast themes; the problem's place, message and source keep their own colours",
+  "steps": ["claude-error-ink"], "looks": ["claude-error-ink-01-dark", "claude-error-ink-02-light", "claude-error-ink-03-hc"], "settings": [], "commands": [], "views": [] }
 ]

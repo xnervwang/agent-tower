@@ -69,6 +69,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-card-diff.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
+  /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
+  ['media', 'claude-error-ink.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
