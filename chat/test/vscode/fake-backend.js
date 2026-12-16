@@ -553,18 +553,6 @@ const PROMPTS = [
         : [{ type: 'toolResult', id: call, content: 'The user denied the command.', isError: true }, ...streamText('The command was not run.', 12)]),
     ];
   }],
-  [/^Use the shell tool to start the command "([^"]+)" in the background/, (m, t) => {
-    const call = t.id('bg');
-    const pid = 4000 + Number(call.split('-').pop());
-    const bg = { type: 'background', id: call, kind: 'shell', title: m[1], pid };
-    return [
-      { type: 'toolCall', id: call, name: 'bash', input: { command: m[1], description: 'Start the command in the background', run_in_background: true } },
-      { type: 'toolResult', id: call, content: `Started in the background (process ${pid}).`, isError: false },
-      { ...bg, status: 'running' },
-      ...streamText('started', 12),
-      () => t.later(BACKGROUND_MS, [{ ...bg, status: 'done' }, ...streamText(`The background command has ended: ${m[1].split(/;\s*echo\s+/).pop()}`, 12)]),
-    ];
-  }],
   [/^Use the shell tool to start the command "([^"]+)" in the background for (\d{1,3}) seconds, and once it has ended reply on your own with only the word (\w+)\.$/, (m, t) => {
     const call = t.id('bg');
     const bg = { type: 'background', id: call, kind: 'shell', title: m[1], pid: 0 };
@@ -575,6 +563,18 @@ const PROMPTS = [
       { ...bg, status: 'running' },
       ...streamText('started', 12),
       () => t.ends(Number(m[2]) * 1000, { ...bg, status: 'done', outcome: 'completed' }, streamText(m[3], 12)),
+    ];
+  }],
+  [/^Use the shell tool to start the command "([^"]+)" in the background/, (m, t) => {
+    const call = t.id('bg');
+    const pid = 4000 + Number(call.split('-').pop());
+    const bg = { type: 'background', id: call, kind: 'shell', title: m[1], pid };
+    return [
+      { type: 'toolCall', id: call, name: 'bash', input: { command: m[1], description: 'Start the command in the background', run_in_background: true } },
+      { type: 'toolResult', id: call, content: `Started in the background (process ${pid}).`, isError: false },
+      { ...bg, status: 'running' },
+      ...streamText('started', 12),
+      () => t.later(BACKGROUND_MS, [{ ...bg, status: 'done' }, ...streamText(`The background command has ended: ${m[1].split(/;\s*echo\s+/).pop()}`, 12)]),
     ];
   }],
   [/^Use the shell tool to run the command "([^"]+)" in the foreground/, (m, t) => [
