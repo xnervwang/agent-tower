@@ -3743,6 +3743,64 @@
     const head = /^mcp__/.test(String(item.name || '')) && !O.diagnosticsView(item) ? O.mcpHead(item.name, item.input) : null;
     return head ? { ...head, mcp: true } : null;
   }
+  /* The MCP calls whose input the row shows only under Request (paintRequest), as the Claude Code panel's new look
+     does: not those of the editor's own server, nor a chart's. */
+  const foldsRequest = (name) => !/^mcp__claude-vscode__/.test(name) && name !== 'mcp__easel__chart';
+  /* What a screen reader hears for Request, as the Claude Code panel names it: "Request, ", the tool's own name and
+     its server's in brackets, each part of the server's name capitalised ("Request, import_details (Importer)"). */
+  const REQUEST_SERVER_WORDS = Object.freeze({ Github: 'GitHub', Pubmed: 'PubMed', Ai: 'AI', 'Claude-in-chrome': 'Claude in Chrome' });
+  function requestLabel(name) {
+    const [server = '', ...rest] = String(name || '').slice(5).split('__');
+    const words = server.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).map((w) => REQUEST_SERVER_WORDS[w] || w).join(' ');
+    const tool = rest.join('__');
+    return `Request, ${tool ? `${tool} (${words})` : words}`;
+  }
+  /* Request at the right of MCP call row `entry`, as the Claude Code panel's new look draws it: the word and a caret
+     that turns down while the call's input shows under the row. A click, Enter or Space shows or folds the input and
+     leaves the row as it is. */
+  function requestFold(entry) {
+    const fold = el('span', 'tool-request');
+    fold.setAttribute('role', 'button');
+    fold.tabIndex = 0;
+    fold.setAttribute('aria-expanded', 'false');
+    fold.hidden = true;
+    const words = el('span', 'tool-request-words', 'Request');
+    words.setAttribute('aria-hidden', 'true');
+    words.append(thoughtCaret());
+    fold.append(words);
+    const flip = () => {
+      if (!entry.item) return;
+      entry.reqInput = entry.reqInput === entry.item.input ? null : entry.item.input;
+      fill(entry, entry.item);
+    };
+    fold.addEventListener('click', (e) => { e.stopPropagation(); flip(); });
+    fold.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) flip();
+    });
+    /* A double click on it selects nothing. */
+    fold.addEventListener('mousedown', (e) => { if (e.detail > 1) e.preventDefault(); });
+    return fold;
+  }
+  /* Request on row `entry` of call `item`, `mcp` for an MCP call's row (ownRow). It shows once a call whose input it
+     folds has its result and that input has a field, and is open while the user has it open for the input the call
+     has now. Such a call has nothing under its row before its result unless it printed something, and its row does not
+     open then (`mcp-bare`). Whether the call's input may show: for such a call only under an open Request. */
+  function paintRequest(entry, item, mcp) {
+    const folds = mcp && foldsRequest(String(item.name || ''));
+    const offered = folds && (item.state === 'done' || item.state === 'error') && /^\s*\{\s*"/.test(String(item.input || ''));
+    const open = offered && entry.reqInput === item.input;
+    if (entry.reqFold) {
+      entry.reqFold.hidden = !offered;
+      entry.reqFold.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (offered) entry.reqFold.setAttribute('aria-label', requestLabel(item.name));
+    }
+    entry.el.classList.toggle('req-open', open);
+    entry.el.classList.toggle('mcp-bare', folds && item.state !== 'done' && item.state !== 'error' && !String(item.result || '').trim());
+    return !folds || open;
+  }
   /* The plan a plan call presents: from the call's input when that carries the plan, as Claude Code's ExitPlanMode
      once took it, else from the call's request, which Claude Code's engine gives the plan with. { plan, file }, '' for
      what neither has. */
@@ -5304,6 +5362,11 @@
           if (href) api.postMessage({ type: 'openLink', href });
         });
         entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.diffAct, entry.artifactAct, entry.copyCmd);
+        /* Request after the row's state on a Claude Code page, for an MCP call's input (paintRequest). */
+        if (NEW_LOOK && AGENT === 'Claude Code') {
+          entry.reqFold = requestFold(entry);
+          entry.state.after(entry.reqFold);
+        }
         entry.bodyBox = el('div', 'tool-body');
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
@@ -5369,6 +5432,12 @@
         entry.head.addEventListener('click', (e) => {
           if (entry.el.classList.contains('tool-line') && !(e.target.closest && e.target.closest('a[href], .file-link, .fetched-open'))) e.stopPropagation();
         });
+        /* Nor does an MCP call's row before its result, with nothing under it (paintRequest). */
+        if (entry.reqFold) {
+          entry.head.addEventListener('click', (e) => {
+            if (entry.el.classList.contains('mcp-bare') && !(e.target.closest && e.target.closest('a[href], .file-link'))) e.stopPropagation();
+          });
+        }
         /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
         entry.madeBox = el('div', 'md tool-image');
         entry.madeBox.hidden = true;
@@ -6333,6 +6402,8 @@
         entry.reviewBox.hidden = !findings;
         if (reviewed && (findings || review.view.output) && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
+        /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
+        if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
@@ -6386,6 +6457,10 @@
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
+        /* Nor does an MCP call's row with nothing under it yet; once its input is under Request, the row opens only its
+           result (paintRequest). */
+        if (entry.el.classList.contains('mcp-bare')) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
+        else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;

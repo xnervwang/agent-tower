@@ -989,6 +989,17 @@ body .md .md-table.boxed {
   border-radius: 8px;
   background: var(--at-well);
 }
+/* It starts 0.6em under a paragraph and 0.45em under a heading, as the panel spaces its table box, the line above
+   keeping no room of its own under it. */
+body .md :is(p, h1, h2, h3, h4, h5, h6):has(+ .md-table.boxed) {
+  margin-bottom: 0;
+}
+body .md p + .md-table.boxed {
+  margin-top: 0.6em;
+}
+body .md :is(h1, h2, h3, h4, h5, h6) + .md-table.boxed {
+  margin-top: 0.45em;
+}
 :root[data-place="tab"] body:not(.vscode-high-contrast) .md .md-table.boxed {
   background: var(--tab-well);
 }
@@ -7978,6 +7989,54 @@ body .tool-head .tool-summary:not(.file-link):not(.plan-link) {
 body .tool.mcp-row > .tool-head .tool-summary:not(:empty)::before {
   content: '\00b7\00a0' / ': ';
   color: var(--at-ink-quiet, var(--muted));
+}
+/* Request after the row's state, in small quiet type with the new look's caret, underlined under the pointer; it shows
+   with the row's box, and the caret turns down while the call's input shows (chat.js paintRequest). */
+body .tool-head > .tool-request {
+  flex: none;
+  order: 5;
+  font-size: var(--small);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--at-ink-quiet, var(--muted));
+  cursor: pointer;
+  user-select: none;
+  border-radius: 4px;
+}
+body .tool:not(.open) > .tool-head > .tool-request {
+  display: none;
+}
+body .tool-head > .tool-request:hover > .tool-request-words {
+  text-decoration: underline;
+}
+body .tool-head > .tool-request:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+body .tool-head > .tool-request .thought-caret {
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  margin: 0 -2px 0 3px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+body .tool-head > .tool-request[aria-expanded="true"] .thought-caret {
+  transform: rotate(90deg);
+}
+/* Before its result such a call's row has nothing under it and no arrow, and does not open; after it, a box with
+   nothing in sight is not drawn. */
+body .tool.mcp-bare > .tool-head {
+  cursor: default;
+}
+body .tool.mcp-bare > .tool-head .chev,
+body .tool.mcp-bare > .tool-body,
+body .tool.mcp-row > .tool-body:not(:has(> :not([hidden]))) {
+  display: none;
 }
 body .tool-head .tool-state {
   order: 5;
