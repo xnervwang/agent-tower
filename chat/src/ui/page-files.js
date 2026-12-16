@@ -137,6 +137,9 @@ const STYLES = Object.freeze([
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
+  /* A prompt suggestion's words and its Tab key in the empty message box of a Claude Code or OpenCode page, after
+     chat.css, whose placeholder over the box it draws them in, and claude-look.css, whose control edge it uses. */
+  ['media', 'claude-suggestion-key.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
   /* A failed edit's or write's row on a Claude Code or OpenCode page, after chat.css, claude-tool-notes.css and

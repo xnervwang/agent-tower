@@ -33,6 +33,8 @@ function readBoxes(words) {
   const colour = (value) => { const p = document.createElement('span'); p.style.color = value; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
   const input = document.getElementById('input');
   const hint = document.querySelector('#composer .input-hint');
+  /* The layer's words, without the Tab key drawn after a suggestion. */
+  const said = (h) => [...h.childNodes].filter((n) => !(n.classList && n.classList.contains('input-hint-tab'))).map((n) => n.textContent).join('');
   const card = document.querySelector('#log .permission:not(.settled)');
   const ask = document.querySelector('.question.cc-ask:not(.settled)');
   const deny = card && card.querySelector('.perm-deny');
@@ -43,7 +45,7 @@ function readBoxes(words) {
     status: document.body.dataset.status || '', theme: document.body.className.match(/vscode-(dark|light|high-contrast)/)?.[1] || '', quiet: colour('var(--cc-quiet)'),
     input: { placeholder: input.placeholder, value: input.value, box: box(input), padLeft: parseFloat(getComputedStyle(input).paddingLeft), padTop: parseFloat(getComputedStyle(input).paddingTop) },
     composer: box(document.getElementById('composer')),
-    hint: hint ? { text: hint.textContent, shown: getComputedStyle(hint).display !== 'none', box: box(hint) } : null,
+    hint: hint ? { text: said(hint), shown: getComputedStyle(hint).display !== 'none', box: box(hint) } : null,
     card: card ? { box: box(card), says: has(card), deny: deny && { value: deny.value, placeholder: deny.placeholder, shown: !!deny.getClientRects().length, box: box(deny),
       hint: getComputedStyle(deny, '::placeholder').color }, row: row && { text: row.innerText.trim(), box: box(row) } } : null,
     ask: ask ? { box: box(ask), says: has(ask), other: other && { value: other.value, placeholder: other.placeholder, shown: !!other.getClientRects().length, box: box(other) } } : null,

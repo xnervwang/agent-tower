@@ -12918,11 +12918,16 @@
     const hintNow = () => {
       const keys = input.placeholder === idle
         ? C.focusHint({ selection: !!editorCtx.selection, pageFocused: document.hasFocus(), platform: navigator.platform }) : '';
-      const now = `${input.placeholder}\n${keys}`;
+      /* A prompt suggestion in the placeholder's place is drawn as the panel's new look draws it, its words followed by
+         the Tab key that takes it (claude-suggestion-key.css). */
+      const suggested = !keys && !!suggestion && input.placeholder === suggestion;
+      const now = `${input.placeholder}\n${keys}\n${suggested}`;
       if (now === drawn) return;
       drawn = now;
       inputHint.classList.toggle('has-keys', !!keys);
+      inputHint.classList.toggle('has-suggestion', suggested);
       if (keys) inputHint.replaceChildren(el('span', 'input-hint-words', input.placeholder), el('small', 'input-hint-keys', keys));
+      else if (suggested) inputHint.replaceChildren(el('span', 'input-hint-words', input.placeholder), el('kbd', 'input-hint-tab', 'Tab'));
       else inputHint.textContent = input.placeholder;
     };
     paintInputHint = hintNow;

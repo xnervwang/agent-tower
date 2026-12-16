@@ -30,11 +30,13 @@ const IDLE = 'Ask Claude';
 function readBox(words) {
   const input = document.getElementById('input');
   const hint = document.querySelector('#composer .input-hint');
+  /* The layer's words, without the Tab key drawn after a suggestion. */
+  const said = (h) => [...h.childNodes].filter((n) => !(n.classList && n.classList.contains('input-hint-tab'))).map((n) => n.textContent).join('');
   const texts = [document.body.innerText, ...[...document.querySelectorAll('input, textarea')].map((x) => `${x.value} ${x.placeholder || ''}`)];
   return {
     status: document.body.dataset.status || '', theme: (document.body.className.match(/vscode-(dark|light|high-contrast)/) || [])[1] || '',
     placeholder: input ? input.placeholder : '', value: input ? input.value : '',
-    hint: hint ? { text: hint.textContent, shown: getComputedStyle(hint).display !== 'none' } : null,
+    hint: hint ? { text: said(hint), shown: getComputedStyle(hint).display !== 'none' } : null,
     says: texts.some((s) => s.includes(words)),
   };
 }
