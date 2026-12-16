@@ -138,7 +138,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title :is(.perm-f
 /* A space between the question and what it names, at the end of the question: one at the start of the name's block
    would not be drawn. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title > .perm-label:has(+ .tool-name:not(:empty):not([hidden]))::after,
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title > * + .perm-summary:not(:empty)::before {
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title > .perm-summary:not(:first-child):not(:empty)::before {
   content: ' ';
 }
 /* The fold button: 24px square with corners of 6px in the card's top right corner, 8px from its right edge and level
