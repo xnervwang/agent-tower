@@ -528,7 +528,17 @@ function createEngineSource(agent, deps) {
     } catch (_) { return null; }
   };
 
-  const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
+  /* A conversation open here that waits for its first message with no thread (its standsBy(), as Codex's page for a
+     new conversation): it is not listed, as Codex lists no conversation before its first message; the one that
+     message starts is. */
+  const waits = (id) => {
+    try {
+      const e = typeof deps.manager.get === 'function' ? deps.manager.get(id) : null;
+      const c = e && e.conversation;
+      return !!c && typeof c.standsBy === 'function' && c.standsBy() === true;
+    } catch (_) { return false; }
+  };
+  const open = () => deps.manager.list().filter((s) => mine(s.sessionId) && !waits(s.sessionId));
   const briefOn = () => { try { return typeof deps.brief === 'function' && deps.brief(agent.engine) === true; } catch (_) { return false; } };
   const planOn = (full = false) => { try { return typeof deps.planOn !== 'function' || deps.planOn(agent.engine, full) !== false; } catch (_) { return true; } };
   /* The plan file a conversation's listing counts, while the work plan runs. */

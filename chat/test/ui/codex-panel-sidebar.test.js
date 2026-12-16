@@ -7,7 +7,8 @@
  * Through extension.js: Open Codex Sidebar and New Chat in ChatGPT Sidebar show a Codex conversation's page in the
  * sidebar that has no thread yet, as Codex's own sidebar opens on its new chat page, and the thread is started by the
  * first message sent there. While New Conversation starts another agent the page is one made for the view; while it
- * starts Codex it is the sidebar's empty view. Codex here is the stand-in app-server (test/fake-codex-app-server.js),
+ * starts Codex it is the sidebar's empty view. Codex's list in Agent Tower has no row for such a page, as Codex lists
+ * no conversation before its first message; the one started for that message has one. Codex here is the stand-in app-server (test/fake-codex-app-server.js),
  * whose requests are logged.
  */
 const test = require('node:test');
@@ -64,6 +65,14 @@ const run = (id) => vscode.commands.executeCommand(id);
 let api = null;
 let view = null;
 const shown = () => api.test.sidebar();
+const core = { version: '1.20.0', features: [], sources: [], registerSource(s) { core.sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } };
+/* The ids Codex's source in Agent Tower lists: its session list's rows and its conversations. */
+async function listed() {
+  const src = await until(() => core.sources.find((x) => x && x.id === 'codex'));
+  assert.ok(src, 'Codex\'s source is registered');
+  return { sessions: (await src.listSessions({ folders: [HOME] })).sessions.map((x) => x.sessionId), conversations: (await src.listConversations()).map((x) => x.sessionId) };
+}
+const rowsOf = async (id) => { const l = await listed(); return [l.sessions.includes(id), l.conversations.includes(id)]; };
 
 /* Sends the page of the conversation the sidebar shows its first message, and waits for the conversation started for
    it to take the view and be sent the message. */
@@ -80,7 +89,6 @@ async function firstMessage(text) {
 }
 
 test('Open Codex Sidebar, while New Conversation starts another agent, starts no thread before the first message', async () => {
-  const core = { version: '1.20.0', features: [], sources: [], registerSource(s) { core.sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } };
   vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(HOME), name: 'home', index: 0 }];
   api = extension.activate(context, { core });
   await api.test.registered;
@@ -97,10 +105,12 @@ test('Open Codex Sidebar, while New Conversation starts another agent, starts no
   /* The stand-in has had a turn to log a thread/start sent with the command. */
   await new Promise((r) => setTimeout(r, 300));
   assert.deepStrictEqual(sent('thread/start'), [], 'no thread is started for it');
+  assert.deepStrictEqual(await rowsOf(id), [false, false], 'Codex\'s list has no row for it');
 
-  await firstMessage('list the files');
+  const next = await firstMessage('list the files');
   assert.strictEqual(sent('thread/start').length, 1, 'the first message starts the thread');
   assert.ok(await until(() => !api.test.snapshot(id), 5000), 'the one that waited is let go');
+  assert.deepStrictEqual([...await rowsOf(next), ...await rowsOf(id)], [true, true, false, false], 'the one started for it is listed, and no row is left of the one that waited');
   assert.deepStrictEqual(requests().filter((q) => q.params && q.params.threadId === id).map((q) => q.method), [], 'Codex was asked nothing about it');
 });
 
@@ -133,6 +143,7 @@ test('with New Conversation starting Codex, both commands show the sidebar\'s em
   await run('agentTower.chat.openCodexSidebar');
   await new Promise((r) => setTimeout(r, 300));
   assert.deepStrictEqual([shown().current, shown().standby, sent('thread/start').length], [id, id, before], 'Open Codex Sidebar keeps it; no thread is started');
+  assert.deepStrictEqual(await rowsOf(id), [false, false], 'Codex\'s list has no row for it');
 
   await firstMessage('print the date');
   assert.strictEqual(sent('thread/start').length, before + 1, 'the first message starts the thread');
