@@ -33,6 +33,7 @@ const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const CROWN = '\u{1F451}';
 /* The envelope after the title of a conversation with an unread reply, as the window's dark theme draws it. */
 const ENVELOPE = require('../../../../chat/src/shared/envelope').COLOUR;
+const { writeAtomic } = require('../../../../chat/src/shared/files');
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
 /* Agent Tower keeps allConversations() current only while something listens. */
 const LISTEN = `${CORE} const g = globalThis.__agentTowerChatSupervisorsTest = globalThis.__agentTowerChatSupervisorsTest || {};
@@ -94,7 +95,9 @@ async function run(t) {
   // V2. The supervisors' table, and Agent Tower's list with `supervises`.
   fs.mkdirSync(data, { recursive: true });
   const tableFile = path.join(data, 'stewards.json');
-  const writeTable = (t2) => { fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify(t2)); fs.renameSync(`${tableFile}.tmp`, tableFile); };
+  /* Written as the extension writes it, so that on Windows a rename refused while the extension reads the table is tried
+     again. */
+  const writeTable = (t2) => writeAtomic(tableFile, JSON.stringify(t2));
   const leadOnly = () => ({ version: 5,
     stewards: { [leadKey]: { manages: [docsKey], at: Date.now(), title: 'OpenCode lead', names: { [docsKey]: 'Docs pass' }, paths: { [docsKey]: path.join(plans, `${Y}.json`) } } },
     leads: { [docsKey]: { lead: leadKey, term: 1, at: Date.now(), why: 'first' } }, tickets: {} });
