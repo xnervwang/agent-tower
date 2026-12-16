@@ -6574,7 +6574,7 @@
     const own = entry.item.editChange || null;
     const m = entry.fileMemo;
     if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes && m.own === own) return m.out;
-    const out = RC.fileCard(req, change, review, claudes, inFolder, own);
+    const out = RC.fileCard(req, change, review, claudes, inFolder, own, winCwds.length > 0);
     entry.fileMemo = { req, change, review, claudes, own, out };
     return out;
   }

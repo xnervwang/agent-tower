@@ -122,10 +122,20 @@
     return { requestId: msg.requestId, total, rejected: Math.min(total, n(msg.rejected)), change };
   }
 
+  /* Path `p` with each run of separators and "." names in it written as its first separator, as the Claude Code panel
+     writes a path before it finds the folder: "a//./b" is "a/b". A Windows path, or any path when the conversation's
+     folder is a Windows one (`windows`), runs over either slash and keeps the two a share starts with; any other path
+     runs over forward slashes only. */
+  function singleSeparators(p, windows) {
+    const win = !!windows || /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(p);
+    return p.replace(win ? /(?!^)([\\/])(\.?[\\/])+/g : /(\/)(\.?\/)+/g, '$1');
+  }
+
   /* The folder a file is in, as the card names it: within the conversation's folder relative to it (`inFolder` gives
-     the path the page shows), else in full; the folder in full for a file right in the conversation's folder. */
-  function folderOf(path, inFolder) {
-    const p = String(path || '');
+     the path the page shows), else in full; the folder in full for a file right in the conversation's folder. Its runs
+     of separators and "." names are written as one separator first (singleSeparators, `windows` as there). */
+  function folderOf(path, inFolder, windows) {
+    const p = singleSeparators(String(path || ''), windows);
     const dir = (s) => {
       const t = s.replace(/[\\/]+$/, '');
       const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
@@ -297,8 +307,9 @@
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
    * of its own old and new strings, which the card shows as Claude's change; an Edit's rows have no line numbers.
+   * `windows` says the conversation's folder is a Windows one (folderOf).
    */
-  function fileCard(req, change, review, claudes, inFolder, own) {
+  function fileCard(req, change, review, claudes, inFolder, own, windows) {
     const r = req && typeof req === 'object' ? req : {};
     const tool = String(r.tool || '');
     if (!FILE_TOOLS.has(tool) || !r.path) return null;
@@ -316,7 +327,7 @@
       ? { added: base.added || 0, removed: base.removed || 0, ...(base.rough === true ? { rough: true } : {}) } : null;
     return {
       change: shown,
-      folder: folderOf(r.path, inFolder),
+      folder: folderOf(r.path, inFolder, windows),
       effect: fileEffect(tool, change, r.hasDiff === true),
       counts,
       note,
