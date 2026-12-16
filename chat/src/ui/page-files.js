@@ -55,6 +55,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-tool-notes.css'],
   /* A file's call row on a Claude Code or OpenCode page, after chat.css, whose rules for the row's parts it replaces. */
   ['media', 'tool-file-row.css'],
+  /* The column and the call rows of a Claude Code or OpenCode page, after chat.css and tool-file-row.css. */
+  ['media', 'claude-row-look.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],

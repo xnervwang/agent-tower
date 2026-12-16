@@ -3868,6 +3868,9 @@ async function main() {
        in the kinds of a change's lines, in the Dark 2026, Light 2026 and high contrast themes, on the stand-in claude
        program and the fake backend (lib/code-block-ink.js). */
     if (!real && step('code-block-ink')) await require('./lib/code-block-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A narrow Claude Code page's column and call rows: its 16px margin, a row's box, the words' weight and the arrow
+       (lib/claude-row-look.js). */
+    if (!real && step('claude-row-look')) await require('./lib/claude-row-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
