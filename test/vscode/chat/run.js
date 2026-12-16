@@ -3837,6 +3837,10 @@ async function main() {
     /* The lines of Claude Code's request card for a file: their code in the theme's colours and what a changed line changed
        marked, in a dark and a light theme and not applied, on the stand-in claude program (lib/claude-card-diff.js). */
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The lines of an edit's or a write's row once its request is answered, side by side and in one column, a declined
+       one not applied, and a reply's code block in the same colours, in a dark and a light theme, on the stand-in claude
+       program (lib/claude-row-diff.js). */
+    if (!real && step('claude-row-diff')) await require('./lib/claude-row-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
