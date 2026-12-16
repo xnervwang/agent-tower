@@ -105,6 +105,7 @@ const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
 const editorAttachments = require('./src/host/editor-attachments');
+const chatFonts = require('./src/ui/chat-fonts');
 const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { copyPick, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
@@ -809,6 +810,8 @@ function start(context, log, gate, channel, core) {
     },
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.chime`)) for (const c of chats) c.postSound(); }));
+  /* VS Code's chat fonts changed: each page takes them again (src/ui/chat-fonts.js), as the Claude Code panel follows them. */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (chatFonts.KEYS.some((k) => e.affectsConfiguration(k))) for (const c of chats) c.postFonts(); }));
   /* agentTower.chat.promptSuggestions changed: each Claude Code conversation's program is told again (chat-panel.js pauseSuggestions). */
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.promptSuggestions`)) for (const c of chats) c.pauseSuggestions(true); }));
 

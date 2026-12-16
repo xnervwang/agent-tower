@@ -112,7 +112,7 @@ test("an unchanged line of the card's change stays on one row, cut with an ellip
   assert.match(CSS, /\n\.perm-diff\.cc-card \.diff-row\.d-ctx \.diff-text \{\n\s*overflow: hidden;\n\s*text-overflow: ellipsis;\n\}/);
   assert.doesNotMatch(CSS, /\.cc-card \.diff-row\.d-(?:add|del)/, 'a line it changes keeps the rule every diff has');
   assert.match(CSS, /\n\.diff-row \{\n[^}]*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;/, 'which wraps');
-  assert.match(CSS, /\n\.perm-diff\.cc-card \.diff-row\.d-gap \{\n\s*font-family: var\(--vscode-font-family\);\n\s*font-style: normal;\n\}\n\.perm-diff\.cc-card \.diff-row\.d-gap::before \{\n\s*content: none;\n\}/,
+  assert.match(CSS, /\n\.perm-diff\.cc-card \.diff-row\.d-gap \{\n\s*font-family: var\(--at-page-font\);\n\s*font-style: normal;\n\}\n\.perm-diff\.cc-card \.diff-row\.d-gap::before \{\n\s*content: none;\n\}/,
     'the lines left out are said in the words of the page, with no dots before them');
 });
 

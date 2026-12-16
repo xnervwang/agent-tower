@@ -163,6 +163,7 @@ const crypto = require('crypto');
 const vm = require('./view-model');
 const pageRebuild = require('./page-rebuild');
 const earlyKeys = require('./early-keys');
+const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
 const { historyFor, withEarlier } = require('../host/history');
@@ -1033,8 +1034,9 @@ class ChatPanel {
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-${pageRebuild.watchScript(nonce, earlyKeys.inline())}
+${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
+${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -2212,6 +2214,11 @@ ${files.scripts}
     let on = false;
     try { on = this.sound ? this.sound.on() === true : false; } catch (_) { on = false; }
     this.post({ type: 'sound', shown: !!this.sound, on });
+  }
+
+  /* VS Code's chat fonts once one of them changed (chat-fonts.js): the page puts them in place of the ones it has. */
+  postFonts() {
+    this.post({ type: 'fonts', css: chatFonts.css(chatFonts.read(this.vscode)) });
   }
 
   /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. A hidden row
