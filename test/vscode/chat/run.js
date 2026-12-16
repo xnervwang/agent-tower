@@ -4087,6 +4087,11 @@ async function main() {
        draws it: its place and size, its placeholder, words, edge, ring and fill with the focus in it and elsewhere, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-other-box.js). */
     if (!real && step('claude-other-box')) await require('./lib/claude-other-box').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where a long command's box and the row under it meet on Claude Code's command card: the command's end 2ch in with
+       the box's own ↳ before its rows, its hyphenated words whole; a command of many lines counted by its lines; a chain
+       given its rows, as on the Claude Code panel, in a dark, a light and a high contrast theme, on the stand-in claude
+       program (lib/claude-command-end.js). */
+    if (!real && step('claude-command-end')) await require('./lib/claude-command-end').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

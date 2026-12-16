@@ -87,3 +87,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([da
 @container (width > 80ch) {
   body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="80"] { white-space: pre; }
 }
+/* A card that gives the command its rows (claude-command-cap.js, data-command-takes "rows") lets the steps wrap as the
+   rest of the line does, so that the command takes fewer of them; over the rules above whatever their order. */
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-command-takes~="rows"] .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step.cmd-step {
+  white-space: inherit;
+}
