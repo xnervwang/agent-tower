@@ -234,7 +234,8 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
 test("the place's hover says what the place means and no more, the arrow's the same, and the second answer has none of its own", () => {
   const doc = fakeDocument();
   const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
-  const putGrant = new Function('el', 'document', 'RC', 'openPlaces', 'PLACE_KEYS', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(el, doc, RC, () => {}, PLACE_KEYS);
+  /* Without the name's places to wrap (NB, claude-name-breaks.test.js), which this fake document cannot make. */
+  const putGrant = new Function('el', 'document', 'RC', 'NB', 'openPlaces', 'PLACE_KEYS', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(el, doc, RC, null, () => {}, PLACE_KEYS);
   const entry = { decide: [el('button'), el('button'), el('button')], places: P.grantPlaces(COMMAND) };
   putGrant(entry, P.allowLabel(COMMAND, 'Claude Code', 'session'));
   const second = entry.decide[1];
