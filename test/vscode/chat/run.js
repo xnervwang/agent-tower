@@ -1466,10 +1466,12 @@ async function main() {
                   const card = document.querySelector('#background .map-agents .map-card[data-detail]');
                   if (!card) return null;
                   const text = card.textContent.replace(/\u00a0/g, ' ');
+                  /* How long it has run is at the card's right, as on the Claude Code panel's row. */
+                  const ran = ((card.querySelector('.map-nums') || {}).textContent || '').replace(/\u00a0/g, ' ');
                   const onCard = !!document.querySelector('#background .map-agents .map-stop');
                   card.click();
                   const stop = document.querySelector('#background .map-sub .map-stop');
-                  const got = stop ? { text, onCard, label: stop.textContent, off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
+                  const got = stop ? { text, ran, onCard, label: stop.textContent, off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
                     pill: document.querySelector('#background > summary').textContent } : null;
                   const back = document.querySelector('#background .map-back');
                   if (back) back.click();
@@ -1499,7 +1501,7 @@ async function main() {
             /* A turn that starts when background work ends counts as the user's, so Agent Tower announces its reply. */
             const told = await ext('return (await api.test.source.listConversations()).find((c) => c.sessionId === arg) || null;', sessionId);
             check(!!told && told.lastTurnByUser !== false, 'the source does not list this conversation with lastTurnByUser false', told);
-            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /\b\d+s\b/.test(subCard.text) && !/started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
+            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /^\d+s\b/.test(subCard.ran) && !/started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
               && /cannot stop one subagent on its own/.test(subCard.why),
               'while it ran, the agent map\'s card for the subagent showed how long it had run, as the Claude Code panel\'s does, and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
             let kinds = {};
