@@ -188,15 +188,22 @@ function titleButtons(page) {
 }
 
 /* What the right side of the diff in front shows of the changes accepted in it: { borders, icons, words, lines }.
-   `borders` are the tops of the lines drawn with a green border 2px wide down their left; `icons` the image marks in the
-   line number gutter ({ top, left, width, height }); `words` the texts after a line that begin "Accepted"; `lines` the
-   right side's lines by their top, to tell which line a mark is on. */
+   `borders` are the tops of the lines drawn with a green border 2px wide down their left, the width read off a 2px
+   border drawn beside them: zoomed out, as the macOS runs are (run.js fitZoom), a border is drawn in whole device pixels,
+   2px at level -2 coming to 1.44px; `icons` the image marks in the line number gutter ({ top, left, width, height });
+   `words` the texts after a line that begin "Accepted"; `lines` the right side's lines by their top, to tell which line
+   a mark is on. */
 function readAccepted(sel) {
   const ed = document.querySelector(sel);
   if (!ed) return null;
   const green = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ''); return !!m && Number(m[2]) > Number(m[1]) + 40 && Number(m[2]) > Number(m[3]) + 20; };
   const top = (n) => Math.round(n.getBoundingClientRect().top);
-  const borders = [...ed.querySelectorAll('.view-overlays *')].filter((n) => { const s = getComputedStyle(n); return s.borderLeftWidth === '2px' && s.borderLeftStyle === 'solid' && green(s.borderLeftColor); }).map(top);
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position: absolute; visibility: hidden; border-left: 2px solid';
+  ed.appendChild(probe);
+  const two = getComputedStyle(probe).borderLeftWidth;
+  probe.remove();
+  const borders = [...ed.querySelectorAll('.view-overlays *')].filter((n) => { const s = getComputedStyle(n); return s.borderLeftWidth === two && s.borderLeftStyle === 'solid' && green(s.borderLeftColor); }).map(top);
   const icons = [...ed.querySelectorAll('.margin-view-overlays *, .glyph-margin-widgets *')].filter((n) => /url\(/.test(getComputedStyle(n).backgroundImage)).map((n) => {
     const r = n.getBoundingClientRect();
     return { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) };
