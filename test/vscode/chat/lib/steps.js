@@ -234,6 +234,7 @@ const NEEDS = {
   'claude-dialog-close': [],
   'claude-suggestion-provider': [],
   'claude-command-odd': [],
+  'claude-root-name-gap': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

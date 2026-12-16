@@ -4168,6 +4168,10 @@ async function main() {
        the page is read out, as the Claude Code panel marks them, in a dark, a light and a high contrast theme, on the
        stand-in claude program (lib/claude-command-odd.js). */
     if (!real && step('claude-command-odd')) await require('./lib/claude-command-odd').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The room between a call's name and the file's name on a Read's, an Edit's, a Write's and a NotebookEdit's row of a
+       file at the top of the workspace folder, which draws no folder, as on a row that does, on the stand-in claude
+       program (lib/claude-root-name-gap.js). */
+    if (!real && step('claude-root-name-gap')) await require('./lib/claude-root-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
