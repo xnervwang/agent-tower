@@ -345,10 +345,10 @@
   display: block;
   visibility: hidden;
 }
-.cx-fb-logs input:checked + .cx-fb-tick svg {
+.cx-fb-logs input:where([type]):checked + .cx-fb-tick svg {
   visibility: visible;
 }
-.cx-fb-logs input:focus-visible + .cx-fb-tick {
+.cx-fb-logs input:where([type]):focus-visible + .cx-fb-tick {
   box-shadow: 0 0 0 2px var(--vscode-focusBorder);
 }
 .cx-fb-rule {

@@ -47,10 +47,13 @@ function pageOf(agent) {
 }
 const PAGES = { 'Claude Code': pageOf('Claude Code'), OpenCode: pageOf('OpenCode'), Codex: pageOf('Codex') };
 
-/* A row's state as the page makes one, which tells its first element apart from its text. */
+/* A row's state as the page makes one, which tells its first element apart from its text, and whose text set before
+   goes when its children are replaced, as an element's does. */
 function stateBox() {
   const s = el('span', 'tool-state');
   Object.defineProperty(s, 'firstElementChild', { get() { return this.children.find((c) => c.tagName !== '#TEXT') || null; } });
+  const replace = s.replaceChildren;
+  s.replaceChildren = function (...kids) { this._text = ''; return replace.apply(this, kids); };
   return s;
 }
 /* What changeLabel leaves on a row's state for `change` on page `p`: its text, role and name. */
@@ -103,17 +106,20 @@ test("a Codex page's count is left as Codex's, with no name of the panel's", () 
 test("a call's row reads its state as words again once they take the count's place", () => {
   /* The page's choice of what a call's row shows in its state, from a declined call's words to its count. */
   const code = slice('        if (declined) entry.state.textContent = declined.label;', "        /* The editor's problems and a card of findings are open from the start");
-  const run = new Function('entry', 'item', 'change', 'declined', 'shut', 'waiting', 'silent', 'review', 'own', 'result', 'todos', 'label', 'problems',
+  const run = new Function('entry', 'item', 'change', 'declined', 'shut', 'waiting', 'silent', 'review', 'own', 'result', 'todos', 'label', 'problems', 'lines',
     'AGENT', 'TOOL_STATE_WORDS', 'changeLabel', 'countRole', code);
   const p = PAGES['Claude Code'];
   const entry = { el: el('div', 'tool'), state: stateBox(), open: false };
   const show = (item, more = {}) => {
-    const v = { change: null, declined: null, shut: false, waiting: false, silent: false, review: null, own: null, result: null, todos: null, label: '', problems: null, ...more };
-    run(entry, item, v.change, v.declined, v.shut, v.waiting, v.silent, v.review, v.own, v.result, v.todos, v.label, v.problems, 'Claude Code', TOOL_STATE_WORDS, p.changeLabel, p.countRole);
+    const v = { change: null, declined: null, shut: false, waiting: false, silent: false, review: null, own: null, result: null, todos: null, label: '', problems: null, lines: '', ...more };
+    run(entry, item, v.change, v.declined, v.shut, v.waiting, v.silent, v.review, v.own, v.result, v.todos, v.label, v.problems, v.lines, 'Claude Code', TOOL_STATE_WORDS, p.changeLabel, p.countRole);
     return { text: entry.state.textContent, role: entry.state.getAttribute('role'), label: entry.state.getAttribute('aria-label') };
   };
   const change = { kind: 'edit', added: 1, removed: 1 };
   assert.deepEqual(show({ name: 'Edit', state: 'running' }, { change }), { text: '', role: null, label: null }, 'a call that runs has no word and no count');
+  show({ name: 'Edit', state: 'done' }, { change });
+  assert.deepEqual(show({ name: 'Write', state: 'running' }, { change: { kind: 'write', added: 3, removed: 0 }, lines: '3 lines' }), { text: '3 lines', role: null, label: null },
+    "a write's lines counted in words while it runs are read as themselves");
   assert.deepEqual(show({ name: 'Edit', state: 'done' }, { change }), { text: `+1 ${MINUS}1`, role: 'img', label: '1 line added, 1 removed' });
   assert.deepEqual(show({ name: 'Edit', state: 'aborted' }, { change }), { text: 'Stopped', role: null, label: null }, 'Stopped is read as itself');
   show({ name: 'Edit', state: 'done' }, { change });

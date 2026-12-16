@@ -44,8 +44,10 @@ function readSizes(has) {
     const text = r.querySelector('.diff-text');
     const t = text ? getComputedStyle(text) : s;
     const b = r.getBoundingClientRect();
+    /* A clear edge at a line's left, as a line added or removed has, is part of the room before its text. */
+    const clear = s.borderLeftStyle !== 'none' && s.borderLeftColor === 'rgba(0, 0, 0, 0)' ? px(s.borderLeftWidth) : 0;
     return { k: r.classList.contains('d-add') ? 'add' : r.classList.contains('d-del') ? 'del' : r.classList.contains('d-gap') ? 'gap' : 'ctx', cell: !!r.closest('.diff-split'),
-      size: px(t.fontSize), line: px(t.lineHeight), height: r2(b.height), left: px(s.paddingLeft), right: px(s.paddingRight), top: px(s.paddingTop), bottom: px(s.paddingBottom),
+      size: px(t.fontSize), line: px(t.lineHeight), height: r2(b.height), left: clear + px(s.paddingLeft), right: px(s.paddingRight), top: px(s.paddingTop), bottom: px(s.paddingBottom),
       first: Math.abs(b.top - box.top) <= 0.5, last: Math.abs(b.bottom - box.bottom) <= 0.5 };
   });
   const root = getComputedStyle(document.body);

@@ -20,12 +20,19 @@ const { REPLY, SHORT, WIDE_ROWS } = require('../helper/stand-in-turns/t3-replies
 
 const LAST_LINE = 'That is the week.';
 
-/* Each table of the page's last reply: its box, the table and what is above it, in pixels. */
+/* Each table of the page's last reply: its box, the table and what is above it, in pixels. `hair` is what a 1px solid
+   line computes to on this page: Chromium draws a line of less than a device pixel as one device pixel and a wider one
+   as whole device pixels, so in a window zoomed out, as on a macOS runner, a 1px border computes to more than 1px. */
 function readTables() {
   const reply = [...document.querySelectorAll('#log .msg.reply')].pop();
   const md = reply ? reply.querySelector('.md') : null;
   if (!md) return null;
   const width = md.getBoundingClientRect().width;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position: absolute; visibility: hidden; border-top: 1px solid';
+  md.appendChild(probe);
+  const hair = getComputedStyle(probe).borderTopWidth;
+  probe.remove();
   return [...md.querySelectorAll('.md-table')].map((box) => {
     const scroll = box.querySelector(':scope > .table-scroll');
     const table = scroll ? scroll.querySelector(':scope > table') : null;
@@ -34,7 +41,7 @@ function readTables() {
     const b = box.getBoundingClientRect();
     const t = table ? getComputedStyle(table) : null;
     return { boxed: box.classList.contains('boxed'), role: scroll ? scroll.getAttribute('role') : '', label: scroll ? scroll.getAttribute('aria-label') : '',
-      radius: cs.borderTopLeftRadius, border: `${cs.borderTopWidth} ${cs.borderTopStyle}`, fill: cs.backgroundColor,
+      radius: cs.borderTopLeftRadius, border: `${cs.borderTopWidth} ${cs.borderTopStyle}`, hair, fill: cs.backgroundColor,
       tableBorder: t ? t.borderTopStyle : '', tableFill: t ? t.backgroundColor : '',
       left: b.left, top: b.top, width: b.width, tableWidth: table ? table.getBoundingClientRect().width : 0, replyWidth: width,
       scrollWidth: scroll ? scroll.scrollWidth : 0, clientWidth: scroll ? scroll.clientWidth : 0, scrollLeft: scroll ? scroll.scrollLeft : 0,
@@ -85,7 +92,7 @@ async function run(t) {
     const [wide, narrow] = tables || [];
     check(!!tables && tables.length === 2 && tables.every((x) => x.boxed && x.role === 'group' && x.label === 'Table'),
       'each table of the reply is in a box, the table in a group a screen reader calls Table', tables);
-    check(!!wide && tables.every((x) => x.radius === '8px' && x.border === '1px solid' && x.fill !== 'rgba(0, 0, 0, 0)' && x.tableBorder !== 'solid'),
+    check(!!wide && tables.every((x) => x.radius === '8px' && x.border === `${x.hair} solid` && x.fill !== 'rgba(0, 0, 0, 0)' && x.tableBorder !== 'solid'),
       'the box has the rounded edge, the line and the fill, and the table inside it none of its own', tables);
     check(!!wide && wide.scrollWidth > wide.clientWidth + 20 && wide.width <= wide.replyWidth + 0.5,
       'a table wider than the reply scrolls inside its box, and the box is no wider than the reply', wide);

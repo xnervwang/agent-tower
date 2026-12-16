@@ -44,11 +44,8 @@ body {
   --cc-word-add: oklch(from var(--vscode-diffEditor-insertedTextBackground, transparent) l c calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / alpha);
   --cc-word-del: rgb(from var(--vscode-diffEditor-removedTextBackground, transparent) r g b / max(alpha * 0.7, min(alpha * 2, 0.14)));
   /* The well the colours of code are weighed against, laid over the page's background (claude-card-diff.js groundOf):
-     the page's well, but the editor's background in a light theme's side bar, where the panel's well is that. */
+     the page's well (claude-look.css). */
   --cc-code-well: var(--cc-well, transparent);
-}
-:root:not([data-place="tab"]) body.vscode-light {
-  --cc-code-well: var(--vscode-editor-background, transparent);
 }
 body.vscode-light, body.vscode-high-contrast-light {
   --cc-code-control: #af00db;
@@ -189,4 +186,40 @@ body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied
 }
 .tool-diff.cc-row.not-applied .diff-sign {
   color: var(--muted);
+}
+
+/* The left edge of a change's lines on a Claude Code or OpenCode page, in a call's row and on a request card, as the
+   Claude Code panel's new look draws it. Every line's text starts 10px in, so a card's lines start there too. A line
+   added or removed has a clear 2px edge in those 10px, which a high contrast theme draws as a 3px bar in the green of
+   an added line or the red of a removed one when the change is applied. In one column, that theme also rules a 1px red
+   line over the first of a run of removed lines and under the last of it, where they are not the box's own edge, and
+   leaves 2px more under the last. A whole file's text and a change not applied have none of this. */
+body:not([data-agent="Codex"]) .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx) {
+  padding-left: 10px;
+}
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del),
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-split > .diff-row:is(.d-add, .d-del) {
+  border-left: 2px solid transparent;
+  padding-left: 8px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) .diff-row:is(.d-add, .d-del) {
+  border-left: 3px solid var(--cc-diff-add);
+  padding-left: 7px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) .diff-row.d-del {
+  border-left-color: var(--cc-diff-del);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del {
+  --cc-del-over: 1px;
+  --cc-del-under: 1px;
+  box-shadow: inset 0 var(--cc-del-over) var(--cc-diff-del), inset 0 calc(-1 * var(--cc-del-under)) var(--cc-diff-del);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:first-child, .d-del + .d-del) {
+  --cc-del-over: 0px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:last-child, :has(+ .d-del)) {
+  --cc-del-under: 0px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:not(:last-child, :has(+ .d-del)) {
+  padding-bottom: 2px;
 }

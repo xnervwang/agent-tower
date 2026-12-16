@@ -229,6 +229,23 @@
       managedDomains: !!x.networkManaged && !list(x.allowedDomains).length };
   }
 
+  /* ---------- the dialogs that scroll inside (Status, Sandbox) ---------- */
+
+  /* How far key `e` (a keydown's key and modifiers) scrolls what is in such a dialog while the focus is on the box itself
+     or a button of its head, as the panel's do: an arrow 40px, Page Up and Page Down 7/8 of the height that shows
+     (`shown`), Home and End to either end (`total`, the height of all of it), the space bar a page down, or up with
+     Shift, unless the focus is on a button (`onButton`), which the space bar presses. { top } or { left } for
+     Element.scrollBy; null for any other key, with Ctrl, Alt or Meta held, or with Shift held on a key but the space
+     bar. */
+  function insideScroll(e, shown, total, onButton) {
+    if (!e || e.metaKey || e.ctrlKey || e.altKey || (e.shiftKey && e.key !== ' ')) return null;
+    const page = shown * 0.875;
+    const by = { ArrowUp: { top: -40 }, ArrowDown: { top: 40 }, ArrowLeft: { left: -40 }, ArrowRight: { left: 40 },
+      PageUp: { top: -page }, PageDown: { top: page }, Home: { top: -total }, End: { top: total },
+      ' ': onButton ? null : { top: e.shiftKey ? -page : page } };
+    return Object.prototype.hasOwnProperty.call(by, e.key) ? by[e.key] : null;
+  }
+
   /* ---------- the Skills list ---------- */
 
   const SKILL_ORDER = Object.freeze(['on', 'name-only', 'user-invocable-only', 'off']);
@@ -2112,6 +2129,17 @@
       if (backInDialog()) { paintDialog(); return; }
       closeDialog();
     };
+    /* Status and Sandbox scroll inside, not the box: a key pressed on the box or a button of its head scrolls what is in
+       it (insideScroll), where the browser would scroll nothing; a key pressed inside it is left to the browser. */
+    const scrollInsideOnKey = (e) => {
+      if (!dialog || e.defaultPrevented || e.isComposing) return;
+      const t = e.target, content = dialog.content;
+      if (!t || typeof t.matches !== 'function' || content.contains(t) || !t.matches('button, [tabindex="-1"]') || t.closest('[role="dialog"]') !== dialog.box) return;
+      const by = insideScroll(e, content.clientHeight, content.scrollHeight, t.matches('button'));
+      if (!by) return;
+      e.preventDefault();
+      content.scrollBy(by);
+    };
     function backInDialog() {
       const r = dialog.rules;
       if (r && r.view !== 'list' && !r.busy) { r.view = 'list'; r.entry = null; r.error = ''; r.problem = ''; return true; }
@@ -2192,6 +2220,9 @@
       if (kind === 'usage') box.classList.add('cl-usage-box');
       if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
+      /* Sandbox scrolls inside, as Status does (media/claude-look.css). */
+      if (kind === 'sandbox') box.classList.add('cl-sandbox-box');
+      if (kind === 'sandbox' || (kind === 'status' && !dialog.mcp)) box.addEventListener('keydown', scrollInsideOnKey);
       post({ type: 'claudeDialog', kind, seq: dialog.seq, ...(dialog.mcp ? { page: 'mcp' } : {}) });
     }
 
@@ -4872,7 +4903,7 @@
   }
 
   return { bypassSwitchChoices, BYPASS_SWITCH_TEXT, cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
-    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
+    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, insideScroll, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
