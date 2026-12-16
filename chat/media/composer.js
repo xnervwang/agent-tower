@@ -1182,13 +1182,10 @@
        agents         the custom agents the agent describes to the model, largest first, at most MEMORY_ROWS:
                       { name, tokens }
        kinds          the lines by kind of token (head.contextBreakdown), when there is no breakdown by category
-       cost           "Cost so far: …", or ''
-       compact        null when the agent offers no compact command (`compact` false), else { disabled, title }:
-                      compacting waits for the turn to end
      `kfmt` and `pct` format a count and a share, as Agent Tower's kit (media/kit.js) does. */
   const MEMORY_ROWS = 5;
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
-  function contextBox(h, { compact = false, kfmt, pct } = {}) {
+  function contextBox(h, { kfmt, pct } = {}) {
     const k = typeof kfmt === 'function' ? kfmt : (n) => String(n);
     const share = typeof pct === 'function' ? pct : () => '';
     const head = h && typeof h === 'object' ? h : {};
@@ -1221,11 +1218,8 @@
       .map((p) => ({ label: p.label, since: typeof p.since === 'string' ? p.since : '', line: num(p.count) ? `Injected ${p.count} time${p.count === 1 ? '' : 's'}` : '',
         tokens: k(p.tokens), pct: window ? share(p.tokens, window) : '' }));
     const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
-    const busy = !!head.status && head.status !== 'idle';
     return {
       remaining, model: typeof d.model === 'string' && d.model ? d.model : head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, parts, memory, agents, kinds,
-      cost: head.costText ? `Cost so far: ${head.costText}` : '',
-      compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
     };
   }
 

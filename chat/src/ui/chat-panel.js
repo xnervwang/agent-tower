@@ -390,6 +390,15 @@ function publishDiffs() {
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
    instruction files, skills or memory files change between turns, as Claude Code Plus counts it. */
 const CONTEXT_FRESH_MS = 20000;
+/* The id of the view's latest compaction that completed, '' for none. */
+function lastCompaction(state) {
+  const items = state && Array.isArray(state.items) ? state.items : [];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it && it.kind === 'compaction' && it.status === 'completed') return String(it.id || '');
+  }
+  return '';
+}
 
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
@@ -960,6 +969,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 <link rel="stylesheet" href="${media('mermaid-view.css')}">
 <link rel="stylesheet" href="${media('agent-map-detail.css')}">
+<link rel="stylesheet" href="${media('context-usage.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -1044,6 +1054,7 @@ ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
+<script src="${media('context-usage.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
@@ -2079,21 +2090,25 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
-     at a time, and none while the last answer is for the context's present size and under CONTEXT_FRESH_MS old: the
-     agent counts it all again for each, so the page asks only when the box over the context ring opens. */
+     at a time, and none while the last answer is for the context's present size, came after the latest compaction and
+     is under CONTEXT_FRESH_MS old: the agent counts it all again for each, so the page asks only when the box over the
+     context ring or its dialog opens. A compaction leaves the size as the call before it counted, so it is the
+     compaction that makes an answer stale. */
   askContextUsage() {
     if (typeof this.conversation.contextUsage !== 'function' || this.contextAsking) return;
     const size = this.state.contextUsed || 0;
+    const compaction = lastCompaction(this.state);
     const last = this.contextAnswered;
-    if (last && last.size === size && this.now() - last.at < CONTEXT_FRESH_MS) return;
+    if (last && last.size === size && last.compaction === compaction && this.now() - last.at < CONTEXT_FRESH_MS) return;
     this.contextAsking = true;
     this.post({ type: 'contextUsage', state: 'loading' });
     Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
       this.contextAsking = false;
-      this.contextAnswered = { size, at: this.now() };
       const ev = contextEventOf(u);
+      if (ev && !this.disposed) this.dispatch(ev);
+      /* The size the answer leaves, which its own count sets in the view. */
+      this.contextAnswered = { size: this.state.contextUsed || 0, at: this.now(), compaction };
       if (this.disposed) return;
-      if (ev) this.dispatch(ev);
       this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
     }, (err) => {
       this.contextAsking = false;

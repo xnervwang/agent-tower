@@ -143,7 +143,7 @@ test('/tasks, /model, /effort and /context open the page\'s own boxes through it
 test('chat.js gives the part its hooks for those boxes, and leaves its own /plan out where the host gives /plan', () => {
   assert.match(PAGE, /openTasks: \(\) => openAfterPick\(openMap\),/);
   assert.match(PAGE, /openModels: \(page\) => \{[\s\S]{0,120}if \(modelMenu\.hidden\) openModels\(\);[\s\S]{0,200}effortBox\.querySelector\('\.effort-step\.current'\)/);
-  assert.match(PAGE, /openContext: \(\) => \{ if \(head\) openCtxBox\(true\); \}/);
+  assert.match(PAGE, /openContext: \(\) => \{ if \(head\) openUsage\(null\); \}/);
   assert.match(PAGE, /if \(!hostCommands\.some\(\(c\) => c\.name === 'plan'\)\) button\('plan', /);
 });
 
