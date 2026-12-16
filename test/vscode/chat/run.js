@@ -419,12 +419,14 @@ async function main() {
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
      folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
-     settings. Its ext() is the first window's for it; close() it when done. */
-  const second = async (settings = {}, name = '2') => {
+     settings. With `ownBuild` its Agent Tower is then made a build of its own (lib/own-build.js): installed from the same
+     package it would be the same build as the first window's. Its ext() is the first window's for it; close() it when done. */
+  const second = async (settings = {}, name = '2', { ownBuild = false } = {}) => {
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
     const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${vsix} for window ${name} failed: ${r.out}`);
+    if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
     writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
     const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
