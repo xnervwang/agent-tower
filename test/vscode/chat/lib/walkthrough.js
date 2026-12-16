@@ -10,7 +10,8 @@
  * (images/walkthrough/welcome.md) and under the picture a line on how to pick the agent. The three steps that follow
  * keep their buttons. Closed and opened again, the walkthrough still has its first step ticked. The chat tabs' group is
  * locked, so VS Code opens the walkthrough in a new group beside it, half the editor area, where it would leave out the
- * picture: Open Walkthrough gives that group the room the chat tabs' group can give, which stays on the screen beside it.
+ * picture: Open Walkthrough maximizes that group, and VS Code puts the chat tabs' group back once it is the active group
+ * again.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 const TITLES = ['Your AI coding partners', 'Start a conversation', 'Chat with the agent', 'Find your conversations'];
@@ -63,8 +64,8 @@ async function run(t) {
     'beside it the picture of the New bar\'s agent menu is drawn, with the line on choosing the agent under it', pic && { ...pic, text: pic.text.slice(0, 300) });
   const laid = await groups();
   const welcomeGroup = laid.find((g) => g.welcome);
-  check(laid.length >= 2 && !!welcomeGroup && welcomeGroup.width > 950 && laid.some((g) => !g.welcome && g.width > 0),
-    'opened beside the locked chat tabs\' group, the walkthrough\'s group is wider than the 950 pixels at which VS Code leaves out the picture, and the chat tabs\' group stays on the screen', laid);
+  check(laid.length === 1 && !!welcomeGroup && welcomeGroup.width > 950,
+    'opened beside the locked chat tabs\' group, the walkthrough\'s group is maximized, wider than the 950 pixels at which VS Code leaves out the picture', laid);
   await page.mouse.move(2, 450);
   await shot('walkthrough-01-first-step', { part: EDITOR, features: ['walkthrough', 'walkthrough first step'],
     expect: 'A Welcome tab in a group that takes most of the editor area, with a narrow group of chat tabs still on its left, with the walkthrough "Get started with Agent Tower". On the left four steps: "Your AI coding partners" open, a ticked circle before it and under it the line "Agent Tower runs conversations with Claude Code, Codex and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands." and no button; under it the closed steps "Start a conversation", "Chat with the agent" and "Find your conversations", each with an empty circle. On the right a picture of a side bar: the New bar at the top and an open menu listing OpenCode, Claude Code with a tick and Codex, each with its logo, and "No conversations yet" below; under the picture one line saying to click the logo at the left end of the New bar to choose the agent. Nothing cut off, no broken image.' });
@@ -73,6 +74,11 @@ async function run(t) {
   await page.locator('.getting-started-step', { hasText: TITLES[1] }).first().click().catch(() => {});
   const second = await until(async () => { const s = (await steps())[1]; return s && s.expanded ? s : null; }, 10000) || (await steps())[1] || {};
   check(second.expanded && second.buttons.includes('Start a conversation'), 'the second step, Start a conversation, keeps its button', second);
+  /* The chat tabs' group the active one again, as when the user goes back to a conversation: VS Code shows both groups. */
+  await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;').catch(() => {});
+  const back = await until(async () => { const g = await groups(); return g.length >= 2 && g.every((x) => x.width > 0) ? g : null; }, 10000) || await groups();
+  check(back.length >= 2 && back.some((g) => g.welcome) && back.some((g) => !g.welcome),
+    'going back to the chat tabs\' group shows it again beside the walkthrough, the maximized group put back by VS Code', back);
 
   /* Closed and opened again: the first step is still ticked. */
   const closed = await closeIt();
