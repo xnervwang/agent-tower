@@ -76,6 +76,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-whole-file.css'],
   /* An edit's or a write's row's count of unchanged lines left out, after chat.css, whose rules for it it replaces. */
   ['media', 'claude-row-context.css'],
+  /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
+  ['media', 'claude-card-fill.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for
