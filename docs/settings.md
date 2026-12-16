@@ -208,11 +208,13 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Add to Conversation** | yes, with an editor open | The right-click menus of a file or folder in the Explorer and of a changed file in the Source Control view, and the editor's right-click menu unless the chat page you used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Add to Codex Chat** | yes, with an editor open and a Codex chat page used last | The editor's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
-| **Add Cell to Conversation** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
+| **Agent Tower: Add Cell to Chat** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
 | **Resolve Merge Conflicts** | yes | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
-| **Allow Once** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
-| **Allow in This Project** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
-| **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
+| **Allow Once** | yes, in such a diff | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow in This Project** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Deny** | yes, in such a diff | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Accept Proposed Changes** | yes, in such a diff | The title bar of the diff a Claude Code permission request opens | [Chat pages](chat.md#commands) |
+| **Reject Proposed Changes** | yes, in such a diff | The title bar of the diff a Claude Code permission request opens | [Chat pages](chat.md#commands) |
 | **Review Session Changes** | yes | | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
 | **Show Latest Changes** | no | The title bar of a Claude Code conversation's changes | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
 | **Accept Change at Cursor** | yes, in such a diff | The context menu of the diff a Claude Code request to edit a file opens | [Chat pages](chat.md#commands) |

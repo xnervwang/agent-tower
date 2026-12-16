@@ -1,0 +1,160 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * An `opencode run --session <id>` from a terminal continuing a conversation that runs in the conversation host
+ * (agentTower.chat.runInBackground), on the fake backend: a process named opencode with that command line stands in for
+ * the run, which marks a turn begun in the fake backend's record as it starts and adds that turn before it ends. While
+ * it runs, the conversation's open tab shows its history under the banner of a page another program holds, with the
+ * message box out of use, and its row in the session list has the green dot of a turn, not a detached command's ring.
+ * Once it ends, the banner goes and the tab shows the turn it added. Run again with the tab closed, its row runs there
+ * and a click on it says where it runs and opens nothing; once that run ends, the row opens the conversation with that
+ * run's turn too. The setting goes back off.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const FIRST = 'Say: before the run';
+const BANNER = /^Open in opencode run in .+\. This tab opens it here once it is closed there\.$/;
+
+/* The fake backend's record of the last turn of `id` in `file` once more, as the run would have added it: the user's
+   words `said`, the reply `reply`, ending at `at`. */
+function addTurn(file, id, said, reply, at) {
+  const db = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const s = db.sessions[id];
+  let from = s.events.length - 1;
+  while (from > 0 && s.events[from].type !== 'turnStart') from--;
+  const turn = s.events.slice(from);
+  const user = turn.find((e) => e.type === 'userMessage');
+  let text = JSON.stringify(turn).split(JSON.stringify(user.text).slice(1, -1)).join(said);
+  for (const [, v] of text.matchAll(/"(?:turnId|messageId|id)":"([^"]+)"/g)) text = text.split(`"${v}"`).join(`"${v}-${at}"`);
+  const added = JSON.parse(text).map((e) => ({ ...e, ...(e.at ? { at } : {}) }));
+  for (const e of added) {
+    if (typeof e.delta === 'string') e.delta = reply;
+    if (typeof e.text === 'string' && e.type !== 'userMessage') e.text = reply;
+  }
+  s.events.push(...added);
+  s.lastUserAt = at - 100;
+  s.lastReplyAt = at;
+  s.lastActiveAt = at;
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(db));
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+/* What a run writes as it starts on a turn of `id`: OpenCode's record of it says a turn began. */
+function begin(file, id) {
+  const db = JSON.parse(fs.readFileSync(file, 'utf8'));
+  db.sessions[id].lastUserAt = Date.now();
+  db.sessions[id].lastActiveAt = Date.now();
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(db));
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, chatHome, chatUris, root } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, sleep, frameWith, reload, chatHome, chatUris, root } = t;
+  const { setting } = require('./window').helpers(call);
+  const db = path.join(chatHome, 'fake-backend.json');
+  const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
+  /* node, under the name opencode, runs the script named run in its folder: `opencode run --session <id> go on`. */
+  const bin = path.join(root, 'outside-run-bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'run'), 'setTimeout(() => {}, 600000);\n');
+  if (!fs.existsSync(path.join(bin, 'opencode'))) fs.symlinkSync(process.execPath, path.join(bin, 'opencode'));
+  const runs = [];
+  const startRun = (id) => {
+    const p = cp.spawn(path.join(bin, 'opencode'), ['run', '--session', id, 'go on'], { cwd: bin, stdio: 'ignore' });
+    runs.push(p);
+    begin(db, id);
+    return p;
+  };
+  const stopRun = (p) => { try { p.kill('SIGKILL'); } catch (_) { /* gone */ } };
+  const list = require('./session-list').create({ page, call, until, sleep });
+  const toast = (re) => page.evaluate((src) => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent).find((x) => new RegExp(src).test(x)) || null, re.source);
+  const pageOf = (f) => f.evaluate(() => {
+    const b = document.querySelector('#heldBar .held-text');
+    return { banner: b && b.offsetParent ? b.textContent : '', inert: document.getElementById('composer').inert === true, log: document.getElementById('log').textContent, idle: document.body.dataset.status === 'idle' };
+  });
+  try {
+    // R1. The setting on, after a reload: the conversation runs in the host.
+    await setting('agentTower.chat.runInBackground', true);
+    await reloaded();
+    check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, the chat pages use the conversation host');
+
+    // R2. A conversation with one turn.
+    const before = (await chatUris()) || [];
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const uri = await until(async () => ((await chatUris()) || []).find((u) => !before.includes(u)) || null, 15000);
+    const id = uri ? uri.slice('agenttowerchat-session:/'.length) : '';
+    let f = id ? await frameWith(page, '#input', 30000, id) : null;
+    if (f) { await f.fill('#input', FIRST); await f.press('#input', 'Enter'); }
+    const said = f ? await until(async () => { const s = await pageOf(f); return (s.idle && s.log.includes('before the run')) || null; }, 30000) : null;
+    check(!!said, 'a conversation in the host has a turn', id);
+    if (!said) return;
+
+    // R3. The run starts while the tab is open: within the time OpenCode's database takes to change and the page to look, the tab is held.
+    const first = startRun(id);
+    const held = await until(async () => { const s = await pageOf(f); return s.banner ? s : null; }, 30000);
+    check(!!held && BANNER.test(held.banner) && held.inert, 'the open tab shows the history under a banner that says where the conversation runs, and its message box is out of use', held && { banner: held.banner, inert: held.inert });
+    await page.mouse.move(2, 450);
+    await shot('or1-held-tab', { part: '#workbench\\.parts\\.editor', features: ['outside-run'],
+      expect: `The chat tab of "${FIRST.slice(5)}" in front: above the log a yellow-edged banner with a lock, "Open in opencode run in <a folder>. This tab opens it here once it is closed there." and a Retry button; the log shows the message "${FIRST}" and its reply; the message box below is dimmed and takes no input.` });
+
+    // R4. Its row runs: the green dot of a turn, not the green ring of a detached command. Shown in this window, it has
+    // the solid stripe of a row open here, which the list draws in place of the one of a row open elsewhere.
+    await list.show();
+    const rows = await list.wait((r) => { const x = list.find(r, id); return x && x.dot === 'green'; }, 40000);
+    check(!!rows, 'its row in the session list has the green dot of a turn running, not the ring of a detached command', list.find(rows || await list.rows(), id));
+    await list.away();
+
+    // R5. The run ends: the banner goes, the message box is in use again, and the tab shows the turn the run added.
+    addTurn(db, id, 'go on', 'OCRUN-DONE', Date.now());
+    stopRun(first);
+    const freed = await until(async () => { const s = await pageOf(f); return !s.banner && !s.inert && s.log.includes('OCRUN-DONE') ? s : null; }, 30000);
+    check(!!freed, 'once the run has ended, the banner goes, the message box is in use again and the tab shows the turn the run added', await pageOf(f));
+    await page.mouse.move(2, 450);
+    await shot('or3-after-run', { part: '#workbench\\.parts\\.editor', features: ['outside-run'],
+      expect: `The chat tab of "${FIRST.slice(5)}" with no banner: the log shows "${FIRST}" and its reply, then "go on" and the reply "OCRUN-DONE", the turn the run added; the message box below is in use again.` });
+
+    // R6. Run again with the tab closed: a click on its row says where it runs and opens nothing.
+    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
+    await until(async () => !((await chatUris()) || []).includes(uri) || null, 10000);
+    const second = startRun(id);
+    await list.show();
+    const there = await list.wait((r) => { const x = list.find(r, id); return x && x.dot === 'green' && x.dim; }, 40000);
+    check(!!there, 'with its tab closed and the run going again, its row runs there: the green dot, dimmed as one open in another program', list.find(there || await list.rows(), id));
+    await list.row(id).hover();
+    const tip = await until(async () => { const x = await list.hover(); return /Runs in opencode run in/.test(x) ? x : null; }, 10000);
+    check(!!tip && !/detached/i.test(tip), 'its hover says it runs in that opencode run, and names no detached command', tip || await list.hover());
+    await shot('or2-row-runs-there', { part: '#workbench\\.parts\\.sidebar', features: ['outside-run'],
+      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" dimmed, a green dot before its title and a terminal icon at its end, and its hover box open under it: "Runs in opencode run in <a folder>" and the process, folder and start time of that run; no line about detached commands.` });
+    await list.away();
+    await list.row(id).click();
+    const told = await until(() => toast(/is open in opencode run in .+\. Close it there first, so that two programs do not write the same conversation\./), 10000);
+    await sleep(500);
+    check(!!told && !((await chatUris()) || []).includes(uri), 'a click on the row says where it runs and opens no tab', { told, tabs: await chatUris() });
+    await shot('or4-row-click-refused', { features: ['outside-run'],
+      expect: `The session list in the side bar with the dimmed row of "${FIRST.slice(5)}" and its green dot; no chat tab of it is open (the editor area may show another conversation's tab, such as an empty "New conversation"), and a notification at the bottom right reads ""${FIRST.slice(5)}" is open in opencode run in <a folder>. Close it there first, so that two programs do not write the same conversation."` });
+
+    // R7. That run ends too: the row opens the conversation, which shows the turn it added while no tab was open.
+    /* Its end is later than what the page last showed by more than the slack between the two clocks (outside.js). */
+    addTurn(db, id, 'once more', 'UNSEEN-DONE', Date.now() + 8000);
+    stopRun(second);
+    check(!!await list.wait((r) => { const x = list.find(r, id); return x && !x.dim; }, 40000), 'once the run has ended, its row is no longer held elsewhere');
+    await list.row(id).click();
+    f = await frameWith(page, '#input', 30000, id);
+    const shown = f ? await until(async () => { const s = await pageOf(f); return s.log.includes('UNSEEN-DONE') && !s.banner ? s : null; }, 30000) : null;
+    check(!!shown, 'the row opens it again with the turn that run added, though no tab saw it', f && await pageOf(f));
+    await list.away();
+  } finally {
+    for (const p of runs) stopRun(p);
+    await setting('agentTower.chat.runInBackground', false);
+    await reloaded();
+  }
+  check(await ext('return api.test.usesHost();') === false, 'with the setting back off, the chat pages run their engines in the window again');
+}
+
+module.exports = { run };

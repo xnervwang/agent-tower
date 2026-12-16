@@ -103,6 +103,7 @@ const { createPreferredLocation } = require('./src/host/preferred-location');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
+const editorAttachments = require('./src/host/editor-attachments');
 const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { copyPick, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
@@ -152,6 +153,7 @@ const fs = require('fs');
 const childProcess = require('child_process');
 const { createSessionIndex } = require('./src/opencode/session-index');
 const { createElsewhere } = require('./src/opencode/elsewhere');
+const { createOutside } = require('./src/opencode/outside');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
@@ -1136,6 +1138,9 @@ function start(context, log, gate, channel, core) {
     });
     chats.add(chat);
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
+    /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
+    const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
+    if (offOutside) panel.onDidDispose(() => offOutside());
     links.settingChanged();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
@@ -2883,6 +2888,9 @@ function start(context, log, gate, channel, core) {
       if (!refs.length) { tell(note); return false; }
       return toFrontChat((c) => c.compose({ refs }));
     }),
+    /* Fix with Agent Tower among the quick fixes: "Fix this problem in" the place's lines, and the problems as a card
+       (src/host/editor-attachments.js), as Claude Code's Fix with Claude Code. A file with edits not saved is saved
+       first when agentTower.chat.autosave is on, and else the card says its lines on disk may differ. */
     vscode.commands.registerCommand(FIX_COMMAND, (uri, diagnostics) => {
       if (!(uri instanceof vscode.Uri) || uri.scheme !== 'file') return false;
       const list = Array.isArray(diagnostics) ? diagnostics : [];
@@ -2891,9 +2899,19 @@ function start(context, log, gate, channel, core) {
       const to = Math.max(from, ...list.map((d) => d.endLine || d.line || 0));
       const ref = mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: from, endLine: Math.min(to, from + 199) });
       if (!ref) return false;
-      return toFrontChat((c) => c.compose({ refs: [ref], draft: mentions.fixDraft(ref, list) }));
+      const doc = (vscode.workspace.textDocuments || []).find((d) => String(d.uri) === String(uri));
+      let unsaved = false;
+      if (doc && doc.isDirty) {
+        if (cfg().get('autosave') !== false) Promise.resolve(doc.save()).catch(() => {});
+        else unsaved = true;
+      }
+      const problems = list.map((d) => ({ ...d, file: uri.fsPath }));
+      return toFrontChat((c) => editorAttachments.attachInto(c, { ref, build: (token) => editorAttachments.problemAttachment(problems, token, { unsaved }),
+        fallback: mentions.fixDraft(ref, list) }));
     }),
-    /* A notebook cell's title bar: the cell, its notebook's reference and what it printed, as Claude Code's Add Cell to Chat. */
+    /* A notebook cell's title bar: the notebook's reference in the box, and the cell, where it is and what it printed
+       as a card (src/host/editor-attachments.js), as Claude Code's Add Cell to Chat; "Fix the error in cell <n> of"
+       the reference when it printed an error. */
     vscode.commands.registerCommand(`${brand.prefix}.addCellToConversation`, (arg) => {
       const cells = (vscode.workspace.notebookDocuments || []).flatMap((d) => d.getCells());
       const nb = vscode.window.activeNotebookEditor;
@@ -2902,16 +2920,22 @@ function start(context, log, gate, channel, core) {
       const ref = cell.notebook.uri.scheme === 'file' ? mentions.refFor(cell.notebook.uri.fsPath, { folders: folderPaths() }) : null;
       const decode = (data) => { try { return new TextDecoder().decode(data); } catch (_) { return ''; } };
       const items = cell.outputs.flatMap((o) => o.items || []);
-      const outputs = items.filter((i) => /^text\/|stdout|stderr|error/.test(i.mime)).map((i) => {
-        const t = decode(i.data);
-        if (!/error/.test(i.mime)) return t;
-        try { const e = JSON.parse(t); return [e.name, e.message].filter(Boolean).join(': '); } catch (_) { return t; }
-      });
-      const draft = cellDraft({ index: cell.index, text: cell.document.getText(), outputs, error: items.some((i) => /error/.test(i.mime)), ref: ref ? ref.token : '' });
-      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+      /* A page that takes no text files gets the cell in a draft, as before. */
+      const fallback = () => {
+        const outputs = items.filter((i) => /^text\/|stdout|stderr|error/.test(i.mime)).map((i) => {
+          const t = decode(i.data);
+          if (!/error/.test(i.mime)) return t;
+          try { const e = JSON.parse(t); return [e.name, e.message].filter(Boolean).join(': '); } catch (_) { return t; }
+        });
+        return cellDraft({ index: cell.index, text: cell.document.getText(), outputs, error: items.some((i) => /error/.test(i.mime)), ref: ref ? ref.token : '' });
+      };
+      const shape = { index: cell.index, id: cell.metadata && cell.metadata.id, dirty: cell.notebook.isDirty === true, file: cell.notebook.uri.fsPath,
+        base: path.posix.basename(cell.notebook.uri.path), source: cell.document.getText(), outputs: cell.outputs };
+      return toFrontChat((c) => editorAttachments.attachInto(c, { ref, build: (token) => editorAttachments.cellAttachment(shape, token), fallback: fallback() }));
     }),
-    /* A failed test's message in the Test Results and the editor: the test's lines and what failed, as Claude Code's
-       Fix with Claude Code there. */
+    /* A failed test's message in the Test Results and the editor: "Fix this test failure in" the test's lines, and
+       what failed as a card (src/host/editor-attachments.js), as Claude Code's Fix with Claude Code there. Only a test
+       in a workspace folder is referred to, as there. */
     vscode.commands.registerCommand(`${brand.prefix}.fixTestFailure`, (arg) => {
       const msg = arg && arg.message;
       if (!msg) return false;
@@ -2919,14 +2943,16 @@ function start(context, log, gate, channel, core) {
       const loc = msg.location || null;
       const uri = (t && t.uri) || (loc && loc.uri) || null;
       const range = t && t.uri ? t.range : loc && loc.range;
-      const ref = uri && uri.scheme === 'file' ? mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: range ? range.start.line + 1 : 0, endLine: range ? range.end.line + 1 : 0 }) : null;
-      const draft = testFixDraft(ref, {
+      const last = range ? (range.end.character === 0 && range.end.line > range.start.line ? range.end.line - 1 : range.end.line) : 0;
+      const inFolder = !!uri && uri.scheme === 'file' && !!vscode.workspace.getWorkspaceFolder(uri) && !String(uri.path).split(/[\\/]/).includes('..');
+      const ref = inFolder ? mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: range ? range.start.line + 1 : 0, endLine: range ? last + 1 : 0 }) : null;
+      const failure = {
         label: t && t.label ? String(t.label).replace(/^\$\([\w~-]+\) */, '') : '',
         at: loc && loc.uri && loc.range ? `${loc.uri.fsPath}:${loc.range.start.line + 1}` : '',
         message: typeof msg.message === 'string' ? msg.message : msg.message && msg.message.value,
         expected: msg.expectedOutput, actual: msg.actualOutput,
-      });
-      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+      };
+      return toFrontChat((c) => editorAttachments.attachInto(c, { ref, build: (token) => editorAttachments.testAttachment(failure, token), fallback: testFixDraft(ref, failure) }));
     }),
     /* A conflicted file's title bar and the Source Control view's Merge Changes: the files for the agent to resolve, as
        Claude Code's Resolve Merge Conflicts. */
@@ -2951,6 +2977,9 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),
     vscode.commands.registerCommand(`${brand.prefix}.diffDeny`, (arg) => answerDiff(arg, 'deny')),
+    /* A Claude Code request's diff has Claude Code's own two answers in its title bar instead. */
+    vscode.commands.registerCommand(`${brand.prefix}.acceptProposedDiff`, (arg) => answerDiff(arg, 'allowOnce')),
+    vscode.commands.registerCommand(`${brand.prefix}.rejectProposedDiff`, (arg) => answerDiff(arg, 'deny')),
     /* A Claude Code conversation's changes tab: Show Latest Changes on its title bar, and Review Session Changes for the
        conversation in front (src/host/claude-extras.js). */
     vscode.commands.registerCommand(`${brand.prefix}.refreshSessionChanges`, (uri) => require('./src/host/claude-extras').refreshTab(uri)),
@@ -3150,6 +3179,37 @@ function start(context, log, gate, channel, core) {
   };
   const elsewhere = createElsewhere({ stateDir: async () => ((await backend.dataPaths()) || {}).state || '', active: () => sessionIndex.active(),
     execFile: childProcess.execFile, memory: runs, ours: (id) => manager.has(id) });
+  /* The OpenCode pages of this window whose conversation an `opencode run` outside Agent Tower writes, held until it
+     ends and then read again, and those that lack a turn OpenCode's records have (src/opencode/outside.js). */
+  const outside = createOutside({ writers: (ids) => elsewhere.writers(ids), stamp: () => sessionIndex.stamp(), records: () => sessionIndex.all(),
+    busy: (id) => { const s = manager.snapshot(id); return !!s && (s.activity === 'working' || s.activity === 'waiting'); }, log });
+  subs.push(outside);
+  /* Each page of the conversation is read again once, with the history read for all of them. */
+  const readingAgain = new Map();
+  function followOutside(id, conv, chat) {
+    const newest = (events) => (Array.isArray(events) ? events : []).reduce((m, e) => Math.max(m, Number(e && e.at) || 0), 0);
+    let upTo = newest(conv.saved && conv.saved.events);
+    const offEvents = conv.on((ev) => { const at = Number(ev && ev.at) || 0; if (at > upTo) upTo = at; });
+    const readAgain = () => {
+      if (chat.disposed) return;
+      if (!readingAgain.has(id)) {
+        readingAgain.set(id, Promise.resolve().then(() => conv.reload()).then((events) => { conv.saved = historyFor(events); return conv.saved.events; })
+          .finally(() => readingAgain.delete(id)));
+      }
+      readingAgain.get(id).then((events) => {
+        if (chat.disposed) return;
+        upTo = Math.max(upTo, newest(events));
+        chat.replaceHistory(events);
+      }, (e) => log(`reading ${id} again for what another program wrote: ${(e && e.message) || e}`));
+    };
+    const f = outside.follow(id, {
+      held: (place) => chat.hold({ text: require('./src/host/chat-editor').heldText(place.label, 'opencode'), retry: true }, () => f.check()),
+      released: () => { chat.release(); readAgain(); },
+      behind: () => readAgain(),
+      shownUpTo: () => upTo,
+    });
+    return () => { offEvents(); f.dispose(); };
+  }
   const sessionSource = createSessionSource({
     index: sessionIndex, elsewhere, manager, git: createGitInfo(),
     ours: (id) => manager.has(id),
@@ -3197,6 +3257,7 @@ function start(context, log, gate, channel, core) {
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */
     noted: (records) => {
+      outside.noted(records);
       noteRename();
       titleRecords.noteListed(records);
       for (const r of records) {

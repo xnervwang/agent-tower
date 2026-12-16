@@ -115,7 +115,7 @@ function createReview(before, after) {
   r.done = () => {
     const left = r.left();
     if (!left || left.length) return '';
-    return all().length ? 'All reviewed. To apply, choose Yes in the chat or Allow Once.' : 'All rejected. To finish, choose No in the chat or Deny.';
+    return all().length ? 'All reviewed. To apply, choose Yes in the chat or Accept Proposed Changes.' : 'All rejected. To finish, choose No in the chat or Reject Proposed Changes.';
   };
   return r;
 }

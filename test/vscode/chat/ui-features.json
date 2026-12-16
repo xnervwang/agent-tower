@@ -23,6 +23,11 @@
     "commands": ["agentTower.chat.acceptChangeAtCursor", "agentTower.chat.rejectChangeAtCursor", "agentTower.chat.acceptChange", "agentTower.chat.rejectChange"], "views": [],
     "notInWindow": "The window test's conversations are OpenCode's, on its fake backend, and only a Claude Code conversation reviews its diffs one change at a time. chat/test/ui/change-review.test.js covers the changes, the bars and marks, both commands of each kind and what an allow then passes."
   },
+  { "id": "diff-proposed-answers", "what": "A Claude Code request's diff, named after the file and Claude Code as in Claude Code, answered from its title bar with Accept Proposed Changes or Reject Proposed Changes in place of Allow Once and Deny",
+    "steps": [], "looks": [], "settings": [],
+    "commands": ["agentTower.chat.acceptProposedDiff", "agentTower.chat.rejectProposedDiff"], "views": [],
+    "notInWindow": "The window test's conversations are OpenCode's, on its fake backend, whose diffs keep Allow Once, Allow in This Project and Deny. chat/test/ui/claude-diff-tabs.test.js covers the tab's name, the context key that shows the two buttons, their menus and what they answer."
+  },
   { "id": "replies", "what": "A turn on its line of dots: thinking, tool rows, the reply with its time and the turn's figures on a line of their own, spaced as in Claude Code, and a log at its end following the rows that come",
     "steps": ["fake-chat", "opencode"], "looks": ["04-reply", "04-answer"], "settings": [], "commands": [], "views": [] },
   { "id": "rename-from-tab", "what": "Rename Conversation in the chat tab's menu: the tab, the page, Agent Tower's lists and OpenCode's record take the new title",
@@ -102,7 +107,7 @@
     "steps": ["gap-host"], "looks": ["host-01-connect-terminal"], "settings": [], "commands": ["agentTower.chat.connectProvider"], "views": [] },
   { "id": "edit-permissions", "what": "The mode pill's Edit automatically, kept for its conversation, and Bypass permissions while agentTower.chat.opencode.askPermissions is off",
     "steps": ["gap-host"], "looks": ["host-02-edit-automatically", "host-11-bypass-permissions"], "settings": ["agentTower.chat.opencode.askPermissions"], "commands": [], "views": [] },
-  { "id": "editor-menus-more", "what": "Claude Code's other ways in from the editor: Add Cell to Conversation in a notebook cell's title bar, Fix with Agent Tower on a failed test, and Resolve Merge Conflicts on a conflicted file and the Source Control view's Merge Changes group, each putting its draft in the message box",
+  { "id": "editor-menus-more", "what": "Claude Code's other ways in from the editor: Add Cell to Chat in a notebook cell's title bar and Fix with Agent Tower on a failed test, each putting a reference in the message box and the cell or the failure in a card above it, and Resolve Merge Conflicts on a conflicted file and the Source Control view's Merge Changes group, putting its draft in the message box",
     "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.addCellToConversation", "agentTower.chat.fixTestFailure", "agentTower.chat.resolveMergeConflicts"], "views": [],
     "notInWindow": "The window test's folder has no notebook, test controller or git merge. chat/test/host/editor-entries.test.js covers what each puts in the box and where package.json offers it." },
   { "id": "learn-claude-code", "what": "Learn Claude Code on a new Claude Code conversation's page, five things to try, each ticked once done, hidden with agentTower.chat.hideOnboarding; Open Walkthrough opens the walkthrough of the chat pages",
@@ -119,7 +124,7 @@
     "commands": ["agentTower.chat.focusInput", "agentTower.chat.blurInput", "agentTower.chat.insertAtMention", "agentTower.chat.addToConversation"], "views": [] },
   { "id": "fork-button", "what": "Fork from here, beside Rewind to here on a message, opens the history before that message in a new tab with the message in its box",
     "steps": ["gap-host"], "looks": ["host-03-fork-button"], "settings": [], "commands": [], "views": [] },
-  { "id": "fix-with", "what": "Fix with Agent Tower among an error's quick fixes drafts the problem after what the message box holds; agentTower.chat.showFixActions off leaves it out",
+  { "id": "fix-with", "what": "Fix with Agent Tower among an error's quick fixes puts \"Fix this problem in\" the place after what the message box holds, and the problem in a card above the box; agentTower.chat.showFixActions off leaves it out",
     "steps": ["gap-host"], "looks": ["host-08-quick-fix", "host-09-fix-draft"], "settings": ["agentTower.chat.showFixActions"], "commands": ["agentTower.chat.fixWithOpenCode"], "views": [] },
   { "id": "detached-runs", "what": "The Agent map dialog listing what the conversation left running, a detached command and an opencode run, each with its Stop button",
     "steps": ["gap-host"], "looks": ["host-10-detached", "host-10b-opencode-run"], "settings": [], "commands": [], "views": [] },
@@ -248,6 +253,8 @@
   { "id": "page-menu", "what": "The chat page's right-click menu on a link, on words selected in a reply, and Add to Group for its conversation",
     "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.copyLink", "agentTower.chat.openLinkInBrowser", "agentTower.chat.revealLink", "agentTower.chat.quoteSelection", "agentTower.chat.addToGroup"], "views": [],
     "notInWindow": "No window step opens the page's right-click menu, which VS Code draws outside the page. chat/test/ui/page-menu.test.js covers the menu's context, its items and what the panel does, chat/test/host/extension-page-menu.test.js the commands, and test/parts/92-session-list.js and 94d-session-add-to-group.js the groups Add to Group offers." },
+  { "id": "old-conversation-links", "what": "A link to a conversation under Claude Code Plus's id, which older replies hold, opens that conversation through Agent Tower when clicked in a reply and in the Bookmarks panel, and VS Code asks nothing about installing Claude Code Plus",
+    "steps": ["old-links"], "looks": ["04x-old-links"], "settings": [], "commands": [], "views": [] },
   { "id": "chat-groups", "what": "A conversation picked in a list opens in the editor group you are in",
     "steps": [], "looks": [], "settings": ["agentTower.chat.openSessionsInActiveGroup"], "commands": [], "views": [],
     "notInWindow": "No window step changes this setting. chat/test/host/chat-group.test.js covers the group it picks for a conversation picked in a list, and for one that is not." },
@@ -289,5 +296,7 @@
     "notInWindow": "The window test has no claude program that makes suggestions. chat/test/host/prompt-suggestions.test.js covers the panel's suggestion, the pausing and the setting, and the page's box and Tab." },
 { "id": "codex-own-find", "what": "Ctrl+F (Cmd+F on macOS) in a Codex chat tab opens the page's own find bar in place of VS Code's find box, once the Codex page has said it has one (Find in Conversation), as on Codex's own page",
   "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [],
-  "notInWindow": "No window step runs a Codex conversation, which needs Codex's program. chat/test/host/codex-own-find.test.js covers the key's condition, the command, the message the page gets and the context key the page's word sets." }
+  "notInWindow": "No window step runs a Codex conversation, which needs Codex's program. chat/test/host/codex-own-find.test.js covers the key's condition, the command, the message the page gets and the context key the page's word sets." },
+{ "id": "outside-run", "what": "A conversation that an opencode run from a terminal continues with --session: its open tab is held under the banner of a page another program has open, its message box out of use, until the run ends, and then shows the turn the run added; its session list row runs there with the green dot and no detached command, and a click on the row says where it runs and opens nothing; a turn a run added while no tab was open shows once the row opens the conversation again",
+  "steps": ["outside-run"], "looks": ["or1-held-tab", "or2-row-runs-there", "or3-after-run", "or4-row-click-refused"], "settings": [], "commands": [], "views": [] }
 ]

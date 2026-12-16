@@ -207,7 +207,7 @@ test('detached commands: this conversation\'s processes outside the OpenCode\'s 
   const proc = fakeProc(t, session);
   const found = detached.scan({ sessionId: session, rootPid: 500, proc, self: 99999 });
   assert.deepEqual(found, [{ pid: 777, command: 'sleep 287', startedAt: (1795590000 + 123.45) * 1000 }]);
-  assert.deepEqual(detached.scan({ sessionId: session, rootPid: 0, proc, self: 99999 }).map((d) => d.pid), [501, 777], 'without the OpenCode\'s pid, all of them');
+  assert.deepEqual(detached.scan({ sessionId: session, rootPid: 0, proc, self: 99999 }).map((d) => d.pid), [777], 'without the OpenCode\'s pid too: the shell under an OpenCode program is that program\'s');
   assert.deepEqual(detached.scan({ sessionId: '', proc }), []);
   assert.deepEqual(detached.scan({ sessionId: session, proc: path.join(proc, 'missing') }), [], 'without /proc, no detached commands are found');
   assert.equal(detached.supported('linux', proc), true);
@@ -348,8 +348,8 @@ test('the quick fix is offered for errors and warnings in files while the settin
   assert.equal(a.diagnostics.length, 2, 'an information is not offered a fix');
   assert.equal(a.command.command, fixes.COMMAND);
   assert.deepEqual(a.command.arguments[1], [
-    { severity: 0, message: 'Expected comma', line: 2, endLine: 2, source: 'json', code: '514' },
-    { severity: 1, message: 'Trailing comma', line: 3, endLine: 3, source: 'json', code: '514' }]);
+    { severity: 0, message: 'Expected comma', line: 2, col: 1, endLine: 2, source: 'json', code: '514', related: [] },
+    { severity: 1, message: 'Trailing comma', line: 3, col: 1, endLine: 3, source: 'json', code: '514', related: [] }]);
   assert.deepEqual(p.provideCodeActions(doc, null, { diagnostics: [d(3, 1, 'hint')] }), []);
   assert.deepEqual(p.provideCodeActions({ uri: { scheme: 'untitled' } }, null, { diagnostics: [d(0, 1, 'x')] }), [], 'files only');
   on = false;

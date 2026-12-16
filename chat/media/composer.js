@@ -161,7 +161,7 @@
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
     /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
-    'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
+    'extension-settings': { id: 'general-config', label: 'General config', aliases: ['Extension settings'], description: 'Open extension settings', note: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
     usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
@@ -174,7 +174,9 @@
   const AGENT_WORDS = Object.freeze({
     [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
-      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
+      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
+      /* The row a Codex page takes from Codex Plus's panel, which names it so and puts nothing beside it. */
+      'extension-settings': Object.freeze({ label: 'Extension settings', note: '' }) }),
   });
 
   /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
@@ -210,7 +212,8 @@
     const item = (x) => {
       if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION, litEnter: true };
       const note = Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name].note : x.a.note;
-      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label: x.a.label, ...(note ? { note } : {}), litEnter: true };
+      const label = (Object.prototype.hasOwnProperty.call(agentWords, x.c.name) && agentWords[x.c.name].label) || x.a.label;
+      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label, ...(note ? { note } : {}), litEnter: true };
     };
     if (!words) {
       return sections.flatMap((s) => {
@@ -640,6 +643,51 @@
     if (Number(size) > MAX_DOCUMENT_BYTES) return 'tooLarge';
     if (list.reduce((s, n) => s + (Number(n) || 0), 0) + Number(size) > MAX_DOCUMENTS_BYTES) return 'overTotal';
     return '';
+  }
+
+  /* The base64 of `text` as UTF-8. */
+  function base64Of(text) {
+    const bytes = new TextEncoder().encode(String(text));
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  /* A text an editor command attaches (`att` { name, text }: a notebook cell, the problems at a place, a failed test)
+     as one of the message's documents, as Claude Code's panel attaches it: a text file of that name holding the text,
+     marked `editor` to go as a text attached from the editor (src/engines/claude/attachments.js); null for one with
+     no name or no text, or whose text a document of the message (`held`, as the page keeps them) holds already. */
+  function editorDocument(att, held) {
+    const name = att && typeof att.name === 'string' ? att.name.slice(0, 200) : '';
+    const text = att && typeof att.text === 'string' ? att.text : '';
+    if (!name || !text.trim() || (Array.isArray(held) ? held : []).some((d) => d && d.editor === true && d.text === text)) return null;
+    const data = base64Of(text);
+    return { kind: 'text', name, mediaType: 'text/plain', data, size: new TextEncoder().encode(text).length, text, editor: true };
+  }
+  /* A long paste goes with the message as a Pasted text attachment, as on Claude Code's panel: the characters a
+     message's words may have, the fewest a paste so taken has, and how long or how many lines make a paste long. */
+  const PASTE_LIMIT = 50000;
+  const PASTE_MIN = 20;
+  const PASTE_LONG = 800;
+  const PASTE_LINES = 2;
+  const PASTE_NAME = 'Pasted text';
+  /* Whether a paste of `text` into a box of `box` characters, `selected` of them selected (which the paste replaces),
+     goes as a Pasted text attachment, as Claude Code's panel decides: a paste over PASTE_LIMIT characters, or a long one
+     (over PASTE_LONG characters or PASTE_LINES line breaks) of at least PASTE_MIN that would take the box past
+     PASTE_LIMIT. Line breaks count as one character and the paste is trimmed first. */
+  function pasteAttaches({ box = 0, selected = 0, text = '' } = {}) {
+    const t = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+    if (t.length > PASTE_LIMIT) return true;
+    const long = t.length > PASTE_LONG || (t.match(/\n/g) || []).length > PASTE_LINES;
+    return (Number(box) || 0) - (Number(selected) || 0) + t.length > PASTE_LIMIT && t.length >= PASTE_MIN && long;
+  }
+  /* What Claude Code's panel says of a paste that would take a message past its limit, in UTF-8 bytes of the words and
+     the pastes together (`bytes`, those of a selection the paste replaces left out), where `contextWindow` is the
+     model's window in tokens (none for 200,000): nothing is added. '' when it fits. */
+  function pasteTooLarge(bytes, contextWindow) {
+    const window = Math.min(Number(contextWindow) > 0 ? Number(contextWindow) : Infinity, 200000);
+    const limit = Math.max(window - 50000, 50000);
+    const n = Number(bytes) || 0;
+    return n > limit ? `That paste is ${Math.ceil((n - limit) / 1000)} KB over the limit of ${Math.floor(limit / 1000)} KB for this message · nothing was added, paste less or @-mention a file` : '';
   }
 
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
@@ -1297,5 +1345,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, pasteAttaches, pasteTooLarge, PASTE_NAME };
 }));

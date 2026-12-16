@@ -100,8 +100,8 @@ test('an edit whose turn ends with an error adds no notice of its own: the turn\
   } finally { chat.dispose(); }
 });
 
-test('the page offers Edit message, its pencil alone, on the latest message of yours while idle, the one that asked to implement a plan too, in a box with Cancel and a Send that waits for words', () => {
-  assert.match(PAGE, /entry\.editBtn\.hidden = !\(caps\.editMessage && idle && own\[own\.length - 1\] === entry && !entry\.editing\);/);
+test('the page offers Edit message, its pencil alone, on the latest message while idle, the one that asked to implement a plan too, in a box with Cancel and a Send that waits for words', () => {
+  assert.match(PAGE, /entry\.editBtn\.hidden = !\(caps\.editMessage && idle && all\[all\.length - 1\] === entry && !entry\.editing\);/);
   assert.match(PAGE, /entry\.editBtn\.append\(icon\('edit'\)\);\n\s*entry\.editBtn\.title = 'Edit message';\n\s*entry\.editBtn\.setAttribute\('aria-label', 'Edit message'\);/);
   assert.match(PAGE, /const canSend = \(\) => \{ send\.disabled = !area\.value\.trim\(\); \};/);
   assert.match(PAGE, /area\.placeholder = 'Edit message';/);

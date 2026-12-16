@@ -109,3 +109,10 @@ test('documentBlocks names a file by its last part, and leaves out what it canno
   assert.deepEqual(b.shown, [{ kind: 'document', name: 'a.txt', mediaType: 'text/plain', size: 1 }, { kind: 'document', name: 'Document', mediaType: 'text/plain', size: 1 }]);
   assert.deepEqual(documentBlocks([{ kind: 'text', name: 'a.txt', data: 'YQ==' }], false), { prompt: [], shown: [] });
 });
+
+test('documentBlocks keeps the whole name of a text an editor command attached, slashes included', () => {
+  const data = Buffer.from('x').toString('base64');
+  const b = documentBlocks([{ kind: 'text', name: 'Problem: expected a/b here', context: 'editor', data }, { kind: 'text', name: '/w/x/c.txt', data }], true);
+  assert.deepEqual(b.shown.map((s) => s.name), ['Problem: expected a/b here', 'c.txt']);
+  assert.deepEqual(b.prompt.map((p) => p.resource.uri), ['Problem: expected a/b here', 'c.txt']);
+});

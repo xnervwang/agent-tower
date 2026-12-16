@@ -34,8 +34,9 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
- *               savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes }.
+ *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
+ *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
+ *               openPasted { text }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -1071,6 +1072,29 @@
     });
   }
 
+  /* Whether `href` is a link to a conversation that the extension opens itself (src/conversation-uri.js targetOfHref):
+     a vscode: or vscode-insiders: address under Agent Tower's id or under Claude Code Plus's, whose links older replies
+     and plans hold, to /open. Opened by VS Code instead, one under Claude Code Plus's id asks to install that extension. */
+  const CONVERSATION_HREF = /^vscode(?:-insiders)?:\/\/(?:xnervwang\.agent-tower|xnervwang\.claude-code-plus)\/open(?:[?#]|$)/i;
+  function conversationHref(href) {
+    return CONVERSATION_HREF.test(String(href || ''));
+  }
+
+  /* A click on a link to a conversation (conversationHref) that no other listener of the page took, as on one in a
+     side question's answer or in the Bookmarks panel, goes to the extension through `open` (href) => void, as the log's
+     links do. Put on the document before keepTakenLinks, which then keeps VS Code from opening it as well. */
+  function takeConversationLinks(doc, open) {
+    doc.addEventListener('click', (e) => {
+      if (e.defaultPrevented) return;
+      const t = e.target;
+      const a = t && typeof t.closest === 'function' ? t.closest('a[href]') : null;
+      const href = a ? a.getAttribute('href') : '';
+      if (!href || !conversationHref(href)) return;
+      e.preventDefault();
+      open(href);
+    });
+  }
+
   /* The paths a drop of VS Code's own files carries, once each. The list of URIs comes first, else the two JSON lists,
      whose items are URIs or { resource } with a URI or a remote path. */
   function dropPaths(get) {
@@ -1943,7 +1967,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks };
 }));
 
 (function () {
@@ -2243,6 +2267,14 @@
   const asksAside = () => !!SQ && caps.sideQuestion === true;
   /* A Claude Code page's cards for the calls that reach claude.ai, such as SendToProject (media/claude-cloud.js). */
   const CLOUD = AGENT === 'Claude Code' && window.ClaudeCloud ? window.ClaudeCloud.create({ el, doc: document, win: window }) : null;
+  /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). */
+  const PM = AGENT === 'Claude Code' && window.ClaudePermissionMode ? window.ClaudePermissionMode.create({ el, icon, form,
+    mode: () => (optionSels.mode ? optionSels.mode.value : ''), focus: () => input.focus(),
+    empty: () => drawnOnce && !!welcomeEl && !welcomeEl.classList.contains('log-has-rows'),
+    openLink: (href) => api.postMessage({ type: 'openLink', href }),
+    store: (() => { try { return window.localStorage; } catch (_) { return null; } })(),
+    media: (q) => (typeof window.matchMedia === 'function' ? window.matchMedia(q) : null),
+    observe: (fn) => { if (welcomeEl && typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] }); } }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -6163,7 +6195,7 @@
   }
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
-     latest of your own then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
+     latest message then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
      menu holds them both; it shows while a turn runs too, with what its menu offers then (msgMenuRows). */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
@@ -6176,9 +6208,12 @@
       if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
       if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
     }
+    /* Only the latest message can be edited, as on Codex's panel: one another conversation sent, a supervisor passed
+       on or a wake-up began is a message of the conversation like yours, so with one of them latest it offers Edit
+       message and none of yours does, whose edit would take it back too. One withdrawn or not sent is none. */
     if (entry.editBtn) {
-      const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
-      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
+      const all = userEntries.filter((u) => u.item && u.item.hidden !== true);
+      entry.editBtn.hidden = !(caps.editMessage && idle && all[all.length - 1] === entry && !entry.editing);
     }
   }
   /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
@@ -6229,12 +6264,16 @@
     put(entry.editing.note, String(m.error || 'Failed to edit message'));
     entry.editing.note.hidden = false;
   }
-  /* The idle state and caps the user messages' buttons were last set for. */
+  /* The idle state and caps the user messages' buttons were last set for, and the latest message then: a view drawn
+     again whole has rows of its own, each of which was the latest as it was drawn. */
   let rewindKey = '';
+  let rewindLast = null;
   function showRewinds() {
     const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${caps.codeRewind} ${(caps.rewindModes || []).join()} ${userEntries.length}`;
-    if (key === rewindKey) return;
+    const last = userEntries[userEntries.length - 1] || null;
+    if (key === rewindKey && last === rewindLast) return;
     rewindKey = key;
+    rewindLast = last;
     for (const entry of userEntries) showRewind(entry);
     /* An open menu closes once what it offers changes, as when a turn starts or ends. */
     if (msgMenu && !msgMenu.hidden && (NEW_LOOK ? menuActs(msgMenu.entry) !== msgMenu.acts : !(caps.codeRewind === 'menu' && !!head && head.status === 'idle'))) closeMsgMenu();
@@ -9178,6 +9217,7 @@
        closes it itself. */
     if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
+  P.takeConversationLinks(document, (href) => api.postMessage({ type: 'openLink', href }));
   P.keepTakenLinks(document);
 
   /* The open permission request the number keys answer: the oldest one still waiting, if any; with `at`, the one whose
@@ -9597,8 +9637,10 @@
       row.dataset.option = o.id;
       row.setAttribute('role', 'switch');
       row.setAttribute('aria-checked', on ? 'true' : 'false');
+      /* Only the name, as the Claude Code panel's model menu has it; what the switch does is its tooltip. */
       const words = el('span', 'model-switch-words');
-      words.append(el('span', 'model-switch-name', o.name || o.id), ...(o.description ? [el('span', 'model-switch-desc', o.description)] : []));
+      words.append(el('span', 'model-switch-name', o.name || o.id));
+      if (o.description) row.title = o.description;
       const track = el('span', `switch-track${on ? ' on' : ''}${o.id === 'ultracode' ? ' ultracode' : ''}`);
       track.append(el('span', 'switch-thumb'));
       row.append(words, track);
@@ -9627,6 +9669,9 @@
     row.setAttribute('role', 'option');
     Object.assign(row.dataset, data);
     row.append(el('span', 'menu-name', name), el('span', 'menu-desc', desc || ''));
+    /* A Claude Code page checks a model with its line under its name at the right end of the row, as the Claude Code
+       panel does: the line wraps below, and the gap takes the room between. */
+    if (current && AGENT === 'Claude Code' && cls.includes('described')) row.append(el('span', 'cl-grow'));
     if (current) row.append(icon('check'));
     return row;
   }
@@ -10085,7 +10130,9 @@
     if (!id) return;
     planAnswered.add(id);
     keep({ planAnswered: [...planAnswered].slice(-50) });
-    if (yes) api.postMessage({ type: 'implementPlan' });
+    /* The plan goes with the answer, so that the plan's tab showing it closes (ChatPanel.implementPlan). */
+    const row = yes ? nodes.get(id) : null;
+    if (yes) api.postMessage({ type: 'implementPlan', plan: (row && row.item && row.item.text) || '' });
     paintImplement();
   }
   implementBox.querySelector('.implement-yes').addEventListener('click', () => answerPlan(true));
@@ -10235,7 +10282,8 @@
       chip.title = img.name;
       chips.push(chip);
     }
-    /* A PDF or a text file is a card of its name, as Claude Code's panel draws one. */
+    /* A PDF or a text file is a card of its name, as Claude Code's panel draws one; a text an editor command attached
+       opens in an editor on a click, as there. */
     for (const doc of documents) {
       const chip = el('span', 'att-chip att-document');
       const x = el('button', 'att-remove', '×');
@@ -10245,6 +10293,15 @@
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
       chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      if (doc.editor) chip.dataset.open = String(doc.id);
+      /* A Pasted text card opens its words (openPasted), named for a screen reader as Claude Code's panel names it. */
+      if (doc.pasted) {
+        chip.classList.add('att-pasted', 'opens');
+        chip.setAttribute('role', 'button');
+        chip.setAttribute('aria-label', doc.name);
+        chip.tabIndex = 0;
+        chip.dataset.pasted = String(doc.id);
+      }
       chips.push(chip);
     }
     for (const sel of selections) {
@@ -10376,6 +10433,10 @@
 
   attachEl.addEventListener('click', (e) => {
     const x = e.target.closest('button[data-remove]');
+    /* A text an editor command attached opens in an editor, as Claude Code's panel opens its card. */
+    const opens = !x && e.target.closest('.att-document[data-open]');
+    const shown = opens ? documents.find((d) => String(d.id) === opens.dataset.open) : null;
+    if (shown) { api.postMessage({ type: 'openAttachment', text: shown.text }); return; }
     /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
     const pic = !x && AGENT === 'Codex' && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
     if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
@@ -10383,9 +10444,21 @@
     const [kind, id] = x.dataset.remove.split(':');
     const list = kind === 'img' ? images : kind === 'doc' ? documents : selections;
     const i = list.findIndex((a) => String(a.id) === id);
+    if (i >= 0 && list[i].pasted) sayToReader(`Removed ${list[i].name}`);
     if (i >= 0) list.splice(i, 1);
     renderAttachments();
     input.focus();
+  });
+  /* A Pasted text card, clicked anywhere but on its ×, or Enter or Space on it, opens its words (openPasted). */
+  attachEl.addEventListener('click', (e) => {
+    const pasted = !e.target.closest('button[data-remove]') && e.target.closest('.att-pasted');
+    if (pasted) openPasted(pasted.dataset.pasted);
+  });
+  attachEl.addEventListener('keydown', (e) => {
+    const pasted = e.target && e.target.classList && e.target.classList.contains('att-pasted') ? e.target : null;
+    if (!pasted || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    openPasted(pasted.dataset.pasted);
   });
   /* On a Codex page "+" opens its menu, as Codex's own page does: images, then the plugins to mention; on the others
      Claude Code's panel's: Attach file and Mention file (C.addMenu). */
@@ -10448,6 +10521,63 @@
     renderAttachments();
     showLeftOut(C.attachRefusal(refused, takes()));
   }
+  /* What an editor command attached ('attachText' { attachments: [{ name, text }] }: a notebook cell, the problems at
+     a place, a failed test): each a card of a text file above the box, as on Claude Code's panel, which a screen reader
+     is told of; one whose text the message has already is not added again. */
+  function addEditorTexts(list) {
+    const refused = { tooMany: [], tooLarge: [], overTotal: [] };
+    let added = 0;
+    for (const a of Array.isArray(list) ? list.slice(0, 8) : []) {
+      const doc = caps.text ? C.editorDocument(a, documents) : null;
+      if (!doc) continue;
+      const over = C.documentFits(doc.size, heldDocuments());
+      if (over) { refused[over].push(doc.name); continue; }
+      documents.push({ id: ++attSeq, ...doc });
+      sayToReader(`Attached ${doc.name}`);
+      added++;
+    }
+    if (added) renderAttachments();
+    if (refused.tooMany.length || refused.tooLarge.length || refused.overTotal.length) showLeftOut(C.attachRefusal(refused, takes()));
+  }
+  /* A paste of words that goes with the message as a Pasted text attachment, as on Claude Code's panel (C.pasteAttaches),
+     on a page other than Codex's, whose box takes every paste as Codex's own does, for an agent that takes text files:
+     the words, their line breaks as \n, become a card of the box (a document named Pasted text, pasted: true, which
+     goes as the agent takes a text file), in place of the selection, and a screen reader hears it. One that would take
+     the message past its limit (C.pasteTooLarge), or one the message has no room for, adds nothing and says why in the
+     banner. True when the page took the paste. */
+  function pasteText(e) {
+    if (AGENT === 'Codex' || !caps.text) return false;
+    const words = (e && e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    const from = input.selectionStart;
+    const to = input.selectionEnd;
+    if (!words || !C.pasteAttaches({ box: input.value.length, selected: to - from, text: words })) return false;
+    const enc = new TextEncoder();
+    const held = documents.filter((d) => d.pasted).reduce((n, d) => n + d.size, 0);
+    const bytes = enc.encode(input.value).length + held + enc.encode(words).length - enc.encode(input.value.slice(from, to)).length;
+    const over = C.pasteTooLarge(bytes, head && head.contextWindow);
+    if (over) { showLeftOut(over); return true; }
+    const text = words.replace(/\r\n?/g, '\n');
+    const utf8 = enc.encode(text);
+    const fits = C.documentFits(utf8.length, heldDocuments());
+    if (fits) { showLeftOut(C.attachRefusal({ [fits]: [C.PASTE_NAME] }, takes())); return true; }
+    if (to > from) { input.setRangeText('', from, to, 'end'); input.dispatchEvent(new Event('input')); }
+    documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
+    renderAttachments();
+    sayToReader(`Attached ${C.PASTE_NAME}`);
+    return true;
+  }
+  /* The base64 of `bytes`, a Uint8Array, a run at a time. */
+  function base64Of(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  /* A Pasted text card opens its words in an editor tab, as on Claude Code's panel: a click on it, or Enter or Space
+     while it has the focus. */
+  function openPasted(id) {
+    const doc = documents.find((d) => d.pasted && String(d.id) === String(id));
+    if (doc) api.postMessage({ type: 'openPasted', text: doc.text });
+  }
   attachFile.addEventListener('change', () => {
     addFiles([...(attachFile.files || [])]);
     attachFile.value = '';
@@ -10457,12 +10587,13 @@
   input.addEventListener('paste', (e) => {
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
-    if (!files.length) return;
+    if (!files.length) { if (pasteText(e)) e.preventDefault(); return; }
     /* Pictures pasted with words (an office program gives a picture of what it copied) go with the words, and of them
        only the images the page sends; any other file goes as a dropped one does, in place of the words. */
     const withWords = files.every((f) => /^image\//.test(f.type)) && !!e.clipboardData.getData('text/plain');
     if (!withWords) e.preventDefault();
     addFiles(withWords ? files.filter((f) => C.attachKind(f.type, f.name) === 'image') : files);
+    if (withWords && pasteText(e)) e.preventDefault();
   });
   /* A drop anywhere on the page goes with the message, as on the Claude Code panel: files VS Code drags (from the
      Explorer or an editor tab) as @ references, which the extension makes, and image files from the system as attachments.
@@ -11194,7 +11325,7 @@
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
-    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data }));
+    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data, ...(d.editor ? { context: 'editor' } : {}), ...(d.pasted ? { pasted: true } : {}) }));
     if (images.length && !CM) keepSentPictures(msg.text, images.map((i) => i.url));
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;
@@ -11739,7 +11870,19 @@
      own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). */
   let heldBar = null;
   let childNote = '';
+  /* 'readOnly' { clear: true }: the program outside this window that wrote the open conversation is done; the banner
+     goes and the message box is in use again. */
+  function releaseReadOnly() {
+    if (heldBar) { heldBar.remove(); heldBar = null; }
+    document.body.classList.remove('read-only');
+    form.inert = false;
+    form.removeAttribute('aria-disabled');
+    form.title = '';
+    childNote = '';
+    placeholder();
+  }
   function applyReadOnly(m) {
+    if (m.clear === true) { releaseReadOnly(); return; }
     if (!heldBar) {
       heldBar = el('div', 'held-bar');
       heldBar.id = 'heldBar';
@@ -11890,6 +12033,7 @@
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
+    if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (m.type === 'reset') {
@@ -11927,6 +12071,7 @@
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
       drawnOnce = true;
       paintHookWarning();
+      if (PM) PM.refresh();
       if (m.head) applyHead(m.head);
       noteAsks();
       const at = reading && nodes.get(P.shiftedId(reading.id, shift));
@@ -11988,6 +12133,7 @@
       applyOptions(CX ? CX.namedOptions(m.options) : m.options);
       if (CH) CH.channelMoving(m.moving);
       if (CL) CL.modeChanged();
+      if (PM) PM.refresh();
       /* A switch flipped in the open / list shows its new state there. */
       if (keepSlashOpen && menu && menu.kind === 'slash') updateMenu();
       keepSlashOpen = false;
@@ -12067,6 +12213,8 @@
       paintSend();
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
+    } else if (m.type === 'attachText') {
+      addEditorTexts(m.attachments);
     } else if (m.type === 'ask') {
       showAsk(m);
     } else if (m.type === 'planNotes') {

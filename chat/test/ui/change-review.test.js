@@ -55,14 +55,14 @@ test('rejecting a change puts the file\'s lines back, the others keep their keys
   assert.equal(r.accept(b.key), false, 'decided already');
   assert.equal(r.done(), '');
   assert.equal(r.rejectChange(h.key), true);
-  assert.match(r.done(), /^All reviewed\. To apply, choose Yes in the chat or Allow Once\.$/);
+  assert.match(r.done(), /^All reviewed\. To apply, choose Yes in the chat or Accept Proposed Changes\.$/);
   assert.deepEqual(r.input('Edit'), { old_string: BEFORE, new_string: 'a\nB\nc\nd\ne\nf\ng\n' });
   assert.deepEqual(r.input('Write'), { content: 'a\nB\nc\nd\ne\nf\ng\n' });
   assert.deepEqual(r.input('MultiEdit'), { edits: [{ old_string: BEFORE, new_string: 'a\nB\nc\nd\ne\nf\ng\n' }] });
   assert.equal(r.input('Bash'), null);
   const all = R.createReview('one\n', 'two\n');
   all.rejectChange(all.left()[0].key);
-  assert.match(all.done(), /^All rejected\. To finish, choose No in the chat or Deny\.$/);
+  assert.match(all.done(), /^All rejected\. To finish, choose No in the chat or Reject Proposed Changes\.$/);
 });
 
 test('a diff of more changes than are reviewed one at a time has none to decide', () => {
@@ -147,7 +147,7 @@ test('a Claude Code edit\'s diff gets a bar under each change; rejecting one sho
     ui.editor.selection = { active: { line: 7 } };
     assert.equal(decideChange(null, true), '');
     assert.deepEqual(ui.live().length, 0, 'every change decided');
-    assert.equal(ui.status.pop(), 'All reviewed. To apply, choose Yes in the chat or Allow Once.');
+    assert.equal(ui.status.pop(), 'All reviewed. To apply, choose Yes in the chat or Accept Proposed Changes.');
     ui.editor.selection = { active: { line: 3 } };
     assert.equal(decideChange(null, true), 'No change at the cursor.');
     assert.equal(ui.status.pop(), 'No change at the cursor.');
