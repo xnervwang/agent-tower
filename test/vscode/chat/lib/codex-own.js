@@ -102,13 +102,32 @@ function readPage() {
     title: text(req && req.querySelector('.perm-label')), hint: shown(hint) ? text(hint) : '', where: text(req && req.querySelector('.perm-path')) };
 }
 
+/* Presses `key` with the page `chat` itself holding the focus and none of its text fields holding it, as the number keys
+   that answer a request want it (chat.js keysAnswer): true once pressed, false when the page does not get the focus
+   within `ms`. VS Code gives a tab's page the focus in two steps, the frame around the page first and the page a moment
+   later, and after a tab in front of it closes the second step at times does not come, the key then going to the frame
+   around the page. So the page is clicked in its message box, as the user would to put the focus there, and the box
+   gives the focus up again. */
+async function pressInPage({ page, until }, chat, key, ms = 5000) {
+  await chat.click('#input', { timeout: ms }).catch(() => {});
+  await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
+  const ready = await until(() => chat.evaluate(() => {
+    const at = document.activeElement;
+    const typing = !!at && (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName || '') || at.isContentEditable === true);
+    return document.hasFocus() && !typing ? true : null;
+  }), ms);
+  if (!ready) return false;
+  await page.keyboard.press(key);
+  return true;
+}
+
 /* The window's plan tabs (src/host/plan-preview.js): label and whether in front. */
 const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType))
   .map((x) => ({ label: x.label, active: x.isActive && g.isActive })));`;
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep } = t;
+  const { call, check, shot, until } = t;
   const opened = await codexPage(t);
   if (!check(!!opened, 'a new Codex conversation opens for the rows of a Codex conversation')) return;
   const { chat, uri } = opened;
@@ -146,8 +165,10 @@ async function run(t) {
   check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
   /* The plan's title opens the plan's tab, the one a Claude Code page opens for its plan. */
   await chat.click('#log .plan-row .plan-link', { timeout: 8000 }).catch(() => {});
-  const tab = await until(async () => { const tabs = await call(PLAN_TABS); return tabs.length ? tabs : null; }, 10000);
-  check(!!tab && tab.length === 1 && tab[0].label === 'Fix x.js' && tab[0].active, "a click on the plan's title opens the plan's tab, Fix x.js, in front", tab);
+  /* The tab can be there a moment before it is in front, so the tabs are read until the plan's is in front. */
+  let planTabs = [];
+  const tab = await until(async () => { planTabs = await call(PLAN_TABS); return planTabs.length === 1 && planTabs[0].active ? planTabs : null; }, 10000);
+  check(!!tab && tab[0].label === 'Fix x.js', "a click on the plan's title opens the plan's tab, Fix x.js, in front", tab || planTabs);
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType));
     if (t.length) await vscode.window.tabGroups.close(t); return true;`).catch(() => {});
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
@@ -171,13 +192,12 @@ async function run(t) {
   await pointerAway(chat);
   await shot('cx2-codex-answers', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
     expect: 'At the right, in grey, "Stop hook: the lint still fails. · Run npm run lint and fix it." with a small "Hook feedback" under it; centred across the log in small grey words with no dot, "Agent Tower notice: The command `make serve` this conversation left running has ended."; then the message "Check the build again." with a "Scheduled wake-up" badge at the top of its bubble, and the row "Shell git push origin dev" whose dot is blue with a ring. Right above the message box the request "Allow this command?" with "$ git push origin dev" in a box, "in repo /w" under it, and five numbered answers in Codex\'s order, Yes first and highlighted, Esc beside the fourth.' });
-  await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
-  await page.keyboard.press('3');
-  const answered = await until(async () => { const r = await chat.evaluate(readPage); return !r.answers.length || r.answers.every((a) => a.off) ? r : null; }, 5000);
-  check(!!answered, 'the key 3 answers the request with the third of its answers', answered || await chat.evaluate(readPage));
+  const pressed = await pressInPage(t, chat, '3');
+  const answered = pressed && await until(async () => { const r = await chat.evaluate(readPage); return !r.answers.length || r.answers.every((a) => a.off) ? r : null; }, 5000);
+  check(!!answered, 'the key 3 answers the request with the third of its answers', answered || { pressed, page: await chat.evaluate(readPage) });
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, uri).catch(() => {});
   await dropStandIn(call);
 }
 
-module.exports = { run, viewOf, readPage };
+module.exports = { run, viewOf, readPage, pressInPage };
