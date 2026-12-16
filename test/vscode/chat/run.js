@@ -4453,6 +4453,20 @@ async function main() {
        "11 more removed lines" and 6 on one 566 pixels wide, the row's button showing them all, in a dark, a light and a
        high contrast theme, on the stand-in claude program (lib/claude-removed-fold.js). */
     if (!real && step('claude-removed-fold')) await require('./lib/claude-removed-fold').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A header clicked on Claude Code's question card folded to its head, as on the Claude Code panel's new look: the
+       card opens first, the focus going on to the other question's picked answer, else its first, staying on the
+       header of the question shown, and on to the fold button from the one question's header, in a dark, a light and
+       a high contrast theme and from the keys, on the stand-in claude program (lib/claude-ask-fold-header.js). */
+    if (!real && step('claude-ask-fold-header')) await require('./lib/claude-ask-fold-header').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where the focus goes when Next question, Left or Right changes the question shown on Claude Code's question card,
+       as on the Claude Code panel: on to its picked answer, else its first, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-ask-turn-focus.js). */
+    if (!real && step('claude-ask-turn-focus')) await require('./lib/claude-ask-turn-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where Claude Code's question card over the message box stands once it goes to another long question, as the
+       Claude Code panel puts it: back at its top whether a pick, an arrow key, Next question or a header moved it on, a
+       picked answer that does not fit there then brought into view, in a dark and a light theme, on the stand-in claude
+       program (lib/claude-ask-switch-scroll.js). */
+    if (!real && step('claude-ask-switch-scroll')) await require('./lib/claude-ask-switch-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The answers of Claude Code's question card filled as the Claude Code panel's new look fills them: a picked one
        not at all, the one under the pointer and the one just picked until the card goes on to the next question on the
        panel's hover fill, in a dark, a light and a high contrast theme, on the stand-in claude program

@@ -3722,6 +3722,8 @@
       t.append(el('span', 'q-tab-label', label));
       t.addEventListener('click', (e) => {
         e.stopPropagation();
+        /* On a card folded to its head a header opens it first, as the panel's does. */
+        if (entry.askFolded && entry.foldAsk) entry.foldAsk(false);
         const from = entry.qPage;
         show(n);
         /* On a Claude Code page a header that goes to another question takes the focus on to that question's answer,
@@ -3748,15 +3750,46 @@
     function show(n) {
       clearTimeout(timer);
       unconfirm();
+      const from = entry.qPage;
       entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
       boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
+      /* On a Claude Code page another question starts at the top of the card, as the panel's does: the question and
+         every box around it up to the card scrolled back to their start. */
+      if (entry.ccTabs && entry.qPage !== from) for (const box of cardLayers(boxes[entry.qPage])) box.scrollTop = 0;
       paintPages();
     }
-    /* Puts the focus on question `n`'s picked answer, else on its first. */
+    /* Node `from` and each element around it up to the card; none when the card does not hold it. */
+    function cardLayers(from) {
+      const out = [];
+      for (let node = from; node; node = node.parentElement) {
+        out.push(node);
+        if (node === entry.el) return out;
+      }
+      return [];
+    }
+    /* Puts the focus on question `n`'s picked answer, else on its first. On a Claude Code page the first answer takes
+       it where the question stands, the card's scroll kept, as the panel's does; a picked one is scrolled into view. */
     function focusAnswer(n) {
       const choices = [...boxes[n].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
-      const to = choices.find((i) => i.checked) || choices[0];
-      if (to) to.focus();
+      const picked = choices.find((i) => i.checked);
+      const to = picked || choices[0];
+      if (!to) return;
+      const kept = !picked && entry.ccTabs ? cardLayers(to).map((box) => [box, box.scrollTop]) : [];
+      to.focus();
+      for (const [box, top] of kept) box.scrollTop = top;
+    }
+    /* Shows question `n` for Left, Right and Next question, the focus going on to its answer (focusAnswer) as the Claude
+       Code panel's does once the question shown changes: not on a Codex page, nor while the page has no focus, nor
+       while the focus is in a text box or the find bar that is still shown. */
+    function turnTo(n) {
+      const from = entry.qPage;
+      show(n);
+      const doc = entry.el.ownerDocument;
+      if (entry.qPage === from || !doc || AGENT === 'Codex' || !doc.hasFocus()) return;
+      const at = doc.activeElement;
+      const typing = !!at && ((at.tagName === 'INPUT' && at.type !== 'radio' && at.type !== 'checkbox') || at.tagName === 'TEXTAREA' || at.isContentEditable === true || (typeof at.closest === 'function' && !!at.closest('[data-find-in-chat]')));
+      if (typing && (typeof at.checkVisibility !== 'function' || at.checkVisibility())) return;
+      focusAnswer(entry.qPage);
     }
     /* The question Next question goes to: the first unanswered one after this one, else before it. */
     entry.nextQuestion = () => {
@@ -3764,7 +3797,7 @@
       const n = open.find((i) => i > entry.qPage);
       return n !== undefined ? n : open.length ? open[0] : -1;
     };
-    entry.showQuestion = show;
+    entry.showQuestion = turnTo;
     function paintPages() {
       const done = boxes.filter((_, i) => isAnswered(i)).length;
       tabList.forEach((t, i) => {
@@ -3820,10 +3853,7 @@
            the panel's does, rather than being lost with the question it hides. */
         const held = !!focused && boxes[from].contains(focused);
         show(from + 1);
-        if (!held) return;
-        const choices = [...boxes[entry.qPage].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
-        const next = choices.find((i) => i.checked) || choices[0];
-        if (next) next.focus();
+        if (held) focusAnswer(entry.qPage);
       }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
@@ -3833,17 +3863,27 @@
       if (n < 0 || n >= boxes.length) return;
       e.preventDefault();
       e.stopPropagation();
-      show(n);
+      turnTo(n);
     });
     show(0);
   }
   /* One question on Claude Code's card in the panel's new look: its header alone heads the card, beside the fold and
-     cancel buttons, and the question is read under it. */
+     cancel buttons, and the question is read under it. While the card is folded the header is a button in the tab
+     order that opens it and hands the focus on to the fold button, as the panel's does. */
   function oneQuestionTab(entry, header) {
     if (!entry.askHead || !header) return;
     const tabs = el('div', 'q-tabs q-tabs-one');
-    const t = el('span', 'q-tab q-tab-one');
+    const t = el('button', 'q-tab q-tab-one');
+    t.type = 'button';
+    t.tabIndex = entry.askFolded ? 0 : -1;
     t.append(el('span', 'q-tab-label', header));
+    t.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!entry.askFolded || !entry.foldAsk) return;
+      entry.foldAsk(false);
+      if (entry.askFoldButton) entry.askFoldButton.focus();
+    });
+    entry.askOneTab = t;
     tabs.append(t);
     entry.askHead.insertBefore(tabs, entry.askTitle);
   }
@@ -3893,14 +3933,20 @@
     const fold = el('button', 'q-card-fold');
     fold.type = 'button';
     fold.append(icon('chevron-down'));
-    fold.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const on = !entry.askFolded;
+    /* Folds the card to its head (`on`) or opens it again; its fold button does it, and so does a header clicked while
+       it is folded (pageQuestions, oneQuestionTab). The one question's header is in the tab order only while folded. */
+    entry.foldAsk = (on) => {
       entry.askFolded = on;
       entry.el.classList.toggle('q-folded', on);
       fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
       fold.title = on ? 'Show the question' : 'Fold the question to its title';
       fold.setAttribute('aria-expanded', on ? 'false' : 'true');
+      if (entry.askOneTab) entry.askOneTab.tabIndex = on ? 0 : -1;
+    };
+    entry.askFoldButton = fold;
+    fold.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.foldAsk(!entry.askFolded);
     });
     fold.title = 'Fold the question to its title';
     fold.setAttribute('aria-expanded', 'true');
