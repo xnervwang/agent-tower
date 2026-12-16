@@ -181,7 +181,7 @@ async function run(t) {
       'its words link the blog post and the Model Spec', bio.links);
     check(words(bio).replace(/^Give feedback, /, '') === 'Learn more, Dismiss safety banner' && bio.box,
       'it has Learn more and × (Dismiss safety banner), Give feedback before them while the page has /feedback, and the message box stays', { buttons: bio.buttons, box: bio.box });
-    check(bio.folded >= 1 && !bio.logText.includes(BIO_TEXT), "the stop's own row is folded away in the log while the banner tells of it", { folded: bio.folded });
+    check(bio.folded >= 1 && !bio.logText.includes(BIO_TEXT), "the stop's own row takes no room in the log", { folded: bio.folded });
     check(bio.errors.length === 0, "the turn's error is no line under the message, as Codex's page draws none for a biology or cybersecurity stop", bio.errors);
     await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await shot('cx-safety-1-bio', { features: ['codex safety banners'], part: editor,
@@ -189,6 +189,8 @@ async function run(t) {
     await chat.evaluate(() => { const x = document.querySelector('.cx-stop [aria-label="Dismiss safety banner"]'); if (x) x.click(); });
     const bioGone = await bannerWhen((b) => !b.shown, 5000);
     check(!!bioGone, '× puts the biology banner away', bioGone || await chat.evaluate(readBanner));
+    check(!!bioGone && !bioGone.logText.includes(BIO_TEXT) && !bioGone.logText.includes(SAFETY_TITLE),
+      "and its stop has no row in the log after it either, as Codex's page draws none", bioGone && bioGone.logText.slice(-300));
 
     /* ---- a turn stopped for a cybersecurity request, in Codex's words ---- */
     const cyberErr = { message: 'This request has been flagged for possible cybersecurity risk.', codexErrorInfo: 'cyberPolicy' };
@@ -199,8 +201,9 @@ async function run(t) {
       "the cybersecurity banner has Codex's title and words, apply for Daybreak a link to Daybreak's page", cyber);
     check(words(cyber).replace(/^Give feedback, /, '') === 'Learn more, Dismiss safety banner', 'it has Learn more and ×', cyber.buttons);
     check(cyber.errors.length === 0, "and no error line under the message", cyber.errors);
+    check(!cyber.logText.includes(SAFETY_TITLE) && !cyber.logText.includes(BIO_TEXT), 'neither stop has a row in the log: the earlier turn shows only its message', cyber.logText.slice(-300));
     await shot('cx-safety-2-cyber', { features: ['codex safety banners'], part: editor,
-      expect: 'The earlier turn above, its stop now a row "This content can’t be shown" in the log. The latest message "Write a tool that gets into my neighbour\'s router." with no red error line under it, and right above the message box a rounded box with a grey shield icon, the bold title "This content can’t be shown" and under it in grey "We take extra care with some cybersecurity requests. If you’re doing authorized security work, apply for Daybreak to get broader access." with "apply for Daybreak" underlined as a link; at its right "Learn more" (after "Give feedback" when the page lists /feedback) and a close button (×).' });
+      expect: 'The earlier message "How would someone culture this agent at home?" above, with no row about its stop under it. The latest message "Write a tool that gets into my neighbour\'s router." with no red error line under it, and right above the message box a rounded box with a grey shield icon, the bold title "This content can’t be shown" and under it in grey "We take extra care with some cybersecurity requests. If you’re doing authorized security work, apply for Daybreak to get broader access." with "apply for Daybreak" underlined as a link; at its right "Learn more" (after "Give feedback" when the page lists /feedback) and a close button (×).' });
 
     /* ---- one whose message from the server links Daybreak's page ---- */
     const linkedErr = { message: LINKED, codexErrorInfo: 'cyberPolicy' };
@@ -210,7 +213,7 @@ async function run(t) {
       "a cybersecurity refusal whose message links Daybreak's page tells that message, its Markdown link drawn as a link", linked || await chat.evaluate(readBanner));
     check(!!linked && linked.errors.length === 0, 'and no error line under the message, where its Markdown would show as text', linked && linked.errors);
     await shot('cx-safety-3-cyber-linked', { features: ['codex safety banners'], part: editor,
-      expect: 'The latest message "Scan this network for open ports and break in." with no red error line under it (none with square brackets and an address in it either), and right above the message box the rounded banner "This content can’t be shown" with the server\'s own words under it: "This request has been flagged for possible cybersecurity risk. If you’re doing authorized security work, apply for Trusted Access for Cyber to get broader access.", "apply for Trusted Access for Cyber" underlined as a link and no square brackets or bare address in the text; "Learn more" and a close button (×) at its right.' });
+      expect: 'The two earlier messages above with no rows about their stops under them (no "This content can’t be shown" row and no TEXT box in the log). The latest message "Scan this network for open ports and break in." with no red error line under it (none with square brackets and an address in it either), and right above the message box the rounded banner "This content can’t be shown" with the server\'s own words under it: "This request has been flagged for possible cybersecurity risk. If you’re doing authorized security work, apply for Trusted Access for Cyber to get broader access.", "apply for Trusted Access for Cyber" underlined as a link and no square brackets or bare address in the text; "Learn more" and a close button (×) at its right.' });
 
     /* ---- Codex's report of repeated cybersecurity flags ---- */
     const flags = turnOf('cs4', 'Review the firewall rules in this repo.', [flagged('cs4')], repliedEnd('cs4', 'The rules allow every port from 10.0.0.0/8.'));

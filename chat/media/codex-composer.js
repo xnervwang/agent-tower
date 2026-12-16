@@ -1396,10 +1396,9 @@
 
     /* Over the message box, as Codex's panel draws it: the stop's title and words, with their links; Give feedback and
        Learn more for a cybersecurity request; Start new chat, in place of the message box, after a precaution;
-       Continue with GPT-5.6 Terra for Codex's report of repeated cybersecurity flags. The stop's own row stays in the
-       log, folded away while the banner tells of it; the report has no row there. */
+       Continue with GPT-5.6 Terra for Codex's report of repeated cybersecurity flags. A stop's own row takes no room in
+       the log, before or after its banner is put away, as Codex's page draws no row for it; nor does the report. */
     let stopBox = null;
-    let stopRow = null;
     /* The stops whose banner the user dismissed, by their row's id: for that turn, as Codex's × puts it away. */
     const stopsDismissed = new Set();
     function link(text, href) {
@@ -1563,7 +1562,7 @@
       for (const r of foldOf.values()) if (r.running) paintFold(r);
     }
 
-    /* What the log's rows say beyond each row: the stop banner, with its row folded away meanwhile, and the folds of
+    /* What the log's rows say beyond each row: the stop banner, with every stop's row folded away, and the folds of
        automatic review, unless the page folds each turn's whole work (deps.ownFolds), automatic review's rows with it. */
     /* A repaint of its own (a click, the turn starting or ending), after which the page draws its line again over the
        row the stop banner puts away. */
@@ -1575,10 +1574,7 @@
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       const b = stopBanner(entries.map((e) => e && e.item), stopsDismissed);
       showStop(b);
-      const row = b ? entries.find((e) => e && e.item === b.item) : null;
-      if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
-      if (row && row.el) row.el.classList.add('cx-in-banner');
-      stopRow = row;
+      for (const e of entries) if (e && e.el && e.item && e.item.kind === 'other' && STOP_BANNERS[e.item.otherKind]) e.el.classList.add('cx-in-banner');
       placeFolds(typeof deps.ownFolds === 'function' && deps.ownFolds() ? [] : entries);
       /* The background agents panel follows the log: which sub-agents the latest turn started, and what waits. */
       if (agentsPart) agentsPart.paint(entries);
