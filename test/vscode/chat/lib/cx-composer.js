@@ -13,6 +13,7 @@
  *   cx-composer-menu   a new conversation's "/" menu, floating over the conversation as on every agent's page, the
  *                      bottom bar as high as before (lib/menu-float.js): Extension settings under Settings, found
  *                      by "ext" and by its other name "general"; "No commands" when nothing matches, the menu still open;
+ *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
  *                      row before the first message, closed by Esc, by its × and by a click beside it.
  *   cx-composer-page   another new conversation: a 6000-character paste stays in the box as words; the page's notes in
@@ -282,6 +283,16 @@ async function menu(t) {
     'with nothing matching, the "/" menu stays open and says "No commands", as Codex\'s composer does', none);
   await shot('cx-composer-slash-none', { features: ['codex slash no commands'], part: EDITOR,
     expect: 'The message box holds "/zzqx" and the menu stays open over it with the single grey line "No commands"; no rows of commands, and the menu is not empty or closed.' });
+
+  /* "/in" as Codex's own menu orders it: one list of Codex's commands and the page's, by score and then by title, so
+     Init (the words at its start) comes before /settings (the words inside it), its section first and lit. */
+  const inWords = await slash(t, chat, 'in');
+  const inCodex = under(inWords, 'Codex');
+  check(!!inWords && inWords.rows[0] && inWords.rows[0].section === 'Codex' && /^Init\b/.test(inWords.rows[0].text) && inWords.rows[0].lit
+    && inCodex.some((x) => /^\/settings\b/.test(x)) && inCodex.findIndex((x) => /^Init\b/.test(x)) < inCodex.findIndex((x) => /^\/settings\b/.test(x)),
+  '"/in" lists Init first, lit, and /settings after it in the Codex section, as Codex orders its commands by how well they answer', inWords);
+  await shot('cx-composer-slash-in', { features: ['codex slash fuzzy order'], part: EDITOR,
+    expect: 'The message box holds "/in" and the menu over it starts with the section name "Codex": its first row "Init" with the words "Create an AGENTS.md file with instructions for Codex", lit, then a "/settings" row; under it other sections with rows such as "Instructions".' });
 
   const stat = await slash(t, chat, 'stat');
   const lit = stat ? stat.rows.find((r) => r.lit) : null;
