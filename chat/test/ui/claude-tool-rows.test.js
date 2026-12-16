@@ -201,6 +201,8 @@ test('ReportFindings: the page draws the card in place of the input, its clicks 
     'the card before the IN and OUT boxes, which stay side by side');
   assert.match(PAGE, /\(reviewed && !review\.view\.output\);/, 'a result of its own shows under the findings');
   assert.match(CSS, /\.review-findings\.folds:not\(\.unfolded\) \.finding-folded \{\n\s*display: none;/);
+  assert.ok(CSS.indexOf('.review-findings.folds:not(.unfolded) .finding-folded {') > CSS.indexOf('.review-findings.folds:not(.unfolded) .finding-text {'),
+    'the rule that hides what folds comes after the one that cuts a paragraph at three lines, which would show it again');
   assert.match(CSS, /\.review-findings \.finding-severity\[data-kind="important"\] \{\n\s*--dot: var\(--fail\);/);
   assert.match(CSS, /\.review-findings \.finding-severity\[data-kind=""\]::before \{\n\s*content: none;/);
   assert.match(CSS, /\.review-findings \.finding-place > \.file-link \{\n\s*margin-right: 2px;\n\s*color: var\(--vscode-textLink-foreground\);/);

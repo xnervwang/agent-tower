@@ -5846,17 +5846,17 @@ body[data-agent="Codex"] .map-full-wrap > .map-full {
   font-family: var(--mono);
   font-size: 0.92em;
 }
-/* What folds: the findings past the first ones and the failure scenarios, and each paragraph past three lines, until
-   the button under them unfolds them. */
-.review-findings.folds:not(.unfolded) .finding-folded {
-  display: none;
-}
+/* What folds: each paragraph past three lines, and the findings past the first ones and the failure scenarios, until
+   the button under them unfolds them; the second rule is after the first, which would show a folded paragraph. */
 .review-findings.folds:not(.unfolded) .finding-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
   overflow: hidden;
+}
+.review-findings.folds:not(.unfolded) .finding-folded {
+  display: none;
 }
 /* A result that is not the program's answer for the findings shows under them, a line between (chat.js reviewed). */
 .review-findings:not([hidden]) ~ .tool-row:not([hidden]) {

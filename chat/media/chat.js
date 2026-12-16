@@ -5921,8 +5921,6 @@
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
         if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason && !feedback)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
-        /* A row that is a line opens nothing, so it says nothing of opening. */
-        if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
@@ -5930,6 +5928,8 @@
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
         }
+        /* A row that is a line opens nothing, so it says nothing of opening. */
+        if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
