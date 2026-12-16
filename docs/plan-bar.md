@@ -25,31 +25,31 @@ You won't see the bar if your conversation has no plan, its plan file can't be r
 
 ### The hover lists
 
-`N rows not done` (`1 row not done` for a single row) counts all open rows, including parked rows.
+`N rows not done` counts all open rows, including parked rows.
 
-The `Plan` hover list starts with your conversation's current row. That's the most deeply nested doing row, or the first in plan order if several doing rows are equally deep. Without a doing row, there's no current row and the list starts with `N rows not done`.
+The `Plan` hover list starts with your conversation's current row. Of the doing rows at the deepest level, the first in plan order is the current row. Without a doing row, there's no current row and the list starts with `N rows not done`.
 
 Each row shows its number before its title, as in `2.1 Rewrite the parser`. The lists follow the order of the plan file; the **Work plan** view puts the newest rows first. The `Plan` list indents rows by level, while the state lists show them without indentation.
 
 In the `Plan` list, a question mark replaces the state icon on a row that needs your answer. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
 
-Rest your pointer on a part of the bar for 350 ms to open its list. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
+Each part of the bar opens its list after you hover over it for 350 ms. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
 
 ### Use the keyboard
 
-With keyboard focus on the bar, press Enter or Space to show the plan in the **Work plan** view. You can also focus `to decide` and press Enter or Space to open the first question.
+With keyboard focus on the bar, press Enter or Space to show the plan in the **Work plan** view. The same keys open the first question when `to decide` has focus.
 
 The supervisor label takes focus when your conversation has a lead or is itself a supervisor. Pressing Enter or Space on the label works like clicking it. The state bubbles don't take keyboard focus.
 
 ## Waiting rows in the hover lists
 
-In the `Plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. You have 300 ms after your pointer leaves the bar or list to reach a link. A list with a link stays open while your pointer is over it.
+In the `Plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. The list stays open for 300 ms after your pointer leaves the bar or the list, so you can reach a link. A list with a link stays open while your pointer is over it.
 
-For a conversation, the line reads `waiting for "<title>"`. The title matches the **Work plan** view: you'll see the conversation's current title if this window lists it, then the title recorded in the row if available, and otherwise the conversation's key. See [Rows that wait for something](work-plan.md#rows-that-wait-for-something).
+For a conversation, the line reads `waiting for "<title>"`. As in the **Work plan** view, you see the current title if this window lists the conversation. Otherwise, you see the title recorded in the row, or the conversation's key if none was recorded. See [Rows that wait for something](work-plan.md#rows-that-wait-for-something).
 
 Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is the first doing row in that conversation's plan. No tip appears if the conversation has no doing row or this window doesn't list it.
 
-Click the conversation link to go to that conversation, just as you would with the arrow on its row in the [Conversations view](conversations-panel.md#the-conversations-view). The window showing the conversation comes to the front.
+Click the link to go to that conversation, just as you would with the arrow on its row in the [Conversations view](conversations-panel.md#the-conversations-view). The window showing the conversation comes to the front.
 
 When no window shows the conversation, the link reopens its tab in this window if you closed the tab and its agent is still running in Agent Tower's background process. Otherwise, Agent Tower opens the conversation here if it's one of its own Claude Code, Codex or OpenCode conversations. If it can't open the conversation, you'll see `"<title>" is not open in any VS Code window on this machine.`
 
@@ -65,9 +65,9 @@ Look for the grey capsule with a compass just before the arrow. It names your co
 
 The label adds `not open` in grey when no VS Code window shows the lead and its agent isn't running in Agent Tower's background process. With only observing supervisors, the label reads `No lead supervisor`. Clicking the label when there's no lead shows the plan in the **Work plan** view.
 
-Hover over the label to see `Supervisors of this conversation`, with the lead listed as `<title> (lead)` and each observer as `<title> (observing)`. A supervisor that isn't open appears as `<title> (lead, not open)` or `<title> (observing, not open)`.
+Hover over the label to see `Supervisors of this conversation`, with the lead listed as `<title> (lead)` and each observer as `<title> (observing)`. If a supervisor isn't open, `, not open` follows its role, as in `<title> (observing, not open)`.
 
-In a supervisor's own conversation, the label counts the conversations it leads and observes, for example `Leads 2 · Observes 1`. It leaves out a count of zero. Hover over the label to see `Conversations this supervisor manages`, with each conversation listed as `<title> (lead)` or `<title> (observing)`.
+In a supervisor's own conversation, the label counts the conversations it leads and observes, for example `Leads 2 · Observes 1`. It leaves out a count of zero. When you hover over the label, `Conversations this supervisor manages` lists each conversation as `<title> (lead)` or `<title> (observing)`.
 
 Click the label to open the **Supervisor** panel, where you choose the conversations it manages. See [Make a conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor).
 
@@ -75,15 +75,15 @@ Click the label to open the **Supervisor** panel, where you choose the conversat
 
 As the bar gets narrower, the supervisor label is the first part to shrink. It drops `Supervisor:` to show just the lead's title, or shortens the counts to `Lead 2 · Obs 1` and then `L2 · O1`. Next it cuts the text down to about four letters or two Chinese characters, followed by an ellipsis.
 
-The label then hides `not open`, which you can still see when you hover over it. With less room it shows only the compass. When the compass no longer fits, the label disappears.
+The label then hides `not open`, which you can still see when you hover over it. As the bar narrows further, only the compass remains until there's too little room for it and the label disappears.
 
-Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`, but keeps the green check. The `to decide` capsule shows only its question mark and number. The supervisor label starts from its short form.
+Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`, but keeps the green check. The `to decide` capsule shows only its question mark and number, and the supervisor label starts in its short form.
 
 The bar leaves this layout once it reaches 424 pixels wide, so it doesn't switch back and forth around 400 pixels.
 
 ## Colours
 
-You'll see the same theme colours on the bubbles as on rows in the **Work plan** view. The bar draws its own icons with shapes based on the view's icons.
+You'll see the same theme colours on the bubbles as on rows in the **Work plan** view. The bar draws its own versions of the view's icons, using similar shapes.
 
 | Part | Icon or text | Fill |
 | --- | --- | --- |
@@ -108,13 +108,13 @@ Turn off `agentTower.chat.planBar` to hide the bar. The change applies at once w
 
 ## Limits
 
-Use `agentTower.chat.supervisorBadgeLanguage` to set the language of the supervisor label and its hover list, `to decide`, the waiting lines and the `It is doing: ...` tip. It also sets the language of `and N more` at the end of the list under `Conversations this supervisor manages`.
+Use `agentTower.chat.supervisorBadgeLanguage` to set the language of the supervisor label and its hover list, the `to decide` capsule, the waiting lines and the `It is doing: ...` tip. It also sets the language of `and N more` at the end of the list under `Conversations this supervisor manages`.
 
 - `auto` (default): Follows VS Code's display language. It uses Traditional Chinese for `zh-tw`, `zh-hk`, `zh-mo` and `zh-hant`, Simplified Chinese for any other Chinese display language, and English otherwise.
 - `chinese`: Uses your display language's Chinese variant, or Simplified Chinese if your display language isn't Chinese.
 - `english`: Uses English.
 
-`Plan`, `All rows done` and the headings of the plan, state and question lists stay in English, including `N rows not done`, `N doing` and `N questions for you`. Outside the list under `Conversations this supervisor manages`, `and N more` and `and N more open` stay in English, including under `Supervisors of this conversation`.
+`Plan`, `All rows done` and the headings of the plan, state and question lists stay in English, including `N rows not done`, `N doing` and `N questions for you`. In `Supervisors of this conversation` and all lists except `Conversations this supervisor manages`, you'll see `and N more` and `and N more open` in English.
 
 The setting doesn't change the **Work plan** view. Its waiting text follows VS Code's display language and comes only in Simplified Chinese or English. See [Work plan limits](work-plan.md#limits).
 

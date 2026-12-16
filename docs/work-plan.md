@@ -1,20 +1,20 @@
 # Work plan
 
-Each Claude Code, Codex or OpenCode conversation can keep a work plan. In the **Work plan** view, you can see one row for each task the agent takes on and the state of that task.
+Each Claude Code, Codex or OpenCode conversation can keep a work plan. In the **Work plan** view, each task the agent takes on has a row that shows its state.
 
-The agent is told to start a plan only when there's work to record (one question and one answer don't need a plan), and the plan file lasts from turn to turn, including through compaction, when a summary replaces older turns.
+The agent's instructions say to start a plan only when there's work to record (one question and one answer don't need a plan). The plan file carries over from one turn to the next, even through compaction, when a summary replaces older turns.
 
 ![The Work plan view with rows in several states and questions waiting for an answer](../images/shots/work-plan.png)
 
 ## Open the Work plan view
 
-Click the **Agent Tower** icon in the activity bar to open the **Work plan** view. It shows the plan for the conversation in front. The view follows the Agent Tower Claude Code, Codex or OpenCode page you last brought forward, whether in an editor tab or in the **Agent Tower Chat** sidebar. Beside the view's title, you'll see the conversation's agent: `Claude Code`, `Codex` or `OpenCode`.
+Click the **Agent Tower** icon in the activity bar to open the **Work plan** view. It shows the plan for the conversation in front. The view follows the Agent Tower Claude Code, Codex or OpenCode page you last brought forward, whether in an editor tab or in the **Agent Tower Chat** sidebar. You'll see the name of that conversation's agent beside the view's title.
 
 Switching to a file or another tab that isn't a conversation leaves the same plan in view. You can also click a conversation's [plan bar](plan-bar.md#read-the-bar) to see its plan. The next time you switch tabs, the view follows the conversation in front again.
 
 For a new conversation or one with nothing recorded yet, the view says `No work plan for the conversation in front.`
 
-Conversations keep a plan in the **Essential features** and **All features** token modes. In **Interface features**, the work plan plugin is unloaded, so conversations don't keep a plan. In **Custom**, use `agentTower.chat.workPlan` to turn the plan on or off. See [token mode](token-costs.md#choose-a-token-mode). OpenCode conversations keep a plan only on OpenCode 2.
+Conversations keep a plan in the **Essential features** and **All features** token modes. **Interface features** unloads the work plan plugin, so conversations have no plan. In **Custom**, use `agentTower.chat.workPlan` to turn the plan on or off. See [token mode](token-costs.md#choose-a-token-mode). OpenCode conversations keep a plan only on OpenCode 2.
 
 The badge on the **Agent Tower** icon counts the to do and discussing rows in the plan you're viewing. Hover over the badge to see `<N> still open in this conversation`. To hide the **Work plan** view, turn off `agentTower.workPlanView`. It's the only view under the **Agent Tower** icon.
 
@@ -32,7 +32,7 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 | done | Green check | Finished |
 | dropped | Faint grey slashed circle | Decided against, with the reason in its description |
 
-A waiting row with a question for you shows an amber question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count its question as a question for you.
+A waiting row with a question for you shows an amber question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count it as a question for you.
 
 Done and dropped rows are closed. Rows in all other states are open, including parked rows.
 
@@ -50,7 +50,7 @@ At each level, open rows appear before closed rows. Within each group, the row a
 
 Doing and waiting rows show how long they've been in that state, for example `for 10m`. After a conversation or row title, the time appears without `for`, as in `waiting for row 3 "Rewrite the parser" · 10m`.
 
-Each row shows when it opened, and a closed row also shows when it closed, as in `12/11 09:30 → 11:05` (month/day, 24-hour clock). The closing time includes a date only if the row closed on a different day. Dates outside the current year also include the year, as in `2025/12/11 09:30`.
+You can see when each row opened and, for closed rows, the closing time too, as in `12/11 09:30 → 11:05` (month/day, 24-hour clock). The closing time includes a date only if the row closed on a different day. Dates outside the current year also include the year, as in `2025/12/11 09:30`.
 
 Times are in your time zone (in a remote window, see [Limits](#limits)). To read a row's note, use its hover or dialog.
 
@@ -58,9 +58,9 @@ Times are in your time zone (in a remote window, see [Limits](#limits)). To read
 
 Hover over a row to read its details. Click the row to see the same details and its place in the plan in a dialog.
 
-The hover starts with the row's title in bold, followed by its state, the time in that state and its note, for example `doing for 10m` or `waiting on you for 1m — <note>`. A held-up row says `on you`, `on a build or CI`, `on someone else`, `on another conversation` or `on something else`. A discussing row that needs your answer reads `discussing, on you`. Next comes a link to what the row waits for, followed by its question as `Question: <question>`, its times and its description.
+The hover starts with the row's title in bold, followed by its state, the time in that state and its note, for example `doing for 10m` or `waiting on you for 1m — <note>`. A held-up row says `on you`, `on a build or CI`, `on someone else`, `on another conversation` or `on something else`. If a row is under discussion and needs your answer, its hover says `discussing, on you`. The hover then links to what the row waits for, and shows the question as `Question: <question>`, its times and its description.
 
-The row's title heads the dialog. Below it you'll see the state and note, what the row waits for, its question and its times.
+The row's title heads the dialog. Under the title, the dialog shows the same state and note as the hover, along with what the row waits for, its question and when it opened and closed.
 
 The dialog names the rows above this one, for example `in: Release › Rewrite the parser`. It also counts the rows directly under it, as in `2 of its own to finish first`, including closed rows. The description comes last, or `No description was written for this one.` if there isn't one.
 
@@ -72,45 +72,45 @@ Clicking a waiting row with a question for you opens the question in the **Answe
 
 A waiting row can name another conversation or another row in the same plan. Use the link in the row's hover or the button in its dialog to open what it waits for.
 
-For another conversation, the row shows `waiting for "<title>"`. You'll see the current title when this window lists the conversation in the [Conversations view](conversations-panel.md#which-conversations-it-lists). Otherwise, the row uses the title it recorded when the agent wrote it, or the conversation's key if it has no recorded title. The key is the session ID alone for Claude Code, `codex:<thread id>` for Codex and `opencode:<session id>` for OpenCode.
+For another conversation, the row shows `waiting for "<title>"`. You'll see the current title when this window lists the conversation in the [Conversations view](conversations-panel.md#which-conversations-it-lists). For a conversation this window doesn't list, you'll see the title recorded when the agent wrote the row, or the conversation's key if there's none. The key is the session ID alone for Claude Code, `codex:<thread id>` for Codex and `opencode:<session id>` for OpenCode.
 
 The hover adds `It is doing: <title>` with up to three of that conversation's doing rows, separated by semicolons. For a conversation this window doesn't list, the hover and dialog add `Not listed now; the title is the one the row recorded.`
 
 For another row in the same plan, you'll see a number and title, for example `waiting for row 3 "<title>"`. Once row 3 closes, `(done)` or `(dropped)` appears after its title. A number missing from the plan appears as `waiting for row 3 (no such row)`.
 
-The hover link and the **Open "<title>"** dialog button open a conversation just as its row in the **Conversations** view does. When a row waits for row 3, use the hover link to select that task in the **Work plan** view. To select it and open its dialog, click **Open row 3** in the waiting row's dialog. A row can't wait for itself or for a row it sits under.
+The hover link and the **Open "<title>"** dialog button open a conversation just as its row in the **Conversations** view does. When a row waits for row 3, use the hover link to select that task in the **Work plan** view. In the waiting row's dialog, click **Open row 3** to select row 3 and open its dialog. A row can't wait for itself or for a row it sits under.
 
 ## Write about a row in its conversation
 
-Click the pen at the end of a row to put `About row <N> (<title>): ` in the conversation's message box. Its tooltip is `Agent Tower: Write About This Row in Its Conversation`. The pen works on Agent Tower's Claude Code, Codex and OpenCode pages and appears only in a trusted workspace after the conversation in front has started.
+Click the pen at the end of a row to put `About row <N> (<title>): ` in the conversation's message box. Hover over the pen to see `Agent Tower: Write About This Row in Its Conversation`. The pen works on Agent Tower's Claude Code, Codex and OpenCode pages and appears only in a trusted workspace after the conversation in front has started.
 
 Agent Tower brings the conversation's page to the front in this window, opening it in a tab first if it isn't open here. It adds the text after anything you've already typed, with a space between, and places the cursor at the end. Nothing is sent.
 
-For example, for row 2.1 the pen might add `About row 2.1 (Rewrite the parser): `. A title longer than 80 characters is cut to 80 characters, ending in an ellipsis.
+For example, for row 2.1 the pen might add `About row 2.1 (Rewrite the parser): `. The pen shortens long titles to 80 characters, including the ellipsis at the end.
 
-If Agent Tower can't put the text in the box, it copies it to the clipboard and shows a notification: `Agent Tower could not put it in the conversation's message box: <reason>. It is on the clipboard instead.`
+If Agent Tower can't put the text in the box, a notification says `Agent Tower could not put it in the conversation's message box: <reason>. It is on the clipboard instead.`
 
 ## Open the plan file
 
-Click **Agent Tower: Open the Work Plan File** to open the plan's JSON file in an editor. It's the middle of three buttons in the **Work plan** title bar, between **Agent Tower: Show Conversations** on the left and **Agent Tower: Refresh** on the right.
+Click **Agent Tower: Open the Work Plan File** to open the plan's JSON file in an editor. It's in the **Work plan** title bar, between **Agent Tower: Show Conversations** and **Agent Tower: Refresh**.
 
 You can also right-click a row and choose **Agent Tower: Open the Work Plan File**. If there's no plan, you'll see `The conversation in front has no work plan.`
 
-Use **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. To open the [Conversations view](conversations-panel.md) in the panel, click **Agent Tower: Show Conversations**.
+Use **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. Click **Agent Tower: Show Conversations** to open the [Conversations view](conversations-panel.md) in the panel.
 
 ### Where closed rows go
 
 Once a row and all the rows under it have been closed for more than a day, they move to a file of the same name in a `closed` folder beside the plan file. The move happens the next time the agent changes the plan through the row command, or through its plan tools in Codex and OpenCode. Editing the file directly doesn't move any rows.
 
-The plan file keeps a placeholder in the row's place with its state and up to the first 80 characters of its title, so row numbers stay the same. Changing a moved row or adding a row under it puts the moved row back in the plan first. The **Work plan** view reads both files, so moved rows still appear in their places as before.
+The plan file keeps a placeholder in the row's place with its state and up to the first 80 characters of its title, so row numbers stay the same. Changing a moved row or adding a row under it puts that row back in the plan first. The **Work plan** view reads both files, so moved rows still appear in their places.
 
 ## Edit the plan by hand
 
 You can edit the plan file to correct a row the agent got wrong. The **Work plan** view reads the file again when it changes on disk and every 30 seconds.
 
-The row command reads the file just before each change and holds a lock until it finishes writing, so it keeps any edits you saved before it read the file. To change a title or move a row, the agent edits the file directly. Its instructions say to read the file first, then write the whole file using what it read.
+Just before each change, the row command reads the file with any edits you've saved up to that point. It keeps those edits and holds a lock until it finishes writing. To change a title or move a row, the agent edits the file directly. The agent's instructions say to read the current contents first and use them to rewrite the whole file.
 
-If the file isn't valid JSON, the view shows `This work plan could not be read`. Until the file parses, the row command refuses every change and asks you to fix the file by hand. See [When the plan looks wrong](#when-the-plan-looks-wrong).
+If the file isn't valid JSON, the view shows `This work plan could not be read`. The row command asks you to fix the file by hand and won't accept changes until the JSON is valid.
 
 ## When the plan looks wrong
 
@@ -131,17 +131,17 @@ You'll see a row with an orange warning icon above the plan or in its place. Hov
 | The plan as it was a moment ago | All | The file was being written | Nothing: it is read again about 2 seconds after it was written |
 | `No work plan for the conversation in front.` although the conversation has a plan file | All | The file is over 8 MB | See [Limits](#limits) |
 
-If Codex loads both copies of the plugin, each Codex conversation gets two plans, and the agent gets each plugin reminder twice.
+With both copies loaded, each Codex conversation has two plans, and both plugins send the same reminders to the agent.
 
 ## Steer the plan
 
-You can tell the agent what to do with a row in the conversation. The agent keeps the plan by following instructions from the work plan plugin that Agent Tower installs into each agent.
+You can tell the agent what to do with a row in the conversation. Agent Tower installs the work plan plugin in each agent, and the agent follows the plugin's instructions to keep the plan.
 
 Refer to a row by its number, as in `close 3` or `put 2.1 back to todo`. To answer several rows in one message, put each answer on its own line, for example `2.1: not now` on one line and `3: go ahead` on the next. Use the number on the row: numbers include closed rows, so the fifth open row may be row 44.
 
 ### How the agent keeps the plan
 
-While the plan has open rows, the plugin reminds the agent of the plan at the start of each turn. If the open rows have changed since the plugin last showed them, it sends the open rows with their numbers. Otherwise, it sends one line with the file's location. Closed rows aren't part of these reminders.
+While the plan has open rows, the plugin reminds the agent of the plan at the start of each turn. When the open rows have changed since the plugin last showed them, the reminder lists them with their numbers. Otherwise, the reminder is a single line with the file's location.
 
 In Claude Code and Codex, the plugin also gives the agent a skill with rules for keeping the plan. OpenCode gets only the shorter instructions that come with the plan each turn.
 
@@ -161,7 +161,7 @@ In Claude Code and Codex, the plugin also gives the agent a skill with rules for
 | You decide against a task | Moves it to dropped, with the reason in its description |
 | You say to leave something for later | Moves it to parked, with the reason in its note |
 
-Work the agent proposes starts as discussing and stays there until you agree to it or decide against it. Only you can tell the agent to move a row to to do, parked or dropped. Once you agree to a task, the agent moves its row to doing, waiting or done on its own as work progresses.
+Work the agent proposes starts as discussing and stays there until you agree to it or decide against it. The agent puts a row in the to do, parked or dropped state only when you tell it to. Once you agree to a task, the agent moves its row to doing, waiting or done on its own as work progresses.
 
 The agent's instructions say to keep finished work as done and work you decide against as dropped. Both stay in the plan. The agent is told never to delete a row, and the row command has no delete option.
 
@@ -171,11 +171,11 @@ The open rows and the plugin's instructions [add to the agent's context](token-c
 
 ## How the agent changes a row
 
-When you see a row change state, the time on it comes from the work plan plugin's row command, `plan-row.py`, which stamps each change with the current time. The agent's instructions say to use the command for every state change. In Codex and OpenCode, the agent uses the plugin's plan tools, which run the same command.
+When a row changes state, you'll see the current time recorded for that change by `plan-row.py`, the work plan plugin's row command. The agent's instructions say to use the command for every state change. In Codex and OpenCode, the agent uses the plugin's plan tools, which run the same command.
 
-To move a row to waiting, the agent must say whom or what it waits on: you, a build, someone such as a reviewer, another conversation or something else. Only waiting and discussing rows can wait on anyone. A discussing row can wait only on you, for a decision the agent needs before you agree to the task.
+To move a row to waiting, the agent must say whom or what it waits on: you, a build, someone such as a reviewer, another conversation or something else. Only waiting and discussing rows can wait on someone, and a discussing row only on you, for a decision the agent needs before you agree to the task.
 
-A row that waits on you must have one question of 200 characters or fewer. The question can have at most one question mark, either `?` or the full-width `？`. Each further question goes on its own row under the row it belongs to. Only a row that waits on you can have a question. Changing a row's state clears both whom it waits on and its question unless the same change supplies them again.
+A row that waits on you must have one question of 200 characters or fewer. The question can have at most one question mark, either `?` or the full-width `？`. Each further question goes on its own row under the row it belongs to. Only a row that waits on you can have a question. A state change clears what the row waits on and its question, unless the agent supplies them again in the same change.
 
 The row command rejects a change if the agent names a row number that isn't in your plan or gives a description longer than 12 lines or 900 characters. While your token mode or `agentTower.chat.workPlan` turns plans off, the command accepts no changes. In each case, the file stays as it was.
 
@@ -188,7 +188,7 @@ The row command rejects a change if the agent names a row number that isn't in y
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | Minimum messages you send in a conversation without a plan before the agent gets an offer to start one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 
-You can set both offer settings to whole numbers of 1 or more. They apply to Claude Code, Codex and OpenCode conversations. The agent gets the offer at the end of a turn that reaches both thresholds, only once per conversation.
+You can set both offer settings to whole numbers of 1 or more. They apply to Claude Code, Codex and OpenCode conversations. The agent gets one offer per conversation, at the end of the first turn that meets both thresholds.
 
 ## Limits
 
@@ -196,9 +196,9 @@ When you use Simplified Chinese as VS Code's display language, waiting rows show
 
 The pen's tooltip reads `Agent Tower：在对话里写这一行`. Its notifications and the text it adds are also in Simplified Chinese, for example `关于第 2.1 行（Rewrite the parser）：`.
 
-In all other display languages, including Traditional Chinese, those items appear in English. State names, the rest of the hover and dialog, warning rows and the badge's tooltip appear in English in all display languages.
+In all other display languages, including Traditional Chinese, those items appear in English. Regardless of your display language, state names, the rest of the hover and dialog, warning rows and the badge's tooltip stay in English.
 
-A plan file over 8 MB appears as no plan. You won't see a notice about its size.
+If the plan file is over 8 MB, Agent Tower treats the conversation as having no plan. You won't see a notice about its size.
 
 In a remote window, row times use the remote machine's time zone until the **Answer** view or an Agent Tower chat page reports yours.
 
