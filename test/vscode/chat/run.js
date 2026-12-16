@@ -4467,6 +4467,11 @@ async function main() {
        picked answer that does not fit there then brought into view, in a dark and a light theme, on the stand-in claude
        program (lib/claude-ask-switch-scroll.js). */
     if (!real && step('claude-ask-switch-scroll')) await require('./lib/claude-ask-switch-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Enter on the buttons of Claude Code's question card with both questions answered, as the Claude Code panel
+       leaves it to them: another question's header goes to it with the focus on its picked answer, the shown one's
+       header does nothing, the fold button folds and the cancel button cancels, none of them sending the answers, in
+       a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-ask-tab-enter.js). */
+    if (!real && step('claude-ask-tab-enter')) await require('./lib/claude-ask-tab-enter').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
