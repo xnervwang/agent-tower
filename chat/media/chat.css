@@ -91,8 +91,7 @@ body.vscode-light[data-ground]:not([data-agent="Codex"]) {
   background: var(--at-well);
 }
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
-   tool's arguments and a choice's description; the times, the effort, a thinking row and how a subagent ended are a
-   step lighter. */
+   tool's arguments and a choice's description; the effort and how a subagent ended are a step lighter. */
 body.vscode-light {
   --faint: color-mix(in srgb, var(--vscode-descriptionForeground) 70%, var(--page-bg));
 }
@@ -219,6 +218,22 @@ body[data-agent="Codex"] {
 /* A Codex page's accent keeps the alpha of the theme's focus colour, which Codex's panel uses as it is. */
 :root:has(> body[data-agent="Codex"]) {
   --at-accent-alpha: alpha;
+}
+/* A Codex page in a tab says on its body that the colour under it is the editor's (codex-chrome.css), which the root's
+   --at-bg, worked out from the root's --page-bg, does not follow; a dark theme's quiet ink shows its ground where the
+   text colour is above the .72 it is held to. So a Codex page works the quiet ink out again on its body, by the same
+   formulas, from the colour it is drawn on. */
+body[data-agent="Codex"] {
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 80%, var(--page-bg));
+  --at-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - 0.245) * 8, 0.3) * clamp(0, (0.6 - l) * 20, 1)));
+  --at-ink-quiet: rgb(from color-mix(in srgb, oklab(from var(--at-ink-faded) min(l, 0.72) a b / 1) 67%, var(--at-lift)) r g b / 1);
+}
+body.vscode-light[data-agent="Codex"] {
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--page-bg));
+  --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
+}
+body.vscode-high-contrast[data-agent="Codex"] {
+  --at-ink-quiet: var(--vscode-descriptionForeground);
 }
 
 html, body {
@@ -829,10 +844,20 @@ a.peer-name:focus-visible {
 .outline-from {
   color: var(--muted);
 }
+/* A row's time and the figures after it, as Claude Code Plus stamps a row of the Claude Code panel: in the editor's
+   font at .8 of the chat's font size, in the ink of the row's words at .6 of its strength, which a high contrast theme
+   keeps at full strength. */
+:root {
+  --at-stamp-size: calc(var(--vscode-chat-font-size, 13px) * 0.8);
+  --at-stamp-opacity: 0.6;
+}
+body.vscode-high-contrast {
+  --at-stamp-opacity: 1;
+}
 .time, .figures {
   font-family: var(--mono);
-  font-size: var(--small);
-  color: var(--faint);
+  font-size: var(--at-stamp-size);
+  opacity: var(--at-stamp-opacity);
   white-space: nowrap;
 }
 .figures::before {
@@ -842,9 +867,20 @@ a.peer-name:focus-visible {
 .elapsed {
   margin-left: 0.5em;
   font-family: var(--mono);
-  font-size: var(--small);
-  color: var(--faint);
+  font-size: var(--at-stamp-size);
+  opacity: var(--at-stamp-opacity);
   white-space: nowrap;
+}
+/* The panel's new look draws a reply's words in its reading ink and a message's in its strong ink, so their times are
+   in those; your own messages' in the colour agentTower.chat.userMessageColor gives their words (--own-text). */
+.msg.reply > .meta > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--at-ink-read);
+}
+.msg.user .meta > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--at-ink-strong);
+}
+.msg.user:not(.peer) .meta > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--own-text, var(--at-ink-strong));
 }
 .with-figures .elapsed {
   display: none;
@@ -856,8 +892,8 @@ a.peer-name:focus-visible {
    them: "3s · ctx 2% · cost $0.031 · opus-5-5 medium". */
 .call-figures {
   font-family: var(--mono);
-  font-size: var(--small);
-  color: var(--faint);
+  font-size: var(--at-stamp-size);
+  opacity: var(--at-stamp-opacity);
   white-space: nowrap;
 }
 .call-figures::before {
@@ -1391,9 +1427,10 @@ body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > 
   background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-foreground)) 14%, transparent);
 }
 
-/* Thinking: one grey row that opens to the reasoning. */
+/* Thinking: one row in the quiet ink, its words and what it thought, as the Claude Code panel's new look draws it, that
+   opens to the reasoning. */
 details.reasoning {
-  color: var(--faint);
+  color: var(--at-ink-quiet);
 }
 /* Claude Code puts a reply's dot 52px below a thinking row's dot, and a call's dot 46px below a reply's. A reply row
    already has 8px more room at its top than other rows, so a thinking row keeps 2px less below it. */
@@ -1597,8 +1634,8 @@ body.vscode-high-contrast .exit-code {
   background: var(--vscode-textCodeBlock-background);
 }
 /* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: a file's path in the
-   text's own colour, the position and the source in grey, the severity in its colour, and the lines a long problem
-   wraps onto set in by two characters. */
+   text's own colour, the position and the source in the quiet ink, the severity in its colour, and the lines a long
+   problem wraps onto set in by two characters. */
 .tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
   white-space: pre-wrap;
 }
@@ -1610,7 +1647,7 @@ body.vscode-high-contrast .exit-code {
   margin-left: 0.6em;
 }
 .tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more {
-  color: var(--muted);
+  color: var(--at-ink-quiet);
 }
 .tool-out .sev-error { color: var(--vscode-errorForeground); }
 .tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
@@ -1644,7 +1681,7 @@ body.vscode-high-contrast .exit-code {
   padding: 0 4px;
   font-size: var(--small);
   line-height: 20px;
-  color: var(--muted);
+  color: var(--at-ink-quiet);
   border-radius: 6px;
 }
 .out-more::after {
@@ -8475,8 +8512,9 @@ body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
   content: attr(data-time);
   margin-right: 6px;
   font-family: var(--mono);
-  font-size: var(--small);
-  color: var(--faint);
+  font-size: var(--at-stamp-size);
+  color: var(--own-text, var(--at-ink-strong));
+  opacity: var(--at-stamp-opacity);
   /* On the words' line height its smaller font would make the first line taller than the others where the two fonts
      sit differently on the baseline, as Consolas beside Segoe UI does. */
   line-height: 1;
@@ -8807,7 +8845,9 @@ body .tool.tl.open + [hidden] + .msg.user,
 body .tool.tl.open + [hidden] + [hidden] + .msg.user {
   margin-top: 32px;
 }
-/* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput). */
+/* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput), both in the
+   quiet ink, as the Claude Code panel's new look draws them; a high contrast theme draws Open in editor in its text
+   colour. */
 body .out-foot {
   display: flex;
   align-items: center;
@@ -8818,7 +8858,7 @@ body .out-foot {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--at-ink-quiet);
   font: inherit;
   font-size: var(--small);
   line-height: 20px;
@@ -8827,6 +8867,9 @@ body .out-foot {
 }
 .out-open:hover, .out-open:focus-visible {
   color: var(--vscode-foreground);
+}
+body.vscode-high-contrast .out-open {
+  color: var(--at-fg);
 }
 /* The words at the end of a row that open something, underlined as the Claude Code panel's new look has them: a web
    fetch's Fetched the page it got (chat.js openFetched), "No problems reported" the call's result and No findings its
