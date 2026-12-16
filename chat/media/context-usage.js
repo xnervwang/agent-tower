@@ -119,27 +119,6 @@
   }
 
   /*
-   * The window and the compaction point of the last account a head had, for the heads after it that have none of their
-   * own and are of the same model: a Claude Code conversation's head names its model with the window's mark while a turn
-   * runs and without it between turns, and the view forgets the account at each change of the id; a compaction leaves it
-   * only the point. see(h) takes what `h` has; head(h) gives `h`, or `h` with those two where it has no window of its own.
-   */
-  function keeper() {
-    let kept = null;
-    return {
-      see(h) {
-        const d = detailOf(h);
-        if (h && h.model && num(d.window)) kept = { model: bareModel(h.model.id), window: num(d.window), at: num(d.autoCompactAt) };
-      },
-      head(h) {
-        const d = detailOf(h);
-        if (!h || !kept || num(d.window) || !h.model || bareModel(h.model.id) !== kept.model) return h;
-        return { ...h, contextDetail: { used: 0, categories: [], parts: [], memoryFiles: [], agents: [], ...d, window: kept.window, autoCompactAt: num(d.autoCompactAt) || kept.at } };
-      },
-    };
-  }
-
-  /*
    * What the dialog shows, from the head `h`:
    *   message     '' or what stands in place of the table: the breakdown being read, or nothing in use yet
    *   failed      '' or why the breakdown could not be read ({ state: 'failed', reason } of the host's last word)
@@ -437,5 +416,5 @@
     return { open, close, refresh: fill, isOpen: () => !!cur };
   }
 
-  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, keeper, bareModel, create, gauge, SHOWN, COLOURS };
+  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, create, gauge, SHOWN, COLOURS };
 }));
