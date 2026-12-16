@@ -1949,7 +1949,9 @@ function createConversation(opts) {
     const out = [];
     const chans = channelsOf();
     if (chans.length > 1) out.push({ id: 'channel', name: 'Channel', value: mine().name, values: chans.map((c) => ({ value: c.name, name: c.name })) });
-    if (!now_ || now_.supportsEffort !== false) {
+    /* As Claude Code's own panel shows an effort: for a listed model that says it takes one (supportsEffort true), none
+       for one that says it does not or leaves the field out; before the program has listed its models, all the levels. */
+    if (!now_ || now_.supportsEffort === true) {
       const levels = now_ && Array.isArray(now_.supportedEffortLevels) ? now_.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : EFFORTS.slice();
       /* As Claude Code's own panel offers them: the levels, the one chosen here or else the one the program applies
          from its settings lit; while no program runs, the one a program last applied to the model. Until a program has

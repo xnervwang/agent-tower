@@ -780,4 +780,7 @@
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ,{ "id": "claude-row-numbers", "what": "The numbers of the lines of an edit's and a write's row in the conversation once their requests are answered, as Claude Code's panel draws them in its new look: every number, of a line added, removed or unchanged, in the panel's quiet ink, fully opaque, not the page's dimmer colour at .7; for an Edit of one line, an Edit in two hunks and a Write over a file, in a dark, a light and a high contrast theme",
   "steps": ["claude-row-numbers"], "looks": ["row-numbers-01-dark", "row-numbers-02-light", "row-numbers-03-high-contrast"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-effort-auto", "what": "The effort in a Claude Code conversation's model popup as Claude Code's panel shows it while the program has not said the level it applies: \"Effort (Auto)\" beside a slider of the five levels alone, five dots and none for Auto, the knob on the first dot and the fill round it, no dot passed, read as level 1 of 5, Low, in Dark Modern and Light Modern; Left on it taking Low; and for a model whose entry leaves supportsEffort out no level on the model button and no Effort row in the popup, Default picked again having its row back",
+  "steps": ["claude-effort-auto"], "looks": ["effort-auto-01-dark", "effort-auto-02-light", "effort-auto-03-no-effort"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
