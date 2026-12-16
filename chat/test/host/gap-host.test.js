@@ -183,11 +183,11 @@ function fakeProc(t, session, more = []) {
   const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-proc-'));
   t.after(() => fs.rmSync(proc, { recursive: true, force: true }));
   fs.writeFileSync(path.join(proc, 'stat'), 'cpu  1 2 3\nbtime 1795590000\nprocesses 9\n');
-  const put = (pid, { ppid, start = 100, env = [], cmd = [], unreadable = false, cwd = '' }) => {
+  const put = (pid, { ppid, start = 100, env = [], cmd = [], unreadable = false, cwd = '', sid = pid }) => {
     const d = path.join(proc, String(pid));
     fs.mkdirSync(d);
     if (cwd) fs.symlinkSync(cwd, path.join(d, 'cwd'));
-    fs.writeFileSync(path.join(d, 'stat'), `${pid} (some (odd) name) S ${ppid} ${pid} ${pid} 0 -1 4194560 0 0 0 0 0 0 0 0 20 0 1 0 ${start} 0 0`);
+    fs.writeFileSync(path.join(d, 'stat'), `${pid} (some (odd) name) S ${ppid} ${sid} ${sid} 0 -1 4194560 0 0 0 0 0 0 0 0 20 0 1 0 ${start} 0 0`);
     if (!unreadable) fs.writeFileSync(path.join(d, 'environ'), `${env.join('\0')}\0`);
     fs.writeFileSync(path.join(d, 'cmdline'), `${cmd.join('\0')}\0`);
   };
@@ -235,6 +235,35 @@ test('an opencode run the conversation started is listed on its own', (t) => {
     [803, at('/w/q'), 'ses_abc', 'opencode run -s ses_abc go on'],
   ]);
   assert.deepEqual(detached.scan({ sessionId: session, rootPid: 500, proc, self: 99999 }).map((d) => d.pid), [777]);
+});
+
+test('a detached command is listed once, by the top of its tree: the processes it starts are its own', (t) => {
+  const session = 'ses_dedf9bb86ffeQWHYoj0gKnGLyB';
+  const env = [`OPENCODE_SESSION_ID=${session}`];
+  const proc = fakeProc(t, session, [
+    /* setsid sh -c "sleep 200; echo done": the shell leads a session, and its sleep is in the same one. */
+    { pid: 810, ppid: 1, start: 500, env, cmd: ['sh', '-c', 'sleep 200; echo done'] },
+    { pid: 811, ppid: 810, sid: 810, start: 501, env, cmd: ['sleep', '200'] },
+    /* Another conversation's process under it is that conversation's own. */
+    { pid: 812, ppid: 810, sid: 810, start: 502, env: ['OPENCODE_SESSION_ID=ses_other'], cmd: ['sleep', '5'] },
+    /* A script whose child goes through a program that cleared the environment, and whose grandchild set it again. */
+    { pid: 820, ppid: 1, start: 600, env, cmd: ['bash', 'job.sh'] },
+    { pid: 821, ppid: 820, sid: 820, start: 601, env: ['HOME=/h'], cmd: ['env', '-i', 'python3', 'job.py'] },
+    { pid: 822, ppid: 821, sid: 820, start: 602, env, cmd: ['python3', 'job.py'] },
+    /* Two commands one shell left running with nohup: the shell is gone, so each is the top of a tree of its own. */
+    { pid: 831, ppid: 1, sid: 830, start: 700, env, cmd: ['sleep', '301'] },
+    { pid: 832, ppid: 1, sid: 830, start: 701, env, cmd: ['sleep', '302'] },
+  ]);
+  const found = detached.scan({ sessionId: session, rootPid: 500, proc, self: 99999 });
+  assert.deepEqual(found.map((d) => [d.pid, d.command]), [
+    [810, 'sh -c sleep 200; echo done'],
+    [820, 'bash job.sh'],
+    [831, 'sleep 301'],
+    [832, 'sleep 302'],
+    [777, 'sleep 287'],
+  ]);
+  const all = detached.scanSessions({ rootPid: 500, proc, self: 99999 });
+  assert.deepEqual(all.get('ses_other').detached.map((d) => d.pid), [778, 812]);
 });
 
 test('one reading of /proc sorts every conversation\'s processes, and is shared by the conversations that ask within a moment', (t) => {
@@ -376,7 +405,7 @@ test('package.json: the commands, menus, keys and settings of the message box an
   assert.ok(keys('agentTower.chat.blurInput').length >= 1 && keys('agentTower.chat.blurInput').every((k) => [k.key, k.mac, k.linux, k.win].join() === 'cmd+escape,cmd+escape,ctrl+escape,alt+y'));
   /* In a chat tab the new conversation is one with the agent of the tab in front, as Claude Code's panel opens one of its own. */
   const fresh = keys('agentTower.chat.newConversationFromPage').filter((k) => k.key === 'cmd+shift+escape');
-  assert.deepEqual(fresh.map((k) => [k.key, k.mac, k.linux, k.win, k.args]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', { where: 'tab' }]]);
+  assert.deepEqual(fresh.map((k) => [k.key, k.mac, k.linux, k.win, k.args]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', { where: 'tab', setsPreferredLocation: true }]]);
   assert.match(fresh[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' \|\| !agentTower\.chat\.otherChatLast/);
   assert.deepEqual(keys('agentTower.chat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
   assert.match(keys('agentTower.chat.focusInput')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);

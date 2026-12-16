@@ -16,18 +16,25 @@
  * setting the user later puts back to its default stays there. Claude Code Plus's own values are left as they are, since
  * it may still be installed and read them.
  *
- * The Codex extension it replaces named its settings codexPlus.* (CODEX_PREFIX), and those carried over are in
- * CODEX_TAKEN, the same way. A page setting both extensions had goes to the one setting the chat pages share, and is
- * carried from the Claude one when both were set. Not carried: codexPlus.contextMeter, which off showed Codex's own
- * meter where the chat pages' setting shows none; codexPlus.deleteArchivedAfterDays, whose 0 turned deletion off and
- * which counted only Codex's archived conversations; and the main switch, loadRestoredTabs and manageCodexUpdates,
- * which Agent Tower has no setting for. Once skillsListBudget and disabledSkills are carried over, the Codex engine
+ * The Codex extension it replaces named its settings codexPlus.*, and before that codexExtras.* (CODEX_PREFIXES, the
+ * first found winning), and those carried over are in CODEX_TAKEN, the same way; the older prefix also had the two of
+ * OLD_ONLY, with the same effect as the Claude ones. A page setting both extensions had goes to the one setting the chat
+ * pages share, and is carried from the Claude one when both were set. Not carried: codexPlus.contextMeter, which off
+ * showed Codex's own meter where the chat pages' setting shows none; codexPlus.deleteArchivedAfterDays, whose 0 turned
+ * deletion off and which counted only Codex's archived conversations; and the main switch, loadRestoredTabs and
+ * manageCodexUpdates, which Agent Tower has no setting for. Nor those of the older prefix that the newer one dropped:
+ * the ones of its own session list (sessionList, sessionsInWorkspaceOnly, hideBackgroundSessions,
+ * recentClosedSessions), which covered Codex's conversations alone where Agent Tower's list holds every agent's;
+ * openButtonTarget, later tabBarButton there, whose counterpart here also governs what is not Codex's; and
+ * newConversationGroup, waitingInStatusBar, sendAnswers, patchCodex, installWorkPlanPlugin and codexHome, which Agent
+ * Tower has no setting of the same effect for. Once skillsListBudget and disabledSkills are carried over, the Codex engine
  * writes them into config.toml, where that extension left the same values, and keeps them as its own
  * (src/engines/codex/skill-settings.js), so that putting them back from here takes them out again.
  */
 const PREFIXES = Object.freeze(['claudeCodePlus.', 'claudeCodeWorkPlan.', 'claudeCodeExtras.']);
 const OLD_ONLY = Object.freeze({ conversations: 'agentTower.conversationsView', webviewRequestLimit: 'agentTower.webviewRequestLimit' });
-const CODEX_PREFIX = 'codexPlus.';
+const CODEX_PREFIXES = Object.freeze(['codexPlus.', 'codexExtras.']);
+const CODEX_PREFIX = CODEX_PREFIXES[0];
 const SELF = 'xnervwang.agent-tower';
 const KEPT = 'agentTower.chat.plusSettingsTaken';
 
@@ -132,7 +139,8 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
     const kept = new Set(Array.isArray(state.get(KEPT)) ? state.get(KEPT).filter((k) => typeof k === 'string') : []);
     const before = kept.size;
     const all = [...Object.entries(TAKEN).map(([name, to]) => [name, to, PREFIXES]), ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, PREFIXES.slice(1)]),
-      ...Object.entries(CODEX_TAKEN).map(([name, to]) => [name, to, [CODEX_PREFIX]])];
+      ...Object.entries(CODEX_TAKEN).map(([name, to]) => [name, to, CODEX_PREFIXES]),
+      ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, CODEX_PREFIXES.slice(1)])];
     for (const [name, to, prefixes] of all) {
       if (kept.has(to)) continue;
       const found = prefixes.map((p) => { const i = conf.inspect(p + name); return { key: p + name, value: i ? i.globalValue : undefined }; })
@@ -153,4 +161,4 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
   return done;
 }
 
-module.exports = { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, PREFIXES, CODEX_PREFIX, KEPT };
+module.exports = { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX, KEPT };

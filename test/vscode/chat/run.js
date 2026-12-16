@@ -781,12 +781,14 @@ async function main() {
       check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const welcome = await chat.evaluate(() => {
-        const w = document.getElementById('welcome'), mark = w.querySelector('svg'), q = document.getElementById('queued');
-        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!mark && mark.getBoundingClientRect().width > 0,
+        const w = document.getElementById('welcome'), mark = w.querySelector('.wordmark-mark'), name = w.querySelector('.wordmark-name'), q = document.getElementById('queued');
+        const m = mark ? mark.getBoundingClientRect() : null, n = name ? name.getBoundingClientRect() : null;
+        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!m && m.width > 0,
+          name: name ? name.textContent : '', beside: !!m && !!n && n.left >= m.right && Math.abs((n.top + n.bottom) / 2 - (m.top + m.bottom) / 2) < 6,
           hint: ((w.querySelector('p') || {}).textContent || '').trim(), queue: q.parentElement.id, queueLast: document.getElementById('log').lastElementChild === q };
       });
-      check(welcome.shown && welcome.mark && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
-        "the empty page shows the agent's mark and a hint in its middle, with the queue, empty, as the log's last row", welcome);
+      check(welcome.shown && welcome.mark && welcome.name === 'OpenCode' && welcome.beside && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
+        "the empty page shows the agent's wordmark, its mark with its name beside it, and a hint in its middle, with the queue, empty, as the log's last row", welcome);
       const hostPid = await ext('return process.pid;');
       /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
       const ownEntry = path.join(plansDir, 'windows');
@@ -800,7 +802,7 @@ async function main() {
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
-      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
+      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark with "OpenCode" beside it in large serif letters, and a one-line hint under them (or, once the folder has other conversations, "Recent sessions" and up to three rows, each a title and how long ago); at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
     let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';
@@ -1005,10 +1007,12 @@ async function main() {
 
         // 4y. The info box, the mute button and the ring's outline.
         await chat.click('#infoBtn');
-        const infoRows = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden ? [...b.querySelectorAll('.info-row')].map((r) => r.textContent) : null; }), 10000);
-        check(!!infoRows && infoRows.some((t) => t.includes(sessionId)) && infoRows.some((t) => /2\.0\.0-fake, acp process \d+/.test(t)), 'the info button opens a box with the session id, the agent and its process', infoRows);
+        const infoRows = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden ? [...b.querySelectorAll('.info-row')].map((r) => [r.querySelector('.info-label').textContent, r.querySelector('.info-value').textContent]) : null; }), 10000);
+        const infoProcess = ((infoRows || []).find((r) => r[0] === 'Process') || [])[1] || '';
+        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess),
+          "the info button opens a box with the session id, the agent's process, the folder, where the agent keeps the conversation and the token mode", infoRows);
         await shot('04y-info', { features: ['session info'],
-          expect: 'Above the message box, opened from its "ℹ" button, a box with rows Session (an id starting ses_), Folder, OpenCode ("2.0.0-fake, acp process" and a number), Session database (a path) and Token mode (All features), and a "Copy all" button.',
+          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; no "Copy all" button.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#input', 'Escape');
         const infoClosed = await chat.evaluate(() => document.getElementById('infoBox').hidden);
@@ -1337,8 +1341,11 @@ async function main() {
           await chat.click('#infoBtn');
           const v1Info = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden && b.querySelector('.info-row') ? b.textContent : null; }), 15000);
           await chat.press('#input', 'Escape');
-          check(v1Items.includes('Fork Conversation') && !v1Rewind && /1\.19\.6, acp process \d+/.test(v1Info || ''),
-            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names 1.19.6', { items: v1Items, rewind: v1Rewind, info: v1Info });
+          const v1Backend = await ext('return api.test.backendInfo();');
+          const v1Version = v1Backend && v1Backend.version ? v1Backend.version.text || `${v1Backend.version.major}.${v1Backend.version.minor}.${v1Backend.version.patch}` : '';
+          check(v1Items.includes('Fork Conversation') && !v1Rewind && v1Version === '1.19.6' && !!v1Backend && (v1Info || '').includes(`Process${v1Backend.pid}`),
+            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names the acp process of OpenCode 1.19.6',
+            { items: v1Items, rewind: v1Rewind, info: v1Info, version: v1Version });
           await shot('04z2-v1-info', { features: ['session info on OpenCode 1'],
             expect: 'The chat page of OpenCode 1.19.6 with no "Rewind to here" on the user messages; the info box may still be closing.',
             part: '#workbench\\.parts\\.editor' });
@@ -2071,8 +2078,8 @@ async function main() {
               'with agentTower.chat.attachSelection on the selection goes with the message by itself; off, the open file goes instead, and reset the selection goes again', { pillOn, pillOff, pillBack });
             if (selLabel) await chat.click('#addSelection');
             const selChip = await until(() => chat.evaluate(() => [...document.querySelectorAll('#attachments .att-selection')].map((e) => e.textContent).join(' | ')), 10000);
-            check(selLabel === '1 line selected' && /colours\.txt:2/.test(selTip || '') && /colours\.txt:2/.test(selChip || ''),
-              'with text selected in an editor the page offers it as "1 line selected", its file and line in the tooltip, and adding it shows it in the box', { selLabel, selTip, selChip });
+            check(selLabel === '1 line selected' && /^Showing \w+ line 2 of colours\.txt\./.test(selTip || '') && /colours\.txt:2/.test(selChip || ''),
+              'with text selected in an editor the page offers it as "1 line selected", its tooltip saying "Showing OpenCode line 2 of colours.txt" as Claude Code\'s panel words it, and adding it shows it in the box', { selLabel, selTip, selChip });
             if (gapBeforeSplit < 40) {
               const gapAfterSplit = await until(async () => { const g = await logGap(); return g < 40 ? g : null; }, 3000);
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
@@ -2707,15 +2714,14 @@ async function main() {
             await chat.click('#infoBtn');
             const info = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden && b.querySelector('.info-row') ? [...b.querySelectorAll('.info-row')].map((r) => [r.querySelector('.info-label').textContent, r.querySelector('.info-value').textContent]) : null; }), 15000);
             const infoOf = Object.fromEntries(info || []);
-            const runs = real ? { version: '2.4.1', db: path.join(xdgEnv.XDG_DATA_HOME, 'opencode', 'opencode.db') } : { version: '2.0.0-fake', db: path.join(p.agentHome, 'fake-backend.json') };
+            const runs = real ? { db: path.join(xdgEnv.XDG_DATA_HOME, 'opencode', 'opencode.db') } : { db: path.join(p.agentHome, 'fake-backend.json') };
             /* On Windows the folder's drive letter can come back upper or lower case. */
             const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
-            const versionRow = new RegExp(`^${runs.version.replace(/\./g, '\\.')}, acp process \\d+$`);
-            check(!!info && infoOf.Session === sessionId && versionRow.test(infoOf.OpenCode || '') && samePath(infoOf.Folder, p.folder)
-              && samePath(infoOf['Session database'] || '', runs.db) && infoOf['Token mode'] === 'All features',
-            'the info box shows the session, the folder, OpenCode and its acp process, the session database and the token mode', infoOf);
+            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
+              && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db) && infoOf['Token mode'] === 'All features',
+            "the info box shows the session, OpenCode's acp process, the folder, the session database and the token mode, in that order", infoOf);
             await shot('21-info', { features: ['session info'],
-              expect: `A box with no heading, opened from the "ℹ" button under the message box and drawn above it, with Session, Folder, OpenCode ("${runs.version}, acp process <n>"), Session database (a path ending ${path.basename(runs.db)}) and Token mode (All features), and a Copy all button.`,
+              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Project, Transcripts (a path ending ${path.basename(runs.db)}) and Token mode (All features), each a grey label and its value; no Copy all button.`,
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 

@@ -79,8 +79,8 @@
  * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
  * log.
  *
- * A long conversation shows its latest turns first; Load earlier messages at the top of the log brings the turns
- * before them, which go in above while the row being read stays where it is on the screen.
+ * A long conversation shows its latest turns first; the turns before them come as the reader scrolls up near the top
+ * of the log, and go in above while the row being read stays where it is on the screen.
  *
  * A tab whose conversation another program has open shows its history only: 'readOnly' { text, retry, busy } puts a
  * banner above the log, whose Retry sends 'retry', and leaves the message box out of use.
@@ -962,6 +962,14 @@
     if (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) return `Thought for ${Math.max(1, Math.round(ms / 1000))}s`;
     return 'Thought';
   }
+  /* Whether a reply's text has the shape of a remark as the Claude Code panel's new look reads one: a single line of
+     at most 240 characters that starts no heading, quote, table, tag, formula, code block, rule or list. */
+  const REMARK_MAX = 240;
+  const REMARK_BLOCK = /^\s*([#>|<]|\$\$|```|~~~|[-*_]{3}\s*$|[-*+]\s|\d+[.)]\s)/;
+  function remarkShape(text) {
+    if (typeof text !== 'string' || !text.trim() || text.length > REMARK_MAX) return false;
+    return !text.trim().includes('\n') && !REMARK_BLOCK.test(text);
+  }
 
   /* A map that holds at most `count` entries and `chars` characters of keys and values together, `sizeOf` giving a
      value's. Setting an entry forgets the oldest ones past either limit, never the one just set. */
@@ -1449,12 +1457,28 @@
     return null;
   }
 
-  /* What Load earlier messages shows for { busy, error }: its words, whether it is disabled, and the line under it
-     after a failure, whose tooltip names the reason. */
+  /* What the top of a long conversation's log shows for { busy, error, none }, in the words of Claude Code's panel: a
+     quiet line while the older messages are read (`quiet`), or once they turned out not to be there; after a failure the
+     line in the error colour, its tooltip naming the reason, with Show older messages (`button`) to try again. Nothing
+     while there is nothing to tell: the older messages come by themselves (earlierDue). */
   function earlierView(s) {
     const busy = !!(s && s.busy);
-    const error = !busy && s && typeof s.error === 'string' ? s.error : '';
-    return { text: busy ? 'Loading…' : 'Load earlier messages', disabled: busy, note: error ? "Couldn't load earlier messages." : '', reason: error };
+    const none = !busy && !!(s && s.none);
+    const error = !busy && !none && s && typeof s.error === 'string' ? s.error : '';
+    if (busy) return { line: 'Loading older messages\u2026', quiet: true, button: '', reason: '' };
+    if (none) return { line: 'Older messages aren\u2019t saved in this session', quiet: true, button: '', reason: '' };
+    if (error) return { line: 'Couldn\u2019t load older messages. Try again.', quiet: false, button: 'Show older messages', reason: error };
+    return { line: '', quiet: true, button: '', reason: '' };
+  }
+  /* Whether the page asks for the older messages now: they are there to read (`offered`), none is being read, none
+     turned out missing and none failed (a failure waits for Show older messages), every row read is in the log and none
+     is held in place, and the reader is within a screen of the top (`top`, the log's scrollTop) or the rows do not fill
+     two screens (`height` against `view`), as Claude Code's panel draws its older rows as you scroll up to them. */
+  function earlierDue(s) {
+    const v = s && typeof s === 'object' ? s : {};
+    if (!v.offered || v.busy || v.none || v.error || v.staged || v.held) return false;
+    const view = Number(v.view) || 0;
+    return Number(v.top) < view || Number(v.height) < view * 2;
   }
 
   /* The callbacks Agent Tower's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
@@ -1744,7 +1768,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue };
 }));
 
 (function () {
@@ -1909,9 +1933,10 @@
   const staged = document.createElement('div');
   const SLICE_MS = 25;
   /* A long conversation's transcript is read from its end. While there are turns before the first one shown
-     (head.earlier) and the extension can read them (caps.earlier), the log starts with Load earlier messages, which
-     asks for them ('loadEarlier'). They come back in a reset with `shift`, and a failure as 'earlier' { ok: false,
-     error }. Staged rows go in after it. */
+     (head.earlier) and the extension can read them (caps.earlier), the page asks for them ('loadEarlier') as the reader
+     comes near the top (P.earlierDue), and the log starts with a line that says what became of them. They come back in
+     a reset with `shift`, a failure as 'earlier' { ok: false, error }, and none read as 'earlier' { ok: false,
+     none: true }. Staged rows go in after it. */
   const earlierEl = el('div', 'earlier');
   const earlierBtn = el('button', 'earlier-btn');
   earlierBtn.type = 'button';
@@ -2470,6 +2495,18 @@
     }
     put(entry.rowModel, text);
   }
+  /* The arrow after a thinking row's words on a Claude Code or OpenCode page, the Claude Code panel's new look's caret:
+     a chevron pointing right, which chat.css turns down while the row is open. */
+  function thoughtCaret() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'thought-caret');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(SVG_NS, 'path');
+    line.setAttribute('d', 'M6 4L10 8L6 12');
+    svg.append(line);
+    return svg;
+  }
   function paintThinking(at) {
     for (const e of [...thinking]) {
       if (typeof at === 'number' && e.thoughtEnd == null && !streaming(e)) e.thoughtEnd = at;
@@ -2535,8 +2572,25 @@
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
      under your message and under an open call's box from it. As the Claude Code panel's new look draws them, the line
      joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
-     ("first", "mid" or "last"; none for a step alone). */
+     ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
+     (remarkRows). */
   const NEW_LOOK = !CH;
+  const turnOf = (n) => { const e = nodes.get(n.dataset.id); return e && e.item ? e.item.turn : undefined; };
+  /* The replies' texts that are remarks on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
+     one with a dot on the line of the calls: written out, of a remark's shape (P.remarkShape), and right before a call
+     or a question of their turn among the rows shown, where the model went on in the same answer to call a tool. */
+  function remarkRows(shown) {
+    const out = new Set();
+    let reply = null;
+    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+      if (n === earlierEl || !shown(n)) continue;
+      if (reply && n.matches('.tool, .question') && turnOf(n) === turnOf(reply)) out.add(reply);
+      reply = null;
+      const e = n.classList.contains('reply') ? nodes.get(n.dataset.id) : null;
+      if (e && e.item && e.item.kind === 'text' && e.item.quiet !== true && !streaming(e) && P.remarkShape(e.item.text)) reply = n;
+    }
+    return out;
+  }
   function markLines() {
     const b = document.body.classList;
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
@@ -2563,6 +2617,7 @@
       });
       steps = [];
     };
+    const remarks = AGENT === 'Codex' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
       const row = n.classList.contains('tl');
@@ -2570,7 +2625,10 @@
       before = n;
       if (row) run.push(n);
       else close();
+      const remark = row && remarks.has(n);
+      if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
       if (row && !n.classList.contains('reply')) steps.push(n);
+      else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
     }
     if (before) next(before, '');
@@ -2624,20 +2682,34 @@
     if (log.firstChild !== earlierEl) log.prepend(earlierEl);
     const v = P.earlierView(earlierAsk);
     const key = JSON.stringify(v);
-    if (key === earlierShown) return;
-    earlierShown = key;
-    earlierBtn.replaceChildren(...(v.disabled ? [] : [icon('chevron-up')]), el('span', 'earlier-words', v.text));
-    earlierBtn.disabled = v.disabled;
-    earlierNote.textContent = v.note;
-    earlierNote.title = v.reason;
-    earlierNote.hidden = !v.note;
+    if (key !== earlierShown) {
+      earlierShown = key;
+      earlierBtn.replaceChildren(icon('chevron-up'), el('span', 'earlier-words', v.button));
+      earlierBtn.hidden = !v.button;
+      earlierNote.classList.toggle('earlier-quiet', v.quiet);
+      earlierNote.textContent = v.line;
+      earlierNote.title = v.reason;
+      earlierNote.hidden = !v.line;
+      earlierEl.hidden = !v.line && !v.button;
+    }
+    /* Rows that do not fill the log ask at once. */
+    requestAnimationFrame(askEarlier);
   }
-  earlierBtn.addEventListener('click', () => {
+  function loadEarlier() {
     if (earlierAsk.busy) return;
     earlierAsk = { busy: true, error: '' };
     paintEarlier();
     api.postMessage({ type: 'loadEarlier' });
-  });
+  }
+  /* The older messages asked for as the reader comes near the top, or scrolls up at it. */
+  function askEarlier() {
+    if (!P.earlierDue({ offered: !!(head && head.earlier === true && caps.earlier === true), busy: earlierAsk.busy, none: earlierAsk.none,
+      error: earlierAsk.error, staged: !!staged.lastChild, held: !!held, top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight })) return;
+    loadEarlier();
+  }
+  earlierBtn.addEventListener('click', loadEarlier);
+  log.addEventListener('scroll', askEarlier, { passive: true });
+  log.addEventListener('wheel', (e) => { if (e.deltaY < 0) askEarlier(); }, { passive: true });
   /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
   function readingAt() {
     const top = log.getBoundingClientRect().top;
@@ -2695,9 +2767,10 @@
 
   /* The figures over a call's row (view-model callFigures) at the end of its time line, as Claude Code Plus writes them
      over each tool call, without the parts a setting turns off (P.figuresInto); agentTower.chat.turnFigures hides them
-     with the turn's (chat.css). */
+     with the turn's (chat.css). A row of text has the model with its effort there instead (view-model rowModel), as
+     Claude Code Plus writes it after the delay of each answer of the model. */
   function callFiguresInto(entry, item) {
-    const text = String((item && item.callFigures) || '');
+    const text = String((item && (item.kind === 'text' ? item.rowModel : item.callFigures)) || '');
     if (!entry.callFigures) {
       if (!text || !entry.time || !entry.time.parentNode) return;
       entry.callFigures = el('span', 'call-figures');
@@ -2759,7 +2832,8 @@
     c.drawn = { dropped: child.dropped || 0, entries: child.entries || [], rows };
     if (child.dropped) {
       if (!c.more) c.more = el('div', 'child-more');
-      c.more.textContent = `${child.dropped} earlier step${child.dropped === 1 ? '' : 's'} not shown`;
+      /* Claude Code's panel says it in these words, with no count; Codex's page keeps the count. */
+      c.more.textContent = AGENT === 'Codex' ? `${child.dropped} earlier step${child.dropped === 1 ? '' : 's'} not shown` : 'Older steps are not shown';
     }
     const all = child.dropped ? [c.more, ...rows] : rows;
     const shown = c.list.children;
@@ -4450,15 +4524,13 @@
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
     entry.wake.lang = zh ? 'zh-CN' : 'en';
     put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
-    /* A Codex page heads the message with it, on a line of its own and with no hover, as Codex Plus does; other pages put
-       it after the time. The message's words are drawn again on each fill, so it goes back in front each time. */
+    /* A Codex page heads the message with it, on a line of its own (codex-messages.css); other pages put it after the
+       time. It looks and hovers the same on every page. The message's words are drawn again on each fill, so on a Codex
+       page it goes back in front each time. */
     if (AGENT === 'Codex') {
       if (entry.body.firstChild !== entry.wake) entry.body.prepend(entry.wake);
-      entry.wake.removeAttribute('title');
-    } else {
-      if (entry.wake.parentNode !== entry.meta) entry.meta.appendChild(entry.wake);
-      entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
-    }
+    } else if (entry.wake.parentNode !== entry.meta) entry.meta.appendChild(entry.wake);
+    entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
   }
   /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
      those words on a line of their own above the prompt (chat.css .msg.user.fired). */
@@ -4724,6 +4796,7 @@
         entry.time = el('span', 'time');
         entry.label = el('span', 'label', 'Thinking');
         summary.append(entry.time, entry.label);
+        if (AGENT !== 'Codex') summary.append(thoughtCaret());
         /* The Claude Code panel's new look names the key that opens or closes every thinking row over each. */
         summary.title = 'Ctrl+O opens or closes all thoughts.';
         entry.body = el('div', 'md');
@@ -5064,6 +5137,20 @@
   /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
      reply is listed with your messages; the page's saved state keeps the bookmarks. */
   let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
+  /* A reply's bookmark put on or taken off, by its Bookmark or the Bookmarks panel's Remove bookmark. */
+  function toggleMark(entry) {
+    if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
+    keep({ bookmarks: [...marked].slice(-200) });
+    api.postMessage({ type: 'bookmarks', ids: [...marked] });
+    paintMark(entry);
+    renderSide();
+  }
+  /* The header's Bookmarks opens the Bookmarks panel (media/bookmarks-panel.js) on every agent's page in a tab. */
+  const MP = headMarks && window.BookmarksPanel ? window.BookmarksPanel.create({ api, el, icon, button: headMarks, middle: $('middle'), bottom,
+    render: (target, text) => renderMarkdown(target, text), items: () => ordered.map((e) => e.item).filter(Boolean),
+    marks: () => marked, now: hostNow, jump: (id) => jumpTo(nodes.get(id)),
+    shown: (id) => { const e = nodes.get(id); return !!e && !!e.el && e.el.isConnected && !e.el.hidden; },
+    unmark: (id) => { const e = nodes.get(id); if (e && e.item && marked.has(id)) toggleMark(e); } }) : null;
   function actButton(cls, name, label) {
     const b = el('button', `reply-act ${cls}`);
     b.type = 'button';
@@ -5481,6 +5568,7 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
+        if (item.kind === 'text' && AGENT !== 'Codex') callFiguresInto(entry, item);
         if (item.kind === 'reasoning') thoughtModelInto(entry, item);
         if (item.kind === 'reasoning') paintThought(entry);
         if (item.text !== entry.text) {
@@ -6773,10 +6861,7 @@
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
-    if (headMarks) {
-      headMarks.disabled = !rows.length;
-      headMarks.setAttribute('aria-pressed', outlineOpen && rows.length ? 'true' : 'false');
-    }
+    if (MP) MP.paint();
     if (AGENT !== 'Codex') navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
     /* While the list is open, the buttons on your messages move to their left end, out from under it. */
@@ -6928,11 +7013,10 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
-  /* The header's buttons: Bookmarks opens the list of your messages and bookmarks, the history button the folder's other
-     conversations under the header, its right edge at the buttons', and New conversation runs /new. Without the history
-     list's script the host's /history opens it. */
+  /* The header's buttons: Bookmarks opens the Bookmarks panel (MP), the history button the folder's other conversations
+     under the header, its right edge at the buttons', and New conversation runs /new. Without the history list's script
+     the host's /history opens it. */
   if (pageHead) {
-    headMarks.addEventListener('click', toggleOutline);
     headHistory.addEventListener('click', () => {
       const H = window.ChatHistory;
       if (!H) { api.postMessage({ type: 'pageCommand', name: 'history' }); return; }
@@ -7168,7 +7252,7 @@
     }
     return null;
   }
-  /* The list of your messages and bookmarks, opened and closed by the rail's handle and the header's Bookmarks. */
+  /* The list of your messages and bookmarks, opened and closed by the rail's handle. */
   function toggleOutline() { outlineOpen = !outlineOpen; keep({ outline: outlineOpen }); renderSide(); if (outlineOpen) outlineFilter.focus(); }
   navBtn.addEventListener('click', toggleOutline);
   function closeOutline() {
@@ -7420,9 +7504,11 @@
     return learnt;
   }
 
-  /* The latest conversations of the folder under an empty page's mark, on every agent's page as the Claude Code panel's
-     new look lists its recent sessions: the first three in place of the line under the mark, each with how long ago,
-     and the agent's name only for a conversation of another agent. */
+  /* The latest conversations of the folder under an empty page's wordmark, on every agent's page as the Claude Code
+     panel's new look lists its recent sessions: the first three under Recent sessions in place of the line under the
+     wordmark, each with how long ago at its right and nothing else there. Once another agent's conversation is among
+     them, every row starts with its agent's mark (chat-panel.js #agentMarks), as the Conversations view starts its
+     rows, and a screen reader is told the agent of another agent's row. */
   const RECENT_SHOWN = 3;
   function paintRecent(items) {
     const box = $('recent');
@@ -7432,20 +7518,25 @@
     box.hidden = !rows.length;
     if (box.parentElement) box.parentElement.classList.toggle('has-recent', rows.length > 0);
     if (!rows.length) return;
-    box.append(el('div', 'recent-head', 'Recent conversations'));
+    box.append(el('div', 'recent-head', 'Recent sessions'));
+    const marks = $('agentMarks');
+    const mixed = rows.some((it) => it.agent !== AGENT);
     for (const it of rows) {
       const b = el('button', 'recent-row');
       b.type = 'button';
       b.title = String(it.title || '');
+      const title = String(it.title || '(untitled)');
       /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
       const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
-      const agent = it.agent === AGENT ? '' : it.agent;
       const when = ago || (it.at ? stamp(it.at) : '');
-      const meta = el('span', 'recent-meta', [agent, it.waiting === true ? '' : when].filter(Boolean).join(' · '));
-      if (it.at) meta.title = stamp(it.at);
       /* One that waits for you says so in place of how long ago, as the Claude Code panel's list does. */
-      if (it.waiting === true) { if (meta.textContent) meta.append(' · '); meta.append(el('b', 'recent-needs', 'Needs input')); }
-      b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
+      const meta = el('span', 'recent-meta', it.waiting === true ? '' : when);
+      if (it.at) meta.title = stamp(it.at);
+      if (it.waiting === true) meta.append(el('b', 'recent-needs', 'Needs input'));
+      const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
+      if (mark) b.append(mark.cloneNode(true));
+      b.append(el('span', 'recent-title', title), meta);
+      b.setAttribute('aria-label', [title, it.agent === AGENT ? '' : it.agent, it.waiting === true ? 'needs input' : when].filter(Boolean).join(', '));
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
     }
@@ -7756,8 +7847,7 @@
     soundBtn.hidden = !sound.shown;
     soundBtn.textContent = '♪';
     soundBtn.classList.toggle('muted', !sound.on);
-    soundBtn.title = sound.on ? `Chimes when a turn ends or ${AGENT} waits for you. Click to mute.`
-      : 'Chimes are muted. Click to turn them on.';
+    soundBtn.title = C.chimeTitle(sound.on, AGENT);
     soundBtn.setAttribute('aria-pressed', sound.on ? 'true' : 'false');
   }
   soundBtn.addEventListener('click', () => {
@@ -8701,25 +8791,27 @@
 
   /* ---------- the info box ---------- */
 
+  /* As Claude Code Plus's box, on every page: a line for each row, its label and its value, the value copied with a
+     click and saying "copied" in its place for a moment; 6px above the ℹ button (C.infoPlace). */
   function closeInfo() { infoBox.hidden = true; infoBox.replaceChildren(); }
   function showInfo(m) {
-    const rows = CH ? CH.infoRows(m.rows) : Array.isArray(m.rows) ? m.rows : [];
+    const rows = Array.isArray(m.rows) ? m.rows : [];
     const box = [];
     if (m.error) box.push(el('div', 'info-error', m.error));
     for (const r of rows) {
-      const row = el('button', 'info-row');
-      row.type = 'button';
-      row.title = 'Click to copy';
-      row.dataset.copy = r.value;
-      row.append(el('span', 'info-label', r.label), el('span', 'info-value', r.value || '-'));
+      const value = el('button', 'info-value', r.value || '-');
+      value.type = 'button';
+      value.title = 'Click to copy';
+      value.dataset.copy = r.value;
+      const row = el('div', 'info-row');
+      row.append(el('span', 'info-label', r.label), value);
       box.push(row);
     }
-    const all = el('button', 'secondary info-all', 'Copy all');
-    all.type = 'button';
-    all.dataset.copy = rows.map((r) => `${r.label}: ${r.value}`).join('\n');
-    box.push(all);
     infoBox.replaceChildren(...box);
     infoBox.hidden = false;
+    const at = C.infoPlace(infoBtn.getBoundingClientRect(), dock.getBoundingClientRect(), infoBox.offsetWidth, window.innerWidth);
+    infoBox.style.bottom = `${at.bottom}px`;
+    infoBox.style.left = `${at.left}px`;
   }
   infoBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -8731,10 +8823,9 @@
     const b = e.target.closest('button[data-copy]');
     if (!b) return;
     api.postMessage({ type: 'copy', text: b.dataset.copy });
-    const was = b.classList.contains('info-all') ? b.textContent : null;
+    b.textContent = 'copied';
     b.classList.add('copied');
-    if (was) b.textContent = 'Copied';
-    setTimeout(() => { b.classList.remove('copied'); if (was) b.textContent = was; }, 1200);
+    setTimeout(() => { b.classList.remove('copied'); b.textContent = b.dataset.copy || '-'; }, C.INFO_COPIED_MS);
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
@@ -8742,9 +8833,9 @@
     /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
        details, the back button) and so took the clicked element out of the page. */
     if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
-    /* The list of your messages closes on a click anywhere else, as a popup does; the buttons that open it close it
-       themselves. */
-    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target) && !(headMarks && headMarks.contains(e.target))) closeOutline();
+    /* The list of your messages closes on a click anywhere else, as a popup does; the rail's handle, which opens it,
+       closes it itself. */
+    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
   P.keepTakenLinks(document);
 
@@ -9732,10 +9823,12 @@
     const lineCount = item.kind === 'selection' && item.startLine > 0 ? item.endLine - item.startLine + 1 : 0;
     selBtn.textContent = NEW_LOOK && lineCount ? `${lineCount} line${lineCount === 1 ? '' : 's'} selected` : item.label;
     ctxDrop.hidden = !goes;
-    const what = item.kind === 'file' ? 'the file open in the editor' : 'the lines selected in the editor';
+    /* While it goes, the tooltip says what the agent is shown, as the Claude Code panel's new look words it
+       (C.contextTip), then what a click on the pill does. */
+    const tip = C.contextTip(item, AGENT === 'Claude Code' ? 'Claude' : AGENT);
     if (pinned) selBtn.title = `${item.label} is added to the message`;
-    else if (item.kind === 'selection') selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to keep it even after you select something else.` : `Add ${item.label} to the message`;
-    else selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to leave it out.` : `Send ${item.label} with the message`;
+    else if (item.kind === 'selection') selBtn.title = goes ? `${tip}. Click to keep it even after you select something else.` : `Add ${item.label} to the message`;
+    else selBtn.title = goes ? `${tip}. Click to leave it out.` : `Send ${item.label} with the message`;
   }
 
   /* An image's name on its chip in the box, as Claude Code's panel writes it, on every agent's page: a pasted one
@@ -9791,6 +9884,8 @@
      that dismisses it. It stays until dismissed; the next files added replace it, and sending a message takes it away.
      Codex's page says these in its notifications, as Codex's own page does. */
   let leftOut = { text: '', fromFiles: '' };
+  /* The notices over a Claude Code or OpenCode page's box that take turns, one shown with "N of M" (notice-queue.js). */
+  const noticeQueue = AGENT !== 'Codex' && window.NoticeQueue ? window.NoticeQueue.forPage({ el, icon }) : null;
   const leftOutEl = AGENT === 'Codex' ? null : (() => {
     const bar = el('div', 'att-banner');
     bar.setAttribute('role', 'alert');
@@ -9810,6 +9905,10 @@
     const [head, rest] = C.noticeHead(leftOut.text);
     leftOutEl.querySelector('.att-banner-text').replaceChildren(el('span', 'att-banner-head', head), document.createTextNode(rest));
     leftOutEl.hidden = !leftOut.text;
+    /* It takes its turn among the notices over the box as an answer to what the user just did, as on Claude Code's panel. */
+    if (!noticeQueue) return;
+    if (leftOut.text) noticeQueue.put(leftOutEl, 'answer', leftOut.text, leftOutEl.querySelector('.att-banner-close'));
+    else noticeQueue.drop(leftOutEl);
   }
   /* What the files just added left out (`note`, '' when all of them went in). */
   function showLeftOut(note) {
@@ -10023,6 +10122,7 @@
     if (context && typeof context === 'object') editorCtx = { selection: context.selection || null, file: context.file || null };
     selectionLabel = label || '';
     renderAttachments();
+    paintInputHint();
   }
   /* A selection is added to the message as it is now; the open file goes along or not. */
   selBtn.addEventListener('click', () => {
@@ -10263,13 +10363,13 @@
         row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
       } else {
-        /* A file or folder by its name, then the folder it is in ("expenses/"), as Claude Code's panel lists them; none
-           for one at the top of the folder. Its name marks the words typed after the last /, \ or : letter by
-           letter, as the panel marks them. */
+        /* A file or folder by its name, a folder's with a / after it ("artifacts/"), then the folder it is in
+           ("expenses/"), as Claude Code's panel lists them; none for one at the top of the folder. Its name marks the
+           words typed after the last /, \ or : letter by letter, as the panel marks them. */
         const rel = String(it.rel || '');
         const dir = rel.slice(0, Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
         const typed = String(menu.token.query || '').replace(/^.*[/\\:]/, '');
-        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
+        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.folder ? `${it.name}/` : it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
       }
       rows.push(row);
     });
@@ -10540,14 +10640,31 @@
   inputWrap.append(inputMarks, input);
   /* A Claude Code or OpenCode page draws the box's placeholder itself, on one line cut with an ellipsis, as Claude
      Code's panel draws its own: a textarea's own placeholder is cut mid-letter in a narrow box. It follows the
-     textarea's placeholder, which stays for the screen reader. */
+     textarea's placeholder, which stays for the screen reader. After the idle placeholder, while the editor has lines
+     selected and the page does not have the keyboard, come the keys that bring them into the box, smaller, as the
+     panel's new look writes them (C.focusHint); the page's focus and the editor's selection repaint it. */
+  let paintInputHint = () => {};
   if (AGENT !== 'Codex') {
     const inputHint = el('div', 'input-hint');
     inputHint.setAttribute('aria-hidden', 'true');
     inputWrap.append(inputHint);
-    const hintNow = () => { if (inputHint.textContent !== input.placeholder) inputHint.textContent = input.placeholder; };
+    const idle = `Ask ${AGENT === 'Claude Code' ? 'Claude' : AGENT}`;
+    let drawn = null;
+    const hintNow = () => {
+      const keys = input.placeholder === idle
+        ? C.focusHint({ selection: !!editorCtx.selection, pageFocused: document.hasFocus(), platform: navigator.platform }) : '';
+      const now = `${input.placeholder}\n${keys}`;
+      if (now === drawn) return;
+      drawn = now;
+      inputHint.classList.toggle('has-keys', !!keys);
+      if (keys) inputHint.replaceChildren(el('span', 'input-hint-words', input.placeholder), el('small', 'input-hint-keys', keys));
+      else inputHint.textContent = input.placeholder;
+    };
+    paintInputHint = hintNow;
     hintNow();
     new MutationObserver(hintNow).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
+    window.addEventListener('focus', hintNow);
+    window.addEventListener('blur', hintNow);
   }
   let marksKey = '';
   function paintMarks() {
@@ -11039,13 +11156,7 @@
         act.title = 'Copied';
         act.setAttribute('aria-label', 'Copied');
         setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY); }, AGENT === 'Codex' ? 2000 : 1500);
-      } else {
-        if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
-        keep({ bookmarks: [...marked].slice(-200) });
-        api.postMessage({ type: 'bookmarks', ids: [...marked] });
-        paintMark(entry);
-        renderSide();
-      }
+      } else toggleMark(entry);
       return;
     }
     const more = target.closest('button.out-more');
@@ -11392,6 +11503,8 @@
       const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
       const reading = shift && !stick ? readingAt() : null;
       if (held) letGo();
+      /* The older messages asked for came in: a screen reader says so, as Claude Code's panel does. */
+      if (shift && earlierAsk.busy) sayToReader('Older messages shown');
       earlierAsk = { busy: false, error: '' };
       if (shift && marked.size) {
         marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
@@ -11455,7 +11568,8 @@
       try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
       api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked] });
     } else if (m.type === 'earlier') {
-      earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
+      earlierAsk = m.ok === false && m.none === true ? { busy: false, error: '', none: true }
+        : { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
       paintEarlier();
     } else if (m.type === 'models') {
       lastModels = m;

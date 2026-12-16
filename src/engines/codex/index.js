@@ -1009,7 +1009,8 @@ function createEngine(ctx = {}) {
    * Conversation `id` with no folder (no-folder.js) on handle `s` of channel `channelName`: no thread is started, and
    * it takes the model and effort asked for, else config.toml's, else model/list's default, and the approval mode a
    * new conversation starts with. `opts` are createSession's, or the unsent entry it was kept with. One made for a page
-   * that waits for its first message (opts.standby) is not kept: nothing opens it again.
+   * that waits for its first message (opts.standby) is not kept, nothing opening it again, unless opts.reopens asks for
+   * that, as for a tab.
    */
   async function folderless(s, channelName, id, opts = {}) {
     await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
@@ -1022,7 +1023,7 @@ function createEngine(ctx = {}) {
     const policy = approval ? { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions }
       : config.approval_policy ? { approvalPolicy: config.approval_policy, sandbox: null } : null;
     const conv = wrap(s, channelName, { id, cwd: '', name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, noFolder: noFolder.NO_FOLDER });
-    if (opts.standby !== true) unsent.add(id, { cwd: '', channel: channelName, model: opts.model ? String(opts.model).replace(/^codex\//, '') : '', effort: opts.effort, temporary: opts.temporary === true });
+    if (opts.standby !== true || opts.reopens === true) unsent.add(id, { cwd: '', channel: channelName, model: opts.model ? String(opts.model).replace(/^codex\//, '') : '', effort: opts.effort, temporary: opts.temporary === true });
     return conv;
   }
 
@@ -1034,6 +1035,7 @@ function createEngine(ctx = {}) {
    * there; and the memory switches of config.toml with the ones picked last for a new conversation, as createSession
    * gives them to thread/start. A mode or memory switch picked on it is kept for the next new conversation, as on any
    * conversation before its first message; the window starts that one for the message (conversation.js standsBy).
+   * opts.id, the id it had, is the one it is made with again (session() of one kept with opts.reopens).
    */
   async function standby(s, channelName, cwd, opts = {}) {
     const [, , config] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), folderConfig(s, cwd)]);
@@ -1047,7 +1049,8 @@ function createEngine(ctx = {}) {
       : fromConfig ? { approvalPolicy: fromConfig.approvalPolicy, approvalsReviewer: fromConfig.approvalsReviewer, sandbox: fromConfig.sandbox } : null;
     const picked = opts.memories && typeof opts.memories === 'object' ? opts.memories : readMemories();
     const memories = { ...memoriesOfConfig(config), ...(picked || {}) };
-    return wrap(s, channelName, { id: noFolder.threadId(), cwd, name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, memories, standby: true });
+    const id = typeof opts.id === 'string' && THREAD_ID.test(opts.id) ? opts.id : noFolder.threadId();
+    return wrap(s, channelName, { id, cwd, name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, memories, standby: true });
   }
 
   const engine = {
@@ -1087,17 +1090,27 @@ function createEngine(ctx = {}) {
        panel refuses them ("Please open a folder or workspace to continue"), and no thread is started for it: Codex
        would run it in the app-server's own working folder, which is the extension host's (no-folder.js). With
        opts.standby, for a page that waits for its first message, no thread is started (standby()), and the session
-       list is not told of it. */
+       list is not told of it; with opts.reopens as well, for a page VS Code brings back after a restart as it does a
+       tab, it is kept with the ones sent no message, and session() makes it again as it was, with no thread. One
+       started in place of such a one, opts.replaces naming it, takes its record away. */
     async createSession(folder, opts = {}) {
       const cwd = String(folder || '');
       const channel = pick(opts.channel);
       const s = await server(channel.name);
+      const replaced = typeof opts.replaces === 'string' ? unsent.get(opts.replaces) : null;
+      if (replaced && replaced.standby === true) unsent.drop(opts.replaces);
       if (!cwd || cwd === '/') {
         const conv = await folderless(s, channel.name, noFolder.threadId(), opts);
         if (opts.standby !== true) fireSessions({ sessionId: conv.id });
         return conv;
       }
-      if (opts.standby === true) return standby(s, channel.name, cwd, opts);
+      if (opts.standby === true) {
+        const conv = await standby(s, channel.name, cwd, opts);
+        if (opts.reopens === true) {
+          unsent.add(conv.id, { cwd, channel: channel.name, model: opts.model ? String(opts.model).replace(/^codex\//, '') : '', effort: opts.effort, temporary: false, standby: true });
+        }
+        return conv;
+      }
       const [, , here] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
@@ -1134,10 +1147,14 @@ function createEngine(ctx = {}) {
         return conv;
       }
       const keptEntry = unsent.get(id);
-      const channel = pick((noFolder.folderless(keptEntry) && keptEntry.channel) || ownChannelHolding(id) || opts.channel);
+      /* One made for a page that waits for its first message and kept to open again (createSession opts.reopens). */
+      const waited = !!keptEntry && keptEntry.standby === true && !noFolder.folderless(keptEntry);
+      const channel = pick(((noFolder.folderless(keptEntry) || waited) && keptEntry.channel) || ownChannelHolding(id) || opts.channel);
       const s = await server(channel.name);
       /* One started with no folder has no thread to resume: it opens again as it was (no-folder.js). */
       if (noFolder.folderless(keptEntry)) return folderless(s, channel.name, id, keptEntry);
+      /* Nor has one that waited for its first message: it is made again as it was, with the id it had. */
+      if (waited) return standby(s, channel.name, String(keptEntry.cwd), { id, model: keptEntry.model, effort: keptEntry.effort });
       const kept = await stillUnsent(id, s);
       const h = kept ? null : holderInfo(id, s);
       if (h && !h.leaving) throw heldError(id, h);

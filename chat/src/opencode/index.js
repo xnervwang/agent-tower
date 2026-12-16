@@ -243,9 +243,9 @@ function parsePaths(text) {
   return out;
 }
 
-/* The help text for reaching Bedrock, with the config example in the dialect of OpenCode `major`. A window's reload
-   does not restart the OpenCode of the background process (agentTower.chat.runInBackground), which keeps the
-   environment it started with, so the last line names the command that stops it as well. */
+/* The help text for reaching Bedrock, with the config example in the dialect of OpenCode `major`. The OpenCode of the
+   background process (agentTower.chat.runInBackground) starts again once a window connects with other values of what
+   it reads from the environment (restartForEnv), so the last line says so and names the command that stops it at once. */
 function bedrockHelp(major) {
   const config = major >= 2
     ? '{ "providers": { "amazon-bedrock": { "settings": { "profile": "<profile>", "region": "us-east-1" } } } }'
@@ -255,7 +255,7 @@ function bedrockHelp(major) {
     `- an AWS profile: add ${config} to ~/.config/opencode/opencode.json, or start VS Code with AWS_PROFILE and AWS_REGION set;`,
     '- a Bedrock API key: set AWS_BEARER_TOKEN_BEDROCK in the environment VS Code starts with;',
     '- access keys: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.',
-    `Then OpenCode has to start again with them: reload the window, or, while conversations run in the background (${brand.prefix}.runInBackground, on by default), run "${brand.displayName}: Stop Background Conversations" and open the conversation again.`,
+    `Then OpenCode has to start again with them: if ${brand.prefix}.runInBackground is off, reload the window; if it is on (the default), opening or reloading a window with changed credential or Region variables lets any running OpenCode turns finish before Agent Tower stops OpenCode, and the next message starts it again. To stop the background process and all its conversations immediately, including OpenCode conversations, run "${brand.displayName}: Stop Background Conversations", then reopen the conversation to start OpenCode with the new environment.`,
   ].join('\n');
 }
 
@@ -318,6 +318,9 @@ function createOpenCode(opts = {}) {
   let turnSeq = 0;
   /* Set once suspend() has let go of OpenCode for the next host. */
   let suspended = false;
+  /* The environment of the window whose connection restarted OpenCode for its environment (restartForEnv), which
+     OpenCode starts from from then on in place of baseEnv(); null until then. */
+  let envGiven = null;
   const handles = new Map();
   const commandsOf = new Map();
   let promptCaps = {};
@@ -466,7 +469,7 @@ function createOpenCode(opts = {}) {
     const sessions = {};
     for (const h of handles.values()) if (!h.disposed && h.loadedGen === p.gen) sessions[h.id] = h.durable();
     p.child.checkpoint({ engine: 'opencode', format: CHECKPOINT_FORMAT, offset: p.conn.offset, nextId: p.conn.nextId, permSeq, turnSeq,
-      found: p.found, info: p.info, sessions });
+      found: p.found, info: p.info, env: p.envPrint || null, sessions });
   }
   let saveTimer = null;
   /* For what changes between turns (a title, the commands, a background command ending). */
@@ -637,9 +640,10 @@ function createOpenCode(opts = {}) {
     if (disposed) return Promise.reject(new server.OpenCodeError('disposed', 'OpenCode integration was disposed'));
     if (proc && !proc.conn.closed) return proc.ready;
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    const base = envGiven || baseEnv();
     let found;
     try {
-      found = find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } });
+      found = find({ configured: settings.binaryPath, env: { ...base, ...settings.env } });
     } catch (e) {
       return Promise.reject(e);
     }
@@ -654,11 +658,12 @@ function createOpenCode(opts = {}) {
     }
     if (settings.disabledProviders.length) config = { ...(config && typeof config === 'object' ? config : {}), disabled_providers: settings.disabledProviders };
     const started = start({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config, cwd: fs.existsSync(root) ? root : undefined,
-      baseEnv: baseEnv(), spawn: opts.spawn });
+      baseEnv: base, spawn: opts.spawn });
     let exited;
     const gone = new Promise((r) => { exited = r; });
     const conn = createConnection(started.child, { log, onRequest, onNotification, onExit: (info) => { exited(); onExit(g, info); } });
-    const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, info: null, ready: null, gone, restarted, readyAt: 0 };
+    const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, info: null, ready: null, gone, restarted, readyAt: 0,
+      envPrint: server.envPrint({ ...base, ...settings.env }) };
     p.ready = conn.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       /* Child updates also keep a subagent's output out of its parent's stream, where 2.x puts it otherwise. */
@@ -2187,16 +2192,20 @@ function createOpenCode(opts = {}) {
     },
 
     /* OpenCode's folders as `opencode debug paths` names them. When it leaves out `db`, the session database, and
-       <data>/opencode.db exists, `db` is that file. */
+       <data>/opencode.db exists, `db` is that file. Asks made while one runs share it. */
     async dataPaths() {
       const found = foundNow();
       const key = `${found.path}\0${(found.version && found.version.text) || ''}`;
-      if (pathsCache && pathsCache.key === key) return { ...pathsCache.value };
-      const r = await runSub(found, ['debug', 'paths'], 'pathsFailed');
-      const value = parsePaths(r.stdout);
-      if (!value.db && value.data && fs.existsSync(path.join(value.data, 'opencode.db'))) value.db = path.join(value.data, 'opencode.db');
-      pathsCache = { key, value };
-      return { ...value };
+      if (pathsCache && pathsCache.key === key) return { ...(await pathsCache.value) };
+      const reading = runSub(found, ['debug', 'paths'], 'pathsFailed').then((r) => {
+        const value = parsePaths(r.stdout);
+        if (!value.db && value.data && fs.existsSync(path.join(value.data, 'opencode.db'))) value.db = path.join(value.data, 'opencode.db');
+        return value;
+      });
+      const entry = { key, value: reading };
+      pathsCache = entry;
+      reading.catch(() => { if (pathsCache === entry) pathsCache = null; });
+      return { ...(await reading) };
     },
 
     async deleteSession(id) {
@@ -2278,6 +2287,25 @@ function createOpenCode(opts = {}) {
     },
 
     /*
+     * Starts OpenCode again, as restart() does once no conversation runs a turn, when `env`, the environment of a window
+     * that connected, has other values of the variables OpenCode reads from it (server.READ_FROM_ENV) than its program
+     * started with. From then on OpenCode starts from the environment of the window that connected last. Returns the
+     * names that differ, [] when nothing restarts: no program runs, or the one that runs was taken on from an earlier
+     * host that did not record its environment.
+     */
+    restartForEnv(env) {
+      if (disposed || suspended || !env || typeof env !== 'object') return [];
+      const p = proc;
+      if (!p || !p.envPrint) { if (envGiven) envGiven = { ...env }; return []; }
+      const names = server.envDiffer(p.envPrint, server.envPrint({ ...env, ...settings.env }));
+      if (envGiven || names.length) envGiven = { ...env };
+      if (!names.length) return [];
+      log(`a window connected with other values of ${names.join(', ')} than OpenCode started with: it starts again with them${anyBusy() ? ' once no conversation runs a turn' : ''}`);
+      api.restart({}).catch((e) => log(`restarting OpenCode for that environment failed: ${(e && e.message) || e}`));
+      return names;
+    },
+
+    /*
      * Takes on an OpenCode an earlier conversation host left running (see the top of this file): `children` are the
      * runners it left (src/agent-host/runners.js inventory()); the one whose checkpoint this module wrote is taken,
      * the others are stopped. Resolves { conversations: [{ conv, replaysTurn }], start() }: each conversation of the
@@ -2298,7 +2326,8 @@ function createOpenCode(opts = {}) {
       let exited;
       const gone = new Promise((r) => { exited = r; });
       const conn = createConnection(mine, { log, onRequest, onNotification, onExit: (info) => { exited(); onExit(g, info); }, offset: from, nextId: (Number(st.nextId) || 1) + ID_GAP });
-      const p = { gen: g, conn, child: mine, stderrTail: () => '', found: st.found, info: st.info, ready: null, adopted: true, gone };
+      const p = { gen: g, conn, child: mine, stderrTail: () => '', found: st.found, info: st.info, ready: null, adopted: true, gone,
+        envPrint: st.env && typeof st.env === 'object' ? st.env : null };
       p.ready = Promise.resolve(p);
       proc = p;
       knownSessionCaps = (st.info.capabilities && st.info.capabilities.sessionCapabilities) || {};

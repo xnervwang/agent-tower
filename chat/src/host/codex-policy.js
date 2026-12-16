@@ -20,7 +20,6 @@ const APPROVAL_HINTS = Object.freeze({
 });
 const SANDBOX_WORDS = Object.freeze({ readOnly: 'read only', workspaceWrite: 'workspace write', dangerFullAccess: 'full access, no sandbox',
   externalSandbox: 'external sandbox' });
-const NOT_REPORTED = 'not reported by Codex yet';
 
 /* Whether `conversation` has policy(). */
 const hasPolicy = (conversation) => !!conversation && typeof conversation.policy === 'function';
@@ -48,12 +47,4 @@ function policyOf(conversation) {
   try { return policyWords(conversation.policy()); } catch (_) { return null; }
 }
 
-/* The info box's Approval and Sandbox rows for `conversation`; none for an engine without policy(). */
-function policyRows(conversation) {
-  const w = policyOf(conversation);
-  if (w === undefined) return [];
-  if (!w) return [{ label: 'Approval', value: NOT_REPORTED }, { label: 'Sandbox', value: NOT_REPORTED }];
-  return [{ label: 'Approval', value: w.hint ? `${w.approval} (${w.hint})` : w.approval }, { label: 'Sandbox', value: w.sandbox || NOT_REPORTED }];
-}
-
-module.exports = { policyWords, policyOf, policyRows, hasPolicy, NOT_REPORTED };
+module.exports = { policyWords, policyOf, hasPolicy };

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Tests for two sizes and a row as Codex Plus has them: the list of your messages beside the rail is 280 pixels wide
- * with 44 characters a row, and the information box starts with the conversation's title.
+ * Tests for two sizes as Codex Plus has them: the list of your messages beside the rail is 280 pixels wide
+ * with 44 characters a row; and the information box's rows, the same for every agent.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,29 +43,8 @@ test('a Codex conversation lists a completed compaction as a rule to the next of
   assert.match(CSS, /\.outline-rule \.outline-line \{[^}]*height: 1px;/);
 });
 
-test('a Codex conversation\'s information box starts with its title, unless its rows name one', async () => {
-  const vscode = createFakeVscode();
-  const panel = createFakePanel();
-  const conversation = createFakeConversation({ turns: [] });
-  conversation.engine = 'codex';
-  conversation.title = 'Import bank statements';
-  let rows = [{ label: 'Session', value: 'thr_1' }];
-  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, info: async () => rows });
-  try {
-    panel.fromPage({ type: 'ready' });
-    await settle();
-    panel.fromPage({ type: 'info' });
-    await settle();
-    assert.deepEqual(panel.posted.filter((m) => m.type === 'info').pop().rows, [{ label: 'Title', value: 'Import bank statements' }, { label: 'Session', value: 'thr_1' }]);
-    rows = [{ label: 'Title', value: 'Named' }];
-    panel.fromPage({ type: 'info' });
-    await settle();
-    assert.deepEqual(panel.posted.filter((m) => m.type === 'info').pop().rows, [{ label: 'Title', value: 'Named' }]);
-  } finally { chat.dispose(); }
-});
-
-test('a Claude Code or OpenCode conversation\'s information box starts with its session, as Claude Code Plus\'s does', async () => {
-  for (const engine of ['claude', 'opencode']) {
+test('every conversation\'s information box has the rows it is given, starting with its session, as Claude Code Plus\'s does', async () => {
+  for (const engine of ['codex', 'claude', 'opencode']) {
     const vscode = createFakeVscode();
     const panel = createFakePanel();
     const conversation = createFakeConversation({ turns: [] });

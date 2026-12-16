@@ -264,10 +264,41 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
+/* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's mark and
+   its name in large serif letters, in the text's colour, on a Claude Code page the mark in Claude's orange. */
+#welcome .wordmark {
+  --wordmark: 24px;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--wordmark) * 0.3);
+  margin-bottom: 6px;
+  color: var(--vscode-foreground);
+}
+#welcome .wordmark-mark {
+  flex: none;
+  width: calc(var(--wordmark) * 0.88);
+  height: calc(var(--wordmark) * 0.88);
+  color: var(--cc-orange, currentColor);
+}
+#welcome .wordmark-name {
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: var(--wordmark);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
 /* The latest conversations take the line's place (chat.js paintRecent), on every agent's page, as in the Claude Code
-   panel's new look; the mark over them stays each agent's own. */
+   panel's new look; the wordmark over them stays each agent's own. */
 #welcome.has-recent > p {
   display: none;
+}
+/* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
+   is drawn smaller over it, as on the Claude Code panel's new look. */
+#welcome:has(> #learn:not([hidden])) > :is(p, #recent) {
+  display: none;
+}
+#welcome:has(> #learn:not([hidden])) .wordmark {
+  --wordmark: 17px;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
    not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on
@@ -276,7 +307,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 
-/* Load earlier messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
+/* The top of a long conversation's log: after a failure Show older messages, a quiet button like a call's "show more",
+   centred, with a line under it that says what became of its older messages. */
+.earlier[hidden] {
+  display: none;
+}
 .earlier {
   display: flex;
   flex-direction: column;
@@ -307,6 +342,11 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
 .earlier-note {
   font-size: var(--small);
   color: var(--vscode-errorForeground);
+}
+/* Reading them, or finding none, is no error: a quiet line, as Claude Code's panel says it. */
+.earlier-note.earlier-quiet {
+  color: var(--muted);
+  font-style: italic;
 }
 /* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
 #log.holding {
@@ -621,6 +661,10 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   content: ' \00b7  ';
 }
 .call-figures:empty {
+  display: none;
+}
+/* A row of text has the model there (chat.js callFiguresInto), except the reply whose turn's figures name it. */
+.with-figures > .call-figures {
   display: none;
 }
 
@@ -1095,6 +1139,33 @@ details.reasoning > summary .label::after {
 }
 details.reasoning[open] > summary .label::after {
   content: ' \eab4';
+}
+/* On a Claude Code or OpenCode page the arrow is the new look's caret (chat.js thoughtCaret): a small icon 4px after
+   the words, turned down while the row is open; under the pointer the words and the caret take the text's colour. */
+details.reasoning > summary:has(> .thought-caret) .label::after {
+  content: none;
+}
+details.reasoning > summary > .thought-caret {
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  margin-left: 5px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) details.reasoning > summary > .thought-caret {
+    transition: transform 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
+  }
+}
+details.reasoning[open] > summary > .thought-caret {
+  transform: rotate(90deg);
+}
+details.reasoning > summary:has(> .thought-caret):hover > :is(.label, .thought-caret) {
+  color: var(--vscode-foreground);
 }
 details.reasoning .time, details.reasoning .elapsed {
   margin-right: 6px;
@@ -3161,6 +3232,194 @@ body[data-agent="Codex"] #outline {
   color: var(--muted);
 }
 
+/* ---------- the Bookmarks panel ---------- */
+
+/* The header's Bookmarks opens it on the right of the page from the header down, as the Claude Code panel's
+   (media/bookmarks-panel.js sets its top and width, and moves #middle and #bottom out from under it); in a page 500px
+   wide or less it lies under the conversation, its edge on its top. Its left edge is a 6px handle that drags it wider
+   or narrower. */
+.marks-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--at-hairline);
+  background: var(--page-bg);
+  color: var(--vscode-foreground);
+}
+.marks-panel.stacked {
+  top: auto;
+  left: 0;
+  border-left: none;
+  border-top: 1px solid var(--at-hairline);
+}
+.marks-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.marks-panel.stacked .marks-resize {
+  inset: 0 0 auto;
+  width: auto;
+  height: 6px;
+  cursor: row-resize;
+}
+.marks-resize:hover, .marks-resize.resizing, .marks-resize:focus-visible {
+  background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder));
+  outline: none;
+}
+.marks-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--at-hairline);
+}
+.marks-head .marks-icon {
+  display: block;
+  flex: none;
+  font-size: 14px;
+}
+.marks-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.marks-close, .marks-remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+}
+.marks-close:hover, .marks-remove:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
+}
+.marks-remove {
+  color: var(--vscode-textLink-foreground, var(--vscode-foreground));
+}
+.marks-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.marks-msg {
+  margin: 0;
+  font-size: var(--vscode-editor-font-size, 12px);
+  font-style: italic;
+  color: var(--vscode-foreground);
+  opacity: 0.6;
+}
+.marks-pick {
+  padding: 0 4px;
+}
+.marks-list {
+  flex: 0 1 auto;
+  max-height: 35%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  border: 1px solid var(--at-hairline);
+  border-radius: 4px;
+}
+.marks-row {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--at-hairline);
+  border-radius: 0;
+  text-align: left;
+}
+.marks-list li:last-child .marks-row {
+  border-bottom: none;
+}
+.marks-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.marks-row.selected, .marks-row.selected:hover, .marks-row.selected span {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+.marks-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--vscode-chat-font-size, 13px);
+}
+.marks-time {
+  flex: none;
+  white-space: nowrap;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 2px);
+  color: var(--muted);
+}
+.marks-reprint {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--at-hairline);
+  border-radius: 4px;
+}
+.marks-reprint-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--at-hairline);
+}
+.marks-link {
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+  text-decoration: underline;
+  color: var(--muted);
+}
+.marks-link:hover {
+  color: var(--vscode-foreground);
+}
+.marks-gone {
+  color: var(--muted);
+}
+.marks-reprint-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px;
+  user-select: text;
+  line-height: 1.5;
+}
+
 /* ---------- bottom: the status row and the message box ---------- */
 
 /* The bar floats over the bottom of the log, as Claude Code's message box does. The log fades out over the strip at
@@ -3703,6 +3962,51 @@ body.vscode-high-contrast .att-banner {
 .att-banner-close > .codicon {
   font-size: 16px;
 }
+/* The notices over the box that take turns (notice-queue.js), as Claude Code's panel draws its queue: those waiting are
+   not drawn, and the one shown has "N of M" with a caret in the quiet ink before its ×, its words running under both. */
+.notice-waits {
+  display: none !important;
+}
+.next-notice {
+  flex: none;
+  position: sticky;
+  top: 0;
+  width: 4.5em;
+  margin-inline-end: -7px;
+}
+.next-notice-btn {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  margin: calc(0.5lh - 12px) 0 calc(0.5lh - 12px) auto;
+  padding: 0 2px 0 6px;
+  border: none;
+  border-radius: 4px;
+  color: var(--at-ink-quiet);
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.next-notice-btn:hover {
+  color: var(--at-fg);
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+.next-notice-btn > .codicon {
+  font-size: 12px;
+}
+.att-banner:has(> .next-notice) > .att-banner-text {
+  margin-inline-end: calc(-30px - 4.5em);
+}
+.att-banner:has(> .next-notice) > .att-banner-text::before {
+  width: calc(24px + 4.5em);
+}
 
 #composer {
   margin: 0;
@@ -3797,6 +4101,23 @@ body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
   color: var(--vscode-input-placeholderForeground);
   pointer-events: none;
 }
+/* With the keys that bring the editor's selection in after it (chat.js hintNow), the placeholder and the keys side by
+   side 12px apart on one line's height, as Claude Code's panel's new look lays them out: where both do not fit, the
+   keys wrap onto the line shown and the placeholder goes out of sight. The keys are 85% of the box's type, on a line
+   as tall as the placeholder's. */
+body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint.has-keys {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: flex-end;
+  column-gap: 12px;
+  height: 1.5em;
+  line-height: 1.5em;
+}
+.input-hint.has-keys > .input-hint-keys {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.85em;
+}
 /* The row of buttons under the text, with no line between them, the row starting where the text's own space ends, as
    Claude Code's panel draws it. */
 #tools {
@@ -3836,7 +4157,7 @@ button.tool-btn:hover {
   border-radius: 3px;
 }
 #sound.muted {
-  opacity: 0.45;
+  opacity: 0.4;
   text-decoration: line-through;
 }
 .pill {
@@ -4656,56 +4977,48 @@ body.vscode-high-contrast .menu-item.active {
   padding: 0;
 }
 
+/* Claude Code Plus's box: 400px of 11px text, 6px above the ℹ button (the page sets its bottom and left as it opens). */
 #infoBox {
   position: absolute;
   bottom: calc(100% + 6px);
   z-index: 20;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 8px;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  box-sizing: content-box;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.5;
   background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   border: 1px solid var(--at-float-border);
-  border-radius: 6px;
+  border-radius: 5px;
   box-shadow: var(--at-float-shadow);
-}
-#infoBox {
-  right: 0;
-  width: min(560px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 .info-error {
   color: var(--vscode-errorForeground);
 }
 .info-row {
   display: flex;
-  gap: 8px;
-  text-align: left;
-  border: 1px solid transparent;
-  padding: 2px 4px;
-}
-.info-row:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-.info-row.copied {
-  border-color: var(--vscode-focusBorder);
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 0;
 }
 .info-label {
-  flex: none;
-  width: 9em;
+  flex: 0 0 72px;
   color: var(--muted);
 }
 .info-value {
+  flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
+  padding: 0;
+  border-radius: 0;
+  text-align: left;
+  word-break: break-all;
   font-family: var(--mono);
-  font-size: 0.92em;
+  cursor: pointer;
 }
-.info-all {
-  align-self: flex-end;
-  margin-top: 4px;
+.info-value.copied {
+  opacity: 0.6;
 }
 
 /* The subagent filter's menu, drawn as the model popup, 4px above its pill and with its right edge at the pill's (the
@@ -6169,6 +6482,16 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   background: var(--vscode-list-hoverBackground);
   outline: none;
 }
+/* A row's agent mark, once another agent's conversation is in the list (chat.js paintRecent); its title's baseline
+   stays where it is. */
+#recent .recent-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  align-self: center;
+  margin-right: -2px;
+  color: var(--muted);
+}
 #recent .recent-title {
   flex: 1;
   min-width: 0;
@@ -6389,30 +6712,6 @@ details.reasoning.aside > summary .label {
   border: 1px solid var(--rule);
   border-radius: 6px;
   white-space: nowrap;
-}
-/* On a Codex page, as Codex Plus draws it: the first thing in the message, on a line of its own, a pill in its greys. */
-body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
-  display: block;
-  width: fit-content;
-  margin: 0 0 6px;
-  padding: 0 9px;
-  font-size: 0.85em;
-  line-height: 1.6;
-  border: 1px solid #6b7280;
-  background: #2d2f33;
-  color: #d4d4d8;
-  border-radius: 9999px;
-}
-body.vscode-light[data-agent="Codex"] .msg.user .bubble > .wake-badge {
-  border-color: #9ca3af;
-  background: #eef0f3;
-  color: #374151;
-}
-body.vscode-high-contrast[data-agent="Codex"] .msg.user .bubble > .wake-badge,
-body.vscode-high-contrast-light[data-agent="Codex"] .msg.user .bubble > .wake-badge {
-  border-color: var(--vscode-contrastBorder);
-  background: transparent;
-  color: var(--vscode-foreground);
 }
 /* Review mode under a message, as Codex's page writes it there: small words in the description colour, no box. */
 .wake-badge.review-badge {
@@ -7067,6 +7366,21 @@ body .msg.reply.tl {
 body .msg.reply.tl::before,
 body .msg.reply.tl::after {
   display: none;
+}
+/* Except a remark on the call after it (chat.js remarkRows marks it .remark), as the new look draws one: a grey dot at
+   its time and its words where a call's are, on the line down to that call, with the room the panel gives it. */
+body .msg.reply.tl.remark {
+  padding: 15px 0 16px 20px;
+}
+body .msg.reply.tl.remark::before {
+  display: block;
+  top: 21px;
+}
+body .msg.reply.tl.remark[data-steps]::after {
+  display: block;
+}
+body .msg.reply.tl.remark[data-steps="first"]::after {
+  top: 25px;
 }
 body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;

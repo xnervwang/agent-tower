@@ -120,10 +120,11 @@ function readVersion(bin) {
 
 /*
  * The configured path when one is set, else the first match in PATH and then in the places the installers use, and
- * only then the copy the extension downloaded (`downloaded`, download.js executable()), so that the user's own
- * installation wins. A match too old to list the conversations with (tooOld) is passed over for a later match or the
- * download that is not, and used when there is none. A configured path is used even when too old, and one that is not
- * there is an error, not a reason to use the download.
+ * only then a downloaded copy, so that the user's own installation wins: the first of `downloaded` (a path or a list,
+ * by default download.js executables(): this extension's download, then OpenCode Agent Plus's) that is there. A match
+ * too old to list the conversations with (tooOld) is passed over for a later match or the download that is not, and
+ * used when there is none. A configured path is used even when too old, and one that is not there is an error, not a
+ * reason to use the download.
  * On Windows a .cmd or .bat found or configured stands for the opencode.exe it runs (shimTarget); one that runs no
  * opencode.exe is skipped, or is an error when configured.
  * Returns { path, version } (version may be null when `--version` printed nothing usable) or throws an OpenCodeError
@@ -159,8 +160,9 @@ function findOpenCode(opts = {}) {
     if (!tooOld(found.version)) return found;
     if (!old) old = found;
   }
-  const downloaded = opts.downloaded !== undefined ? opts.downloaded : download.executable(undefined, platform);
-  const d = downloaded && executable(downloaded) ? { path: downloaded, version: version(downloaded) } : null;
+  const downloads = opts.downloaded !== undefined ? [].concat(opts.downloaded) : download.executables(home, platform);
+  const at = downloads.find((p) => p && executable(p));
+  const d = at ? { path: at, version: version(at) } : null;
   if (d && !(old && tooOld(d.version))) return d;
   if (old) return old;
   const more = download.available(platform, arch) ? ` ${DOWNLOAD_HINT}` : '';
@@ -296,6 +298,30 @@ function subcommandEnv(env = {}, baseEnv = process.env) {
 }
 
 /*
+ * The variables of the environment OpenCode starts from that it reads for its providers and its configuration: the AWS
+ * ones (its Bedrock provider's credential chain), a provider's API key, and its own configuration's place and content.
+ * Its own password and autoupdate switch are left out: acpLaunch() sets them.
+ */
+const READ_FROM_ENV = /^(AWS_[A-Z0-9_]+|[A-Z][A-Z0-9_]*_API_KEY|OPENCODE_CONFIG(_DIR|_CONTENT)?)$/;
+
+/* What `env` holds of READ_FROM_ENV, each value as a digest: { name: digest }. A value itself is not kept, as some are
+   credentials. */
+function envPrint(env) {
+  const out = {};
+  for (const [k, v] of Object.entries(env || {})) {
+    if (typeof v === 'string' && READ_FROM_ENV.test(k)) out[k] = crypto.createHash('sha256').update(v).digest('hex').slice(0, 16);
+  }
+  return out;
+}
+
+/* The names whose values differ between two envPrint()s, one holding a name the other lacks included, sorted. */
+function envDiffer(a, b) {
+  const x = a || {};
+  const y = b || {};
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => x[k] !== y[k]).sort();
+}
+
+/*
  * stderr is kept as a short tail for error messages. The child exits on its own when stdin closes, so a crashed
  * extension host does not leave it behind.
  */
@@ -346,4 +372,7 @@ module.exports = {
   subcommandArgs,
   subcommandEnv,
   LOCAL_SUBCOMMANDS,
+  READ_FROM_ENV,
+  envPrint,
+  envDiffer,
 };

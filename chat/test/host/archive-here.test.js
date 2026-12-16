@@ -73,9 +73,9 @@ test('the extension offers Archive Conversation in the tab menus and the Command
   assert.doesNotMatch(body, /closeShown|close\(/, 'the tab stays open, as an archived conversation can still run and be opened');
 });
 
-test('a Codex conversation is archived once the user says so, in Codex\'s words, and a running turn of it is stopped first', () => {
+test('an idle Codex conversation is archived at once, and a running one only once the user says to stop it, in Codex\'s words', () => {
   const { archiveQuestion } = require('../../src/host/archive-here');
-  assert.deepEqual(archiveQuestion('codex', false), { question: 'Archive chat?', detail: 'You can find it later in your archived chats.', button: 'Archive' });
+  assert.equal(archiveQuestion('codex', false), null, 'an idle one is archived at once, as Codex\'s header does');
   assert.deepEqual(archiveQuestion('codex', true), { question: 'Stop and archive this chat?',
     detail: 'Archiving will stop any ongoing work. You can find it later in your archived chats.', button: 'Stop and archive' });
   assert.equal(archiveQuestion('claude', true), null, 'another agent\'s is archived at once, as before');

@@ -16,6 +16,13 @@
  * while the conversation's rollout is not known. The program is the conversation's when one of the conversation's
  * commands, from the half hour before the program started up to 5 seconds after, names the program; never when a word
  * after the program's name starts with `__`, the form the helper modes of such tools take (`<tool> __otel-server`).
+ *
+ * A rollout records a command in one of three ways (callOf()): a function_call of exec_command or the shell tool, with
+ * the command line in its arguments; a custom_tool_call of `exec`, the tool that runs JavaScript calling the other
+ * tools (`await tools.exec_command({cmd: '…'})`), with the script as its input, which is what some models are given in
+ * place of exec_command itself; and, once the command ends, an item_completed event of a CommandExecution item, with
+ * the command's argv and the time it started. A script is taken whole, as the command line is: it names a program when
+ * its text does.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +40,10 @@ const READ_MAX = 128 << 20;
 const CHUNK = 1 << 20;
 /* A rollout line's own stamp is its first key. */
 const STAMP = /^\{"timestamp":"([^"]+)"/;
+/* The custom tool whose input is a script that calls the command tools. */
+const SCRIPT_TOOL = 'exec';
+/* What a rollout line that records a command holds, as JSON writes it: one of these is a cheap test before parsing. */
+const CALL_MARKS = ['"function_call"', '"custom_tool_call"', '"CommandExecution"'];
 
 /* The command line in a function_call's arguments, from exec_command's `cmd` or the shell tool's `command`, or ''. */
 function commandOf(argsText) {
@@ -42,6 +53,29 @@ function commandOf(argsText) {
   if (typeof a.cmd === 'string') return a.cmd;
   if (Array.isArray(a.command)) return a.command.join(' ');
   return typeof a.command === 'string' ? a.command : '';
+}
+
+/* Whether a rollout line may record a command, before it is parsed. */
+const mayBeCall = (line) => CALL_MARKS.some((m) => line.indexOf(m) !== -1);
+
+/*
+ * The command a parsed rollout line records, as { text, at }: the command line (or the script that runs commands) and
+ * when it ran, in ms (NaN when the line does not say); null for a line that records none. A function_call or
+ * custom_tool_call ran at its line's stamp; a CommandExecution's line is written when the command ends, and the command
+ * started at its started_at_ms.
+ */
+function callOf(row) {
+  const p = row && row.payload;
+  if (!p || typeof p !== 'object') return null;
+  const stamp = Date.parse(row.timestamp);
+  if (p.type === 'function_call') return { text: commandOf(p.arguments), at: stamp };
+  if (p.type === 'custom_tool_call') return p.name === SCRIPT_TOOL && typeof p.input === 'string' ? { text: p.input, at: stamp } : null;
+  if (row.type === 'event_msg' && p.type === 'item_completed' && p.item && p.item.type === 'CommandExecution') {
+    const c = p.item.command;
+    const text = Array.isArray(c) ? c.filter((w) => typeof w === 'string').join(' ') : (typeof c === 'string' ? c : '');
+    return { text, at: +p.started_at_ms > 0 ? +p.started_at_ms : stamp };
+  }
+  return null;
 }
 
 /* The names of the program a command line runs, past its launchers and their flags; [] for a bare launcher. */
@@ -65,22 +99,21 @@ function ranBy(lines, cmd, startMs = 0) {
   const own = namesOf(cmd);
   if (!own.length) return true;
   for (const line of lines) {
-    if (line.indexOf('"function_call"') === -1) continue;
+    if (!mayBeCall(line)) continue;
     let row;
     try { row = JSON.parse(line); } catch (_) { continue; }
-    const at = Date.parse(row && row.timestamp);
-    if (startMs > 0 && isFinite(at) && (at > startMs + RAN_SLACK_MS || at < startMs - RAN_BEFORE_MS)) continue;
-    const p = row && row.payload;
-    const c = p && p.type === 'function_call' ? commandOf(p.arguments) : '';
-    if (c && own.some((n) => c.includes(n))) return true;
+    const c = callOf(row);
+    if (!c || !c.text) continue;
+    if (startMs > 0 && isFinite(c.at) && (c.at > startMs + RAN_SLACK_MS || c.at < startMs - RAN_BEFORE_MS)) continue;
+    if (own.some((n) => c.text.includes(n))) return true;
   }
   return false;
 }
 
 /*
- * { lines, whole }: the function_call lines of `file`, newest first, read back from its end until any line stamped
- * before `since` (ms) or `max` bytes, and whether the read reached such a line or the start of the file. null when the
- * file cannot be opened.
+ * { lines, whole }: the lines of `file` that may record a command (mayBeCall()), newest first, read back from its end
+ * until any line stamped before `since` (ms) or `max` bytes, and whether the read reached such a line or the start of
+ * the file. null when the file cannot be opened.
  */
 function linesBack(file, since, max = READ_MAX) {
   let fd;
@@ -108,7 +141,7 @@ function linesBack(file, since, max = READ_MAX) {
         const m = STAMP.exec(line);
         const at = m ? Date.parse(m[1]) : NaN;
         if (since > 0 && isFinite(at) && at < since) return { lines, whole: true };
-        if (line.indexOf('"function_call"') !== -1) lines.push(line);
+        if (mayBeCall(line)) lines.push(line);
       }
     }
     return { lines, whole: true };
@@ -136,4 +169,4 @@ function owns(entry, rollout, { max = READ_MAX } = {}) {
   return ranBy(back.lines, cmd, startMs) || !back.whole;
 }
 
-module.exports = { owns, ranBy, linesBack, namesOf, commandOf, RAN_BEFORE_MS, RAN_SLACK_MS, READ_MAX };
+module.exports = { owns, ranBy, linesBack, namesOf, commandOf, callOf, mayBeCall, SCRIPT_TOOL, RAN_BEFORE_MS, RAN_SLACK_MS, READ_MAX };

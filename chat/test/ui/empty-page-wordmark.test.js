@@ -1,0 +1,119 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The empty page of a new conversation, as the Claude Code panel's new look draws its own: a wordmark (the agent's mark
+ * and its name) over Recent sessions, each row its title and how long ago and nothing else at its right; with another
+ * agent's conversation among them, every row starts with its agent's mark. Learn Claude Code, while it shows, takes the
+ * place of the line and the list under the wordmark.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+function pageHtml(engine) {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const uri = (p) => ({ fsPath: p });
+  return ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
+    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+}
+const welcomeOf = (html) => (/\n<div id="welcome">[^\n]*\n/.exec(html) || [''])[0].trim();
+
+test("every agent's empty page has a wordmark of its own mark and its name, and holds every agent's mark for the rows", () => {
+  for (const [engine, name, piece] of [['claude', 'Claude Code', '<rect x="2" y="3.5" width="20" height="17" rx="3"/>'],
+    ['codex', 'Codex', '<path d="M8 3.5 C5.8 3.5'], ['opencode', 'OpenCode', 'M20 22H4V2H20V22Z']]) {
+    const w = welcomeOf(pageHtml(engine));
+    const mark = /^<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">([^<]*)<\/span><\/div><p>/.exec(w);
+    assert.ok(mark, `${engine}: the wordmark first, then the line: ${w.slice(0, 200)}`);
+    assert.ok(mark[1].includes(piece), `${engine}: its own mark`);
+    assert.equal(mark[2], name, `${engine}: its own name`);
+    const marks = /<template id="agentMarks">([\s\S]*?)<\/template>/.exec(w);
+    assert.ok(marks, `${engine}: the marks for the rows`);
+    assert.deepEqual([...marks[1].matchAll(/<svg data-agent="([^"]+)"/g)].map((m) => m[1]).sort(), ['Claude Code', 'Codex', 'OpenCode']);
+  }
+});
+
+/* An element with what paintRecent uses of one. */
+class Box {
+  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.children = []; this.attrs = {}; this.className = ''; this.text = ''; this.hidden = false; this.listeners = {}; this.parentElement = null; }
+  get textContent() { return this.text + this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
+  set textContent(v) { this.children = []; this.text = String(v); }
+  get classList() {
+    const self = this;
+    return { toggle(c, on) { const s = new Set(self.className.split(' ').filter(Boolean)); if (on) s.add(c); else s.delete(c); self.className = [...s].join(' '); },
+      contains: (c) => self.className.split(' ').includes(c) };
+  }
+  append(...n) { for (const c of n) { if (c && typeof c === 'object') c.parentElement = this; this.children.push(c); } }
+  replaceChildren(...n) { this.children = []; this.text = ''; this.append(...n); }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); }
+  cloneNode() { const c = new Box(this.tagName); c.attrs = { ...this.attrs }; c.className = this.className; return c; }
+}
+
+function paintRecentIn(agent) {
+  const start = PAGE.indexOf('\n  const RECENT_SHOWN = ');
+  const end = PAGE.indexOf('\n  }\n', PAGE.indexOf('function paintRecent(items) {', start)) + 4;
+  assert.ok(start > 0 && end > start, 'paintRecent in chat.js');
+  const welcome = new Box('div');
+  const recent = new Box('div');
+  welcome.append(recent);
+  const marks = new Box('template');
+  marks.content = new Box('fragment');
+  for (const a of ['Claude Code', 'Codex', 'OpenCode']) { const s = new Box('svg'); s.setAttribute('data-agent', a); marks.content.append(s); }
+  const posted = [];
+  const now = 10 * 3600e3;
+  const sandbox = {
+    AGENT: agent, KIT: { age: (at, n) => `${Math.round((n - at) / 60e3)}m` }, hostNow: () => now, stamp: (ms) => `stamp ${ms}`,
+    $: (id) => ({ recent, agentMarks: marks, welcome }[id] || null), el: (tag, cls, text) => { const e = new Box(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
+    api: { postMessage: (m) => posted.push(m) },
+  };
+  vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.paintRecent = paintRecent;`, sandbox);
+  return { paint: sandbox.paintRecent, recent, welcome, posted, now };
+}
+
+const rowsOf = (recent) => recent.children.filter((c) => c.className === 'recent-row');
+const partOf = (row, cls) => row.children.find((c) => c.className === cls);
+
+test('the latest conversations come under Recent sessions, each row with how long ago and nothing else at its right', () => {
+  const { paint, recent, welcome, now } = paintRecentIn('Claude Code');
+  paint([{ id: 'a', title: 'Fix the parser', agent: 'Claude Code', at: now - 2 * 60e3 }, { id: 'b', title: 'Old one', agent: 'Claude Code', at: now - 7 * 60e3 }]);
+  assert.equal(recent.children[0].className, 'recent-head');
+  assert.equal(recent.children[0].textContent, 'Recent sessions');
+  const rows = rowsOf(recent);
+  assert.deepEqual(rows.map((r) => [partOf(r, 'recent-title').textContent, partOf(r, 'recent-meta').textContent]), [['Fix the parser', '2m'], ['Old one', '7m']]);
+  assert.deepEqual(rows.map((r) => r.children.length), [2, 2], 'no mark while every row is the page\'s own agent\'s');
+  assert.equal(rows[0].getAttribute('aria-label'), 'Fix the parser, 2m');
+  assert.ok(welcome.classList.contains('has-recent'));
+});
+
+test("another agent's conversation says only how long ago too, and then every row starts with its agent's mark", () => {
+  const { paint, recent, now } = paintRecentIn('Claude Code');
+  paint([{ id: 'a', title: 'Mine', agent: 'Claude Code', at: now - 2 * 60e3 }, { id: 'b', title: 'Theirs', agent: 'OpenCode', at: now - 19 * 60e3 },
+    { id: 'c', title: 'Waits', agent: 'Codex', at: now - 60e3, waiting: true }, { id: 'd', title: 'Fourth', agent: 'Codex', at: now - 99 * 60e3 }]);
+  const rows = rowsOf(recent);
+  assert.equal(rows.length, 3, 'three of them');
+  assert.deepEqual(rows.map((r) => partOf(r, 'recent-meta').textContent), ['2m', '19m', 'Needs input'], 'no agent name, and Needs input in place of the time');
+  assert.deepEqual(rows.map((r) => r.children[0].getAttribute('data-agent')), ['Claude Code', 'OpenCode', 'Codex'], 'each row its agent\'s mark first');
+  assert.deepEqual(rows.map((r) => r.getAttribute('aria-label')), ['Mine, 2m', 'Theirs, OpenCode, 19m', 'Waits, Codex, needs input'], 'the agent said to a screen reader');
+});
+
+test('a click on a row opens that conversation', () => {
+  const { paint, recent, posted, now } = paintRecentIn('OpenCode');
+  paint([{ id: 'x1', title: 'One', agent: 'OpenCode', at: now - 60e3 }]);
+  for (const fn of rowsOf(recent)[0].listeners.click) fn({});
+  assert.deepEqual(JSON.parse(JSON.stringify(posted)), [{ type: 'openRecent', id: 'x1' }], 'the message, made in the page\'s own realm');
+});
+
+test("Learn Claude Code, while it shows, takes the place of the line and the list under a smaller wordmark, as on the Claude Code panel", () => {
+  assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
+  assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.wordmark \{\n\s*--wordmark: 17px;\n\}/);
+});

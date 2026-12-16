@@ -503,6 +503,32 @@
     return p && p.goes ? p.item : null;
   }
 
+  /* What the pill's tooltip says it shows `agent` (the name in the placeholder: Claude, OpenCode), as the Claude Code
+     panel's new look words it: a selection's lines of its file ("Showing Claude lines 3–5 of rules.py", "line 3" for
+     one), or that the file in the editor is open ("Showing Claude that rules.py is open"). */
+  function contextTip(item, agent) {
+    const it = item || {};
+    const name = String(it.name || it.label || '');
+    if (it.kind !== 'selection' || !(it.startLine > 0)) return `Showing ${agent} that ${name} is open`;
+    const end = it.endLine > it.startLine ? it.endLine : it.startLine;
+    return end === it.startLine ? `Showing ${agent} line ${it.startLine} of ${name}` : `Showing ${agent} lines ${it.startLine}–${end} of ${name}`;
+  }
+
+  /* The keys that bring the editor's selection into the message box (package.json's focusInput keybindings), as the
+     Claude Code panel names them: Alt+Y on Windows, ⌘ Esc on a Mac, Ctrl+Esc elsewhere. */
+  function mentionKeys(platform) {
+    const p = String(platform || '');
+    if (p.startsWith('Win')) return 'Alt+Y';
+    if (/Mac|iPhone|iPad|iPod/.test(p)) return '⌘ Esc';
+    return 'Ctrl+Esc';
+  }
+
+  /* The words after the idle placeholder, as the Claude Code panel's new look has them: while the editor has lines
+     selected and the page does not have the keyboard, "Ctrl+Esc to mention selection"; '' otherwise. */
+  function focusHint({ selection, pageFocused, platform } = {}) {
+    return selection && !pageFocused ? `${mentionKeys(platform)} to mention selection` : '';
+  }
+
   /* Base64 of a data: URL and its type, or null for anything that is not an image. */
   function imageOfDataUrl(url) {
     const m = /^data:(image\/[\w.+-]+);base64,(.+)$/.exec(String(url || ''));
@@ -649,6 +675,25 @@
     if (!counts) return { open: false, last };
     if (last && now - last <= ms) return { open: true, last: 0 };
     return { open: false, last: now };
+  }
+
+  /* The ℹ and ♪ buttons under the message box in Claude Code Plus's words, on every page; the chime button names the
+     agent as Claude Code Plus names Claude Code, "Claude". */
+  const INFO_TITLE = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, '
+    + 'their size, and the token mode';
+  function chimeTitle(on, agent) {
+    const who = agent === 'Claude Code' ? 'Claude' : String(agent || 'the agent');
+    return on ? `A chime when a turn finishes, and when ${who} is waiting for you - click to mute`
+      : 'Chimes are muted - click to hear a chime when a turn finishes';
+  }
+  /* How long a value of the information box says "copied" in its place once a click has copied it. */
+  const INFO_COPIED_MS = 900;
+  /* Where the information box goes, as Claude Code Plus places its own: its bottom 6px above the ℹ button, its left edge
+     at the button's but at least 8px inside the page on either side. `button` and `dock` are client rects, `width` the
+     box's and `view` the page's width; the place is the dock's { bottom, left } in pixels. */
+  function infoPlace(button, dock, width, view) {
+    const left = Math.max(8, Math.min(button.left, view - width - 8));
+    return { bottom: Math.round(dock.bottom - button.top + 6), left: Math.round(left - dock.left) };
   }
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
@@ -1247,5 +1292,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint };
 }));

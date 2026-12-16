@@ -1,7 +1,7 @@
 [
   { "id": "work-plan-plugin", "what": "At start the extension's folder holds the OpenCode work plan plugin, its scripts and config.json, and Agent Tower's session list has no OpenCode rows yet",
     "steps": ["basics"], "looks": ["01-sessions-empty"], "settings": [], "commands": [], "views": [] },
-  { "id": "new-conversation", "what": "A new conversation opens a chat tab: no header, the OpenCode mark and a hint on the empty page, the message box with its model pill and a send button dimmed while the box is empty",
+  { "id": "new-conversation", "what": "A new conversation opens a chat tab: no header, the OpenCode wordmark (its mark and its name) and a hint on the empty page, the message box with its model pill and a send button dimmed while the box is empty",
     "steps": ["new-conversation"], "looks": ["02-new-conversation"], "settings": [], "commands": ["agentTower.chat.newConversation"], "views": [] },
   { "id": "opencode-1", "what": "On OpenCode 1 the notice that the work plan needs OpenCode 2, once, and the / and @ lists, question forms, rewind and tab menu showing only what it offers",
     "steps": ["new-conversation", "opencode1"], "looks": ["02b-needs-opencode-2", "04z-v1-controls", "04z2-v1-info"], "settings": [], "commands": [], "views": [] },
@@ -254,6 +254,9 @@
   { "id": "tab-bar-button", "what": "What the button in every editor's title bar does: a new conversation in a tab, the chat sidebar, or no button",
     "steps": [], "looks": [], "settings": ["agentTower.chat.tabBarButton"], "commands": ["agentTower.chat.openSidebar"], "views": [],
     "notInWindow": "No window step changes the title bar's button. chat/test/host/extension-trust.test.js covers which button the menus show for each value, and chat/test/host/chat-sidebar.test.js that Open the Chat Sidebar focuses the view." },
+  { "id": "preferred-location", "what": "Where Open (the editor title bar's button and the status bar's item) shows the chat, a chat tab or the chat sidebar, as agentTower.chat.preferredLocation says; the commands that start a conversation in a new tab set it to panel, Open the Chat Sidebar to sidebar",
+    "steps": [], "looks": [], "settings": ["agentTower.chat.preferredLocation"], "commands": [], "views": [],
+    "notInWindow": "No window step changes where Open shows the chat. chat/test/host/open-where.test.js covers what Open does with each value and on a chat tab's own title bar, and which commands set the setting." },
   { "id": "new-from-page", "what": "Ctrl+N (Cmd+N on macOS) in a chat tab or the chat sidebar starts a conversation with the agent of the one shown, where it is pressed, while agentTower.chat.enableNewConversationShortcut is on",
     "steps": [], "looks": [], "settings": ["agentTower.chat.enableNewConversationShortcut"], "commands": ["agentTower.chat.newConversationFromPage"], "views": [],
     "notInWindow": "No window step presses Ctrl+N on a chat page. chat/test/host/new-from-page.test.js covers the agent and the place of the new conversation and where the key binding holds." },

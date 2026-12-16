@@ -186,7 +186,7 @@ test('Esc closes the list of your messages before it stops the turn, a click els
   assert.equal(C.escapeAction({ outline: true, status: 'working' }), 'closeOutline');
   assert.equal(C.escapeAction({ menu: true, outline: true, status: 'working' }), 'closeMenu', 'an open list under the box first');
   assert.equal(C.escapeAction({ outline: false, status: 'working' }), 'abort');
-  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\) && !\(headMarks && headMarks\.contains\(e\.target\)\)\) closeOutline\(\);/);
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/);
   assert.match(CSS, /body\.outline-open \.user-actions \{\n\s*right: auto;\n\s*left: 8px;/);
 });
 
@@ -207,7 +207,7 @@ test("the empty page shows the conversation's own agent's mark", () => {
   const uri = (p) => ({ fsPath: p });
   const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
-  const mark = (html) => /<div id="welcome"><svg[^>]*>([\s\S]*?)<\/svg>/.exec(html)[1];
+  const mark = (html) => /<div id="welcome"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg>/.exec(html)[1];
   assert.match(mark(page('claude')), /<rect x="2" y="3\.5" width="20" height="17" rx="3"\/>/);
   assert.match(mark(page('codex')), /<path d="M8 3\.5 C5\.8 3\.5 5\.5 4\.6 5\.5 6\.5 V9\.6/, 'a Codex page Codex\'s braces');
   assert.match(mark(page('opencode')), /M20 22H4V2H20V22Z/);
@@ -221,9 +221,9 @@ test('a history button by the info button runs the host\'s /history, shown while
   assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
 });
 
-test('every agent\'s empty page has its mark, its words and the latest conversations, a Codex page too', () => {
+test('every agent\'s empty page has its wordmark, its words and the latest conversations, a Codex page too', () => {
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(PANEL, /\n<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>\n/);
+  assert.match(PANEL, /\n<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><span class="wordmark-name">\$\{agent\}<\/span><\/div><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>\n/);
   assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent\) return;/);
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });

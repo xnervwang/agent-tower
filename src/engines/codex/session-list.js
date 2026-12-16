@@ -62,7 +62,8 @@
  *                             of the folders Codex archived, with `at` when Codex archived them (its state database's
  *                             archived_at; 0 where that cannot be read); its sections as groups, in Codex's order; the
  *                             ones in its built-in Pinned section or with its pin mark (is_pinned) as the pinned ones,
- *                             in no group. `colors` is empty: Codex keeps a colour for a section, not for a conversation.
+ *                             in no group. Codex keeps a colour for a section, not for a conversation: `colors` is the
+ *                             title colours an earlier extension's own session list kept for them (earlier-colors.js).
  *   unarchive(id)             Promise: takes the conversation out of Codex's archive, which thread/resume and
  *                             thread/name/set refuse while it is there.
  *
@@ -76,6 +77,7 @@ const path = require('path');
 const { realPath } = require('../../folders');
 const { sessionInfoOf, secondsToMs, userInputOf } = require('./mapper');
 const stateDb = require('./state-db');
+const earlierColors = require('./earlier-colors');
 /* The latest-reply file of a conversation a person started that Agent Tower does not have open. */
 const replyUnopened = require('./reply-unopened');
 
@@ -255,14 +257,16 @@ function userAtOf(r) {
 
 /* The import from the threads of the window's folders (docs/protocol.md importSessions). `sections` is Codex's
    sections in order, [{ id, name }]; `marks` what Codex's state database says of each by id, { archivedMs, pinned }
-   (state-db.js). */
-function importOf(threads, archivedIds, sections, marks = new Map()) {
+   (state-db.js); `earlier` the title colours an earlier list kept, by id (earlier-colors.js). */
+function importOf(threads, archivedIds, sections, marks = new Map(), earlier = {}) {
   const order = new Map((sections || []).map((s, i) => [String(s.id), i]));
   const names = new Map((sections || []).map((s) => [String(s.id), String(s.name || '')]));
   const archived = [];
   const pinned = [];
   const groups = new Map();
+  const colors = {};
   for (const t of threads) {
+    if (earlier && Object.prototype.hasOwnProperty.call(earlier, t.id)) colors[t.id] = earlier[t.id];
     const mark = marks.get(String(t.id)) || null;
     if (archivedIds.has(t.id)) archived.push({ sessionId: t.id, at: mark && mark.archivedMs > 0 ? mark.archivedMs : 0 });
     const sec = t.section && t.section.id ? String(t.section.id) : '';
@@ -275,7 +279,7 @@ function importOf(threads, archivedIds, sections, marks = new Map()) {
   }
   const rank = (id) => (order.has(id) ? order.get(id) : order.size);
   const list = [...groups].sort((a, b) => rank(a[0]) - rank(b[0])).map(([, g]) => g);
-  return { archived, groups: list, pinned, colors: {} };
+  return { archived, groups: list, pinned, colors };
 }
 
 function create(api) {
@@ -607,6 +611,8 @@ function create(api) {
         return out;
       },
       async importSessions(opts = {}) {
+        /* Read beside Codex's lists; it never fails, and gives {} past its own wait. */
+        const before = earlierColors.colorsBefore(api.ctx && api.ctx.storageDir);
         try {
           const s = await api.server();
           const scope = scopeFor(opts && opts.folders);
@@ -616,8 +622,9 @@ function create(api) {
           const sections = await sectionsOf(s).catch((e) => { log(`threadSection/list: ${e.message}`); return []; });
           /* When Codex archived each and its pin mark, which only its state database keeps. */
           const marks = new Map((db || []).map((r) => [r.id, { archivedMs: r.archivedMs, pinned: r.pinned }]));
-          const got = importOf(mine, archived, sections, marks);
-          log(`import: ${got.archived.length} archived, ${got.groups.length} group(s), ${got.pinned.length} pinned`);
+          const got = importOf(mine, archived, sections, marks, await before);
+          const coloured = Object.keys(got.colors).length;
+          log(`import: ${got.archived.length} archived, ${got.groups.length} group(s), ${got.pinned.length} pinned${coloured ? `, ${coloured} title colour(s) of an earlier list` : ''}`);
           return got;
         } catch (e) {
           log(`import: ${e.message}`);

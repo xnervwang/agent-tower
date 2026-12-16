@@ -23,6 +23,11 @@
  * Codex's writer lock lets one process at a time load a conversation, so no other window sends the same wake-up, and
  * one nobody has open is not started for it.
  *
+ * The suggestion of Approve for me does not hold a wake-up back, though it holds the notices (conversation.js
+ * holdsAutomaticTurns): it comes on the third approval given by hand, often in the very turn that sets the wake-up,
+ * and stays until the user answers it or sends a message, while a wake-up is there to go on at its time whether or not
+ * the user is there. Its message is no answer to the suggestion either, which still stands after it.
+ *
  * Machines that share a home folder share the data folder. Codex's writer lock is a flock(), which Linux's NFS client
  * passes to the server unless the mount keeps locks local (`nolock`, `local_lock=flock` or `all`); with such a mount two
  * machines can have the same conversation open. So a send is claimed first: <thread>.waking, a folder made with mkdir (atomic on NFS too), holding
@@ -262,9 +267,6 @@ function create(api) {
     if (st.pausedMs || now() < nextOf(w, st)) return false;
     const r = runOf(c);
     if (r.busy || (c.status !== 'idle' && c.turnRunning !== false)) return false;
-    /* While the conversation holds the turns it is not asked for (the suggestion of Approve for me stands), the
-       wake-up waits for the next look. */
-    if (typeof c.holdsAutomaticTurns === 'function' && c.holdsAutomaticTurns()) return false;
     const left = r.endMs + settleMs() - now();
     if (left > 0) { later(c, left); return false; }
     const release = claim(dir, c.id);

@@ -27,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 const os = require('os');
-const { commandOf } = require('./detached-owner');
+const { commandOf, callOf, mayBeCall, SCRIPT_TOOL } = require('./detached-owner');
 
 const JOB_ID = /^[0-9a-f]{8}$/;
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,17 +37,22 @@ const ID_AFTER = /^[ \t]*backgrounded · (?:\x1b\[[0-9;]*m)*([0-9a-f]{8})(?![0-9
 const HINTS = ['open in this terminal', 'show recent output', 'stop this session'];
 const ID_IN_HINT = new RegExp('^(?:\\x1b\\[[0-9;]*m)*[ \\t]*claude (?:attach|logs|stop) ([0-9a-f]{8})[ \\t]+(?:'
   + HINTS.join('|') + ')', 'gm');
-const BG_CMD = /\bclaude\b[^\n|;&]*?\s--bg(?=[\s"'=]|$)/;
+const BG_CMD = /\bclaude\b[^\n|;&]*?\s--bg(?=[\s"'`=]|$)/;
 /* The first read of a rollout for launches covers this many bytes of its end; later reads, only what was appended. */
 const LAUNCH_TAIL = 8 << 20;
 /* Per rollout: the claude --bg calls remembered until their output is read, the job ids kept, and the exec sessions
-   whose later output is read too. */
+   whose later output is read too (and, as many, the script cells). */
 const MAX_CALLS = 500;
 const MAX_JOBS = 20;
 const MAX_SESSIONS = 200;
 /* What exec_command answers when its command is still running after yield_time_ms. Later write_stdin calls on that
    session id read the rest of its output. */
 const STILL_RUNNING = /Process running with session ID (\d+)/g;
+/* What the `exec` tool answers when its script is still running after its yield time: later wait calls on that cell id
+   read the rest of its output. A script that polls a command still running names its session id in a write_stdin
+   call. */
+const SCRIPT_RUNNING = /Script running with cell ID (\d+)/g;
+const SESSION_IN_SCRIPT = /\bsession_id["']?\s*:\s*["']?(\d+)/g;
 /* How long a record may say "working" or "blocked" with no process behind it before the session counts as dead: the
    daemon writes the record and its process record separately. */
 const DEAD_AFTER_MS = 2 * 60000;
@@ -98,26 +103,57 @@ const isBusyBg = (d) => d.kind === 'bg' && (d.status === 'busy' || d.status === 
 /* The job ids of the `claude --bg` sessions whose process is alive, busy or not. */
 const liveJobs = (records) => [...new Set(records.filter((d) => d.kind === 'bg' && JOB_ID.test(d.jobId)).map((d) => d.jobId))];
 
-/* The text of a tool output as a rollout stores it: a string, or { content } with a string or a list of parts. */
-function outputText(o) {
-  if (typeof o === 'string') return o;
-  const c = o && o.content;
-  if (typeof c === 'string') return c;
-  return Array.isArray(c) ? c.map((x) => (x && typeof x.text === 'string' ? x.text : '')).join('') : '';
+/* The parts of a tool output as a rollout stores it: a string, a list of parts, or { content } with either. */
+function outputParts(o) {
+  if (typeof o === 'string') return [o];
+  const c = Array.isArray(o) ? o : o && o.content;
+  if (typeof c === 'string') return [c];
+  return Array.isArray(c) ? c.map((x) => (x && typeof x.text === 'string' ? x.text : '')) : [];
 }
 
 /*
+ * What a tool output says, as { text, sessions, cells }. The output of a script (the `exec` tool's) is a list of the
+ * parts it printed, and a part that is a command tool's answer printed whole ({ output, session_id, exit_code, … }, as
+ * JSON) stands for that answer's output, on lines of its own. `sessions` are the session ids of commands still running
+ * (exec_command's words, or the session id in such an answer), and `cells` the cell ids of scripts still running.
+ */
+function answerOf(o) {
+  const sessions = [];
+  const texts = [];
+  for (const part of outputParts(o)) {
+    let a = null;
+    if (part.charCodeAt(0) === 0x7b) { try { a = JSON.parse(part); } catch (_) { /* printed text */ } }
+    if (a && typeof a === 'object' && !Array.isArray(a) && (typeof a.output === 'string' || Number.isInteger(a.session_id))) {
+      if (Number.isInteger(a.session_id)) sessions.push(String(a.session_id));
+      texts.push(`\n${typeof a.output === 'string' ? a.output : ''}\n`);
+    } else texts.push(part);
+  }
+  const text = texts.join('');
+  for (const m of text.matchAll(STILL_RUNNING)) sessions.push(m[1]);
+  return { text, sessions, cells: [...text.matchAll(SCRIPT_RUNNING)].map((m) => m[1]) };
+}
+
+/* The command line a function_call runs, or the script a custom_tool_call of the `exec` tool runs, or ''. */
+const callText = (p) => (p.type === 'function_call' ? commandOf(p.arguments)
+  : p.type === 'custom_tool_call' && p.name === SCRIPT_TOOL && typeof p.input === 'string' ? p.input : '');
+
+/* Adds `v` to `set`, dropping the oldest past `max`. */
+const keep = (set, v, max) => { set.add(v); while (set.size > max) set.delete(set.values().next().value); };
+
+/*
  * The job ids of the `claude --bg` sessions the commands in a rollout launched, read on from where the last call left
- * off (`cache`, by file). A launch counts only in the output of a command that ran `claude … --bg`: a command that
- * printed an older launch back, a grep of a log say, leaves the very same line. When such a command is still running as
- * exec_command answers, a launch in its later write_stdin output counts as well.
+ * off (`cache`, by file). A launch counts only in the output of a command that ran `claude … --bg`, or of a script that
+ * ran one: a command that printed an older launch back, a grep of a log say, leaves the very same line. When such a
+ * command is still running as exec_command answers, a launch in its later write_stdin output counts as well, and when
+ * such a script is still running as the `exec` tool answers, a launch in its later wait output. The CommandExecution
+ * item a rollout records when a command ends holds the command and its output both, and a launch in that output counts.
  */
 function launches(file, cache) {
   let st;
   try { st = fs.statSync(file); } catch (_) { cache.delete(file); return new Set(); }
   let c = cache.get(file);
   if (!c || st.size < c.pos) {
-    c = { pos: Math.max(0, st.size - LAUNCH_TAIL), calls: new Set(), sessions: new Set(), jobs: new Set(), mid: st.size > LAUNCH_TAIL };
+    c = { pos: Math.max(0, st.size - LAUNCH_TAIL), calls: new Set(), sessions: new Set(), cells: new Set(), jobs: new Set(), mid: st.size > LAUNCH_TAIL };
     cache.set(file, c);
   }
   if (st.size - c.pos > LAUNCH_TAIL) { c.pos = st.size - LAUNCH_TAIL; c.mid = true; }
@@ -135,35 +171,48 @@ function launches(file, cache) {
   if (end < from) return c.jobs;
   c.pos += end + 1;
   for (const line of buf.toString('utf8', from, end).split('\n')) {
-    const call = line.includes('"function_call"') && line.includes('--bg');
-    const poll = !call && c.sessions.size > 0 && line.includes('"function_call"') && line.includes('write_stdin');
-    const out = !call && !poll && line.includes('function_call_output') && (line.includes('backgrounded') || line.includes('claude attach')
-      || line.includes('claude logs') || line.includes('claude stop') || line.includes('Process running with session ID'));
-    if (!call && !poll && !out) continue;
+    const isCall = line.includes('"function_call"') || line.includes('"custom_tool_call"');
+    const call = isCall && line.includes('--bg');
+    const poll = isCall && ((c.sessions.size > 0 && line.includes('write_stdin')) || (c.cells.size > 0 && line.includes('cell_id')));
+    const out = !isCall && line.includes('_call_output"') && (line.includes('backgrounded') || line.includes('claude attach')
+      || line.includes('claude logs') || line.includes('claude stop') || line.includes('Process running with session ID')
+      || line.includes('session_id') || line.includes('Script running with cell ID'));
+    const ran = !isCall && !out && line.includes('"CommandExecution"') && line.includes('--bg');
+    if (!call && !poll && !out && !ran) continue;
     let row;
     try { row = JSON.parse(line); } catch (_) { continue; }
     const p = row && row.payload;
-    if (!p || !p.call_id) continue;
-    if (call && p.type === 'function_call' && BG_CMD.test(commandOf(p.arguments))) {
-      c.calls.add(p.call_id);
-      if (c.calls.size > MAX_CALLS) c.calls.delete(c.calls.values().next().value);
-    } else if (poll && p.type === 'function_call' && p.name === 'write_stdin') {
-      let a = null;
-      try { a = JSON.parse(p.arguments); } catch (_) { /* not ours */ }
-      if (a && c.sessions.has(String(a.session_id))) {
-        c.calls.add(p.call_id);
-        if (c.calls.size > MAX_CALLS) c.calls.delete(c.calls.values().next().value);
-      }
-    } else if (out && p.type === 'function_call_output' && c.calls.has(p.call_id)) {
-      const text = outputText(p.output);
-      STILL_RUNNING.lastIndex = 0;
-      for (const m of text.matchAll(STILL_RUNNING)) c.sessions.add(m[1]);
-      while (c.sessions.size > MAX_SESSIONS) c.sessions.delete(c.sessions.values().next().value);
+    if (ran) {
+      /* A command that ended, with its own output. */
+      const k = callOf(row);
+      const said = k && BG_CMD.test(k.text) ? p.item.aggregated_output : '';
+      if (typeof said !== 'string' || !said) continue;
       for (const re of [ID_AFTER, ID_IN_HINT]) {
         re.lastIndex = 0;
-        for (const m of text.matchAll(re)) c.jobs.add(m[1]);
+        for (const m of said.matchAll(re)) keep(c.jobs, m[1], MAX_JOBS);
       }
-      while (c.jobs.size > MAX_JOBS) c.jobs.delete(c.jobs.values().next().value);
+      continue;
+    }
+    if (!p || !p.call_id) continue;
+    if (isCall && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
+      if (call && BG_CMD.test(callText(p))) { keep(c.calls, p.call_id, MAX_CALLS); continue; }
+      if (!poll) continue;
+      let a = null;
+      if (p.type === 'function_call' && (p.name === 'write_stdin' || p.name === 'wait')) {
+        try { a = JSON.parse(p.arguments); } catch (_) { /* not ours */ }
+      }
+      const polled = p.type === 'custom_tool_call'
+        ? callText(p).includes('write_stdin') && [...callText(p).matchAll(SESSION_IN_SCRIPT)].some((m) => c.sessions.has(m[1]))
+        : !!a && (p.name === 'write_stdin' ? c.sessions.has(String(a.session_id)) : c.cells.has(String(a.cell_id)));
+      if (polled) keep(c.calls, p.call_id, MAX_CALLS);
+    } else if (out && (p.type === 'function_call_output' || p.type === 'custom_tool_call_output') && c.calls.has(p.call_id)) {
+      const { text, sessions, cells } = answerOf(p.output);
+      for (const s of sessions) keep(c.sessions, s, MAX_SESSIONS);
+      for (const s of cells) keep(c.cells, s, MAX_SESSIONS);
+      for (const re of [ID_AFTER, ID_IN_HINT]) {
+        re.lastIndex = 0;
+        for (const m of text.matchAll(re)) keep(c.jobs, m[1], MAX_JOBS);
+      }
     }
   }
   return c.jobs;
@@ -205,11 +254,11 @@ function stoppedBy(lines, id) {
   const direct = new RegExp(`\\b(?:stop|rm)\\s+["']?${id}\\b`);
   const loop = new RegExp(`\\bfor\\s+(\\w+)\\s+in\\s+[^;\\n]*\\b${id}\\b[\\s\\S]*?\\b(?:stop|rm)\\s+["']?\\$\\{?\\1\\b`);
   for (const line of lines || []) {
-    if (line.indexOf('"function_call"') === -1 || line.indexOf(id) === -1) continue;
+    if (!mayBeCall(line) || line.indexOf(id) === -1) continue;
     let row;
     try { row = JSON.parse(line); } catch (_) { continue; }
-    const p = row && row.payload;
-    const c = p && p.type === 'function_call' ? commandOf(p.arguments) : '';
+    const k = callOf(row);
+    const c = k ? k.text : '';
     if (c.includes(id) && (direct.test(c) || loop.test(c))) return true;
   }
   return false;

@@ -37,7 +37,6 @@
  *                  host sends ('cxChromeEffort'), and that effort in the row; and the pill while the models load or,
  *                  after Codex's own asks again (modelRetries), could not be listed (modelPillState), with the bolt
  *                  of the speed in use before the model's name
- *   the info box   Thread first, before the title
  *   slash menu     Codex's titles and words for its rows (Compact says how full the context is, as Codex counts it);
  *                  Branch chat, MCP, and where Codex's composer lists them Model (Recent models) and Reasoning open
  *                  their own lists
@@ -264,14 +263,6 @@
   const COMPACT_BUSY = 'Compact is disabled while a chat is in progress';
   const meterClick = (status) => (status === 'idle' ? 'compact' : 'busy');
 
-  /* The information box's rows as Codex's own box has them: the conversation's id first, named Thread, then the rest. */
-  function infoRows(rows) {
-    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.label === 'string');
-    const thread = list.find((r) => r.label === 'Session' || r.label === 'Thread');
-    if (!thread) return list;
-    return [{ ...thread, label: 'Thread' }, ...list.filter((r) => r !== thread)];
-  }
-
   /* The rows of a reply's … menu, from the page's (media/chat.js copyMenuRows): Branch in new chat, while the
      conversation can branch, greyed while this reply cannot, named for a screen reader and with no hover, as Codex's;
      and Hook stats when the turn ran hooks. */
@@ -282,7 +273,7 @@
     return out;
   }
 
-  /* The header's Chat actions: Rename and Archive where the page has those commands, and the copies; Copy working
+  /* The header's Chat actions: Rename and Archive where the conversation can be, and the copies; Copy working
      directory greyed while the conversation has no folder, as on Codex's page. */
   function chatActions({ rename = false, archive = false, cwd = false, link = true } = {}) {
     const copy = [
@@ -296,17 +287,19 @@
       ...(archive ? [{ id: 'archive', label: 'Archive', icon: 'archive' }] : []),
     ];
   }
+  /* The Chat actions menu as Codex's page draws it: a line between each two of its rows. */
+  const chatMenu = (opts) => chatActions(opts).flatMap((r, i) => (i ? [{ kind: 'sep', id: `sep${i}` }, r] : [r]));
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
   /* What a sub-agent's page with no message box turns away (create's noBox): text for its box and the focus. */
   const NO_BOX_TAKES = Object.freeze(['draftMessage', 'prefill', 'compose', 'focus']);
 
   /*
-   * The header's buttons as Codex's page words them: each one's hover (`tip`) and the name a screen reader reads
-   * (`label`). Recent chats reads out how many of Codex's conversations are in progress (recentLabel) and says it again in
-   * a live region inside the button as the count changes (recentLive).
+   * The header's buttons as Codex's page words them: each one's hover (`tip`, none for Chat actions, which has none on
+   * Codex's page) and the name a screen reader reads (`label`). Recent chats reads out how many of Codex's conversations
+   * are in progress (recentLabel) and says it again in a live region inside the button as the count changes (recentLive).
    */
   const HEAD_WORDS = Object.freeze({
-    more: Object.freeze({ tip: 'More', label: 'Chat actions' }),
+    more: Object.freeze({ tip: '', label: 'Chat actions' }),
     recent: Object.freeze({ tip: 'Chat history', label: 'Recent chats' }),
     settings: Object.freeze({ tip: 'Settings', label: 'Settings' }),
     new: Object.freeze({ tip: 'New chat', label: 'New chat' }),
@@ -1836,9 +1829,8 @@
       b.dataset.act = act;
       b.setAttribute('aria-label', words.label);
       b.append(icon(name));
-      /* In the shared header each button has the hover its neighbours have there. */
-      if (shared) b.title = words.tip;
-      else tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]), { around: true });
+      /* In the shared header each button has the hover its neighbours have there; one with no tip has none. */
+      if (shared) { if (words.tip) b.title = words.tip; } else if (words.tip) tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]), { around: true });
       return b;
     };
     const moreBtn = headBtn('ellipsis', HEAD_WORDS.more, 'actions');
@@ -1982,9 +1974,15 @@
       if (child && child.open) api.postMessage({ type: 'openParent' });
     });
     recentBtn.addEventListener('click', openRecent);
+    /* Whether the conversation has begun: it has a title, or a message of the user's. */
+    const begun = () => !!String((deps.head() && deps.head().title) || '').trim() || (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     moreBtn.addEventListener('click', () => {
       const caps = deps.caps();
-      openPop(moreBtn, chatActions({ rename: has('rename'), archive: has('archive'), cwd: caps.cwd === true }), (r) => {
+      /* Rename and Archive on the page of a conversation that has begun, as Codex's page has them in its header: the
+         host runs them as the tab's Rename Conversation and Archive Conversation (its page commands of those names),
+         which say why where the conversation cannot be. A sub-agent's page has the copies alone. */
+      const own = !child && begun();
+      openPop(moreBtn, chatMenu({ rename: own, archive: own, cwd: caps.cwd === true }), (r) => {
         if (r.id === 'rename') page('rename');
         else if (r.id === 'archive') page('archive');
         else if (r.id === 'deeplink') api.postMessage({ type: 'cxChromeCopyLink' });
@@ -2725,7 +2723,7 @@
     }
 
     return {
-      paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
       slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
       placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
@@ -2740,7 +2738,7 @@
 
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
-    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
+    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, agentsShown, approvalRows, approvalWord, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

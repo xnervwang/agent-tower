@@ -9,8 +9,10 @@
  * tab of such a conversation comes back with an id that only this file knows: the engine owns it from here (owns(),
  * src/engines/contract.js) and opens it with what it was started with.
  *
- * An entry is { cwd, channel, model, effort, temporary, at }. One older than MAX_AGE_MS, or past the newest MAX, is
- * left out. The windows of one VS Code share the folder, so every change reads the file again and replaces it whole.
+ * An entry is { cwd, channel, model, effort, temporary, at }, and standby: true for one with no thread made for a page
+ * that waits for its first message (Codex's createSession opts.reopens). One older than MAX_AGE_MS, or past the newest
+ * MAX, is left out. The windows of one VS Code share the folder, so every change reads the file again and replaces it
+ * whole.
  */
 const fs = require('fs');
 const path = require('path');
@@ -48,7 +50,8 @@ function createUnsentIds({ dir = '', now = Date.now, log = () => {} } = {}) {
     add(id, info = {}) {
       if (!file || !id) return;
       const all = read();
-      all[id] = { cwd: String(info.cwd || ''), channel: String(info.channel || ''), model: String(info.model || ''), effort: String(info.effort || ''), temporary: info.temporary === true, at: now() };
+      all[id] = { cwd: String(info.cwd || ''), channel: String(info.channel || ''), model: String(info.model || ''), effort: String(info.effort || ''), temporary: info.temporary === true,
+        ...(info.standby === true ? { standby: true } : {}), at: now() };
       write(kept(all));
     },
     /* The entry of `id`, or null. */

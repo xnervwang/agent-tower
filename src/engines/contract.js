@@ -148,7 +148,10 @@
  *                              generateMemories }, the /memories dialog's switches), which its thread/start carries,
  *                              and `standby` true for a page that waits for its first message, as the chat sidebar's
  *                              empty view: no thread is started, nothing of it is kept and onDidChangeSessions is not
- *                              told of it, and its conversation's standsBy() says so (the others ignore it).
+ *                              told of it, and its conversation's standsBy() says so (the others ignore it); with
+ *                              `reopens` true as well, for a page VS Code brings back as it does a tab, it is kept, and
+ *                              session() makes it again as it was, still with no thread. `replaces`, the id of such a
+ *                              one a conversation is started in place of, takes that one's record away.
  *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
@@ -1261,8 +1264,8 @@
  *   memories, setMemories, setMemoryMode   optional (Codex): the /memories dialog's switches { useMemories,
  *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
  *                    setMemories changes either, useMemories only before the first turn.
- *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the turns the engine
- *                    starts on its own (wake-ups, notices) wait.
+ *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the notices the
+ *                    engine starts turns with wait; a wake-up goes at its time.
  *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
  *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
  *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and
