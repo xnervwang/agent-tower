@@ -2528,6 +2528,17 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '');
         break;
+      /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
+         error and where in the page's script it was thrown, on one line of the log. */
+      case 'partBroke': {
+        const line = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+        const kind = /^[\w-]{1,40}$/.test(line(msg.kind, 40)) ? line(msg.kind, 40) : '';
+        const at = line(msg.at, 120);
+        const who = this.conversation && typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
+        const row = kind ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind} row` : 'a row';
+        this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
+        break;
+      }
       case 'ready':
         this.ready = true;
         this.pageMarks = pageMarksOf(msg.bookmarks);

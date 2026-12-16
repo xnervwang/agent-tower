@@ -9141,33 +9141,82 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
 }
 
 /* A part of a conversation that could not be drawn, hidden, and in its place a card as the Claude Code panel's new look
-   draws one: a large error mark, the two lines, a rule, and the error in code. */
+   draws one in a message's row (chat.js hideTurn): a box in the well's fill with a thin edge, its error mark hidden,
+   Something went wrong in the error's text colour, Couldn't show this part., Show logs underlined, and the error in
+   quiet code. In place of a step of its turn's line the card is that step, indented as the steps are, with a red dot
+   on the box's first line. */
 .turn-hidden {
   display: none !important;
 }
-.turn-broken.part-broken {
-  display: block;
-  margin: 1em;
-  padding: 0;
-  border: none;
-  color: var(--vscode-foreground);
+.turn-broken {
+  margin: 13px 0;
+}
+body .turn-broken.part-broken-step {
+  margin: 0;
+}
+body .turn-broken.part-broken-step::before {
+  top: 19px;
+  background: var(--fail);
+}
+body .turn-broken.part-broken-step[data-steps="first"]::after {
+  top: 23px;
+}
+body .turn-broken.part-broken-step[data-steps="last"]::after {
+  height: 23px;
+}
+.part-broken {
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  gap: 2px 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--at-box-border);
+  border-radius: 8px;
+  background: var(--at-well);
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-size: calc(1em * 12 / 13);
+  line-height: 1.4;
 }
 .part-broken > .codicon {
-  font-size: 3em;
+  display: none;
+}
+.part-broken > :not(.codicon) {
+  grid-column: 2;
+  justify-self: start;
+  margin: 0;
+  font-weight: 400;
+}
+.part-broken > .part-broken-head {
+  color: oklch(from var(--vscode-errorForeground) clamp(0.76, l, 0.82) max(c, 0.12) h);
+  font-size: calc(1em * 13 / 12);
+  font-weight: 500;
+}
+body.vscode-dark .part-broken > .part-broken-head {
+  color: oklch(from var(--vscode-errorForeground) clamp(0.74, l, 0.78) min(c, 0.16) h);
+}
+body.vscode-light .part-broken > .part-broken-head {
+  color: oklab(from var(--vscode-errorForeground) min(l, 0.47) a b);
+}
+body.vscode-high-contrast .part-broken > .part-broken-head {
   color: var(--vscode-errorForeground);
 }
-.part-broken-head {
-  margin: 0.4em 0 0.3em;
-  font-weight: 600;
+.part-broken-logs {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
-.part-broken-rule {
-  margin: 0.8em 0;
-  border-top: 1px solid var(--rule);
+body.vscode-high-contrast .part-broken-logs {
+  text-decoration-color: currentColor;
 }
 .part-broken-why {
-  font-family: var(--vscode-editor-font-family);
-  font-size: var(--small);
-  color: var(--muted);
+  font-family: var(--mono);
+  font-size: calc(1em * 13 * 0.85 / 12);
+  color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)) 60%, var(--at-ink-strong, var(--vscode-foreground)));
+  background: none;
+  padding: 0;
   overflow-wrap: anywhere;
 }
 

@@ -2998,7 +2998,9 @@
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
       && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
       && !(b.contains('focus-view') && n.classList.contains('focus-out'))
-      && !(b.contains('cx-tl') && n.classList.contains('cx-unshown')) && !n.classList.contains('cx-in-banner');
+      && !(b.contains('cx-tl') && n.classList.contains('cx-unshown')) && !n.classList.contains('cx-in-banner')
+      /* A row that could not be drawn is hidden behind its card (turnBroke), and is no step of its turn's line. */
+      && !n.classList.contains('turn-hidden');
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
     };
@@ -7461,27 +7463,57 @@
   /* ---------- a part that could not be drawn ---------- */
 
   /* A row that throws while it is drawn is replaced on its own, as the Claude Code panel's new look draws a part it
-     could not show: in its place the error mark, Something went wrong, Couldn't show this part. and the error, until the
-     row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey) with the item
-     that threw; the hidden row still gets its updates meanwhile. */
+     could not show: in its place a box with Something went wrong, Couldn't show this part., Show logs and the error,
+     until the row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey)
+     with the item that threw; the hidden row still gets its updates meanwhile. The error also goes to the extension's
+     log (tellBroke). */
   const brokenTurns = new Map();
   const brokenKey = (item) => `row:${item ? item.id : ''}`;
+  /* The extension writes the error to its log ('partBroke' { kind, what, at }), as the Claude Code panel reports a part
+     it could not show: the row's kind, the error's name and message, and the file, line and column of the page's script
+     it was thrown at. Once for a row and an error, so that a row that keeps throwing as it streams is told of once. */
+  const brokeTold = new Set();
+  function tellBroke(item, err) {
+    const what = err && typeof err === 'object' ? `${err.name || 'Error'}: ${err.message || ''}` : String(err);
+    const told = `${item ? item.id : ''}\n${what}`;
+    if (brokeTold.has(told)) return;
+    if (brokeTold.size >= 200) brokeTold.clear();
+    brokeTold.add(told);
+    const stack = err && typeof err.stack === 'string' ? err.stack.split('\n').slice(1).join('\n') : '';
+    const at = /([\w.-]+\.js):(\d+):(\d+)/.exec(stack);
+    try {
+      api.postMessage({ type: 'partBroke', kind: item && typeof item.kind === 'string' ? item.kind : '', what: what.slice(0, 300), at: at ? at[0] : '' });
+    } catch (_) { /* not told */ }
+  }
   function turnBroke(item, err) {
     const key = brokenKey(item);
     let broken = brokenTurns.get(key);
     if (!broken) {
       try { console.error(err); } catch (_) { /* no console */ }
-      const card = el('div', 'turn-broken part-broken');
+      tellBroke(item, err);
+      /* The row's place in the log (hideTurn), and in it the box. */
+      const card = el('div', 'turn-broken');
       card.setAttribute('role', 'alert');
-      card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
-        el('div', 'part-broken-rule'), el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
+      const box = el('div', 'part-broken');
+      /* Where the Claude Code panel links its own troubleshooting page, Show logs opens the log the error went to. */
+      const logs = el('a', 'part-broken-logs', 'Show logs');
+      logs.setAttribute('href', '#');
+      logs.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'showLogs' }); });
+      const why = el('p', 'part-broken-why-line');
+      why.append(el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
+      box.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."), logs, why);
+      card.append(box);
       broken = { card, failed: new Map() };
       brokenTurns.set(key, broken);
     }
     if (item) broken.failed.set(item.id, item);
     hideTurn(key);
   }
-  /* The broken row hidden, and its card in its place. */
+  /* The broken row hidden, and its card in its place. As in the Claude Code panel's new look, where a part that could
+     not be shown stays in its row: in place of a step of its turn's line (a call, or a reply's remark on the call after
+     it, which markLines marked .remark) the card is that step, with a red dot; in place of a reply's words it is a box
+     at the column's edge. A reply can throw only when its words are drawn, a frame after the update that brought it
+     drew the lines of the turns' steps, so they are drawn again without it. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
     const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
@@ -7489,7 +7521,12 @@
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
     else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
+    const step = AGENT !== 'Codex' && !!first && first.el.classList.contains('tl')
+      && (!first.el.classList.contains('reply') || first.el.classList.contains('remark'));
+    broken.card.classList.toggle('tl', step);
+    broken.card.classList.toggle('part-broken-step', step);
     if (!resetting) keepQueuedLast();
+    if (!resetting) markLines();
   }
   function retryTurn(key) {
     const broken = brokenTurns.get(key);
@@ -7500,7 +7537,8 @@
     for (const item of broken.failed.values()) redrawRow(item);
     for (const e of ordered) if (e.item && brokenKey(e.item) === key && e.text != null) scheduleRender(e);
   }
-  /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows. */
+  /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows; if it throws again, its
+     card goes back in that place with it. */
   function redrawRow(item) {
     const old = nodes.get(item.id);
     let place = null;
@@ -7525,6 +7563,7 @@
     if (index >= 0) { ordered.splice(ordered.indexOf(now), 1); ordered.splice(index, 0, now); }
     if (userAt >= 0) { userEntries.splice(userEntries.indexOf(now), 1); userEntries.splice(userAt, 0, now); }
     if (place && now.el.parentNode) place.parent.insertBefore(now.el, place.next);
+    if (brokenTurns.has(brokenKey(item))) hideTurn(brokenKey(item));
   }
 
   /* ---------- links to other conversations ---------- */

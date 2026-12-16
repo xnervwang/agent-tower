@@ -75,6 +75,7 @@ const NEEDS = {
   'slow-reload': [],
   'outside-run': [],
   'claude-find': [],
+  'part-broken': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
