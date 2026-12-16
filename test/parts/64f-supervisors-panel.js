@@ -114,6 +114,44 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(/<span class="t">this new conversation<\/span>/.test(view.body(view.model({ ...svc({}), sessions: () => [{ ...list[0], title: '' }], titleOf: () => '' }, front))), true,
     'a conversation in front with no title yet is "this new conversation"');
 
+  /* ── Supervisor at the top: whose list the panel shows ── */
+  {
+    const tblS = { 'codex:O2': sup(['codex:A2']) };
+    const ms = view.model(svc(tblS), front, { windows });
+    eq(ms.choose && [ms.choose.subject, ms.choose.list.map((c) => [c.key, c.name, c.agent])],
+      ['', [['codex:O2', 'Other supervisor', 'Codex'], ['codex:S1', 'Lead desk', 'Codex'], ['codex:A1', 'Zeta open', 'Codex'], ['codex:W1', 'In window two', 'Codex']]],
+      'Supervisor offers the supervisors first, then the open conversations that can supervise, the last active first; not one another supervisor manages, nor one that is not open');
+    const hs = view.body(ms);
+    eq([hs.startsWith('<div class="pick"><label>Supervisor <select data-subject title="The conversation whose list this is"><option value="" selected>The conversation in front</option>'),
+      hs.includes('<option value="codex:O2">Other supervisor (Codex)</option>'), /<span class="who"><span>Managed by /.test(hs)], [true, true, true],
+    'it comes first, with "The conversation in front" chosen and each other one as "<title> (<agent>)", the hover on the box rather than on the heading');
+    const chosen = view.model(svc(tblS), front, { windows, subject: 'codex:O2' });
+    const hc = view.body(chosen);
+    eq([chosen.front.key, chosen.choose.subject, chosen.count, chosen.groups.flatMap((g) => g.rows.map((r) => [r.key, r.ticked])).filter((x) => x[0] === 'codex:S1' || x[1]),
+      hc.includes('<option value="codex:O2" selected>Other supervisor (Codex)</option>'), /Managed by <\/span><b><span class="t">Other supervisor<\/span>/.test(hc)],
+    ['codex:O2', 'codex:O2', 1, [['codex:A2', true], ['codex:S1', false]], true, true],
+    'once one is chosen the panel is about it: its heading and its ticks, with the conversation in front a row to tick');
+    const gone = view.model(svc(tblS), front, { windows, subject: 'codex:nowhere' });
+    eq([gone.front.key, gone.choose && gone.choose.subject], ['codex:S1', ''], 'a chosen one that can no longer supervise leaves the panel about the conversation in front');
+    const none = view.model(alone, front);
+    eq([none.choose, /data-subject/.test(view.body(none))], [null, false], 'with no other conversation to choose, there is no Supervisor box');
+    const empty = view.body(view.model(svc(tblS), null, { windows }));
+    eq(/^<div class="pick">.*<\/div><p class="empty">Open a conversation\./s.test(empty), true, 'with nothing in front it is offered above the line that says so');
+  }
+
+  /* ── A conversation in front that cannot be a supervisor ── */
+  {
+    const plainCodex = { ...conv('N1', 'Plain Codex', true, 0), supervises: false };
+    const cs = (c) => ({ ...svc({}), sessions: () => [c], titleOf: () => '' });
+    eq([view.body(view.model(cs(plainCodex), { sourceId: 'codex', sessionId: 'N1' })),
+      view.body(view.model(cs({ ...plainCodex, title: '' }), { sourceId: 'codex', sessionId: 'N1' })),
+      view.body(view.model(cs({ key: 'other-agent:Z1', sourceId: 'other-agent', sessionId: 'Z1', label: 'Other Agent', title: '', open: true, supervises: false }), { sourceId: 'other-agent', sessionId: 'Z1' }))],
+    ['<p class="empty">"Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.</p>',
+      '<p class="empty">The tab in front is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.</p>',
+      '<p class="empty">The tab in front is an Other Agent conversation, which can neither be a supervisor nor be managed.</p>'],
+    'it is named by its title, or "The tab in front" with none, with its agent, and whether a supervisor can manage it');
+  }
+
   /* ── What the user does ── */
   const opened = [], ticks = [], picked = [], said = [];
   let answer = 'Take over';
@@ -139,4 +177,17 @@ module.exports = async ({ eq, tmp, root }) => {
   await panel.act({ type: 'tick', key: 'codex:A1', on: true });
   eq([said.length, said[0] && said[0][0], said[0] && stamp.test(said[0][1]), said[0] && said[0][1].replace(stamp, '')], [1, 'info', true, 'Not ticked: this list is full.'],
     'a tick refused says so with the time before it');
+  /* Supervisor at the top: a choice there is where the ticks go, until "The conversation in front" is chosen again. */
+  const ticked = [];
+  acting.panel.tick = async (me, k, on) => { ticked.push([me, k, on]); return { outcome: 'ticked' }; };
+  await panel.act({ type: 'subject', key: 'codex:O2' });
+  await panel.act({ type: 'tick', key: 'codex:S1', on: true });
+  const whose = panel.model().front.key;
+  await panel.act({ type: 'subject', key: '' });
+  await panel.act({ type: 'tick', key: 'codex:A1', on: true });
+  eq([ticked, whose, panel.model().front.key], [[['codex:O2', 'codex:S1', true], ['codex:S1', 'codex:A1', true]], 'codex:O2', 'codex:S1'],
+    'a tick goes to the supervisor chosen under Supervisor, and to the conversation in front once that is chosen again');
+  const page = view.shell('', 'n0nce', 'csp');
+  eq([/select\[data-subject\]'\)\) \{[^}]*vscode\.postMessage\(\{ type: 'subject', key: t\.value \}\)/.test(page), /if \(picking\(\)\) held = e\.data\.html/.test(page)], [true, true],
+    'the page sends the choice, and keeps a new list back while the box is open so that it does not close under the pointer');
 };

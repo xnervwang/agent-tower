@@ -4,31 +4,35 @@ You can use a supervisor conversation to read other conversations' work plans an
 
 ## Find the panel
 
-Look for "Supervisor" in its own container in VS Code's bottom panel, beside "Problems", "Output" and "Terminal". The panel shows the conversation you have in front in Agent Tower's "Work plan" view. This can be a Claude Code, Codex or OpenCode conversation.
+Look for "Supervisor" in its own container in VS Code's bottom panel, beside "Problems", "Output" and "Terminal". The panel shows the conversation you have in front in Agent Tower's "Work plan" view or the conversation you choose in the "Supervisor" box. This can be a Claude Code, Codex or OpenCode conversation.
+
+The "Supervisor" box appears at the top of the panel when you can choose a conversation other than the one in front. Its first choice is "The conversation in front". The box offers up to 50 other conversations. It lists supervisors first, then open conversations whose agent's extension gives them the supervisor's tools, with the most recently active first. It leaves out conversations that another supervisor manages. Each entry shows the conversation's title followed by its agent in parentheses, for example "Docs pass (Codex)". Hover over the box to see "The conversation whose list this is".
+
+When you choose another conversation, the heading names it, the panel shows its list, and ticking a row changes that list. The conversation in front appears as a row you can tick. Your choice stays when you bring another tab to the front. Choose "The conversation in front" to follow the front tab again. If the box no longer offers your chosen conversation, the panel shows the conversation in front.
 
 ## Read the panel
 
-The heading reads "Managed by <title of the conversation in front>". A crown follows the title once the conversation manages another conversation. ": N" shows how many conversations are on its list. If some are not open, ", M not open" shows how many. Hover over that count to see why those conversations are not listed below but still count toward the limit of 100. ", K observed" counts conversations on the list that another supervisor leads.
+The heading reads "Managed by <title of the conversation the panel shows>". A crown follows the title once the conversation manages another conversation. ": N" shows how many conversations are on its list. If some are not open, ", M not open" shows how many. Hover over that count to see why those conversations are not listed below but still count toward the limit of 100. ", K observed" counts conversations on the list that another supervisor leads.
 
 The panel lists only open conversations. A conversation is open while a VS Code window shows it or its agent continues in Agent Tower's background process without a chat page.
 
-The panel groups conversations by the window that shows them, with the window of the conversation in front first. Each group uses the window's name without the "[SSH: ...]" part. A window with no folder is "Window with no folder". Open conversations that no window shows are grouped under "Claude Code", "Codex" or "OpenCode".
+The panel groups conversations by the window that shows them. The window that shows the conversation the panel shows comes first. Each group uses the window's name without the "[SSH: ...]" part. A window with no folder is "Window with no folder". Open conversations that no window shows are grouped under "Claude Code", "Codex" or "OpenCode".
 
 Use a group heading's checkbox to tick or untick every conversation in the group that is not a supervisor. The count beside it shows ticked rows out of all rows, for example "1/2". The checkbox shows a mixed state when only some rows are ticked. It is disabled when every row is a supervisor.
 
 Each title wraps to fit, with the envelope and time beside it. An envelope follows the title if you have not read a reply. If more than one process has the conversation open, "N processes" appears in red after the title. Hover over it to see each process's id, when it started and where it runs. The row ends with the time since the conversation was active, for example "5m ago".
 
-A ticked row shows the plan rows in progress. If none are in progress, it shows "working", "running background work", "waiting for you" or "idle". "N questions for you" counts questions the plan asks you. "Lead" or "Observer" shows the role of the supervisor in front.
+A ticked row shows the plan rows in progress. If none are in progress, it shows "working", "running background work", "waiting for you" or "idle". "N questions for you" counts questions the plan asks you. "Lead" or "Observer" shows the role of the supervisor the panel shows.
 
 The number beside the eye counts the other supervisors that manage the conversation. Hover over or focus the eye to see their names, lead first. Click a name there, a supervisor's name in the heading area or a row's title to open that conversation.
 
 ## Make a conversation a supervisor
 
-Tick a row to have the conversation in front manage that conversation. The first tick makes it a supervisor. A supervisor's row identifies it as a supervisor. Its checkbox is disabled because another supervisor cannot manage it.
+Tick a row to have the conversation the panel shows manage the conversation in that row. The first tick makes it a supervisor. A supervisor's row identifies it as a supervisor. Its checkbox is disabled because another supervisor cannot manage it.
 
-A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. Otherwise, the panel says "<title>" cannot be a supervisor.
+A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. A Codex conversation has them only outside Restricted Mode, while the work plan is on and its plugin is installed in Codex. If the conversation in front cannot be a supervisor, you see a message such as: "Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there. If the conversation has no title yet, you see "The tab in front" in place of the quoted title. For an agent other than Claude Code, Codex or OpenCode, the panel says the conversation "can neither be a supervisor nor be managed".
 
-A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. A Codex conversation has them only outside Restricted Mode, while the work plan is on and its plugin is installed in Codex. Otherwise, the panel says the conversation cannot be a supervisor. If other supervisors manage the conversation in front, the panel names its lead and observers. The list stays visible with every control greyed out. To make the conversation a supervisor, untick it in each supervisor's Supervisor panel. You can also ask a supervisor in its own conversation to move conversations to it.
+If other supervisors manage the conversation in front, the panel names its lead and observers. The list stays visible with every control greyed out. To make the conversation a supervisor, untick it in each supervisor's Supervisor panel. You can also ask a supervisor in its own conversation to move conversations to it.
 
 If this window runs an earlier build of Agent Tower than the one that wrote the supervisors' list, the checkboxes are greyed out because changes here would not be saved. The panel offers "Reload Window".
 
