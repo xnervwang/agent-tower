@@ -264,8 +264,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
-/* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's mark and
-   its name in large serif letters, in the text's colour, on a Claude Code page the mark in Claude's orange. */
+/* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's logo
+   (chat-panel.js AGENT_MARKS) and its name in large serif letters, in the text's colour. */
 #welcome .wordmark {
   --wordmark: 24px;
   display: flex;
@@ -278,12 +278,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   flex: none;
   width: calc(var(--wordmark) * 0.88);
   height: calc(var(--wordmark) * 0.88);
-  color: var(--cc-orange, currentColor);
 }
-/* OpenCode's official logo has a file for each theme; the mark holds both and shows the one of the theme
-   (chat-panel.js AGENT_MARKS). */
-body.vscode-dark .oc-light, body.vscode-high-contrast:not(.vscode-high-contrast-light) .oc-light,
-body:not(.vscode-dark):not(.vscode-high-contrast) .oc-dark, body.vscode-high-contrast-light .oc-dark {
+/* A logo with a file for each theme (OpenCode's; Codex's, black or white): the mark holds both and shows the one of
+   the theme (chat-panel.js AGENT_MARKS). */
+body.vscode-dark .mark-light, body.vscode-high-contrast:not(.vscode-high-contrast-light) .mark-light,
+body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-contrast-light .mark-dark {
   display: none;
 }
 #welcome .wordmark-name {
@@ -7051,7 +7050,6 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   height: 14px;
   align-self: center;
   margin-right: -2px;
-  color: var(--muted);
 }
 #recent .recent-title {
   flex: 1;

@@ -28,8 +28,8 @@ function pageHtml(engine) {
 const welcomeOf = (html) => (/\n<div id="welcome">[^\n]*\n/.exec(html) || [''])[0].trim();
 
 test("every agent's empty page has a wordmark of its own mark and its name, and holds every agent's mark for the rows", () => {
-  for (const [engine, name, piece] of [['claude', 'Claude Code', '<rect x="2" y="3.5" width="20" height="17" rx="3"/>'],
-    ['codex', 'Codex', '<path d="M8 3.5 C5.8 3.5'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z']]) {
+  for (const [engine, name, piece] of [['claude', 'Claude Code', '<path d="M4.709 15.955'],
+    ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z']]) {
     const w = welcomeOf(pageHtml(engine));
     const mark = /^<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">([^<]*)<\/span><\/div><p>/.exec(w);
     assert.ok(mark, `${engine}: the wordmark first, then the line: ${w.slice(0, 200)}`);

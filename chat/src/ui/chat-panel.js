@@ -165,6 +165,7 @@ const pageRebuild = require('./page-rebuild');
 const { historyFor, withEarlier } = require('../host/history');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
+const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
@@ -225,23 +226,23 @@ const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
 /* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
-/* OpenCode's official logo packed with Agent Tower (images/logos/), the light theme's file and the dark one's, each in
-   the 24-unit box of the marks and shown in its own theme (chat.css .oc-light, .oc-dark); on one line, as the page's
-   empty view is. */
-const OPENCODE_LOGO = ['light', 'dark'].map((theme) => {
-  let svg = '';
-  try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'logos', `opencode-${theme}.svg`), 'utf8'); } catch (_) { return ''; }
-  const open = /<svg\b[^>]*>/.exec(svg), vb = open && /viewBox="([^"]+)"/.exec(open[0]);
-  return vb ? `<svg class="oc-${theme}" width="24" height="24" viewBox="${vb[1]}" fill="none">${svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim()}</svg>` : '';
-}).join('');
-/* Each agent's mark in the wordmark of the empty page, beside the agent's name, as Agent Tower draws it beside the
-   agent's conversations (images/logos/ and images/marks/); a mark drawn in currentColor takes the page's colour (chat.css
-   #welcome .wordmark). */
-const AGENT_MARKS = Object.freeze({
-  opencode: OPENCODE_LOGO,
-  claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
-  codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
-});
+/* Each agent's mark in the wordmark of the empty page, beside the agent's name: its official logo packed with Agent
+   Tower, the file Agent Tower draws beside its conversations (src/host/logo.js logoFiles), in the 24-unit box of the
+   marks, on one line as the page's empty view is and without its title, which would show on hover. A logo with a file
+   for each theme holds both, each shown in its own theme (chat.css .mark-light, .mark-dark). */
+function packedMark(engine) {
+  const files = logoFiles(path.join(__dirname, '..', '..'), engine);
+  if (!files) return '';
+  const one = (file, cls) => {
+    let svg = '';
+    try { svg = fs.readFileSync(file, 'utf8'); } catch (_) { return ''; }
+    const open = /<svg\b[^>]*>/.exec(svg), vb = open && /viewBox="([^"]+)"/.exec(open[0]);
+    const drawing = vb ? svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/<title\b[\s\S]*?<\/title>/g, '').replace(/\s*\n\s*/g, ' ').replace(/>\s+</g, '><').trim() : '';
+    return drawing ? `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="${vb[1]}" fill="none">${drawing}</svg>` : '';
+  };
+  return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
+}
+const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');

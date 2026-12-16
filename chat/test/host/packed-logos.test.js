@@ -121,3 +121,41 @@ test('the session list, the Conversations view and the history list draw the pac
       "Codex's, black in a light theme and white in a dark one");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+function pageHtml(engine) {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const uri = (p) => ({ fsPath: p });
+  return ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
+    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+}
+const wordmarkOf = (html) => /<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
+const rowMarkOf = (html, agent) => new RegExp(`<svg data-agent="${agent}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">([\\s\\S]*?)</svg>(?=<svg data-agent=|</template>)`).exec(html)[1];
+/* A packed file's drawing as the page holds it: inside an <svg> of the 24-unit box, on one line (the page's empty view
+   is one line of its HTML), without its title. */
+const inside = (file) => { const t = read(file); const open = /<svg\b[^>]*>/.exec(t); return t.slice(open.index + open[0].length, t.lastIndexOf('</svg>')).replace(/<title\b[\s\S]*?<\/title>/g, '').replace(/\s*\n\s*/g, ' ').replace(/>\s+</g, '><').trim(); };
+
+test("an empty page's wordmark and the marks of its latest conversations' rows are the agents' packed logos", () => {
+  const want = {
+    claude: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none">${inside(PACKED.claude.light)}</svg>`,
+    codex: `<svg class="mark-light" width="24" height="24" viewBox="0 0 24 24" fill="none">${inside(PACKED.codex.light)}</svg>`
+      + `<svg class="mark-dark" width="24" height="24" viewBox="0 0 24 24" fill="none">${inside(PACKED.codex.dark)}</svg>`,
+    opencode: `<svg class="mark-light" width="24" height="24" viewBox="0 0 240 300" fill="none">${inside(PACKED.opencode.light)}</svg>`
+      + `<svg class="mark-dark" width="24" height="24" viewBox="0 0 240 300" fill="none">${inside(PACKED.opencode.dark)}</svg>`,
+  };
+  assert.ok(want.claude.includes('fill="#D97757"') && !want.claude.includes('<title'), "Claude Code's in Claude's orange, with no title of its own to show on hover");
+  assert.ok(want.codex.includes('fill="black"') && want.codex.includes('fill="white"'));
+  const names = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+  for (const engine of Object.keys(want)) {
+    const html = pageHtml(engine);
+    assert.ok(!/\n/.test(want[engine]), `${engine}: the mark on one line`);
+    assert.match(html, /\n<div id="welcome">[^\n]*<template id="agentMarks">[^\n]*<\/template><\/div>\n/, `${engine}: the empty view on one line`);
+    assert.equal(wordmarkOf(html), want[engine], `${engine}: the wordmark's mark`);
+    for (const [other, name] of Object.entries(names)) assert.equal(rowMarkOf(html, name), want[other], `${engine} page: the mark of a row of ${name}'s`);
+  }
+  assert.equal(wordmarkOf(pageHtml('nobody')), want.opencode, "an unknown agent gets OpenCode's, as its name");
+  const PANEL = read(ROOT, 'src', 'ui', 'chat-panel.js');
+  assert.doesNotMatch(PANEL, /M8 3\.5 C5\.8 3\.5|rect x="2" y="3\.5"/, 'no drawing of Agent Tower\'s own for Claude Code or Codex');
+  const CSS = read(ROOT, 'media', 'chat.css');
+  assert.match(CSS, /\nbody\.vscode-dark \.mark-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) \.mark-light,\nbody:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) \.mark-dark, body\.vscode-high-contrast-light \.mark-dark \{\n {2}display: none;\n\}/,
+    'a logo with a file for each theme shows the one of the theme');
+});
