@@ -959,7 +959,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
         ${modelPill}
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
-        <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>
+        <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Remove from message" aria-label="Remove from message" hidden>×</button></span>
         ${ideCtx}
         <span class="spacer"></span>${infoSound}
         <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>

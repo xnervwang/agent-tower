@@ -9793,10 +9793,12 @@
     const lineCount = item.kind === 'selection' && item.startLine > 0 ? item.endLine - item.startLine + 1 : 0;
     selBtn.textContent = NEW_LOOK && lineCount ? `${lineCount} line${lineCount === 1 ? '' : 's'} selected` : item.label;
     ctxDrop.hidden = !goes;
-    const what = item.kind === 'file' ? 'the file open in the editor' : 'the lines selected in the editor';
+    /* While it goes, the tooltip says what the agent is shown, as the Claude Code panel's new look words it
+       (C.contextTip), then what a click on the pill does. */
+    const tip = C.contextTip(item, AGENT === 'Claude Code' ? 'Claude' : AGENT);
     if (pinned) selBtn.title = `${item.label} is added to the message`;
-    else if (item.kind === 'selection') selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to keep it even after you select something else.` : `Add ${item.label} to the message`;
-    else selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to leave it out.` : `Send ${item.label} with the message`;
+    else if (item.kind === 'selection') selBtn.title = goes ? `${tip}. Click to keep it even after you select something else.` : `Add ${item.label} to the message`;
+    else selBtn.title = goes ? `${tip}. Click to leave it out.` : `Send ${item.label} with the message`;
   }
 
   /* An image's name on its chip in the box, as Claude Code's panel writes it, on every agent's page: a pasted one
@@ -10084,6 +10086,7 @@
     if (context && typeof context === 'object') editorCtx = { selection: context.selection || null, file: context.file || null };
     selectionLabel = label || '';
     renderAttachments();
+    paintInputHint();
   }
   /* A selection is added to the message as it is now; the open file goes along or not. */
   selBtn.addEventListener('click', () => {
@@ -10290,13 +10293,13 @@
         row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
       } else {
-        /* A file or folder by its name, then the folder it is in ("expenses/"), as Claude Code's panel lists them; none
-           for one at the top of the folder. Its name marks the words typed after the last /, \ or : letter by
-           letter, as the panel marks them. */
+        /* A file or folder by its name, a folder's with a / after it ("artifacts/"), then the folder it is in
+           ("expenses/"), as Claude Code's panel lists them; none for one at the top of the folder. Its name marks the
+           words typed after the last /, \ or : letter by letter, as the panel marks them. */
         const rel = String(it.rel || '');
         const dir = rel.slice(0, Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
         const typed = String(menu.token.query || '').replace(/^.*[/\\:]/, '');
-        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
+        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.folder ? `${it.name}/` : it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
       }
       rows.push(row);
     });
@@ -10552,14 +10555,31 @@
   inputWrap.append(inputMarks, input);
   /* A Claude Code or OpenCode page draws the box's placeholder itself, on one line cut with an ellipsis, as Claude
      Code's panel draws its own: a textarea's own placeholder is cut mid-letter in a narrow box. It follows the
-     textarea's placeholder, which stays for the screen reader. */
+     textarea's placeholder, which stays for the screen reader. After the idle placeholder, while the editor has lines
+     selected and the page does not have the keyboard, come the keys that bring them into the box, smaller, as the
+     panel's new look writes them (C.focusHint); the page's focus and the editor's selection repaint it. */
+  let paintInputHint = () => {};
   if (AGENT !== 'Codex') {
     const inputHint = el('div', 'input-hint');
     inputHint.setAttribute('aria-hidden', 'true');
     inputWrap.append(inputHint);
-    const hintNow = () => { if (inputHint.textContent !== input.placeholder) inputHint.textContent = input.placeholder; };
+    const idle = `Ask ${AGENT === 'Claude Code' ? 'Claude' : AGENT}`;
+    let drawn = null;
+    const hintNow = () => {
+      const keys = input.placeholder === idle
+        ? C.focusHint({ selection: !!editorCtx.selection, pageFocused: document.hasFocus(), platform: navigator.platform }) : '';
+      const now = `${input.placeholder}\n${keys}`;
+      if (now === drawn) return;
+      drawn = now;
+      inputHint.classList.toggle('has-keys', !!keys);
+      if (keys) inputHint.replaceChildren(el('span', 'input-hint-words', input.placeholder), el('small', 'input-hint-keys', keys));
+      else inputHint.textContent = input.placeholder;
+    };
+    paintInputHint = hintNow;
     hintNow();
     new MutationObserver(hintNow).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
+    window.addEventListener('focus', hintNow);
+    window.addEventListener('blur', hintNow);
   }
   let marksKey = '';
   function paintMarks() {

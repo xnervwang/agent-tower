@@ -2078,8 +2078,8 @@ async function main() {
               'with agentTower.chat.attachSelection on the selection goes with the message by itself; off, the open file goes instead, and reset the selection goes again', { pillOn, pillOff, pillBack });
             if (selLabel) await chat.click('#addSelection');
             const selChip = await until(() => chat.evaluate(() => [...document.querySelectorAll('#attachments .att-selection')].map((e) => e.textContent).join(' | ')), 10000);
-            check(selLabel === '1 line selected' && /colours\.txt:2/.test(selTip || '') && /colours\.txt:2/.test(selChip || ''),
-              'with text selected in an editor the page offers it as "1 line selected", its file and line in the tooltip, and adding it shows it in the box', { selLabel, selTip, selChip });
+            check(selLabel === '1 line selected' && /^Showing \w+ line 2 of colours\.txt\./.test(selTip || '') && /colours\.txt:2/.test(selChip || ''),
+              'with text selected in an editor the page offers it as "1 line selected", its tooltip saying "Showing OpenCode line 2 of colours.txt" as Claude Code\'s panel words it, and adding it shows it in the box', { selLabel, selTip, selChip });
             if (gapBeforeSplit < 40) {
               const gapAfterSplit = await until(async () => { const g = await logGap(); return g < 40 ? g : null; }, 3000);
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
