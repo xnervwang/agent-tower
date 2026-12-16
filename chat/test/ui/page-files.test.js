@@ -171,3 +171,30 @@ test('the style sheets go in one after another, an address in one made relative 
     assert.deepEqual(fonts, ['node_modules/@vscode/codicons/dist/codicon.ttf'], 'the icon font, where the package has it');
   }
 });
+
+test('a place in the bundle\'s script, as a page\'s error names it, is named in the file it came from', () => {
+  const made = bundle.make(EXT);
+  const lines = made.script.split('\n');
+  for (const [rel, words] of [['chat/media/chat.js', '  function tellBroke(item, err) {'], ['chat/media/kit.js', 'var agentTowerKit = (function () {'], ['src/page/session-row.js', '(function (root, factory) {']]) {
+    const own = fs.readFileSync(path.join(EXT, ...rel.split('/')), 'utf8').split('\n').indexOf(words) + 1;
+    const at = lines.indexOf(words, lines.indexOf(`/* page file: ${rel} */`)) + 1;
+    assert.ok(own > 0 && at > 0, rel);
+    assert.equal(pageFiles.placeIn(made.script, `page.js:${at}:7`), `${rel.split('/').pop()}:${own}:7`, `${rel}, run in a function of its own or not`);
+  }
+  assert.equal(pageFiles.placeIn(made.script, 'chat.js:12:3'), 'chat.js:12:3', 'a place in another file as it is');
+  assert.equal(pageFiles.placeIn(made.script, 'page.js:1:1'), 'page.js:1:1', 'and one before the first file');
+
+  const pkg = packaged();
+  const lines2 = pkg.made.script.split('\n');
+  const at = lines2.indexOf('  function tellBroke(item, err) {') + 1;
+  const own = fs.readFileSync(path.join(CHAT, 'media', 'chat.js'), 'utf8').split('\n').indexOf('  function tellBroke(item, err) {') + 1;
+  const panel = createFakePanel();
+  const logged = [];
+  const conversation = { id: 'ses_place', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, setOption: async () => {} };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(pkg.chat), conversation, listModels: async () => [], respond() {}, log: (l) => logged.push(l) });
+  try {
+    panel.fromPage({ type: 'partBroke', kind: 'text', what: 'TypeError: x', at: `page.js:${at}:22` });
+    assert.deepEqual(logged.filter((l) => /could not draw/.test(l)), [`the chat page of ses_place could not draw a text row: TypeError: x (chat.js:${own}:22)`],
+      'the panel of the package writes the place in chat.js to the log');
+  } finally { chat.dispose(); }
+});

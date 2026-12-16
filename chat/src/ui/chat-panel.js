@@ -2463,7 +2463,8 @@ ${files.scripts}
       case 'partBroke': {
         const line = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
         const kind = /^[\w-]{1,40}$/.test(line(msg.kind, 40)) ? line(msg.kind, 40) : '';
-        const at = line(msg.at, 120);
+        /* In the package the page's scripts are one file; the place is named in the file it came from. */
+        const at = this.pageBundled === true ? pageFiles.place(this.extensionUri && this.extensionUri.fsPath, line(msg.at, 120)) : line(msg.at, 120);
         const who = this.conversation && typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
         const row = kind ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind} row` : 'a row';
         this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);

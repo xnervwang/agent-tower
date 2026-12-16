@@ -160,4 +160,42 @@ function inExtension(folder, file) {
   return path.posix.normalize(['chat', ...FOLDERS[folder], file].join('/'));
 }
 
-module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, bundled, roots, tags, inExtension };
+/* Where each file's text starts in the bundle's script `text`: [[line, file name]], lines counted from 1. Each file
+   follows a comment line naming it ("page file: <path>"), and a file run in a function of its own a line more
+   (build/pack-stage.js). */
+const MARK = /^\/\* page file: (\S+) \*\/$/;
+function starts(text) {
+  const lines = String(text).split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = MARK.exec(lines[i]);
+    if (m) out.push([i + 2 + (/^try \{ \(function \(\) \{$/.test(lines[i + 1] || '') ? 1 : 0), m[1].split('/').pop()]);
+  }
+  return out;
+}
+
+/* A place in the bundle's script as a page's error names it, "page.js:<line>:<column>", as the place in the file it
+   came from, "chat.js:<line>:<column>", by the bundle's `list` of starts; any other place as it is. */
+const AT = new RegExp(`^${BUNDLE.script.replace(/\./g, '\\.')}:(\\d+):(\\d+)$`);
+function placed(list, at) {
+  const m = AT.exec(String(at || ''));
+  if (!m) return at;
+  const part = list.filter((s) => s[0] <= Number(m[1])).pop();
+  return part ? `${part[1]}:${Number(m[1]) - part[0] + 1}:${m[2]}` : at;
+}
+const placeIn = (text, at) => placed(starts(text), at);
+
+/* The same for the bundle in the chat folder `chatDir`, read once. */
+const startsOf = new Map();
+function place(chatDir, at) {
+  if (!AT.test(String(at || '')) || typeof chatDir !== 'string' || !chatDir) return at;
+  const file = path.join(chatDir, ...FOLDERS.bundle, BUNDLE.script);
+  if (!startsOf.has(file)) {
+    let list = [];
+    try { list = starts(fs.readFileSync(file, 'utf8')); } catch (_) { list = []; }
+    startsOf.set(file, list);
+  }
+  return placed(startsOf.get(file), at);
+}
+
+module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, bundled, roots, tags, inExtension, starts, placeIn, place };
