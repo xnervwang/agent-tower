@@ -830,9 +830,10 @@
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
- *                    Claude Code's Edit and MultiEdit give `display.patch`, { path, rows: [{ k, t, o?, n? }], added,
- *                    removed, more? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`) and the new
- *                    (`n`), { k: '@', t: '' } between two runs; a declined edit and an older transcript give none.
+ *                    Claude Code's Edit, MultiEdit and Write give `display.patch`, { path, rows: [{ k, t, o?, n? }], added,
+ *                    removed, more?, written? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`)
+ *                    and the new (`n`), { k: '@', t: '' } between two runs; a Write's also has `written`, the text its
+ *                    result says it wrote, left out over 20000 characters; a declined edit and an older transcript give none.
  *                    A Codex command gives `display.durationMs` and `display.processId`, how long it ran and its process
  *                    as Codex gives them (null when not). A Codex MCP call that did not fail gives `display.mcp`,
  *                    { content: its result's content blocks as the tool gave them, a block too large marked
@@ -1207,8 +1208,10 @@
  *   setShownIn       optional (Claude Code): setShownIn(pids), the conversation host telling the conversation which
  *                    windows are attached to it now, by their extension hosts' pids in the order they attached, with
  *                    setShown(); its session row's own process (`procs`, kind 'here') then names the last of them as its
- *                    `host`, and none while none is attached. Never told, as in a window, the row names the extension
- *                    host that started the process.
+ *                    `host`, and while none is attached the last one that was attached while the same program ran (none
+ *                    for a program no window was attached to). A process whose last window left less than the idle time
+ *                    ago is not idle. Never told, as in a window, the row names the extension host that started the
+ *                    process.
  *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
  *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
  *                    conversation host it is a call, a Promise of the same.

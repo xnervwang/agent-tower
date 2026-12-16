@@ -14,7 +14,9 @@
  *   numbers; a write the change it makes to the file, numbered. A line removed is marked with a minus sign (signOf).
  *   Under the question go the file's folder and, for a write, what it does to the file: it creates the file,
  *   overwrites it or empties it, or, when the file could not be read, one of two (fileEffect); then the lines it adds
- *   and removes, unless the change is a whole new file.
+ *   and removes, unless the change is a whole new file. A long folder is cut in its middle to "…" (folderShown) and
+ *   its box shows a few lines at most; cut, its box takes the focus and then shows the whole folder, scrolling
+ *   (paintFolder).
  * - Changes of it rejected one at a time in its diff tab: the host says how many of Claude's changes there are
  *   (`total`) and how many were rejected, with the change that is left (a 'diffReview' message, reviewOf). The card
  *   then says so (reviewNote) and shows what is left, its own lines counted; Show Claude's version shows the change
@@ -101,6 +103,122 @@
     };
     const shown = typeof inFolder === 'function' ? String(inFolder(p) || '') : p;
     return dir(shown) || dir(p);
+  }
+
+  /* Folder `folder` cut after each slash or backslash, the pieces the card's folder line may wrap between, as the
+     panel's new look wraps a path: "/a/b" is "/", "a/" and "b". */
+  function folderParts(folder) {
+    return String(folder || '').split(/(?<=[\\/])/).filter(Boolean);
+  }
+
+  /* The letters of a folder the card keeps before and after the "…" it cuts a longer one to. */
+  const FOLDER_HEAD = 50;
+  const FOLDER_TAIL = 80;
+  /* Folder `folder` in full as the card writes it: an ellipsis of its own name written <U+2026>, so that it is not taken
+     for the one the card cuts with. */
+  function folderWhole(folder) {
+    return String(folder || '').replaceAll('…', '<U+2026>');
+  }
+  /* Folder `folder` as the card shows it while its box is not open: one longer than FOLDER_HEAD and FOLDER_TAIL letters
+     together keeps the first and the last of them with "…" between, the "…" taking the names it cuts into up to the
+     slashes on either side, as the panel's new look shortens a path. */
+  function folderShown(folder) {
+    const all = Array.from(folderWhole(folder));
+    if (all.length <= FOLDER_HEAD + FOLDER_TAIL) return all.join('');
+    let head = all.slice(0, FOLDER_HEAD).join('');
+    let tail = all.slice(-FOLDER_TAIL).join('');
+    const h = Math.max(head.lastIndexOf('/'), head.lastIndexOf('\\'));
+    const t = tail.search(/[\\/]/);
+    if (h >= 0 && t >= 0) {
+      head = head.slice(0, h + 1);
+      tail = tail.slice(t);
+    }
+    return `${head}…${tail}`;
+  }
+
+  /* The folder boxes drawn (paintFolder), each with { doc, words, full, shown, open }, and the observer that tells when
+     one's words outgrow it. */
+  const folders = new WeakMap();
+  const folderOwner = new WeakMap();
+  let folderWatch = null;
+  /* Marks box `box` as cut, so that it takes the focus, when its folder is shortened or its words are taller than it,
+     or while it is open. */
+  function markFolder(box) {
+    const s = folders.get(box);
+    if (!s) return;
+    const taller = s.words.offsetHeight > box.clientHeight + 1;
+    if (s.open || s.shown !== s.full || taller) {
+      box.tabIndex = 0;
+      box.setAttribute('data-cut', '');
+    } else {
+      box.removeAttribute('tabindex');
+      box.removeAttribute('data-cut');
+    }
+  }
+  function drawFolder(s) {
+    const text = s.open ? s.full : s.shown;
+    s.words.replaceChildren(...folderParts(text).flatMap((t, i) => [...(i ? [s.doc.createElement('wbr')] : []), s.doc.createTextNode(t)]));
+  }
+  /*
+   * Draws folder `folder` into the card's folder box `box` (chat.css .cc-file-dir), with document `doc`: its words in a
+   * span of their own (.cc-file-words), with a place to wrap after each slash, cut short by folderShown. Cut short or
+   * too tall for the box, the box takes the focus; while it has it, it shows the whole folder in the height it had, and
+   * scrolls, Up and Down by a line, as the panel's new look opens a cut path. A press of the mouse does not focus it, so
+   * that a drag selects its words. An empty `folder` stops watching the box.
+   */
+  function paintFolder(box, folder, doc) {
+    let s = folders.get(box);
+    if (!folder) {
+      if (s && folderWatch) { folderWatch.unobserve(box); folderWatch.unobserve(s.words); }
+      return;
+    }
+    if (!s) {
+      s = { doc, words: doc.createElement('span'), full: null, shown: '', open: false };
+      s.words.className = 'cc-file-words';
+      box.replaceChildren(s.words);
+      box.setAttribute('role', 'note');
+      folders.set(box, s);
+      folderOwner.set(s.words, box);
+      box.addEventListener('focus', () => {
+        s.open = true;
+        box.style.height = `${box.getBoundingClientRect().height}px`;
+        box.setAttribute('data-open', '');
+        drawFolder(s);
+        markFolder(box);
+      });
+      box.addEventListener('blur', () => {
+        s.open = false;
+        box.style.height = '';
+        box.removeAttribute('data-open');
+        box.scrollTop = 0;
+        drawFolder(s);
+        markFolder(box);
+      });
+      box.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const view = doc.defaultView;
+        const line = (view && parseFloat(view.getComputedStyle(box).lineHeight)) || 18;
+        box.scrollBy(0, e.key === 'ArrowDown' ? line : -line);
+      });
+      box.addEventListener('mousedown', () => {
+        if (s.open || box.getAttribute('tabindex') == null) return;
+        box.removeAttribute('tabindex');
+        setTimeout(() => markFolder(box), 0);
+      });
+    }
+    const view = doc.defaultView;
+    if (!folderWatch && view && typeof view.ResizeObserver === 'function') {
+      folderWatch = new view.ResizeObserver((list) => { for (const e of list) markFolder(folders.has(e.target) ? e.target : folderOwner.get(e.target)); });
+    }
+    if (folderWatch) { folderWatch.observe(box); folderWatch.observe(s.words); }
+    const full = folderWhole(folder);
+    if (s.full !== full) {
+      s.full = full;
+      s.shown = folderShown(folder);
+      drawFolder(s);
+    }
+    markFolder(box);
   }
 
   /* A row of a change without its line numbers. */
@@ -298,6 +416,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS };
 }));

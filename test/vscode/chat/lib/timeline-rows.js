@@ -14,6 +14,8 @@
  *     after its time;
  *   - a thinking row's room after a reply's text and after an open call, and before a call and a reply's text, as in
  *     the Claude Code panel's new look;
+ *   - the line joining the steps stops short of each dot, so nothing of it shows inside a hollow ring, and the rows on
+ *     it never overlap, so no stretch of it is drawn twice;
  *   - the subagent filter's pill is named and hovered in the same words whichever view it shows, and a subagent that
  *     ended with none of its steps says in the agent map that its transcript isn't available.
  */
@@ -50,6 +52,33 @@ async function run(t) {
   /* Scrolls the log so that your last message is at its top. */
   const toLast = (f) => f.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); const l = document.getElementById('log');
     if (u) l.scrollTop += u.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
+  /* The line through the steps after your last message: for each step, its place in its run, its dot's middle, where
+     its line starts and ends or the stretch it leaves clear (from the row's top), and how far the row overlaps the
+     row shown above it. */
+  const stepLines = (f) => f.evaluate(() => {
+    const px = (v) => parseFloat(v) || 0;
+    const u = [...document.querySelectorAll('#log .msg.user')].pop();
+    const out = [];
+    let above = null;
+    for (let n = u && u.nextElementSibling; n; n = n.nextElementSibling) {
+      if (!n.getClientRects().length) continue;
+      const box = n.getBoundingClientRect();
+      if (n.dataset.steps) {
+        const b = getComputedStyle(n, '::before'), a = getComputedStyle(n, '::after');
+        const clear = /([\d.]+)px, (?:rgba\(0, 0, 0, 0\)|transparent) 0px, (?:rgba\(0, 0, 0, 0\)|transparent) ([\d.]+)px/.exec(a.backgroundImage);
+        out.push({ id: n.dataset.id, steps: n.dataset.steps, dot: px(b.top) + px(b.height) / 2, top: px(a.top), end: px(a.top) + px(a.height),
+          clear: clear ? [Number(clear[1]), Number(clear[2])] : null, over: above ? Math.round((above.bottom - box.top) * 100) / 100 : 0 });
+      }
+      above = box;
+    }
+    return out;
+  });
+  /* As the Claude Code panel's new look draws its rail: the line stops 7px short of each dot's middle, above it and
+     below it, and no row on it overlaps the one above, so no stretch of it is drawn twice. */
+  const linesClear = (rows) => rows.length > 1 && rows.every((r) => r.over <= 0.5 && (
+    r.steps === 'first' ? Math.abs(r.top - (r.dot + 7)) <= 1
+      : r.steps === 'last' ? Math.abs(r.end - (r.dot - 7)) <= 1
+        : r.top === 0 && !!r.clear && Math.abs(r.clear[0] - (r.dot - 7)) <= 1 && Math.abs(r.clear[1] - (r.dot + 7)) <= 1));
 
   // TT1. Commands moved to the background, and how each ended.
   await part('the background row checks', async () => {
@@ -77,9 +106,12 @@ async function run(t) {
       'once one was stopped, its row has a grey hollow ring', { row: r.sleep, muted: r.muted });
     check(!!r.docs && r.docs.done && !r.docs.failed && !r.docs.stopped && !r.docs.runs && r.docs.width === 0 && r.docs.background !== clear && r.docs.background !== r.fail,
       'one that completed keeps the row\'s own dot', r.docs);
+    const lines = await stepLines(f);
+    check(went && lines.length === 4 && linesClear(lines),
+      'the line joining the four rows stops 7px short of each dot\'s middle, above it and below it, as the Claude Code panel\'s new look draws its rail, so nothing of it shows inside the hollow rings', lines);
     await toLast(f);
-    await shot('tt01-background-ends', { features: ['background row ends'], part: EDITOR,
-      expect: 'A turn of four bash rows, each opened to its command and "Started in the background.": "Start npm run watch in the background" starts with a small hollow ring in the running blue (a circle line with the page\'s background inside), "Start npm test in the background" with a solid red dot, "Start sleep 900 in the background" with a grey hollow ring, "Start make docs in the background" with the solid green dot of a finished call; a line joins the four dots. The reply under them says npm run watch is still running, and the pill under the box reads "1 command".' });
+    await shot('tt01-background-ends', { features: ['background row ends', 'step line gaps'], part: EDITOR,
+      expect: 'A turn of four bash rows, each opened to its command and "Started in the background.": "Start npm run watch in the background" starts with a small hollow ring in the running blue (a circle line with the page\'s background inside), "Start npm test in the background" with a solid red dot, "Start sleep 900 in the background" with a grey hollow ring, "Start make docs in the background" with the solid green dot of a finished call; a thin line joins the four dots, stopping a few pixels short of each dot above and below it, so that nothing of it shows inside either ring. The reply under them says npm run watch is still running, and the pill under the box reads "1 command".' });
     await send(f, 'Demo: page-bg-last');
     const ended = await until(async () => { const x = await read(); return x.watch && !x.watch.runs ? x.watch : null; }, 10000);
     check(!!ended && ended.width === 0 && ended.background !== clear, 'when the running one ends, its ring gives way to the row\'s own dot', ended);
@@ -135,9 +167,12 @@ async function run(t) {
     const near = (v, want) => typeof v === 'number' && Math.abs(v - want) <= 1.5;
     check(went && near(m.wordsToThink, 30.3) && near(m.thinkToCall, 30) && near(m.callToThink, 24.1) && near(m.thinkToWords, 30.3),
       'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s words and 24px below an open call\'s box, and the call after it and the reply\'s words are 30px below its dot', m);
+    const lines = await stepLines(f);
+    check(went && lines.length === 3 && linesClear(lines),
+      'the thinking row under the open call meets the call\'s row without overlapping it, so the line through them is not drawn twice there, and it stops 7px short of each dot', lines);
     await toLast(f);
-    await shot('tt03-thinking-rows', { features: ['thinking row spacing'], part: EDITOR,
-      expect: 'A turn: the reply line "The folder holds README.md, notes.txt and src with sum.js in it.", then a thinking row with a grey dot ("Thought for 1s" and an arrow), a bash row "Show the sum" with a green dot, opened to its box with "$ cat src/sum.js" and its output, a second thinking row under that box, and the reply "The sum adds its two numbers and returns the total." Spaced as in the Claude Code panel\'s new look: each thinking row\'s dot is about 30px below the reply\'s words above it, and about 24px below the bash row\'s open box; the bash row\'s dot and the last reply\'s words are about 30px below the thinking row\'s dot over them. So the empty room above a thinking row is not the same as below it.' });
+    await shot('tt03-thinking-rows', { features: ['thinking row spacing', 'step line gaps'], part: EDITOR,
+      expect: 'A turn: the reply line "The folder holds README.md, notes.txt and src with sum.js in it.", then a thinking row with a grey dot ("Thought for 1s" and an arrow), a bash row "Show the sum" with a green dot, opened to its box with "$ cat src/sum.js" and its output, a second thinking row under that box, and the reply "The sum adds its two numbers and returns the total." Spaced as in the Claude Code panel\'s new look: each thinking row\'s dot is about 30px below the reply\'s words above it, and about 24px below the bash row\'s open box; the bash row\'s dot and the last reply\'s words are about 30px below the thinking row\'s dot over them. So the empty room above a thinking row is not the same as below it. The thin line down the left side that joins the three dots is one even grey, with no brighter stretch where the open box ends, and stops a few pixels short of each dot.' });
   });
 
   // TT4. The subagent filter's pill, and a subagent whose transcript was not read.

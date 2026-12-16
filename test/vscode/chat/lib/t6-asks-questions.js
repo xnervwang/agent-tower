@@ -18,11 +18,20 @@
  * them. One question: its header heads the card, with no title. Closed with the card's ×, its row says Dismissed. After
  * a reload the conversation, read again from its transcript, shows both rows as they were: the answers ticked, the
  * other Dismissed, and no failed call in their place.
+ *
+ * Its sizes and inks, as the panel's new look draws them: the headers at 12px (12/13 of the chat's 13px text) and 28px
+ * high, the one shown in a brighter ink than the one not; each answer 48px high with its description, Other 32px, the
+ * name in a medium weight and brighter than the page's text, the description at 12.09px, the round button 16px; Next
+ * question, held, 28px high in a medium weight on a faint fill with no edge; 12px at the card's sides on a page 400px
+ * wide or more, and 8px on a page narrower than that; 10px above and below while it is not folded, and not when it is;
+ * the second header 2px and 3% of the head row's width less 3px (from .3 to .9 of the headers' 12px) after the first.
  */
 const { open } = require('./t6-asks-claude');
 const Q = require('../helper/stand-in-turns/t6-asks-questions');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+/* The chat's group about this wide, a page under 400px wide, as when an editor is open beside the chat. */
+const NARROW_GROUP = 395;
 const TURN = '[turn:t6-asks-questions]';
 
 /* The question card waiting above the message box, and the call's row in the log. */
@@ -86,6 +95,52 @@ function readCard() {
   };
 }
 
+/* The sizes and inks of the question card waiting above the message box, read as the page draws them: its headers,
+   the answers of the question shown, its main button and its sides. A colour is given by how far it stands from the
+   card's background (its contrast ratio), so that "brighter" reads the same in a dark theme and a light one. */
+function readSizes() {
+  const card = document.querySelector('.question.cc-ask.docked');
+  if (!card) return null;
+  const cs = (n) => getComputedStyle(n);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  /* A CSS colour as the four bytes it paints. */
+  const rgba = (c) => { g.clearRect(0, 0, 1, 1); g.fillStyle = 'rgba(0, 0, 0, 0)'; g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
+  const lum = (x) => { const f = (v) => { const u = v / 255; return u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(x[0]) + 0.7152 * f(x[1]) + 0.0722 * f(x[2]); };
+  const bg = rgba(cs(card).backgroundColor);
+  const contrast = (c) => { const a = lum(rgba(c)), b = lum(bg); return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100; };
+  const shown = (n) => !!n && n.getClientRects().length > 0;
+  const h = (n) => Math.round(n.getBoundingClientRect().height * 10) / 10;
+  const tabs = [...card.querySelectorAll('.q-card-head .q-tab')].filter(shown).map((t) => ({ label: t.textContent.trim(), active: t.classList.contains('active'),
+    answered: t.classList.contains('answered'), size: cs(t).fontSize, height: h(t), weight: Number(cs(t).fontWeight), contrast: contrast(cs(t).color) }));
+  const field = [...card.querySelectorAll('.q-field')].find((b) => !b.hidden && shown(b));
+  const options = field ? [...field.querySelectorAll('label.q-option')].filter(shown).map((o) => {
+    const input = o.querySelector('input:not(.q-other)');
+    const name = input && input.nextElementSibling;
+    const hint = o.querySelector('.q-hint');
+    const ib = input ? input.getBoundingClientRect() : null, nb = name ? name.getBoundingClientRect() : null;
+    return { name: name ? name.textContent.trim() : '', height: h(o), nameWeight: name ? Number(cs(name).fontWeight) : 0, nameSize: name ? cs(name).fontSize : '',
+      nameContrast: name ? contrast(cs(name).color) : 0, hint: shown(hint) ? { size: cs(hint).fontSize, contrast: contrast(cs(hint).color) } : null,
+      mark: ib ? { width: Math.round(ib.width * 10) / 10, height: Math.round(ib.height * 10) / 10, onName: !!nb && Math.abs((ib.top + ib.bottom) / 2 - (nb.top + nb.bottom) / 2) <= 1.5 } : null };
+  }) : [];
+  const submit = card.querySelector('.q-submit');
+  const sb = submit ? cs(submit) : null;
+  const head = card.querySelector('.q-card-head');
+  const shownTabs = [...card.querySelectorAll('.q-card-head .q-tab')].filter(shown);
+  const [t1, t2] = shownTabs;
+  return {
+    block: { top: cs(card).paddingTop, bottom: cs(card).paddingBottom }, folded: card.classList.contains('q-folded'),
+    spacing: t2 ? { row: head.clientWidth, margin: parseFloat(cs(t2).marginLeft), gap: cs(t1.parentElement).columnGap, container: cs(head).containerType,
+      between: Math.round((t2.getBoundingClientRect().left - t1.getBoundingClientRect().right) * 10) / 10 } : null,
+    text: contrast(cs(document.body).color), page: document.documentElement.clientWidth, side: { left: cs(card).paddingLeft, right: cs(card).paddingRight },
+    tabs, options,
+    submit: submit ? { words: submit.textContent.replace(/\s+/g, ' ').trim(), off: submit.disabled, height: h(submit), weight: Number(sb.fontWeight), fill: rgba(sb.backgroundColor)[3],
+      outline: sb.outlineStyle, edge: Math.max(...['Top', 'Right', 'Bottom', 'Left'].map((k) => (sb[`border${k}Style`] === 'none' ? 0 : rgba(sb[`border${k}Color`])[3]))) } : null,
+  };
+}
+
 /* The question rows of the log, answered or not, with what each has ticked. */
 function readAsked() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -130,6 +185,42 @@ async function run(t) {
     check(first.submit.startsWith('Next question') && first.submitOff, 'while no choice is picked, Next question cannot be pressed', { submit: first.submit, disabled: first.submitOff });
     check(first.fits, 'the card is no wider than the page, and the page has no scroll bar across it', first.width);
     check(first.row === '2 questions', 'the call\'s row in the log is named "2 questions"', first);
+
+    // Q1b. Its sizes and inks, as the panel's new look draws them.
+    const near = (a, b, d) => Math.abs(a - b) <= d;
+    const look = await f.evaluate(readSizes);
+    if (check(!!look && look.tabs.length === 2 && look.options.length === 3 && !!look.submit, 'the card has its two headers, three answers and its main button to measure', look)) {
+      const [shownTab, otherTab] = look.tabs;
+      check(look.tabs.every((x) => x.size === '12px' && near(x.height, 28, 1) && x.weight === 500),
+        "each header is at 12px for the chat's 13px text, in a medium weight, and 28px high with its line", look.tabs);
+      check(shownTab.active && !otherTab.active && shownTab.contrast > otherTab.contrast, 'the header shown is in a brighter ink than the one not shown', look.tabs);
+      const [tea, coffee, other] = look.options;
+      check(near(tea.height, 48, 1) && near(coffee.height, 48, 1) && near(other.height, 32, 1),
+        'an answer with its description is 48px high, and Other, with none, 32px', look.options.map((o) => ({ name: o.name, height: o.height })));
+      check(look.options.every((o) => o.nameWeight === 500 && o.nameSize === '13px' && o.nameContrast > look.text),
+        "each answer's name is at 13px in a medium weight, in an ink brighter than the page's text", { text: look.text, names: look.options.map((o) => ({ name: o.name, weight: o.nameWeight, size: o.nameSize, contrast: o.nameContrast })) });
+      check([tea, coffee].every((o) => !!o.hint && near(parseFloat(o.hint.size), 12.09, 0.05)), 'a description is at .93 of the text, 12.09px', [tea.hint, coffee.hint]);
+      check(look.options.every((o) => !!o.mark && o.mark.width === 16 && o.mark.height === 16 && o.mark.onName),
+        "each round button is 16px across, on its name's line", look.options.map((o) => o.mark));
+      const b = look.submit;
+      check(b.off && /^Next question/.test(b.words) && near(b.height, 28, 0.5) && b.weight === 500 && b.fill > 0 && b.fill < 64 && b.outline === 'none' && b.edge === 0,
+        'Next question, held while nothing is picked, is 28px high in a medium weight on a faint fill, with no edge and no dashed line', b);
+      const wantSide = look.page >= 400 ? '12px' : '8px';
+      check(look.side.left === wantSide && look.side.right === wantSide, `on a page ${look.page}px wide the card keeps ${wantSide} at its sides`, look.side);
+      check(!look.folded && look.block.top === '10px' && look.block.bottom === '10px', 'not folded, the card keeps 10px above and below', look.block);
+      const sp = look.spacing;
+      const want = sp ? Math.min(Math.max(0.3 * 12, (3 * sp.row) / 100 - 3), 0.9 * 12) : 0;
+      check(!!sp && sp.container === 'inline-size' && sp.gap === '2px' && near(sp.margin, want, 0.3) && near(sp.between, want + 2, 0.6),
+        `the second header is 2px and ${Math.round(want * 10) / 10}px after the first: 3% of the ${sp ? sp.row : '?'}px head row less 3px, between .3 and .9 of the 12px text`, sp);
+    }
+    await f.locator('.question.docked .q-card-fold').first().click();
+    const folded = await until(async () => { const r = await f.evaluate(readSizes); return r && r.folded ? r : null; }, 5000, 100);
+    check(!!folded && folded.block.top !== '10px' && folded.block.bottom !== '10px', 'folded to its head row, it does not keep the 10px above and below', folded && folded.block);
+    await f.locator('.question.docked .q-card-fold').first().click();
+    const unfolded = await until(async () => { const r = await f.evaluate(readCard); return r.card && r.question === 'Which drink?' && r.options.length === 2 ? r : null; }, 5000, 100);
+    check(!!unfolded, 'unfolded again, the card shows its question and choices', unfolded || await cardNow());
+    await picture('claude-ask-07-sizes', { features: ['claude-question-card-sizes'],
+      expect: 'The question card right above the message box, nothing picked yet, with as much room above its first row as below its last. Its first row: "○ Drink" underlined and in a brighter white than "○ Color", both in small text with about 13 pixels between them on this wide card, the row taller than the text with room above and below the words. Under the question "Which drink?" the answers "1 ○ Tea" with "Tea" under it in grey, "2 ○ Coffee" with "Hot and strong", and "3 ○ Other": each name a little heavier and brighter than plain text, the grey description well under its name, the number and the small round button level with the name, not centred between the name and its description. The main button "Next question" across the card on a faint grey fill with rounded corners, its words grey. Not: a dashed or solid outline round the main button.' });
 
     // Q2. Tea answers the first and goes on to the second by itself; back on the first, Next question holds the count.
     await f.locator('.question.docked .q-field:not([hidden]) label.q-option', { hasText: 'Tea' }).first().click();
@@ -184,6 +275,23 @@ async function run(t) {
     check(single.fits, 'that card too is no wider than the page', single.width);
     await picture('claude-ask-04-one', { features: ['claude question card'],
       expect: 'The card above the message box now has one question: its first row is the header "Ship" in bold grey with the fold arrow and the × at the right of that row and no title, then "Ship it now?" in bold and the choices "1 Yes" with "Ship today" and "2 No" with "Wait for the review" in grey under them, and "3 Other". The main button reads "Submit answer". The row over it in the log is named "Question".' });
+
+    // Q5b. On a page under 400px wide the card keeps 8px at its sides.
+    const share = await page.evaluate((w) => { const e = document.querySelector('#workbench\\.parts\\.editor'); const all = e ? e.getBoundingClientRect().width : 0;
+      return all > 0 ? Math.min(0.8, Math.max(0.15, w / all)) : 0.3; }, NARROW_GROUP);
+    await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
+    f = await until(c.pageOf, 20000) || f;
+    const narrow = await until(async () => { const r = await f.evaluate(readSizes); return r && r.page < 400 ? r : null; }, 15000, 300);
+    check(!!narrow && narrow.side.left === '8px' && narrow.side.right === '8px', 'on a page under 400px wide the card keeps 8px at its sides, as the panel\'s new look does',
+      narrow ? { page: narrow.page, side: narrow.side } : await f.evaluate(readSizes));
+    const thin = await f.evaluate(readCard);
+    check(!!thin && thin.card && thin.fits, 'and the card is still no wider than the page', thin && thin.width);
+    if (narrow) {
+      await picture('claude-ask-08-narrow', { features: ['claude-question-card-sizes'],
+        expect: 'The Claude Code chat squeezed into the left part of the editor area, under 400 pixels wide, an empty editor group to its right. The card with "Ship it now?" right above the message box, as wide as the message box: its words start 8 pixels inside its left edge and the main button "Submit answer" ends 8 pixels inside its right edge. No scroll bar across the bottom of the chat.' });
+    }
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => false);
+    f = await until(c.pageOf, 20000) || f;
     await f.locator('.question.docked .q-card-close').first().click();
     const two = await ended(Q.UNANSWERED);
     const dismissed = two ? two.rows.find((r) => r.questions.includes('Ship it now?')) : null;

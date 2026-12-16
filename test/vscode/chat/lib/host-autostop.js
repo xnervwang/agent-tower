@@ -41,7 +41,8 @@ const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 /* t: { check, shot, until, sleep, frameWith, open, home, folder, env, log, termLog }: open() a window of this step's own on
    home `home` with environment `env`, as lib/window.js open() returns it with ext() for the chat's handle; `log` and
-   `termLog` the stand-in's logs of the window's channel and of the terminal. */
+   `termLog` the stand-in's logs of the window's channel and of the terminal; `out` the run's results folder, which
+   gets a picture of this step's window when its conversations do not start. */
 async function run(t) {
   const { check, shot, until, sleep, frameWith, home, folder, env, log, termLog } = t;
   if (process.platform !== 'linux') { console.log('  note  host-autostop runs on Linux: the terminal is script(1), and the session record\'s start is read from /proc'); return; }
@@ -66,17 +67,30 @@ async function run(t) {
   };
   const tabs = (b) => b.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`);
-  /* A new Claude Code conversation in window `b` that has played the stand-in's turn: its id and page, or null. */
+  /* What a chat page says of itself, for a check that fails: its state, the end of its log and what its box holds. */
+  const stateOf = (f) => f.evaluate(() => {
+    const log = document.getElementById('log'), input = document.getElementById('input');
+    return { status: document.body.dataset.status || '', agent: document.body.dataset.agent || '', input: input ? input.value : null,
+      log: log ? log.textContent.replace(/\s+/g, ' ').trim().slice(-400) : null };
+  }).catch((e) => ({ error: String((e && e.message) || e).slice(0, 200) }));
+  /* A new Claude Code conversation in window `b` that has played the stand-in's turn: { id, f }, or { why, ... } saying
+     where it stopped. */
   const fresh = async (b, words) => {
     const known = ((await tabs(b)) || []).map((x) => x.id);
     await b.call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
     const id = await until(async () => { const x = ((await tabs(b)) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
-    const f = id ? await until(() => pageOf(b, id), 30000) : null;
-    if (!f) return null;
+    if (!id) return { why: 'no new tab', tabs: await tabs(b) };
+    const f = await until(() => pageOf(b, id), 30000);
+    if (!f) return { why: 'no chat page', id, frames: b.page.frames().map((x) => x.url().slice(0, 80)) };
+    /* The words are taken once the box no longer holds them; an Enter the page did not take leaves them there, with a
+       new line after them. */
     await f.fill('#input', words);
     await f.press('#input', 'Enter');
+    const went = !!await until(() => f.evaluate((x) => (!document.getElementById('input').value.includes(x) ? true : null), words).catch(() => null), 10000, 200);
     const ended = await until(() => f.evaluate((closing) => (document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes(closing)) || null, TURN.closing), 60000, 500);
-    return ended ? { id, f } : null;
+    if (ended) return { id, f };
+    return { why: went ? 'the turn did not end' : 'the box did not let the words go', id, received: lines(log).filter((l) => typeof l.received === 'string').map((l) => [l.pid, l.received.slice(0, 60)]),
+      started: lines(log).filter((l) => Array.isArray(l.args)).map((l) => [l.pid, l.args.includes(id), l.args.includes('--input-format')]), page: await stateOf(f) };
   };
   const rowOf = async (b, id) => ((await b.ext('return api.test.sessions();').catch(() => null)) || []).find((r) => r.id === id) || null;
   try {
@@ -90,8 +104,12 @@ async function run(t) {
 
     // HA2. Release notes and its lead, Autostop lead, each with a turn of the stand-in in the host.
     const notes = await fresh(w, 'Show me the three calls.');
-    const lead = notes ? await fresh(w, 'Reply when you are told something.') : null;
-    if (!check(!!notes && !!lead, 'host-autostop: two Claude Code conversations open in tabs of their own and each plays the stand-in\'s turn', { notes: notes && notes.id, lead: lead && lead.id })) return;
+    const lead = notes.f ? await fresh(w, 'Reply when you are told something.') : null;
+    if (!check(!!notes.f && !!lead && !!lead.f, 'host-autostop: two Claude Code conversations open in tabs of their own and each plays the stand-in\'s turn',
+      { notes: notes.f ? notes.id : notes, lead: lead && (lead.f ? lead.id : lead) })) {
+      if (t.out) await w.page.screenshot({ path: path.join(t.out, 'host-autostop-failed.png') }).catch(() => {});
+      return;
+    }
     const C = notes.id, L = lead.id;
     await w.ext('return api.test.rename(arg.id, arg.title);', { id: C, title: 'Release notes' }).catch(() => {});
     await w.ext('return api.test.rename(arg.id, arg.title);', { id: L, title: 'Autostop lead' }).catch(() => {});

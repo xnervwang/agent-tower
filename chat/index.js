@@ -76,7 +76,7 @@ const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
-const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
+const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
@@ -158,6 +158,7 @@ const { createOutside } = require('./src/opencode/outside');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
+const { recentRows } = require('./src/host/recent-rows');
 const { createRestoredNames } = require('./src/host/restored-names');
 const windowEntries = require('./src/shared/window-entries');
 const windowSessions = require('./src/host/window-sessions');
@@ -328,8 +329,9 @@ function start(context, log, gate, channel, core) {
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
      are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
      sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
-     trust to reach Codex (`turn`). */
+     trust to reach Codex (`turn`). While one waits for the dialog, its conversation's page says so (`codexTrustWait`). */
   const codexReady = { wait: async () => {}, turn: async () => {} };
+  const codexTrustWait = createTrustWait();
   const beforeCodex = () => {
     usedEngine('codex');
     Promise.resolve().then(() => codexReady.wait()).catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -604,7 +606,7 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(),
         tell,
       });
-      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn());
+      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
          choose, is not kept. */
@@ -735,6 +737,7 @@ function start(context, log, gate, channel, core) {
     onTrusted: () => trustReload.run() });
   codexReady.wait = () => codexPlan.beforeConversation();
   codexReady.turn = async () => { await codexPlan.beforeConversation(); await trustReload.settled(); };
+  subs.push(codexTrustWait.from(codexPlan));
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -979,6 +982,8 @@ function start(context, log, gate, channel, core) {
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
       addMcpServer: (o) => claudeMcpAdd.add(o),
+      /* While its sign-in page covers the conversation, Ctrl+F is VS Code's (src/host/find-bar-tab.js). */
+      onSignIn: () => noteRename(),
       /* The page takes its commands again when the command menu's Switch account and Sign out come or go. */
       onCommands: () => chat.postCommands(),
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
@@ -1155,6 +1160,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
+    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
+    if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
@@ -2127,13 +2134,15 @@ function start(context, log, gate, channel, core) {
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
       .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
+        ...(marks.withoutMarks(r.title || '') ? {} : { untitled: true, engine: r.engine || 'opencode' }), ...(Number(r.lastUserAt) > 0 ? { sent: true } : {}),
         ...(r.status === 'waiting' ? { waiting: true } : {}) }));
   }
   /* The recent conversations of the empty page, each marked while it waits for the user, as Claude Code's panel marks it
-     Needs input: a question or permission in this window, or one the engine lists as waiting. */
+     Needs input: a question or permission in this window, or one the engine lists as waiting. A conversation with no
+     title that the user has not written in is not among them (recent-rows.js). */
   const recentConversations = (except) => folderConversations().then((l) => {
     const here = new Map(manager.list().map((s) => [s.sessionId, s]));
-    return l.filter((r) => r.id !== except).slice(0, 5).map((r) => {
+    return recentRows(l, { except, max: 5, sent: (r) => { const s = here.get(r.id); return !!s && Number(s.lastUserAt) > 0; } }).map((r) => {
       const s = here.get(r.id);
       return (s ? asking(s) : r.waiting) ? { ...r, waiting: true } : { ...r, waiting: undefined };
     });

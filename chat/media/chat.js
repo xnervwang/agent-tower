@@ -6159,7 +6159,7 @@
      review in the diff tab rejected, with Show or Hide Claude's version. */
   function paintFileCard(entry, file) {
     if (!file) {
-      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; }
+      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
       return;
     }
     if (!entry.fileLine) {
@@ -6181,8 +6181,10 @@
     }
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
-    put(entry.fileDir, file.folder);
+    /* The folder wraps after its slashes, a long one cut in its middle and opened by the focus (RC.paintFolder). */
+    RC.paintFolder(entry.fileDir, file.folder, document);
     entry.fileDir.title = (entry.item && entry.item.request && entry.item.request.path) || '';
+    entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
     const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
     entry.fileEffect.hidden = !said.length;
@@ -13409,6 +13411,10 @@
       noteAsks();
     }
   });
+  /* An Enter or a click on the send button before the page has heard from the host, the one pressed before this script
+     ran included, is done once it has (media/early-send.js): told each message's type after the listener above. */
+  const ES2 = window.EarlySend ? window.EarlySend.create({ win: window, input, form, update: () => updateMenu(), keeper: window.ChatEarlyKeys }) : null;
+  if (ES2) window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));
 
   const saved = api.getState();
   /* The sidebar's pages share one saved state: a draft saved there for another conversation is not this one's, and the

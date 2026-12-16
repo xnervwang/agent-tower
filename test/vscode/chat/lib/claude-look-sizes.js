@@ -10,11 +10,13 @@
  * with its line, the five efforts and Ultracode:
  *   the model popup        each model's row 43px high at the usual 13px, its name's lines 1em + 5px and its line's
  *                          the font and 2px; the popup 60% of the view high, at least 34em and at most 44em, within the
- *                          room over the box; the list, "Model" at its top, scrolling in what Effort and Ultracode under
- *                          it leave, 62px at that size
+ *                          room over the box; the list, "Model" at its top in 12px and weight 500, scrolling in what
+ *                          Effort and Ultracode under it leave, 62px at that size, the line over them set in by 12px
  *   an MCP call's box      a turn (helper/stand-in-turns/claude-look-sizes.js) runs a Bash command and then the editor's
  *                          getDiagnostics: the problems' box in 12px, the command's in .85em, both in the editor's font
- *   the dialogs' places    Export session in the middle of the page, up and down; Slash commands (/help) near its top
+ *   the dialogs' places    Export session in the middle of the page, up and down, 426px wide, its title in 15px in
+ *                          the strong ink, × 28px square, its answers 28px high with corners of 6px; Slash commands
+ *                          (/help) 43px under its top in a view at least 600px high, 8px in a lower one
  * The channel setting and the tab are put back as they were.
  */
 const path = require('path');
@@ -38,7 +40,12 @@ function readModels() {
   });
   const effort = menu.querySelector('.model-effort-box'), switches = menu.querySelector('.model-switch-box');
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const title = list.querySelector('.model-menu-title');
+  const tcs = title ? getComputedStyle(title) : null;
+  const line = shown(effort) ? getComputedStyle(effort, '::before') : null;
   return { open: true, menu: box(menu), maxHeight: cs.maxHeight, em: parseFloat(cs.fontSize), view: window.innerHeight,
+    title: tcs ? { size: tcs.fontSize, weight: tcs.fontWeight } : null,
+    line: line ? { content: line.content, left: line.left, right: line.right, height: line.height, top: line.top, edge: getComputedStyle(effort).borderTopWidth } : null,
     list: box(list), scrolls: list.scrollHeight > list.clientHeight + 1, first: list.firstElementChild ? list.firstElementChild.className : '',
     rows, effort: shown(effort) ? box(effort).height : 0, switches: shown(switches) ? box(switches).height : 0,
     switchNames: shown(switches) ? [...switches.querySelectorAll('.model-switch-name')].map((n) => n.textContent.trim()) : [] };
@@ -65,8 +72,20 @@ function readDialog() {
   if (!box) return { open: false };
   const r = box.getBoundingClientRect();
   const title = box.querySelector('.cl-dialog-title');
+  const cs = getComputedStyle(box);
+  const part = (e) => { if (!e) return null; const q = e.getBoundingClientRect(), c = getComputedStyle(e);
+    return { x: q.x, right: q.right, top: q.top, w: q.width, h: q.height, size: c.fontSize, line: c.lineHeight, color: c.color, radius: c.borderRadius, pad: c.padding }; };
+  /* The strong ink as the page has it, to tell the title's colour by. */
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--at-ink-strong)';
+  document.body.append(probe);
+  const strong = getComputedStyle(probe).color;
+  probe.remove();
   return { open: true, title: title ? title.textContent.trim() : '', top: r.top, height: r.height, view: window.innerHeight,
-    cover: box.parentElement ? box.parentElement.className : '' };
+    cover: box.parentElement ? box.parentElement.className : '', x: r.x, w: r.width, right: r.right, pad: cs.padding, strong,
+    head: part(title), close: part(box.querySelector('.cl-dialog-head > .cl-icon-btn:last-child')),
+    words: part(box.querySelector('.cl-export-size, .cl-dialog-message')),
+    answers: [...box.querySelectorAll('.cl-export-actions > button, .cl-switch-choices > button')].map(part) };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -118,6 +137,11 @@ async function run(t) {
       check(Math.abs(parseFloat(m.maxHeight) - max) <= 1 && Math.abs(m.menu.height - max) <= 1,
         `the popup is ${Math.round(max)}px high: min(max(34em, 60vh), 44em, the room over the box), as the panel's`, { maxHeight: m.maxHeight, height: m.menu.height, em, view });
       check(/\bmodel-menu-title\b/.test(m.first), '"Model" heads the list and scrolls with it', m.first);
+      const titleSize = Math.round(em * 12 / 13 * 100) / 100;
+      check(!!m.title && Math.abs(parseFloat(m.title.size) - titleSize) < 0.05 && m.title.weight === '500',
+        `"Model" is in ${titleSize}px, 12px at 13px, and weight 500, as the panel's header over its list`, m.title);
+      check(!!m.line && m.line.left === '12px' && m.line.right === '12px' && m.line.height === '1px' && m.line.top === '0px' && m.line.edge === '0px',
+        'the line over Effort is 1px, set in by 12px at each end, with no line across the whole popup', m.line);
       const under = m.effort + m.switches;
       check(Math.abs(under - (2 * (line + 8) + 10)) <= 1, `Effort and Ultracode under the list are ${2 * (line + 8) + 10}px, 62px at 13px`, { effort: m.effort, switches: m.switches });
       check(m.scrolls && Math.abs(m.list.height - (m.menu.height - 2 - under)) <= 1,
@@ -126,7 +150,7 @@ async function run(t) {
         { nameTop: m.rows[0].nameTop, menuTop: m.menu.top });
     }
     await shot('claude-look-sizes-02-models', { features: ['claude-look-sizes'], part: EDITOR,
-      expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model", then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off.' });
+      expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model" in a slightly heavier weight than the rows, then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line that stops short of the popup\'s left and right edges, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off.' });
     await f.press('#modelMenu', 'Escape').catch(() => {});
     await until(async () => !(await f.evaluate(readModels)).open || null, 5000);
 
@@ -139,17 +163,32 @@ async function run(t) {
       const mid = (ex.view - ex.height) / 2;
       check(Math.abs(ex.top - mid) <= 1 && /\bcl-export-cover\b/.test(ex.cover),
         `its box stands in the middle of the page, up and down: its top at ${Math.round(mid)}px, as the Claude Code panel's (336px of a view 799px high)`, ex);
+      check(Math.abs(ex.w - 426) <= 0.5 && ex.pad === '16px 8px 16px 16px' && !!ex.words && Math.abs(ex.words.w - 392) <= 0.5,
+        'the box is 426px wide, 16px in from its left, top and foot and 8px from its right, its words 392px wide, as the panel\'s', { w: ex.w, pad: ex.pad, words: ex.words });
+      const em = parseFloat(ex.words ? ex.words.size : '13');
+      check(!!ex.head && Math.abs(parseFloat(ex.head.size) - (em + 2)) < 0.05 && Math.abs(parseFloat(ex.head.line) - (em + 2) * 1.5) < 0.05
+        && ex.head.color === ex.strong && ex.head.color !== ex.words.color,
+      `the title is in ${em + 2}px, its line ${(em + 2) * 1.5}px high, a step brighter than the words (15px and 22.5px at 13px)`, { head: ex.head, strong: ex.strong, words: ex.words && ex.words.color });
+      check(!!ex.close && ex.close.w === 28 && ex.close.h === 28 && ex.close.radius === '6px' && Math.abs(ex.right - 1 - 8 - ex.close.right) <= 0.5,
+        '× is 28px square with corners of 6px, 8px from the box\'s right edge', { close: ex.close, right: ex.right });
+      check(ex.answers.length === 2 && ex.answers.every((b) => b.h === 28 && b.radius === '6px' && b.pad === '5px 8px'),
+        'Copy to clipboard and Save to file are 28px high, corners of 6px, 5px and 8px round their words', ex.answers);
     }
     await shot('claude-look-sizes-03-export', { features: ['claude-look-sizes'], part: EDITOR,
-      expect: 'The page dimmed under a dialog titled "Export session" with a close button at the right of the title, the line "Plain text, N characters", and the buttons "Copy to clipboard" (blue) and "Save to file". The dialog stands in the middle of the page from top to bottom, as much dimmed page above it as below it; it is not at the top of the page.' });
+      expect: 'The page dimmed under a dialog titled "Export session" with a close button at the right of the title, the line "Plain text, N characters", and the buttons "Copy to clipboard" (blue) and "Save to file". The title is a little brighter than the line under it, the close button sits in the top right corner close to the edge, and the two buttons have rounded corners and some room round their words. The dialog stands in the middle of the page from top to bottom, as much dimmed page above it as below it; it is not at the top of the page.' });
     await page.keyboard.press('Escape').catch(() => {});
     await until(async () => !(await f.evaluate(readDialog)).open || null, 5000);
     await f.fill('#input', '/help');
     await f.press('#input', 'Enter');
     const help = await until(async () => { const x = await f.evaluate(readDialog); return x.open && x.title === 'Slash commands' ? x : null; }, 15000);
     if (check(!!help, '/help opens the Slash commands dialog', help || await f.evaluate(readDialog))) {
-      check(help.top <= 17 && !/\bcl-export-cover\b|\bcl-switch-cover\b/.test(help.cover), 'which stays near the top of the page, as the panel keeps a dialog with no answers at its foot', help);
+      const top = help.view >= 600 ? 43 : 8;
+      check(Math.abs(help.top - top) <= 1 && !/\bcl-export-cover\b|\bcl-switch-cover\b/.test(help.cover),
+        `which stays near the top of the page, ${top}px under it in a view ${help.view}px high, as the panel holds a dialog with no answers at its foot (43px from 600px high, 8px under that)`, help);
+      check(help.top + help.height <= help.view - 8 + 1, 'and ends at least 8px over the foot of the page', help);
     }
+    await shot('claude-look-sizes-04-help', { features: ['claude-look-sizes'], part: EDITOR,
+      expect: 'The page dimmed under a dialog titled "Slash commands" with a close button at the right of the title and a box "Filter commands…" under it, an orange line "Unsupported: get_skills_dialog" (the stand-in program lists no skills), then a list of commands with their grey descriptions. The dialog stands near the top of the page, its top edge a little lower than the conversation\'s header line at the top of the tab (about 43px down), not in the middle of the page.' });
     await f.press('.cl-search', 'Escape').catch(() => {});
     await until(async () => !(await f.evaluate(readDialog)).open || null, 5000);
     await f.fill('#input', '');

@@ -105,9 +105,11 @@ const NEEDS = {
   't4-context-ring': [],
   't4-context-switch': [],
   't4-context-quiet': [],
+  'b44-earlysend': [],
   'part-broken': [],
   'opencode-find': [],
   'claude-look-sizes': [],
+  'claude-signin-look': [],
   walkthrough: [],
   'old-settings': [],
   'shared-page': [],
@@ -132,6 +134,7 @@ const NEEDS = {
   'cx-tl-thinking': [],
   'claude-quiet-closed': [],
   'host-autostop': [],
+  'cx-trustwait': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -94,29 +94,17 @@ async function conversation(t, name) {
   const agent = f ? await f.evaluate(() => document.body.dataset.agent || '') : '';
   if (!check(!!f && agent === 'Claude Code', `${name}: New Claude Code Conversation opens a Claude Code chat page in a tab of its own`, { id, page: !!f, agent })) { await close(); return null; }
   await f.evaluate(watchErrors);
-  /* The page has the host's commands once "/tas" lists /tasks; before then, a command typed in full would go to the
-     program as a message, and a page that has only just opened may not take one at all. */
-  await f.fill('#input', '/tas');
-  const listed = await until(() => f.evaluate(() => [...document.querySelectorAll('#menu .menu-item .menu-name')].some((n) => n.textContent.trim() === '/tasks')), 30000, 200);
-  await f.fill('#input', '');
-  await f.press('#input', 'Escape').catch(() => {});
-  if (!check(!!listed, `${name}: the page has the host's commands: "/tas" lists /tasks in the command menu`)) { await close(); return null; }
   const c = {
     f, id, gates, close,
     /* Opens gate `gate` of the stand-in's turn, with `words` for it to read. */
     open: (gate, words = '') => fs.writeFileSync(path.join(gates, gate), words),
     /* Whether the stand-in's turn has written file `name` beside the gates, and its words. */
     wrote: (name) => { try { return fs.readFileSync(path.join(gates, name), 'utf8'); } catch (_) { return null; } },
-    /* Types `text` and sends it with Enter; Enter again while the box still holds the words, as a page that has only
-       just opened may not take the first. Resolves to whether the box let them go. */
+    /* Types `text` and sends it with Enter. Resolves to whether the box let the words go. */
     send: async (text) => {
       await c.f.fill('#input', text);
-      for (let i = 0; i < 3; i++) {
-        await c.f.press('#input', 'Enter');
-        const went = await until(() => c.f.evaluate((w) => (document.getElementById('input').value !== w ? true : null), text).catch(() => null), 5000, 200);
-        if (went) return true;
-      }
-      return false;
+      await c.f.press('#input', 'Enter');
+      return !!await until(() => c.f.evaluate((w) => (document.getElementById('input').value !== w ? true : null), text).catch(() => null), 15000, 200);
     },
     state: () => c.f.evaluate(pageState),
     /* The conversation's chat page again, as after a reload of the window: c.f, or null when it does not come. */
