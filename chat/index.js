@@ -2318,7 +2318,8 @@ function start(context, log, gate, channel, core) {
     heldPage: (panel, held) => showHeld(panel, held),
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
-    ...(hostLetGo ? { watchBackground: (id, on) => hostLetGo.watch(id, on), backgroundHistory: (id) => hostLetGo.history(id) } : {}),
+    ...(hostLetGo ? { watchBackground: (id, on) => hostLetGo.watch(id, on), backgroundHistory: (id) => hostLetGo.history(id),
+      backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params) } : {}),
     engineOf: (id) => backend.engineOf(id),
     /* A tab that found no OpenCode, or one too old that the path setting does not name, offers to download it, where a
        download is published; the download then opens it (refound()), and the page leaves out the sentence that names
