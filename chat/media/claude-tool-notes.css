@@ -34,7 +34,7 @@
   color: var(--vscode-textLink-activeForeground, var(--vscode-foreground));
 }
 .tool .cn-why-btn:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .tool .cn-why-chev::before {

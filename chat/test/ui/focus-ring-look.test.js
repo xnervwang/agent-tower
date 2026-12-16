@@ -63,3 +63,43 @@ test("in a light high contrast theme the hover fill is the list's hover fill, on
   assert.equal(value(declsOf('body.vscode-high-contrast'), '--at-fill-hover'), 'transparent', 'nothing in the dark one, as the panel');
   assert.equal(value(only('body.vscode-high-contrast-light:not([data-agent="Codex"])'), '--at-fill-hover'), 'var(--vscode-list-hoverBackground)');
 });
+
+test("the focus ring is 1px of the accent, 2px in a high contrast theme, on a Claude Code or OpenCode page only", () => {
+  assert.equal(value(declsOf(TOKENS), '--at-focus-outline'), '1px solid var(--at-accent)');
+  assert.equal(value(only('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-focus-outline'), '2px solid var(--at-accent)');
+  const setters = CHAT.filter(([, d]) => /--at-focus-outline\s*:/.test(d)).map(([s]) => s);
+  assert.deepEqual(setters, [TOKENS, 'body.vscode-high-contrast:not([data-agent="Codex"])'], 'a Codex page leaves it unset and keeps the theme\'s focus colour');
+});
+
+test('a button, a list box, a summary and a field are ringed 1px outside them, a link too with corners of 4px', () => {
+  const ring = only('button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible');
+  assert.equal(value(ring, 'outline'), 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))');
+  assert.equal(value(ring, 'outline-offset'), '1px');
+  const link = only(':where(body:not([data-agent="Codex"])) a:focus-visible');
+  assert.deepEqual([value(link, 'outline'), value(link, 'outline-offset'), value(link, 'border-radius')], ['var(--at-focus-outline)', '1px', '4px'],
+    "the panel's ring for a link, not the webview's own");
+});
+
+test("a request card's answer with the focus on it is ringed 1px inside it, where the lit answer's ring is, 2px outside it in high contrast", () => {
+  const ring = only('body:not([data-agent="Codex"]):not(.vscode-high-contrast) .permission:not(.settled) .perm-actions > button[data-decision]:focus', LOOK);
+  assert.deepEqual([value(ring, 'outline'), value(ring, 'outline-offset')], ['1px solid var(--at-accent)', '-1px'], 'as the panel rings the answer the focus is on, and no ring outside it');
+  const hc = only('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus', LOOK);
+  assert.deepEqual([value(hc, 'outline'), value(hc, 'outline-offset')], ['2px solid var(--vscode-focusBorder)', '1px']);
+});
+
+test("the mode menu's row under the pointer or the keys is on the menu's fill, and the keys' row ringed 2px inside it", () => {
+  const fill = only('.mode-menu .mode-row:hover, .mode-menu .mode-row:focus-visible');
+  assert.equal(value(fill, 'background'), 'var(--at-fill)', 'the control\'s light fill, as the panel fills a menu\'s row');
+  const ring = only('.mode-menu .mode-row:focus-visible');
+  assert.deepEqual([value(ring, 'outline'), value(ring, 'outline-offset')], ['var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', '-2px']);
+  assert.equal(value(only('body.vscode-high-contrast .mode-menu .mode-row:not(.off):is(:hover, :focus-visible)'), 'background'), 'var(--vscode-list-hoverBackground)',
+    "the list's hover fill in a high contrast theme");
+});
+
+test("no ring on a Claude Code or OpenCode page's sheets is drawn in the theme's focus colour as it is", () => {
+  const raw = [];
+  for (const f of fs.readdirSync(MEDIA).filter((x) => x.endsWith('.css') && !x.startsWith('codex'))) {
+    for (const [s, d] of rules(read(f))) if (/:focus/.test(s) && /outline\s*:\s*1px solid var\(--vscode-focusBorder\)/.test(d)) raw.push(`${f}: ${s}`);
+  }
+  assert.deepEqual(raw, [], 'each takes --at-focus-outline, and the theme\'s focus colour only where that is unset (a Codex page)');
+});

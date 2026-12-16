@@ -925,6 +925,12 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .p
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: 1px;
 }
+/* The answer the focus is on is ringed 1px inside it in the accent, as the panel rings its request's answers, where the
+   lit answer's own ring is; no ring outside it. A high contrast theme rings it 2px outside it (above). */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .permission:not(.settled) .perm-actions > button[data-decision]:focus {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row) {
   border-color: var(--vscode-contrastBorder);
 }
