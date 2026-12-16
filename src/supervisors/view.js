@@ -189,7 +189,7 @@ function model(svc, front, opts = {}) {
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
       doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
       processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n'),
-      old: procs.length ? processStop.oldOne(c.procs, opts.windows) : null });
+      old: procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null });
   }
   /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. A Claude
      Code conversation goes in the group of the window that shows it, another agent's in the group of its agent, as in

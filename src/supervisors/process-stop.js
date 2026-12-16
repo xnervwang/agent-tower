@@ -15,13 +15,15 @@
  *   available()            whether a way to stop one is offered and can stop one now
  *   stop(sessionId, proc)  -> Promise<{ stopped, reason, work }>; the offered fn returns true, or { stopped, work } with
  *                          `work` the background work [{ id, type, description, command }] that ran in the process
- *   describe(p, windows)   "pid 4242, started 2026-03-01 09:12 UTC, in an extension host whose window is gone"
+ *   describe(p, windows, key)  "pid 4242, started 2026-03-01 09:12 UTC, in an extension host whose window is gone"
  *   tellAbout(how, ctx)    after a stop: tells the lead of the conversation and, when background work stopped with the
  *                          process, the conversation itself. how 'auto' or 'button'; ctx { key, title, proc, windows,
  *                          work, leadOf(key) -> lead key or '', tell(lead, text), send(key, text) }
- *   oldOne(procs, windows) the process the button stops: the first whose extension host has no window (no live entry
- *                          beside the supervisors' table names it), else the one that started first; null for fewer than two
- *   windowless(p, windows) whether process `p` runs in an extension host whose window is gone
+ *   oldOne(procs, windows, key)  the process the button stops: the first whose extension host has no window (no live
+ *                          entry beside the supervisors' table names it), else the one that started first; null for fewer
+ *                          than two
+ *   windowless(p, windows, key)  whether process `p` of conversation `key` runs in an extension host whose window is
+ *                          gone
  *   autoStop(opts)         the stop by itself of an idle process whose window is gone, for whichever carries the
  *                          supervisors' requests out: a window or the conversation host (below)
  *
@@ -64,9 +66,9 @@ async function stop(sessionId, proc) {
 
 const utc = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-function describe(p, windows = []) {
+function describe(p, windows = [], key = '') {
   const at = p && p.startedAt ? utc(p.startedAt) : 'at an unknown time';
-  const where = windowless(p, windows) ? 'in an extension host whose window is gone' : `in ${(p && (p.where || p.label)) || 'another program'}`;
+  const where = windowless(p, windows, key) ? 'in an extension host whose window is gone' : `in ${(p && (p.where || p.label)) || 'another program'}`;
   return `pid ${p && p.pid}, started ${at}, ${where}`;
 }
 
@@ -76,12 +78,12 @@ async function tellAbout(how, ctx = {}) {
   const p = ctx.proc || {}, name = ctx.title ? `"${ctx.title}"` : 'a conversation';
   const lead = typeof ctx.leadOf === 'function' ? ctx.leadOf(ctx.key) : '';
   if (lead && typeof ctx.tell === 'function') {
-    await Promise.resolve(ctx.tell(lead, `- ${name} (${ctx.key}): Agent Tower stopped its process ${describe(p, ctx.windows)}, `
+    await Promise.resolve(ctx.tell(lead, `- ${name} (${ctx.key}): Agent Tower stopped its process ${describe(p, ctx.windows, ctx.key)}, `
       + `${how === 'auto' ? 'as it was idle and its window was gone' : 'from the Stop the old process button'}.`)).catch(() => {});
   }
   const work = Array.isArray(ctx.work) ? ctx.work : [];
   if (!work.length || typeof ctx.send !== 'function') return;
-  const lines = [`Process ${p.pid}${windowless(p, ctx.windows) ? ' whose window was gone' : ''}, stopped ${utc(Date.now())}:`];
+  const lines = [`Process ${p.pid}${windowless(p, ctx.windows, ctx.key) ? ' whose window was gone' : ''}, stopped ${utc(Date.now())}:`];
   for (const w of work) {
     const what = [w.description ? clip(w.description) : '', w.command ? '`' + clip(w.command) + '`' : ''].filter(Boolean).join(': ');
     lines.push(`- ${w.type || 'task'} ${w.id || ''}${what ? ' - ' + what : ''}`.replace(/ +-/, ' -'));
@@ -92,12 +94,22 @@ async function tellAbout(how, ctx = {}) {
     + `does not have it. Start again whatever is still needed.\n${lines.join('\n')}`))).catch(() => {});
 }
 
-const windowless = (p, windows = []) => !!p && (p.kind === 'here' || p.kind === 'vscode') && Number(p.host) > 0
-  && !(Array.isArray(windows) ? windows : []).some((w) => w && Number(w.pid) === Number(p.host));
+/* A process runs where its window is gone when the extension host it names has no live entry. The engine's own process
+   of the conversation (kind 'here') is the one any window that shows the conversation reaches, so it also has a window
+   while an entry lists conversation `key`: a tab VS Code put back after a reload is listed before its page is built,
+   and until that page attaches the process still names the extension host of the window before the reload. A process
+   another extension host drives (kind 'vscode') is that host's alone. */
+const listedIn = (windows, key) => !!key && windows.some((w) => w && Array.isArray(w.sessions) && w.sessions.includes(key));
+function windowless(p, windows = [], key = '') {
+  const ws = Array.isArray(windows) ? windows : [];
+  if (!p || (p.kind !== 'here' && p.kind !== 'vscode') || !(Number(p.host) > 0)) return false;
+  if (ws.some((w) => w && Number(w.pid) === Number(p.host))) return false;
+  return !(p.kind === 'here' && listedIn(ws, String(key || '')));
+}
 
-function oldOne(procs, windows = []) {
+function oldOne(procs, windows = [], key = '') {
   if (!Array.isArray(procs) || procs.length < 2) return null;
-  return procs.find((p) => windowless(p, windows)) || procs[0];
+  return procs.find((p) => windowless(p, windows, key)) || procs[0];
 }
 
 /* The windows of this machine beside the supervisors' table in `dir`, those of the window that asks among them: a
@@ -113,8 +125,8 @@ function idleWindowless(sessions, windows) {
   const out = [];
   for (const c of Array.isArray(sessions) ? sessions : []) {
     const procs = c && Array.isArray(c.procs) ? c.procs : [];
-    if (procs.length < 2 || !procs.some((p) => !windowless(p, windows))) continue;
-    for (const p of procs) if (windowless(p, windows) && p.idle === true) out.push({ c, p });
+    if (procs.length < 2 || !procs.some((p) => !windowless(p, windows, c.key))) continue;
+    for (const p of procs) if (windowless(p, windows, c.key) && p.idle === true) out.push({ c, p });
   }
   return out;
 }
