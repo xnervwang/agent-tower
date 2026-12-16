@@ -40,8 +40,8 @@ test('Fetched opens the address, a blank line and what the call got', () => {
   assert.equal(fetchedText(it), 'https://example.com/a\n\nAn example page.');
   assert.equal(fetchedText({ input: '{ "url": "https://x', summary: 'https://x.org', result: 'Body' }), 'https://x.org\n\nBody',
     'an input cut short names no address: the summary does');
-  assert.match(PANEL, /case 'openFetched': \{\n\s*const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'tool' && it\.fetched === true\);\n\s*if \(item\) codexTimeline\.openPlan\(this\.vscode, fetchedText\(item\)\)/,
-    'by the row\'s id, only for a fetch that got the page, the text taken from the host\'s own copy');
+  assert.match(PANEL, /case 'openFetched': \{\n\s*const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'tool' && it\.fetched === true\);\n\s*if \(item\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'WebFetch'\} OUT`, text: fetchedText\(item\), wraps: true \}\)/,
+    'by the row\'s id, only for a fetch that got the page, the text taken from the host\'s own copy, wrapped in a read-only editor');
 });
 
 test('the page names the row "Web fetch" and says Fetched or Not fetched at its end; Fetched is a link', () => {

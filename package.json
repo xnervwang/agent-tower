@@ -2346,8 +2346,26 @@
         "aliases": ["Codex Rules"],
         "extensions": [".rules"],
         "configuration": "./chat/syntaxes/codex-rules.configuration.json"
+      },
+      {
+        "id": "claude-wrapped-text",
+        "aliases": ["Plain Text (wrapped)"]
+      },
+      {
+        "id": "claude-changed-parts",
+        "aliases": []
       }
     ],
+    "configurationDefaults": {
+      "[claude-wrapped-text]": {
+        "editor.wordWrap": "on",
+        "editor.unicodeHighlight.ambiguousCharacters": false,
+        "editor.unicodeHighlight.invisibleCharacters": false
+      },
+      "[claude-changed-parts]": {
+        "editor.lineNumbers": "off"
+      }
+    },
     "walkthroughs": [
       {
         "id": "agentTower.chatWalkthrough",
