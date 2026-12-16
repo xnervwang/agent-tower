@@ -84,11 +84,11 @@ async function inBatches(items, fn) {
   for (let i = 0; i < items.length; i += BATCH) await Promise.all(items.slice(i, i + BATCH).map((x, j) => fn(x, j)));
 }
 /* A stat line is read into one of BATCH small buffers: /proc reports a size of 0, and readFile would read each in 64 KB
-   chunks. */
+   chunks. The buffers belong to one reading of /proc (`buffers`): two readings at once, as two conversations' trackers
+   make them, would otherwise read into the same buffer while the other's read is under way. */
 const STAT_BYTES = 1024;
-const statBuffers = [];
-async function readStat(file, slot) {
-  const buf = statBuffers[slot] || (statBuffers[slot] = Buffer.alloc(STAT_BYTES));
+async function readStat(file, buffers, slot) {
+  const buf = buffers[slot] || (buffers[slot] = Buffer.alloc(STAT_BYTES));
   let fh;
   try {
     fh = await fs.promises.open(file, 'r');
@@ -112,8 +112,9 @@ async function processes(proc) {
   const out = new Map();
   let names;
   try { names = (await fs.promises.readdir(proc)).filter((n) => /^\d+$/.test(n)); } catch (_) { return out; }
+  const buffers = [];
   await inBatches(names, async (n, slot) => {
-    const st = parseStat(await readStat(path.join(proc, n, 'stat'), slot));
+    const st = parseStat(await readStat(path.join(proc, n, 'stat'), buffers, slot));
     if (st) out.set(Number(n), st);
   });
   return out;

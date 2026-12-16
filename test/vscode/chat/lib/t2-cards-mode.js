@@ -45,14 +45,14 @@ async function run(t) {
     check(!!auto && auto.line.kind === 'fromDefault' && auto.line.words === `${TITLE} · ${LINE}` && auto.line.toggle === 'Learn more' && auto.line.close,
       `a new conversation whose model runs auto mode starts in it, with "${TITLE} · ${LINE}", Learn more and a close button at the top of the message box`, auto || await f.evaluate(readMode));
     await shot('cards-mode-01-line', { features: ['claude-mode-line'],
-      expect: `An empty Claude Code chat tab; at the top of its message box, inside the box's border, one line: an info icon, "${TITLE} · ${LINE}", a small bordered button "Learn more", and a close cross at the right end. At the right of the box's bottom row the mode pill shows the auto mode icon (an A in a ring) and "Auto".` });
+      expect: `An empty Claude Code chat tab; at the top of its message box, inside the box's border, one line: a blue info icon, "${TITLE} · ${LINE}" with its title brighter, and at the right end of that line a small bordered button "Learn more" just before a close cross. At the right of the box's bottom row the mode pill shows the auto mode icon (an A in a ring) and "Auto". Not: Learn more straight after the words.` });
 
     // TM2. Learn more and Show less.
     await C.tap(f, '.cl-mode-line .cl-mode-line-more');
     const more = await until(async () => { const m = await f.evaluate(readMode); return m.line && m.line.toggle === 'Show less' ? m : null; }, 5000, 200);
     check(!!more && more.line.words.startsWith(`${TITLE} · ${MORE}`) && more.line.link === 'Permission modes', 'Learn more puts the longer description and a Permission modes link in its place, and becomes Show less', more || await f.evaluate(readMode));
     await shot('cards-mode-02-more', { features: ['claude-mode-line'],
-      expect: `The line at the top of the message box now reads "${TITLE} · ${MORE} Claude checks each tool call …", wrapped over two lines or more, then a bordered button "Show less" and an underlined "Permission modes" link; the close cross stays at the right.` });
+      expect: `The line at the top of the message box now reads "${TITLE} · ${MORE} Claude checks each tool call …", wrapped over two lines or more; under them, at the left, an underlined grey "Permission modes" link, and at the right end of that line a bordered button "Show less"; the close cross stays at the right of the first line.` });
     await C.tap(f, '.cl-mode-line .cl-mode-line-more');
 
     // TM3. The Mode menu from the pill under the box.

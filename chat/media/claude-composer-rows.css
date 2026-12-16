@@ -1,0 +1,22 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The two rows of the message box of a Claude Code or OpenCode page, spaced as the Claude Code panel's new look spaces
+   its own: the text 12px under the box's top edge and 10px over the row of buttons, that row 1px under the text. The
+   layer that marks the files picked with @ and the placeholder drawn over the empty box sit where the text does. A
+   Codex page keeps Codex's (codex-composer.css). */
+body:not([data-agent="Codex"]) #input {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+body:not([data-agent="Codex"]) .input-marks {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
+  top: 12px;
+}
+body:not([data-agent="Codex"]) #tools {
+  padding-top: 1px;
+}

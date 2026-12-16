@@ -110,6 +110,7 @@ const { createWork, durableJobs } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { patchOf } = require('./edit-patch');
 const { createSubagentData, decorate } = require('./subagent-data');
+const { resumeFailure } = require('./channel-pin');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -608,8 +609,9 @@ function failedCall(msg) {
 
 /* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
 function errorOf(result) {
-  const words = Array.isArray(result.errors) && result.errors.length ? result.errors.join('\n')
-    : typeof result.result === 'string' && result.result ? result.result : 'Claude Code ended the turn with an error.';
+  /* A resume that found no transcript is said as Claude Code's panel says it (channel-pin.js). */
+  const words = resumeFailure(Array.isArray(result.errors) && result.errors.length ? result.errors.join('\n')
+    : typeof result.result === 'string' && result.result ? result.result : 'Claude Code ended the turn with an error.', result.startup_failure_reason);
   const status = num(result.api_error_status);
   if (status === 401 || status === 403 || /authenticat|log ?in|credential|api key/i.test(words) && !status) return { kind: 'auth', message: words };
   if (status === 429) return { kind: 'throttled', message: words };

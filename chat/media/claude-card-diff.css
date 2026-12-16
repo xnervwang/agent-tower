@@ -5,7 +5,8 @@
 /* The lines of the change in Claude Code's request card for a file, as the Claude Code panel's new look draws them
    (media/claude-card-diff.js): its code in the colour of its kind, and the characters a changed line changed on a
    stronger fill of the line's colour, in the strong ink. The lines of an edit's or a write's row (.tool-diff.cc-row)
-   are drawn the same way, and a Claude Code reply's code blocks take the same colours.
+   are drawn the same way, and a reply's code blocks on a Claude Code or OpenCode page take the same colours, their
+   plain text in the editor's.
 
    The colours of the kinds are Visual Studio Code's Dark+ and Light+ until the extension says those of the theme the
    page is drawn in (src/host/claude-code-colors.js), which the page then sets on the body. A kind's colour that names
@@ -42,6 +43,12 @@ body {
      when it is in between. */
   --cc-word-add: oklch(from var(--vscode-diffEditor-insertedTextBackground, transparent) l c calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / alpha);
   --cc-word-del: rgb(from var(--vscode-diffEditor-removedTextBackground, transparent) r g b / max(alpha * 0.7, min(alpha * 2, 0.14)));
+  /* The well the colours of code are weighed against, laid over the page's background (claude-card-diff.js groundOf):
+     the page's well, but the editor's background in a light theme's side bar, where the panel's well is that. */
+  --cc-code-well: var(--cc-well, transparent);
+}
+:root:not([data-place="tab"]) body.vscode-light {
+  --cc-code-well: var(--vscode-editor-background, transparent);
 }
 body.vscode-light, body.vscode-high-contrast-light {
   --cc-code-control: #af00db;
@@ -103,6 +110,11 @@ body.vscode-high-contrast-light {
 :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-deleted { color: var(--cc-code-deleted); }
 :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-header { color: var(--cc-code-header); }
 :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-styleValue { color: var(--cc-code-styleValue); }
+/* A reply's code block, on any page but Codex's, has its plain text in the editor's text colour rather than the
+   page's, as the Claude Code panel's new look draws it; the kinds above colour the pieces of it they name. */
+body:not([data-agent="Codex"]) .md pre code {
+  color: var(--cc-code-foreground);
+}
 /* A theme that makes its modifiers bold makes declarations bold too. */
 body[data-cc-bold-keywords] :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) :is(.cc-code-declaration, .cc-code-modifier) {
   font-weight: 700;

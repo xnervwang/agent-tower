@@ -155,7 +155,10 @@ async function run(t) {
     const startsBefore = linesOf(log).length;
     await k.viaUi('agentTower.chat.openClaudeInTerminal', () => f.locator('#menu .menu-item', { hasText: 'Open Claude in Terminal' }).first().click({ timeout: 5000 }));
     const term = await until(async () => ((await call('return globalThis.__t1MenuTerminals;')) || []).find((x) => x.name === 'Claude Code') || null, 15000);
-    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+    /* Windows names a folder whatever the case of its letters, and VS Code gives the conversation's folder with the
+       drive letter in lower case. */
+    const key = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+    const real = (p) => { try { return key(fs.realpathSync(p)); } catch (_) { return key(path.resolve(p)); } };
     check(!!term && term.shellPath === process.execPath && JSON.stringify(term.shellArgs) === JSON.stringify([STAND_IN]) && real(term.cwd) === real(folder),
       "it opens a terminal named Claude Code that runs the channel's program with the channel's arguments alone, in the conversation's folder", { term, folder });
     const ran = await until(() => linesOf(log).slice(startsBefore).find((l) => Array.isArray(l.args) && !l.args.includes('--input-format')) || null, 15000);

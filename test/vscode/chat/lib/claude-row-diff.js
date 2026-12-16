@@ -8,19 +8,22 @@
  * panel's new look draws them, for test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js,
  * helper/stand-in-turns/claude-row-diff.js).
  *
- * An Edit raises the version in pyproject.toml from "0.4.0" to "0.5.0", allowed: its row draws the change side by side,
- * the removed line on the left and the added one on the right, the key "version" and the string each in a colour of
- * their own, the string's the theme's colour of strings, and of the strings only the digit that changed marked, 4 on
- * the left and 5 on the right, on a stronger fill than the line's and in the strong ink. A Write of a new file total.js,
- * allowed: its row draws its lines in one column, its keywords in the colours of their kinds (for and return in one,
- * let and const in another, the numbers in a third), nothing marked. A second Edit of total.js, declined: its row draws
- * the change not applied, nothing in it coloured or filled. The reply then holds a JavaScript code block: its code in
- * the same kinds and colours as the rows, none of highlight.js's own classes. With a light theme picked the rows and
- * the block take that theme's colours, and with the first theme back again their own.
+ * The window's side bars are closed, so that the rows' boxes are wide enough to draw a change side by side, and opened
+ * again at the end. An Edit raises the version in pyproject.toml from "0.4.0" to "0.5.0", allowed: its row draws the
+ * change side by side, the removed line on the left and the added one on the right, the key "version" and the string
+ * each in a colour of their own, the string's the theme's colour of strings, and of the strings only the digit that
+ * changed marked, 4 on the left and 5 on the right, on a stronger fill than the line's and in the strong ink. A Write
+ * of a new file total.js, allowed: its row draws its lines in one column, as a whole file (lib/claude-whole-file.js),
+ * its keywords in the colours of their kinds (for and return in one, let and const in another, the numbers in a
+ * third), nothing marked. A second Edit of total.js, declined: its row draws the change not applied, nothing in it
+ * coloured or filled. The reply then holds a JavaScript code block: its code in the same kinds and colours as the rows,
+ * none of highlight.js's own classes. With a light theme picked the rows and the block take that theme's colours, and
+ * with the first theme back again their own.
  */
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const { roomFor } = require('./claude-two-sides');
 
 const MESSAGE = '[turn:claude-row-diff] Raise the version, write the total and raise its limit.';
 
@@ -89,6 +92,8 @@ async function run(t) {
   const answer = (request, decision) => C.tap(f, `#log .permission:not(.settled) button[data-decision="${decision}"][data-request="${request}"]`);
   const rowOf = (has) => f.evaluate(readRow, has);
   let changedTheme = false;
+  /* The side bars closed, so that the rows' boxes are wide enough for the change side by side (lib/claude-two-sides.js). */
+  const reopen = await roomFor(t.page, call);
   try {
     await C.send(f, MESSAGE);
     const e = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'pyproject.toml?');
@@ -128,7 +133,7 @@ async function run(t) {
     check(w4.length === 1 && w5.length === 1 && ![w4[0].bg, w5[0].bg].includes(CLEAR) && w4[0].bg !== del.bg && w5[0].bg !== add.bg && w5[0].bg !== w4[0].bg && w5[0].color === r1.ink,
       "each mark on a fill of its own, stronger than its line's, in the strong ink", { marks: [w4[0], w5[0]], lines: [del && del.bg, add && add.bg], ink: r1 && r1.ink });
     await shot('row-diff-01-split', { features: ['claude-row-diff'], part: C.EDITOR,
-      expect: 'In the conversation, the Edit row of pyproject.toml, open: its change in two columns, the left column with "[project]", "name = "expense-tracker"", "version = "0.4.0"" on a red line marked with a minus sign and "requires-python = ">=3.9"", the right column the same with "version = "0.5.0"" on a green line. version is blue and the strings orange-brown on every line, = in the plain text colour; only the 4 on the left sits on a stronger red patch, only the 5 on the right on a stronger green patch, both brighter than the rest of the string. Not: a line in one colour, the whole string marked, or anything marked on version, =, or the unchanged lines.' });
+      expect: 'In the conversation, the Edit row of pyproject.toml, open: its change in two columns, the left column with "name = "expense-tracker"", "version = "0.4.0"" on a red line marked with a minus sign and "requires-python = ">=3.9"", the right column the same with "version = "0.5.0"" on a green line. version is blue and the strings orange-brown on every line, = in the plain text colour; only the 4 on the left sits on a stronger red patch, only the 5 on the right on a stronger green patch, both brighter than the rest of the string. Not: "[project]" (one unchanged line on each side of the change), a line in one colour, the whole string marked, or anything marked on version, =, or the unchanged lines.' });
 
     // RD2. The Write's row, in one column: its keywords in the colours of their kinds once it is in view, nothing marked.
     await f.evaluate(bringIn, 'function total(items) {');
@@ -142,7 +147,7 @@ async function run(t) {
       'for and return are in one colour, let and const in another, and the numbers are coloured', all.filter((c) => ['control', 'declaration', 'number'].includes(c.kind)));
     await f.evaluate(bringIn, 'function total(items) {');
     await shot('row-diff-02-write', { features: ['claude-row-diff'], part: C.EDITOR,
-      expect: 'The Write row of total.js, open: its lines in one column, all on green, "function total(items) {" with function in blue, "let sum = 0;" with let blue and 0 light green, "for (const item of items) sum += item.price * item.count;" with for purple and const blue, "return sum;" with return purple, "const LIMIT = 10;" with 10 light green. Not: every line in one colour, or any stronger patch on a word.' });
+      expect: 'The Write row of total.js, open: its lines in one column, numbered 1 to 8 in grey at the left with no + before them, on the box\'s own background, "function total(items) {" with function in blue, "let sum = 0;" with let blue and 0 light green, "for (const item of items) sum += item.price * item.count;" with for purple and const blue, "return sum;" with return purple, "const LIMIT = 10;" with 10 light green. Not: every line in one colour, a green line background, or any stronger patch on a word.' });
 
     // RD3. The declined Edit's row: its change not applied, nothing coloured or filled.
     const r3 = await rowOf(DENIED.new);
@@ -191,6 +196,7 @@ async function run(t) {
     }
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
+    await reopen();
     await t.page.mouse.move(5, 5).catch(() => {});
     await conv.close();
   }

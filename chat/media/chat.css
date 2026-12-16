@@ -85,8 +85,10 @@ body.vscode-high-contrast {
   --at-quiet-button-border: var(--at-hairline-strong);
   --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b);
   --at-slider-fill: oklab(from var(--vscode-button-background) max(l, 0.5) a b);
-  --at-diff-add-bg: rgb(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) r g b / calc(alpha * 0.6));
-  --at-diff-del-bg: rgb(from var(--vscode-diffEditor-removedTextBackground, #ff000033) r g b / max(calc(alpha * 0.45), 0.1));
+  /* An added line on the theme's inserted text, turned from yellow towards green when its hue is in between, at .6 of
+     its alpha; a removed line on the theme's removed text, at .45 of its alpha or more where that would be faint. */
+  --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.6));
+  --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedTextBackground, #ff000033) l a b / max(alpha * 0.45, min(alpha * 999, 0.4, 0.041 / hypot(l - 0.25, a, b))));
   --at-radius: 12px;
   --at-well: rgb(0 0 0 / 0.26);
 }
@@ -103,6 +105,9 @@ body.vscode-light {
   --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
   --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
   --at-well: var(--vscode-textCodeBlock-background, var(--at-fill));
+  /* A light theme's lines take its inserted and removed lines' fills, the added one at .7 of its alpha. */
+  --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedLineBackground, #9bb95533) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.7));
+  --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedLineBackground, #ff000033) l a b / max(alpha * 0.4, min(alpha * 999, 0.4, 0.034 / hypot(l - 0.98, a, b))));
 }
 /* High contrast themes draw every edge with their contrast border and fill nothing. */
 body.vscode-high-contrast {
@@ -6427,6 +6432,52 @@ body[data-agent="Codex"] .map-full-wrap > .map-full {
 .diff-more {
   padding: 2px 8px 0;
   border-top: 0.5px solid var(--box-edge);
+}
+/* An edit's or a write's lines in its row on a Claude Code or an OpenCode page (chat.js gives the box cc-row there), as
+   the Claude Code panel's new look sizes them by the width of the box: in the editor's font size once the box is 448px
+   wide, but never under 12/13 of the chat's size; at 12/13 of the chat's size in a change not applied; at 0.85 of it in
+   a narrower box. A line has 10px before it and 8px after; the lines 6px above and below them, a red or green line at
+   either end filling that space too; side by side, no more than that between one line and the next. */
+.tool-diff.cc-row {
+  container: cc-diff / inline-size;
+  padding: 0;
+}
+.tool-diff.cc-row > .diff-rows {
+  padding: 6px 0;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+}
+@container cc-diff (width >= 448px) {
+  .tool-diff.cc-row > .diff-rows {
+    font-size: max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
+  }
+  .tool-diff.cc-row.not-applied > .diff-rows {
+    font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  }
+}
+.tool-diff.cc-row .diff-row {
+  padding: 0 8px 0 10px;
+}
+.tool-diff.cc-row .diff-split > .diff-cell {
+  font-size: inherit;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):first-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:first-child {
+  margin-top: -6px;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):first-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:first-child > .diff-cell {
+  padding-top: 6px;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):last-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:last-child {
+  margin-bottom: -6px;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):last-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:last-child > .diff-cell {
+  padding-bottom: 6px;
+}
+.tool-diff.cc-row > .diff-more {
+  padding-bottom: 4px;
 }
 
 /* ---------- a Claude Code ReportFindings call's findings (the Report findings card, chat.js P.findingsInto) ---------- */

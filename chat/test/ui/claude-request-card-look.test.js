@@ -53,7 +53,7 @@ test("an Edit's card shows the change of its own strings, without line numbers o
   const input = { file_path: FILE, old_string: 'version = "0.4.0"', new_string: 'version = "0.5.0"' };
   const item = asked('Edit', input, { kind: 'edit', tool: 'Edit', path: FILE, diff: { path: FILE, before: BEFORE, after: AFTER } });
   assert.deepEqual(rowsOf(item.change.rows).slice(0, 4), [' 1 [project]', ' 2 name = "expense-tracker"', '-3 version = "0.4.0"', '+3 version = "0.5.0"'],
-    "the request's change is the whole file's, numbered, as View diff and the call's row show it");
+    "the request's change is the whole file's, numbered, as View diff shows it");
   assert.deepEqual(rowsOf(item.editChange.rows), ['- version = "0.4.0"', '+ version = "0.5.0"'], "and the request keeps the change of the edit's own strings");
   const card = RC.fileCard(item.request, item.change, null, false, (p) => p, item.editChange);
   assert.deepEqual(rowsOf(card.change.rows), ['- version = "0.4.0"', '+ version = "0.5.0"'], 'the card lists the line removed and the line added, and nothing more');

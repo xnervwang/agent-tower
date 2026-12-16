@@ -401,7 +401,9 @@ async function pageStep(t) {
   const seen = new Set(first.items.map((i) => i.id));
   await chat.evaluate((x) => window.postMessage({ type: 'update', items: x.items, head: x.head, now: Date.now() }, '*'), { items: more.items.filter((i) => !seen.has(i.id)), head: more.head });
   const news = await until(() => chat.evaluate(readToBottom).then((b) => (b.news ? b : null)), 5000);
-  check(!!news && news.title === 'Jump to bottom: new messages' && news.dot === '7px' && news.dotColour === 'rgb(217, 119, 87)' && /0px 0px 0px 2px/.test(news.ring),
+  /* The dot is 7px wide in chat.css. In a window zoomed out, as on a macOS runner, its width is laid out in steps of
+     1/64 of a zoomed pixel and read back a little under 7px (6.9975px at two levels down), so it is compared as a number. */
+  check(!!news && news.title === 'Jump to bottom: new messages' && Math.abs(parseFloat(news.dot) - 7) < 0.05 && news.dotColour === 'rgb(217, 119, 87)' && /0px 0px 0px 2px/.test(news.ring),
     'rows that come in below mark it with the orange dot, ringed in the page\'s colour, and its name says there are new messages', news || await chat.evaluate(readToBottom));
   await shot('cx-composer-tobottom', { features: ['codex to bottom'], part: EDITOR,
     expect: 'A Codex conversation scrolled to its top ("What does part 1 of the parser do?" and its answer). Just above the bottom area, in the middle of the page, a small round button with a down arrow and a small orange dot on its top right corner. No three dots under it and no pill with words.' });

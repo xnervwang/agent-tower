@@ -17,7 +17,9 @@
  * Then, with agentTower.chat.runInBackground off, the stand-in's turn t7-bg-reload calls Bash for a slow check and the
  * window reloads while it runs. The program goes on, writing only to its transcript: the reopened tab shows the turn in
  * progress (the call running, the box's busy words), draws the call's result and the last reply once the transcript has
- * them, the turn still running, and ends the turn only once the program exits.
+ * them, the turn still running, and ends the turn only once the program exits. On Windows the program stops with the
+ * window instead, as that setting says a window's own conversations do: Node puts each child it starts there in a job
+ * object that ends it when the extension host exits. The reopened tab shows the turn stopped, the call among it.
  */
 const kit = require('./t7-bg-kit');
 const { TASK } = require('../helper/stand-in-turns/t7-bg-task');
@@ -129,13 +131,28 @@ async function reloaded(t) {
     // L2. The reopened tab shows the turn in progress, following the program the window before left.
     const f = await c.refind(90000);
     if (!check(!!f, 'after the reload the conversation\'s tab is back with its chat page')) return;
+    /* Whether the program the window before started still runs, as this process sees it. */
+    const pid = Number(c.wrote(RELOAD.ready));
+    const program = () => ({ pid, running: Number.isInteger(pid) && pid > 0 && (() => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } })() });
+    if (process.platform === 'win32') {
+      const stopped = await until(async () => {
+        const r = await read();
+        return r.status === 'idle' && r.last && /\bstate-aborted\b/.test(r.last.classes) && r.log.includes(RELOAD.opening) ? r : null;
+      }, 30000, 300);
+      const s = stopped || await read();
+      const p = program();
+      check(!p.running && !!stopped && s.placeholder !== BUSY && s.last.summary === RELOAD.description && s.last.shown.includes('Stopped'),
+        'on Windows the program stopped with the window, and the reopened tab shows its turn stopped: its reply so far, the Bash call Stopped and the box no longer busy', { ...s, program: p });
+      await kit.clean(t, c, 'turn stopped by a reload');
+      return;
+    }
     const going = await until(async () => {
       const r = await read();
       return r.status !== 'idle' && r.last && /\bstate-running\b/.test(r.last.classes) && r.log.includes(RELOAD.opening) ? r : null;
     }, 30000, 300);
     const g = going || await read();
     check(!!going && g.placeholder === BUSY && g.last.summary === RELOAD.description,
-      'the reopened tab shows the turn in progress: its reply so far, the Bash call still running and the box saying "Queue another message…"', g);
+      'the reopened tab shows the turn in progress: its reply so far, the Bash call still running and the box saying "Queue another message…"', { ...g, program: program() });
     await shot('t7-bg-reload-01-running', { features: ['claude-reload-left-turn'], part: kit.EDITOR,
       expect: `The chat tab after the window reloaded: the message "${RELOAD_ASK}", the reply "${RELOAD.opening}", a "Bash" row "${RELOAD.description}" with an orange dot (still running) and no output under it, the working line under it; the message box says "${BUSY}" and its right end has the square stop button, not the send arrow. No "Interrupted", no "Stopped", no red card saying "Something went wrong".` });
 

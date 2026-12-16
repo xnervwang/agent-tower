@@ -1,0 +1,27 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A write of a whole file in a call's row or in its request card on a Claude Code or OpenCode page, as the Claude Code
+   panel's new look draws a new file (media/claude-whole-file.js): a line starts 10px in, with its number in the file in
+   the quiet ink at the right of a column as wide as the widest number (--digits columns), then the place of a sign,
+   one and a half columns, left empty, then its text; no fill on the line. */
+body:not([data-agent="Codex"]) .diff-rows.whole-file .diff-row {
+  padding-left: 10px;
+  background: none;
+}
+body:not([data-agent="Codex"]) .diff-rows.whole-file .diff-n {
+  min-width: calc(var(--digits, 2) * 1ch);
+  padding-right: 0;
+  color: var(--cc-quiet, var(--muted));
+  opacity: 1;
+}
+body:not([data-agent="Codex"]) .diff-rows.whole-file .diff-sign {
+  width: 1.5ch;
+  visibility: hidden;
+}
+/* On a request card the number of a line added is in the text colour, as the panel's card draws the numbers of the
+   lines it adds and removes. */
+body:not([data-agent="Codex"]) .perm-diff .diff-rows.whole-file .d-add .diff-n {
+  color: var(--cc-primary, var(--vscode-foreground));
+}

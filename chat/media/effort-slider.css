@@ -1,0 +1,126 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The effort slider of a Claude Code or OpenCode page (media/effort-slider.js), in the model list and in the command
+   menu's Effort row, as the Claude Code panel's new look draws it: a track 76px wide and 18px high with round ends on
+   the strong hairline, a fill from its left end up to and round the knob, a 4px mark for each level, and a 14px knob in
+   the button's text colour inside a ring of the page's colour. The knob and the marks are at the level's share
+   (--effort-at, --notch-at) of the room the knob travels, 2px in from each end; the knob and the fill slide there. The
+   marks under the fill are in the button's text colour, the others in the menu's quiet ink. A Codex page keeps Codex's
+   buttons (codex-chrome.css). The sheet comes after chat.css and claude-look.css, whose rules for the steps it
+   replaces. */
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
+  --track-width: 76px;
+  --track-height: 18px;
+  --thumb-size: 14px;
+  --thumb-inset: 2px;
+  --travel: (100% - var(--thumb-size) - 2 * var(--thumb-inset));
+  --effort-fill: color-mix(in oklab, var(--vscode-inputOption-activeBorder, var(--at-accent)) 10%, oklab(from var(--at-accent) min(l, .66) a b / 1));
+  --effort-edge: transparent;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--track-width);
+  height: var(--track-height);
+  padding: 0;
+  overflow: hidden;
+  border-radius: calc(var(--track-height) / 2);
+  background: var(--at-hairline-strong);
+  box-shadow: inset 0 0 0 1px var(--effort-edge);
+}
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--thumb-inset) + var(--effort-at, 0) * var(--travel) + var(--thumb-size) + var(--thumb-inset));
+  border-radius: calc(var(--track-height) / 2);
+  background: var(--effort-fill);
+  transition: width .15s;
+}
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step,
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step:is(:hover, .current, .filled, :first-child) {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--thumb-inset) + var(--notch-at, 0) * var(--travel) + var(--thumb-size) / 2);
+  width: 4px;
+  height: 4px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--cc-menu-quiet) 40%, transparent);
+}
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step::after {
+  content: none;
+}
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step[data-passed] {
+  background: color-mix(in srgb, var(--vscode-button-foreground) 55%, transparent);
+}
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-thumb {
+  position: absolute;
+  top: var(--thumb-inset);
+  left: calc(var(--thumb-inset) + var(--effort-at, 0) * var(--travel));
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border-radius: 50%;
+  background: var(--vscode-button-foreground);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-bg) 60%, transparent);
+  transition: left .15s;
+}
+/* With the keys on it, a ring of the theme's accent 1px outside it (2px in a high contrast theme), as the panel draws
+   one round a button. */
+body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:focus-visible {
+  outline: 1px solid var(--at-accent);
+  outline-offset: 1px;
+}
+
+/* In a high contrast theme the track is not filled but framed in the contrast border, the fill is the theme's colour
+   for an active option, the marks are in the contrast border and those under the fill in the page's colour; while the
+   slider has the keys the model in use is framed too. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
+  --effort-fill: var(--vscode-inputOption-activeBorder, var(--at-accent));
+  --effort-edge: var(--vscode-contrastBorder);
+  background: transparent;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step,
+body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step:is(:hover, .current, .filled, :first-child) {
+  background: var(--vscode-contrastBorder);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step[data-passed] {
+  background: var(--at-bg);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:focus-visible {
+  outline-width: 2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active {
+  outline: 1px solid var(--vscode-contrastBorder);
+  outline-offset: -1px;
+}
+/* In a light theme the fill is the accent alone. */
+body.vscode-light:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
+  --effort-fill: oklab(from var(--at-accent) min(l, .66) a b / 1);
+}
+
+/* With the system's forced colours, which would draw the fill and the knob in the page's own colour, the panel's system
+   colours: the track framed in the text colour unless it has the keys, the marks and a knob in the text colour, the
+   fill in the selection colour and the knob on it in the selection's text colour inside a ring of the selection
+   colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:not(:focus-visible) {
+    outline: 1px solid CanvasText !important;
+    outline-offset: -1px !important;
+  }
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > :is(.effort-step, .effort-thumb) {
+    background: CanvasText !important;
+  }
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill {
+    background: Highlight !important;
+  }
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill ~ .effort-thumb {
+    outline: 1px solid Highlight;
+    background: HighlightText !important;
+  }
+}

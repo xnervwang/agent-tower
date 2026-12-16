@@ -1,0 +1,183 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The column and the call rows of a Claude Code or OpenCode page, as the Claude Code panel's new look lays them out.
+   The sheet comes after chat.css and tool-file-row.css, whose rules for the same parts it replaces on these pages; a
+   Codex page keeps chat.css's (codex-timeline.css draws its rows). */
+
+/* The column's least margin, 16px, as the panel's (its --chat-margin is max(16px, half of what is left of 1280px)):
+   your messages, the rows, the replies and the message box start 16px in, and so do the pinned message, the header's
+   title and the box of a program that quit. The log's right padding stays 35px. An open request is still as wide as
+   the message box: 35px less the margin wider than the log's column, where chat.css's 15px is that for a 20px margin. */
+body:not([data-agent="Codex"]) {
+  --chat-edge: 16px;
+  --ask-w: min(var(--dock), calc(100% + 35px - var(--chat-edge) + var(--sb, 0px)));
+}
+body:not([data-agent="Codex"]) #log {
+  padding-left: max(var(--chat-edge), calc((100% - var(--dock)) / 2));
+}
+body:not([data-agent="Codex"]) #pinned {
+  left: max(var(--chat-edge), calc((100% - var(--dock)) / 2));
+}
+body:not([data-agent="Codex"]) #bottom {
+  padding-left: var(--chat-edge);
+  padding-right: var(--chat-edge);
+}
+body:not([data-agent="Codex"]) #pageHead {
+  padding: 0 max(var(--chat-edge), calc((100% - var(--dock)) / 2));
+}
+body:not([data-agent="Codex"]) .exit-box {
+  margin-left: max(var(--chat-edge), calc((100% - var(--dock, 1280px)) / 2));
+  margin-right: max(var(--chat-edge), calc((100% - var(--dock, 1280px)) / 2));
+}
+
+/* A call's row reaches 4px past its words at either side, as the panel's row does, so that the words start at the
+   column's edge and the row is the column's width and 8px more. It is the box its Open diff and Copy command are placed
+   in (below). */
+body:not([data-agent="Codex"]) .tool-head {
+  position: relative;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+/* The words after a call's name, the file's name of a Read or an Edit as much as what a command does, in the weight the
+   panel gives them, and those that are not a link in its text's colour (--cc-primary where the page defines it); an MCP
+   call's words keep the text's weight, as there. */
+body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary {
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .tool.mcp-row > .tool-head .tool-summary {
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
+  color: var(--cc-primary, var(--at-ink-read));
+}
+
+/* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,
+   Command while the request waits, a plan's +N), 3px after them and always; a row with no such words has none and
+   gives it no room. So here a row's state takes no room while it is empty, and the arrow of a row without those words
+   takes none either: it shows only while the row is pointed at or has the keyboard's focus, drawn on the page's fill
+   over the end of what comes before it (the folder or the words; before the state's words, where it has any). */
+body:not([data-agent="Codex"]) .tool-head > .tool-state:empty {
+  margin-right: -6px;
+}
+/* The arrow's box has no width and runs right to left, so that its icon, still on the row's baseline as chat.css sets
+   it, lies over what is before it. */
+body:not([data-agent="Codex"]) .tool-head > .chev {
+  width: 0;
+  margin-left: -6px;
+  direction: rtl;
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .tool-head > .chev::before {
+  padding-left: 4px;
+  background: var(--page-bg);
+  box-shadow: -8px 0 6px var(--page-bg);
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state::before {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 0 3px 0 4px;
+  font-family: codicon;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--page-bg);
+  box-shadow: -8px 0 6px var(--page-bg);
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-visible) > .chev::before {
+  opacity: 0;
+}
+/* Where the state has words, the arrow stands before them rather than over their end; an open MCP call's Request has
+   its own caret, so its row shows no other. The rows without an arrow at all are those chat.css gives none (a line
+   with nothing to open, going into plan mode, an MCP call that runs, a question waiting). */
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-state:not(:empty)) > .chev::before,
+body:not([data-agent="Codex"]) .tool.open > .tool-head:has(> .tool-request:not([hidden])) > .chev::before {
+  content: none;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state:not(:empty) {
+  position: relative;
+}
+body:not([data-agent="Codex"]) .tool:not(.tool-line, .bare-row, .mcp-bare, .asking, .shut-row:not(.open)) > .tool-head:is(:hover, :focus-visible):has(> .chev:not([hidden])):not(:has(> .tool-state > :is(.n-add, .n-del))):not(:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]))) > .tool-state:not(:empty)::before {
+  content: '\eab6';
+  right: 100%;
+}
+body:not([data-agent="Codex"]) .tool.open:not(.tool-line, .bare-row, .mcp-bare, .asking) > .tool-head:is(:hover, :focus-visible):has(> .chev:not([hidden])):not(:has(> .tool-state > :is(.n-add, .n-del))):not(:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]))) > .tool-state:not(:empty)::before {
+  content: '\eab4';
+}
+/* A row with Open diff or Copy command shows that button there instead (below). */
+body:not([data-agent="Codex"]) .tool:not(.shut-row:not(.open)) > .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])):not(:has(> .tool-state > :is(.n-add, .n-del))) > .chev::before {
+  content: none;
+}
+/* After words that fold the box, the arrow is in the row's flow 3px after them, always shown, and its right edge 2px
+   past the words' column, as the panel's. */
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev,
+body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head > .chev {
+  width: auto;
+  margin: 0 -2px 0 -3px;
+  direction: ltr;
+}
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev::before,
+body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head > .chev::before {
+  content: '\eab6';
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+}
+body:not([data-agent="Codex"]) .tool.open > .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev::before {
+  content: '\eab4';
+}
+
+/* Open diff on an edit's row, as the panel's new look has it, and Copy command on a command's row the same way (the
+   panel shows no copy button on that row): no room in the row; while the row is pointed at or holds the focus, a 24px
+   button on the page's fill over the end of the folder or the words, 2px before the state's words (a change's counts),
+   else 2px before the row's end. The row is the box they are placed in, so that each finds its own row's words or arrow.
+   On a log 700px wide or wider Open diff covers no words, as on the panel: it stays there only while it fits between
+   the file's name or its folder and that end, and is not drawn otherwise. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state:not(:empty),
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-state:empty) > .chev {
+  anchor-name: --row-end;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
+  position: absolute;
+  position-anchor: --row-end;
+  top: anchor(center, 50%);
+  right: anchor(left, 0px);
+  translate: 0 -50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin: 0 2px 0 0;
+  padding: 0;
+  border: none;
+  background: var(--page-bg);
+  box-shadow: -8px 0 6px var(--page-bg);
+  visibility: visible;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]):is(:hover, :focus-visible) {
+  color: var(--cc-primary, var(--vscode-foreground));
+}
+body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
+  opacity: 0;
+  pointer-events: none;
+}
+@container (min-width: 700px) {
+  body:not([data-agent="Codex"]) .tool-head > .tool-lead {
+    anchor-name: --row-name;
+  }
+  body:not([data-agent="Codex"]) .tool-head > .tool-dir bdi {
+    anchor-name: --row-folder;
+  }
+  body:not([data-agent="Codex"]) .tool-head > .tool-act.tool-open-diff:not([hidden]) {
+    left: max(anchor(--row-name right, 0px), anchor(--row-folder right, 0px));
+    justify-self: end;
+    position-visibility: no-overflow;
+  }
+}

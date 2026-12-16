@@ -196,12 +196,19 @@ function main() {
     if (!ended) end('');
   };
 
-  /* A turn of one answer, `reply` alone, each step SHORT_MS after the one before. */
-  const later = () => new Promise((resolve) => setTimeout(resolve, SHORT_MS));
+  /* A turn of one answer, `reply` alone, each step SHORT_MS after the one before by the clock that stamps the
+     transcript's records. A timer counts from the time its loop last read, which can be earlier than when it was set,
+     so it is set again until that clock has moved on SHORT_MS. */
+  const after = async (since) => {
+    for (let left = since + SHORT_MS - Date.now(); left > 0; left = since + SHORT_MS - Date.now()) {
+      await new Promise((resolve) => setTimeout(resolve, left));
+    }
+  };
   const short = async (reply) => {
-    await later();
+    await after(Date.now());
     answer([{ type: 'text', text: reply }], 'end_turn');
-    await later();
+    /* Read after answer() has stamped the answer's record, so the result comes SHORT_MS after that record at the earliest. */
+    await after(Date.now());
     cost += 0.01;
     out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
       usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: reply, ...base() });

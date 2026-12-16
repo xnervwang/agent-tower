@@ -2217,7 +2217,8 @@
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
   const codeCache = P.boundedCache(120, 4e6, (html) => html.length);
-  /* On a Claude Code page, what colours a code block in the kinds and colours of a change's lines (set with CD). */
+  /* On a Claude Code or OpenCode page, what colours a code block in the kinds and colours of a change's lines (set
+     with CD). */
   let blockKinds = null;
   function codeHtml(str, lang) {
     if (!HL || !lang) return '';
@@ -2650,12 +2651,20 @@
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
+  /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
+     its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
+  const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
+  /* The unchanged lines an edit's or a write's row shows around its change on a Claude Code or OpenCode page, as the
+     Claude Code panel's new look keeps them (claude-row-context.js). */
+  const RX = AGENT !== 'Codex' && window.ClaudeRowContext ? window.ClaudeRowContext : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
-     (rowPainter) and a Claude Code reply's code blocks; the theme's colours are asked for once the first of them is
-     drawn. */
+     (rowPainter) and a reply's code blocks there; the theme's colours are asked for once the first of them is drawn. */
   const CD = AGENT !== 'Codex' && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
+  /* Whether such a row draws its change side by side, as the new look decides it by the width of the row's box, on a
+     Claude Code or OpenCode page (claude-row-sides.js). */
+  const SIDES = AGENT !== 'Codex' && window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
   let codeColors = null;
   function themeColors() {
     if (!codeColors) {
@@ -2673,7 +2682,7 @@
     themeColors();
     return CD.changePainter(HL, change, document);
   }
-  if (CD && AGENT === 'Claude Code') blockKinds = (str, lang) => { themeColors(); return CD.blockHtml(HL, str, lang); };
+  if (CD) blockKinds = (str, lang) => { themeColors(); return CD.blockHtml(HL, str, lang); };
   if (RC) {
     window.addEventListener('message', (e) => {
       const r = RC.reviewOf(e.data);
@@ -3666,6 +3675,15 @@
       const ready = next >= 0 ? isAnswered(entry.qPage) : done === boxes.length;
       if (entry.ccTabs) {
         if (entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
+        /* Its words in a span of their own, over a hidden copy of the button's words that keeps their room
+           (claude-look.css): the count shows on the words' line at the button's right end while both fit, and not at
+           all once they do not. */
+        entry.qCount.dataset.besideLabel = next >= 0 ? 'Next question' : 'Submit answers';
+        const said = entry.qCount.textContent;
+        if (said && !entry.qCount.querySelector('.q-count-words')) {
+          entry.qCount.textContent = '';
+          entry.qCount.append(el('span', 'q-count-words', said));
+        }
         entry.submit.disabled = !!entry.sent || !ready;
       }
       if (entry.hint && !(entry.item && entry.item.decision)) {
@@ -3674,12 +3692,26 @@
       }
     }
     entry.paintPages = paintPages;
+    /* What in the questions has the focus, for the move to the next question. */
+    let focused = null;
+    entry.form.addEventListener('focusin', (e) => { focused = e.target; });
+    entry.form.addEventListener('focusout', () => { focused = null; });
     entry.form.addEventListener('change', (e) => {
       const t = e.target;
       if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
       const from = entry.qPage;
       clearTimeout(timer);
-      timer = setTimeout(() => { if (entry.qPage === from && !entry.sent) show(from + 1); }, 300);
+      timer = setTimeout(() => {
+        if (entry.qPage !== from || entry.sent) return;
+        /* The focus on the question just answered goes on with it to the next one's picked answer, else its first, as
+           the panel's does, rather than being lost with the question it hides. */
+        const held = !!focused && boxes[from].contains(focused);
+        show(from + 1);
+        if (!held) return;
+        const choices = [...boxes[entry.qPage].querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
+        const next = choices.find((i) => i.checked) || choices[0];
+        if (next) next.focus();
+      }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -4069,6 +4101,9 @@
      fills the text of row i in colour (claude-card-diff.js painter). */
   function drawChange(box, change, split = false, signOf = null, painter = null) {
     if (!change) { box.replaceChildren(); return; }
+    /* A whole file's text (WF), never side by side. WF is undeclared where a check runs drawChange on its own. */
+    const whole = typeof WF !== 'undefined' && WF ? WF.wholeFile(change) : null;
+    if (whole) { change = whole.change; split = false; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -4085,7 +4120,8 @@
       rows.push(row);
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
-    const list = el('div', 'diff-rows');
+    const list = el('div', whole ? 'diff-rows whole-file' : 'diff-rows');
+    if (whole) list.style.setProperty('--digits', String(whole.digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
@@ -4093,9 +4129,11 @@
   function changeLabel(target, change) {
     /* A new file's lines, in Claude Code's panel as the lines added. */
     if (change.kind === 'write' && AGENT !== 'Claude Code') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
-    const parts = [];
-    if (change.added || !change.removed) parts.push(el('span', 'n-add', `+${change.added}`));
-    if (change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
+    /* On a Claude Code page as the request card counts them, which is how the panel's new look counts a row's lines:
+       "+N" and a minus sign before N, the thousands grouped, each only when it is not nought (RC.countParts). */
+    const parts = RC ? RC.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
+    if (!RC && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
+    if (!RC && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
   }
 
@@ -6342,8 +6380,9 @@
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
      end an arrow that opens the list of each rule and folder in full under it. */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
-     or on the arrow, opens the menu of those places, and Left or Right on the answer changes it, as on Claude Code's
-     panel; the place chosen is kept for the next request. */
+     or on the arrow, opens the menu of those places under what was clicked, and Left or Right on the answer changes
+     it, as on Claude Code's panel; the place chosen is kept for the next request. The place's words are in a span of
+     their own, the box the menu is put under, as the panel's are. */
   function putGrant(entry, grant) {
     const b = entry.decide[1];
     const places = entry.places || [];
@@ -6360,7 +6399,10 @@
       /* A name longer than 30 characters is marked long: it then runs on with the words around it (claude-look.css). */
       if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';
       if (p.k === 'u' && places.length > 1) {
-        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, s); });
+        const at = el('span', 'perm-place-at');
+        at.append(s);
+        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, at); });
+        return at;
       }
       return s;
     }));
@@ -6368,7 +6410,7 @@
       /* The arrow says what the place means, as the place does; the keys that change it are told to a screen reader. */
       more.title = (grant.parts.find((p) => p.k === 'u') || {}).title || '';
       more.classList.add('opens-places');
-      more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, words.querySelector('.perm-place') || more); });
+      more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, more); });
     }
     b.replaceChildren(words, more);
     if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
@@ -6388,12 +6430,13 @@
     try { window.localStorage.setItem(PLACE_KEY, entry.place); } catch (_) { /* no storage */ }
     fill(entry, entry.item);
   }
-  /* The menu of the places open request `entry` may keep its grant in, under `anchor` (RC.openPlaceMenu); once closed,
-     the second answer has the focus again. Without the menu's file, a click goes to the next place. */
+  /* The menu of the places open request `entry` may keep its grant in, under `anchor`, the place or the arrow it is
+     opened from, and kept there as the card changes size (RC.openPlaceMenu); once closed, the second answer has the
+     focus again. Without the menu's file, a click goes to the next place. */
   function openPlaces(entry, anchor) {
     if (!entry || !entry.item || entry.item.decision || entry.sent) return;
     if (!RC) { turnPlace(entry, 1); return; }
-    entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
+    entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, card: entry.el, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
       onPick: (to) => turnPlace(entry, 0, to),
       onClose: () => {
         entry.placeMenu = null;
@@ -6561,7 +6604,7 @@
         /* The editor's problems say "No problems reported" when there are none, and nothing when they are listed under the
            row, as on the Claude Code panel. */
         const label = problems && problems.label ? (problems.none ? problems.label : '') : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
-        const change = item.change || null;
+        const change = RX ? RX.rowContext(item.change || null) : item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
         /* A command that printed nothing says No output at the right of its row, with no output box, as the Claude Code
@@ -6608,13 +6651,19 @@
         entry.el.classList.toggle('tool-card', AGENT !== 'Codex' && ((!!problems && problems.rows.length > 0) || (!!review && !!review.view)));
         /* Its lines in the colours of their code, the characters a changed line changed marked, a line removed marked
            with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
-           it for a call that ended in an error (claude-card-diff.js). */
+           it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
+           removes some and its box is wide enough, drawn again as the box's width crosses that, on a Claude Code or
+           OpenCode page (SIDES); whenever it removes lines on a Codex page. The colours worked out once are kept for
+           drawing it again. */
         if (entry.change !== change) {
           entry.change = change;
-          const split = !!change && change.rows.some((r) => r.k === '-');
-          drawChange(entry.diffBox, change, split, RC ? RC.signOf : null);
+          const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
           const painter = rowPainter(change);
-          if (painter) CD.whenSeen(entry.diffBox, () => { if (entry.change === change) drawChange(entry.diffBox, change, split, RC ? RC.signOf : null, painter); }, window.IntersectionObserver);
+          let paint = null;
+          const draw = () => drawChange(entry.diffBox, change, split(), RC ? RC.signOf : null, paint && (() => paint));
+          draw();
+          if (painter) CD.whenSeen(entry.diffBox, () => { if (entry.change === change) { paint = painter(change.rows); draw(); } }, window.IntersectionObserver);
+          if (SIDES && change) SIDES.follow(entry.diffBox, () => { if (entry.change === change) draw(); });
         }
         entry.diffBox.classList.toggle('cc-row', !!CD);
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
@@ -6779,8 +6828,10 @@
         entry.fold.hidden = decided;
         entry.fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
         entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
-        entry.what.textContent = inFolder(lines.what);
+        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */
         entry.what.classList.toggle('mono', lines.mono);
+        if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
+        else entry.what.textContent = inFolder(lines.what);
         entry.what.hidden = !lines.what;
         entry.desc.textContent = lines.desc;
         entry.desc.hidden = !lines.desc;
@@ -6860,6 +6911,8 @@
         /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
            that it failed. One whose call has no row of its own stays, saying how it was answered. */
         entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
+        /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
+        if (AGENT !== 'Codex' && window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
         break;
       }
       case 'question': {
@@ -10517,10 +10570,14 @@
   /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
      …" for its line is Sonnet 5.5 (C.modelWords). */
   const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
+  /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
+     alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
+  const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
-    const name = loading ? 'Loading models…' : current ? (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const named = MN ? MN.pillName(known || MN.defaultFor(models.list, current)) : '';
+    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
@@ -10532,8 +10589,8 @@
     if (CL) { modelSel.dataset.tip = loading ? modelSel.title : 'Switch model or effort'; CL.paintModel(); }
     if (window.ResumeFailed) window.ResumeFailed.paintModel(modelSel);
   }
-  /* The efforts under the model list, one button each, the current one lit. A Codex page's are the stops of Codex's
-     slider by Codex's names, with Codex's Persistent after them (codex-chrome.js effortRow). */
+  /* The efforts under the model list, the current one lit (effortSteps). A Codex page's are the stops of Codex's slider
+     by Codex's names, with Codex's Persistent after them (codex-chrome.js effortRow). */
   const effortBox = el('div', 'model-effort-box');
   effortBox.setAttribute('role', 'group');
   effortBox.setAttribute('aria-label', 'Effort');
@@ -10543,6 +10600,8 @@
     const e = effortShown();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
+    /* A slider drawn already for this effort is kept, so that its knob goes on sliding to the level (effort-slider.js). */
+    if (ES && ES.drawnFor(effortBox.querySelector('[role="slider"]'), e)) return;
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';
@@ -10556,11 +10615,12 @@
     effortBox.replaceChildren(label, steps, ...(Array.isArray(e.after) ? e.after : []));
     if (keep) steps.focus();
   }
-  /* A Claude Code page's levels are one slider (media/effort-slider.js), as the Claude Code panel's. */
-  const ES = AGENT === 'Claude Code' && window.EffortSlider ? window.EffortSlider : null;
+  /* A Claude Code or OpenCode page's levels are one slider (media/effort-slider.js), as the Claude Code panel's; a Codex
+     page keeps Codex's buttons. */
+  const ES = AGENT !== 'Codex' && window.EffortSlider ? window.EffortSlider : null;
   /* The levels of `e`, one each, the one in use lit: under the models in the model list, and at the right of the Effort
-     row in a Claude Code page's command menu, where `pick` takes a level. On a Claude Code page they are the marks of
-     the slider, which takes the presses, the drags and the keys; elsewhere a button each. */
+     row in a Claude Code page's command menu, where `pick` takes a level. On a Claude Code or OpenCode page they are the
+     marks of the slider, which takes the presses, the drags and the keys; on a Codex page a button each. */
   function effortSteps(e, pick = pickEffort) {
     const steps = el('div', 'model-effort-steps');
     /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider. */
@@ -10840,9 +10900,9 @@
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !modelFilter.value && row && row.dataset.family) {
       e.preventDefault();
       toggleFamily(row.dataset.family, e.key === 'ArrowRight');
-    } else if (ES && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden && (!row || row.classList.contains('current'))) {
-      /* On a Claude Code page Left and Right with the model in use lit move the effort, as the panel passes them to its
-         slider, and a screen reader is told the level. */
+    } else if (ES && modelFilter.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden && (!row || row.classList.contains('current'))) {
+      /* In a list with no filter box (a Claude Code page's) Left and Right with the model in use lit move the effort, as
+         the panel passes them to its slider, and a screen reader is told the level; in the box they move the caret. */
       stepEffortByKey(e, pickEffort);
     }
   };

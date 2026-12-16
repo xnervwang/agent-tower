@@ -3873,6 +3873,82 @@ async function main() {
     if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
     if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
+       a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
+    if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A reply's code block on a Claude Code and an OpenCode page: its plain text in the editor's text colour and its code
+       in the kinds of a change's lines, in the Dark 2026, Light 2026 and high contrast themes, on the stand-in claude
+       program and the fake backend (lib/code-block-ink.js). */
+    if (!real && step('code-block-ink')) await require('./lib/code-block-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A narrow Claude Code page's column and call rows: its 16px margin, a row's box, the words' weight and the arrow
+       (lib/claude-row-look.js). */
+    if (!real && step('claude-row-look')) await require('./lib/claude-row-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The box Claude Code's request card for a file draws its change in: the card's dark well, corners of 8px, a clear 1px
+       edge (the contrast border in a high contrast theme), 2px under the folder line and 6px over the answers, its lines 6px
+       in, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-card-diffbox.js). */
+    if (!real && step('claude-card-diffbox')) await require('./lib/claude-card-diffbox').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colours of code weighed against the page's ground before they are set, as Claude Code's panel weighs them: on
+       a request card, a call row and a reply's code block, in a light, a dark and the two high contrast themes, on the
+       stand-in claude program (lib/claude-code-contrast.js). */
+    if (!real && step('claude-code-contrast')) await require('./lib/claude-code-contrast').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The effort slider of Claude Code's model popup as its panel's new look draws it, in a dark, a light and a high
+       contrast theme, a press and the keys moving it, on the stand-in claude program (lib/claude-effort-slider.js). */
+    if (!real && step('claude-effort-slider')) await require('./lib/claude-effort-slider').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's cards in the two high contrast themes, where the panel's new look differs from a dark or light theme:
+       an Edit's −N, the menu of places' row with the focus, the question card's answers and their round buttons, and the
+       ring of the answer with the focus, which a click leaves there, on the stand-in claude program (lib/claude-hc.js). */
+    if (!real && step('claude-hc')) await require('./lib/claude-hc').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The Status dialog scrolling inside as the Claude Code panel's new look has it, its fades at its foot and top, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-status-scroll.js). */
+    if (!real && step('claude-status-scroll')) await require('./lib/claude-status-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where the menu of places of a Claude Code request opens, from the arrow at the second answer's end and from the
+       place, on a wide and a narrow page, as the Claude Code panel puts it (lib/claude-place-menu.js). */
+    if (!real && step('claude-place-menu')) await require('./lib/claude-place-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model button under the message box of a Claude Code and an OpenCode page, at rest, under the pointer and with
+       its menu open, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-model-pill.js). */
+    if (!real && step('claude-model-pill')) await require('./lib/claude-model-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's prompt suggestion only in the idle message box, not in a request card's box for what to do instead
+       nor in a question card's Other box, on the stand-in claude program (lib/claude-suggestion-boxes.js). */
+    if (!real && step('claude-suggestion-boxes')) await require('./lib/claude-suggestion-boxes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* An edit's row side by side in a box 1200 pixels wide or more and in one column in a narrower one, as the chat's group
+       is made narrower and wider, in a dark and a light theme, on the stand-in claude program (lib/claude-two-sides.js). */
+    if (!real && step('claude-two-sides')) await require('./lib/claude-two-sides').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Write of a new file on Claude Code's request card and on its row drawn as a whole file, its lines numbered with
+       no fill and no plus sign, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-whole-file.js). */
+    if (!real && step('claude-whole-file')) await require('./lib/claude-whole-file').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* How big an edit's or a write's lines are by the width of the row's box, wide and narrow, a declined one smaller
+       when wide, on the stand-in claude program (lib/claude-diff-size.js). */
+    if (!real && step('claude-diff-size')) await require('./lib/claude-diff-size').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The fills of a change's lines, its marks and a call row's counts in the panel's green and red, on a request card, in a
+       row and not applied, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-diff-colors.js). */
+    if (!real && step('claude-diff-colors')) await require('./lib/claude-diff-colors').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The unchanged lines an edit's or a write's row shows around its change, one on each side and a count of those left
+       out between two changes, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-row-context.js). */
+    if (!real && step('claude-row-context')) await require('./lib/claude-row-context').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The auto mode line at the top of a Claude Code page's message box as Claude Code's panel draws it, in a dark, a
+       light and a high contrast theme, on the stand-in claude program (lib/claude-mode-line-look.js). */
+    if (!real && step('claude-mode-line-look')) await require('./lib/claude-mode-line-look').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
+       resolves to, on the stand-in claude program (lib/claude-default-label.js). */
+    if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* "1 of 2 answered" in the question card's main button, its size, its colour held and lit, its place and where it
+       does not fit, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-ask-count.js). */
+    if (!real && step('claude-ask-count')) await require('./lib/claude-ask-count').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long command held in its box on Claude Code's command card with a row under it, scrolled by the row's button,
+       and one given more room to show whole, as the Claude Code panel holds them, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-command-cap.js). */
+    if (!real && step('claude-command-cap')) await require('./lib/claude-command-cap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* How a long command wraps on Claude Code's command card, its lines 2ch in with an arrow before every row a line wraps
+       onto, its short hyphenated words and steps whole until the box is too wide, as the Claude Code panel wraps it, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-command-wrap.js). */
+    if (!real && step('claude-command-wrap')) await require('./lib/claude-command-wrap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code conversation that names no channel keeps the one it started on once another channel, with no sign-in
+       and a Claude Code folder of its own, is put first: no sign-in page, and the next message answered by the program
+       it started on; a new conversation then starts on the first channel (lib/claude-channel-pin.js). */
+    if (!real && step('claude-channel-pin')) await require('./lib/claude-channel-pin').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
