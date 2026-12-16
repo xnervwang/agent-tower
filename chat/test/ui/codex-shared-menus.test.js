@@ -255,9 +255,10 @@ test("Codex's speed control is in a row of its own under the efforts, with the s
 }));
 
 test('chat.js draws a Codex page\'s popup as every agent\'s: Model over the list, no filter, its keys, the efforts and speed from codex-chrome.js', () => {
-  assert.match(PAGE_JS, /\n {2}modelMenu\.prepend\(el\('div', 'model-menu-title', 'Model'\)\);/, '"Model" over every page\'s list');
+  assert.match(PAGE_JS, /\n {2}const modelTitle = el\('div', 'model-menu-title', 'Model'\);\n {2}const titled = \(rows\) => \(modelFilter\.hidden \? \[modelTitle, \.\.\.rows\] : rows\);/,
+    '"Model" over every page\'s list, heading the list where there is no box to filter it');
   assert.match(PAGE_JS, /if \(AGENT === 'Claude Code' \|\| AGENT === 'Codex'\) \{ modelFilter\.hidden = true; modelMenu\.tabIndex = -1; \}/, 'no filter, the menu takes the keys');
-  assert.match(PAGE_JS, /modelList\.replaceChildren\(\.\.\.CH\.listRows\(\{ list: models\.list, current, error: models\.error \}\)\.map\(own\)\);/);
+  assert.match(PAGE_JS, /modelList\.replaceChildren\(\.\.\.titled\(CH\.listRows\(\{ list: models\.list, current, error: models\.error \}\)\.map\(own\)\)\);/);
   assert.match(PAGE_JS, /const effortShown = \(\) => \{ const e = effortNow\(\); return CH \? CH\.effortRow\(e\) : e; \};/);
   assert.match(PAGE_JS, /const pickEffort = \(value\) => \(CH \? CH\.pickEffort\(value\) : api\.postMessage\(\{ type: 'setOption', id: 'effort', value \}\)\);/);
   assert.match(PAGE_JS, /const speed = CH \? CH\.speedRow\(\) : null;/);

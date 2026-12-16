@@ -3681,6 +3681,7 @@ async function main() {
     if (!real && step('t4-context-quiet')) await require('./lib/t4-context-quiet').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('claude-look-sizes')) await require('./lib/claude-look-sizes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

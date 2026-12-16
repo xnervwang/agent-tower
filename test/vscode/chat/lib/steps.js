@@ -107,6 +107,7 @@ const NEEDS = {
   't4-context-quiet': [],
   'part-broken': [],
   'opencode-find': [],
+  'claude-look-sizes': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
