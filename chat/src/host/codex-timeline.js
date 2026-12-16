@@ -17,6 +17,8 @@
  * undoes from it; once the file has changed since, so that the diff no longer fits it, both sides are the diff's own
  * lines.
  *
+ * And a new chat from a safer suggestion after a request Codex refused, as Codex's page starts one (recoursePage).
+ *
  * And the conversation detail mode the page draws its log in: agentTower.chat.codex.conversationDetailMode, as Codex
  * keeps its own in its setting conversationDetailMode, with the same three values and default (detailMode). A Codex
  * page that says it is there ('cxTimelineReady') is sent it ('cxTimelineDetail' { mode }), and sent it again whenever
@@ -25,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
+const noticeTime = require('../shared/notice-time');
 
 const PLAN_MAX = 200000;
 const SCHEME = 'agent-tower-codex-diff';
@@ -200,6 +203,74 @@ const CAPACITY_RETRY = 'capacity_retry_manual';
    Claude’s Plan (src/host/plan-preview.js titleOf). */
 const PLAN_UNTITLED = 'Codex’s Plan';
 
+/* What a turn a safer suggestion started says started it (TurnStartParams.turnTrigger), as Codex's page sends it; the
+   words Codex's page says when the new chat cannot go on; and how long the new chat has to open before that. */
+const RECOURSE_TRIGGER = 'safety_recourse_follow_up';
+const RECOURSE_FAILED = 'Couldn’t continue in a new chat';
+const RECOURSE_OPEN_MS = 15000;
+
+/*
+ * The host's side of a choice among Codex's safer suggestions after a refused request ('cxRecourse' { turnId, prompt },
+ * chat/media/codex-timeline.js), as Codex's page goes on from one: a new chat with the conversation's history from
+ * before the turn Codex refused (a fork of it from before that turn), opened, and sent the suggestion's prompt once it
+ * is open, its turn saying a suggestion started it. A later choice among the same turn's suggestions goes on in that
+ * chat, as Codex's page keeps the chat its first choice made. A failure is told in Codex's page's words, and the new
+ * chat is opened all the same when there is one. The page is told once it is over ('cxRecourseDone' { turnId }); one
+ * choice goes at a time.
+ *
+ * `recourse` is what the window does for it: fork(turnId) makes the copy ({ id, cwd }), made(copy) notes it, open(id)
+ * brings its tab to the front, ready(id) says whether it is open to send to and onChange(fn) when that may have changed
+ * (a disposable), send(id, text, extra) sends the message and resolves as the window's sending does ({ taken } or
+ * { taken: false, reason, unsure }). Returns follow(turnId, prompt).
+ */
+function recourseFollow({ vscode, post = () => {}, recourse, log = () => {}, openMs = RECOURSE_OPEN_MS } = {}) {
+  const made = new Map();
+  let busy = false;
+  const whenReady = (id) => new Promise((resolve) => {
+    if (recourse.ready(id)) { resolve(true); return; }
+    let sub = null;
+    let timer = null;
+    const end = (ok) => {
+      if (timer) clearTimeout(timer);
+      if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } }
+      timer = null;
+      sub = null;
+      resolve(ok);
+    };
+    try { sub = recourse.onChange(() => { if (recourse.ready(id)) end(true); }); } catch (_) { sub = null; }
+    timer = setTimeout(() => end(!!recourse.ready(id)), openMs);
+  });
+  const done = (turnId) => { try { post({ type: 'cxRecourseDone', turnId }); } catch (_) { /* the page is gone */ } };
+  return async function follow(turnId, prompt) {
+    const turn = String(turnId || '');
+    const text = typeof prompt === 'string' ? prompt : '';
+    if (busy) return;
+    if (!turn || !text.trim()) { done(turn); return; }
+    busy = true;
+    let id = made.get(turn) || '';
+    try {
+      if (!id) {
+        const f = await recourse.fork(turn);
+        if (!f || !f.id) throw new Error('Codex did not return the new conversation.');
+        id = String(f.id);
+        made.set(turn, id);
+        try { recourse.made(f); } catch (_) { /* noted or not, it opens */ }
+      }
+      await recourse.open(id);
+      if (!(await whenReady(id))) throw new Error('the new conversation did not open in time');
+      const r = await recourse.send(id, text, { turnTrigger: RECOURSE_TRIGGER });
+      if (r && r.taken === false && !r.unsure) throw new Error(r.reason || 'the new conversation did not take the message');
+    } catch (e) {
+      log(`a safer suggestion of turn ${turn} did not go on in a new chat${id ? ` (${id})` : ''}: ${(e && e.message) || e}`);
+      if (id) { try { await recourse.open(id); } catch (_) { /* told below */ } }
+      try { Promise.resolve(noticeTime.error(vscode, RECOURSE_FAILED)).catch(() => {}); } catch (_) { /* no window */ }
+    } finally {
+      busy = false;
+      done(turn);
+    }
+  };
+}
+
 /*
  * A Codex page's part (`part`, the page's codex-composer part, as src/host/codex-cmds.js takes it): its onMessage and
  * dispose then take this part's messages first and let it go with the page: the page there ('cxTimelineReady'), and a
@@ -250,4 +321,21 @@ function detailPage(part, { vscode, post = () => {}, conversation = null, planTa
   return part;
 }
 
-module.exports = { openPlan, showPlan, PLAN_MAX, PLAN_UNTITLED, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage, CAPACITY_RETRY };
+/*
+ * A Codex page's part (`part`, as detailPage takes it): its onMessage then takes a choice among Codex's safer
+ * suggestions after a refused request ('cxRecourse' { turnId, prompt }), which goes on in a new chat through
+ * `recourse` (recourseFollow), and lets every other message go on. The part is returned.
+ */
+function recoursePage(part, { vscode, post = () => {}, recourse = null, log = () => {} } = {}) {
+  if (!part || !vscode || !vscode.window || !recourse) return part;
+  const follow = recourseFollow({ vscode, post, recourse, log });
+  const inner = part.onMessage;
+  part.onMessage = (msg) => {
+    if (msg && msg.type === 'cxRecourse') { follow(msg.turnId, msg.prompt).catch(() => { /* told by follow */ }); return true; }
+    return typeof inner === 'function' ? inner.call(part, msg) : false;
+  };
+  return part;
+}
+
+module.exports = { openPlan, showPlan, PLAN_MAX, PLAN_UNTITLED, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage, CAPACITY_RETRY,
+  recourseFollow, recoursePage, RECOURSE_TRIGGER, RECOURSE_FAILED };
