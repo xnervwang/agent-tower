@@ -4064,6 +4064,11 @@ async function main() {
        the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-powershell-prompt.js). */
     if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* How wide a Claude Code page's column is at five widths of the page, as the Claude Code panel's new look lays out its
+       own: the same margin at both sides, at least the rail's room at the right while it shows, the message box and an
+       open request over the same column, in a dark, a light and a high contrast theme and with conversation navigation
+       off, on the stand-in claude program (lib/claude-column.js). */
+    if (!real && step('claude-column')) await require('./lib/claude-column').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

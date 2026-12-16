@@ -137,13 +137,16 @@ function readLook() {
       titleX: title ? textX(title) : 0, meta: meta ? { color: paint(cs(meta).color), fs: parseFloat(cs(meta).fontSize) } : null } : null };
 }
 
-/* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the left edge of your
-   message's row and of the reply's, the header's left padding, and the message box's two edges. */
+/* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the right edge of the
+   log's column and the scrollbar's width, the edges of your message's row and of the reply's, the header's left
+   padding, and the message box's two edges. */
 function readSides() {
   const r1 = (n) => Math.round(n * 10) / 10;
   const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r1(b.left), right: r1(b.right) }; };
   const log = document.getElementById('log'), head = document.getElementById('pageHead');
+  const logRight = log ? r1(log.getBoundingClientRect().left + log.clientWidth - (parseFloat(getComputedStyle(log).paddingRight) || 0)) : 0;
   return { body: document.body.className, vw: document.documentElement.clientWidth, logPad: log ? getComputedStyle(log).paddingLeft : '',
+    logRight, sb: log ? log.offsetWidth - log.clientWidth : 0,
     user: box(document.querySelector('#log .msg.user')), reply: box(document.querySelector('#log .msg.reply')),
     headPad: head && head.getClientRects().length ? getComputedStyle(head).paddingLeft : null, composer: box(document.getElementById('composer')) };
 }
@@ -620,11 +623,16 @@ async function run(t) {
           check(!!v && !!v.user && !!v.composer && v.logPad === `${side}px` && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || v.headPad === `${side}px`)
             && at(v.composer.left, side) && at(v.vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
+          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px, on a Claude Code
+             or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its right. */
+          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35);
+          check(!!v && !!v.user && at(v.logRight, v.vw - right) && at(v.user.right, v.vw - right) && (!v.reply || at(v.reply.right, v.vw - right)),
+            `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: your message and the reply end ${right}px from the page's right side, ${agent === 'codex' ? 'the log\'s right padding and its scrollbar' : 'the rail\'s room, as the Claude Code panel\'s margin there is narrower'}`, v);
           await page.mouse.move(5, 5);
           await clear();
           await markGroup();
           const opts = { on: page, part: '[data-test-look]', features: ['page sides'],
-            expect: `${agent === 'opencode' ? 'An' : 'A'} ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; to the right of the rows is the space the page keeps for its scrollbar. Nothing in the log is cut at the left.` };
+            expect: `${agent === 'opencode' ? 'An' : 'A'} ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; to the right of the rows is the room the page keeps for the rail's buttons at its right edge and for the scrollbar. Nothing in the log is cut at the left.` };
           if (agent === 'claude' && which === 'dark') await shot('agent-logos-22-sides-claude-dark', opts);
           else if (agent === 'claude' && which === 'light') await shot('agent-logos-23-sides-claude-light', opts);
           else if (agent === 'claude') await shot('agent-logos-24-sides-claude-hc', opts);
