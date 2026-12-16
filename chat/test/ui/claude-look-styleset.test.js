@@ -258,7 +258,7 @@ test('the dialogs: the panel\'s scrim, the dialog\'s quiet ink, Slash commands 6
 
 test('the model list keeps its own thin scroll bar: the page\'s standard scrollbar-color is undone on it', () => {
   assert.equal(of(`${P} #modelMenu > .model-list`)['scrollbar-color'], 'auto');
-  assert.equal(of(`${P} #modelMenu > .model-list::-webkit-scrollbar`).width, '8px');
+  assert.equal(of(`${P} #modelMenu > .model-list::-webkit-scrollbar`).width, 'calc(8px + 1px)', 'the panel\'s 8px and the 1px of reach it gives a list of models');
   assert.equal(of(`${P} #modelMenu > .model-list::-webkit-scrollbar-button`).display, 'none');
 });
 

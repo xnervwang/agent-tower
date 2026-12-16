@@ -530,13 +530,14 @@ body:not([data-agent="Codex"]) #modelMenu .menu-item {
   padding-inline: 7px;
   border-radius: 4px;
 }
-/* Its scroll bar 8px wide, kept 8px from the list's ends, the thumb inset 2px with corners of 4px: the standard
-   scrollbar-color VS Code puts on the page would draw its own bar in place of this one. */
+/* Its scroll bar 9px wide (the panel's 8px and the 1px it gives a list of models more), kept 8px from the list's
+   ends, the thumb inset 2px with corners of 4px: the standard scrollbar-color VS Code puts on the page would draw its
+   own bar in place of this one. */
 body:not([data-agent="Codex"]) #modelMenu > .model-list {
   scrollbar-color: auto;
 }
 body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar {
-  width: 8px;
+  width: calc(8px + 1px);
 }
 body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar-track {
   margin-block: 8px;

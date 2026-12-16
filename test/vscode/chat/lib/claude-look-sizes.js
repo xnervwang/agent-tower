@@ -15,7 +15,8 @@
  *                          its left edge on the model button's, 8px over the message box, 29em wide over a box 35em
  *                          wide or more and as wide as a narrower one, under the panel's menu
  *                          shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint fill
- *                          with corners of 4px and 5px in, the list fading out where it scrolls
+ *                          with corners of 4px and 5px in, 5px from the list's scroll bar 9px wide, the list fading out
+ *                          where it scrolls
  *   an MCP call's box      a turn (helper/stand-in-turns/claude-look-sizes.js) runs a Bash command and then the editor's
  *                          getDiagnostics: the problems' box in 12px, the command's in .85em, both in the editor's font
  *   the dialogs' places    Export session in the middle of the page, up and down, 426px wide, its title in 15px in
@@ -60,9 +61,9 @@ function readModels() {
   const lit = list.querySelector('.menu-item.model-row.active'), plain = list.querySelector('.menu-item.model-row:not(.active) .menu-desc');
   const look = { left: menu.getBoundingClientRect().left, bottom: menu.getBoundingClientRect().bottom, pill: pill ? pill.getBoundingClientRect().left : null,
     box: composer ? composer.getBoundingClientRect().top : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, width: menu.getBoundingClientRect().width,
-    listLeft: list.getBoundingClientRect().left, shadow: cs.boxShadow,
+    listLeft: list.getBoundingClientRect().left, listRight: list.getBoundingClientRect().right, shadow: cs.boxShadow,
     title: title ? rgba(getComputedStyle(title).color) : null, desc: plain ? rgba(getComputedStyle(plain).color) : null,
-    lit: lit ? { left: lit.getBoundingClientRect().left, bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
+    lit: lit ? { left: lit.getBoundingClientRect().left, right: lit.getBoundingClientRect().right, bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
   return { open: true, look, menu: box(menu), maxHeight: cs.maxHeight, em: parseFloat(cs.fontSize), view: window.innerHeight,
     title: tcs ? { size: tcs.fontSize, weight: tcs.fontWeight } : null,
     line: line ? { content: line.content, left: line.left, right: line.right, height: line.height, top: line.top, edge: getComputedStyle(effort).borderTopWidth } : null,
@@ -188,6 +189,8 @@ async function run(t) {
       check(same(L.title, want.menuQuiet) && same(L.desc, want.menuQuiet), '"Model" and the lines under the names in the menu\'s quiet ink', { title: L.title, desc: L.desc, want: want.menuQuiet });
       check(!!L.lit && same(L.lit.bg, want.fill) && L.lit.radius === '4px' && Math.abs(L.lit.left - L.listLeft - 5) <= 0.5,
         'the lit row on the faint fill with corners of 4px, 5px in from the list\'s side', { lit: L.lit, listLeft: L.listLeft, want: want.fill });
+      check(!!L.lit && m.scrolls && Math.abs(L.listRight - L.lit.right - (5 + 9)) <= 0.5,
+        'and 5px from the list\'s scroll bar, which is 9px wide as the panel\'s', { lit: L.lit, listRight: L.listRight, scrolls: m.scrolls });
       const faded = await f.evaluate(async () => {
         const list = document.querySelector('#modelMenu .model-list');
         const was = list.scrollTop;
