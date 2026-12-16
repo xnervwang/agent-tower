@@ -2341,6 +2341,12 @@
         "description": "Talk to Claude Code, Codex and OpenCode in chat tabs, and keep track of every conversation.",
         "steps": [
           {
+            "id": "agentTower.chatWalkthrough.welcome",
+            "title": "Your AI coding partners",
+            "description": "Agent Tower runs conversations with Claude Code, Codex and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands.",
+            "media": { "markdown": "images/walkthrough/welcome.md" }
+          },
+          {
             "id": "agentTower.chatWalkthrough.start",
             "title": "Start a conversation",
             "description": "Run New Conversation from the Command Palette, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor.\n[Start a conversation](command:agentTower.chat.newConversation)",
