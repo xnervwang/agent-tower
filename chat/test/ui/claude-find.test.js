@@ -7,8 +7,8 @@
  * Find in session on a Claude Code page (media/claude-find.js), as the Claude Code panel has it: Ctrl+F (Cmd+F on a
  * Mac) opens the page's own bar in place of VS Code's find box, the count says "N of M" or "No results", Enter and
  * Shift+Enter go round the matches, Esc closes it; matches in what the page folds (Focus view's folded calls, a call's
- * box not open, the rest of a long output) are counted and opened when gone to. A Codex page still opens nothing, and an
- * OpenCode page keeps VS Code's find box. The page here is a small stand-in; the ids are made up.
+ * box not open, the rest of a long output) are counted and opened when gone to. An OpenCode page has the same bar, and a
+ * Codex page keeps VS Code's find box. The page here is a small stand-in; the ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -492,13 +492,20 @@ test('a Claude Code or an OpenCode page turns the bar on and a Codex page does n
   assert.match(CSS, /::highlight\(claude-found-now\) \{\n  background-color: var\(--vscode-button-background\);\n  color: var\(--vscode-button-foreground\);/);
 });
 
-test('a Codex page still opens nothing for Ctrl+F, and an OpenCode page keeps VS Code\'s find box', () => {
-  /* Codex: the page says it has no find of its own, so Ctrl+F stays VS Code's there. */
-  assert.doesNotMatch(CODEX, /type: 'ownFind'/);
+test('an OpenCode page opens Find in session for Ctrl+F, also from its tab\'s title, and a Codex page keeps VS Code\'s find box', () => {
+  /* OpenCode: the page turns the bar on, and its tab is one whose Find in Conversation key passes Ctrl+F to the page. */
+  assert.equal(turnsOn('OpenCode').length, 1, 'the bar on an OpenCode page');
+  const { findBarTab } = require('../../src/host/find-bar-tab.js');
+  const tabs = [{ panel: {}, conversation: { id: 'ses_o1', engine: 'opencode' } }, { panel: {}, conversation: { id: 'th_c1', engine: 'codex' } }];
+  assert.deepEqual([findBarTab('ses_o1', tabs), findBarTab('th_c1', tabs)], [true, false], 'an OpenCode tab in front sets the key the binding waits on, a Codex tab does not');
   const binding = PKG.contributes.keybindings.find((b) => b.command === 'agentTower.chat.findInConversation');
   assert.equal(binding.key, 'ctrl+f');
+  assert.match(binding.when, /agentTower\.chat\.findBarTabInFront/);
+  /* Codex: no bar and no find of its own, so Ctrl+F stays VS Code's there. */
+  assert.deepEqual(turnsOn('Codex'), []);
+  assert.doesNotMatch(CODEX, /type: 'ownFind'/);
   assert.match(binding.when, /agentTower\.chat\.codexTabInFront && agentTower\.chat\.codexOwnFind/);
-  /* VS Code takes its find box for the view type, every agent's tab: an OpenCode page finds words with it. */
+  /* VS Code takes its find box for the view type, every agent's tab: a Codex page finds words with it. */
   const { createTrustGate } = require('../../src/host/trust-gate.js');
   let opts = null;
   const none = { dispose() {} };
