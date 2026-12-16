@@ -9,7 +9,7 @@
  *                page over a veil, the title Status with × in its corner, then sections of label and value rows,
  *                holding what Codex's /status shows (media/codex-composer.js); ×, Esc and a click beside it close it
  *   "/" + Enter  a command typed in part and Enter take the row the menu lights, as Codex's composer takes it
- *                (media/composer.js slashEnter), while the other agents' pages keep sending what was typed
+ *                (media/composer.js slashEnter), the rule of every page's menu
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -209,9 +209,9 @@ const PAGE = [{ name: 'status', description: 'Show chat ID, context usage, and r
   { name: 'ultrafast', description: 'The fastest available responses for latency-sensitive work.', icon: 'rocket' },
   { name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true },
   { name: 'instructions', description: "Open this folder's AGENTS.md, made empty if there is none", icon: 'book' }];
-const enter = (query, index = 0, moved = false, agentName = 'Codex') => {
+const enter = (query, index = 0, agentName = 'Codex') => {
   const items = C.slashItems(AGENT, PAGE, query, agentName === 'Codex' ? how : { agentName });
-  return { items, how: C.slashEnter({ items, index, query, moved }) };
+  return { items, how: C.slashEnter({ items, index, query, fills: agentName !== 'Codex' }) };
 };
 
 test('on a Codex page Enter takes the row the menu lights for a command typed in part, as Codex\'s composer does', () => {
@@ -226,8 +226,9 @@ test('on a Codex page Enter takes the row the menu lights for a command typed in
   assert.deepEqual(enter('ultra', 5).how, { send: true }, 'nor with a highlight past the list');
 });
 
-test('a Claude Code or OpenCode page still sends a command typed in part, and takes one the highlight was moved to', () => {
-  assert.deepEqual(enter('comp', 0, false, 'Claude Code').how, { send: true });
-  assert.deepEqual(enter('comp', 0, false, 'OpenCode').how, { send: true });
-  assert.deepEqual(enter('comp', 0, true, 'Claude Code').how, { pick: 0 });
+test('a Claude Code or OpenCode page takes the row lit the same way, and sends an agent\'s command typed in full', () => {
+  assert.deepEqual(enter('comp', 0, 'Claude Code').how, { pick: 0 });
+  assert.deepEqual(enter('comp', 0, 'OpenCode').how, { pick: 0 });
+  assert.deepEqual(enter('compact', 0, 'Claude Code').how, { send: true }, 'there taking it would only put it in the box');
+  assert.deepEqual(enter('compact', 0).how, { pick: 0 }, 'a Codex page sends the command it takes');
 });

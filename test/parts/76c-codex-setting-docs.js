@@ -59,8 +59,10 @@ module.exports = async ({ eq, root }) => {
   {
     const costs = doc('token-costs.md');
     const when = (/^## When a change applies$([\s\S]*?)(?=^## )/m.exec(costs) || [])[1] || '';
-    eq(/Interface features/.test(when) && /until Codex starts a new conversation/.test(when), true,
-      'leaving Interface features reaches open Codex conversations only once Codex starts a new one');
+    const unloaded = when.split(/\n\n/).find((p) => /^Interface features/.test(p.trim())) || '';
+    eq([/Codex/.test(unloaded), /already (?:had )?open/.test(unloaded), (unloaded.match(/next message/g) || []).length >= 2, /until Codex starts a new conversation/.test(when)],
+      [true, true, true, false],
+      'in Codex conversations already open, switching to Interface features and away from it both apply from the next message (the hooks read the settings Agent Tower rewrites on each switch)');
   }
 
   {
