@@ -37,6 +37,8 @@ const processStop = require('./process-stop');
 
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
+/* The most conversations the core's unreadOf() answers for in one call (src/host.js ARCHIVE_MAX). */
+const UNREAD_ASK = 50;
 /* What the heading names a conversation in front that has no title yet. */
 const UNTITLED = 'this new conversation';
 
@@ -165,7 +167,13 @@ function model(svc, front, opts = {}) {
   const activeAt = (c) => Number(c.lastActiveAt) || 0;
   const planOf = typeof opts.planOf === 'function' ? opts.planOf : () => null;
   const rows = [];
-  for (const c of list.filter((x) => x.key !== key && open.has(x.key)).slice(0, MAX_ROWS)) {
+  const drawn = list.filter((x) => x.key !== key && open.has(x.key)).slice(0, MAX_ROWS);
+  /* The keys of those the session list shows unread (opts.unreadOf), so that the envelope here is the one on its rows:
+     a conversation the user marked unread, or one whose reply nobody has seen, wherever it was shown. */
+  let listed = null;
+  try { listed = typeof opts.unreadOf === 'function' ? opts.unreadOf(drawn) : null; } catch (_) { listed = null; }
+  for (const x of drawn) {
+    const c = listed && listed.has(x.key) ? Object.assign({}, x, { unseen: true }) : x;
     const ticked = !!mine && table.manages(t, key, c.key);
     const role = ticked ? leads.roleOf(t, st.leads, key, c.key) || (out.all ? (leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key)) === key ? 'lead' : 'observer') : '') : '';
     const lead = leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key));
@@ -353,8 +361,9 @@ document.addEventListener('click', (e) => {
 }
 
 /* deps: vscode, host, front() -> { sourceId, sessionId }, service() -> the supervisors service or null, say(line),
-   isOpen(row) (optional: whether a row of the session table is open, src/host.js openAnywhere; its `open` otherwise). */
-function create({ vscode, front, service, say = () => {}, isOpen }) {
+   isOpen(row) (optional: whether a row of the session table is open, src/host.js openAnywhere; its `open` otherwise).
+   host.api is the core's interface, whose unreadOf() says which conversations the session list shows unread. */
+function create({ vscode, host, front, service, say = () => {}, isOpen }) {
   let view = null, shown = null;
   /* The supervisor chosen under Supervisor at the top of the panel, or '' for the conversation in front. */
   let subject = '';
@@ -365,8 +374,25 @@ function create({ vscode, front, service, say = () => {}, isOpen }) {
     const own = ownDomain();
     try { return svcDir() ? windowEntries.others(svcDir(), { self: -1, domain: own }).filter((w) => w.drawn !== false && windowEntries.checkable(w.domain, own)) : []; } catch (_) { return []; }
   };
+  /* Which of `rows` the session list shows unread, through the core's unreadOf(), which takes one source and at most
+     UNREAD_ASK of its conversations at a time. */
+  const unreadOf = (rows) => {
+    const api = host && host.api;
+    const out = new Set();
+    if (!api || typeof api.unreadOf !== 'function') return out;
+    const bySource = new Map();
+    for (const c of rows) if (c && c.sourceId && c.sessionId) (bySource.get(c.sourceId) || bySource.set(c.sourceId, []).get(c.sourceId)).push(c.sessionId);
+    for (const [sourceId, ids] of bySource) {
+      for (let i = 0; i < ids.length; i += UNREAD_ASK) {
+        let got = [];
+        try { got = api.unreadOf(sourceId, ids.slice(i, i + UNREAD_ASK)) || []; } catch (_) { got = []; }
+        for (const id of got) { const k = keys.keyOf(sourceId, id); if (k) out.add(k); }
+      }
+    }
+    return out;
+  };
   const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
-    canStop: processStop.available(), subject });
+    canStop: processStop.available(), subject, unreadOf });
   const paint = () => {
     if (!view || !view.visible) return;
     const html = body(m());

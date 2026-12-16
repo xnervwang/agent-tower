@@ -86,6 +86,22 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([/title="Being handed over to this supervisor; it leads it once &quot;Other supervisor&quot; has sent its hand-over note">Observer/.test(hp), /<button data-lead="codex:A2" disabled>/.test(hp)], [true, true],
     'while it is being handed over to this supervisor the hover says so and the button is greyed out');
 
+  /* ── An unread reply as the session list has it ── */
+  {
+    const marked = view.model(svc({}), front, { windows, unreadOf: (rows) => new Set(rows.filter((c) => c.key === 'codex:A2').map((c) => c.key)) });
+    const a2 = marked.groups.flatMap((g) => g.rows).find((r) => r.key === 'codex:A2');
+    eq([a2.unseen, /data-open="codex:A2"[^>]*>Alpha open<\/a><span class="env" title="Reply not read yet"/.test(view.body(marked))], [true, true],
+      'a conversation the session list shows unread, marked so by the user or with a reply nobody has seen, has the envelope in the panel too');
+    const asked = [];
+    const many = Array.from({ length: 60 }, (_, i) => conv('M' + i, 'Many ' + i, true, i));
+    const p = view.create({ vscode: { commands: { executeCommand: async () => {} }, window: {} },
+      host: { api: { unreadOf: (src, ids) => { asked.push([src, ids.length]); return ids.filter((id) => id === 'M7'); } } },
+      front: () => front, service: () => ({ ...svc({}), sessions: () => [list[0], ...many] }) });
+    const m7 = p.model().groups.flatMap((g) => g.rows).find((r) => r.key === 'codex:M7');
+    eq([m7 && m7.unseen, asked.map((a) => a[0]), asked.every((a) => a[1] <= 50), asked.reduce((n, a) => n + a[1], 0)], [true, ['codex', 'codex'], true, 60],
+      'the panel asks the session list, through the core, about the rows it draws, at most 50 at a time');
+  }
+
   /* ── A title wraps in its place ── */
   eq(/\.name\{[^}]*flex:0 1 auto[^}]*white-space:normal;overflow-wrap:anywhere\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))
     && /\.when\{[^}]*flex:0 0 auto\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8')), true,
