@@ -223,7 +223,7 @@ test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: 
   assert.equal(host.copyBtn.title, 'Copy response');
   assert.equal(host.copyBtn.getAttribute('aria-label'), 'Copy response to clipboard');
   assert.match(PAGE, /act\.replaceChildren\(icon\('check'\)\);\n\s*if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}/, 'its words stay while it shows the check');
-  assert.match(PAGE, /if \(AGENT === 'Claude Code'\) sayToReader\('Copied to clipboard'\);/, 'a screen reader hears it copied');
+  assert.match(PAGE, /if \(AGENT !== 'OpenCode'\) sayToReader\('Copied to clipboard'\);/, 'a screen reader hears it copied');
   assert.match(PAGE, /act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/, 'two seconds');
 });
 

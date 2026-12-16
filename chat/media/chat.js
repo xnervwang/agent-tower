@@ -12281,8 +12281,9 @@
         act.classList.add('copied');
         act.replaceChildren(icon('check'));
         if (AGENT === 'OpenCode') { act.title = 'Copied'; act.setAttribute('aria-label', 'Copied'); }
-        /* The Claude Code panel's button tells a screen reader it copied, its name staying as it was. */
-        if (AGENT === 'Claude Code') sayToReader('Copied to clipboard');
+        /* A button with the Claude Code panel's words, on a Claude Code or Codex page, tells a screen reader it copied
+           as the panel's does, its name staying as it was; an OpenCode page's says it in its name. */
+        if (AGENT !== 'OpenCode') sayToReader('Copied to clipboard');
         setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); }, AGENT === 'OpenCode' ? 1500 : 2000);
       } else toggleMark(entry);
       return;
