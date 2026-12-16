@@ -61,11 +61,85 @@ let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const round = (n) => Math.round(n * 10) / 10;
 
-/* The pixels round the message box: px(x, y) at page coordinates of the chat's page, [r, g, b]. */
+/* In a zoomed-out window's picture (grab): the screen pixels in colour `c` next to one another along row `fixed` (along
+   column `fixed` where `across` is false) that hold pixel `at`, or the one either side of it where the screen's
+   rounding puts a line there: [first, last], or null where none of the three is in `c`. */
+function runOf(px, across, fixed, at, c) {
+  const get = (i) => (across ? px.dot(i, fixed) : px.dot(fixed, i));
+  const hit = [at, at - 1, at + 1].find((i) => same(get(i), c));
+  if (hit === undefined) return null;
+  let a = hit, b = hit;
+  while (hit - a < 8 && same(get(a - 1), c)) a--;
+  while (b - hit < 8 && same(get(b + 1), c)) b++;
+  return [a, b];
+}
+const dots = (r) => (r ? r[1] - r[0] + 1 : 0);
+
+/*
+ * The picture's checks in a zoomed-out window, on the screen pixels of the whole window's picture (grab). Each edge is
+ * drawn as SP.edge() gives it, a whole number of screen pixels: the line's 1px edges and the 2px ring one screen pixel
+ * each at level -2. A page pixel there is less than a screen pixel, so what reaches one page pixel past an edge falls
+ * on the edge's own screen pixel or on the next, as the screen rounds it:
+ *   the line      its sides and top one edge of the contrast border, nothing of the focus colour within two screen
+ *                 pixels outside them or on the one inside
+ *   under it      the ring as wide as SP.edge() draws 2px, on the box's edge or the screen pixel outside it, at its sides
+ *                 and bottom, nothing of the focus colour on either side of it
+ *   between       the ring's width of the focus colour across the line's bottom, from the line's one side to the other,
+ *                 reaching no more than one screen pixel past them, and nothing of it over that outside the line
+ */
+function zoomedPicture(check, px, v, want, name) {
+  const o = v.box;
+  const X = (x) => Math.round(px.X(x)), Y = (y) => Math.round(px.Y(y));
+  const one = Math.round(SP.edge(1, PX) / PX), two = Math.round(SP.edge(2, PX) / PX);
+  const isFocus = (p) => same(p, want.focus);
+  const at = (x, y) => px.dot(x, y);
+  const L = X(o.x), R = X(o.right) - 1, T = Y(v.line.y), B = Y(o.bottom) - 1, S = Y(v.line.bottom) - 1;
+  const midLine = Y((v.line.y + v.line.bottom) / 2), midBox = Y((v.line.bottom + o.bottom) / 2), midX = X((o.x + o.right) / 2);
+
+  const left = runOf(px, true, midLine, L, want.hairline), right = runOf(px, true, midLine, R, want.hairline), top = runOf(px, false, midX, T, want.hairline);
+  const lineOk = dots(left) === one && dots(right) === one && dots(top) === one
+    && [left[0] - 1, left[0] - 2, left[1] + 1, right[1] + 1, right[1] + 2, right[0] - 1].every((x) => !isFocus(at(x, midLine)))
+    && [top[0] - 1, top[0] - 2, top[1] + 1].every((y) => !isFocus(at(midX, y)));
+  check(lineOk, `high contrast ${name}: in the picture the line's sides and top are 1px of the contrast border, with no focus colour outside them`,
+    { left, right, top, at: { L, R, T, midLine, midX }, dots: one, want: [want.hairline, want.focus] });
+
+  /* The box's edges: the columns of the line's sides, which are the box's sides. */
+  const edgeL = left ? left[0] : L, edgeR = right ? right[1] : R;
+  const ringL = runOf(px, true, midBox, edgeL, want.focus), ringR = runOf(px, true, midBox, edgeR, want.focus), ringB = runOf(px, false, midX, B, want.focus);
+  const boxOk = dots(ringL) === two && dots(ringR) === two && dots(ringB) === two
+    && ringL[1] >= edgeL - 1 && ringL[1] <= edgeL && ringR[0] >= edgeR && ringR[0] <= edgeR + 1 && ringB[0] >= B && ringB[0] <= B + 1
+    && [ringL[0] - 1, ringL[1] + 1, ringR[0] - 1, ringR[1] + 1].every((x) => !isFocus(at(x, midBox)))
+    && [ringB[0] - 1, ringB[1] + 1].every((y) => !isFocus(at(midX, y)));
+  check(boxOk, `high contrast ${name}: in the picture the box under the line is ringed 2px in the focus colour at its sides and bottom, over its edge and 1px outside`,
+    { ringL, ringR, ringB, edges: [edgeL, edgeR, B], midBox, dots: two, want: want.focus });
+
+  const seam = runOf(px, false, midX, S, want.focus);
+  const row = seam ? seam[0] : S;
+  const seamOk = dots(seam) === two && !isFocus(at(midX, seam[0] - 1)) && !isFocus(at(midX, seam[1] + 1))
+    && isFocus(at(edgeL, row)) && isFocus(at(edgeR, row)) && !isFocus(at(edgeL - 2, row)) && !isFocus(at(edgeR + 2, row))
+    && !isFocus(at(edgeL - 1, row - 1)) && !isFocus(at(edgeR + 1, row - 1));
+  check(seamOk, `high contrast ${name}: in the picture the line and the box meet in 2px of the focus colour, the line's bottom edge and the row over it, reaching 1px past the line's sides`,
+    { seam, at: S, sides: [at(edgeL, row), at(edgeR, row)], past: [at(edgeL - 1, row), at(edgeR + 1, row), at(edgeL - 2, row), at(edgeR + 2, row)], over: [at(edgeL - 1, row - 1), at(edgeR + 1, row - 1)], dots: two, want: want.focus });
+}
+
+/* The pixels round the message box: px(x, y) at page coordinates of the chat's page, [r, g, b]. In a zoomed-out window
+   a clip of the window is taken from its place in page pixels read as screen pixels, which is somewhere else; there the
+   picture is of the whole window, which has the window's screen pixels from its top left, and px also has dot(X, Y),
+   the picture's pixel at screen pixel (X, Y), and X(x) and Y(y), where page coordinates of the chat's page fall in it. */
 async function grab(page, f, v) {
   const bb = await f.locator('#composer').boundingBox();
   if (!bb) return null;
   const dx = bb.x - v.box.x, dy = bb.y - v.box.y;
+  if (PX > 1) {
+    const img = pixels.decode(await page.screenshot({ animations: 'disabled' }));
+    const dot = (X, Y) => {
+      if (X < 0 || Y < 0 || X >= img.width || Y >= img.height) return [-1, -1, -1];
+      const i = (Y * img.width + X) * 4;
+      return [img.data[i], img.data[i + 1], img.data[i + 2]];
+    };
+    const px = (x, y) => dot(Math.floor((x + dx) / PX), Math.floor((y + dy) / PX));
+    return Object.assign(px, { dot, X: (x) => (x + dx) / PX, Y: (y) => (y + dy) / PX });
+  }
   const clip = { x: Math.floor(bb.x) - 6, y: Math.floor(v.line.y + dy) - 6, width: Math.ceil(bb.width) + 12, height: Math.ceil(v.box.bottom - v.line.y) + 12 };
   const img = pixels.decode(await page.screenshot({ clip, animations: 'disabled' }));
   const scale = img.width / clip.width;
@@ -131,10 +205,11 @@ async function run(t) {
       check(near(ring.y, v.line.bottom - 1) && near(ring.x, o.x) && near(ring.right, o.right) && near(ring.bottom, o.bottom) && v.ring.radius[0] === '0px' && v.ring.radius[1] === '0px' && v.ring.radius[2] === v.boxRadius && v.ring.radius[3] === v.boxRadius,
         `high contrast ${name}: the ring's box is the message box under the line, from the line's bottom edge to the box's outer edge, square at the top and with the box's ${v.boxRadius} corners at the bottom`,
         { ring: { y: round(ring.y - o.y), x: round(ring.x - o.x), fromRight: round(o.right - ring.right), fromBottom: round(o.bottom - ring.bottom) }, lineBottom: round(v.line.bottom - o.y), radius: v.ring.radius, boxRadius: v.boxRadius });
-      check(v.lineWidths[0] === 1 && v.lineWidths[1] === 1 && v.lineWidths[3] === 1 && ['top', 'left', 'right'].every((k) => same(v.lineEdges[k], want.hairline)),
+      check([0, 1, 3].every((i) => SP.isEdge(v.lineWidths[i], 1, PX)) && ['top', 'left', 'right'].every((k) => same(v.lineEdges[k], want.hairline)),
         `high contrast ${name}: the line keeps its own 1px edge of the contrast border at its top and sides`, { widths: v.lineWidths, edges: v.lineEdges, want: want.hairline });
       const px = await grab(page, f, v);
-      if (check(!!px, `high contrast ${name}: the message box's pixels are read from a screenshot`)) {
+      if (check(!!px, `high contrast ${name}: the message box's pixels are read from a screenshot`) && PX > 1) zoomedPicture(check, px, v, want, name);
+      else if (px) {
         const L = Math.round(o.x), R = Math.round(o.right) - 1, T = Math.round(v.line.y), B = Math.round(o.bottom) - 1, S = Math.round(v.line.bottom) - 1;
         const midLine = Math.round((v.line.y + v.line.bottom) / 2), midBox = Math.round((v.line.bottom + o.bottom) / 2), midX = Math.round((o.x + o.right) / 2);
         const isFocus = (p) => same(p, want.focus);
@@ -163,7 +238,14 @@ async function run(t) {
       check(m.ring.content === 'none' && m.boxOutline === 'none' && ['left', 'right', 'bottom'].every((k) => same(m.boxEdges[k], want.hairline)) && same(m.lineEdges.bottom, want.hairline),
         'with the focus on Learn more the box has no ring and its edges, the one under the line too, are the contrast border at rest', { ring: m.ring.content, outline: m.boxOutline, edges: m.boxEdges, lineBottom: m.lineEdges.bottom, want: want.hairline });
       const px = await grab(page, f, m);
-      if (px) {
+      if (px && PX > 1) {
+        /* One screen pixel of the contrast border at the box's side, and nothing of the focus colour outside it. */
+        const midBox = Math.round(px.Y((m.line.bottom + m.box.bottom) / 2));
+        const side = runOf(px, true, midBox, Math.round(px.X(m.box.x)), want.hairline);
+        const out = side ? px.dot(side[0] - 1, midBox) : null;
+        check(dots(side) === Math.round(SP.edge(1, PX) / PX) && !same(out, want.focus), 'and in the picture the box\'s side is 1px of the contrast border, nothing outside it',
+          { side, out, at: round(px.X(m.box.x)), want: want.hairline });
+      } else if (px) {
         const L = Math.round(m.box.x), midBox = Math.round((m.line.bottom + m.box.bottom) / 2);
         const p = { out: px(L - 1, midBox), edge: px(L, midBox) };
         check(!same(p.out, want.focus) && same(p.edge, want.hairline), 'and in the picture the box\'s side is 1px of the contrast border, nothing outside it', { ...p, want: want.hairline });
