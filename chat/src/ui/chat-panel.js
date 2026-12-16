@@ -1056,6 +1056,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('claude-find.js')}"></script>
+<script src="${media('effort-slider.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
@@ -1076,7 +1077,6 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
 <script src="${media('plan-notes.js')}"></script>
-<script src="${media('effort-slider.js')}"></script>
 <script src="${media('chat.js')}"></script>
 <script src="${rows('session-row.js')}"></script>
 <script src="${media('history-list.js')}"></script>
