@@ -262,3 +262,17 @@ test('with AGENT_TOWER_CHAT_FAKE_PLAIN=1 a new session has no demo turn, so an u
     delete process.env.AGENT_TOWER_CHAT_FAKE_PLAIN;
   }
 });
+
+test('a session listed in fake-engines.json reports that engine, read again once the file is replaced; the others report none', async () => {
+  const b = createOpenCode();
+  const a = await b.createSession('/w', {});
+  const c = await b.createSession('/w', {});
+  const file = path.join(HOME, 'fake-engines.json');
+  const write = (map) => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(map)); fs.renameSync(`${file}.tmp`, file); };
+  assert.deepEqual([b.engineOf(a.id), b.engineOf(c.id)], ['', ''], 'none before the file is there');
+  write({ [a.id]: 'claude', [c.id]: 'codex' });
+  assert.deepEqual([b.engineOf(a.id), b.engineOf(c.id)], ['claude', 'codex']);
+  write({ [c.id]: 'codex', x: 'opencode' });
+  assert.deepEqual([b.engineOf(a.id), b.engineOf(c.id), b.engineOf('x')], ['', 'codex', ''], 'the new file, and only Claude Code or Codex');
+  write({});
+});

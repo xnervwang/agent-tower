@@ -65,6 +65,7 @@ const NEEDS = {
   'codex-route': [],
   'plan-preview': [],
   'first-turn': [],
+  'tab-icons': [],
   'restored-reveal': [],
   'slow-reload': [],
   'kept-state': [],

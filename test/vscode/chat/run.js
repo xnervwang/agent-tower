@@ -47,7 +47,10 @@
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
  * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
- * again, comes to the front from its session list row (lib/restored-reveal.js). On the fake backend too, one of the
+ * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
+ * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
+ * Codex's with Agent Tower's marks while their official extensions are not installed, then with their logos once
+ * stand-ins of those extensions are (lib/tab-icons.js). On the fake backend too, one of the
  * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
@@ -499,15 +502,17 @@ async function main() {
   let previous = null;
   const logSince = stepLog({ page, call, logs: path.join(p.user, 'logs'), id: ID });
   /* A screenshot of the window and of one part of it, recorded in look.json with what was logged and shown since the
-     one before. `settle` is the wait before it, for a state that lasts only a moment. */
-  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600 } = {}) => {
+     one before. `settle` is the wait before it, for a state that lasts only a moment; `on`, the page of another window
+     a step opened, to shoot that one. */
+  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null } = {}) => {
+    const pg = on || page;
     await sleep(settle);
-    await clearAgentHostNotice().catch(() => {});
+    if (!on) await clearAgentHostNotice().catch(() => {});
     const full = path.join(shots, `${name}-full.png`);
-    await page.screenshot({ path: full });
+    await pg.screenshot({ path: full });
     let image = full;
     if (part) {
-      const el = await page.$(part);
+      const el = await pg.$(part);
       if (el) { image = path.join(shots, `${name}.png`); await el.screenshot({ path: image }); }
     }
     /* The size of `image`, from its PNG header. */
@@ -3482,6 +3487,31 @@ async function main() {
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
     if (!real && step('first-turn')) await require('./lib/first-turn').run({ page, call, ext, check, shot, until, sleep, reload: w.reload });
+    if (!real && step('tab-icons')) {
+      /* Windows of their own for lib/tab-icons.js, one after the other, on a home, a chat home and a Codex home of their
+         own, so that its conversations stay out of this window's. */
+      const homes = { home: path.join(root, 'home-icons'), chat: path.join(root, 'agent-home-icons'), codex: path.join(root, 'codex-home-icons') };
+      const own = cleanEnv(homes.home, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: homes.chat, CODEX_HOME: homes.codex,
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in own && k in env).map((k) => [k, own[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      /* A window named `name` with Agent Tower and the .vsix files `more` installed in a profile of its own. */
+      const openOwn = async (name, more = []) => {
+        const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        for (const x of [vsix, ...more]) {
+          const r = code(['--install-extension', x, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${x} for window ${name} failed: ${r.out}`);
+        }
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-icons-${name}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, homes, dir: path.join(root, 'stand-ins-icons'),
+        official: process.env.AGENT_TOWER_CHAT_OFFICIAL_LOGOS || '' });
+    }
     if (!real && step('restored-reveal')) {
       /* A window of its own for lib/restored-reveal.js, which quits it and opens it again on the same folders: a home,
          a chat home and a Codex home of its own as well, so that its conversations stay out of this window's. */
