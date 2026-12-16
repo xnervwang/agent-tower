@@ -64,6 +64,7 @@ const STYLES = Object.freeze([
   ['media', 'mermaid-view.css'],
   ['media', 'agent-map-detail.css'],
   ['media', 'context-usage.css'],
+  ['media', 'claude-card-diff.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -105,6 +106,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'focus-view.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
+  ['media', 'claude-card-diff.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

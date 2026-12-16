@@ -5,9 +5,10 @@
 'use strict';
 /*
  * The lines of the change in Claude Code's request card for a file (media/claude-card-diff.js, its style
- * media/claude-card-diff.css and its wiring in media/chat.js and src/ui/chat-panel.js), as the Claude Code panel's new
- * look draws them: the characters a changed line changed marked, its code in the colours of its kinds, within the
- * limits on how much is coloured, and the theme's colours set on the page as the extension gives them.
+ * media/claude-card-diff.css and its wiring in media/chat.js, src/ui/page-files.js and src/ui/chat-panel.js), as the
+ * Claude Code panel's new look draws them: the characters a changed line changed marked, its code in the colours of
+ * its kinds, within the limits on how much is coloured, and the theme's colours set on the page as the extension gives
+ * them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,6 +16,8 @@ const fs = require('fs');
 const path = require('path');
 const CD = require('../../media/claude-card-diff.js');
 const { fakeEl } = require('./codex-fake-page');
+const { at } = require('./page-order');
+const { STYLES } = require('../../src/ui/page-files');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -25,7 +28,7 @@ const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets',
 const hl = fs.existsSync(HLJS) ? require(HLJS) : null;
 
 const marks = (rows) => Object.fromEntries([...CD.marksOf(rows)].map(([i, r]) => [i, r.map(([a, b]) => rows[i].t.slice(a, b))]));
-const at = (rows) => Object.fromEntries([...CD.marksOf(rows)]);
+const ranges = (rows) => Object.fromEntries([...CD.marksOf(rows)]);
 /* A document whose elements are the fake page's. */
 /* A row's text span holding `t`, as drawChange makes it. */
 const textSpan = (t) => { const s = fakeEl('span'); s.className = 'diff-text'; s.append(doc().createTextNode(t)); return s; };
@@ -39,7 +42,7 @@ function html(e) {
 
 test('a version changed in one digit marks that digit on each line', () => {
   const rows = [{ k: '-', t: 'version = "0.4.0"' }, { k: '+', t: 'version = "0.5.0"' }];
-  assert.deepEqual(at(rows), { 0: [[13, 14]], 1: [[13, 14]] });
+  assert.deepEqual(ranges(rows), { 0: [[13, 14]], 1: [[13, 14]] });
   assert.deepEqual(marks(rows), { 0: ['4'], 1: ['5'] });
 });
 
@@ -70,9 +73,9 @@ test('a removed line goes with the added line that looks like it, a few lines ah
 
 test("a line of a file that only gained indentation marks the indentation it gained, and the line that had less none", () => {
   const numbered = [{ k: '-', t: '  return x;', o: 3 }, { k: '+', t: '    return x;', n: 3 }];
-  assert.deepEqual(at(numbered), { 1: [[2, 4]] });
+  assert.deepEqual(ranges(numbered), { 1: [[2, 4]] });
   const own = [{ k: '-', t: '  return x;' }, { k: '+', t: '    return x;' }];
-  assert.deepEqual(at(own), { 0: [[0, 2]], 1: [[0, 4]] }, "an edit's own strings, which have no line numbers, mark the spaces as they differ");
+  assert.deepEqual(ranges(own), { 0: [[0, 2]], 1: [[0, 4]] }, "an edit's own strings, which have no line numbers, mark the spaces as they differ");
 });
 
 test('lines too long to compare are not marked', () => {
@@ -242,10 +245,9 @@ test("the page draws a file card's lines with the painter, and loads the painter
     "only a Claude Code card for a file is drawn with it");
   assert.match(PAGE, /const paint = !split && painter \? painter\(change\.rows\) : null;/);
   assert.match(PAGE, /if \(paint\) paint\(i, text\);/);
-  const tag = (name) => PANEL.indexOf(`<script src="\${media('${name}')}"`);
-  assert.ok(tag('claude-request-card.js') > 0 && tag('claude-request-card.js') < tag('claude-card-diff.js') && tag('claude-card-diff.js') < tag('chat.js'),
+  assert.ok(at('claude-request-card.js') >= 0 && at('claude-request-card.js') < at('claude-card-diff.js') && at('claude-card-diff.js') < at('chat.js'),
     'the painter loads after the card and before the page script');
-  const sheet = (name) => PANEL.indexOf(`<link rel="stylesheet" href="\${media('${name}')}">`);
-  assert.ok(sheet('chat.css') > 0 && sheet('claude-card-diff.css') > sheet('chat.css') && sheet('claude-card-diff.css') < PANEL.indexOf('</head>'), 'its style after the page style');
+  assert.ok(at('chat.css') >= 0 && at('claude-card-diff.css') > at('chat.css') && STYLES.some((e) => e[0] === 'media' && e[1] === 'claude-card-diff.css'),
+    'its style is one of the page\'s style sheets, after the page style');
   assert.match(PANEL, /case 'codeColors':\n\s*require\('\.\.\/host\/claude-code-colors'\)\.answer\(this\.vscode, msg, \(m\) => this\.post\(m\)\);/);
 });
