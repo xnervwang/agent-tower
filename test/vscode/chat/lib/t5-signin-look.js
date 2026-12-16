@@ -55,7 +55,15 @@ function measure() {
     if (m) return m[1].split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number);
     m = /^color\(srgb ([^)]+)\)$/.exec(c);
     if (m) return m[1].split(/[\s/]+/).filter(Boolean).slice(0, 3).map((x) => Number(x) * 255);
-    return null;
+    /* Any other colour (oklab, oklch) as a canvas draws it. */
+    if (!c) return null;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#000';
+    cx.fillStyle = c;
+    cx.fillRect(0, 0, 1, 1);
+    return [...cx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
   };
   const colourOf = (css) => { probe.style.color = ''; probe.style.color = css; return getComputedStyle(probe).color; };
   const rootStyle = getComputedStyle(box);
@@ -65,6 +73,9 @@ function measure() {
   const bg = parse(colourOf(bgText));
   const accent = colourOf('var(--at-accent)');
   const edge = parse(colourOf('var(--cc-edge, #d97757)'));
+  /* The editor's background, and the raised surface the panel works out from it. */
+  const editor = parse(colourOf('var(--vscode-editor-background)'));
+  const raised = parse(colourOf('oklab(from var(--vscode-editor-background) max(l + .05, .195) a b / 1)'));
   probe.remove();
   /* sRGB 0-1 to Oklab and back. */
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -111,7 +122,7 @@ function measure() {
     main: parse(c(card, 'backgroundColor')), mainText: c(card, 'backgroundColor'),
     mainLabel: parse(c(card && card.querySelector('.signin-way'), 'color')), mainNote: parse(c(card && card.querySelector('.signin-note'), 'color')),
     note: parse(c(other && other.querySelector('.signin-note'), 'color')), noteText: c(other && other.querySelector('.signin-note'), 'color'),
-    quiet,
+    quiet, editor, raised, ground: parse(c(box, 'backgroundColor')), otherFill: parse(c(other, 'backgroundColor')),
     working, spinner: parse(c(busy, 'borderLeftColor', '::before')), spinnerText: c(busy, 'borderLeftColor', '::before'), spinnerTop: c(busy, 'borderTopColor', '::before'),
     focused: way ? way.textContent.trim() : '',
     ring: way ? { color: c(way, 'outlineColor', '::after'), width: c(way, 'outlineWidth', '::after'), offset: c(way, 'outlineOffset', '::after'), visible: way.matches(':focus-visible') } : null,
@@ -173,6 +184,8 @@ async function run(t) {
     check(m.clay === '#c6613f' && near(m.main, MAIN, 1), 'Claude.ai subscription\'s card is the page\'s clay with 8% black, about RGB 182, 89, 58, not the theme\'s button colour', m);
     check(near(m.mainLabel, [255, 255, 255], 0.5) && near(m.mainNote, [255, 255, 255], 0.5), 'its name and its line are white', m);
     check(!!m.quiet && near(m.note, m.quiet, 1.5), 'the line under Anthropic Console is the panel\'s quiet ink for this theme\'s foreground and page', m);
+    check(near(m.ground, m.editor, 0.5) && near(m.otherFill, m.raised, 1),
+      'in an editor tab the page is on the editor\'s background, as the conversation\'s page there, and the framed box is raised from it', { ground: m.ground, editor: m.editor, fill: m.otherFill, raised: m.raised });
     await shot('claude-signin-look-01-page', { features: ['claude-signin-look'], part: EDITOR,
       expect: 'A Claude Code chat tab whose whole page is the sign-in page: the bold "Claude Code" heading, "How do you want to sign in?", then the "Claude.ai subscription" card with "Individual, Team, or Enterprise" under it, both white on a filled terracotta-orange card (Claude\'s clay, a little darker than the orange of Claude Code\'s own buttons), not blue; under it one framed box of "Anthropic Console" and "Bedrock, Foundry, or Vertex", their names in near-white bold and the lines under them in a mid grey, lighter than the darker grey of VS Code\'s descriptions; then a small outlined "Cancel". No ring around any card, no message box and no red text.' });
 

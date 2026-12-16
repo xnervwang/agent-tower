@@ -156,7 +156,7 @@
       before();
       if (d) { d.filter.focus(); return; }
       const cover = el('div', 'cl-cover');
-      const box = el('div', 'cl-dialog-box');
+      const box = el('div', 'cl-dialog-box cl-slash-box');
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-label', TITLE);

@@ -2184,6 +2184,7 @@
         return;
       }
       if (kind === 'usage') box.classList.add('cl-usage-box');
+      if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
       post({ type: 'claudeDialog', kind, seq: dialog.seq, ...(dialog.mcp ? { page: 'mcp' } : {}) });
     }
