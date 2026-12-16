@@ -74,6 +74,8 @@
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
  * the transcripts from ~, and Export session copies the session or opens it to be saved (lib/t5-signin.js).
+ * While the managed settings force a way in, that page lists that one alone (lib/t5-signin-forced.js), and while New
+ * Conversation starts Claude Code the side bar's empty chat view is that page over a new conversation (lib/t5-signin-sidebar.js).
  * On a stand-in whose model counts in a window of 200,000 tokens and its [1m] version in one of 1,000,000, a Claude Code
  * conversation's context ring, the box over it and its Context usage dialog say one share of the window
  * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
@@ -3668,6 +3670,8 @@ async function main() {
     if (!real && step('claude-switch-account')) await require('./lib/t5-signin').switchAccount({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-transcripts')) await require('./lib/t5-signin').transcripts({ page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home });
     if (!real && step('claude-export')) await require('./lib/t5-signin').exportSession({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-signin-forced')) await require('./lib/t5-signin-forced').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-sidebar-signin')) await require('./lib/t5-signin-sidebar').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, chatUris });
     if (!real && step('claude-questions')) await require('./lib/t6-asks-questions').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-editor-cards')) await require('./lib/t6-asks-editor').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-peer-message')) await require('./lib/t6-asks-peer').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
