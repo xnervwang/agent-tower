@@ -3641,6 +3641,9 @@ async function main() {
     if (!real && step('cx-winsandbox')) await require('./lib/cx-winsandbox').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
     if (!real && step('cx-safety')) await require('./lib/cx-safety').run({ page, call, check, shot, until, sleep, frameWith, root });
     if (!real && step('cx-hiddenmodel')) await require('./lib/cx-hiddenmodel').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-chrome-signin')) await require('./lib/cx-chrome').runSignIn({ page, call, ext, check, shot, until, sleep, root });
+    if (!real && step('cx-chrome')) await require('./lib/cx-chrome').run({ page, call, ext, check, shot, until, sleep, frameWith, root });
+    if (!real && step('cx-chrome-settings')) await require('./lib/cx-chrome').runSettings({ page, call, ext, check, shot, until, sleep, frameWith, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
