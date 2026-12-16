@@ -14,8 +14,9 @@
  *     has(sourceId, sessionId)   whether the host has that conversation open; OpenCode's two source ids count as one
  *     engineOf(sessionId)        the engine of the conversation the host has open under that id, or ''
  *     list()                     [{ sourceId, sessionId, engine, state, attached, title, cwd, lastActiveAt, lastReplyAt?,
- *                                waitingFor? }], `state` 'working', 'waiting', 'background' or 'stopped' and `attached`
- *                                the number of windows that show it
+ *                                quietAt?, waitingFor? }], `state` 'working', 'waiting', 'background' or 'stopped',
+ *                                `attached` the number of windows that show it and `quietAt` when its latest turn ended,
+ *                                when that turn answered with quiet replies only (state.js)
  *   The file is read again at most every `everyMs`.
  *
  *   sourceIdOf(engine)           the source id of an engine's conversations: 'claude-code', 'codex', or OpenCode's id
@@ -51,6 +52,7 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
         const r = { sourceId: sourceIdOf(c.engine), sessionId: c.id, engine: c.engine, state: STATES.includes(c.state) ? c.state : 'stopped',
           attached: Number(c.attached) || 0, title: String(c.title || '').slice(0, 200), cwd: String(c.cwd || ''), lastActiveAt: Number(c.lastActiveAt) || 0 };
         if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
+        if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
         if (r.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') r.waitingFor = c.waitingFor;
         return r;
       });

@@ -107,6 +107,8 @@ function toConversation(s, steward = false) {
   };
   if (s.lastUserAt > 0) out.lastUserAt = s.lastUserAt;
   if (s.lastReplyAt > 0) out.lastReplyAt = s.lastReplyAt;
+  /* As engine-source.js toConversation gives it. */
+  if (s.quietAt > 0) out.quietAt = s.quietAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
   if (steward) out.steward = true;
   if (out.activity === 'waiting') {
