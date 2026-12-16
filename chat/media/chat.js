@@ -6303,6 +6303,9 @@
         const mcp = !!own && own.mcp === true && !asking;
         entry.el.classList.toggle('mcp-row', mcp);
         if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
+        /* Any call of an MCP tool, the editor's problems among them, has its box's text a size larger than other calls',
+           as the Claude Code panel's new look sets it (chat.css .tool.mcp-call). */
+        entry.el.classList.toggle('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && /^mcp__/.test(String(item.name || '')));
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
         const viewed = O.viewedImage(AGENT, item.name, item.file);
@@ -10205,6 +10208,9 @@
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
      keys. */
   if (AGENT === 'Claude Code' || AGENT === 'Codex') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
+  /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
+  const modelTitle = el('div', 'model-menu-title', 'Model');
+  const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
   /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
      (composer.js claudeCurrent). */
   const menuCurrent = () => {
@@ -10421,7 +10427,7 @@
         if (r.title) row.title = r.title;
         return row;
       };
-      modelList.replaceChildren(...CH.listRows({ list: models.list, current, error: models.error }).map(own));
+      modelList.replaceChildren(...titled(CH.listRows({ list: models.list, current, error: models.error }).map(own)));
       renderEffort();
       renderSwitches();
       markModel();
@@ -10446,7 +10452,7 @@
     }
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
-    modelList.replaceChildren(...out);
+    modelList.replaceChildren(...titled(out));
     renderEffort();
     renderSwitches();
     markModel();
@@ -10461,15 +10467,17 @@
     rows.forEach((r, i) => r.classList.toggle('active', i === modelIndex));
     const a = rows[modelIndex];
     if (!a || !modelList.contains(a)) return;
-    const top = a.offsetTop;
+    /* The first row lit shows the list from its top, with what heads it. */
+    const top = a === rows[0] ? 0 : a.offsetTop;
     const bottom = top + a.offsetHeight;
     if (top < modelList.scrollTop) modelList.scrollTop = top;
     else if (bottom > modelList.scrollTop + modelList.clientHeight) modelList.scrollTop = bottom - modelList.clientHeight;
   }
 
   /* Every agent's page has its list in a narrow box over the pill, under the word "Model", as in the Claude Code panel's
-     new look. */
-  modelMenu.prepend(el('div', 'model-menu-title', 'Model'));
+     new look; on a page with no box to filter the list the word heads the list and scrolls with it, as the panel's
+     header does (modelTitle), and on any other page it stays over the box. */
+  if (!modelFilter.hidden) modelMenu.prepend(modelTitle);
   function openModels() {
     closeMenu();
     closeModeMenu(false);

@@ -337,7 +337,7 @@ test('the box, the views\' motion and the list drawn at Codex\'s sizes and colou
 
 test('a Codex conversation\'s page draws its own popup as every agent\'s page; the home page builds Codex\'s views and embeds their style', () => {
   const page = read('media', 'chat.js');
-  assert.match(page, /modelList\.replaceChildren\(\.\.\.CH\.listRows\(\{ list: models\.list, current, error: models\.error \}\)\.map\(own\)\);/, 'its list\'s rows Codex\'s');
+  assert.match(page, /modelList\.replaceChildren\(\.\.\.titled\(CH\.listRows\(\{ list: models\.list, current, error: models\.error \}\)\.map\(own\)\)\);/, 'its list\'s rows Codex\'s');
   assert.doesNotMatch(page, /CH\.paintModels|CH\.modelsOpened/);
   assert.match(page, /const CH = AGENT === 'Codex' && window\.CodexChrome \? window\.CodexChrome\.create\(/, 'the Codex module is a Codex page\'s only');
   const own = read('media', 'codex-chrome.js');
