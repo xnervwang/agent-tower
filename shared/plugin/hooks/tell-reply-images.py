@@ -18,7 +18,8 @@ It is said only while all of this holds, so that a model is never told to write 
     checked);
   - the conversation is one the VS Code panel shows (plan_agent.in_panel), not `claude -p`, `codex exec` or a terminal.
 Otherwise nothing is said, and the option off costs no tokens. The one exception is a conversation that was given the
-note since its last compaction: its next message gets a single short sentence saying images are no longer shown.
+note since its last compaction: its next message gets a single short sentence saying images are no longer shown. Under
+the token mode's Interface features nothing at all is said, that sentence included, as the panel still draws images.
 
 What was said is kept per conversation beside its plan (IMAGES_TOLD_SUFFIX), swept with it.
 """
@@ -76,6 +77,13 @@ def respond(payload, directory=None):
     path = told_file(payload, directory)
     told = read_told(path) if path else None
     was_told = bool(told and told.get("told"))
+    # Interface features (the plugin's config.json says `unloaded`, which only Codex's plugin writes) adds nothing, and
+    # there is nothing to take back: the panel still shows the images. A compaction meanwhile drops the note, so it is
+    # told again once the mode adds text again.
+    if limits.get("unloaded"):
+        if event == "SessionStart" and was_told and path:
+            write_quietly(path, json.dumps({"told": False}))
+        return ""
     # A conversation told about this folder was in the panel then. Where in_panel() cannot change its answer, it is not
     # asked again, except on SessionStart, which tells the conversation again.
     if on and PANEL_FIXED and event != "SessionStart" and was_told and told.get("folder") == folder:
@@ -196,6 +204,18 @@ def selftest():
         check("and only once", ask(message) == "")
         setting(True)
         check("turned back on, it is told again", ask(message).startswith("This panel shows images"))
+        with open(os.path.join(tmp, "config.json"), "w", encoding="utf-8") as fh:
+            json.dump({"replyImages": False, "unloaded": True}, fh)
+        # Only Codex's plugin keeps running in a conversation open before Interface features, so only its settings
+        # carry `unloaded`; the other agents' settings leave it out.
+        if settings(tmp).get("unloaded"):
+            check("in Interface features nothing is said, not even that images are no longer shown", ask(message) == "")
+            check("  and a compaction then says nothing either", ask(compacted) == "")
+            setting(True)
+            check("  out of it again, the note comes back, as the compaction dropped it",
+                  ask(message).startswith("This panel shows images"))
+        else:
+            setting(True)
         shown_in("elsewhere")
         if not PANEL_FIXED:
             check("a conversation the panel does not show is told images are no longer shown", ask(message) == NO_LONGER)

@@ -571,16 +571,28 @@
   /* A Markdown link to a web page, as a stop's words from Codex may carry one. */
   const MD_LINK = /\[[^\]\n]+\]\(https:\/\/[^)\s]+\)/;
 
+  /* Whether `it` is the row of Codex's safer suggestions for its turn while they are still being made
+     (src/engines/codex/approvals.js recourseRow): it runs, and says it holds no suggestions yet. */
+  function recourseMaking(it) {
+    if (!it || it.kind !== 'other' || it.otherKind !== 'safetyRecourse' || it.state !== 'running') return false;
+    let d = it.detail;
+    try { d = typeof d === 'string' && d.trim() ? JSON.parse(d) : d; } catch (_) { d = null; }
+    return !!(d && d.recourse && d.recourse.status === 'loading');
+  }
+
   /* The banner the conversation shows now, as { kind, item }, or null: the latest of those stops and reports, a stop
      only while no message of the user's came after it. `items` are the log's items in order; one whose banner was
      dismissed (its id in `dismissed`) still ends a stop before it, though a dismissed report gives way to the stop it
-     came after. */
+     came after. A stop of a turn whose safer suggestions are still being made shows no banner, as Codex's panel holds
+     its banner back until they are there or the turn ends without them. */
   function stopBanner(items, dismissed) {
     const gone = (it) => !!dismissed && dismissed.has(it.id);
     let out = null;
     let stop = null;
+    const making = new Set();
     for (const it of Array.isArray(items) ? items : []) {
       if (!it) continue;
+      if (recourseMaking(it)) making.add(it.turn);
       if (it.kind === 'user') {
         stop = null;
         if (out && !STOP_BANNERS[out.otherKind].lasting) out = null;
@@ -590,6 +602,7 @@
       }
     }
     if (out && gone(out)) out = STOP_BANNERS[out.otherKind].lasting && stop && stop !== out && !gone(stop) ? stop : null;
+    if (out && !STOP_BANNERS[out.otherKind].lasting && out.turn != null && making.has(out.turn)) out = null;
     return out ? { kind: out.otherKind, item: out } : null;
   }
 

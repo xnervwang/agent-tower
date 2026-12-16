@@ -121,6 +121,7 @@ const { CLOSED } = require('./rpc');
 const { filesOf, legacyFilesOf } = require('./edit-files');
 const permissionPicks = require('./permission-picks');
 const { withEnd } = require('../../../chat/src/notices');
+const { createQuietTurn } = require('../../../chat/src/host/quiet-turn');
 const turnFigures = require('./turn-figures');
 const { createLiveOutput } = require('./live-output');
 const { wakeupMessage } = require('./wakeup');
@@ -471,7 +472,12 @@ function createConversation(opts) {
   let waitingTool = '';
   let waitingKind = '';
   let lastUserAt = 0;
+  /* When it last said something or called a tool. A turn whose reply after its last tool call is a dash or [[quiet]]
+     (chat/src/host/quiet-turn.js) leaves nothing to read: while the running turn is one, lastReplyAt is what it was
+     before that turn began (replyBefore), so a turn that ends so has not moved it. */
   let lastReplyAt = 0;
+  let replyBefore = 0;
+  const quietTurn = createQuietTurn();
   let turnId = '';
   let waiters = [];
   let queued = [];
@@ -654,7 +660,9 @@ function createConversation(opts) {
   }
 
   const emit = (ev) => {
-    if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
+    quietTurn.event(ev);
+    if (ev.type === 'turnStart') replyBefore = lastReplyAt;
+    if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = quietTurn.quiet() ? replyBefore : now();
     /* A conversation Codex has not named is titled with its first message's first line, which is the preview Codex
        gives it when it is opened again; of a message another conversation or a supervisor sent, the first line of its
        words, as a Claude Code conversation is titled (mapper.js wordsOf). */
