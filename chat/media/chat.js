@@ -3722,6 +3722,8 @@
       t.append(el('span', 'q-tab-label', label));
       t.addEventListener('click', (e) => {
         e.stopPropagation();
+        /* On a card folded to its head a header opens it first, as the panel's does. */
+        if (entry.askFolded && entry.foldAsk) entry.foldAsk(false);
         const from = entry.qPage;
         show(n);
         /* On a Claude Code page a header that goes to another question takes the focus on to that question's answer,
@@ -3825,12 +3827,22 @@
     show(0);
   }
   /* One question on Claude Code's card in the panel's new look: its header alone heads the card, beside the fold and
-     cancel buttons, and the question is read under it. */
+     cancel buttons, and the question is read under it. While the card is folded the header is a button in the tab
+     order that opens it and hands the focus on to the fold button, as the panel's does. */
   function oneQuestionTab(entry, header) {
     if (!entry.askHead || !header) return;
     const tabs = el('div', 'q-tabs q-tabs-one');
-    const t = el('span', 'q-tab q-tab-one');
+    const t = el('button', 'q-tab q-tab-one');
+    t.type = 'button';
+    t.tabIndex = entry.askFolded ? 0 : -1;
     t.append(el('span', 'q-tab-label', header));
+    t.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!entry.askFolded || !entry.foldAsk) return;
+      entry.foldAsk(false);
+      if (entry.askFoldButton) entry.askFoldButton.focus();
+    });
+    entry.askOneTab = t;
     tabs.append(t);
     entry.askHead.insertBefore(tabs, entry.askTitle);
   }
@@ -3880,14 +3892,20 @@
     const fold = el('button', 'q-card-fold');
     fold.type = 'button';
     fold.append(icon('chevron-down'));
-    fold.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const on = !entry.askFolded;
+    /* Folds the card to its head (`on`) or opens it again; its fold button does it, and so does a header clicked while
+       it is folded (pageQuestions, oneQuestionTab). The one question's header is in the tab order only while folded. */
+    entry.foldAsk = (on) => {
       entry.askFolded = on;
       entry.el.classList.toggle('q-folded', on);
       fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
       fold.title = on ? 'Show the question' : 'Fold the question to its title';
       fold.setAttribute('aria-expanded', on ? 'false' : 'true');
+      if (entry.askOneTab) entry.askOneTab.tabIndex = on ? 0 : -1;
+    };
+    entry.askFoldButton = fold;
+    fold.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.foldAsk(!entry.askFolded);
     });
     fold.title = 'Fold the question to its title';
     fold.setAttribute('aria-expanded', 'true');

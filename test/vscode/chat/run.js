@@ -4453,6 +4453,11 @@ async function main() {
        "11 more removed lines" and 6 on one 566 pixels wide, the row's button showing them all, in a dark, a light and a
        high contrast theme, on the stand-in claude program (lib/claude-removed-fold.js). */
     if (!real && step('claude-removed-fold')) await require('./lib/claude-removed-fold').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A header clicked on Claude Code's question card folded to its head, as on the Claude Code panel's new look: the
+       card opens first, the focus going on to the other question's picked answer, else its first, staying on the
+       header of the question shown, and on to the fold button from the one question's header, in a dark, a light and
+       a high contrast theme and from the keys, on the stand-in claude program (lib/claude-ask-fold-header.js). */
+    if (!real && step('claude-ask-fold-header')) await require('./lib/claude-ask-fold-header').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
