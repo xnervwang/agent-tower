@@ -89,6 +89,9 @@ const STYLES = Object.freeze([
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
+  /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
+     rules for a row's ends it replaces. */
+  ['media', 'claude-command-rows.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
