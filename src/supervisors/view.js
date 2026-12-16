@@ -186,7 +186,7 @@ function model(svc, front, opts = {}) {
     const label = c.label || keys.labelOf(c.key) || c.sourceId;
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
-    const old = procs.length ? processStop.oldOne(c.procs, opts.windows) : null;
+    const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
     rows.push({ key: c.key, title: plain(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),

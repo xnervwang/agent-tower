@@ -18,7 +18,7 @@ Send a message when the work needs another conversation to know or do something.
 
 The list gives the title, agent and key for every other conversation on this machine that is running or shown in a VS Code window. For each conversation, it tells you how to send a message or why you cannot. When it gives Agent Tower as the way to send, it also says whether a VS Code window shows the conversation. Use the full key, `<source id>:<session id>`, for example `codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61`. The source IDs are `claude-code`, `codex` and `opencode`; a key with `opencode-plus`, OpenCode's earlier ID, names the same conversation.
 
-When the list directs you to use an agent's own messaging tool, follow that instruction. Currently this applies only to SendMessage between two Claude Code conversations. If you try Agent Tower, it refuses the request and repeats the instruction.
+Send the message with your own messaging tool if the list directs you there. Agent Tower's chat pages and its background process never direct you to use an agent's own messaging tool: for each conversation they run, the list gives Agent Tower as the way to send, even between two Claude Code conversations, although Claude Code has SendMessage.
 
 If a conversation's tab is closed and its agent is still running in Agent Tower's background process, the conversation still receives the message. If no VS Code window shows the conversation and its agent is not running in the background process, Agent Tower does not open it, send the message or queue it for later.
 

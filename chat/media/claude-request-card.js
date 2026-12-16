@@ -111,29 +111,61 @@
     return String(folder || '').split(/(?<=[\\/])/).filter(Boolean);
   }
 
-  /* The letters of a folder the card keeps before and after the "…" it cuts a longer one to. */
+  /* The characters a path shows by their code rather than as themselves, so that it does not read as another path:
+     controls, format characters (those that turn the direction of the text among them), characters that draw nothing,
+     and the line and paragraph separators. */
+  const UNSEEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u;
+  /* Within one grapheme, the parts of an emoji that keep such characters: the flag of England, Scotland or Wales spelled
+     with tag characters; a pictograph with its text or emoji presentation selector or its skin tone, and a joiner to a
+     pictograph after it; a keycap's digit, # or * with its selector. Anything else of them is shown by its code. */
+  const UNSEEN_OR_EMOJI = new RegExp(`(^\\u{1F3F4}\\u{E0067}\\u{E0062}(?:\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F}$`
+    + '|\\p{Extended_Pictographic}(?:\\uFE0E|[\\uFE0F\\u{1F3FB}-\\u{1F3FF}]?(?:\\u200D(?=\\p{Extended_Pictographic}))?)|^[#*0-9]\\uFE0F(?=\\u20E3$))'
+    + `|${UNSEEN.source}`, 'gu');
+  /* How character `c` of a path is shown: a control below space, delete, a line break or a tab as its control picture
+     (␀ to ␟, ␡, ␤, ␉), any other as <U+XXXX>, its code in at least four hex digits. */
+  function codeOf(c) {
+    const n = c.codePointAt(0);
+    if (n === 10) return '␤';
+    if (n === 9) return '␉';
+    if (n < 32) return String.fromCodePoint(0x2400 + n);
+    if (n === 127) return '␡';
+    return `<U+${n.toString(16).toUpperCase().padStart(4, '0')}>`;
+  }
+  /* Path `text` as the card shows it, its unseen characters by their code (codeOf), emoji whole, as the panel's new look
+     shows a path. */
+  function pathShown(text) {
+    const s = String(text == null ? '' : text);
+    if (!UNSEEN.test(s)) return s;
+    const graphemes = typeof Intl === 'object' && typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment) : [s];
+    return graphemes.map((g) => g.replace(UNSEEN_OR_EMOJI, (m, emoji) => (emoji !== undefined ? m : codeOf(m)))).join('');
+  }
+
+  /* The UTF-16 units of a folder the card keeps before and after the "…" it cuts a longer one to. */
   const FOLDER_HEAD = 50;
   const FOLDER_TAIL = 80;
-  /* Folder `folder` in full as the card writes it: an ellipsis of its own name written <U+2026>, so that it is not taken
-     for the one the card cuts with. */
-  function folderWhole(folder) {
-    return String(folder || '').replaceAll('…', '<U+2026>');
+  /* `s` with its first `head` and last `tail` units and "…" between them when it is longer than the two, a character
+     of two units never split. */
+  function cutMiddle(s, head, tail) {
+    if (s.length <= head + tail) return s;
+    let a = s.slice(0, head);
+    let b = s.slice(-tail);
+    if (/[\uD800-\uDBFF]$/.test(a)) a = a.slice(0, -1);
+    if (/^[\uDC00-\uDFFF]/.test(b)) b = b.slice(1);
+    return `${a}…${b}`;
   }
-  /* Folder `folder` as the card shows it while its box is not open: one longer than FOLDER_HEAD and FOLDER_TAIL letters
-     together keeps the first and the last of them with "…" between, the "…" taking the names it cuts into up to the
-     slashes on either side, as the panel's new look shortens a path. */
+  /* Folder `folder` in full as the card writes it: an ellipsis of its own written <U+2026>, so that it is not taken for
+     the one the card cuts with, and its unseen characters by their code (pathShown). */
+  function folderWhole(folder) {
+    return pathShown(String(folder || '').replaceAll('…', '<U+2026>'));
+  }
+  /* Folder `folder` as the card shows it while its box is not open, as the panel's new look shortens a path: one longer
+     than FOLDER_HEAD and FOLDER_TAIL units together keeps the first and the last of them with "…" between, cut again
+     once its unseen characters are written by their code; the "…" then takes the names it cuts into up to the slashes
+     on either side. */
   function folderShown(folder) {
-    const all = Array.from(folderWhole(folder));
-    if (all.length <= FOLDER_HEAD + FOLDER_TAIL) return all.join('');
-    let head = all.slice(0, FOLDER_HEAD).join('');
-    let tail = all.slice(-FOLDER_TAIL).join('');
-    const h = Math.max(head.lastIndexOf('/'), head.lastIndexOf('\\'));
-    const t = tail.search(/[\\/]/);
-    if (h >= 0 && t >= 0) {
-      head = head.slice(0, h + 1);
-      tail = tail.slice(t);
-    }
-    return `${head}…${tail}`;
+    const once = pathShown(cutMiddle(String(folder || '').replaceAll('…', '<U+2026>'), FOLDER_HEAD, FOLDER_TAIL));
+    return cutMiddle(once, FOLDER_HEAD, FOLDER_TAIL + 1).replace(/([\\/])[^\\/]*…[^\\/]*([\\/])/, '$1…$2');
   }
 
   /* The folder boxes drawn (paintFolder), each with { doc, words, full, shown, open }, and the observer that tells when
@@ -416,6 +448,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS };
 }));

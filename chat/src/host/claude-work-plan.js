@@ -21,11 +21,15 @@
  * (src/claude-workplan dataDirOf()), which the window reads the plans from and never writes in, and
  * onDidChangePlansFrom fires when that changes.
  *
- *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Tower's token mode, as for OpenCode
- *                 (src/host/work-plan.js); in Custom, agentTower.chat.workPlan, agentTower.chat.conversationBrief and
- *                 agentTower.chat.tellClaudeYourTimeZone decide. replyImages follows agentTower.chat.replyImages alone:
- *                 in Interface features the plugin is not loaded, and a conversation that still runs it is not told
- *                 that images stopped showing.
+ *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } from Agent Tower's token mode, as
+ *                 for OpenCode (src/host/work-plan.js); in Custom, agentTower.chat.workPlan,
+ *                 agentTower.chat.conversationBrief and agentTower.chat.tellClaudeYourTimeZone decide. In Interface
+ *                 features Claude Code stops loading the plugin, but a program that loaded it before goes on running
+ *                 its hooks until it is started again; `unloaded` tells those hooks that the mode is on, and the notes
+ *                 that have no setting of their own (the supervisor note, the note on a message from another
+ *                 conversation) then add nothing, as in Codex. replyImages follows agentTower.chat.replyImages alone:
+ *                 with `unloaded` the note on reply images adds nothing either, so a conversation that still runs the
+ *                 plugin is not told that images stopped showing.
  *
  * Outside Custom, a change to one of the Claude Code switches that only Custom reads (agentTower.chat.tellClaudeYourTimeZone,
  * agentTower.chat.claude.detachedEndNotices) is answered with a notice that it has no effect until the mode is Custom,
@@ -133,7 +137,8 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   }
   const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
     replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
-    skillSearch: tokenMode.skillSearchValue(vscode), ...planOffer.offerValues(vscode) });
+    skillSearch: tokenMode.skillSearchValue(vscode), unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
+    ...planOffer.offerValues(vscode) });
 
   function writeSettings() {
     if (!trusted()) return false;

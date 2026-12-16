@@ -6184,7 +6184,8 @@
     entry.fileLine.classList.toggle('has-words', !!file.effect);
     /* The folder wraps after its slashes, a long one cut in its middle and opened by the focus (RC.paintFolder). */
     RC.paintFolder(entry.fileDir, file.folder, document);
-    entry.fileDir.title = (entry.item && entry.item.request && entry.item.request.path) || '';
+    /* Its hover and what it is read out as: the whole path, its unseen characters by their code (RC.pathShown). */
+    entry.fileDir.title = RC.pathShown((entry.item && entry.item.request && entry.item.request.path) || '');
     entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
     const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
     entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
