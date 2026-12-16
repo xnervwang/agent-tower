@@ -225,7 +225,7 @@ test('Enter on the card does what its main button does; over the message box the
      not in the third the waiting card gives them. */
   assert.match(CSS, /\nbody \.question\.settled \.q-option \{\n\s*grid-template-columns: auto minmax\(0, 1fr\);/);
   assert.match(CSS, /\nbody \.question\.cc-ask\.cc-tabs\.settled \.q-other-row \.q-other-name,\nbody \.question\.cc-ask\.cc-tabs\.settled \.q-other-row \.q-other \{\n\s*grid-column: 2;\n\}/);
-  const typed = CSS.indexOf('\nbody .question.cc-ask.cc-tabs.settled .q-other-row .q-other {\n');
+  const typed = CSS.lastIndexOf('\nbody .question.cc-ask.cc-tabs.settled .q-other-row .q-other {\n');
   assert.ok(typed > 0 && /border: none;/.test(CSS.slice(typed, CSS.indexOf('}', typed))) && /background: none;/.test(CSS.slice(typed, CSS.indexOf('}', typed))), 'the words as plain text');
   const held = CSS.indexOf('\n.question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {\n');
   assert.ok(held > 0, 'a main button that cannot be pressed has a look of its own');
