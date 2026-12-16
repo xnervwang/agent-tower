@@ -4810,10 +4810,12 @@ button.pill:hover, .pill:hover {
 
 /* The model list as the Claude Code panel's new look has it, on every agent's page: a narrow box over the model pill
    (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the one in use
-   are filled. "Model" is padded as the panel pads the header at the top of its list (chat.js modelTitle). */
+   are filled. "Model" is padded and set as the panel sets the header at the top of its list (chat.js modelTitle):
+   12px at the usual font size, a little heavier than the rows. */
 .model-menu-title {
   padding: 4px 12px 3px;
-  font-size: var(--small);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 500;
   color: var(--at-ink-quiet);
 }
 /* A Claude Code or Codex page's menu has no filter box and takes the keys itself, with no ring around it, as the
@@ -4828,7 +4830,20 @@ body[data-agent="Claude Code"] #modelMenu:focus, body[data-agent="Codex"] #model
 /* Under the list, as the panel's section under its list: the line straight after the list, 4px under it to the Effort
    row and the switch rows, each 26px high at the usual font size, and 5px under the last of them. */
 #modelMenu > .model-effort-box {
+  position: relative;
   margin-top: 0;
+  padding-top: 9px;
+  border-top: 0;
+}
+/* The line over it set in by 12px at each end, as the panel's line between its list and its efforts. */
+#modelMenu > .model-effort-box::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--at-hairline);
 }
 #modelMenu > .model-effort-box:has(+ .model-switch-box[hidden]) {
   padding-bottom: 9px;
