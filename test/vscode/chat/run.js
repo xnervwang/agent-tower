@@ -4056,6 +4056,11 @@ async function main() {
        gives it, the model the Default resolves to once Default is picked, in a dark and a light theme, on the stand-in
        claude program (lib/claude-map-model-name.js). */
     if (!real && step('claude-map-model-name')) await require('./lib/claude-map-model-name').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The Agent map of a Claude Code conversation laid out as the Claude Code panel's new look lays it out: near the top
+       of the page and 520px wide, the line under its title, this conversation's row without a section heading, its
+       second line, and its details, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-map-layout.js). */
+    if (!real && step('claude-map-layout')) await require('./lib/claude-map-layout').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Claude Code's question about a folder it does not trust on the side bar's empty Claude Code page, asked once the
        page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
        theme, on the stand-in claude program (lib/claude-trust-line.js). */
@@ -4109,6 +4114,14 @@ async function main() {
     if (!real && step('claude-place-menu-press')) await require('./lib/claude-place-menu-press').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Each agent's page in the Claude Code panel's quiet ink, in a dark, a light and a high contrast theme (lib/page-quiet-ink.js). */
     if (!real && step('page-quiet-ink')) await require('./lib/page-quiet-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The ground of a Claude Code or OpenCode page whose theme has its editor or side bar background on the other side
+       of its kind, as the Claude Code panel's new look draws its page then, in Dark 2026, Light 2026 and the two high
+       contrast themes as they are and with backgrounds set on them, a Codex page with none (lib/page-ground.js). */
+    if (!real && step('page-ground')) await require('./lib/page-ground').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* The message box's sides and placeholder ink on a Claude Code and an OpenCode page, and its row of buttons at the
+       widths of a side bar and of a tab on every agent's page, in a dark, a light and a high contrast theme, on the
+       stand-ins (lib/composer-sides.js). */
+    if (!real && step('composer-sides')) await require('./lib/composer-sides').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The colour a request card's command lines and the boxes of a WebFetch's address and a WebSearch's query are drawn
        in, each from its own colour, in a dark theme with its own text colour and with one the lift changes, a light and a
        high contrast theme, on the stand-in claude program (lib/claude-card-fill.js). */
@@ -4172,6 +4185,22 @@ async function main() {
        file at the top of the workspace folder, which draws no folder, as on a row that does, on the stand-in claude
        program (lib/claude-root-name-gap.js). */
     if (!real && step('claude-root-name-gap')) await require('./lib/claude-root-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code page about 393 pixels wide keeps its log's height through a turn of two denied commands, their rows'
+       time lines wrapping inside the column, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-log-height.js). */
+    if (!real && step('claude-log-height')) await require('./lib/claude-log-height').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The keyboard focus ring and the hover fill of a Claude Code and an OpenCode page's buttons, answers, links and mode
+       menu rows, in a dark, a light, the two high contrast themes and a theme whose focus colour lets light through, on
+       the stand-in claude program (lib/claude-focus-ring.js). */
+    if (!real && step('claude-focus-ring')) await require('./lib/claude-focus-ring').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Ultracode's row in the model menu and the command menu under the pointer, after a press and with the keys on it,
+       in a dark, a light and the two high contrast themes, on the stand-in claude program (lib/claude-menu-switch-ring.js). */
+    if (!real && step('claude-menu-switch-ring')) await require('./lib/claude-menu-switch-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* How wide a Claude Code page's column is at five widths of the page, as the Claude Code panel's new look lays out its
+       own: the same margin at both sides, at least the rail's room at the right while it shows, the message box and an
+       open request over the same column, in a dark, a light and a high contrast theme and with conversation navigation
+       off, on the stand-in claude program (lib/claude-column.js). */
+    if (!real && step('claude-column')) await require('./lib/claude-column').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The dots of a Claude Code page's call rows: a hollow ring in the quiet ink on a declined, a stopped and an
        interrupted call and on one the turn left running, as the Claude Code panel's new look draws them, the filled
        green and red dots of the others, in Dark 2026, Light 2026 and the two high contrast themes, on the stand-in
@@ -4223,14 +4252,6 @@ async function main() {
        each keeping its place, as the Claude Code panel's new look hides them, in a dark, a light and a high contrast
        theme, on the stand-in claude program (lib/claude-focus-hides-number.js). */
     if (!real && step('claude-focus-hides-number')) await require('./lib/claude-focus-hides-number').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The ground of a Claude Code or OpenCode page whose theme has its editor or side bar background on the other side
-       of its kind, as the Claude Code panel's new look draws its page then, in Dark 2026, Light 2026 and the two high
-       contrast themes as they are and with backgrounds set on them, a Codex page with none (lib/page-ground.js). */
-    if (!real && step('page-ground')) await require('./lib/page-ground').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
-    /* The message box's sides and placeholder ink on a Claude Code and an OpenCode page, and its row of buttons at the
-       widths of a side bar and of a tab on every agent's page, in a dark, a light and a high contrast theme, on the
-       stand-ins (lib/composer-sides.js). */
-    if (!real && step('composer-sides')) await require('./lib/composer-sides').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A long change held in its box on Claude Code's request card with a row under it, its box's focus ring, a call's row
        showing its first lines with a button for the rest, and a card with no command held to its room, as the Claude
        Code panel holds them, in a dark, a light and a high contrast theme, on the stand-in claude program
@@ -4348,6 +4369,10 @@ async function main() {
        character that cannot be changed, as on the Claude Code panel, in a dark, a light and a high contrast theme, on
        the stand-in claude program (lib/claude-command-edit.js). */
     if (!real && step('claude-command-edit')) await require('./lib/claude-command-edit').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The thumbs of a Claude Code page's scroll bars in the colours of the Claude Code panel's new look, the log's, the
+       command menu's, the model popup's and the Status dialog's, in a dark, a light and both high contrast themes, and in the user's own colour from their settings, on the stand-in claude
+       program (lib/claude-scrollbar-colors.js). */
+    if (!real && step('claude-scrollbar-colors')) await require('./lib/claude-scrollbar-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The view of Claude Code's command card as the Claude Code panel works it out, the page less the blocks under the
        card and the panel's button to the latest message, and the command box's height at most from it, on two page
        heights and in a dark and a light theme, on the stand-in claude program (lib/claude-command-view.js). */

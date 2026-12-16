@@ -91,6 +91,23 @@ test('the card\'s view is the log\'s height and the 35px over it, at most the pa
   assert.equal(C.OVER_TOP, 35);
 });
 
+test("the bar under the log takes the blocks it shows from the view, not the room around them, as the panel takes its message box's stack", () => {
+  const styles = new Map();
+  const win = { getComputedStyle: (e) => styles.get(e) || { display: 'block', position: 'static' } };
+  const status = { clientHeight: 20, hidden: true };
+  const banner = { clientHeight: 57 };
+  const dock = { clientHeight: 106 };
+  const menu = { clientHeight: 300 };
+  styles.set(menu, { display: 'block', position: 'absolute' });
+  const gone = { clientHeight: 30 };
+  styles.set(gone, { display: 'none', position: 'static' });
+  /* The bar 24px of fade over the log and 16px under the message box: 146px high, the blocks in it 106px. */
+  assert.equal(C.underOf({ offsetHeight: 146, children: [status, dock, menu, gone] }, win), 106, 'the message box, not the bar\'s own room, nor what is hidden or floats over it');
+  assert.equal(C.underOf({ offsetHeight: 203, children: [banner, dock] }, win), 163, 'a notice over the message box is one of its blocks');
+  assert.equal(C.underOf(null, win), 0);
+  assert.equal(C.viewOf(864, 899, C.underOf({ offsetHeight: 146, children: [dock] }, win)), 793, 'the page 899px high: 899 less the message box');
+});
+
 test('a command up to half the view and 39px (at 13px) is given more room before it scrolls', () => {
   assert.equal(C.wantsRoom(379, 767), true, 'the panel shows a command 379px high whole on a view of 767px');
   assert.equal(C.wantsRoom(422.5, 767), true);
@@ -293,12 +310,11 @@ test('the page loads the row\'s sheet after claude-look.css and its script befor
 /* ---------- on a stand-in page ---------- */
 
 /* A small page for paint(): elements with children, classes, attributes, a style, scroll measures and a box (`rect`);
-   the frame callbacks it is given are run by flush(). Under the log its dock holds a message box `held` high, and its
-   hidden button to the latest message is 28px high with a 1px edge, as on the page. */
+   the frame callbacks it is given are run by flush(). Its bar under the log shows a message box `held` high inside its
+   own room of 40px, and its hidden button to the latest message is 28px high with a 1px edge, as on the page. */
 function page({ innerHeight = 899, log = 864, held = 109 } = {}) {
   const frames = [];
-  const ids = { log: { clientHeight: log },
-    dock: { children: [{ offsetHeight: held, getClientRects: () => [{}], own: { position: 'static' } }] },
+  const ids = { log: { clientHeight: log }, bottom: { offsetHeight: held + 40, children: [{ clientHeight: held }] },
     toBottom: { hidden: true, clientHeight: 0, own: { height: '28px', boxSizing: 'border-box', borderTopWidth: '1px', borderBottomWidth: '1px', paddingTop: '3px', paddingBottom: '3px' } } };
   const doc = {
     activeElement: null,

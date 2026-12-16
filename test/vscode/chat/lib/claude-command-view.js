@@ -38,10 +38,10 @@ function readView() {
   if (!box || !box.getClientRects().length) return null;
   const card = box.closest('.permission');
   const log = document.getElementById('log');
-  /* The blocks under the card: those of the dock laid out under the log, each with its edge, in whole pixels as the
-     panel's clientHeight gives them; not a menu or a button placed over them. */
-  const inFlow = (e) => { const c = getComputedStyle(e); return e.getClientRects().length > 0 && c.position !== 'absolute' && c.position !== 'fixed'; };
-  const blocks = [...document.getElementById('dock').children].filter(inFlow).map((d) => ({ name: d.id || d.className, height: d.offsetHeight }));
+  /* The blocks under the card: those the bar under the log shows in its flow, each inside its edges, in whole pixels as
+     the panel's clientHeight gives them; not the bar's own room around them, nor a menu or a button placed over them. */
+  const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
+  const blocks = [...document.getElementById('bottom').children].filter(inFlow).map((d) => ({ name: d.id || d.className, height: d.clientHeight }));
   const c = getComputedStyle(box);
   const r = box.getBoundingClientRect();
   return {

@@ -80,9 +80,8 @@ function compound(s) {
     if ((x = /^\.([\w-]+)/.exec(rest))) { const k = x[1]; tests.push((p) => p.classes.has(k)); b++; }
     else if ((x = /^\[data-agent="([^"]+)"\]/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent === a); b++; }
     else if ((x = /^\[data-place="([^"]+)"\]/.exec(rest))) { const a = x[1]; tests.push((p) => p.place === a); b++; }
+    else if ((x = /^\[data-ground(?:="([^"]+)")?\]/.exec(rest))) { const g = x[1]; tests.push((p) => (g === undefined ? !!p.ground : p.ground === g)); b++; }
     else if ((x = /^:not\(\[data-agent="([^"]+)"\]\)/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent !== a); b++; }
-    /* A page whose editor or side bar is of the other kind (media/page-ground.js); the pages here have none. */
-    else if ((x = /^\[data-ground(?:="([^"]+)")?\]/.exec(rest))) { const a = x[1]; tests.push((p) => (a ? p.ground === a : !!p.ground)); b++; }
     else if ((x = /^:has\(> body((?:\.[\w-]+|:not\(\[data-agent="[^"]+"\]\)|\[data-agent="[^"]+"\]|\[data-ground(?:="[^"]+")?\])*)\)/.exec(rest)) && el === 'root') {
       const inner = compound(`body${x[1]}`);
       tests.push(inner.test);

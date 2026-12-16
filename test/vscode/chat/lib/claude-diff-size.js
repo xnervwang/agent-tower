@@ -13,7 +13,13 @@
  * (never under 12/13 of the chat's size), the declined one's at 12/13 of the chat's size; in a narrower box, every
  * change's lines are at 0.85 of the chat's size. The lines are 1.5 of their size high, 10px in from the box's left and
  * 8px from its right, 6px from its top and bottom, with no space between one line and the next side by side, a red or
- * green line at either end filling those 6px. The layout and the channel are put back as they were.
+ * green line at either end filling those 6px.
+ *
+ * Then, the page still open, chat.editor.fontSize is set in the user's settings, as the Claude Code panel takes a size
+ * the user chose for the chat's code (chat-fonts.js): at 16, every change's lines are 16px at once, in a narrow box and
+ * a wide one, the declined one's too, in Dark Modern, Light Modern and Default High Contrast; at 14, the size VS Code
+ * has for it off macOS, set by the user all the same, they are 14px, the declined one's too; with the setting gone they
+ * are back at their sizes of before. The layout, the theme, the setting and the channel are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -66,6 +72,10 @@ function bringIn(has) {
 }
 
 const near = (a, b) => Math.abs(a - b) <= 0.5;
+const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
+  ['high contrast', 'Default High Contrast', 'vscode-high-contrast']]);
+/* The size the user's chosen code size takes in the page's body (src/ui/chat-fonts.js CHOSEN). */
+const chosenOf = () => getComputedStyle(document.body).getPropertyValue('--cc-chosen-code-size').trim();
 
 /* The checks of one row's sizes `r` at `size` pixels, named by `what` and `tag`. */
 function sizedAs(check, r, size, what, tag) {
@@ -98,6 +108,15 @@ async function run(t) {
   const answer = (request, decision) => C.tap(f, `#log .permission:not(.settled) button[data-decision="${decision}"][data-request="${request}"]`);
   const sizesOf = (has) => f.evaluate(readSizes, has);
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const codeSizeWas = await call('return vscode.workspace.getConfiguration().inspect("chat.editor.fontSize").globalValue;').catch(() => undefined);
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;').catch(() => undefined);
+  const rowsAll = () => Promise.all([EDIT.new, 'function total(items) {', DENIED.new].map(sizesOf));
+  /* The three rows once each is `px` pixels (or each as `want` gives it), and the chosen size the body has. */
+  const rowsAt = async (want) => (await until(async () => {
+    const x = await rowsAll();
+    return x.every((r, i) => r && near(r.rows.size, typeof want === 'function' ? want(r, i) : want)) ? { rows: x, chosen: await f.evaluate(chosenOf) } : null;
+  }, 15000, 300)) || { rows: await rowsAll(), chosen: await f.evaluate(chosenOf) };
   try {
     await C.send(f, MESSAGE);
     const e = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'pyproject.toml?');
@@ -157,7 +176,39 @@ async function run(t) {
     await page.mouse.move(5, 5);
     await shot('diff-size-02-narrow', { features: ['claude-diff-size'], part: C.EDITOR,
       expect: 'The same conversation in a narrow group on the left, an empty group on the right. The Edit row of pyproject.toml and the Write row of total.js, open, their words smaller than in the wide picture, both in the same small size, the long line of total.js wrapping; a green first line still reaching the top edge of its box. Not: the Edit\'s or the Write\'s words as big as in the wide picture, or one of the two rows bigger than the other.' });
+
+    // DS3. chat.editor.fontSize set by the user while the page is open: every change's lines in that size, at any width.
+    const before = { narrow: narrow.map((r) => r && r.rows.size) };
+    await setting('chat.editor.fontSize', 16);
+    const big = await rowsAt(16);
+    check(big.chosen === '16px', 'with chat.editor.fontSize set to 16 the open page takes it as the size chosen for its code', { chosen: big.chosen });
+    for (const [r, what] of [[big.rows[0], 'the Edit'], [big.rows[1], 'the Write'], [big.rows[2], 'the declined Edit']]) sizedAs(check, r, 16, what, 'narrow, 16 chosen');
+    for (const [name, idOf, kind] of THEMES) {
+      await setting('workbench.colorTheme', idOf);
+      await until(async () => (await f.evaluate((cls) => document.body.classList.contains(cls), kind)) || null, 15000, 200);
+      const x = await rowsAt(16);
+      check(x.rows.every((r) => r && near(r.rows.size, 16)), `16 chosen, ${name}: every change's lines are 16px`, x.rows.map((r) => r && r.rows.size));
+    }
+    await setting('workbench.colorTheme', 'Default Dark Modern');
+    await f.evaluate(bringIn, 'function total(items) {');
+    await page.mouse.move(5, 5);
+    await shot('diff-size-03-chosen', { features: ['claude-diff-size'], part: C.EDITOR,
+      expect: 'The same conversation in the narrow group, in Dark Modern, with VS Code\'s chat code size set to 16: the Edit row of pyproject.toml and the Write row of total.js, open, their words bigger than in the narrow picture before, as big as or bigger than the reply\'s words, the long line of total.js wrapping onto more lines. Not: the code as small as in the narrow picture before.' });
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;');
+    const wideBig = await until(async () => { const x = await rowsAll(); return x.every((r) => r && r.width >= WIDE && near(r.rows.size, 16)) ? x : null; }, 15000, 300) || await rowsAll();
+    check(wideBig.every((r) => r && r.width >= WIDE), `16 chosen: back as wide as the window, the boxes at least ${WIDE}px wide`, wideBig.map((r) => r && r.width));
+    for (const [r, what] of [[wideBig[0], 'the Edit'], [wideBig[1], 'the Write'], [wideBig[2], 'the declined Edit']]) sizedAs(check, r, 16, what, 'wide, 16 chosen');
+    await setting('chat.editor.fontSize', 14);
+    const own = await rowsAt(14);
+    check(own.chosen === '14px' && own.rows.every((r) => r && near(r.rows.size, 14)),
+      'set by the user to 14, VS Code\'s own size for it off macOS, it is chosen all the same: every change\'s lines are 14px, the declined one\'s too', { chosen: own.chosen, sizes: own.rows.map((r) => r && r.rows.size) });
+    await setting('chat.editor.fontSize', undefined);
+    const back = await rowsAt((r, i) => (i === 2 ? r.want.secondary : r.want.wide));
+    check(back.chosen === '' && back.rows.every((r, i) => r && near(r.rows.size, i === 2 ? r.want.secondary : r.want.wide)),
+      'with the setting gone, no size is chosen and the wide rows are at their sizes of before', { chosen: back.chosen, sizes: back.rows.map((r) => r && r.rows.size), before });
   } finally {
+    await setting('chat.editor.fontSize', codeSizeWas).catch(() => {});
+    await setting('workbench.colorTheme', themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
     await conv.close();

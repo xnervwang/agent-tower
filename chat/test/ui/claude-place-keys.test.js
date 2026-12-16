@@ -56,8 +56,8 @@ test('the menu of places: the row the keys put the focus on is framed by a 1px l
 });
 
 test('the accent the line is drawn in is the panel\'s theme accent, the focus colour in a high contrast theme', () => {
-  assert.equal(of(':root', CHAT_RULES)['--at-accent'], 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b)');
-  assert.equal(of('body.vscode-light', CHAT_RULES)['--at-accent'], 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b)');
+  assert.equal(of(':root', CHAT_RULES)['--at-accent'], 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))');
+  assert.equal(of('body.vscode-light', CHAT_RULES)['--at-accent'], 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b / var(--at-accent-alpha))');
   assert.equal(of('body.vscode-high-contrast', CHAT_RULES)['--at-accent'], 'var(--vscode-focusBorder)');
 });
 

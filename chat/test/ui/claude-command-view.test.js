@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The view of a Claude Code or OpenCode command card (media/claude-command-cap.js viewNow), from which the card's room
+ * The view of a Claude Code or OpenCode command card (media/claude-command-cap.js viewNow, underOf and jumpOf), from which the card's room
  * and its command box's height are worked out, as the Claude Code panel's new look works it out: the log's height and
  * the 35px over it, at most the page's, less what is under the card. The panel sums the heights of the blocks under its
  * card one by one: the rows over the message box and the message box with its edge, and its button to the latest
@@ -26,19 +26,17 @@ const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;
 /* The button to the latest message as its style gives it, hidden or shown. */
 const JUMP = Object.freeze({ height: '28px', boxSizing: 'border-box', borderTopWidth: '1px', borderBottomWidth: '1px', paddingTop: '3px', paddingBottom: '3px' });
 
-/* A block of the dock `height` high: laid out or not (`shown`), placed over the others or not (`position`). */
-const block = (height, { shown = true, position = 'static' } = {}) => ({ offsetHeight: shown ? height : 0, getClientRects: () => (shown ? [{}] : []), own: { position } });
-/* A small page for paint(): the log `log` high on a page `innerHeight` high; under it the bar with `around` over its dock
-   (the fade and a status line) and `pad` under it, its dock holding `blocks`, and the button to the latest message
-   (`jump` its style, `shown` whether it is laid out, none when `jump` is null); the frame callbacks it is given are run
-   by flush(). */
+/* A block of the bar under the log `height` high: shown or not (`shown`), placed over the others or not (`position`). */
+const block = (height, { shown = true, position = 'static' } = {}) => ({ clientHeight: shown ? height : 0, hidden: !shown, own: { display: shown ? 'block' : 'none', position } });
+/* A small page for paint(): the log `log` high on a page `innerHeight` high; under it the bar with `around` of fade over
+   its blocks and `pad` under them, holding `blocks`, and the button to the latest message (`jump` its style, `shown`
+   whether it is laid out, none when `jump` is null); the frame callbacks it is given are run by flush(). */
 function page({ innerHeight = 799, log = 764, blocks = [block(106)], around = 24, pad = 16, jump = JUMP, shown = false } = {}) {
   const frames = [];
-  const held = blocks.reduce((a, b) => a + b.offsetHeight, 0);
+  const held = blocks.reduce((a, b) => a + b.clientHeight, 0);
   const ids = {
     log: { clientHeight: log },
-    bottom: { clientHeight: around + held + pad, offsetHeight: around + held + pad, own: { paddingTop: '24px', paddingBottom: `${pad}px` } },
-    dock: { children: blocks },
+    bottom: { clientHeight: around + held + pad, offsetHeight: around + held + pad, children: blocks, own: { paddingTop: `${around}px`, paddingBottom: `${pad}px` } },
   };
   if (jump) ids.toBottom = { hidden: !shown, clientHeight: shown ? C.innerOf(jump) : 0, own: jump };
   const doc = {
@@ -107,10 +105,10 @@ test('the card\'s view is the page less the message box and the panel\'s 26px fo
   assert.ok(near(capOf(867), 370.85, 0.005));
 });
 
-test('the blocks of the dock count one by one, and nothing else the bar has', () => {
+test('the blocks the bar shows count one by one, and not the bar\'s own room around them', () => {
   const base = viewOn(page());
   assert.equal(viewOn(page({ around: 0, pad: 0 })), base, 'not the fade over the bar, nor the room under the message box');
-  assert.equal(viewOn(page({ around: 24 + 44, pad: 30 })), base, 'nor a status line over the dock');
+  assert.equal(viewOn(page({ around: 42, pad: 30 })), base);
   assert.equal(viewOn(page({ blocks: [block(24), block(106)] })), base - 24, 'a row over the message box counts');
   assert.equal(viewOn(page({ blocks: [block(24, { shown: false }), block(106)] })), base, 'a hidden row does not');
   assert.equal(viewOn(page({ blocks: [block(300, { position: 'absolute' }), block(106)] })), base, 'nor a menu placed over the message box');
@@ -125,10 +123,12 @@ test('the button to the latest message counts the same hidden or shown, and noth
   assert.equal(viewOn(page({ jump: { ...JUMP, height: '20px', boxSizing: 'content-box' } })), 667);
 });
 
-test('what is under the card is never less than nothing, and a box with no height in its style is nothing', () => {
-  assert.equal(C.underOf(106, 26), 132);
-  assert.equal(C.underOf(-4, 26), 26);
-  assert.equal(C.underOf(NaN, undefined), 0);
+test('the button counts its height inside its edge from its style, and a box with no height in its style is nothing', () => {
+  const win = { getComputedStyle: (e) => e.own };
+  assert.equal(C.jumpOf({ own: JUMP }, win), 26);
+  assert.equal(C.jumpOf({ hidden: true, clientHeight: 0, own: JUMP }, win), 26, 'hidden as shown');
+  assert.equal(C.jumpOf(null, win), 0);
+  assert.equal(C.jumpOf({ own: JUMP }, null), 0);
   assert.equal(C.innerOf(JUMP), 26);
   assert.equal(C.innerOf({ ...JUMP, height: 'auto' }), 0);
   assert.equal(C.innerOf({ height: '28px', boxSizing: 'content-box', paddingTop: '', paddingBottom: '' }), 28);
@@ -145,5 +145,5 @@ test('the page\'s button to the latest message is 28px high with a 1px edge, as 
   assert.match(rule('#toBottom'), /(^|;)\s*border:\s*1px solid\b/);
   /* The ids that viewNow reads are those of the page. */
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  for (const id of ['log', 'dock', 'toBottom']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ['log', 'bottom', 'toBottom']) assert.ok(html.includes(`id="${id}"`), id);
 });

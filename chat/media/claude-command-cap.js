@@ -9,9 +9,10 @@
  * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
  *
  * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
- *   lets a card rise into, at most the page's, less what is under the card as the panel sums it block by block
- *   (underNow): the rows over the message box and the message box, and the button to the latest message, which the panel
- *   lays out there even while it is hidden. The card is at most its room (`--room`); the
+ *   lets a card rise into, at most the page's, less the blocks shown in the bar under the log (underOf), as the panel
+ *   takes away its message box's stack and not the room around it, and less the button to the latest message inside
+ *   its edge (jumpOf), which the panel lays out among those blocks even while it is hidden. The card is at most its room
+ *   (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall, each line that chains commands counted as one row (fullOf), is first
@@ -47,15 +48,22 @@
   const END_CUT = '\u2026\u2060';
 
   /* The height a card may take on a page `pageHeight` tall whose log is `logHeight` tall with `under` of it taken by what
-     is under the card (underOf). */
+     is under the card (underOf, jumpOf). */
   function viewOf(logHeight, pageHeight, under) {
     return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
   }
-  /* What is under a card, as the panel sums the heights of the blocks under its card: the blocks over and of the message
-     box, `held`, and the button to the latest message inside its edge, `jump`, which the panel lays out over the message
-     box even while the button is hidden. */
-  function underOf(held, jump) {
-    return Math.max(0, held || 0) + Math.max(0, jump || 0);
+  /* How much of the page the bar `bar` under the log takes from a card, as the panel reckons the blocks of its message
+     box's stack: the height of each block of the bar that is shown and in its flow, inside its edges; not the bar's own
+     room around them (the fade over the log, the space under the message box), nor what floats over it. */
+  function underOf(bar, win) {
+    if (!bar || !bar.children) return 0;
+    let sum = 0;
+    for (const e of Array.from(bar.children)) {
+      const c = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(e) : {};
+      if (e.hidden || c.display === 'none' || c.position === 'absolute' || c.position === 'fixed') continue;
+      sum += e.clientHeight || 0;
+    }
+    return sum;
   }
   /* The height inside its edge of a box of computed style `c`, from its style, which a box that is not laid out keeps:
      its height less its edge when the height is its border box's, else its height and padding. */
@@ -64,6 +72,13 @@
     const height = parseFloat(c.height);
     if (!(height > 0)) return 0;
     return c.boxSizing === 'border-box' ? Math.max(0, height - px(c.borderTopWidth) - px(c.borderBottomWidth)) : height + px(c.paddingTop) + px(c.paddingBottom);
+  }
+  /* The button to the latest message (`jump`) inside its edge, as the panel takes it from a card's view with the blocks
+     of its message box's stack: the panel keeps its button laid out there, 28px high with a 1px edge, while it is
+     hidden. The page's button is not laid out while it is hidden, so its height is read from its style. None without a
+     button. */
+  function jumpOf(jump, win) {
+    return jump && win && typeof win.getComputedStyle === 'function' ? innerOf(win.getComputedStyle(jump)) : 0;
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
@@ -248,27 +263,13 @@
       editable: s.box.isContentEditable === true, edited: s.box.hasAttribute('data-edited') };
   }
 
-  /* What is under the card on page `doc`, block by block as the panel sums them: each block of the dock laid out under
-     the log, the rows over the message box and the message box, with its edge (the panel's block holds its message
-     box's edge inside it); not a menu or a button placed over them, nor what the bar has around the dock. And the button
-     to the latest message, whose height is read from its style as it is not laid out while it is hidden. */
-  function underNow(doc) {
-    const win = doc.defaultView;
-    const dock = doc.getElementById('dock');
-    let held = 0;
-    for (const e of dock ? Array.from(dock.children) : []) {
-      if (!e.getClientRects().length) continue;
-      const place = win.getComputedStyle(e).position;
-      if (place !== 'absolute' && place !== 'fixed') held += e.offsetHeight;
-    }
-    const jump = doc.getElementById('toBottom');
-    return underOf(held, jump ? innerOf(win.getComputedStyle(jump)) : 0);
-  }
-  /* The card's view, from the page around it: the log, and what is under the card. */
+  /* The card's view, from the page around it: the log, less the blocks of the bar under the log and the button to the
+     latest message. */
   function viewNow(s) {
     const log = s.doc.getElementById('log');
+    const bar = s.doc.getElementById('bottom');
     const win = s.doc.defaultView;
-    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underNow(s.doc));
+    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(bar, win) + jumpOf(s.doc.getElementById('toBottom'), win));
   }
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
@@ -505,6 +506,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt,
-    offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, jumpOf, wantsRoom, endWidth, endPiece, endLines, endWords,
+    firstAt, offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

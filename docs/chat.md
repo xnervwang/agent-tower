@@ -204,15 +204,22 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-Click the pill to open **Agent map**. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work even when nothing is running in the background, in which case the map holds a single card for the conversation.
+Click the pill to open **Agent map** in a dialog near the top of the chat page, over the page. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work when nothing is running in the background. In that case, the map shows a single card for the conversation.
 
-The map covers the chat page. It shows the conversation's own card first, then a section for its subagents and one for work it left running after its turn. On macOS and Windows, the map leaves out detached commands the conversation started; see [macOS and Windows](#macos-and-windows).
+In Claude Code and OpenCode conversations, the map shows these items in order:
 
-Each card has a dot, a title and a line showing the item's kind, process ID and start time, and a running item's card has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
+- A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
+- The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).
+- Subagent rows follow the conversation's row without a section heading.
+- In Claude Code, background tasks come next under a line that shows their count, such as `1 background task`; other kinds of work left running after the turn have their own sections.
 
-In Claude Code and OpenCode conversations, the first card says `Main agent` and names the model. Click a subagent's card to see its details in place of the list. Press Esc or use the back button to return to the list.
+Click the conversation's row to replace the list with its details: whether the main agent is working or idle, its model, its context use, and the number of subagents in each state. Click a subagent's row to replace the list with that subagent's details. From either view, press Esc or click the back button to return to the list.
 
-The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. An envelope marks a subagent with a reply you haven't read.
+In Codex conversations, the map shows the conversation's own card, a section for subagents, and sections for work left running. The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. An envelope marks a subagent with a reply you haven't read.
+
+On macOS and Windows, the map omits detached commands that the conversation started. See [macOS and Windows](#macos-and-windows).
+
+Each card has a dot, a title, and a line showing the item's kind, process ID, and start time. A running item's card also has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
 
 | Agent | Besides subagents, the map lists | More |
 | --- | --- | --- |
