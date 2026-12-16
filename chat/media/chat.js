@@ -11539,9 +11539,10 @@
      Claude Code's panel's new look lays it out (C.slashItems): its section's name over the first of the section, with a
      line above it after another section; an action of the panel by its name, with the words beside it, or what it
      shows at the right (the model in use), or its switch; a slash command by its name and description; no icons. */
-  /* A section's name as the menu heads it: Claude Code's panel writes its slash commands' section in sentence case. */
+  /* A section's name as the menu heads it: Claude Code's panel writes its slash commands' section in sentence case, and
+     so does every agent's page. */
   function sectionWords(section) {
-    return AGENT === 'Claude Code' && section === 'Slash Commands' ? 'Slash commands' : section;
+    return section === 'Slash Commands' ? 'Slash commands' : section;
   }
   function panelRow(it, i) {
     const out = [];

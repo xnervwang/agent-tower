@@ -465,9 +465,10 @@ test("the Settings section's first row is Extension settings with nothing beside
 
 /* ---------- the menus' height and the model list's rows ---------- */
 
-test("a Claude Code page's command menu and list of files are as high as the panel's; the other agents' pages keep theirs", () => {
-  assert.match(CSS, /\nbody\[data-agent="Claude Code"\] #menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\) \{\n {2}max-height: min\(max\(24em, 50vh\), 32em, max\(3em, 100vh - 180px\)\);\n\}/);
-  assert.match(CSS, /\n#menu \{\n {2}max-height: 260px;/, "the other agents' menus as before");
+test("the command menu and list of files are as high as Claude Code's panel's on every agent's page; other lists keep 260px", () => {
+  assert.match(CSS, /\n#menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\) \{\n {2}max-height: min\(max\(24em, 50vh\), 32em, max\(3em, 100vh - 180px\)\);\n\}/);
+  assert.doesNotMatch(CSS, /body\[data-agent="Claude Code"\] #menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\) \{\n {2}max-height/, 'not for a Claude Code page alone');
+  assert.match(CSS, /\n#menu \{\n {2}max-height: 260px;/, "the menu's other lists as before");
 });
 
 test("a Claude Code page's model list names the model in use in the weight of the others, the line under each name at .85em", () => {
