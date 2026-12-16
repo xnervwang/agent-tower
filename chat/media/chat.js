@@ -5965,7 +5965,7 @@
   }
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
-     latest of your own then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
+     latest message then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
      menu holds them both; it shows while a turn runs too, with what its menu offers then (msgMenuRows). */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
@@ -5978,9 +5978,12 @@
       if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
       if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
     }
+    /* Only the latest message can be edited, as on Codex's panel: one another conversation sent, a supervisor passed
+       on or a wake-up began is a message of the conversation like yours, so with one of them latest it offers Edit
+       message and none of yours does, whose edit would take it back too. One withdrawn or not sent is none. */
     if (entry.editBtn) {
-      const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
-      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
+      const all = userEntries.filter((u) => u.item && u.item.hidden !== true);
+      entry.editBtn.hidden = !(caps.editMessage && idle && all[all.length - 1] === entry && !entry.editing);
     }
   }
   /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
