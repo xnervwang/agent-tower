@@ -350,7 +350,8 @@
    * clear() takes them all out. `refused()`, whether the session has turned moving to the background off (an answer
    * 'disabled' to any call), keeps the Run in background row away while the row has no answer of its own, as the
    * Claude Code panel keeps its row away; paintAll() once it changes. A Run in background button that goes while it
-   * holds the keyboard's focus hands it to the turn's row (handFocus).
+   * holds the keyboard's focus hands it to the turn's row (handFocus), and a row place() moves keeps the focus it or
+   * its button holds.
    */
   function rows({ doc, entry, isOpen, toggle, post, declined, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
     const byTurn = new Map();
@@ -492,12 +493,27 @@
         r.before = line.before;
         r.last = line.last;
         paint(r);
-        /* Moved only when out of place: a row taken out and put back loses the keyboard's focus. */
-        if (r.bg.nextElementSibling !== anchor.el) anchor.el.before(r.bg);
-        if (r.bg.previousElementSibling !== r.el) r.bg.before(r.el);
-        const last = isOpen(turn) ? entry(line.last) : null;
-        if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) r.end.remove();
+        keepingFocus(r, () => {
+          /* Moved only when out of place: a row taken out and put back loses the keyboard's focus. */
+          if (r.bg.nextElementSibling !== anchor.el) anchor.el.before(r.bg);
+          if (r.bg.previousElementSibling !== r.el) r.bg.before(r.el);
+          const last = isOpen(turn) ? entry(line.last) : null;
+          if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) r.end.remove();
+        });
       }
+    }
+    /* Runs `move`, which puts turn row r's rows in place, and gives the keyboard's focus back to the element of theirs
+       that held it: one taken out and put back loses it, as the turn's row is once the turn's last reply comes and the
+       row goes in front of the reply that opened the turn. Given back without scrolling, as the Claude Code panel's
+       page gives the focus back once it has drawn the log again, and only while the window has the focus, so that
+       the editor's is never taken (handFocus). */
+    function keepingFocus(r, move) {
+      const had = doc.activeElement;
+      const ours = !!had && [r.el, r.bg, r.end].some((x) => x.contains(had));
+      move();
+      if (!ours || doc.activeElement === had || !had.isConnected || typeof had.focus !== 'function') return;
+      if (typeof doc.hasFocus === 'function' && !doc.hasFocus()) return;
+      had.focus({ preventScroll: true });
     }
     return {
       place,
