@@ -3439,6 +3439,7 @@ async function main() {
     if (step('page-rebuild')) await require('./lib/page-rebuild').run({ page, call, ext, check, shot, until, sleep, exts: p.exts, logs: path.join(p.user, 'logs') });
     if (!real && step('messages')) await withStandIns(() => require('./lib/messages').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome }));
     if (!real && step('supervisors')) await withStandIns(() => require('./lib/supervisors').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome }));
+    if (!real && step('links-closed')) await withStandIns(() => require('./lib/links-closed').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, home: p.agentHome, closeChat }));
     if (!real && step('conversation-actions')) await require('./lib/conversation-actions').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front });
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });

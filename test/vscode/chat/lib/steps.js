@@ -50,6 +50,7 @@ const NEEDS = {
   'page-rebuild': [],
   messages: [],
   supervisors: [],
+  'links-closed': [],
   'conversation-actions': [],
   'supervisor-model': [],
   palette: [],
