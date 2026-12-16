@@ -30,6 +30,13 @@
  * clientUserMessageId, or that record cannot be read. Such a message is not sent again, so that the model never gets it
  * twice, and its turnEnd says why (afterExit).
  *
+ * Once the engine is closed (opts.engineClosed, its dispose() as the conversation host stops), it stops every
+ * app-server, and a message that comes then does not start a turn on one: Codex would get it and be gone before it
+ * answered, with nothing to say whether it kept it. The message never reaches Codex, and its turnEnd says the engine
+ * was closed. A turn/start sent before that, which its app-server exited without answering as the engine stopped it,
+ * did reach Codex, which may have kept it: send() then gets no end, as for a turn that began there before it exited,
+ * and whoever holds the conversation decides (src/delivery-receipt.js cancel).
+ *
  * A message this conversation sends is shown at once, its userMessage carrying `clientId`, the clientUserMessageId it
  * goes to Codex with, and no `messageId`: Codex names the record it keeps the message under only once a turn takes the
  * message up, reporting its userMessage item with that clientUserMessageId. A `userMessageRecorded` event { clientId,
@@ -220,6 +227,9 @@ const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
 const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
 /* The latest turns of Codex's record read for a message sent as an app-server exited (recordHolds). */
 const RECORD_TURNS = 5;
+/* The turnEnd error of a message that came once the engine was closed (opts.engineClosed), in the engine's words for
+   an app-server asked for then (index.js server()). */
+const ENGINE_CLOSED = 'The Codex engine has been closed';
 const posMs = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 /* The failures after which Codex's panel offers to resume a turn, by Codex's error info, and the words of an `other`
    one that does: a model or a stream that was busy for a moment, not a limit of the account. */
@@ -561,6 +571,8 @@ function createConversation(opts) {
     if (tid) asked.add(tid);
   }
   let disposed = false;
+  /* Whether the engine was closed (its dispose()), which stops every app-server it started. */
+  const engineClosed = () => typeof opts.engineClosed === 'function' && opts.engineClosed() === true;
   /* Codex's queue of follow-up messages (thread/queue/*); false once the app-server has answered that it has none.
      `mine` holds the messages this conversation queued there, by clientUserMessageId, until their turn starts, with
      the send() they resolve; `listed` is the queue as Codex last listed it, and `inputs` each listed message's input by
@@ -1067,6 +1079,9 @@ function createConversation(opts) {
       const where = typeof opts.turnCwd === 'function' ? String((await opts.turnCwd(String(thread.cwd || ''))) || '') : '';
       if (where) { thread.cwd = where; params.cwd = where; }
       const s = await live();
+      /* The engine closed while the message was on its way: it is stopping this app-server, and the message does not
+         go to it. */
+      if (engineClosed()) throw new Error(ENGINE_CLOSED);
       const began = turnsBegun;
       let r;
       try {
@@ -1074,7 +1089,18 @@ function createConversation(opts) {
       } catch (e) {
         /* A turn the user stopped meanwhile is not started again. */
         const next = stopOnStart ? {} : await afterExit(e, s, clientId, began, 'turn/start');
-        if (!next.to) throw next.error || e;
+        if (!next.to) {
+          /* Sent before the engine closed, and unanswered as the engine stopped the app-server: Codex had the message,
+             and nothing says whether it kept it. As for a turn that began there, send() gets no end here. */
+          if (!next.error && e && e.code === CLOSED && s.exited && disposed && engineClosed()) {
+            starting--;
+            stopOnStart = false;
+            answered('');
+            log(`codex app-server stopped with the engine before it answered turn/start for ${id}: whether it kept the message is not known`);
+            return end.promise;
+          }
+          throw next.error || e;
+        }
         r = await next.to.request('turn/start', params, { timeoutMs: 120000 });
       }
       starting--;

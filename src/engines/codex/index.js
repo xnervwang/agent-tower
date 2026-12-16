@@ -913,6 +913,8 @@ function createEngine(ctx = {}) {
         log(`conversation ${conv.id} resumed after Codex restarted`);
         return to;
       },
+      /* Whether this engine was closed: it stops its app-servers, and a turn starts on none of them. */
+      engineClosed: () => disposed,
       onDispose: (tid) => {
         open.delete(tid);
         missing.forget(tid);
