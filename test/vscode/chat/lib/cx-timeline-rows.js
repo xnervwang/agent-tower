@@ -200,7 +200,7 @@ async function plan(t) {
     'the plan\'s tab, "Import refunds", opens beside the conversation as it asks, the conversation staying in front, with no untitled document', beside);
   const focus = await chat.evaluate(() => ({ has: document.hasFocus(), el: document.activeElement ? document.activeElement.id : '' }));
   check(focus.has, 'and the focus stays in the conversation', focus);
-  /* Not this step's to judge: whether the message box's bottom row fits in the box at half the editor's width. */
+  /* The message box's bottom row stays in the box at half the editor's width, the send button with it. */
   const fit = await chat.evaluate(() => {
     const box = document.getElementById('composer');
     if (!box) return null;
@@ -210,7 +210,7 @@ async function plan(t) {
     const se = document.scrollingElement || document.documentElement;
     return { page: innerWidth, box: Math.round(b.right), past: out.slice(0, 6), pageScroll: se.scrollWidth > se.clientWidth };
   });
-  console.log(`  note  the Codex page at half the editor's width: ${JSON.stringify(fit)}`);
+  check(!!fit && fit.past.length === 0 && !fit.pageScroll, "at half the editor's width the row under the message box stays in the box, the send button with it, and the page does not scroll sideways", fit);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',

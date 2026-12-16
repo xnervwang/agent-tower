@@ -473,6 +473,15 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-mode:hover, .cx-mode[aria-expanded="true"] {
   background: var(--pill);
 }
+/* A Codex page's row under the message box holds more than the other pages' (Plan, IDE context, the approval mode), so
+   in a box with no room for all of it, wider than where the model's name takes a line of its own (chat.css), the
+   approval mode's words are cut short too, down to its icon and the send button, which stays in the box. */
+@container composer (min-width: 401px) {
+  body.cx-chrome #tools .send-group {
+    flex: 0 1 auto;
+    min-width: 54px;
+  }
+}
 .cx-mode.warn {
   color: var(--vscode-editorWarning-foreground);
 }
