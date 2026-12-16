@@ -219,7 +219,9 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Code
   --cc-removed-text: oklch(from var(--vscode-errorForeground) clamp(.76, l, .82) max(c, .12) h / 1);
 }
 /* A command in the card's dark well 2px under the title, at .99 of the card's words on lines 1.5 high, in the strong
-   ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. */
+   ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. Its words also stop 8px short
+   of the box's right side: the panel sets no right padding there but keeps a stable 8px gutter for the box's own
+   scrollbar, so a long command wraps at the same place. This box never scrolls, so the 8px is padding instead. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
   margin: 2px 0 6px;
   padding: 5px 8px;
