@@ -623,6 +623,10 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
 .call-figures:empty {
   display: none;
 }
+/* A row of text has the model there (chat.js callFiguresInto), except the reply whose turn's figures name it. */
+.with-figures > .call-figures {
+  display: none;
+}
 
 
 /* The rows of a reply, spaced as Claude Code's: a dot on a line down the left side, the time first. */
@@ -7094,6 +7098,21 @@ body .msg.reply.tl {
 body .msg.reply.tl::before,
 body .msg.reply.tl::after {
   display: none;
+}
+/* Except a remark on the call after it (chat.js remarkRows marks it .remark), as the new look draws one: a grey dot at
+   its time and its words where a call's are, on the line down to that call, with the room the panel gives it. */
+body .msg.reply.tl.remark {
+  padding: 15px 0 16px 20px;
+}
+body .msg.reply.tl.remark::before {
+  display: block;
+  top: 21px;
+}
+body .msg.reply.tl.remark[data-steps]::after {
+  display: block;
+}
+body .msg.reply.tl.remark[data-steps="first"]::after {
+  top: 25px;
 }
 body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;

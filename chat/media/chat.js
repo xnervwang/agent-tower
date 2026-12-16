@@ -962,6 +962,14 @@
     if (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) return `Thought for ${Math.max(1, Math.round(ms / 1000))}s`;
     return 'Thought';
   }
+  /* Whether a reply's text has the shape of a remark as the Claude Code panel's new look reads one: a single line of
+     at most 240 characters that starts no heading, quote, table, tag, formula, code block, rule or list. */
+  const REMARK_MAX = 240;
+  const REMARK_BLOCK = /^\s*([#>|<]|\$\$|```|~~~|[-*_]{3}\s*$|[-*+]\s|\d+[.)]\s)/;
+  function remarkShape(text) {
+    if (typeof text !== 'string' || !text.trim() || text.length > REMARK_MAX) return false;
+    return !text.trim().includes('\n') && !REMARK_BLOCK.test(text);
+  }
 
   /* A map that holds at most `count` entries and `chars` characters of keys and values together, `sizeOf` giving a
      value's. Setting an entry forgets the oldest ones past either limit, never the one just set. */
@@ -1744,7 +1752,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
 }));
 
 (function () {
@@ -2547,8 +2555,25 @@
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
      under your message and under an open call's box from it. As the Claude Code panel's new look draws them, the line
      joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
-     ("first", "mid" or "last"; none for a step alone). */
+     ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
+     (remarkRows). */
   const NEW_LOOK = !CH;
+  const turnOf = (n) => { const e = nodes.get(n.dataset.id); return e && e.item ? e.item.turn : undefined; };
+  /* The replies' texts that are remarks on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
+     one with a dot on the line of the calls: written out, of a remark's shape (P.remarkShape), and right before a call
+     or a question of their turn among the rows shown, where the model went on in the same answer to call a tool. */
+  function remarkRows(shown) {
+    const out = new Set();
+    let reply = null;
+    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+      if (n === earlierEl || !shown(n)) continue;
+      if (reply && n.matches('.tool, .question') && turnOf(n) === turnOf(reply)) out.add(reply);
+      reply = null;
+      const e = n.classList.contains('reply') ? nodes.get(n.dataset.id) : null;
+      if (e && e.item && e.item.kind === 'text' && e.item.quiet !== true && !streaming(e) && P.remarkShape(e.item.text)) reply = n;
+    }
+    return out;
+  }
   function markLines() {
     const b = document.body.classList;
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
@@ -2575,6 +2600,7 @@
       });
       steps = [];
     };
+    const remarks = AGENT === 'Codex' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
       const row = n.classList.contains('tl');
@@ -2582,7 +2608,10 @@
       before = n;
       if (row) run.push(n);
       else close();
+      const remark = row && remarks.has(n);
+      if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
       if (row && !n.classList.contains('reply')) steps.push(n);
+      else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
     }
     if (before) next(before, '');
@@ -2707,9 +2736,10 @@
 
   /* The figures over a call's row (view-model callFigures) at the end of its time line, as Claude Code Plus writes them
      over each tool call, without the parts a setting turns off (P.figuresInto); agentTower.chat.turnFigures hides them
-     with the turn's (chat.css). */
+     with the turn's (chat.css). A row of text has the model with its effort there instead (view-model rowModel), as
+     Claude Code Plus writes it after the delay of each answer of the model. */
   function callFiguresInto(entry, item) {
-    const text = String((item && item.callFigures) || '');
+    const text = String((item && (item.kind === 'text' ? item.rowModel : item.callFigures)) || '');
     if (!entry.callFigures) {
       if (!text || !entry.time || !entry.time.parentNode) return;
       entry.callFigures = el('span', 'call-figures');
@@ -5494,6 +5524,7 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
+        if (item.kind === 'text' && AGENT !== 'Codex') callFiguresInto(entry, item);
         if (item.kind === 'reasoning') thoughtModelInto(entry, item);
         if (item.kind === 'reasoning') paintThought(entry);
         if (item.text !== entry.text) {
