@@ -979,6 +979,8 @@ function start(context, log, gate, channel, core) {
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
       addMcpServer: (o) => claudeMcpAdd.add(o),
+      /* While its sign-in page covers the conversation, Ctrl+F is VS Code's (src/host/find-bar-tab.js). */
+      onSignIn: () => noteRename(),
       /* The page takes its commands again when the command menu's Switch account and Sign out come or go. */
       onCommands: () => chat.postCommands(),
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */

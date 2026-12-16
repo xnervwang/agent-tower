@@ -108,6 +108,7 @@ const NEEDS = {
   'part-broken': [],
   'opencode-find': [],
   'claude-look-sizes': [],
+  'claude-signin-look': [],
   walkthrough: [],
   'old-settings': [],
   'kept-state': [],

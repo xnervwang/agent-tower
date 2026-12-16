@@ -342,13 +342,15 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  *               servers dialog's Add server, which is offered only with it
  * onCommands()  optional: has the page given pageCommands() again, which happens when the account's rows (Switch
  *               account, Sign out) come or go
+ * onSignIn(on)  optional: told when the page's sign-in page comes (true) or goes (false), as signInUp() then says
  * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
  * env           for checks: the environment the extension runs in
- * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), dispose() }, or null
- * for a conversation whose engine gives none of this.
+ * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), signInUp(), dispose() },
+ * or null for a conversation whose engine gives none of this; signInUp() is whether the page shows its sign-in page over
+ * the conversation now.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
-  addMcpServer = null, onCommands = null, execFile = childProcess.execFile, env = process.env }) {
+  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -406,6 +408,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     signingIn = false;
     signInAsked = false;
     if (signInWanted()) { signInShown = true; signInShownFailed = failedNow(); signInShownForced = forcedNow(); say(signInSays(true, signInShownFailed, signInShownForced)); }
+    noteSignIn();
   }
   /* Answers held message `holdId` with `choice`, as the engine's answerHeldMessage(): an "always" one the page sent
      without `confirmed` is asked here, each of the engine's confirmations in VS Code's modal, and answered again with
@@ -818,6 +821,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The page's Cancel put the page away ('claudeSignInClose'): it is not shown again until a turn fails for want of a
      sign-in, as Claude Code's panel asks again after each such turn; it still hears that a sign-in was found. */
   let signInClosed = false;
+  /* Whether the page shows its sign-in page now: one shown and not put away by its Cancel. onSignIn hears each change. */
+  const signInUp = () => signInShown && !signInClosed;
+  let signInUpSaid = false;
+  function noteSignIn() {
+    const on = signInUp();
+    if (on === signInUpSaid) return;
+    signInUpSaid = on;
+    if (typeof onSignIn === 'function') { try { onSignIn(on); } catch (e) { log(`the sign-in page's change could not be told: ${messageOf(e)}`); } }
+  }
   /* A sign-in started from the page runs in a terminal: the page says so until that terminal closes, and then hears
      whether one was found. `signInTerminals` are the terminals the sign-in opened; with none known, the account read
      again ends it, as it is when a sign-in's terminal closes (chat/index.js). */
@@ -848,6 +860,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   }
   const signInSays = (needed, failed, forced) => ({ type: 'claudeSignIn', needed, ...(failed ? { failed: true } : {}), ...(needed && forced ? { forced } : {}) });
   function paintSignIn() {
+    drawSignIn();
+    noteSignIn();
+  }
+  function drawSignIn() {
     const want = signInWanted();
     const failed = want && failedNow();
     const forced = want ? forcedNow() : '';
@@ -1181,6 +1197,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         signInAsked = false;
         signInClosed = true;
         if (asked) paintSignIn();
+        noteSignIn();
         return true;
       }
       if (msg.type === 'claudeExportCopy') { exportOp('copy', msg); return true; }
@@ -1241,6 +1258,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     },
     review,
     opened: () => opened,
+    signInUp,
     dispose() {
       if (disposed) return;
       disposed = true;

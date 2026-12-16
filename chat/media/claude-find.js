@@ -9,7 +9,8 @@
  * the key before VS Code hears of it. The words typed are looked for in the conversation, case aside; the matches are
  * lit and counted ("3 of 12", "No results"), Enter goes to the next and Shift+Enter to the one before, round from the
  * last to the first, and Esc closes the bar, giving the keyboard back where it was. Words selected on one line are
- * looked for when the bar opens, from where they are.
+ * looked for when the bar opens, from where they are. While a sign-in page covers the conversation the page takes none
+ * of this: Ctrl+F is VS Code's, as on the panel, which then shows its sign-in page alone.
  *
  * What the page folds is looked in too, as the panel looks in what it folds, and going to a match there opens it: the
  * calls Focus view folds under their turn's line, a call's box that is not open (its input and output, which the page
@@ -625,11 +626,15 @@
     }
 
     const chord = chords(mac);
+    /* While a sign-in page covers the page (media/signin-page.js), the bar is not there, as the Claude Code panel shows
+       no conversation then: the page takes neither the Find key, which VS Code's own find box gets, nor the host's Find. */
+    const covered = () => typeof doc.querySelector === 'function' && !!doc.querySelector('.signin-root:not([hidden])');
     /* The Find key, before the page's other keys and before VS Code's own, which would open its find box; and, while the
        keyboard is in the bar, Esc, Enter and what is typed in the field, before the page's keys that would take them. */
     const onKey = (e) => {
       if (e.isComposing || e.keyCode === 229 || chord(e)) return;
       if (isFindKey(e, mac)) {
+        if (covered()) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         show();
@@ -651,7 +656,7 @@
     /* Esc elsewhere on the page closes the bar before it stops the turn or answers a request, unless something open
        over the page took it first. */
     doc.body.addEventListener('keydown', (e) => {
-      if (!open || e.defaultPrevented || e.key !== 'Escape' || e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (!open || covered() || e.defaultPrevented || e.key !== 'Escape' || e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       e.preventDefault();
       e.stopPropagation();
       hide();
@@ -665,7 +670,7 @@
     /* A width change can show or hide words: the rows are read again. */
     win.addEventListener('resize', () => { cache = new WeakMap(); });
     /* The host's Find in Conversation, as Ctrl+F. */
-    win.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'find') show(); });
+    win.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'find' && !covered()) show(); });
 
     return {
       bar,
