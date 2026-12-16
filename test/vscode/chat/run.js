@@ -3984,6 +3984,9 @@ async function main() {
        new look breaks it, and written whole with VS Code's screen reader mode on, in a dark and a light theme, on the
        stand-in claude program (lib/claude-status-breaks.js). */
     if (!real && step('claude-status-breaks')) await require('./lib/claude-status-breaks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The numbers of the lines of an edit's and a write's row once their requests are answered, in a dark, a light and a
+       high contrast theme, on the stand-in claude program (lib/claude-row-numbers.js). */
+    if (!real && step('claude-row-numbers')) await require('./lib/claude-row-numbers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
