@@ -147,7 +147,7 @@
     "steps": ["messages"], "looks": ["mc1-messages-english-dark", "mc2-messages-chinese-dark", "mc3-messages-light", "mc4-message-held-in-box", "mc5-message-queued", "mc6-message-pinned"],
     "settings": ["agentTower.chat.supervisorBadgeLanguage", "agentTower.chat.opencode.askPermissions"], "commands": [], "views": [] },
   { "id": "supervisors", "what": "One of the chat's conversations supervising another: supervise_list and supervise_relay through the shared scripts, the relayed message as the user's, the crown and its own label, and a notice reaching the supervisor",
-    "steps": ["supervisors"], "looks": ["sv1b-supervisor-crown-side", "sv1-supervisor-tools", "sv1c-supervisor-own-label", "sv1d-supervisor-own-label-narrow", "sv1e-supervisor-own-label-chinese", "sv2-relayed-by-opencode-supervisor", "sv3-supervisor-crown-and-envelope"],
+    "steps": ["supervisors"], "looks": ["sv1b-supervisor-crown-side", "sv1-supervisor-tools", "sv1c-supervisor-own-label", "sv1d-supervisor-own-label-narrow", "sv1e-supervisor-own-label-chinese", "sv2-relayed-by-opencode-supervisor", "sv3-supervisor-crown-and-envelope", "sv3b-supervisor-quiet-reply-read"],
     "settings": ["agentTower.chat.supervisorBadgeLanguage"], "commands": [], "views": [] },
   { "id": "conversation-actions", "what": "Agent Tower's closeConversation() closing an idle conversation's tab, and a busy one's only once confirmed, and resumeConversation() reopening it with a message it replies to",
     "steps": ["conversation-actions"], "looks": ["ca1-closed-by-agent-tower", "ca2-resumed-by-agent-tower"], "settings": [], "commands": [], "views": [] },

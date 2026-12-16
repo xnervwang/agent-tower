@@ -135,6 +135,7 @@ const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const { familyToLetGo } = require('./unshown');
 const { historyFrom } = require('../../chat/src/host/history-from');
 const { createTurnOwner } = require('../../chat/src/host/turn-owner');
+const { createQuietTurn } = require('../../chat/src/host/quiet-turn');
 const { receive } = require('../delivery-receipt');
 const { createListings } = require('./listings');
 
@@ -407,9 +408,13 @@ function createHost(deps) {
     if (typeof rec.conv.setShownIn === 'function') { try { rec.conv.setShownIn([...rec.clients].map((x) => x.pid)); } catch (e) { log(`${rec.key}: ${(e && e.message) || e}`); } }
     const row = { engine: rec.engine, id: rec.id, state: stateOf(rec), title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''),
       attached: rec.clients.size, lastActiveAt: rec.lastActiveAt };
-    /* When its last reply landed, so that a window's list marks a reply that came with no page of it unread at once. */
-    const replied = Number(rec.conv.lastReplyAt) || 0;
+    /* When its last reply landed, so that a window's list marks a reply that came with no page of it unread at once. A
+       turn that ended with quiet replies only (quiet-turn.js) left nothing to read: its reply is not the last one, and
+       quietAt says when that turn ended. */
+    let replied = Number(rec.conv.lastReplyAt) || 0;
+    if (rec.quietAt > 0 && replied <= rec.quietAt) replied = rec.shownAt;
     if (replied > 0) row.lastReplyAt = replied;
+    if (rec.quietAt > 0) row.quietAt = rec.quietAt;
     /* A turn a message from another conversation or a notice started, with nothing from the user, so that a window
        does not tell the user of its reply (src/attention.js). */
     if (rec.lastTurnByUser === false) row.lastTurnByUser = false;
@@ -494,6 +499,11 @@ function createHost(deps) {
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
     rec.owner.event(ev);
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
+    rec.quiet.event(ev);
+    if (ev.type === 'turnEnd' && ev.reason !== 'aborted') {
+      if (rec.quiet.quiet()) rec.quietAt = Math.max(Number(ev.at) || 0, now());
+      else { rec.quietAt = 0; rec.shownAt = Math.max(Number(rec.conv.lastReplyAt) || 0, Number(ev.at) || now()); }
+    }
     rec.lastActiveAt = now();
     track(rec, ev);
     const snap = freshSnap(rec);
@@ -527,7 +537,10 @@ function createHost(deps) {
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
-      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0 };
+      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
+      /* The quiet check of its turns, when the latest that ended was quiet (0 when it said something), and its last reply
+         that said something, for noteState. */
+      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
     for (const ev of base) rec.owner.event(ev);
     if (saved) for (const x of saved.events) rec.owner.event(x.ev);
