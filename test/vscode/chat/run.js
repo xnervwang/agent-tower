@@ -3632,6 +3632,9 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('claude-questions')) await require('./lib/t6-asks-questions').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('claude-editor-cards')) await require('./lib/t6-asks-editor').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-peer-message')) await require('./lib/t6-asks-peer').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
