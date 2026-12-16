@@ -22,7 +22,8 @@
  *   kind's colour (media/claude-card-diff.css). A side over SIDE_LINES lines or SIDE_CHARS characters is coloured
  *   that far, one with a line over LINE_CHARS characters not at all. Notes and plain text stay plain.
  * - The theme's colours for those kinds (followThemeColors): asked of the extension for the theme the page is drawn in
- *   (src/host/claude-code-colors.js), again whenever the theme changes, and set on the page.
+ *   (src/host/claude-code-colors.js), again whenever the theme changes, and set on the page, each first taken to one
+ *   that stands out enough from the page's ground (fitted).
  */
 (function (root, factory) {
   const api = factory();
@@ -500,19 +501,107 @@
   /* ---------- the theme's colours ---------- */
 
   const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+  /* The kinds a theme colours; the text of code (foreground) takes the editor's text colour. */
+  const THEME_KINDS = KINDS.filter((k) => k !== 'foreground');
+
+  /* ---------- the contrast of those colours ---------- */
+
+  /* A colour of code is drawn as it is when it stands out READABLE times from the ground it is weighed against; one
+     that stands out less, down to VISIBLE, is taken towards black on a ground lighter than DARK_GROUND (in relative
+     luminance), towards white on a darker one, a twentieth of the way at a time (STEPS) until it does; one that stands
+     out less than VISIBLE gives way to the colour of the text around it. As the Claude Code panel's new look does. */
+  const READABLE = 4.5;
+  const VISIBLE = 1.5;
+  const DARK_GROUND = 0.18;
+  const STEPS = 20;
+
+  /* The channels of colour `text` from 0 to 1, its alpha last if it has one: written in hex, as rgb() or rgba(), or
+     transparent; null for anything else. */
+  function channelsOf(text) {
+    const s = String(text == null ? '' : text).trim();
+    if (/^transparent$/i.test(s)) return [0, 0, 0, 0];
+    if (HEX.test(s)) return (s.length > 5 ? s.slice(1).match(/../g) : [...s.slice(1)].map((c) => c + c)).map((h) => parseInt(h, 16) / 255);
+    const m = /^rgba?\(([^()]*)\)$/i.exec(s);
+    const parts = m ? m[1].trim().split(/\s*[,/]\s*|\s+/) : [];
+    if (parts.length < 3 || parts.length > 4) return null;
+    const out = parts.map((p, i) => {
+      const n = Number.parseFloat(p);
+      if (p.endsWith('%')) return n / 100;
+      return i < 3 ? n / 255 : n;
+    });
+    return out.every(Number.isFinite) ? out : null;
+  }
+  /* Colour `top` laid over colour `under` (channels), opaque; null when neither of the two covers the other. */
+  function laidOver(under, top) {
+    const a = top.length > 3 ? top[3] : 1;
+    const b = under.length > 3 ? under[3] : 1;
+    if (a < 1 && b < 1) return null;
+    return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a));
+  }
+  const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  /* How many times the lighter of two opaque colours stands out from the darker (1 to 21). */
+  function contrastOf(a, b) {
+    const [lo, hi] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  /* Colour `color` (in hex) as it is drawn on opaque `ground`: itself, the colour it is taken to (as rgb()), or null
+     to give way to the colour of the text. */
+  function fitted(ground, color) {
+    const drawn = laidOver(ground, channelsOf(color));
+    const contrast = drawn ? contrastOf(ground, drawn) : NaN;
+    if (!(contrast >= VISIBLE)) return null;
+    if (contrast >= READABLE) return color;
+    const to = luminance(ground) > DARK_GROUND ? 0 : 255;
+    let step = drawn;
+    for (let i = 1; i <= STEPS && contrastOf(ground, step) < READABLE; i++) step = drawn.map((v) => Math.round(v * 255 + (to - v * 255) * i / STEPS) / 255);
+    return `rgb(${step.map((v) => Math.round(v * 255)).join(', ')})`;
+  }
+  /* The ground the colours of code are weighed against, as the panel weighs them: the page's background (--at-bg: the
+     editor's in a tab, the side bar's elsewhere) under the well the panel lays there (--cc-code-well,
+     media/claude-card-diff.css), wherever on the page the code is; null when the page's style cannot be read or
+     neither of the two covers the other. */
+  function groundOf(view, body) {
+    let style = null;
+    try { style = view && typeof view.getComputedStyle === 'function' ? view.getComputedStyle(body) : null; } catch (_) { style = null; }
+    if (!style) return null;
+    const page = channelsOf(style.getPropertyValue('--at-bg'));
+    const well = channelsOf(style.getPropertyValue('--cc-code-well'));
+    return page ? laidOver(page, well || [0, 0, 0, 0]) : null;
+  }
+  /* A colour named by a word ("green") written in hex, as a canvas reads it; any other as it is. */
+  function hexOfName(view, text) {
+    if (!/^[a-z]+$/i.test(text) || /^(?:currentcolor|transparent)$/i.test(text)) return text;
+    let pen = null;
+    try { pen = view && typeof view.OffscreenCanvas === 'function' ? new view.OffscreenCanvas(1, 1).getContext('2d') : null; } catch (_) { pen = null; }
+    if (!pen) return text;
+    pen.fillStyle = '#000000';
+    pen.fillStyle = text;
+    const read = pen.fillStyle;
+    pen.fillStyle = '#ffffff';
+    pen.fillStyle = text;
+    return read === pen.fillStyle && HEX.test(read) ? read : text;
+  }
+
   /*
    * Sets the theme's colours of code on the page (`doc`'s body, as --cc-code-<kind>): asks the extension (`post`) for
    * those of the theme the page is drawn in (the body's data-vscode-theme-id) when called and whenever that or the
    * theme's kind changes (`Observer`, a MutationObserver), and takes the answer it gives last (`listen`, a 'codeColors'
-   * message). A kind the
-   * theme gives no colour is drawn in the colour of the text around it; one the answer does not name keeps the
-   * page's own (Visual Studio Code's Dark+ or Light+). A theme whose modifiers are bold sets data-cc-bold-keywords.
+   * message). A kind the theme gives no colour is drawn in the colour of the text around it; one the answer does not
+   * name keeps the page's own (Visual Studio Code's Dark+ or Light+). Each of those colours, and the text of code's,
+   * is first weighed against the page's ground (groundOf) and taken to one that stands out enough from it (fitted),
+   * the theme's and the page's alike. A theme whose modifiers are bold sets data-cc-bold-keywords.
    */
   function followThemeColors({ doc, post, listen, Observer }) {
     const body = doc && doc.body;
     if (!body || typeof post !== 'function' || typeof listen !== 'function') return null;
+    const view = doc.defaultView || null;
     let ask = 0;
     let set = [];
+    const put = (k, v) => {
+      body.style.setProperty(`--cc-code-${k}`, v);
+      if (!set.includes(k)) set.push(k);
+    };
     const clear = () => {
       for (const k of set) body.style.removeProperty(`--cc-code-${k}`);
       set = [];
@@ -526,10 +615,22 @@
       if (!m || m.type !== 'codeColors' || m.ask !== ask) return;
       clear();
       const colors = m.colors && typeof m.colors === 'object' ? m.colors : {};
-      for (const k of KINDS) {
-        if (!Object.prototype.hasOwnProperty.call(colors, k)) continue;
-        body.style.setProperty(`--cc-code-${k}`, typeof colors[k] === 'string' && HEX.test(colors[k]) ? colors[k] : 'currentColor');
-        set.push(k);
+      const ground = groundOf(view, body);
+      const given = THEME_KINDS.filter((k) => Object.prototype.hasOwnProperty.call(colors, k));
+      for (const k of given) {
+        const c = typeof colors[k] === 'string' && HEX.test(colors[k]) ? colors[k] : null;
+        put(k, (c && ground ? fitted(ground, c) : c) || 'currentColor');
+      }
+      if (ground) {
+        const style = view.getComputedStyle(body);
+        const own = THEME_KINDS.filter((k) => !given.includes(k)).map((k) => [k, hexOfName(view, style.getPropertyValue(`--cc-code-${k}`).trim())]);
+        for (const [k, c] of own) {
+          const f = HEX.test(c) ? fitted(ground, c) || 'currentColor' : c;
+          if (f !== c) put(k, f);
+        }
+        const text = style.getPropertyValue('--vscode-editor-foreground').trim();
+        const f = HEX.test(text) ? fitted(ground, text) || text : text;
+        if (f !== text) put('foreground', f);
       }
       if (m.boldKeywords === true) body.setAttribute('data-cc-bold-keywords', '');
     });
@@ -543,5 +644,6 @@
   }
 
   return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, codeOf, pieces, paintText,
-    painter, changePainter, whenSeen, rowNotApplied, blockHtml, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS, DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES };
+    painter, changePainter, whenSeen, rowNotApplied, blockHtml, channelsOf, contrastOf, fitted, groundOf, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS,
+    DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES, READABLE, VISIBLE };
 }));
