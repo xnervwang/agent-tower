@@ -6526,11 +6526,15 @@
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
         /* A Claude Code page asks as the Claude Code panel's new look asks: "Allow this bash command?" for a command,
-           "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once. */
+           "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once; and
+           "Allow MCP tool <tool> from <server>?" for an MCP tool, without the tool's display name under it. */
+        let mcpAsk = null;
         if (NEW_LOOK && AGENT === 'Claude Code' && !decided && !lines.headed) {
           const tool = String(req.tool || '');
+          mcpAsk = O.mcpAsk(tool);
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
           else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
+          else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
@@ -6544,6 +6548,12 @@
         if (boxes) Object.assign(lines, { what: '', detail: '' });
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        /* An MCP tool's question is one run of words, which reads as it shows, the tool and its server in the editor's
+           font (O.mcpAsk). */
+        if (mcpAsk && !lines.headed && lines.label === 'Allow MCP tool') {
+          entry.heading.querySelector('.perm-label').replaceChildren('Allow MCP tool ', el('span', 'perm-mono', mcpAsk.tool), ' from ', el('span', 'perm-mono', mcpAsk.server), '?');
+          entry.heading.querySelector('.tool-name').hidden = true;
+        }
         /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
         entry.heading.querySelector('.perm-label').classList.toggle('warns', AGENT === 'Claude Code' && !decided && req.outsideSandbox === true);
         paintAskedBoxes(entry, boxes);

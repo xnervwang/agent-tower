@@ -348,7 +348,7 @@ async function initializePart({ eq, tmp, root }) {
   c.on((ev) => evs.push(ev));
   await withTimeout(c.send('Write a.py.'), 5000, 'a turn with an edit');
   const init = fake.starts[0] && fake.starts[0].init;
-  eq([init && init.sdkMcpServers, init && Object.keys(init.hooks), init && init.hooks.PostToolUse[0].matcher], [['ide'], ['PreToolUse', 'PostToolUse'], 'Edit|MultiEdit|Write'],
+  eq([init && init.sdkMcpServers, init && Object.keys(init.hooks), init && init.hooks.PostToolUse[0].matcher], [['claude-vscode'], ['PreToolUse', 'PostToolUse'], 'Edit|MultiEdit|Write'],
     'initialize: the program is given the editor\'s server and its hooks');
   eq(answers.map((r) => [r.subtype, r.response.continue]), [['success', true], ['success', true]], 'initialize: the program\'s hook_callback requests are answered');
   eq(/numpy/.test(answers[1].response.hookSpecificOutput.additionalContext), true, 'initialize: the answer after the edit carries the new problem');

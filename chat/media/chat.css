@@ -1377,19 +1377,21 @@ body.vscode-high-contrast .exit-code {
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
 }
-/* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: the position and the
-   source in grey, the severity in its colour. */
+/* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: a file's path in the
+   text's own colour, the position and the source in grey, the severity in its colour, and the lines a long problem
+   wraps onto set in by two characters. */
 .tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
   white-space: pre-wrap;
+}
+.tool-out .problem {
+  padding-left: 2ch;
+  text-indent: -2ch;
 }
 .tool-out .problem > span + span {
   margin-left: 0.6em;
 }
 .tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more {
   color: var(--muted);
-}
-.tool-out .problem-file {
-  color: var(--vscode-textLink-foreground);
 }
 .tool-out .sev-error { color: var(--vscode-errorForeground); }
 .tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
@@ -1534,6 +1536,12 @@ body.vscode-high-contrast .exit-code {
 }
 .perm-title .perm-summary {
   font-weight: 400;
+}
+/* "Allow MCP tool <tool> from <server>?", as Claude Code's panel asks about an MCP tool: one bold run in the title's
+   colour, the tool and the server in the editor's font. */
+.perm-title .perm-mono {
+  font-family: var(--mono);
+  font-size: inherit;
 }
 .settled .perm-title {
   font-weight: 400;

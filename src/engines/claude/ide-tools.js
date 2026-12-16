@@ -6,9 +6,11 @@
 /*
  * The editor's tools for the claude program: what Claude Code's own panel gives its program besides the files, here
  * the problems VS Code shows (getDiagnostics) and running Python in the notebook in front (executeCode). The program
- * reaches them as an MCP server named `ide` over its stream-json channel (protocol.js serveMcp), so the model calls
- * mcp__ide__getDiagnostics and mcp__ide__executeCode, the names a terminal's claude has for the same tools once it is
- * connected to VS Code.
+ * reaches them as an MCP server named `claude-vscode` over its stream-json channel (protocol.js serveMcp), the name
+ * Claude Code's panel gives its own editor server, so the model calls mcp__claude-vscode__getDiagnostics and
+ * mcp__claude-vscode__executeCode. The program asks about a call as it asks about any MCP tool's (a can_use_tool
+ * request, in the modes that ask), which Claude Code's panel heads "Allow MCP tool getDiagnostics from claude-vscode?",
+ * and the page names the call's row "Claude-vscode MCP".
  *
  * The server also has the hooks Claude Code's panel gives its program for the problems an edit brings
  * (serverFor(conv).hooks, which conversation.js gives the program in its initialize request): before an Edit, MultiEdit
@@ -44,7 +46,7 @@
  */
 const PACKAGE_VERSION = (() => { try { return String(require('../../../package.json').version || ''); } catch (_) { return ''; } })();
 
-const SERVER = 'ide';
+const SERVER = 'claude-vscode';
 const ASK_MS = 8000;
 const SEVERITIES = Object.freeze(['Error', 'Warning', 'Information', 'Hint']);
 const PROTOCOL = '2025-06-18';
@@ -58,8 +60,9 @@ const HOOKED_TOOLS = Object.freeze(['Edit', 'MultiEdit', 'Write']);
 const BASELINE_MS = 1000;
 const PROBLEMS_MS = 4000;
 const NO_WINDOW_MS = 60000;
-const BEFORE = `${SERVER}_diagnostics_before`;
-const AFTER = `${SERVER}_diagnostics_after`;
+/* The hooks' ids, which only this host and the program it starts read. */
+const BEFORE = 'ide_diagnostics_before';
+const AFTER = 'ide_diagnostics_after';
 const CONTINUE = Object.freeze({ continue: true });
 const MAX_BASELINES = 50;
 /* What a run's outcome may carry: text in all, images, and the size of one image's base64 data. */

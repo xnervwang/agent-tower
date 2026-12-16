@@ -616,7 +616,7 @@ test("the host's changes of the dialog: the servers read again, Sign in with its
 
 const STATUS = {
   mcpServers: [
-    { name: 'ide', status: 'connected', config: { type: 'sdk', name: 'ide' }, tools: [{ name: 'getDiagnostics' }] },
+    { name: 'claude-vscode', status: 'connected', config: { type: 'sdk', name: 'claude-vscode' }, tools: [{ name: 'getDiagnostics' }] },
     { name: 'docs', status: 'connected', scope: 'local', config: { type: 'http', url: 'https://mcp.example.com/v1/mcp', headers: { Authorization: 'Bearer s3cret-value' } },
       tools: [{ name: 'search', annotations: { readOnly: true } }, { name: 'purge', annotations: { destructive: true, openWorld: true } }], serverInfo: { name: 'docs', version: '1.2.0' } },
     { name: 'notes', status: 'needs-auth', scope: 'user', config: { type: 'sse', url: 'https://notes.example.net/sse' } },
@@ -670,22 +670,22 @@ test("the engine lists the servers from mcp_status, starting the program first: 
 
 test("the engine's own editor server is in none of the lists the user sees, and cannot be turned off: with no other, the dialog says No MCP servers configured", async () => {
   const own = [
-    { name: 'ide', status: 'connected', scope: 'dynamic', tools: [{ name: 'getDiagnostics' }, { name: 'executeCode' }] },
-    { name: 'ide', status: 'connected', scope: 'dynamic', config: { type: 'sdk', name: 'ide' }, tools: [{ name: 'getDiagnostics' }] },
-    { name: 'ide', status: 'connected', source: 'sdk', config: { type: 'stdio', command: 'x' } },
+    { name: 'claude-vscode', status: 'connected', scope: 'dynamic', tools: [{ name: 'getDiagnostics' }, { name: 'executeCode' }] },
+    { name: 'claude-vscode', status: 'connected', scope: 'dynamic', config: { type: 'sdk', name: 'claude-vscode' }, tools: [{ name: 'getDiagnostics' }] },
+    { name: 'claude-vscode', status: 'connected', source: 'sdk', config: { type: 'stdio', command: 'x' } },
   ];
   for (const ide of own) {
     const e = engineOf({ answers: { mcp_status: { mcpServers: [ide] }, get_status: { sections: [] }, get_settings: {} } });
     assert.deepEqual(await e.c.mcpServers(), { mcpServers: [], connectorsPending: false }, JSON.stringify(ide));
     assert.deepEqual((await e.c.statusInfo()).mcpServers, [], "the Status dialog's list");
     assert.deepEqual((await e.c.mcpStatus()).mcpServers, [], 'Show MCP Servers and the plugins\' statuses');
-    assert.equal(await e.c.mcpToggle('ide', false).then(() => '', (x) => x.message), 'This session has no MCP server named ide.');
-    assert.equal(await e.c.mcpReconnect('ide').then(() => '', (x) => x.message), 'This session has no MCP server named ide.');
+    assert.equal(await e.c.mcpToggle('claude-vscode', false).then(() => '', (x) => x.message), 'This session has no MCP server named claude-vscode.');
+    assert.equal(await e.c.mcpReconnect('claude-vscode').then(() => '', (x) => x.message), 'This session has no MCP server named claude-vscode.');
     assert.equal(e.sent.some((x) => x.subtype === 'mcp_toggle' || x.subtype === 'mcp_reconnect'), false, 'nothing is sent to turn it off');
   }
-  const mine = { name: 'ide', status: 'connected', scope: 'user', config: { type: 'stdio', command: 'my-ide-server' } };
-  assert.deepEqual(M.serversOf({ mcpServers: [mine] }, { own: ['ide'] }).map((s) => [s.name, s.scope]), [['ide', 'user']], 'a server of that name the user configured is listed');
-  assert.deepEqual(M.withoutOwn({ mcpServers: [mine, own[0]] }, ['ide']).mcpServers, [mine]);
+  const mine = { name: 'claude-vscode', status: 'connected', scope: 'user', config: { type: 'stdio', command: 'my-ide-server' } };
+  assert.deepEqual(M.serversOf({ mcpServers: [mine] }, { own: ['claude-vscode'] }).map((s) => [s.name, s.scope]), [['claude-vscode', 'user']], 'a server of that name the user configured is listed');
+  assert.deepEqual(M.withoutOwn({ mcpServers: [mine, own[0]] }, ['claude-vscode']).mcpServers, [mine]);
   const p = opened([]);
   assert.ok(p.box().textContent.includes('No MCP servers configured'));
 });
