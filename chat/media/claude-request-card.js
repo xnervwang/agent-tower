@@ -548,7 +548,8 @@
    * checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
    * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
    * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
-   * focus left where it went. `el(tag, cls, text)` makes its elements.
+   * focus left where it went. A mouse button pressed anywhere on the menu or beside it moves no focus, so the focus
+   * stays on the item it was on, and only the keys move it. `el(tag, cls, text)` makes its elements.
    */
   function openPlaceMenu({ doc, el, anchor, card, places, place, tips, onPick, onClose }) {
     closePlaceMenu();
@@ -594,7 +595,8 @@
       if (picked && picked !== place && typeof onPick === 'function') onPick(picked);
       if (typeof onClose === 'function') onClose(!!away);
     };
-    cover.addEventListener('mousedown', (e) => { if (e.target === cover) e.preventDefault(); });
+    /* A press of any button, on the menu as beside it, leaves the focus where it is; a click still picks. */
+    cover.addEventListener('mousedown', (e) => { e.preventDefault(); });
     cover.addEventListener('click', (e) => { if (e.target === cover) close(''); });
     cover.addEventListener('wheel', (e) => { if (e.target === cover) close(''); }, { passive: true });
     cover.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.target === cover) close(''); });
