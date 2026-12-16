@@ -3157,6 +3157,10 @@ ${files.scripts}
       case 'codeColors':
         require('../host/claude-code-colors').answer(this.vscode, msg, (m) => this.post(m));
         break;
+      /* The colours the user's settings give a scroll bar's thumb (media/claude-thumb-colors.js). */
+      case 'thumbColors':
+        require('../host/claude-thumb-colors').answer(this.vscode, msg, (m) => this.post(m));
+        break;
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);

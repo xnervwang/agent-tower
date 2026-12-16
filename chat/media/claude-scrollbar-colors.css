@@ -1,0 +1,36 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The thumbs of a Claude Code or OpenCode page's scroll bars, in the colours the Claude Code panel's new look gives its
+   own. The page's bars draw their thumbs in VS Code's slider colours, which are set again here on the body: at rest the
+   quiet ink (--cc-quiet) at 72% (--cc-thumb-share; 80% in a light theme), under the pointer the quiet ink, held the
+   text colour (--cc-primary); in a light high contrast theme a control's edge (--cc-control-border) at rest and the text
+   colour under the pointer and held. A dark high contrast theme keeps VS Code's. A colour the user's settings give a
+   thumb (workbench.colorCustomizations, scrollbarSlider.*), which claude-thumb-colors.js puts in --cc-own-thumb-<name>,
+   is drawn in place of the new look's. The bars that do not draw their own take the body's standard scrollbar-color,
+   set again from those colours over no track: VS Code sets one on the page's root, worked out there from its own
+   colours, which the body's do not change. Without round() the slider colours stay VS Code's, as the panel's do. A
+   Codex page keeps VS Code's colours. */
+@supports (width: round(1px, 1px)) {
+  body:not([data-agent="Codex"]):not(.vscode-high-contrast) {
+    --vscode-scrollbarSlider-background: var(--cc-own-thumb-background, color-mix(in srgb, var(--cc-quiet) var(--cc-thumb-share, 72%), transparent));
+    --vscode-scrollbarSlider-hoverBackground: var(--cc-own-thumb-hoverBackground, var(--cc-quiet));
+    --vscode-scrollbarSlider-activeBackground: var(--cc-own-thumb-activeBackground, var(--cc-primary));
+  }
+}
+body.vscode-light:not([data-agent="Codex"]) {
+  --cc-thumb-share: 80%;
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --vscode-scrollbarSlider-background: var(--cc-own-thumb-background, var(--cc-control-border));
+  --vscode-scrollbarSlider-hoverBackground: var(--cc-own-thumb-hoverBackground, var(--cc-primary));
+  --vscode-scrollbarSlider-activeBackground: var(--cc-own-thumb-activeBackground, var(--cc-primary));
+}
+body:not([data-agent="Codex"]) {
+  scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
+}
+/* The log's thumb held, which chat.css's rule for it under the pointer would keep in the hover colour. */
+body:not([data-agent="Codex"]) #log::-webkit-scrollbar-thumb:active {
+  background: var(--vscode-scrollbarSlider-activeBackground);
+}

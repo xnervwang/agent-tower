@@ -2743,6 +2743,11 @@
     return CD.changePainter(HL, change, document);
   }
   if (CD) blockKinds = (str, lang) => { themeColors(); return CD.blockHtml(HL, str, lang); };
+  /* The scroll bar thumbs' colours the user's settings give, on a Claude Code or OpenCode page (claude-thumb-colors.js). */
+  if (AGENT !== 'Codex' && window.ClaudeThumbColors) {
+    window.ClaudeThumbColors.follow({ doc: document, post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)),
+      Observer: window.MutationObserver });
+  }
   if (RC) {
     window.addEventListener('message', (e) => {
       const r = RC.reviewOf(e.data);

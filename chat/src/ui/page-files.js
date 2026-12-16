@@ -156,6 +156,8 @@ const STYLES = Object.freeze([
   /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
      rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
   ['media', 'claude-command-sections.css'],
+  /* The colours of a Claude Code or OpenCode page's scroll bar thumbs, from claude-look.css's inks. */
+  ['media', 'claude-scrollbar-colors.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -234,6 +236,7 @@ const SCRIPTS = Object.freeze([
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
   ['media', 'claude-command-edit.js'],
+  ['media', 'claude-thumb-colors.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
