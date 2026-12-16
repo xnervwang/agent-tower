@@ -67,14 +67,15 @@
   }
 
   /* A link opens when clicked, with Ctrl (Cmd on a Mac) or without (P.linkOpens): one to a file in the editor, at its
-     line, through the host as the chat page's links do (openFile); one to a web page in the browser; any other goes
-     nowhere. Its words take no selection (plan-preview.css), as on the Claude Code panel's preview; a click that ends a
-     selection taking the link in leaves it for a comment. */
+     line, through the host as the chat page's links do (openFile); one to a web page in the browser and one to a
+     conversation (P.conversationHref) in that conversation's tab, both through the host's openLink; any other goes
+     nowhere. Its words take no selection (plan-preview.css), as on the Claude Code panel's preview; a click that
+     ends a selection taking the link in leaves it for a comment. */
   function follow(link) {
     const href = link.dataset.href || '';
     const file = P.linkFile(href);
     if (file) api.postMessage({ type: 'openFile', path: file.path, line: file.line, col: file.col });
-    else if (/^https?:\/\//i.test(href)) api.postMessage({ type: 'openLink', href });
+    else if (/^https?:\/\//i.test(href) || P.conversationHref(href)) api.postMessage({ type: 'openLink', href });
   }
   content.addEventListener('click', (e) => {
     const link = e.target.closest('a[data-href]');
