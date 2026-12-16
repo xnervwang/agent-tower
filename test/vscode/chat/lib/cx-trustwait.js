@@ -117,7 +117,7 @@ async function run(t) {
     /* The stand-in lists conversations of its own, which Agent Tower may tell of: those notifications go before a picture. */
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     await shot('cxtw1-trust-wait', { features: ['codex trust wait'], part: EDITOR,
-      expect: `A Codex conversation whose log holds the user's message "${FIRST}" and Codex's answer "${REPLY}", dimmed behind VS Code's dialog "${QUESTION}" with Open Codex settings, Show the hooks, Cancel and a blue Trust them. Right above the message box, at its left, a small red dot and then "${LINE}" in grey, on one line, with no banner card around it. No second message of the user's is in the log and no "Working…" line shows.` });
+      expect: `A Codex conversation whose log holds the user's message "${FIRST}" and Codex's answer "${REPLY}", dimmed behind VS Code's dialog "${QUESTION}" with Open Codex settings, Show the hooks, Cancel and a blue Trust them. Over the message box and the "Work locally" row joined to its top, at the left, a small red dot and then "${LINE}" in grey, on one line, with no banner card around it; the Work locally row still sits right on the box. No second message of the user's is in the log and no "Working…" line shows. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
 
     await press(page, 'Trust them');
     const sent = await until(async () => { const r = await chat.evaluate(readPage); return !r.line && r.users.length > before.users.length ? r : null; }, 30000);
@@ -126,7 +126,7 @@ async function run(t) {
     check(/trusted_hash/.test(fs.readFileSync(config, 'utf8')), 'the hooks were trusted in the stand-in Codex');
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     await shot('cxtw2-trust-answered', { features: ['codex trust wait'], part: EDITOR,
-      expect: `The Codex conversation with no dialog over it: after "${FIRST}" and its answer, the user's second message "${WORDS}" is in the log with Codex's answer to it, and nothing is written right above the message box any more (no red dot, no "Waiting for your answer" line).` });
+      expect: `The Codex conversation with no dialog over it: after "${FIRST}" and its answer, the user's second message "${WORDS}" is in the log with Codex's answer to it, and nothing is written over the Work locally row and the message box any more (no red dot, no "Waiting for your answer" line).` });
   } finally {
     if (await dialogOf(page)) await press(page, 'Cancel');
     await setting('agentTower.tokenMode', null).catch(() => {});
