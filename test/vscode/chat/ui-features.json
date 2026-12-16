@@ -110,9 +110,9 @@
   { "id": "editor-menus-more", "what": "Claude Code's other ways in from the editor: Add Cell to Chat in a notebook cell's title bar and Fix with Agent Tower on a failed test, each putting a reference in the message box and the cell or the failure in a card above it, and Resolve Merge Conflicts on a conflicted file and the Source Control view's Merge Changes group, putting its draft in the message box",
     "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.addCellToConversation", "agentTower.chat.fixTestFailure", "agentTower.chat.resolveMergeConflicts"], "views": [],
     "notInWindow": "The window test's folder has no notebook, test controller or git merge. chat/test/host/editor-entries.test.js covers what each puts in the box and where package.json offers it." },
-  { "id": "learn-claude-code", "what": "Learn Claude Code on a new Claude Code conversation's page, five things to try, each ticked once done, hidden with agentTower.chat.hideOnboarding; Open Walkthrough opens the walkthrough of the chat pages",
-    "steps": [], "looks": [], "settings": ["agentTower.chat.hideOnboarding"], "commands": ["agentTower.chat.openWalkthrough"], "views": [],
-    "notInWindow": "chat/test/ui/learn.test.js covers what ticks each item, Show me, Finish and Hide onboarding; chat/test/host/small-parity.test.js the walkthrough and its command." },
+  { "id": "learn-claude-code", "what": "Learn Claude Code on a new Claude Code conversation's page, five things to try, each ticked once done, hidden with agentTower.chat.hideOnboarding",
+    "steps": [], "looks": [], "settings": ["agentTower.chat.hideOnboarding"], "commands": [], "views": [],
+    "notInWindow": "chat/test/ui/learn.test.js covers what ticks each item, Show me, Finish and Hide onboarding." },
   { "id": "escape-stops", "what": "Esc in a chat page stops the turn while the agent works, and only closes menus and boxes with agentTower.chat.escapeStops off, when a request's hint no longer names it; the context meter hidden until agentTower.chat.contextUsageThreshold of the window is in use",
     "steps": [], "looks": [], "settings": ["agentTower.chat.escapeStops", "agentTower.chat.contextUsageThreshold"], "commands": [], "views": [],
     "notInWindow": "The window tests stop turns with Esc under the default. chat/test/ui/escape-stops.test.js covers both settings from package.json to the page." },
@@ -308,5 +308,7 @@
 { "id": "outside-run", "what": "A conversation that an opencode run from a terminal continues with --session: its open tab is held under the banner of a page another program has open, its message box out of use, until the run ends, and then shows the turn the run added; its session list row runs there with the green dot and no detached command, and a click on the row says where it runs and opens nothing; a turn a run added while no tab was open shows once the row opens the conversation again",
   "steps": ["outside-run"], "looks": ["or1-held-tab", "or2-row-runs-there", "or3-after-run", "or4-row-click-refused"], "settings": [], "commands": [], "views": [] },
 { "id": "claude-find", "what": "Ctrl+F (Cmd+F on macOS) in a Claude Code chat tab opens the page's own Find in session bar, as on the Claude Code panel, and not VS Code's find box: with the keyboard in the page, and with it on the tab's title through Find in Conversation; the words typed count their matches and Esc closes the bar",
-  "steps": ["claude-find"], "looks": ["claude-find-01-bar"], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [] }
+  "steps": ["claude-find"], "looks": ["claude-find-01-bar"], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [] },
+{ "id": "walkthrough", "what": "Open Walkthrough opens Get started with Agent Tower on its first step, Your AI coding partners, as the Claude Code panel's walkthrough opens on its own first step: expanded and ticked at once with no button, the picture of the New bar's agent menu beside it and a line on choosing the agent under the picture; the three steps after it keep their buttons, and opened again the first step is still ticked",
+  "steps": ["walkthrough"], "looks": ["walkthrough-01-first-step"], "settings": [], "commands": ["agentTower.chat.openWalkthrough"], "views": [] }
 ]
