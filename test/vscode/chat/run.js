@@ -1959,7 +1959,7 @@ async function main() {
             check(!unheld.shown && covered.shown && covered.whole && covered.pointer === 'none' && covered.through && covered.label === 'Drop to attach as context',
               'an image dragged over the page with Shift held covers the whole page with "Drop to attach as context", which lets the pointer through; without Shift VS Code keeps the drag, and nothing covers the page', { unheld, covered });
             await shot('10a-drop-cover', { features: ['drop cover'],
-              expect: 'The whole chat tab is tinted with the theme\'s focus colour (a blue in Dark Modern) and framed by a dashed line of that colour; in the middle, a small rounded label "Drop to attach as context" on the page background. Under the tint the conversation and the message box, with its square.png thumbnail, still show.',
+              expect: 'The whole chat tab is covered with VS Code\'s drop colour (a translucent grey in Dark Modern) and framed just inside its edge by a dashed line in the accent (a blue in Dark Modern); in the middle, a small label "Drop to attach as context" in regular weight on a fill a little lighter than the page, with no shadow. Under the cover the conversation and the message box, with its square.png thumbnail, still show.',
               part: '#workbench\\.parts\\.editor' });
             const ends = await chat.evaluate(() => {
               window.testDrag('dragleave', { image: true });
