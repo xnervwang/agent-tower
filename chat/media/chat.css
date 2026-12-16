@@ -8153,7 +8153,10 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
 }
 /* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
    Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
-   and sound buttons stay. */
+   and sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts
+   its chip there: whole where the line has room, cut short down to 52px where it has not. The mode and the send button
+   stay at the end of the buttons' line, as the panel keeps its mode there: the mode's words whole where the line has
+   room, cut short where it has not, down to its icon and the send button (54px). */
 body[data-agent] #composer {
   container: composer / inline-size;
 }
@@ -8169,6 +8172,15 @@ body[data-agent] #composer {
   }
   body[data-agent] #tools .model-pill {
     order: -2;
+  }
+  body[data-agent] #tools .ctx-pill {
+    order: -2;
+    flex: 1 1 52px;
+    min-width: 52px;
+  }
+  body[data-agent] #tools .send-group {
+    flex: 999999 1 54px;
+    min-width: 54px;
   }
 }
 @container tools (max-width: 290px) {

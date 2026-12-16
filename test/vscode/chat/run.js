@@ -3495,6 +3495,7 @@ async function main() {
       }
     }
     if (step('gap-page')) await require('./lib/gap-page').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line });
+    if (step('narrow-composer')) await require('./lib/narrow-composer').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (step('retry')) await require('./lib/retry').run({ page, call, check, shot, until, sleep, frameWith, real });
     if (step('gap-host')) await require('./lib/gap-host').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line, folder: p.folder, out: OUT, chatUris, front, home: p.agentHome });
     if (step('model-groups')) await require('./lib/model-groups').run({ page, call, check, until, sleep, shot, frameWith, real });

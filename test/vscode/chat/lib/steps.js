@@ -40,6 +40,7 @@ const NEEDS = {
   'tab-switch': ['split'],
   'show-logs': [],
   'gap-page': [],
+  'narrow-composer': [],
   retry: [],
   'gap-host': [],
   'model-groups': [],
