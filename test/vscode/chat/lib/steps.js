@@ -205,6 +205,7 @@ const NEEDS = {
   'claude-model-menu-tab': [],
   'claude-hc-hover': [],
   'claude-map-model-name': [],
+  'claude-map-layout': [],
   'claude-trust-line': [],
   'claude-powershell-prompt': [],
   'claude-row-width': [],
