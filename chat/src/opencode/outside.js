@@ -14,8 +14,9 @@
  *
  * Looked for when a page starts to follow a conversation and when its banner's Retry is pressed (check()), every
  * heldMs while a page is held, and, while a page follows one that runs no turn here, once OpenCode's database has
- * changed (stamp(), read every stampMs), no more often than every quietMs: each time one reading of the processes for
- * all the conversations looked at. noted(records) takes the records the session list has just read.
+ * changed since the page started to follow (stamp(), read every stampMs), or once the records the session list has
+ * read say it runs a turn (noted(records)), no more often than every quietMs: each time one reading of the processes
+ * for all the conversations looked at.
  *
  * deps:
  *   writers(ids)   Promise of a Map from session id to the places of the runs that write it, oldest first
@@ -146,7 +147,13 @@ function createOutside(deps) {
       c.followers.add(follower);
       if (c.place) call(follower.held, c.place);
       sync();
-      look([key], { records: true }).catch(() => {});
+      /* The database as it stands before this look, so that a change while it reads counts as one. */
+      Promise.resolve().then(async () => {
+        if (lastStamp === null && typeof deps.stamp === 'function') {
+          try { const s = String(await deps.stamp()); if (lastStamp === null) lastStamp = s; } catch (_) { /* read at the next tick */ }
+        }
+        await look([key], { records: true });
+      }).catch(() => {});
       let gone = false;
       return {
         check: () => (gone ? Promise.resolve() : look([key])),
@@ -159,10 +166,18 @@ function createOutside(deps) {
         },
       };
     },
-    /* OpenCode's records, as the session list has just read them. */
+    /* OpenCode's records, as the session list has just read them: one that says a turn runs where none runs here has
+       its writer looked for. */
     noted(rows) {
       const ids = [...convs].filter(([id, c]) => !c.place && !busy(id)).map(([id]) => id);
-      if (ids.length) compare(ids, rows);
+      if (!ids.length) return;
+      compare(ids, rows);
+      const running = new Set((Array.isArray(rows) ? rows : []).filter((r) => r && r.busy === true).map((r) => r.id));
+      const writing = ids.filter((id) => running.has(id));
+      if (writing.length && now() - quietAt >= quietMs) {
+        quietAt = now();
+        look(writing).catch(() => {});
+      }
     },
     /* The run that writes `id`, as last read, or null. */
     writer(id) { const c = convs.get(String(id || '')); return c ? c.place : null; },

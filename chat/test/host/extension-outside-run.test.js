@@ -5,10 +5,11 @@
 'use strict';
 /*
  * Through extension.js, with the window tests' fake backend: a process whose command line is `opencode run --session
- * <id>` stands in for an `opencode run` that continues the conversation from a terminal. A tab that opens the
- * conversation meanwhile shows its history under the banner of a page another program holds and sends nothing; once
- * that process ends, the banner goes and the page shows the turn the run added. A turn another program added unseen,
- * which OpenCode's record has and the page does not, shows once another tab of it opens.
+ * <id>` stands in for an `opencode run` that continues the conversation from a terminal. A tab open before it starts,
+ * once OpenCode's record changes, and a tab that opens the conversation meanwhile, show its history under the banner of
+ * a page another program holds and send nothing; once that process ends, the banner goes and the page shows the turn
+ * the run added. A turn another program added unseen, which OpenCode's record has and the page does not, shows once
+ * another tab of it opens.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -100,13 +101,17 @@ test('a tab of a conversation an opencode run writes is held until the run ends,
   const run = cp.spawn(path.join(bin, 'opencode'), ['run', '--session', id, 'go on'], { cwd: bin, stdio: 'ignore' });
   t.after(() => { try { run.kill('SIGKILL'); } catch (_) { /* gone */ } fs.rmSync(bin, { recursive: true, force: true }); });
   await until(() => { try { return fs.readFileSync(`/proc/${run.pid}/cmdline`, 'utf8').includes(id); } catch (_) { return false; } });
+  /* As the run starts on its turn, OpenCode's record of the conversation changes. */
+  const began = readDb();
+  began.sessions[id].lastUserAt = Date.now();
+  fs.writeFileSync(DB, JSON.stringify(began));
+  assert.ok(await until(() => banners(first).length > 0, 15000), 'the tab open before the run is held once the record changes');
 
   /* A second tab of it, which follows the conversation from the moment it opens. */
   const held = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(uri), held);
   held.fromPage({ type: 'ready' });
   assert.ok(await until(() => banners(held).some((m) => /^Open in opencode run in .+\. This tab opens it here once it is closed there\.$/.test(m.text))), 'the tab says where the conversation runs');
-  assert.ok(await until(() => banners(first).length > 0), 'so does the tab opened before the run');
   held.fromPage({ type: 'send', text: 'Say: mine' });
   await new Promise((r) => setTimeout(r, 300));
   assert.ok(!readDb().sessions[id].events.some((e) => e.type === 'userMessage' && e.text === 'Say: mine'), 'nothing is sent while the run writes it');

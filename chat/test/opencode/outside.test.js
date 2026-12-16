@@ -388,3 +388,37 @@ test('a message that would start a turn while an opencode run writes the convers
   agent.finish(SESSION);
   assert.equal((await next).reason, 'endTurn');
 });
+
+test('a change of OpenCode\'s database right after a page starts to follow is not taken as where the database stands', async () => {
+  const { out, state, fire } = watch();
+  const a = page();
+  out.follow(SESSION, a.f);
+  state.stamp = 's2';
+  state.writers = new Map([[SESSION, [PLACE]]]);
+  await settle();
+  await fire(3000);
+  assert.deepEqual(a.seen, [['held', 'opencode run in ~/p']]);
+  out.dispose();
+});
+
+test('records the session list reads that say a turn runs, with none running here, make the page look, no more often than every ten seconds', async () => {
+  const { out, state } = watch();
+  const a = page();
+  out.follow(SESSION, a.f);
+  await settle();
+  const first = state.scans;
+  state.writers = new Map([[SESSION, [PLACE]]]);
+  state.clock += 10000;
+  out.noted([{ id: SESSION, busy: true, lastReplyAt: 1 }]);
+  await settle();
+  assert.equal(state.scans, first + 1);
+  assert.deepEqual(a.seen, [['held', 'opencode run in ~/p']]);
+  const b = page();
+  out.follow('ses_b', b.f);
+  await settle();
+  const second = state.scans;
+  out.noted([{ id: 'ses_b', busy: true, lastReplyAt: 1 }]);
+  await settle();
+  assert.equal(state.scans, second, 'not within ten seconds of the last look');
+  out.dispose();
+});
