@@ -294,6 +294,11 @@ body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
   width: fit-content;
   margin: 1px 0 8px;
 }
+/* Code in your words in the colour of the words, as Codex's panel draws it, rather than the colour VS Code gives code
+   in a web view. */
+body[data-agent="Codex"] .msg.user .bubble code {
+  color: inherit;
+}
 
 /* ---------- replies ---------- */
 
