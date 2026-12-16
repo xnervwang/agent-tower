@@ -113,6 +113,8 @@ Click a row or press Enter on a highlighted row to open its conversation. If it'
 
 To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu, or, for a Claude Code or Codex conversation, `Open in Agent Tower Chat` ([chat pages](chat.md)). Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`. In a trusted workspace, sending it a message from an Agent Tower tab or another program moves it to **Ungrouped**.
 
+When you select one row and its conversation is open in this or another VS Code window, the right-click menu starts with `Switch to Session`, which brings the conversation to the front in that window. If the conversation isn't open and its agent can open conversations from the list, the menu starts with `Resume Session`, which opens it where you last had it just as clicking the row does.
+
 ## Narrow the list
 
 Use the chips, search box and agent filter to choose which rows you see. Each chip above the sections shows a count:
@@ -173,7 +175,7 @@ The crown appears whichever agent the [supervisor](supervisor.md) runs in.
 
 In an untrusted workspace, you can view and open conversations without changing them. You can use the chips, search, the agent filter and **Agent Tower: Find Conversation by Title or ID...**. `Mark as Unread` and `Mark as Read` apply in this window; the marks are saved once you trust the workspace.
 
-You don't see the New bar, the hourglass or the row buttons. You can't drag or rename conversations. The row menu offers only `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`. No conversations are archived or deleted automatically.
+You don't see the New bar, the hourglass or the row buttons. You also see the `New Session` and `New Group` buttons disabled in the view's title bar. You can't drag or rename conversations. The row menu offers only `Switch to Session`, `Resume Session`, `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`. No conversations are archived or deleted automatically.
 
 Above the list you see `Restricted Mode: the list shows conversations and changes nothing. Some agents start only in a trusted workspace.` The notice includes a **Manage Workspace Trust** button.
 

@@ -3489,7 +3489,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const menu = await slMenu();
     check(!!menu && ['Open in Tab', 'Rename', 'Title Color', 'Unpin', 'New Group from Conversation', 'Mark as Unread', 'Archive'].every((x) => menu.includes(x))
       && !menu.includes('Add to Group') && !menu.includes('Delete...'),
-    'a row\'s menu offers to open, rename, set a title colour, unpin, make a new group, mark unread and archive; it has no Add to Group while there is no group, and no Delete outside Archived', menu);
+    'a row\'s menu offers to open, rename, set a title colour, unpin, make a new group, mark unread and archive; it has no Add to Group while there is no group, and no Delete while it is pinned', menu);
+    check(!!menu && menu[0] === 'Resume Session' && !menu.includes('Switch to Session'), 'a closed conversation\'s menu starts with Resume Session, as in the Claude Code panel', menu);
     await slItem('Title Color').click();
     await slItem('Green', true).click();
     check(!!await slWait((r) => /charts-green/.test((slFind(r, SLT.quiet) || {}).color || '')), 'Title Color colours the title');
@@ -3500,6 +3501,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await until(async () => (await calls('codex')).some((c) => c[0] === 'goal.pause' && sameList(c[1], ['sl-run'])), 8000, 300), 'and goes to that agent');
     await slRowLoc(SLT.ask).click();
     check(!!await frontIs(SLT.ask), 'clicking a conversation opens it in a tab');
+    await slRowLoc(SLT.ask).click({ button: 'right' });
+    const openMenu = await slMenu();
+    check(!!openMenu && openMenu[0] === 'Switch to Session' && !openMenu.includes('Resume Session') && !openMenu.includes('Open in Tab'),
+      'once it is open here, its menu starts with Switch to Session instead of Resume Session', openMenu);
+    await look('sessions-switch-menu', { pointer: true, expect: 'A row menu over the Conversations list whose first item is Switch to Session, followed by a separator and items such as Rename and Title Color; no Open in Tab.' }, sidebarBox());
+    await slItem('Switch to Session').click();
+    check(!!await frontIs(SLT.ask), 'and Switch to Session keeps it in front');
     await slRowLoc(SLT.other).click();
     const told = await toastWith('which did not answer', 12000);
     check(!!told && !(await calls('codex')).some((c) => c[0] === 'open' && c[1][0] === 'sl-other'),

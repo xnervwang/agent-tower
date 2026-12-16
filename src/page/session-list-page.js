@@ -586,7 +586,7 @@ function dimShare(fg, bg, least) {
     let last = '';
     for (const m of model.menu || []) {
       if (!holds(m.when, ctx)) continue;
-      if (model.restricted && !['openTab', 'openSidebar', 'markUnread', 'markRead'].includes(m.name)) continue;
+      if (model.restricted && !['openTab', 'openSidebar', 'switchTo', 'resume', 'markUnread', 'markRead'].includes(m.name)) continue;
       const sub = m.submenu === 'color' ? colorItems(keys) : m.submenu === 'group' ? groupItems(keys) : m.submenu === 'agent' ? agentItems() : null;
       if (sub && !sub.length) continue;
       let label = m.title;
@@ -816,7 +816,7 @@ function dimShare(fg, bg, least) {
   function openRowMenu(r, e) {
     if (!model || !r._row || r._editing) return false;
     const keys = keysFor(r);
-    const items = itemsFor(r._row.ctx || {}, keys);
+    const items = itemsFor({ ...(r._row.ctx || {}), single: keys.length === 1 }, keys);
     if (!items.length) return false;
     /* Delete... left out of an archived row's menu goes to the Agent Tower output channel with the reason this page was
        given, so that a missing one can be told apart from a stale one afterwards. */

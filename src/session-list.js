@@ -1134,6 +1134,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const pairs = list.map((k) => JSON.parse(k));
     const ro = host.trusted && !host.trusted();
     switch (name) {
+      case 'switchTo': case 'resume': return list[0] && openRow(list[0]);
       case 'openTab': return list[0] && openRow(list[0], 'tab');
       case 'openSidebar': return list[0] && openRow(list[0], 'sidebar');
       case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentTower.chat.openConversation', { id: rows.get(list[0]).sessionId, fromList: true }))
@@ -1227,6 +1228,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
     }
     return [
+      /* As the Claude Code panel's Sessions view: Switch to Session for one open in a VS Code window, Resume Session for
+         one that is not, for one row at a time (the page's `single`); both do what a click on the row does. */
+      { name: 'switchTo', title: 'Switch to Session', group: '1_open', when: 'row && single && opened' },
+      { name: 'resume', title: 'Resume Session', group: '1_open', when: 'row && single && !opened && canOpen' },
       { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
       { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
       { name: 'openChat', title: 'Open in Agent Tower Chat', group: '1_open', when: 'row && !here && chatOpen' },
@@ -1295,7 +1300,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
-      ctx: { row: true, here: r.here, archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
+      ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
+        archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
       copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
