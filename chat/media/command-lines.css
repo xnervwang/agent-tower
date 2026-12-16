@@ -22,6 +22,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono::before
   position: absolute;
   left: 8px;
 }
+/* A PowerShell command's prompt is ">", as on the Claude Code panel; chat.js marks its box data-shell="PowerShell". */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-shell="PowerShell"]::before {
+  content: '>' / '';
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not(:has(> .cmd-line)) {
   padding-left: calc(8px + 2ch);
 }

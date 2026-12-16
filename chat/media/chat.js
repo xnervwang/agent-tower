@@ -6825,6 +6825,9 @@
         entry.what.classList.toggle('mono', lines.mono);
         if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
         else entry.what.textContent = inFolder(lines.what);
+        /* A PowerShell command's box is marked as PowerShell's, whose prompt is ">" (command-lines.css). */
+        if (lines.mono && req.tool === 'PowerShell') entry.what.dataset.shell = 'PowerShell';
+        else delete entry.what.dataset.shell;
         entry.what.hidden = !lines.what;
         entry.desc.textContent = lines.desc;
         entry.desc.hidden = !lines.desc;
