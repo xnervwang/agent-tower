@@ -63,6 +63,16 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     if (has('writeHostRecord')) H.writeHostRecord(hosts, { pid: 20, open: [A], stopping: true });
     eq(kind(21, A), 'agentTowerLeaving', 'and one whose window is closing lets go of every conversation');
     eq(H.holderKind(21, { proc, hostPid: 10 }), 'agentTower', 'without host records, an app-server of another live extension host keeps the conversation open there');
+    /* Agent Tower's background process (src/agent-host/main.js) and an app-server it started. */
+    fakeProc(proc, 80, 1, ['/usr/bin/node', '/home/u/.agent-tower/host/1.0.0-abc/src/agent-host/main.js']);
+    fakeProc(proc, 81, 80, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=80`] });
+    if (has('writeHostRecord')) H.writeHostRecord(hosts, { pid: 80, open: [A], closed: { [B]: Date.now() - 1000 } });
+    eq([kind(81, A), kind(81, B)], ['agentTowerBackground', 'agentTowerBackgroundLeaving'],
+      'an app-server of the background process is told from one of a window, both while it keeps a conversation open and once it has let it go');
+    eq([H.placeOf(81, 'agentTowerBackground', { proc }).where, H.placeOf(81, 'agentTowerBackground', { proc }).place.label,
+      H.placeOf(81, 'agentTowerBackgroundLeaving', { proc }).where, H.placeOf(81, 'agentTowerBackgroundLeaving', { proc }).place],
+      ['the Agent Tower background process', 'Agent Tower background process', 'the Agent Tower background process, which has let it go', null],
+      'the background process is named as such, not as Agent Tower in another window, and has no place once it lets go');
   } catch (e) { bad(`holderKind: ${(e && e.stack) || e}`); }
 
   /* ── host records ── */
