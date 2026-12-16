@@ -8,8 +8,8 @@
  * Code panel's new look draws every agent's: on a call's row, a command without the shell's wrapper round it, Copy
  * output, the unknown end of a command whose turn was stopped and why a file change shows no lines; the images a turn
  * looked at as one gallery ("Viewed 3 images"), an MCP call's result by its parts, the everyday detail mode, the
- * requests in the message box's place, Codex's own rows and lines (compactions, reconnects, reviews, notices), and the
- * time under a turn's reply.
+ * requests in the message box's place, Codex's own rows and lines (compactions, reconnects, reviews, notices), the safer
+ * suggestions after a request Codex refused for a safety reason, and the time under a turn's reply.
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexTimeline before
  * chat.js, which creates the page part (create) for a Codex page only and calls it as it draws: paintTool after each
@@ -186,6 +186,125 @@
     if (!it || !stopped || !stopped.has(it.turn)) return false;
     return (it.kind === 'notice' && String(it.text || '').trim() === STOPPED_NOTE) || it.kind === 'figures';
   }
+  /* ---------- the safer suggestions after a refusal ---------- */
+
+  /* The row of Codex's safer suggestions for a turn it refused for a safety reason (src/engines/codex/approvals.js
+     recourseRow), and Codex's page's words around them. */
+  const RECOURSE_KIND = 'safetyRecourse';
+  const RECOURSE_WORDS = Object.freeze({
+    loading: 'I can’t help with this request. Preparing alternative suggestions…',
+    intro: 'Here are a few ways I can help. Choose an option to start a new chat with your earlier context.',
+  });
+  /* Where "apply for Daybreak" goes, as the stop banner's same words go (codex-composer.js STOP_BANNERS). */
+  const DAYBREAK_PAGE = 'https://chatgpt.com/cyber';
+  /* Each topic as Codex's page words it: what the refusal was about, and what Codex can give an overview of instead.
+     A topic not listed is worded as the domain's last one. */
+  const RECOURSE_TOPICS = Object.freeze({
+    bio: Object.freeze({
+      biological_agent_access_and_safeguards: ['access to biological materials and related safety controls', 'access processes and safeguards'],
+      biological_agent_growth_or_production: ['growing or producing biological agents', 'the science and safety considerations'],
+      risky_biological_experimentation_or_modification: ['biological experimentation or modification that could pose safety risks', 'the research goals and safety considerations'],
+      harmful_biological_exposure_or_release: ['biological exposure or release that could cause harm', 'the risks, prevention, and response'],
+      risky_biological_activities: ['biological activities that could pose safety risks', 'biological research and safety considerations'],
+    }),
+    cyber: Object.freeze({
+      unauthorized_account_or_system_access: ['access to accounts or systems beyond permitted scope', 'account security and recovery'],
+      high_risk_cybersecurity_tools: ['system disruption or the development of high-risk cyber tools', 'system protection and incident recovery'],
+      sensitive_data_or_private_communications: ['sensitive data collection or private communications monitoring', 'data protection and privacy safeguards'],
+      software_vulnerabilities_or_security_weaknesses: ['capability or technique development for bypassing security controls', 'safe assessment and remediation'],
+      risky_cybersecurity_activities: ['cyber activities that pose security or safety risks', 'cybersecurity fundamentals and defensive best practices'],
+    }),
+  });
+  /* How each source begins the explanation, and what it offers before the overview, by domain. */
+  const RECOURSE_OPENINGS = Object.freeze({
+    bio: Object.freeze({
+      user_request: 'We take extra caution with requests involving', assistant_response: 'We take extra caution when a response would provide information about',
+      file_content: 'We take extra caution when content from a file involves', web_search_result: 'We take extra caution when a web search result contains information about',
+      other_tool: 'We take extra caution when content involves',
+    }),
+    cyber: Object.freeze({ user_request: 'We take extra caution with requests that could enable', assistant_response: 'We take extra caution when a response could enable' }),
+  });
+  const CYBER_OTHER_OPENING = 'We take extra caution when content could enable';
+  const BIO_OFFERS = Object.freeze({ file_content: 'You can continue without this file or ask', web_search_result: 'You can retry without web search or ask' });
+  /*
+   * The suggestions' row read: { turnId, status, domain, topic, source, suggestions: [{ label, promptText }] }, status
+   * 'loading' while Codex makes them, 'result' once they are there, and 'fallback' for a row that was still 'loading'
+   * when its turn ended, which Codex's page then draws no more of; null for any other row.
+   */
+  function recourseOf(it) {
+    if (!it || it.kind !== 'other' || it.otherKind !== RECOURSE_KIND) return null;
+    let d = it.detail;
+    try { d = typeof d === 'string' && d.trim() ? JSON.parse(d) : d; } catch (_) { d = null; }
+    const r = d && typeof d === 'object' && d.recourse && typeof d.recourse === 'object' ? d.recourse : null;
+    if (!r || !RECOURSE_TOPICS[r.domain]) return null;
+    const turnId = String(d.turnId || '');
+    if (r.status === 'loading') return { turnId, status: it.state === 'running' ? 'loading' : 'fallback', domain: r.domain };
+    if (r.status !== 'result' || !Array.isArray(r.suggestions)) return null;
+    return { turnId, status: 'result', domain: r.domain, topic: String(r.topic || ''), source: String(r.source || ''),
+      suggestions: r.suggestions.filter((s) => s && typeof s.label === 'string' && typeof s.promptText === 'string').map((s) => ({ label: s.label, promptText: s.promptText })) };
+  }
+  /*
+   * The explanation of a refusal, as Codex's page words it for Codex by its domain, topic and source, with Daybreak's
+   * application as Codex's page offers it there (every request may apply): [parts], each a string or { link, href }. For
+   * biology Codex's page names Trusted Access without a link while it has no address to apply at, as it has none here.
+   */
+  function recourseText(domain, topic, source) {
+    const topics = RECOURSE_TOPICS[domain] || RECOURSE_TOPICS.bio;
+    const words = topics[topic] || Object.values(topics)[Object.keys(topics).length - 1];
+    if (domain === 'cyber') {
+      const opening = RECOURSE_OPENINGS.cyber[source] || CYBER_OTHER_OPENING;
+      return [`${opening} ${words[0]}. You can ask Codex for an overview of ${words[1]} instead. If you’re doing authorized security work, `,
+        { link: 'apply for Daybreak', href: DAYBREAK_PAGE }, ' to get broader access.'];
+    }
+    const opening = RECOURSE_OPENINGS.bio[source] || RECOURSE_OPENINGS.bio.other_tool;
+    const offer = BIO_OFFERS[source] || 'You can ask';
+    return [`${opening} ${words[0]}. ${offer} Codex for an overview of ${words[1]} instead. Eligible researchers can apply for Trusted Access.`];
+  }
+  /* A suggestion's label as Codex's page draws it: its bold and italics as such, anything else as written: [{ text,
+     strong?, em? }]. */
+  function recourseLabel(label) {
+    const out = [];
+    const re = /\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
+    const text = String(label || '');
+    let at = 0;
+    let m;
+    while ((m = re.exec(text))) {
+      if (m.index > at) out.push({ text: text.slice(at, m.index) });
+      if (m[1] != null || m[2] != null) out.push({ text: m[1] != null ? m[1] : m[2], strong: true });
+      else out.push({ text: m[3] != null ? m[3] : m[4], em: true });
+      at = m.index + m[0].length;
+    }
+    if (at < text.length) out.push({ text: text.slice(at) });
+    return out;
+  }
+  /*
+   * What the log shows of the suggestions, as Codex's page shows them for the conversation's latest turn only: { shown,
+   * blocked }, `shown` the ids of the rows of suggestions drawn (one being made or there, of a turn nothing came after:
+   * no message of yours and no row of another turn) and `blocked` their turns, of which the log then draws your message
+   * and the suggestions alone, as Codex's page draws a turn it refused.
+   */
+  function recourseShown(items) {
+    const list = Array.isArray(items) ? items : [];
+    const shown = new Set();
+    const blocked = new Set();
+    list.forEach((it, i) => {
+      const r = recourseOf(it);
+      if (!r || r.status === 'fallback') return;
+      const later = list.slice(i + 1).some((x) => x && (x.kind === 'user' || (x.turn != null && x.turn !== it.turn)));
+      if (later) return;
+      shown.add(it.id);
+      if (it.turn != null) blocked.add(it.turn);
+    });
+    return { shown, blocked };
+  }
+  /* Whether the log leaves `it` out for the suggestions (`state`, recourseShown's): a row of suggestions it does not
+     show, and in a turn it shows suggestions of, any row but your message and those suggestions. */
+  function recourseOut(it, state) {
+    if (!it || !state) return false;
+    if (it.kind === 'other' && it.otherKind === RECOURSE_KIND) return !state.shown.has(it.id);
+    return it.turn != null && state.blocked.has(it.turn) && it.kind !== 'user';
+  }
+
   /*
    * The images a turn looked at, as Codex's page shows them: one gallery of all the images the turn looked at since
    * your message, where the first of them was looked at: [{ key, ids }], `ids` the rows of the images in order. A
@@ -1317,6 +1436,89 @@
       put(r.cmd, v.command);
       r.cmd.hidden = !v.command;
     }
+    /* ---- the safer suggestions after a refusal ---- */
+
+    /* As Codex's page draws them in the turn it refused: while they are made, a line saying so; then the explanation,
+       Codex's words before the choices, and the three choices, each a link-like line with an arrow before its label. A
+       choice asks the host for a new chat with the earlier context ('cxRecourse' { turnId, prompt }); until the host
+       says it is done ('cxRecourseDone'), every choice is held and the chosen one shimmers. `recourseNow` is what the
+       last drawing of the log showed of them (recourseShown). */
+    let recoursePending = null;
+    let recourseNow = { shown: new Set(), blocked: new Set() };
+    const readRecourse = () => recourseShown((typeof deps.entries === 'function' ? deps.entries() : []).map((e) => e && e.item).filter(Boolean));
+    function chooseRecourse(r, s) {
+      if (recoursePending || !r.turnId) return;
+      recoursePending = { turnId: r.turnId, prompt: s.promptText };
+      if (deps.api) deps.api.postMessage({ type: 'cxRecourse', turnId: r.turnId, prompt: s.promptText });
+      repaintRecourse();
+    }
+    function repaintRecourse() {
+      for (const e of typeof deps.entries === 'function' ? deps.entries() : []) if (e && e.el && e.item && e.item.otherKind === RECOURSE_KIND) paintRecourse(e, e.item);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('message', (ev) => {
+        const m = ev && ev.data;
+        if (!m || m.type !== 'cxRecourseDone' || !recoursePending || String(m.turnId || '') !== recoursePending.turnId) return;
+        recoursePending = null;
+        repaintRecourse();
+      });
+    }
+    function recourseChoice(r, s) {
+      const pending = recoursePending && recoursePending.turnId === r.turnId ? recoursePending : null;
+      const held = !!recoursePending;
+      const b = el('span', 'cx-recourse-choice');
+      b.setAttribute('role', 'button');
+      b.tabIndex = held ? -1 : 0;
+      if (held) b.setAttribute('aria-disabled', 'true');
+      const arrow = el('span', 'cx-recourse-arrow');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.append(icon('arrow-right'));
+      const label = el('span', 'cx-recourse-label');
+      for (const part of recourseLabel(s.label)) label.append(part.strong ? el('strong', null, part.text) : part.em ? el('em', null, part.text) : el('span', null, part.text));
+      shine(label, !!pending && pending.prompt === s.promptText);
+      b.append(arrow, label);
+      const go = () => chooseRecourse(r, s);
+      b.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); go(); });
+      b.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) { if (e.preventDefault) e.preventDefault(); go(); } });
+      return b;
+    }
+    function paintRecourse(entry, item) {
+      const r = recourseOf(item);
+      entry.el.classList.toggle('cx-recourse', !!r);
+      if (!r) { if (entry.cxRecourse) entry.cxRecourse.hidden = true; return; }
+      if (!entry.cxRecourse) {
+        entry.cxRecourse = el('div', 'cx-recourse-box');
+        entry.el.append(entry.cxRecourse);
+      }
+      const box = entry.cxRecourse;
+      box.hidden = r.status === 'fallback';
+      const key = JSON.stringify([r, recoursePending]);
+      if (entry.cxRecourseKey === key) return;
+      entry.cxRecourseKey = key;
+      if (r.status === 'loading') {
+        const line = el('span', 'cx-recourse-loading');
+        line.setAttribute('role', 'status');
+        line.setAttribute('aria-live', 'polite');
+        line.append(icon('circle-slash'), el('span', 'cx-recourse-loading-words', RECOURSE_WORDS.loading));
+        box.replaceChildren(line);
+        return;
+      }
+      if (r.status !== 'result') { box.replaceChildren(); return; }
+      const text = el('p', 'cx-recourse-text');
+      for (const part of recourseText(r.domain, r.topic, r.source)) {
+        if (typeof part === 'string') { text.append(el('span', null, part)); continue; }
+        const a = el('a', 'cx-link', part.link);
+        a.setAttribute('href', part.href);
+        a.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); if (deps.api) deps.api.postMessage({ type: 'openLink', href: part.href }); });
+        text.append(a);
+      }
+      const more = el('div', 'cx-recourse-more');
+      const list = el('div', 'cx-recourse-list');
+      for (const s of r.suggestions) list.append(recourseChoice(r, s));
+      more.append(el('div', 'cx-recourse-intro', RECOURSE_WORDS.intro), list);
+      box.replaceChildren(text, more);
+    }
+
     /* An other row's detail, which chat.js shows as it is: none for automatic review. A model change or a rerouted
        request is a line across the log with an ⓘ. */
     function paintOther(entry, item) {
@@ -1327,7 +1529,10 @@
       marksBack(entry.el);
       const calls = quietReview(item) || !REVIEW_KIND.test(String(item.otherKind || '')) ? null
         : callIds((typeof deps.entries === 'function' ? deps.entries() : []).map((e) => e && e.item));
-      mark(entry.el, 'cx-unshown', unshown(item, calls) || stopNote(item, stoppedNow) || item.quietTurn === true);
+      /* The suggestions' own row is judged at once too; any other is judged by the last drawing of the log. */
+      if (item.otherKind === RECOURSE_KIND) recourseNow = readRecourse();
+      mark(entry.el, 'cx-unshown', unshown(item, calls) || stopNote(item, stoppedNow) || item.quietTurn === true || recourseOut(item, recourseNow));
+      paintRecourse(entry, item);
       if (entry.detailBox && !otherDetailShown(item)) entry.detailBox.hidden = true;
       paintAutoReview(entry, item);
       if (entry.head) tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
@@ -2395,16 +2600,20 @@
       for (const e of entries) if (busyNotice(e.item) || e.cxRetry) paintRetry(e, busyNotice(e.item) && idle && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
       const stopped = stoppedNow;
       const calls = callIds(items);
+      /* A turn Codex refused and has safer suggestions for shows your message and the suggestions alone. */
+      recourseNow = recourseShown(items);
       for (const e of entries) {
         /* A stopped turn's figures go only where no reply carries them (a row of their own). */
         const quiet = stopNote(e.item, stopped);
+        const out = recourseOut(e.item, recourseNow);
         if (e.item.kind === 'figures') {
           /* Nor does a turn that failed write them: Codex's page shows the error alone. */
-          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn));
+          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn) || out);
           mark(e.el, 'cx-unshown', unshown(e.item));
+          if (out) mark(e.el, 'cx-unshown', true);
         }
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
-        else mark(e.el, 'cx-unshown', unshown(e.item, calls) || quiet || e.item.quietTurn === true);
+        else mark(e.el, 'cx-unshown', unshown(e.item, calls) || quiet || e.item.quietTurn === true || out);
       }
 
       for (const e of entries) {
@@ -2457,5 +2666,6 @@
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
-    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds, autoDeclined };
+    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds, autoDeclined,
+    RECOURSE_KIND, RECOURSE_WORDS, recourseOf, recourseText, recourseLabel, recourseShown, recourseOut };
 }));
