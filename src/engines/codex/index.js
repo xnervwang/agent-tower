@@ -6,7 +6,8 @@
 /*
  * The Codex engine (src/engines/contract.js): Codex's own `codex app-server`, driven as Codex's VS Code extension
  * drives it. One app-server runs for each channel, and the conversations the window opens on that channel are loaded
- * in it; it is started by the first request that needs it, and again after it exits. Codex keeps its harness:
+ * in it; it is started by the first request that needs it, and again after it exits, or once the window's channels
+ * change how its channel starts Codex (channelsChanged), when the one before takes no new turn. Codex keeps its harness:
  * AGENTS.md, skills, hooks and plugins load from its CODEX_HOME as in its own panel.
  *
  * A conversation another process has loaded (Codex's panel, the terminal interface, `codex exec`) holds Codex's writer
@@ -289,8 +290,24 @@ function createEngine(ctx = {}) {
   const pick = (name) => pickChannel(channelsOf(), name);
   const version = ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })();
   const servers = new Map();
+  /* How a channel starts Codex: its program, arguments and variables. An app-server started otherwise than its channel
+     now says takes no new turn (channelsChanged). */
+  const launchKey = (c) => JSON.stringify([String((c && c.program) || '').trim(), (c && Array.isArray(c.args)) ? c.args : [], (c && c.env) || {}]);
+  /* The entry of servers each handle was started as, kept once it is taken out of `servers`. */
+  const entryOf = new WeakMap();
+  /* The app-servers that take no new turn, as their channel would now start Codex otherwise or is gone, by handle, with
+     their entry: each is stopped once every open conversation loaded in it has let go of it (settleRetired). */
+  const retiring = new Map();
+  /* The open conversations that have let go of each retiring app-server, while their move to the new one is under way. */
+  const leftBy = new WeakMap();
+  /* The requests that start a turn on their way to each app-server, by thread: { threadId: count }. */
+  const STARTS = new Set(['turn/start', 'thread/compact/start', 'thread/queue/start', 'review/start']);
+  const startsBy = new WeakMap();
+  const startsOnWay = (s, threadId) => { const m = s && startsBy.get(s); return (m && m.get(String(threadId))) || 0; };
   /* Set by dispose(): an engine closed starts no app-server again, which nothing would stop. */
   let disposed = false;
+  /* The subscription to the window's channel changes (channelsChanged). */
+  let channelSub = null;
   /* Background reads run in this context (quietly): server() then neither counts as a use nor starts an app-server. */
   const quiet = new AsyncLocalStorage();
   const quietly = (fn) => quiet.run(true, fn);
@@ -308,7 +325,8 @@ function createEngine(ctx = {}) {
       log(`stopped the app-server of channel ${key}: no conversation of it is open and nothing used it for ${Math.round(serverIdleMs / 1000)} s`);
       Promise.resolve(entry.handle.stop()).catch(() => {});
     }
-    if (!servers.size && idleTimer) { clearInterval(idleTimer); idleTimer = null; }
+    for (const h of [...retiring.keys()]) settleRetired(h);
+    if (!servers.size && !retiring.size && idleTimer) { clearInterval(idleTimer); idleTimer = null; }
   }
   const watchIdle = () => {
     if (idleTimer || serverIdleMs <= 0) return;
@@ -524,13 +542,31 @@ function createEngine(ctx = {}) {
         onRequest: routeRequest,
         onExit: () => {
           if (servers.get(key) === entry) servers.delete(key);
+          if (entry.handle) retiring.delete(entry.handle);
+          /* The conversations loaded in it: another app-server of the same channel, started after its settings changed,
+             runs turns of its own. */
           for (const [tid, c] of open) {
-            if (c._channel !== key || c.status === 'idle' || c.turnRunning === false) continue;
+            if ((entry.handle ? c._server !== entry.handle : c._channel !== key) || c.status === 'idle' || c.turnRunning === false) continue;
             c._onNotification('turn/completed', { threadId: tid, turn: { id: '', status: 'failed', error: { message: 'Codex stopped (codex app-server exited)' } } });
           }
         },
       });
       entry.handle = handle;
+      entryOf.set(handle, entry);
+      /* Each request that starts a turn is counted from when it is sent to when it is answered: a conversation does not
+         leave an app-server with one on its way (conversation.js runsHere). */
+      const starts = new Map();
+      startsBy.set(handle, starts);
+      const ask = handle.request;
+      handle.request = (method, params, o) => {
+        const p = ask(method, params, o);
+        const tid = STARTS.has(method) && params && params.threadId ? String(params.threadId) : '';
+        if (!tid) return p;
+        starts.set(tid, (starts.get(tid) || 0) + 1);
+        const done = () => { const n = (starts.get(tid) || 1) - 1; if (n > 0) starts.set(tid, n); else starts.delete(tid); };
+        Promise.resolve(p).then(done, done);
+        return p;
+      };
       serverChannel.set(handle, key);
       /* Its idle time counts from when it is ready, not from when it was asked for: a start can take a while. */
       entry.usedAt = Date.now();
@@ -837,7 +873,7 @@ function createEngine(ctx = {}) {
           { engine: ID, channel: fromName, ...(cause ? { cause } : {}) });
         /* The other channel's app-server, stopped when no conversation of that channel is open. */
         const dropTo = (s) => {
-          if ([...open.values()].some((c) => c._channel === toName)) return;
+          if ([...open.values()].some((c) => c._server === s)) return;
           const entry = servers.get(toName);
           if (entry && entry.handle === s) servers.delete(toName);
           Promise.resolve(s.stop()).catch(() => {});
@@ -869,10 +905,12 @@ function createEngine(ctx = {}) {
           }
         }
         await from.request('thread/unsubscribe', { threadId: conv.id }).catch(() => {});
-        const others = [...open.values()].some((c) => c !== conv && c._channel === fromName);
+        /* The other conversations loaded in the same app-server: one the channel started before its settings changed
+           (retiring) is not the one it starts now. */
+        const others = [...open.values()].some((c) => c !== conv && c._server === from);
         if (!others) {
           const entry = servers.get(fromName);
-          if (entry) servers.delete(fromName);
+          if (entry && entry.handle === from) servers.delete(fromName);
           await from.stop();
         } else {
           conv._emit({ type: 'toast', level: 'info', at: Date.now(),
@@ -913,6 +951,9 @@ function createEngine(ctx = {}) {
         log(`conversation ${conv.id} resumed after Codex restarted`);
         return to;
       },
+      /* Out of a background read's context, which starts no app-server. */
+      relaunch: ({ persisted }) => quiet.exit(() => relaunch(conv, { persisted })),
+      startsOnWay: (h) => startsOnWay(h, conv.id),
       /* Whether this engine was closed: it stops its app-servers, and a turn starts on none of them. */
       engineClosed: () => disposed,
       onDispose: (tid) => {
@@ -920,6 +961,7 @@ function createEngine(ctx = {}) {
         missing.forget(tid);
         /* One made for a page that waits has no thread to let go of. */
         if (extra.standby !== true) conv._server.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
+        if (retiring.has(conv._server)) settleRetired(conv._server);
       },
     });
     conv.engine = ID;
@@ -933,6 +975,8 @@ function createEngine(ctx = {}) {
     conv.remoteCalls = [...REMOTE_CALLS, ...added].filter((k, i, all) => all.indexOf(k) === i && typeof conv[k] === 'function'
       && !conv.remoteFields.includes(k) && !CONV_HOST_ONLY.includes(k) && !/^(on[A-Z]|_)/.test(k));
     open.set(conv.id, conv);
+    /* Opened in an app-server its channel's settings changed under while it opened: it goes on in the one they start. */
+    if (retiring.has(s)) conv._relaunch();
     /* After the opener's own continuation, which attaches its listeners: microtasks run before setImmediate. */
     const first = early.get(conv.id);
     if (first) { early.delete(conv.id); setImmediate(() => { if (open.get(conv.id) === conv) conv._onNotification('thread/tokenUsage/updated', first); }); }
@@ -942,6 +986,132 @@ function createEngine(ctx = {}) {
   /* This window's app-servers that have started, by channel. */
   const ownServers = () => [...servers].filter(([, e]) => e.handle && !e.handle.exited).map(([name, e]) => ({ name, pid: e.handle.pid, info: e.handle.info }));
   const codexHomeOf = (s) => (s && s.info && s.info.codexHome) || baseEnv.CODEX_HOME || '';
+
+  /*
+   * The window's channels changed (ctx.onDidChangeChannels), as Claude Code's engine takes the same change. An
+   * app-server whose channel would now start Codex otherwise (another program, arguments or variables), or is gone,
+   * takes no new turn: the next request for that channel starts one as the settings now say. Each open conversation
+   * loaded in the old one goes on in the new one as soon as nothing of its own runs on the old one
+   * (conversation.js relaunchNow), and the old one stops once every one of them has let go of it (settleRetired), so a
+   * turn running there is not cut off. Each open conversation's pages get its options again, with the channel it reads
+   * as now (readsAs), and the account part reads those channels' accounts again (account.js channelsChanged).
+   */
+  function channelsChanged() {
+    if (disposed) return;
+    const list = channelsOf();
+    const gone = [];
+    for (const [key, entry] of [...servers]) {
+      const now = list.find((c) => c.name === key);
+      if (now && launchKey(now) === launchKey(entry.channel)) continue;
+      servers.delete(key);
+      gone.push({ key, entry, why: now ? 'its channel now starts Codex otherwise' : 'its channel is gone' });
+      /* Read again from the new app-server, the models listed before shown until then. */
+      const m = modelsBy.get(key);
+      if (m) m.at = 0;
+      listHomes.delete(key);
+    }
+    for (const c of [...open.values()]) {
+      const was = c._channel;
+      const name = readsAs(c, list);
+      try { c._channelsChanged(name); } catch (e) { log(`the options of ${c.id}: ${e.message}`); }
+      const kept = name !== was ? unsent.get(c.id) : null;
+      if (kept) unsent.add(c.id, { ...kept, channel: name });
+    }
+    for (const { key, entry, why } of gone) {
+      const take = (h) => {
+        if (!h || h.exited || disposed) return;
+        retiring.set(h, entry);
+        log(`the app-server ${h.pid} of channel ${key} takes no new turn: ${why}`);
+        for (const c of [...open.values()]) if (c._server === h) c._relaunch();
+        settleRetired(h);
+        watchIdle();
+      };
+      if (entry.handle) take(entry.handle);
+      else entry.ready.then(take, () => {});
+    }
+    each('channelsChanged', gone.map((g) => g.key));
+    fireSessions({});
+  }
+
+  /* Codex's home a channel starts Codex with: its CODEX_HOME, else the engine's, else Codex's default. */
+  const homeOfChannel = (c) => realPath((c && c.env && c.env.CODEX_HOME) || baseEnv.CODEX_HOME || path.join(ctx.home || os.homedir(), '.codex'));
+  /* The channel conversation `c` reads as with the channels `list`, as a Claude Code conversation does
+     (claude/channel-pin.js current): its own while the list has it; else the first channel that starts Codex with the
+     home its app-server was started with, where Codex keeps its record; else the first. */
+  function readsAs(c, list) {
+    if (list.some((x) => x.name === c._channel)) return c._channel;
+    const e = entryOf.get(c._server);
+    const home = e ? homeOfChannel(e.channel) : '';
+    const same = home ? list.find((x) => homeOfChannel(x) === home) : null;
+    return (same || list[0]).name;
+  }
+
+  /* Stops retiring app-server `h` once every open conversation loaded in it has let go of it and nothing waits for an
+     answer from it, which the idle sweep (stopIdle) and each conversation that lets go of it ask again. A Promise of
+     its stop when it stops now, else null. */
+  const settleSoon = new WeakSet();
+  function settleRetired(h) {
+    const entry = retiring.get(h);
+    if (!entry) return null;
+    if (h.exited) { retiring.delete(h); return null; }
+    const left = leftBy.get(h);
+    if ([...open.values()].some((c) => c._server === h && !(left && left.has(c)))) return null;
+    if (entry.busy > 0 || h.pending > 0) {
+      if (!settleSoon.has(h)) {
+        settleSoon.add(h);
+        const t = setTimeout(() => { settleSoon.delete(h); settleRetired(h); }, 200);
+        if (t.unref) t.unref();
+      }
+      return null;
+    }
+    retiring.delete(h);
+    log(`stopped the app-server ${h.pid} of channel ${entry.channel.name}, started before its settings changed: no conversation is loaded in it`);
+    return Promise.resolve(h.stop()).catch(() => {});
+  }
+
+  /*
+   * Conversation `conv` goes on in the app-server its channel starts now, leaving one that takes no new turn
+   * (conversation.js relaunchNow). One sent no message yet is named first, so that Codex writes it down and the new one
+   * can resume it (first-title.js UNSENT_NAME); the old one lets go of it, and stops once no other conversation is
+   * loaded in it (settleRetired). While another conversation's turn keeps it running, Codex lets go of this one within
+   * about a minute, which a toast says. One with no thread (made for a page that waits, or with no folder) only takes
+   * the new app-server. Resolves with the new handle; rejects with words that name the channel.
+   */
+  async function relaunch(conv, { persisted }) {
+    const from = conv._server;
+    if (!from.exited && !retiring.has(from)) return from;
+    const name = conv._channel;
+    const threadless = (typeof conv.standsBy === 'function' && conv.standsBy()) || (typeof conv.sendBlocked === 'function' && !!conv.sendBlocked());
+    let held = false;
+    if (!from.exited) {
+      if (!threadless && !persisted) await from.request('thread/name/set', { threadId: conv.id, name: UNSENT_NAME }, { timeoutMs: 10000 });
+      if (!threadless) await from.request('thread/unsubscribe', { threadId: conv.id }).catch(() => {});
+      if (!leftBy.has(from)) leftBy.set(from, new Set());
+      leftBy.get(from).add(conv);
+      const stopping = settleRetired(from);
+      if (stopping) await stopping;
+      else held = !from.exited;
+    }
+    const to = await server(name);
+    if (threadless) return to;
+    if (held && [...open.values()].some((c) => c !== conv && c._server === from && c._runsHere())) {
+      conv._emit({ type: 'toast', level: 'info', at: Date.now(),
+        text: `Codex on channel ${name} now starts as its settings say. This conversation goes on there once the Codex started before lets go of it, within about a minute; a message sent meanwhile goes then.` });
+    }
+    const waitMs = held ? (Number.isFinite(ctx.moveWaitMs) ? ctx.moveWaitMs : MOVE_WAIT_MS) : 10000;
+    let config = null;
+    try {
+      [config] = await Promise.all([openConfig(to, modelIdOfConv(conv)), prepareWindow(to, conv.cwd)]);
+      await resume(to, conv.id, { waitMs, config, raw: true });
+    } catch (e) {
+      const why = isHeldError(e) ? `the Codex started before its settings changed did not let go of it within ${Math.round(waitMs / 1000)} s; try again in a minute` : String((e && e.message) || e);
+      throw Object.assign(new Error(`This conversation could not go on in Codex as channel ${name} now starts it: ${why}`), { engine: ID, channel: name, cause: e });
+    }
+    loadedAgain(conv, config);
+    log(`conversation ${conv.id} goes on in the app-server ${to.pid} of channel ${name}, started as its settings now say`);
+    fireSessions({ sessionId: conv.id });
+    return to;
+  }
 
   /* The channel of this window's app-server that still has `id` loaded, as one does for a while after its tab
      closes, or ''. */
@@ -1359,9 +1529,12 @@ function createEngine(ctx = {}) {
       if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
       each('dispose');
       for (const c of [...open.values()]) c.dispose();
+      if (channelSub && typeof channelSub.dispose === 'function') { try { channelSub.dispose(); } catch (_) { /* gone */ } }
       const all = [...servers.values()];
       servers.clear();
-      await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
+      const old = [...retiring.keys()];
+      retiring.clear();
+      await Promise.all([...all.map((e) => e.ready.then((h) => h.stop(), () => {})), ...old.map((h) => Promise.resolve(h.stop()).catch(() => {}))]);
     },
   };
   const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
@@ -1377,6 +1550,9 @@ function createEngine(ctx = {}) {
   const shared = fromParts.filter((k) => typeof engine[k] === 'function' && !LOCAL_ONLY.includes(k) && !k.startsWith('_'));
   engine.remoteEvents = shared.filter((k) => /^onDidChange/.test(k));
   engine.remoteCalls = [...shared.filter((k) => !/^on[A-Z]/.test(k)), ...OWN_REMOTE_CALLS.filter((k) => typeof engine[k] === 'function' && !shared.includes(k))];
+  if (typeof ctx.onDidChangeChannels === 'function') {
+    try { channelSub = ctx.onDidChangeChannels(() => channelsChanged()); } catch (e) { log(`channel changes: ${e.message}`); }
+  }
   return engine;
 }
 
