@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const RX = require('../../media/claude-row-context.js');
+const RC = require('../../media/claude-request-card.js');
 const CD = require('../../media/claude-card-diff.js');
 const vm = require('../../src/ui/view-model');
 const { patchOf } = require('../../../src/engines/claude/edit-patch');
@@ -46,8 +47,9 @@ const short = (list) => list.map((r) => (r.k === '~' ? `~${r.count}` : r.k === '
 const edit = (list, extra = {}) => ({ kind: 'edit', path: '/w/a.js', rows: list, added: list.filter((r) => r.k === '+').length, removed: list.filter((r) => r.k === '-').length, more: 0, ...extra });
 const thin = (...list) => short(RX.rowContext(edit(rows(...list))).rows);
 
-test('one unchanged line is kept on each side of a change, as the panel keeps them', () => {
-  assert.equal(RX.CONTEXT, 1);
+test('one unchanged line is kept on each side of a change, as the panel keeps them, the same as on the request card', () => {
+  const list = rows('1:a', '2:b', '-3:c', '+3:C', '4:d', '5:e', '6:f', '7:g', '-8:h', '9:i', '10:j');
+  assert.deepEqual(RX.rowContext(edit(list)).rows, RC.cardRows(list), "a change of one hunk is thinned as the card's");
   assert.deepEqual(thin('1:a', '2:b', '3:c', '-4:d', '+4:D', '5:e', '6:f', '7:g'), ['3:c', '-4:d', '+4:D', '5:e'],
     'of the three lines Claude Code gives around the change, the one next to it on each side');
   assert.deepEqual(thin('-1:a', '+1:A', '2:b', '3:c'), ['-1:a', '+1:A', '2:b'], 'a change on the first line has nothing above it');
@@ -169,5 +171,20 @@ test('the page thins the change of a call\'s row on a Claude Code or OpenCode pa
   assert.match(PAGE, /const RX = AGENT !== 'Codex' && window\.ClaudeRowContext \? window\.ClaudeRowContext : null;/);
   assert.match(PAGE, /const change = RX \? RX\.rowContext\(item\.change \|\| null\) : item\.change \|\| null;/, 'the row takes the thinned change');
   assert.equal((PAGE.match(/RX\.rowContext\(/g) || []).length, 1, 'and nothing else: the request card keeps its own lines');
-  assert.ok(at('claude-row-context.js') > 0 && at('claude-row-context.js') < at('chat.js'));
+  assert.ok(at('claude-request-card.js') > 0 && at('claude-request-card.js') < at('claude-row-context.js') && at('claude-row-context.js') < at('chat.js'),
+    'after the request card, whose rule it takes, and before chat.js');
+});
+
+test("the row's count of unchanged lines is drawn as the panel's: quiet words between two hairlines, in the chat's font", () => {
+  const css = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-context.css'), 'utf8');
+  /* The body of the rule whose whole selector is `sel`. */
+  const rule = (sel) => { const m = new RegExp(`(?:^|\\}|\\*/)\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css); return m ? m[1] : ''; };
+  const gap = rule('.tool-diff.cc-row .diff-row.d-gap');
+  for (const d of ['display: flex;', 'align-items: center;', 'gap: 8px;', 'padding: 0 10px;', 'color: var(--cc-quiet);', 'font-style: normal;', 'white-space: nowrap;',
+    'font-family: var(--vscode-chat-font-family, var(--vscode-font-family));', 'font-size: calc(var(--vscode-chat-font-size, 13px) * .85);']) assert.ok(gap.includes(d), d);
+  const lines = rule('.tool-diff.cc-row .diff-row.d-gap::before,\n.tool-diff.cc-row .diff-row.d-gap::after');
+  for (const d of ['content: "";', 'flex: 0 1 12px;', 'border-top: 1px solid var(--at-hairline);']) assert.ok(lines.includes(d), d);
+  assert.ok(rule('.tool-diff.cc-row .diff-row.d-gap::after').includes('flex: 1;'), 'the hairline after the words runs to the end of the row');
+  assert.ok(!/perm-diff|cc-card/.test(css), "the request card's count is left as it is");
+  assert.ok(at('chat.css') >= 0 && at('chat.css') < at('claude-row-context.css'), 'after chat.css, whose rules for the row it replaces');
 });

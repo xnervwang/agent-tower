@@ -67,6 +67,8 @@ const STYLES = Object.freeze([
   ['media', 'agent-map-detail.css'],
   ['media', 'context-usage.css'],
   ['media', 'claude-card-diff.css'],
+  /* An edit's or a write's row's count of unchanged lines left out, after chat.css, whose rules for it it replaces. */
+  ['media', 'claude-row-context.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
 ].map(Object.freeze));

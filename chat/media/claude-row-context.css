@@ -1,0 +1,30 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The row of an edit's or a write's change on a Claude Code or an OpenCode page that says how many unchanged lines are
+   left out (claude-row-context.js), as the Claude Code panel's new look draws it: its words in the quiet ink, in the
+   chat's font at the panel's size for small print (0.85 of the chat's size, whatever size the change's lines are),
+   not slanted and on one line, between a short hairline before them and one that runs to the end of the row, 8px from
+   each (the panel's medium spacing; the short one 12px at most, its large spacing), the row 10px in from each side. */
+.tool-diff.cc-row .diff-row.d-gap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  color: var(--cc-quiet);
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  font-style: normal;
+  white-space: nowrap;
+  user-select: none;
+}
+.tool-diff.cc-row .diff-row.d-gap::before,
+.tool-diff.cc-row .diff-row.d-gap::after {
+  content: "";
+  flex: 0 1 12px;
+  border-top: 1px solid var(--at-hairline);
+}
+.tool-diff.cc-row .diff-row.d-gap::after {
+  flex: 1;
+}
