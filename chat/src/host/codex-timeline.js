@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * The host's side of a Codex page's log drawn as Codex's own page draws it (chat/media/codex-timeline.js): Open on a
- * plan Codex proposed, which shows the plan rendered in a tab of its own, as Codex's page opens a plan beside the
- * conversation (showPlan; openPlan opens its Markdown as it is, for the other pages); and View changes on a turn's change card, which opens the turn's files in the editor's diff of
+ * The host's side of a Codex page's log drawn as Codex's own page draws it (chat/media/codex-timeline.js): the row of a
+ * plan Codex proposed, which opens the plan in the page's plan tab, as the Claude Code panel's new look opens a plan
+ * (detailPage; showPlan, the plan rendered in the editor, where a host has no plan tab; openPlan opens its Markdown as
+ * it is, for the other pages); and View changes on a turn's change card, which opens the turn's files in the editor's diff of
  * several files, as Codex's page opens its own: titled as that page heads it ("2 files changed +5 -1", diffTitle), each
  * file side by side, the lines it left alone folded, the editor's own buttons switching to one column. The editor puts
  * the count of files after the title itself.
@@ -195,14 +196,24 @@ function detailMode(vscode) {
    nothing typed, that says what started it. */
 const CAPACITY_RETRY = 'capacity_retry_manual';
 
+/* The name of a plan's tab when the plan's first line is no title of one #, as a Claude Code page's tab is named
+   Claude’s Plan (src/host/plan-preview.js titleOf). */
+const PLAN_UNTITLED = 'Codex’s Plan';
+
 /*
  * A Codex page's part (`part`, the page's codex-composer part, as src/host/codex-cmds.js takes it): its onMessage and
  * dispose then take this part's messages first and let it go with the page: the page there ('cxTimelineReady'), and a
- * plan to show rendered ('cxShowPlan' { text }, showPlan). `post(msg)` sends to the page. The part is returned.
+ * plan to show ('cxShowPlan' { text, beside }). `post(msg)` sends to the page. The part is returned.
  * `conversation` is the page's conversation, which Retry under a turn the busy server failed ('cxRetryCapacity')
  * starts again through its resumeTurn({ turnTrigger }), when it has that.
+ *
+ * `planTab()` gives the page's plan tab (src/host/plan-preview.js, ChatPanel planTab), where the plan opens as the
+ * Claude Code panel's new look opens a plan: from its row, brought to the front with the focus; with Implement this
+ * plan? (`beside`), beside the conversation, the focus left there. Its view(text, { focus, untitled }) takes the plan's
+ * words only, with no comments. A host without one opens a plan from its row rendered in the editor (showPlan), and
+ * nothing by itself.
  */
-function detailPage(part, { vscode, post = () => {}, conversation = null } = {}) {
+function detailPage(part, { vscode, post = () => {}, conversation = null, planTab = null } = {}) {
   if (!part || !vscode || !vscode.workspace) return part;
   const tell = () => { try { post({ type: 'cxTimelineDetail', mode: detailMode(vscode) }); } catch (_) { /* the page is gone */ } };
   let sub = null;
@@ -210,6 +221,17 @@ function detailPage(part, { vscode, post = () => {}, conversation = null } = {})
     sub = vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && e.affectsConfiguration(`${brand.prefix}.${DETAIL}`)) tell(); });
   } catch (_) { sub = null; }
   const inner = { onMessage: part.onMessage, dispose: part.dispose };
+  const openPlanTab = (text, beside) => {
+    const body = typeof text === 'string' ? text.slice(0, PLAN_MAX) : '';
+    if (!body.trim()) return;
+    let tab = null;
+    try { tab = typeof planTab === 'function' ? planTab() : null; } catch (_) { tab = null; }
+    if (tab && typeof tab.view === 'function') {
+      try { tab.view(body, { focus: !beside, untitled: PLAN_UNTITLED }); } catch (_) { /* the page is gone */ }
+      return;
+    }
+    if (!beside) showPlan(vscode, body).catch(() => {});
+  };
   part.onMessage = (msg) => {
     if (msg && msg.type === 'cxTimelineReady') { tell(); return true; }
     if (msg && msg.type === 'cxRetryCapacity') {
@@ -218,7 +240,7 @@ function detailPage(part, { vscode, post = () => {}, conversation = null } = {})
       }
       return true;
     }
-    if (msg && msg.type === 'cxShowPlan') { showPlan(vscode, msg.text).catch(() => {}); return true; }
+    if (msg && msg.type === 'cxShowPlan') { openPlanTab(msg.text, msg.beside === true); return true; }
     return typeof inner.onMessage === 'function' ? inner.onMessage.call(part, msg) : false;
   };
   part.dispose = () => {
@@ -228,4 +250,4 @@ function detailPage(part, { vscode, post = () => {}, conversation = null } = {})
   return part;
 }
 
-module.exports = { openPlan, showPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage, CAPACITY_RETRY };
+module.exports = { openPlan, showPlan, PLAN_MAX, PLAN_UNTITLED, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage, CAPACITY_RETRY };

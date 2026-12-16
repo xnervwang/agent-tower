@@ -795,11 +795,12 @@ test('on Codex\'s page a reply\'s single line break joins its lines in one parag
 });
 
 test('on Codex\'s page a note goes to a region named Notifications alt+T at the top, three at most, which Alt+T focuses', () => {
-  assert.match(PAGE, /function showNote\(text\) \{\n\s+if \(AGENT === 'Codex'\) \{ if \(text\) toast\(text\); return; \}/, 'the other pages keep their line over the box');
-  const fn = PAGE.slice(PAGE.indexOf('  function toast(text) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function toast(text) {')));
-  assert.match(PAGE, /const TOASTS_MAX = 3, TOAST_MS = 4000;/);
-  assert.match(fn, /toasts\.setAttribute\('role', 'region'\);\n\s+toasts\.setAttribute\('aria-label', 'Notifications alt\+T'\);/);
-  assert.match(fn, /if \(!e\.altKey \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.shiftKey \|\| String\(e\.key\)\.toLowerCase\(\) !== 't' \|\| !toasts\.firstChild\) return;/);
-  assert.match(fn, /while \(toasts\.children\.length > TOASTS_MAX\) \{ clearTimeout\(toasts\.firstChild\._timer\); toasts\.firstChild\.remove\(\); \}/, 'the oldest goes past three');
-  assert.match(CSS, /\.cx-toasts \{[^}]*top: 8px;[^}]*left: 50%;[^}]*gap: 8px;/, 'at the top in the middle, 8px apart');
+  assert.match(PAGE, /function showNote\(text, level\) \{\n\s+if \(AGENT === 'Codex' && window\.CodexMcpReauth\) \{ window\.CodexMcpReauth\.notify\(\{ el, icon \}, text, level\); return; \}/, 'the other pages keep their line over the box');
+  const reauth = fs.readFileSync(path.join(ROOT, 'media', 'codex-mcp-reauth.js'), 'utf8');
+  assert.match(reauth, /const VISIBLE = 3;/);
+  assert.match(reauth, /const REGION = 'Notifications alt\+T';/);
+  assert.match(reauth, /stack\.setAttribute\('role', 'region'\);\n\s+stack\.setAttribute\('aria-label', REGION\);/);
+  assert.match(reauth, /if \(e\.code !== 'KeyT' && String\(e\.key\)\.toLowerCase\(\) !== 't'\) return;/);
+  assert.match(reauth, /t\.hidden = i >= VISIBLE;/, 'past three the oldest wait, hidden');
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'codex-mcp-reauth.css'), 'utf8'), /\.cx-toasts \{[^}]*top: 8px;[^}]*left: 50%;[^}]*gap: 8px;/, 'at the top in the middle, 8px apart');
 });

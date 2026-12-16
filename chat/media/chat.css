@@ -6529,25 +6529,10 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 #toBottom:hover {
   background: var(--vscode-list-hoverBackground);
 }
-/* On Codex's page it is Codex's: a 32px round button over the middle of the log, 24px above the bottom bar, coming in
-   over 120ms; while a turn runs a 40px pill of three dots, the arrow back under the pointer. */
-body[data-agent="Codex"] #toBottom {
-  right: auto;
-  left: 50%;
-  bottom: calc(var(--float-h, 0px) - var(--fade, 0px) + 24px);
-  width: 32px;
-  height: 32px;
-  transform: translateX(-50%);
-  animation: to-bottom-in 120ms ease-out;
-}
-@keyframes to-bottom-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-/* On a Claude Code or OpenCode page it is the Claude Code panel's new look's: a 28px round button over the middle of
-   the message box, 8px above it, raised over the log with a grey ring, and with an orange dot at its top right while
-   rows came in below (chat.js paintToBottom). */
-body:not([data-agent="Codex"]) #toBottom {
+/* On every agent's page it is the Claude Code panel's new look's: a 28px round button over the middle of the message
+   box, 8px above it, raised over the log with a grey ring, and with an orange dot at its top right, ringed in the
+   page's background, while rows came in below (chat.js paintToBottom). */
+body #toBottom {
   right: auto;
   left: 50%;
   bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);
@@ -6559,10 +6544,10 @@ body:not([data-agent="Codex"]) #toBottom {
   color: var(--at-ink-strong);
   box-shadow: none;
 }
-body:not([data-agent="Codex"]) #toBottom:hover {
+body #toBottom:hover {
   background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised);
 }
-body:not([data-agent="Codex"]) #toBottom.has-new::after {
+body #toBottom.has-new::after {
   content: '';
   position: absolute;
   top: -1px;
@@ -6571,26 +6556,7 @@ body:not([data-agent="Codex"]) #toBottom.has-new::after {
   height: 7px;
   border-radius: 50%;
   background: #d97757;
-}
-#toBottom .tb-dots {
-  display: none;
-  gap: 3px;
-}
-#toBottom .tb-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom {
-  width: 40px;
-  border-radius: 16px;
-}
-body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) .tb-dots {
-  display: inline-flex;
-}
-body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) > .codicon {
-  display: none;
+  box-shadow: 0 0 0 2px var(--page-bg);
 }
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
@@ -8410,54 +8376,5 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   overflow-wrap: anywhere;
 }
 
-/* Codex's page's notifications (chat.js toast): at the top of the page, in the middle, at most three, 8px apart. */
-.cx-toasts {
-  position: fixed;
-  top: 8px;
-  left: 50%;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(360px, calc(100vw - 16px));
-  transform: translateX(-50%);
-  pointer-events: none;
-  outline: none;
-}
-.cx-toast {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 12px;
-  border: 1px solid var(--vscode-widget-border, var(--rule));
-  border-radius: 8px;
-  background: var(--vscode-editorWidget-background, var(--page-bg));
-  color: var(--vscode-foreground);
-  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
-  pointer-events: auto;
-  animation: to-bottom-in 120ms ease-out;
-}
-.cx-toast-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.cx-toast-close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--vscode-icon-foreground, var(--vscode-foreground));
-  cursor: pointer;
-}
-.cx-toast-close:hover {
-  background: var(--vscode-toolbar-hoverBackground);
-}
 /* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }

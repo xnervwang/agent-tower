@@ -886,7 +886,7 @@
       x.addEventListener('click', () => { decide(); showUpgrade(null); });
       box.append(body, acts, x);
       wrap.append(box);
-      deps.dock.insertBefore(wrap, deps.form);
+      deps.dock.insertBefore(wrap, overBox());
       banner = wrap;
     }
 
@@ -950,7 +950,7 @@
         acts.append(x);
       }
       box.append(icon('dashboard'), words, acts);
-      deps.dock.insertBefore(box, deps.form);
+      deps.dock.insertBefore(box, overBox());
       upsellBox = box;
     }
 
@@ -1108,69 +1108,87 @@
 
     /* ---- the suggestion of Approve for me ---- */
 
-    /* Its row, as Codex's panel draws it over the message box: the question, why with Learn more., Keep manual
-       approvals and Approve for me ⏎, which takes the focus as the row appears, so Enter chooses it. Approve for me
-       puts the conversation in that mode; Keep manual approvals tells the host, which keeps it for every conversation,
-       and the suggestion is not shown again. Once one is chosen, or while the conversation is in Approve for me mode,
-       the row is gone, as Codex's card is. */
+    /* As Codex's panel draws it, in the message box's place, the message box hidden meanwhile with what is written in
+       it: the question with its shield, why with Learn more., and under a rule at its foot Keep manual approvals and
+       Approve for me ⏎, which takes the focus as the card appears, so Enter chooses it. Approve for me puts the
+       conversation in that mode; Keep manual approvals tells the host, which keeps it for every conversation, and the
+       suggestion is not shown again; either one puts the message box back. Its row in the log takes no room. The card
+       is the latest suggestion's, and none shows once that one is chosen or while the conversation is in Approve for me
+       mode. */
     let nudgeOff = false;
     let mode = '';
     const nudges = new Set();
+    /* The suggestion whose card is in the dock, or null. */
+    let nudgeShown = null;
     const ownsOther = (item) => !!item && item.kind === 'other' && (item.otherKind === NUDGE_KIND || item.otherKind === BUFFERING_KIND);
-    /* A row that appears now, rather than one drawn again from the log, takes the focus. */
+    /* A card that appears now, rather than one drawn again from the log, takes the focus. */
     const fresh = (item) => typeof deps.now === 'function' && Number(item && item.at) > 0 && Math.abs(deps.now() - Number(item.at)) < FRESH_MS;
+    /* What a banner over the message box goes before: the suggestion's card while it takes the message box's place. */
+    const overBox = () => (nudgeShown ? nudgeShown.card : deps.form);
+    /* The message box is hidden while a stop's banner closes it or the suggestion's card is in its place. */
+    const paintForm = () => { deps.form.hidden = !!(stopBox && stopBox.closes) || !!nudgeShown; };
     function createOther(entry, item) {
       if (item.otherKind === BUFFERING_KIND) { createBuffering(entry, item); return; }
       entry.cxOwn = true;
-      entry.el = el('div', 'cx-nudge');
-      const meta = el('div', 'meta');
-      entry.time = el('span', 'time');
-      meta.append(entry.time);
+      entry.el = el('div', 'cx-nudge-slot');
+      entry.el.hidden = true;
+      const card = el('div', 'cx-nudge-card');
+      card.setAttribute('role', 'group');
+      const body = el('div', 'cx-nudge-body');
       const head = el('div', 'cx-nudge-head');
       entry.title = el('span', 'cx-nudge-title');
       head.append(icon('shield'), entry.title);
       entry.text = el('div', 'cx-nudge-text');
+      body.append(head, entry.text);
       entry.actions = el('div', 'cx-nudge-actions');
       const keep = el('button', 'secondary', 'Keep manual approvals');
       keep.type = 'button';
       const approve = el('button', 'primary', 'Approve for me');
       approve.type = 'button';
       approve.append(el('kbd', 'cx-key', '⏎'));
-      keep.addEventListener('click', () => { entry.cxChoice = 'keep'; api.postMessage({ type: 'codexNudgeOff' }); paintNudge(entry); });
+      const chosen = (how) => { entry.cxChoice = how; paintNudgeCard(); deps.input.focus(); };
+      keep.addEventListener('click', () => { api.postMessage({ type: 'codexNudgeOff' }); chosen('keep'); });
       approve.addEventListener('click', () => {
-        entry.cxChoice = 'approve';
         api.postMessage({ type: 'setOption', id: 'mode', value: 'auto-review' });
         api.postMessage({ type: 'codexNudgeDismiss' });
-        paintNudge(entry);
-        deps.input.focus();
+        chosen('approve');
       });
       entry.actions.append(keep, approve);
       entry.approve = approve;
-      entry.el.append(meta, head, entry.text, entry.actions);
+      card.append(body, entry.actions);
+      entry.card = card;
       nudges.add(entry);
       fillOther(entry, item);
-      if (fresh(item) && !entry.el.hidden) setTimeout(() => { if (!entry.el.hidden) approve.focus(); }, 0);
+      if (fresh(item) && nudgeShown === entry) setTimeout(() => { if (nudgeShown === entry) approve.focus(); }, 0);
     }
     function fillOther(entry, item) {
       if (entry.buffering) { fillBuffering(entry, item); return; }
       entry.item = item;
-      if (typeof deps.stamp === 'function') entry.time.textContent = deps.stamp(item.at);
-      entry.title.textContent = item.title || 'Want fewer approval prompts?';
+      const title = item.title || 'Want fewer approval prompts?';
+      entry.title.textContent = title;
+      entry.card.setAttribute('aria-label', title);
       const words = nudgeText(item.text);
       entry.text.replaceChildren(...(words ? [words, ' '] : []), link(NUDGE_LEARN_WORDS, NUDGE_LEARN));
-      paintNudge(entry);
-    }
-    function paintNudge(entry) {
-      const chosen = entry.cxChoice || (mode === 'auto-review' ? 'approve' : '');
-      entry.el.hidden = !!chosen || nudgeOff;
+      paintNudgeCard();
     }
     /* A row the page has let go of (its log was drawn again) is forgotten. */
+    function letGo(e) {
+      if (e.el.isConnected) e.seen = true;
+      else if (e.seen) { nudges.delete(e); return true; }
+      return false;
+    }
+    function paintNudgeCard() {
+      let latest = null;
+      for (const e of nudges) if (!e.buffering && !letGo(e)) latest = e;
+      const show = latest && !latest.cxChoice && !nudgeOff && mode !== 'auto-review' ? latest : null;
+      if (nudgeShown && nudgeShown !== show) nudgeShown.card.remove();
+      if (show && show !== nudgeShown) deps.dock.insertBefore(show.card, deps.form);
+      nudgeShown = show;
+      paintForm();
+    }
     const paintNudges = () => {
-      for (const e of nudges) {
-        if (e.el.isConnected) e.seen = true;
-        else if (e.seen) { nudges.delete(e); continue; }
-        if (e.buffering) paintBuffering(e); else paintNudge(e);
-      }
+      for (const e of nudges) if (e.buffering && !letGo(e)) paintBuffering(e);
+      paintNudgeCard();
     };
 
     /* ---- the row of a reply Codex holds back for a safety check ---- */
@@ -1271,8 +1289,7 @@
       if (stopBox && stopBox.dataset.key === key) { paintFeedback(); return; }
       if (stopBox) stopBox.remove();
       stopBox = null;
-      deps.form.hidden = false;
-      if (!b) return;
+      if (!b) { paintForm(); return; }
       const how = STOP_BANNERS[b.kind];
       const box = el('div', `cx-stop cx-stop-${b.kind}`);
       box.dataset.key = key;
@@ -1304,10 +1321,11 @@
         acts.append(x);
       }
       box.append(icon(how.icon), text, acts);
-      deps.dock.insertBefore(box, deps.form);
-      if (how.closes) deps.form.hidden = true;
+      deps.dock.insertBefore(box, overBox());
       stopBox = box;
+      stopBox.closes = !!how.closes;
       stopBox.feedback = feedback;
+      paintForm();
       paintFeedback();
     }
 
@@ -1403,6 +1421,7 @@
       /* The background agents panel follows the log: which sub-agents the latest turn started, and what waits. */
       if (agentsPart) agentsPart.paint(entries);
       if (askPart) askPart.paint(entries);
+      paintNudgeCard();
     }
 
     /* ---- the agent map's Background processes ---- */
@@ -1522,7 +1541,7 @@
         }
         box.append(grid);
       }
-      deps.dock.insertBefore(box, deps.form);
+      deps.dock.insertBefore(box, overBox());
       statusBox = box;
     }
 

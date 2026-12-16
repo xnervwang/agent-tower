@@ -104,6 +104,7 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
   /* The reading on its own: a database whose entry is not JSON, or has no colours, gives none. */
   let earlier = null;
   try { earlier = require(path.join(dir, 'earlier-colors.js')); } catch (e) { bad(`earlier-colors.js: ${e.message}`); return; }
+  eq([...earlier.COLORS], [...require(path.join(dir, '..', '..', 'session-store.js')).COLORS], 'the colours it takes are the ones the shared session list knows');
   const bare = path.join(top, 'User2');
   const bareStorage = path.join(bare, 'globalStorage', 'xnervwang.agent-tower', 'codex');
   fs.mkdirSync(bareStorage, { recursive: true });

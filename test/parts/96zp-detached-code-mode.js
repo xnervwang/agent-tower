@@ -140,7 +140,6 @@ module.exports = async ({ eq, tmp, root }) => {
     drop(FP(10));
     clock += 1000;
     await part.engine.scanLeftRunning();
-    await flush();
     clock += bg.BATCH_QUIET_MS;
     await part.engine.scanLeftRunning();
     await flush();

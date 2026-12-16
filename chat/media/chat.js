@@ -481,9 +481,6 @@
     const tip = agent === 'Codex' ? OPEN_TIPS[lang] || OPEN_TIPS.en : w.tip;
     return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip } : { pre: w.none, name: '', post: '', full: w.none, tip };
   }
-  /* Whether `text` is the message that asks Codex to implement its plan, in Codex's own words, which Codex's page does
-     not let the user edit. */
-  const implementsPlan = (text) => { const t = String(text || ''); return t === 'Please implement the plan.' || t.startsWith('PLEASE IMPLEMENT THIS PLAN:'); };
   /* What Codex Plus says over the name of a conversation that a click opens, a supervisor's too. */
   const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
@@ -1768,7 +1765,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue };
 }));
 
 (function () {
@@ -5983,7 +5980,7 @@
     }
     if (entry.editBtn) {
       const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
-      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing && !P.implementsPlan(entry.item.text));
+      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
     }
   }
   /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
@@ -9669,7 +9666,14 @@
     paintImplement();
   }
   /* Implement this plan? over the box, for the plan the last turn proposed in plan mode; only the log's rows after
-     your last message are read. */
+     your last message are read. While it asks, the plan's row has the ringed dot of a row that waits for your answer
+     (data-asked, an attribute, which the row's class drawn anew leaves), as the Claude Code panel's new look rings the
+     row of a plan it asks you to accept; and the plan opens beside the conversation, the focus left here, as that panel
+     opens it with the question: once for each plan, and only for one a turn proposed while the page was open
+     (T.opensPlanBeside). A sub-agent's page that takes no message shows no question. */
+  let askedPlanRow = null;
+  let implementSawWork = false;
+  const plansOpened = new Set();
   function paintImplement() {
     const tail = [];
     for (let i = ordered.length - 1; i >= 0; i--) {
@@ -9678,7 +9682,17 @@
       tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state });
       if (it.kind === 'user') break;
     }
+    if (head && head.status !== 'idle') implementSawWork = true;
     const id = caps.implementPlan ? T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered }) : '';
+    const row = id && !document.body.classList.contains('cx-child-ro') ? nodes.get(id) : null;
+    const rowEl = row && row.planRow ? row.el : null;
+    if (askedPlanRow && askedPlanRow !== rowEl) delete askedPlanRow.dataset.asked;
+    if (rowEl) rowEl.dataset.asked = 'true';
+    askedPlanRow = rowEl;
+    if (rowEl && T.opensPlanBeside(id, { live: implementSawWork, opened: plansOpened })) {
+      plansOpened.add(id);
+      if (row.item && row.item.text) api.postMessage({ type: 'cxShowPlan', text: row.item.text, beside: true });
+    }
     if (implementBox.dataset.plan === id && implementBox.hidden === !id) return;
     implementBox.dataset.plan = id;
     implementBox.hidden = !id;
@@ -9762,44 +9776,14 @@
     if (CH) CH.paint();
   }
 
-  function showNote(text) {
-    if (AGENT === 'Codex') { if (text) toast(text); return; }
+  /* Codex's page says these in its notifications at the top of the page, where its prompts are, each at a level
+     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). */
+  function showNote(text, level) {
+    if (AGENT === 'Codex' && window.CodexMcpReauth) { window.CodexMcpReauth.notify({ el, icon }, text, level); return; }
     noteEl.textContent = text;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
-  }
-  /* Codex's page says these in its notifications: a region at the top of the page, named Notifications alt+T, which
-     Alt+T puts the focus in, holding at most TOASTS_MAX notes one under the other, each gone after TOAST_MS or on its
-     close button. */
-  const TOASTS_MAX = 3, TOAST_MS = 4000;
-  let toasts = null;
-  function toast(text) {
-    if (!toasts) {
-      toasts = el('section', 'cx-toasts');
-      toasts.setAttribute('role', 'region');
-      toasts.setAttribute('aria-label', 'Notifications alt+T');
-      toasts.tabIndex = -1;
-      document.body.appendChild(toasts);
-      document.addEventListener('keydown', (e) => {
-        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || String(e.key).toLowerCase() !== 't' || !toasts.firstChild) return;
-        e.preventDefault();
-        (toasts.querySelector('button') || toasts).focus();
-      });
-    }
-    const note = el('div', 'cx-toast');
-    note.setAttribute('role', 'status');
-    const words = el('span', 'cx-toast-text', text);
-    const close = el('button', 'cx-toast-close');
-    close.type = 'button';
-    close.setAttribute('aria-label', 'Close');
-    close.appendChild(icon('close'));
-    const drop = () => { clearTimeout(note._timer); note.remove(); };
-    close.addEventListener('click', drop);
-    note.append(words, close);
-    note._timer = setTimeout(drop, TOAST_MS);
-    toasts.appendChild(note);
-    while (toasts.children.length > TOASTS_MAX) { clearTimeout(toasts.firstChild._timer); toasts.firstChild.remove(); }
   }
 
   /* The pill under the message box for what the editor offers (composer.js contextPill), or null. None while the IDE
@@ -9881,8 +9865,8 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    /* A Codex page's own cards go with them: the file ranges an @ named and a long paste sent as a file. */
-    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
+    /* A Codex page's own cards go with them: the file ranges an @ named. */
+    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips);
     renderCtx();
     paintSend();
   }
@@ -10079,7 +10063,6 @@
   });
 
   input.addEventListener('paste', (e) => {
-    if (CM && CM.onPaste(e)) return;
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
     if (!files.length) return;
@@ -10746,7 +10729,7 @@
     const msg = { type: 'send', text };
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
-    /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
+    /* A Codex message goes without the tokens of the selections that go with it as cards. */
     if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
     /* A Claude Code message names its files as the words do, as the Claude Code panel sends it: the program reads each
        mention itself, so the file does not go with it again. */
@@ -11182,26 +11165,19 @@
   const toBottom = $('toBottom');
   /* Named as the Claude Code panel's new look names its button, on every agent's page. */
   if (toBottom) { toBottom.title = 'Jump to bottom'; toBottom.setAttribute('aria-label', 'Jump to bottom'); }
-  /* A Codex page shows it once the log is more than CX_TO_BOTTOM px from its end, over the middle of the log as the
-     Claude Code panel places it; while a turn runs it holds three dots (chat.css). */
-  const CX_TO_BOTTOM = 112;
-  if (toBottom && AGENT === 'Codex') {
-    const dots = el('span', 'tb-dots');
-    for (let i = 0; i < 3; i++) dots.appendChild(el('span', 'tb-dot'));
-    toBottom.appendChild(dots);
-  }
-  /* Rows that came in while the log was away from its end mark the button with a dot (chat.css), as the Claude Code
-     panel's new look marks it; the mark goes once the log is back at its end. */
+  /* Rows that came in while the log was away from its end mark the button with a dot (chat.css) and its name, as the
+     Claude Code panel's new look marks it; the mark goes once the log is back at its end. */
   let newBelow = false;
   const paintToBottom = () => {
     if (!toBottom) return;
-    toBottom.hidden = AGENT === 'Codex' ? log.scrollHeight - log.scrollTop - log.clientHeight <= CX_TO_BOTTOM
-      : atBottom();
+    toBottom.hidden = atBottom();
     if (atBottom()) newBelow = false;
-    toBottom.classList.toggle('has-new', AGENT !== 'Codex' && newBelow && !toBottom.hidden);
+    const news = newBelow && !toBottom.hidden;
+    toBottom.classList.toggle('has-new', news);
+    toBottom.title = news ? 'Jump to bottom: new messages' : 'Jump to bottom';
   };
   const noteBelow = () => {
-    if (AGENT === 'Codex' || stick) return;
+    if (stick) return;
     newBelow = true;
     paintToBottom();
   };
@@ -11577,7 +11553,7 @@
       for (const e of nodes.values()) if (e.markBtn) paintMark(e);
       renderSide();
     } else if (m.type === 'note') {
-      showNote(typeof m.text === 'string' ? m.text : '');
+      showNote(typeof m.text === 'string' ? m.text : '', m.level);
     } else if (m.type === 'unsent') {
       /* Messages of yours that were not sent, as Claude Code's panel gives one back: into an empty message box, or else
          kept for Up in the empty box; either way the page says so. */
@@ -11753,8 +11729,6 @@
         paintSend();
       }
       input.focus();
-    } else if (m.type === 'pastedFile') {
-      if (CM) CM.pasteAnswered(m);
     } else if (m.type === 'selection') {
       applySelection(m.label, m.context);
     } else if (m.type === 'selectionAdded' && m.item) {

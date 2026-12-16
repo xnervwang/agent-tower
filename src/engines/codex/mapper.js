@@ -350,6 +350,9 @@ const fileCardOf = (f) => documentCardOf(f) || (f.startLine
   ? { kind: 'selection', name: `${f.name}:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}`, path: f.path }
   : { kind: f.pasted ? 'paste' : 'file', name: f.name, path: f.path });
 
+/* A mention of a plugin or an app (plugin://<id>, app://<id>): the message's words already name it, as Codex's page
+   shows it within them, so it is no file card. */
+const namesNoFile = (p) => /^(?:plugin|app):\/\//.test(String(p || ''));
 function userInputOf(content) {
   const text = [];
   const attachments = [];
@@ -359,7 +362,9 @@ function userInputOf(content) {
       const named = mentionsOf(c.text);
       if (named) { text.push(named.words); attachments.push(...named.files.map(fileCardOf)); } else text.push(c.text);
     } else if ((c.type === 'localImage' && c.path) || c.type === 'image') attachments.push(imageOf(c));
-    else if ((c.type === 'mention' || c.type === 'skill') && c.path) attachments.push({ kind: 'file', name: c.name || String(c.path).split(/[\\/]/).pop(), path: c.path });
+    else if ((c.type === 'mention' || c.type === 'skill') && c.path && !(c.type === 'mention' && namesNoFile(c.path))) {
+      attachments.push({ kind: 'file', name: c.name || String(c.path).split(/[\\/]/).pop(), path: c.path });
+    }
   }
   return { text: text.join('\n'), attachments };
 }

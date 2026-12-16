@@ -958,8 +958,8 @@ function start(context, log, gate, channel, core) {
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
     /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
-    /* Its log's conversation detail mode, and Retry under a turn a busy server failed (src/host/codex-timeline.js). */
-    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv });
+    /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
+    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
     /* The answers to the model's questions in a reply, sent at once (src/host/codex-ask.js). */
     if (cxComposer) require('./src/host/codex-ask').answerPage(cxComposer, { conversation: conv, post: (m) => chat.post(m), log });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
@@ -990,8 +990,8 @@ function start(context, log, gate, channel, core) {
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
         const codex = engine === 'codex';
-        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename, /archive or
-           /extension-settings, which Codex's own page does not have either: Codex's Rename is in its header. The
+        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename or /archive,
+           which Codex's own page does not have either: Codex's Rename is in its header. The
            sidebar's Codex conversation that waits for its first message has /rename, as Claude Code's new conversation
            page has, for its page draws no header (nameStandby). */
         const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
@@ -1013,7 +1013,8 @@ function start(context, log, gate, channel, core) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
-        if (!codex) list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
+        /* Every agent's page opens this extension's settings, as the Claude Code panel's Settings section does. */
+        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
         list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
@@ -1425,16 +1426,26 @@ function start(context, log, gate, channel, core) {
     }
     return staging;
   };
-  /* Whether conversation `id` of `engine` is to be archived now: a Codex one once the user says so (archiveQuestion),
-     its running turn stopped first; any other at once. */
+  /* Whether conversation `id` of `engine` is to be archived now: a Codex one that runs or has a wake-up once the user
+     says so (archiveQuestion), its running turn stopped and its wake-up removed first, so that neither goes on in the
+     archived conversation; any other at once. */
   const archiveAsked = async (id, engine) => {
     const live = id ? manager.get(id) : null;
     const running = !!live && (live.state === 'working' || live.state === 'waiting');
-    const asked = archiving.archiveQuestion(engine, running);
+    let codex = null;
+    if (engine === 'codex' && id) { try { codex = backend.engine('codex'); } catch (_) { codex = null; } }
+    const wakeup = await archiving.hasWakeup(codex, id);
+    const asked = archiving.archiveQuestion(engine, running, wakeup);
     /* Without a conversation or a way to archive it, archiveHere() says why at once. */
     if (!asked || !id || !archiving.canArchive(core)) return true;
     if ((await showModal('warning', asked.question, asked.detail, asked.button)) !== asked.button) return false;
     if (running) { try { if (typeof live.conversation.abort === 'function') await live.conversation.abort(); } catch (_) { /* already stopped */ } }
+    /* The one asked about, or one a running turn set while the question was open: archiving removes it, as Codex's
+       removes the chat's scheduled task. Left in place, it would go on waking the archived conversation. */
+    if (wakeup || await archiving.hasWakeup(codex, id)) {
+      const gone = await archiving.removeWakeup(codex, id);
+      if (gone.error) { fail("Couldn't archive the conversation", new Error(`its wake-up could not be removed: ${gone.error}`)); return false; }
+    }
     return true;
   };
   /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
