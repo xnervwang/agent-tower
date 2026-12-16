@@ -7797,14 +7797,17 @@
    * the conversation waits for the user and green otherwise. The dialog covers the page: this conversation's own card,
    * then a section for its subagents and one for the work it left running. Each card has a dot, a title, and a line
    * with its kind, its pid and its start time. Under each running card is a Stop button, greyed out and saying why
-   * where that entry cannot be stopped from here. A click on a background command's card shows it in the conversation;
-   * a run's card is not a link.
+   * where that entry cannot be stopped from here. A click on a Codex conversation's background command shows it in the
+   * conversation; a run's card is not a link.
    *
    * Each engine's subagents are drawn as its own panel draws them. A Codex conversation's, as Codex Plus does: a
    * "Sub-agents" section, an envelope on one with a reply nobody has read, no Stop, and a click that opens it in a tab.
    * A Claude Code or OpenCode conversation's, as the Claude Code panel does: the conversation's card says "Main agent"
    * and the model's name, and a click on a subagent's card shows its details in the list's place, with its Stop agent;
-   * Esc or the back button there goes back to the list.
+   * Esc or the back button there goes back to the list. Its background tasks are drawn the same way: a row without a
+   * frame, with its title over its kind, how long it has run at the right and a chevron, whose details hold its state,
+   * the command it runs, its output and its Stop (agent-map-detail.js, which also gives a Claude Code page's pill its
+   * words).
    *
    * A Codex conversation also has a section for its wake-up and one for its goal, as Codex Plus draws them, each only
    * when the map has it: a click on the card opens the prompt or the objective under it, and the buttons under the card
@@ -7895,6 +7898,15 @@
   let mapDetail = '';
   let listScroll = 0;
   let mapTicker = null;
+  /* The parts drawn as the Claude Code panel draws them (agent-map-detail.js): without it the cards keep the look below. */
+  const MX = window.ChatMapDetail || null;
+  /* The keys of the background tasks whose Stop failed, which their details say until the entry is gone or Stop is
+     clicked again; the keys of those whose Output is shut; and whether the output shown was scrolled to its end. */
+  const stopFailed = new Set();
+  const outShut = new Set();
+  let outAtEnd = true;
+  /* Asks the extension for the output of the background task whose details show ('taskOutput'). */
+  const outputs = MX ? MX.outputs({ post: (msg) => api.postMessage(msg), draw: paintOutput, seen: () => document.visibilityState !== 'hidden' }) : null;
   const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
   const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec),
@@ -8020,12 +8032,14 @@
     /* A background command the engine names by its description (Claude Code's) has its command line on its hover. */
     const notes = [cutTo(e.kind === 'command' && e.commandLine ? String(e.commandLine) : cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
+    /* A Claude Code or OpenCode conversation's background task is a row that opens its details (taskRow); a Codex
+       conversation's keeps the card Codex's own panel draws, with its Stop under it. */
+    if (e.kind === 'command' && MX && AGENT !== 'Codex') return taskRow(e, title, notes);
     if (row) notes.push('Click to show it in the conversation.');
-    /* A Claude Code conversation's background task is named by its kind, as the Claude Code panel names it. */
-    const kind = AGENT === 'Claude Code' && e.kind === 'command' ? TASK_WORDS[e.taskKind] || String(e.taskKind || 'shell').replace(/_/g, ' ') : MAP_WORDS[e.kind] || e.kind;
+    const kind = kindOf(e);
     const lead = [kind, e.kind === 'claudeBg' && e.job ? `job ${e.job}` : '', e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
-    /* A Claude Code conversation's background command says how long it has run, as Claude Code Plus writes it; the rest
-       say when they started. */
+    /* Without agent-map-detail.js, a Claude Code conversation's background command says how long it has run, as Claude
+       Code Plus writes it; the rest say when they started. */
     const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
     const meta = ran ? tickedMeta(() => [...lead, C.spanText(Math.max(0, hostNow() - e.startMs))]) : timedMeta(lead, e.startMs);
     const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title, meta, notes.filter(Boolean).join('\n'));
@@ -8033,6 +8047,96 @@
     if (e.kind === 'run' && !e.sessionId) c.classList.add('bg-unknown');
     if (row) c.dataset.item = row;
     return withStop(c, e);
+  }
+  /* What an entry of the map is, on its card: a Claude Code conversation's background task by its kind, as the Claude
+     Code panel names it ("shell", "monitor"), the rest by what they are ("background command", "opencode run"). */
+  function kindOf(e) {
+    return AGENT === 'Claude Code' && e.kind === 'command' ? TASK_WORDS[e.taskKind] || String(e.taskKind || 'shell').replace(/_/g, ' ') : MAP_WORDS[e.kind] || e.kind;
+  }
+  /* Card `c`, whose second line is `meta`, laid out as the Claude Code panel lays out the row of a subagent or a
+     background task (agent-map-detail.css): the second line keeps the first of its parts, or `first` in their place;
+     `nums()`, how long it has run and its tokens, goes at the right, one over the other; a chevron ends it. */
+  function asRow(c, meta, nums, first) {
+    if (typeof meta.parts === 'function') {
+      const all = meta.parts;
+      meta.parts = () => (first ? [first] : all().slice(0, 1));
+      metaParts(meta, meta.parts());
+    }
+    const right = tickedMeta(nums);
+    right.classList.add('map-nums');
+    const go = el('span', 'map-go');
+    go.append(icon('chevron-right'));
+    c.classList.add('map-row');
+    c.append(right, go);
+    hoverOn(c, [cardTitle(c, meta), nums().filter(Boolean).join(' · ')].filter(Boolean).join(' · '));
+  }
+  /* A background task of a Claude Code or OpenCode conversation, drawn as the Claude Code panel draws one: its title
+     over its kind, how long it has run at the right, and a click that shows its details in the list's place, where its
+     Stop is (taskDetail). Its hover text has its command line and its pid. */
+  function taskRow(e, title, notes) {
+    const meta = el('span', 'map-meta');
+    metaParts(meta, [kindOf(e)]);
+    const c = mapCard('shell', 'working', title, meta, [...notes, e.pid ? `pid ${e.pid}` : '', 'Click for its details.'].filter(Boolean).join('\n'));
+    asRow(c, meta, () => MX.taskNumbers(e, hostNow()));
+    c.dataset.detail = e.key;
+    const w = el('div', 'map-item');
+    w.dataset.key = e.key;
+    w.append(c);
+    return w;
+  }
+  /* The background task whose details show in the list's place, from map `m`, or null. */
+  function detailTask(m) {
+    if (!mapDetail || !MX || AGENT === 'Codex' || !m) return null;
+    return listOf(m.background).find((x) => x.key === mapDetail && x.kind === 'command') || null;
+  }
+  /* A background task's details, in the Claude Code panel's order: how it is doing, its kind and how long it has run;
+     the command it runs; its output, once the extension has said what it is; the buttons that show its call in the
+     conversation and stop it; and what a Stop that failed says. */
+  function taskDetail(e) {
+    const out = [tickedMeta(() => [el('span', 'map-state', stopping.has(e.key) ? 'Stopping…' : 'Running'), kindOf(e), MX.taskNumbers(e, hostNow())[0]].filter(Boolean))];
+    const cmd = MX.commandOf(e, AGENT);
+    if (cmd) out.push(el('pre', 'map-cmdline', `$ ${cmd}`));
+    /* Only for a command whose output the extension can read: the part shows once the extension has answered. */
+    if (e.outputFile && outputs) {
+      const slot = el('div', 'map-out-slot');
+      slot.dataset.key = e.key;
+      const part = MX.outputPart(outputs.of(e.key), { el, icon, key: e.key, open: !outShut.has(e.key) });
+      if (part) slot.append(part);
+      out.push(slot);
+      outputs.follow(e.key, true);
+    }
+    const acts = el('div', 'map-acts');
+    const row = rowOf(e);
+    if (row) {
+      const show = el('button', 'map-act map-show', 'Show in conversation');
+      show.type = 'button';
+      show.dataset.item = row;
+      show.title = 'Closes the map and shows the call that started it.';
+      acts.append(show);
+    }
+    const stop = stopButton(e, 'Stop');
+    stop.dataset.busy = 'Stopping…';
+    if (stopping.has(e.key)) stop.textContent = 'Stopping…';
+    acts.append(stop);
+    out.push(acts);
+    if (stopFailed.has(e.key)) {
+      const failed = el('div', 'map-task-fail', MX.STOP_FAILED);
+      failed.setAttribute('role', 'alert');
+      out.push(failed);
+    }
+    const box = el('div', 'map-sub map-task-detail');
+    box.append(...out);
+    return box;
+  }
+  /* The Output part of the details of task `key`, drawn again where it is, so that the rest of the details stay as they
+     are; the output stays at its end while it was scrolled there. */
+  function paintOutput(key) {
+    const slot = [...bgList.querySelectorAll('.map-out-slot')].find((s) => s.dataset.key === key);
+    if (!slot || !MX || !outputs) return;
+    const part = MX.outputPart(outputs.of(key), { el, icon, key, open: !outShut.has(key) });
+    slot.replaceChildren(...(part ? [part] : []));
+    const pre = slot.querySelector('pre.map-out-text');
+    if (pre && outAtEnd) pre.scrollTop = pre.scrollHeight;
   }
   /* A subagent's card. A Codex conversation's are drawn as Codex Plus draws them: the dot (green while it works, a
      green ring while only work it started runs, red while it waits, none once it has stopped), "active now" or
@@ -8050,6 +8154,9 @@
       const c = mapCard('subagent', waiting ? 'waiting' : subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
       /* While its step shows in place of Working, the word is still there for a screen reader, as on the panel's card. */
       if (!e.ended && !waiting && subStep(e)) c.querySelector('.map-line').append(el('span', 'map-said', 'Working'));
+      /* A row, as on the panel: how it is doing at the left, how long it has run and its tokens at the right. One that
+         handed back its report while a command of its own runs waits on that work (the map's `parked`). */
+      if (MX) asRow(c, meta, () => MX.subNumbers(e, hostNow(), C.tokenText), !e.ended && !waiting && e.parked === true ? MX.PARKED : '');
       c.dataset.detail = e.key;
       return c;
     }
@@ -8343,6 +8450,19 @@
       dlg.append(top, body);
       return dlg;
     }
+    const task = detailTask(m);
+    if (task) {
+      /* A background task's details, drawn the same way. */
+      const back = el('button', 'map-back');
+      back.type = 'button';
+      back.title = 'Back to the agent map';
+      back.setAttribute('aria-label', 'Back to the agent map');
+      back.append(icon('chevron-left'));
+      top.append(back, el('span', 'map-dot dot-working'), el('h3', 'map-title', cutTo(C.commandTitle(String(task.command || '')) || kindOf(task), CMD_SHOWN)), shut);
+      body.append(taskDetail(task));
+      dlg.append(top, body);
+      return dlg;
+    }
     top.append(el('h3', 'map-title', 'Agent map'), shut);
     const wakes = listOf(m.wakeups);
     body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
@@ -8397,8 +8517,14 @@
   function drawMap() {
     const m = C.pillMap(shownMap(agentMap), inTurn, head);
     bgEl.hidden = !m;
-    /* The details of a subagent the map no longer lists give way to the list. */
-    if (mapDetail && !(m && listOf(m.subagents).some((s) => s.key === mapDetail))) mapDetail = '';
+    /* The details of a subagent or a background task the map no longer lists give way to the list; the output of a task
+       is asked for only while its details show. */
+    if (mapDetail && !(m && (listOf(m.subagents).some((s) => s.key === mapDetail) || detailTask(m)))) mapDetail = '';
+    if (outputs && !detailTask(m)) outputs.stop();
+    if (stopFailed.size) {
+      const keys = new Set(entriesOf(m).map((x) => x.key));
+      for (const k of [...stopFailed]) if (!keys.has(k)) stopFailed.delete(k);
+    }
     if (!m) {
       bgEl.open = false;
       bgList.replaceChildren();
@@ -8409,6 +8535,8 @@
     const dot = C.mapDot(m, inTurn, failures, AGENT) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);
+    /* A Claude Code page counts its work as Claude Code Plus does over Claude Code's own count (agent-map-detail.js). */
+    if (AGENT === 'Claude Code' && MX) bgSum.textContent = MX.pillWords(m, inTurn, failures);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
        where it says something of the work. A Codex page (CT) keeps its words. */
     const tip = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || PILL_TITLE[dot] : PILL_TITLE[dot];
@@ -8429,6 +8557,8 @@
     bgList.replaceChildren(mapDialog(m));
     const body = bgList.querySelector('.map-body');
     if (body) body.scrollTop = scrolled;
+    const output = bgList.querySelector('pre.map-out-text');
+    if (output && outAtEnd) output.scrollTop = output.scrollHeight;
     if (focused) bgList.querySelector('.map-dialog').focus();
     snapMap();
   }
@@ -8458,8 +8588,9 @@
     if (mapTicker) clearInterval(mapTicker);
     mapTicker = bgEl.open ? setInterval(tickMap, mapDetail ? 1000 : MAP_TICK_MS) : null;
   }
-  /* Shows the details of the subagent `key`, or the list again for ''. */
+  /* Shows the details of the subagent or background task `key`, or the list again for ''. */
   function showDetail(key) {
+    if (key !== mapDetail) outAtEnd = true;
     mapDetail = key;
     drawMap();
     setMapTicker();
@@ -8500,11 +8631,22 @@
     }
     const transcript = e.target.closest('.map-transcript');
     if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0, transcript: true }); return; }
+    /* A background task's Output opens and shuts, and stays so while its details show. */
+    const outHead = e.target.closest('.map-out-head');
+    if (outHead) {
+      const key = outHead.dataset.key || '';
+      if (outShut.has(key)) outShut.delete(key); else outShut.add(key);
+      paintOutput(key);
+      return;
+    }
     const stop = e.target.closest('.map-stop');
     if (stop) {
       const key = stop.dataset.key || '';
       if (!key || stop.disabled || stop.getAttribute('aria-disabled') === 'true' || stopping.has(key)) return;
       stopping.add(key);
+      /* What a Stop that failed before said goes until this one has failed too. */
+      stopFailed.delete(key);
+      for (const f of bgList.querySelectorAll('.map-task-fail')) f.remove();
       stop.disabled = true;
       stop.title = 'Stopping…';
       if (stop.dataset.busy) stop.textContent = stop.dataset.busy;
@@ -8529,6 +8671,20 @@
     if (entry.childC && entry.childC.details) entry.childC.details.open = true;
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
+  });
+  /* Whether the output in a background task's details is scrolled to its end, where new output keeps it. */
+  bgList.addEventListener('scroll', (e) => {
+    const t = e.target;
+    if (t && t.matches && t.matches('pre.map-out-text')) outAtEnd = t.scrollHeight - t.scrollTop - t.clientHeight < 4;
+  }, true);
+  /* The extension's answers for a background task's details: its output ('taskOutput'), and a Stop that failed, which the
+     details then say. The page's own handler further down draws the map again after a failed Stop, so the failure is
+     noted here first. */
+  window.addEventListener('message', (e) => {
+    const m = e && e.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'taskOutput' && outputs) outputs.answer(m);
+    else if (m.type === 'stopWork' && m.ok !== true && m.key) stopFailed.add(String(m.key));
   });
 
   /* ---------- the box over the context ring ---------- */

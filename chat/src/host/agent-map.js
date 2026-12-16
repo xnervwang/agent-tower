@@ -11,7 +11,8 @@
  * (src/host/detached.js for OpenCode, the conversation's detached() for Codex) gives the commands that left the agent
  * (`detached`), OpenCode's `opencode run`s (`runs`) and Codex's `codex exec`s (`codexExec`). A Codex conversation also
  * has its wake-up (`wakeups`, src/engines/codex/wakeup.js) and its goal (`goal`, src/engines/codex/goals.js), which the
- * host passes in. Nothing here reads the disk.
+ * host passes in. Nothing here reads the disk but taskOutputOf(), which reads the end of the file a background command's
+ * output goes to, for its details on the page.
  *
  * `codexExec`, `wakeups` and `goal` are in the map only when it has some, so a map without them has the fields it
  * always had. Each list is oldest first. In each entry of background, detached, runs, codexExec and subagents:
@@ -37,11 +38,14 @@
  *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
  *              armed (whether it will be delivered) }
  *   subagents  also the background subagents that ended with a report: `ended` true, `status`, `summary`, `endMs`, and
- *              `tokens` when the engine counted them; a running one has its `tokens` so far when the engine counts them;
- *              either has `transcript`, the file of its own transcript, when the engine names it, and `model`, the
- *              model it runs on, when the engine names that
+ *              `tokens` when the engine counted them; a running one has its `tokens` so far when the engine counts them,
+ *              and `parked` true while it has handed back its report and a command of its own still runs, when the
+ *              snapshot says so (its `parked`); either has `transcript`, the file of its own transcript, when the engine
+ *              names it, and `model`, the model it runs on, when the engine names that
  *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it;
- *              one whose `command` is its description has `commandLine`, the command it runs, when the engine gives it
+ *              one whose `command` is its description has `commandLine`, the command it runs, when the engine gives it;
+ *              `outputFile`, the file its output goes to, when the snapshot names it (its `output`), which the page's
+ *              details of the task ask taskOutputOf() for
  *
  * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
  * mapOf) when it lists them: every one Codex has not archived, finished ones too, each with `dot` (working, waiting,
@@ -55,6 +59,7 @@
  * 'clear').
  */
 
+const fs = require('fs');
 const { dotOf } = require('./plan-asks');
 
 const TYPE = 'agentMap';
@@ -85,6 +90,8 @@ const MAX_LINE = 2000;
 const MAX_NAME = 200;
 /* A goal's objective and a wake-up's prompt, which the dialog shows whole when its card is opened. */
 const MAX_TEXT = 10000;
+/* The most of the end of a background command's output that its details show. */
+const MAX_OUTPUT_TAIL = 64 * 1024;
 
 const num = (v) => {
   const n = Number(v);
@@ -117,8 +124,11 @@ function entryOf(kind, x, stops) {
 }
 
 const objects = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+const absolute = (p) => /^(?:\/|[A-Za-z]:[\\/])/.test(p);
 /* A subagent's transcript, an absolute path the engine named, which its details open. */
-const transcriptOf = (b) => { const p = str(b.transcript, 1000); return /^(?:\/|[A-Za-z]:[\\/])/.test(p) ? { transcript: p } : {}; };
+const transcriptOf = (b) => { const p = str(b.transcript, 1000); return absolute(p) ? { transcript: p } : {}; };
+/* The file a background command's output goes to, an absolute path the snapshot named (its `output`). */
+const outputOf = (b) => { const p = str(b.output, 1000); return absolute(p) ? { outputFile: p } : {}; };
 /* The model a subagent runs on, as the engine names it (Claude Code's `message.model`), which its details name. */
 const subModelOf = (b) => { const m = str(b.model, 200); return m ? { model: m } : {}; };
 const newestLast = (a, b) => (a.endMs || a.startMs) - (b.endMs || b.startMs);
@@ -185,13 +195,13 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const scan = Array.isArray(found) ? { detached: found } : found && typeof found === 'object' ? found : {};
   const background = own.filter((b) => b.kind === 'command')
     .map((b) => ({ ...entryOf('command', { id: b.id, pid: b.pid, command: b.title, startMs: b.since }, stops), ...(str(b.taskKind, 40) ? { taskKind: str(b.taskKind, 40) } : {}),
-      ...(str(b.command, MAX_LINE) ? { commandLine: str(b.command, MAX_LINE) } : {}) }))
+      ...(str(b.command, MAX_LINE) ? { commandLine: str(b.command, MAX_LINE) } : {}), ...outputOf(b) }))
     .sort(order);
   /* A Codex conversation that lists its subagents gives them all, the finished ones too; otherwise those that run, and
      the background subagents that ended with a report. */
   const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
     : [...own.filter((b) => b.kind === 'subagent').map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops),
-      ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b) })).sort(order),
+      ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b), ...(b.parked === true ? { parked: true } : {}) })).sort(order),
       ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
         ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt),
         ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b) })).sort(newestLast)];
@@ -253,4 +263,38 @@ function find(map, key) {
   return null;
 }
 
-module.exports = { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, REPORTED_STOPS, SUBAGENT_STOPS, GOAL_ACTIONS, TYPE };
+/* The end of file `file`, at most `max` bytes of it: { text, size (the file's), read (how much of its end text is) }; a
+   file not written yet is empty; null when it cannot be read. */
+function tailOf(file, max = MAX_OUTPUT_TAIL) {
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const n = Math.max(0, Math.min(size, Math.floor(max)));
+    const buf = Buffer.alloc(n);
+    const got = n ? fs.readSync(fd, buf, 0, n, size - n) : 0;
+    return { text: buf.subarray(0, got).toString('utf8'), size, read: got };
+  } catch (e) {
+    return e && e.code === 'ENOENT' ? { text: '', size: 0, read: 0 } : null;
+  } finally {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (_) { /* already closed */ } }
+  }
+}
+
+/*
+ * The answer to the page's 'taskOutput' { key }: the end of the output of background command `key` of `map`, from the
+ * file the map names for it (its `outputFile`) and no other, at most `max` bytes: { type: 'taskOutput', key, output,
+ * totalBytes, truncated }, or { type, key, error: true } when the map has no such command, names no file for it, or the
+ * file cannot be read. `read(file, max)` reads it (tailOf()).
+ */
+function taskOutputOf(map, key, { read = tailOf, max = MAX_OUTPUT_TAIL } = {}) {
+  const k = typeof key === 'string' ? key : '';
+  const e = find(map, k);
+  const file = e && e.kind === 'command' && typeof e.outputFile === 'string' ? e.outputFile : '';
+  const got = file ? read(file, max) : null;
+  if (!got || typeof got.text !== 'string') return { type: 'taskOutput', key: k, error: true };
+  const size = num(got.size);
+  return { type: 'taskOutput', key: k, output: got.text, totalBytes: size, truncated: size > num(got.read) };
+}
+
+module.exports = { mapOf, NO_MAP, stopOf, find, taskOutputOf, tailOf, MAX_OUTPUT_TAIL, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, REPORTED_STOPS, SUBAGENT_STOPS, GOAL_ACTIONS, TYPE };
