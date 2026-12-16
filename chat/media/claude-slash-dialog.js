@@ -18,15 +18,16 @@
  * read the dialog lists the commands and says it is loading the skills; where the program gives none it lists the
  * commands alone, and where the read failed it says why.
  *
- * The page loads it as window.ClaudeSlashDialog after claude-extras.js, whose words for a skill's state it uses;
- * chat.js makes one with create() on a Claude Code page. skillOf(), dialogRows() and stateChoices() are the logic, for
- * the tests.
+ * The page loads it as window.ClaudeSlashDialog after claude-extras.js, whose words for a skill's state it uses, and
+ * claude-signs.js, whose cross its close button draws; chat.js makes one with create() on a Claude Code page.
+ * skillOf(), dialogRows() and stateChoices() are the logic, for the tests.
  */
 (function (root, factory) {
-  const api = factory(typeof module === 'object' && module.exports ? require('./claude-extras.js') : root.ClaudeExtras);
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./claude-extras.js') : root.ClaudeExtras, node ? require('./claude-signs.js') : root.ClaudeSigns);
+  if (node) module.exports = api;
   else root.ClaudeSlashDialog = api;
-}(typeof self !== 'undefined' ? self : this, (X) => {
+}(typeof self !== 'undefined' ? self : this, (X, Signs) => {
   /* The Claude Code panel's words. */
   const TITLE = 'Slash commands';
   const FILTER = 'Filter commands…';
@@ -165,7 +166,7 @@
       const x = button('cl-icon-btn', null, close);
       x.title = 'Close';
       x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
+      x.append(Signs.sign('close'));
       head.append(el('h2', 'cl-dialog-title', TITLE), x);
       const filter = el('input', 'cl-search');
       filter.type = 'text';

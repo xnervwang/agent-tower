@@ -527,7 +527,7 @@ async function run(ctx) {
       check(!!mine, 'its card in the agent map shows the command line, the pid and when it started', rows);
       check(!!mine && mine.stop, 'and its Stop button is enabled', rows);
       if (pill) await shot('host-10-detached', { features: ['detached commands', 'agent map'], part: '#workbench\\.parts\\.editor',
-        expect: 'A dialog titled "Agent map" over the darkened page. THIS CONVERSATION with the conversation\'s card, then under a thin line WORK LEFT RUNNING with a badge "1": a framed card with a green dot and "sleep 287", under it the grey line "detached · pid <number> · started <time>, just now", and under the card a small framed "Stop" button. Behind the dark cover the pill under the box reads "1 detached". If the line does not fit the card it wraps between its parts, and neither line starts or ends with a "·".' });
+        expect: 'A dialog titled "Agent map" near the top of the darkened page. The conversation\'s row with no heading over it, then under a thin line WORK LEFT RUNNING with a badge "1": a framed card with a green dot and "sleep 287", under it the grey line "detached · pid <number> · started <time>, just now", and under the card a small framed "Stop" button. Behind the dark cover the pill under the box reads "1 detached". If the line does not fit the card it wraps between its parts, and neither line starts or ends with a "·".' });
       if (mine && mine.stop) {
         await stopCard(mine.key);
         const ended = await until(() => (alive(child.pid) ? null : true), 10000);

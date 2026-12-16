@@ -56,4 +56,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       ['chat/bundle', 'node_modules/@vscode/codicons/dist', 'node_modules/@mermaid-js/tiny/dist'],
       'its webview reaches only the bundle\'s folder, the icon font\'s and mermaid\'s');
   } finally { chat.dispose(); }
+  /* The release is packed by vsce from the checkout (.github/workflows/release.yml), which makes the bundle there first. */
+  const release = fs.readFileSync(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');
+  const madeAt = release.indexOf("require('./build/pack-stage.js').stage("), packedAt = release.indexOf('"$VSCE" package');
+  eq([madeAt >= 0, packedAt >= 0, madeAt < packedAt], [true, true, true], 'the release makes the bundle in its checkout before vsce packs it');
 };

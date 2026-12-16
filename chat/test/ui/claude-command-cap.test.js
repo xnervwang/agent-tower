@@ -91,6 +91,23 @@ test('the card\'s view is the log\'s height and the 35px over it, at most the pa
   assert.equal(C.OVER_TOP, 35);
 });
 
+test("the bar under the log takes the blocks it shows from the view, not the room around them, as the panel takes its message box's stack", () => {
+  const styles = new Map();
+  const win = { getComputedStyle: (e) => styles.get(e) || { display: 'block', position: 'static' } };
+  const status = { clientHeight: 20, hidden: true };
+  const banner = { clientHeight: 57 };
+  const dock = { clientHeight: 106 };
+  const menu = { clientHeight: 300 };
+  styles.set(menu, { display: 'block', position: 'absolute' });
+  const gone = { clientHeight: 30 };
+  styles.set(gone, { display: 'none', position: 'static' });
+  /* The bar 24px of fade over the log and 16px under the message box: 146px high, the blocks in it 106px. */
+  assert.equal(C.underOf({ offsetHeight: 146, children: [status, dock, menu, gone] }, win), 106, 'the message box, not the bar\'s own room, nor what is hidden or floats over it');
+  assert.equal(C.underOf({ offsetHeight: 203, children: [banner, dock] }, win), 163, 'a notice over the message box is one of its blocks');
+  assert.equal(C.underOf(null, win), 0);
+  assert.equal(C.viewOf(864, 899, C.underOf({ offsetHeight: 146, children: [dock] }, win)), 793, 'the page 899px high: 899 less the message box');
+});
+
 test('a command up to half the view and 39px (at 13px) is given more room before it scrolls', () => {
   assert.equal(C.wantsRoom(379, 767), true, 'the panel shows a command 379px high whole on a view of 767px');
   assert.equal(C.wantsRoom(422.5, 767), true);
@@ -300,7 +317,7 @@ function page({ innerHeight = 899, log = 864, bar = 135 } = {}) {
     activeElement: null,
     createElement: (tag) => node(tag),
     createTreeWalker: () => ({ nextNode: () => null }),
-    getElementById: (id) => (id === 'log' ? { clientHeight: log } : id === 'bottom' ? { offsetHeight: bar } : null),
+    getElementById: (id) => (id === 'log' ? { clientHeight: log } : id === 'bottom' ? { offsetHeight: bar + 40, children: [{ clientHeight: bar }] } : null),
   };
   doc.defaultView = {
     innerHeight,

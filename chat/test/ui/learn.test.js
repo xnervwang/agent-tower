@@ -85,7 +85,7 @@ test('the page mounts it on a Claude Code page and tells it what it draws and se
   assert.match(INDEX, /hideOnboarding: cfg\(\)\.get\('hideOnboarding'\) === true \}\);/);
   assert.match(INDEX, /'attachSelection', 'hideOnboarding', 'codex\.followUpQueueMode'\]\.some/);
   assert.match(PANEL, /hideOnboarding: c\.hideOnboarding === true, \.\.\.\(this\.takesQueue\(\) \? \{ followUp: this\.followUpMode\(\) \} : \{\}\) \}\);/);
-  assert.match(PANEL, /<div id="recent" hidden><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>/);
+  assert.match(PANEL, /<div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>/);
   assert.ok(pageAt('learn.js') > 0);
   assert.match(PAGE, /if \(learnt \|\| AGENT !== 'Claude Code' \|\| !NEW_LOOK \|\| !window\.Learn \|\| !\$\('learn'\)\) return learnt;/);
   assert.match(PAGE, /if \(learn\(\)\) learn\(\)\.noteCall\(item\);/);

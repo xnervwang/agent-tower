@@ -7,7 +7,8 @@
  * How big the lines of an edit's or a write's row are on a Claude Code or an OpenCode page, as the Claude Code panel's
  * new look sizes them by the width of the box (media/chat.css, the rules of .tool-diff.cc-row): the editor's font size
  * once the box is 448px wide, never under 12/13 of the chat's size; 12/13 of the chat's size for a change not applied;
- * 0.85 of it in a narrower box; one column and side by side alike, with the same space around the lines. A Codex page's
+ * 0.85 of it in a narrower box; one column and side by side alike, with the same space around the lines. A size the user
+ * chose for the chat's code (--cc-chosen-code-size, src/ui/chat-fonts.js) takes the place of all three. A Codex page's
  * rows, which chat.js never gives cc-row, keep their own size.
  */
 const test = require('node:test');
@@ -47,9 +48,13 @@ function atBlock(head) {
   }
   return null;
 }
-/* The pixels a font-size value comes to with the editor's and the chat's font sizes given: var() replaced by those or
+/* The pixels a font-size value comes to with the editor's and the chat's font sizes given, and the size chosen for the
+   code when there is one: the value the chosen size's var() falls back to when there is none, var() replaced by those or
    by its fallback, then calc() and max() worked out. */
-function px(value, { editor, chat }) {
+function px(value, { editor, chat, chosen }) {
+  const m = /^var\(--cc-chosen-code-size, (.*)\)$/.exec(value);
+  if (m && chosen !== undefined) return chosen;
+  if (m) value = m[1];
   const vars = { '--vscode-editor-font-size': editor, '--vscode-chat-font-size': chat };
   let s = value.replace(/var\((--[\w-]+),\s*([\d.]+)px\)/g, (_, name, fallback) => String(name in vars && vars[name] !== undefined ? vars[name] : Number(fallback)));
   s = s.replace(/calc\(/g, '(').replace(/px/g, '');
@@ -88,6 +93,10 @@ test('the lines take the editor font size in a wide box, 12/13 of the chat size 
   assert.equal(px(wide['font-size'], { editor: 18, chat: 13 }), 18, 'a bigger editor size is followed');
   assert.equal(px(wide['font-size'], { editor: 14, chat: 16 }), 14.769, "and the floor follows the chat's size");
   assert.equal(px(narrow['font-size'], { editor: 14, chat: 16 }), 13.6);
+  for (const v of [wide, notApplied, narrow]) {
+    assert.match(v['font-size'], /^var\(--cc-chosen-code-size, /, 'each size gives way to one the user chose');
+    assert.equal(px(v['font-size'], { editor: 16, chat: 13, chosen: 16 }), 16, 'which every one of them takes');
+  }
   assert.ok(!/--small|em\b/.test(wide['font-size'] + narrow['font-size'] + notApplied['font-size']), 'sized from the font size variables, not from the body text');
   assert.equal(decls('.tool-diff.cc-row .diff-split > .diff-cell')['font-size'], 'inherit',
     "side by side, a line's cell has the rows' size, not the editor's size the generic two columns give it");

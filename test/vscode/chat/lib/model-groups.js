@@ -7,7 +7,8 @@
  * The chat page's model list: each provider's models under its name. With agentTower.chat.openCodeModels at auto,
  * the default, OpenCode's own free models are left out while another provider is listed; show puts them under their
  * own heading, and hide leaves them out again. The fake backend lists one such model beside its own. The picker floats
- * over the conversation, the bottom bar as high as before and its foot 8px over the box (lib/menu-float.js).
+ * over the conversation, the bottom bar as high as before and its foot 8px over the inside of the box's edge
+ * (lib/menu-float.js).
  */
 const FREE_GROUP = "OpenCode's free models (opencode.ai)";
 const { modelChoices, pickModel, helpers } = require('./window');
@@ -49,7 +50,7 @@ async function run(t) {
   const opened = await until(async () => { const st = await state(); return st.open && st.focused ? st : null; }, 10000);
   check(!!opened && opened.actions.join(',') === 'connect,reload' && !opened.inList,
     'the model pill opens the picker, focused in its filter, with Connect a provider… and Reload the model list above the list', opened || await state());
-  if (opened) checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model picker', gap: 8 });
+  if (opened) checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model picker', gap: 8, inside: true });
   const multi = await f.evaluate(() => { const r = document.querySelector('#modelMenu .model-row.multi'); return r ? { key: r.dataset.family, name: r.querySelector('.menu-name').textContent } : null; });
   if (!multi) { check(false, 'the picker has a model with more than one geography', await state()); return; }
   await f.fill('#modelMenu .model-filter', multi.name);

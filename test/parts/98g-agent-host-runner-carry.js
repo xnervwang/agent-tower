@@ -80,14 +80,43 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     await until(() => fs.existsSync(seg) && fs.statSync(seg).size > 0);
     fs.chmodSync(seg, 0);
     const { connectRunner } = H('runners.js');
-    const conn = await connectRunner(JSON.parse(fs.readFileSync(rx.meta, 'utf8')).socket, fs.readFileSync(rx.key, 'utf8').trim());
-    conn.send({ t: 'follow', from: 0 });
-    await ended(x);
-    conn.sock.end();
+    /* A connection of the check's own has the runner read the segment back. The host's own follow may come to it
+       first, and then the program is stopped, and may be gone, before this connection is made. */
+    let conn = null;
+    try { conn = await connectRunner(JSON.parse(fs.readFileSync(rx.meta, 'utf8')).socket, fs.readFileSync(rx.key, 'utf8').trim()); } catch (_) { conn = null; }
+    if (conn) conn.send({ t: 'follow', from: 0 });
+    await until(() => x.exitCode !== null || !!x.signalCode, 10000);
+    if (conn) conn.sock.end();
     y.stdin.write('still\n');
     await until(() => yo.text.includes('still'));
     eq([x.exitCode !== null || !!x.signalCode, alive(pidOf(d, own)), yo.text], [true, true, 'y\nstill\n'],
       'the program whose output could not be read back stops, and the process and the program beside it go on');
+
+    /* The same failure on the follow of the host that holds the program, before it has read anything: a later host
+       takes the program on, and its output is made unreadable before it asks for it. */
+    const d2 = dirs(tmp('runner-unreadable'));
+    const first = createRunners({ d: d2 });
+    const z = first.spawn('sh', ['-c', 'echo z; cat'], { cwd: d2.base, env: process.env });
+    const zo = reader(z);
+    eq(await started(z), true, 'a program to be taken on starts');
+    const zpid = pidOf(d2, z);
+    /* Its host has read its output, so that its own follow is over before the segment is made unreadable. */
+    await until(() => zo.text === 'z\n');
+    const segz = path.join(runnerDirs(d2, z.runnerId).dir, 'out-0.log');
+    z.checkpoint({ engine: 'test', name: 'z' });
+    z.detach();
+    fs.chmodSync(segz, 0);
+    const next = createRunners({ d: d2 });
+    const taken = (await next.inventory()).map((f) => f.child);
+    eq(taken.map((c) => c.kept.name), ['z'], 'a later host takes it on');
+    const gaps = [];
+    const zEnded = () => taken.every((c) => c.exitCode !== null || !!c.signalCode);
+    for (const c of taken) { c.on('gap', (g) => gaps.push(g)); c.follow(0); }
+    await until(zEnded, 10000);
+    eq([zEnded(), gaps], [true, [{ from: 0, at: 2 }]],
+      'a host whose follow cannot read the output back is told it is not kept, and has the exit of the program it stops');
+    await until(() => fs.readdirSync(d2.runners).length === 0 && !alive(zpid), 15000);
+    eq([fs.readdirSync(d2.runners), alive(zpid)], [[], false], 'and its runner, released, is gone with its folder');
   }
 
   await later.stopAll({ waitMs: 5000 });

@@ -131,9 +131,9 @@ test('the close button holds a cross drawn in lines, not the icon font, and the 
 
 test('a mark is the panel icon size, stroked 1.25 of its 16 units with round ends in the colour of the words; the check in Claude\'s green', () => {
   const ex = read('claude-export.css');
-  const sign = decl(ex, '.cl-sign');
-  assert.equal(sign.width, 'var(--cc-icon, 16px)');
-  assert.equal(sign.height, 'var(--cc-icon, 16px)');
+  const sign = decl(read('claude-look.css'), 'body:not([data-agent="Codex"]) .cl-sign');
+  assert.equal(sign.width, 'var(--cc-icon)');
+  assert.equal(sign.height, 'var(--cc-icon)');
   assert.equal(sign.fill, 'none');
   assert.equal(sign.stroke, 'currentColor');
   assert.equal(sign['stroke-width'], '1.25');
@@ -164,8 +164,8 @@ test("the tokens for the marks and the answers are the panel's: icon size, succe
   assert.ok(look.indexOf('body.vscode-high-contrast-light:not([data-agent="Codex"]) {') > look.indexOf('body.vscode-high-contrast:not([data-agent="Codex"]) {'));
   /* The accent the opaque one is made from: the focus colour held to a lightness the panel's is held to. */
   const chat = read('chat.css');
-  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b\);/);
-  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.4, l, 0\.56\) a b\);/);
+  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b \/ var\(--at-accent-alpha\)\);/);
+  assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.4, l, 0\.56\) a b \/ var\(--at-accent-alpha\)\);/);
 });
 
 test("a dialog's answers: the focus ring in the opaque accent, the main one's edge in its hover colour; 2px and accent edges in high contrast", () => {

@@ -106,9 +106,9 @@ test("in forced colours an unchanged line's right cell draws the line between th
 test("only a Claude Code or an OpenCode page's call rows are given cc-row, and only those rows draw a change side by side", () => {
   assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
-  /* Every call of drawChange but the one in a call row's box draws one column: two arguments, or `false` third. A call
-     that draws a change again with the arguments it was drawn with (drawChange(...args)) is not another. */
-  const calls = PAGE.split('\n').filter((l) => /\bdrawChange\(/.test(l) && !/function drawChange\(/.test(l) && !/drawChange\(\.\.\.args\)/.test(l));
+  /* Every call of drawChange but the one in a call row's box draws one column: two arguments, or `false` third. A row's
+     fold drawing a change again with the arguments it was drawn with (drawChange(...args)) is not a place of its own. */
+  const calls = PAGE.split('\n').filter((l) => /\bdrawChange\(/.test(l) && !/function drawChange\(/.test(l) && !/\bdrawChange\(\.\.\.args\)/.test(l));
   const sides = calls.filter((l) => !/drawChange\([^,()]+, [^,()]+\)|drawChange\([^,()]+, [^,()]+, false[,)]/.test(l));
   assert.ok(calls.length > 1, 'drawChange is called from several places');
   assert.equal(sides.length, 1, "a call row's box is the one place a change is drawn side by side");

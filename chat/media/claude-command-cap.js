@@ -9,7 +9,8 @@
  * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
  *
  * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
- *   lets a card rise into, at most the page's, less the bar under the log. The card is at most its room (`--room`); the
+ *   lets a card rise into, at most the page's, less the blocks shown in the bar under the log (underOf), as the panel
+ *   takes away its message box's stack and not the room around it. The card is at most its room (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall, each line that chains commands counted as one row (fullOf), is first
@@ -23,6 +24,10 @@
  *   (endLines). A line cut at the box's top fades out there.
  * - Its button scrolls the box down by what shows over the row less a line, to the start of a line (pageStep), and
  *   back to its top once nothing is below; Down and Up on it scroll by a line.
+ * - A command the user can change in its box (media/claude-command-edit.js): a press on the row but on its button puts
+ *   the caret after the command's last word, the box at its end; the row counts at least one line either way and says
+ *   "More" once the command was changed, and follows what is typed. Down and Up scroll by a line in a box that takes
+ *   the focus but no typing.
  */
 (function (root, factory) {
   const api = factory();
@@ -44,6 +49,19 @@
      bar under the log. */
   function viewOf(logHeight, pageHeight, under) {
     return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
+  }
+  /* How much of the page the bar `bar` under the log takes from a card, as the panel reckons the blocks of its message
+     box's stack: the height of each block of the bar that is shown and in its flow, inside its edges; not the bar's own
+     room around them (the fade over the log, the space under the message box), nor what floats over it. */
+  function underOf(bar, win) {
+    if (!bar || !bar.children) return 0;
+    let sum = 0;
+    for (const e of Array.from(bar.children)) {
+      const c = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(e) : {};
+      if (e.hidden || c.display === 'none' || c.position === 'absolute' || c.position === 'fixed') continue;
+      sum += e.clientHeight || 0;
+    }
+    return sum;
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
@@ -114,18 +132,20 @@
    * `pad` its top and bottom padding, `line` its line height and `edge` its top edge. `above` and `below` count the
    * lines that reach over and under what shows of the box; `uncounted` that the one line there is more than two rows;
    * `goesOn` that the line it cuts at the bottom shows more than three quarters of a row and goes on; `left` and `fade`
-   * how much of a line cut at the top shows and how far it is faded.
+   * how much of a line cut at the top shows and how far it is faded. A box the user can type in (`editable`) counts at
+   * least one line either way it reaches past what shows, and once typed in (`edited`) its lines are not counted.
    */
-  function rowState({ box, area, lines, scroll, pad, line, edge = 0 }) {
+  function rowState({ box, area, lines, scroll, pad, line, edge = 0, editable = false, edited = false }) {
     const top = Math.max(box.top, area.top);
     const bottom = Math.min(box.bottom, area.bottom);
-    const above = scroll.top + top - box.top - pad[0] > 2 ? firstAt(lines, top - 1, 'top') : 0;
+    const least = editable ? 1 : 0;
+    const above = scroll.top + top - box.top - pad[0] > 2 ? Math.max(least, firstAt(lines, top - 1, 'top')) : 0;
     const under = scroll.height - scroll.top - scroll.client + box.bottom - bottom > pad[1] + 2;
     const cutAt = firstAt(lines, bottom + 1, 'bottom');
-    const below = under ? lines.length - cutAt : 0;
+    const below = under ? Math.max(least, lines.length - cutAt) : 0;
     const cut = lines[cutAt] ? lines[cutAt].getBoundingClientRect() : null;
     const end = below > 0 ? lines[lines.length - 1] : lines[0];
-    const uncounted = (below || above) === 1 && !!end && end.getBoundingClientRect().height > 2 * line;
+    const uncounted = edited || ((below || above) === 1 && !!end && end.getBoundingClientRect().height > 2 * line);
     const goesOn = below > 0 && !!cut && cut.height > 1.5 * line && bottom - cut.top > 0.75 * line;
     const [into, whole] = above > 0 && top === box.top && bottom - top > 1.5 * line ? offsetAt(lines, top + edge, line) : [0, 0];
     return { above, below, uncounted, goesOn, inView: Math.round(bottom - top), left: Math.round(whole - into),
@@ -222,7 +242,8 @@
   function measures(s) {
     const c = styleOf(s, s.box);
     return { box: s.box.getBoundingClientRect(), area: areaOf(s), lines: linesOf(s.box, s.doc), line: lineOf(s), edge: s.box.clientTop,
-      scroll: { top: s.box.scrollTop, height: s.box.scrollHeight, client: s.box.clientHeight }, pad: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingBottom) || 0] };
+      scroll: { top: s.box.scrollTop, height: s.box.scrollHeight, client: s.box.clientHeight }, pad: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingBottom) || 0],
+      editable: s.box.isContentEditable === true, edited: s.box.hasAttribute('data-edited') };
   }
 
   /* The card's view, from the page around it. */
@@ -230,7 +251,7 @@
     const log = s.doc.getElementById('log');
     const bar = s.doc.getElementById('bottom');
     const win = s.doc.defaultView;
-    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, bar ? bar.offsetHeight : 0);
+    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(bar, win));
   }
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
@@ -402,6 +423,34 @@
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
       if (s.state && lineKey(s, e.key === 'ArrowDown')) { e.preventDefault(); update(s); }
     });
+    /* A box that takes the focus but not typing scrolls by a line with Down and Up too, while the row shows. */
+    box.addEventListener('keydown', (e) => {
+      if (e.target !== box || box.isContentEditable || s.row.hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      if (s.state && lineKey(s, e.key === 'ArrowDown')) { e.preventDefault(); update(s); }
+    });
+    /* A press on the row but its button puts the focus in the box, and in one the user can type in, the caret after the
+       command's last word with the box and the card scrolled to its end. */
+    s.row.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || s.more.contains(e.target)) return;
+      e.preventDefault();
+      if (typeof box.focus === 'function' && box.getAttribute('role') === 'textbox') box.focus({ preventScroll: true });
+      if (!box.isContentEditable) return;
+      const walk = doc.createTreeWalker(box, 4);
+      let last = null;
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.data.trim()) last = n;
+      const sel = doc.getSelection && doc.getSelection();
+      if (!last || !sel) return;
+      sel.collapse(last, last.data.trimEnd().length);
+      box.scrollTop = box.scrollHeight;
+      scrollBy(s, box.scrollHeight);
+    });
+    /* The click that ends that press leaves the focus in the box, which a click on the log's empty room would give back
+       to the message box (chat.js). */
+    s.row.addEventListener('click', (e) => {
+      if (e.button === 0 && !s.more.contains(e.target) && box.getAttribute('role') === 'textbox') e.preventDefault();
+    });
+    /* What the user types changes the lines and the command's end. */
+    box.addEventListener('input', () => { s.text = textOf(box); update(s); });
     box.addEventListener('scroll', () => soon(s), { passive: true });
     card.addEventListener('scroll', () => soon(s), { passive: true });
     held.set(box, s);
@@ -439,6 +488,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
     rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

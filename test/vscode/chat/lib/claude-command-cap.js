@@ -7,7 +7,7 @@
  * A long command held in its box on Claude Code's command card, as the Claude Code panel's new look holds one, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-command-cap.js), its page about 393
  * pixels wide. The card's view is worked out here from the page: the log's height and the 35px over it, at most the
- * page's, less the bar under the log.
+ * page's, less the blocks the bar under the log shows (not the bar's fade over the log or the space under its box).
  *   a long run of letters  the card at most its room (the larger of 70% of the view and 36 lines, those at most the view
  *       less 118px, inside its 10px padding and 1px edge); the box held to 40% of the view (data-full), scrolling with
  *       an 8px gutter and no padding at its right; the row right under it with its edge and well: "More" with a ↳ and an
@@ -58,7 +58,9 @@ function readCap() {
   const pad = [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat);
   const out = {
     innerHeight, chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
-    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - bar.offsetHeight), viewSet: parseFloat(card.style.getPropertyValue('--view')),
+    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - [...bar.children].filter((e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.position !== 'absolute' && s.position !== 'fixed'; })
+      .reduce((n, e) => n + e.clientHeight, 0)), viewSet: parseFloat(card.style.getPropertyValue('--view')),
+    bar: { offset: bar.offsetHeight, pad: [parseFloat(getComputedStyle(bar).paddingTop), parseFloat(getComputedStyle(bar).paddingBottom)] },
     takes: card.dataset.commandTakes || '', cardMax: parseFloat(k.maxHeight), card: rect(card),
     text: box.textContent, box: rect(box), full: box.hasAttribute('data-full'), max: parseFloat(c.maxHeight),
     scroll: { top: box.scrollTop, height: box.scrollHeight, client: box.clientHeight }, pad, clientTop: box.clientTop,
@@ -135,7 +137,7 @@ async function run(t) {
     if (!check(!!first, 'the turn asks to run a long run of letters, and the card holds it in its box with a row under it', first || await f.evaluate(readCap))) return;
     const x = first;
     const room = Math.max(x.view * 0.7, Math.min(36 * x.chat, x.view - 118));
-    check(near(x.viewSet, x.view), `the card's view is the log's height and 35px, at most the page's, less the bar under the log (${x.view}px)`, { set: x.viewSet, view: x.view, innerHeight: x.innerHeight });
+    check(near(x.viewSet, x.view), `the card's view is the log's height and 35px, at most the page's, less the blocks of the bar under the log and not the bar's own room (${x.view}px)`, { set: x.viewSet, view: x.view, innerHeight: x.innerHeight, bar: x.bar });
     check(near(x.cardMax, room + 22) && x.card.height <= x.cardMax + 0.5, `the card is at most its room, ${Math.round(room * 100) / 100}px inside its 10px padding and 1px edge`, { max: x.cardMax, height: x.card.height });
     check(near(x.max, x.view * 0.4) && x.box.height <= x.max + 0.5 && x.scroll.height > x.scroll.client + 1, `the box is held to 40% of the view (${Math.round(x.view * 40) / 100}px) and scrolls`, { max: x.max, box: x.box, scroll: x.scroll });
     check(x.overflow === 'auto' && x.scrollbarGutter === 'stable' && near(x.gutter, 8) && near(x.pad[1], 0) && near(x.pad[3], 8),

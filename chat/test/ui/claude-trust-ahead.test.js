@@ -200,6 +200,6 @@ test("the line's sheet: the box's edge without a bottom one, the amber tray, 12/
   assert.match(SHEET, /--cc-amber-tray: oklch\(from rgb\(from var\(--at-bg\) r g b \/ 1\) calc\(l \+ \.07\) \.028 80\);/);
   assert.match(SHEET, /--cc-amber-tray: oklch\(from var\(--at-raised\) calc\(l - \.03\) \.03 80\);/);
   assert.match(rule('body:not([data-agent="Codex"]) #dock > .trust-line .trust-review'), /float: inline-end;[\s\S]*border: 1px solid var\(--at-hairline-strong\);[\s\S]*border-radius: 4px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #welcome[data-stop-notice] > :is(p, #recent)'), /visibility: hidden;/);
+  assert.match(rule('body:not([data-agent="Codex"]) #welcome[data-stop-notice] .welcome-words > :is(p, #recent)'), /visibility: hidden;/);
   assert.doesNotMatch(SHEET, /body\[data-agent="Codex"\]/, 'a Codex page keeps its own');
 });
