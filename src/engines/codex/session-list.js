@@ -34,8 +34,12 @@
  * a change in one's status, reads that conversation's again. Up to SYNC_READS conversations are read before the
  * listing answers, newest first, and the list is told to read again once the rest are.
  *
- * lastReplyAt is when the last turn that ended did so, read with thread/turns/list for each conversation of the window's
- * folders (not for the approval reviews and other runs Codex starts on its own). The same reading gives lastUserAt,
+ * lastReplyAt is when the last turn that ended and said something did so, read with thread/turns/list for each
+ * conversation of the window's folders (not for the approval reviews and other runs Codex starts on its own). A turn
+ * whose reply after its last tool call is a dash or [[quiet]] (chat/src/host/quiet-turn.js) leaves nothing to read and
+ * is passed over: more pages of turns are read, USER_PAGES in all, while every ended turn read is such a turn, and a row
+ * whose ended turns read all are has no last reply. lastActiveAt still counts the last turn that ended. The same
+ * reading gives lastUserAt,
  * when the user last wrote (userAtOf): the turns an active goal goes on with, and those a notice, a wake-up or another
  * conversation's message began, are not the user's; a row not read keeps its last turn's start. Codex's updatedAt is the end of a
  * thread's last write, which a rename, a read mark or archiving does not move, so a reading is kept until updatedAt
@@ -75,7 +79,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { realPath } = require('../../folders');
-const { sessionInfoOf, secondsToMs, userInputOf } = require('./mapper');
+const { sessionInfoOf, secondsToMs, userInputOf, toolCallOf } = require('./mapper');
+const { createQuietTurn } = require('../../../chat/src/host/quiet-turn');
 const stateDb = require('./state-db');
 const earlierColors = require('./earlier-colors');
 /* The latest-reply file of a conversation a person started that Agent Tower does not have open. */
@@ -216,6 +221,31 @@ function inScope(cwd, scope) {
 function lastEndOf(r) {
   for (const turn of (r && r.data) || []) {
     if (turn && turn.status !== 'inProgress' && turn.completedAt) return secondsToMs(turn.completedAt);
+  }
+  return 0;
+}
+
+/*
+ * Whether `turn` of thread/turns/list answered with quiet replies only, as the conversation host checks a turn's events
+ * (chat/src/host/quiet-turn.js): its reply after its last tool call is a dash or [[quiet]]. Codex's summary view keeps a
+ * turn's user messages and its last reply only, without its tool calls, so in that view a turn that ended with a tool
+ * call after a quiet reply reads as quiet; the full view keeps every item.
+ */
+function quietTurn(turn) {
+  const q = createQuietTurn();
+  q.event({ type: 'turnStart' });
+  for (const item of (turn && Array.isArray(turn.items) ? turn.items : [])) {
+    if (item && item.type === 'agentMessage') q.event({ type: 'text', delta: String(item.text || '') });
+    else if (toolCallOf(item)) q.event({ type: 'toolCall' });
+  }
+  return q.quiet();
+}
+
+/* The time the latest ended turn of thread/turns/list's answer `r` that did not answer with quiet replies only
+   (quietTurn) ended, or 0. */
+function lastShownEndOf(r) {
+  for (const turn of (r && r.data) || []) {
+    if (turn && turn.status !== 'inProgress' && turn.completedAt && !quietTurn(turn)) return secondsToMs(turn.completedAt);
   }
   return 0;
 }
@@ -400,23 +430,26 @@ function create(api) {
       for (let t = queue.shift(); t; t = queue.shift()) {
         const id = String(t.id);
         reading.add(id);
+        /* When its last turn ended, and when the last that said something did (lastShownEndOf). */
+        let ended = 0;
         let at = 0;
         let userAt = null;
         let failed = false;
         try {
           let cursor = null;
-          for (let page = 0; page < USER_PAGES && userAt === null; page++) {
+          for (let page = 0; page < USER_PAGES && (userAt === null || (ended > 0 && !at)); page++) {
             const r = await s.request('thread/turns/list', { threadId: id, limit: page ? MORE_USER_TURNS : USER_TURNS, itemsView: 'summary', ...(cursor ? { cursor } : {}) });
-            if (!page) at = lastEndOf(r);
-            userAt = userAtOf(r);
+            if (!page) ended = lastEndOf(r);
+            if (!at) at = lastShownEndOf(r);
+            if (userAt === null) userAt = userAtOf(r);
             cursor = r && r.nextCursor;
             if (!cursor) break;
           }
         } catch (e) { failed = true; log(`thread/turns/list ${id}: ${e.message}`); }
         reading.delete(id);
         /* A reading that failed leaves the row's start of its last turn as when the user last wrote. */
-        replies.set(id, { updatedAt: t.updatedAt, at, userAt: failed ? null : userAt === null ? 0 : userAt });
-        unopened.note(s, t, at);
+        replies.set(id, { updatedAt: t.updatedAt, at, ended, userAt: failed ? null : userAt === null ? 0 : userAt });
+        unopened.note(s, t, ended);
       }
     };
     await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, queue.length) }, one));
@@ -516,10 +549,8 @@ function create(api) {
     for (const [id, at] of listedAt) if (at <= listedNow - keepMs) listedAt.delete(id);
     for (const { info } of out) {
       const r = replies.get(info.id);
-      if (r && r.at) {
-        info.lastReplyAt = r.at;
-        info.lastActiveAt = Math.max(info.lastActiveAt || 0, r.at);
-      }
+      if (r && r.at) info.lastReplyAt = r.at;
+      if (r && r.ended) info.lastActiveAt = Math.max(info.lastActiveAt || 0, r.ended);
       if (r && typeof r.userAt === 'number') info.lastUserAt = r.userAt;
       const tree = info.cwd ? treeOf(info.cwd, scope.trees) : null;
       if (tree) info.worktree = tree.name.slice(0, 100);
