@@ -144,6 +144,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-rows.css'],
   /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
   ['media', 'claude-trust-line.css'],
+  /* The context ring, the editor's pill and the squeezed row under the message box of a Claude Code or OpenCode page,
+     after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-composer-footer.css'],
   /* A call's row held while its own permission request waits with its card open, after chat.css, whose pointer for a
      call's head it replaces. */
   ['media', 'claude-row-waits.css'],
@@ -159,6 +162,8 @@ const STYLES = Object.freeze([
   /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
      rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
   ['media', 'claude-command-sections.css'],
+  /* The colours of a Claude Code or OpenCode page's scroll bar thumbs, from claude-look.css's inks. */
+  ['media', 'claude-scrollbar-colors.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -237,6 +242,7 @@ const SCRIPTS = Object.freeze([
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
   ['media', 'claude-command-edit.js'],
+  ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],

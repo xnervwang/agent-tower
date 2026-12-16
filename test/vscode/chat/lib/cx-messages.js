@@ -21,7 +21,8 @@
  *                        the log is drawn again and goes once Retry has had them read again
  *   cx-messages-edit     only the latest message offers Edit message, "Please implement the plan." included and drawn
  *                        as it was sent, while a message that carries out a changed plan is drawn "Yes, implement this
- *                        plan" with no Edit; none does during a turn
+ *                        plan" with no Edit; none does during a turn; code in your message's words is in the colour
+ *                        of the words, as Codex's own page draws it
  *   cx-messages-review   /review's menu with no branch to compare with is Review uncommitted changes alone, and with
  *                        branches or when they could not be read heads them with Review against a base branch, its rows
  *                        words alone; a review request has Review mode under its message at its right; a review
@@ -360,6 +361,7 @@ async function chatStep(t) {
 /* ---- cx-messages-edit ---- */
 
 const CHANGED_PLAN = 'PLEASE IMPLEMENT THIS PLAN:\n1. Fix the parser\n2. Run the tests';
+const USER_CODE = 'head -5 expenses/rules.py';
 
 /* Each message of yours on the page: its words, whether it carries out a changed plan, and whether it offers Edit. */
 function readUsers() {
@@ -413,6 +415,20 @@ async function editStep(t) {
     const c = await until(() => chat.evaluate(readUsers).then((u) => (u.length === 3 && u[0].status !== 'idle' ? u : null)), 8000);
     check(!!c && c.every((u) => !u.edit), 'while a turn runs no message offers Edit message', c);
     await draw(t, chat, viewOf(three, 'Parser fix'), 'Implemented.');
+
+    // Code in your message's words, in the colour of the words, as Codex's own page draws it.
+    const coded = [{ user: `Run \`${USER_CODE}\` and say what it shows.`, said: ['It shows the first five rules.'] }];
+    if (!check(!!(await draw(t, chat, viewOf(coded, 'Rules'), 'It shows the first five rules.')), 'the page draws a message with code in its words', null)) return;
+    const ink = await chat.evaluate(() => {
+      const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].pop();
+      const b = m ? m.querySelector('.bubble') : null;
+      const code = b ? b.querySelector('code') : null;
+      return { code: code ? code.textContent : '', colour: code ? getComputedStyle(code).color : '', words: b ? getComputedStyle(b).color : '' };
+    });
+    check(ink.code === USER_CODE && !!ink.words && ink.colour === ink.words,
+      "code in your message is in the colour of the message's words, as Codex's own page draws it, and not VS Code's colour for code", ink);
+    await shot('cxm15-user-code-ink', { features: ['codex user code ink'], part: EDITOR,
+      expect: `Your message "Run ${USER_CODE} and say what it shows." with "${USER_CODE}" in the editor's font on a faint box, its letters the same colour as the words round it, not a greyer one. Under it the reply "It shows the first five rules."` });
   });
 }
 

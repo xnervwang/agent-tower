@@ -59,14 +59,14 @@ function rules(css) {
 }
 
 test("the fonts are VS Code's chat settings, read as the Claude Code panel's host reads them", () => {
-  assert.deepEqual(fonts.read(vscodeWith()), { chatFontFamily: OFFICIAL_FAMILY, chatFontSize: 13, editorFontFamily: '', editorFontSize: 14 },
+  assert.deepEqual(fonts.read(vscodeWith()), { chatFontFamily: OFFICIAL_FAMILY, chatFontSize: 13, editorFontFamily: '', editorFontSize: 14, isEditorFontSizeSet: false },
     "chat.fontFamily's default is the panel's own list of fonts; chat.editor.fontFamily's leaves the editor's font");
   assert.deepEqual(fonts.read(vscodeWith({ 'chat.fontFamily': 'Noto Serif, serif', 'chat.fontSize': 16, 'chat.editor.fontFamily': 'Fira Code', 'chat.editor.fontSize': 15 })),
-    { chatFontFamily: 'Noto Serif, serif', chatFontSize: 16, editorFontFamily: 'Fira Code', editorFontSize: 15 });
+    { chatFontFamily: 'Noto Serif, serif', chatFontSize: 16, editorFontFamily: 'Fira Code', editorFontSize: 15, isEditorFontSizeSet: false });
   assert.deepEqual(fonts.read(vscodeWith({ 'chat.fontFamily': 'A;}{<b', 'chat.fontSize': 0, 'chat.editor.fontFamily': '', 'chat.editor.fontSize': 'x' })),
-    { chatFontFamily: 'Ab', chatFontSize: 13, editorFontFamily: '', editorFontSize: 12 },
+    { chatFontFamily: 'Ab', chatFontSize: 13, editorFontFamily: '', editorFontSize: 12, isEditorFontSizeSet: false },
     'nothing that could end the rule or the style element, and a size that is not a positive number taken as the default');
-  assert.deepEqual(fonts.read({}), { chatFontFamily: OFFICIAL_FAMILY, chatFontSize: 13, editorFontFamily: '', editorFontSize: 12 }, 'no settings to read');
+  assert.deepEqual(fonts.read({}), { chatFontFamily: OFFICIAL_FAMILY, chatFontSize: 13, editorFontFamily: '', editorFontSize: 12, isEditorFontSizeSet: false }, 'no settings to read');
   assert.deepEqual([...fonts.KEYS].sort(), ['chat.editor.fontFamily', 'chat.editor.fontSize', 'chat.fontFamily', 'chat.fontSize']);
 });
 
@@ -74,7 +74,7 @@ test("every agent's page carries them in a style element of its own, after its s
   for (const engine of ['claude', 'codex', 'opencode']) {
     const html = pageHtml(engine, vscodeWith({ 'chat.fontSize': 15, 'chat.editor.fontFamily': 'Fira Code' }));
     const head = html.slice(0, html.indexOf('</head>'));
-    const at = head.indexOf(`<style id="${fonts.ID}">`);
+    const at = head.indexOf(`<style id="${fonts.ID}" data-code-size="14" data-code-size-set="false">`);
     assert.ok(at > head.lastIndexOf('<link rel="stylesheet"'), `${engine}: the style element after the page's style sheets`);
     const text = head.slice(at, head.indexOf('</style>', at));
     assert.match(text, /:root \{\n {2}--vscode-chat-font-size: 15px;\n {2}--vscode-chat-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;\n\}/, `${engine}: the chat font and size on the root`);
@@ -88,7 +88,8 @@ test("every agent's page carries them in a style element of its own, after its s
 
 test('a change of those settings reaches an open page, which puts it in that style element', () => {
   const listeners = [];
-  const style = { textContent: 'old' };
+  const attrs = {};
+  const style = { textContent: 'old', getAttribute: (k) => attrs[k], setAttribute: (k, v) => { attrs[k] = v; } };
   const win = { addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
     document: { getElementById: (id) => (id === fonts.ID ? style : null) } };
   vm.runInNewContext(fonts.inline(), { window: win });
@@ -106,7 +107,7 @@ test('a change of those settings reaches an open page, which puts it in that sty
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const sent = [];
   ChatPanel.prototype.postFonts.call({ vscode: vscodeWith({ 'chat.fontSize': 17 }), post: (m) => sent.push(m) });
-  assert.deepEqual(sent, [{ type: 'fonts', css: fonts.css(fonts.read(vscodeWith({ 'chat.fontSize': 17 }))) }]);
+  assert.deepEqual(sent, [{ type: 'fonts', css: fonts.css(fonts.read(vscodeWith({ 'chat.fontSize': 17 }))), codeSize: 14, codeSizeSet: false }]);
   assert.match(PANEL, /\n {2}postFonts\(\) \{\n/, 'the panel sends them');
   assert.match(INDEX, /chatFonts\.KEYS\.some\(\(k\) => e\.affectsConfiguration\(k\)\)\) for \(const c of chats\) c\.postFonts\(\)/,
     'each open page is sent them again once one of the settings changes');

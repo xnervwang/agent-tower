@@ -46,13 +46,15 @@ jobs:
             exit 1
           fi
 
+      # A registry that already has this version passes here and is checked after packing: its copy has to hold the same
+      # files as this commit's package, which is how a version uploaded by hand before this file could publish it is
+      # tagged, and how a rerun after one of the two uploads went through finishes the other.
       - name: Check the tag and the version against both registries
         run: |
           node - <<'EOF'
           const m = require('./package.json');
           const tag = process.env.GITHUB_REF_NAME;
           if (tag !== `v${m.version}`) { console.error(`tag ${tag} does not match package.json version ${m.version}`); process.exit(1); }
-          const rerun = Number(process.env.GITHUB_RUN_ATTEMPT) > 1;
           const id = `${m.publisher}.${m.name}`;
           const key = v => { const [core, pre] = v.split('-'); return [...core.split('.').map(Number), pre === undefined ? Infinity : -1]; };
           const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
@@ -74,7 +76,11 @@ jobs:
               const top = list.reduce((a, b) => (a && cmp(a, b) >= 0 ? a : b), '');
               console.log(`${registry}: highest published ${top || 'none'}, this release ${m.version}`);
               if (!top || cmp(m.version, top) > 0) continue;
-              if (rerun && list.includes(m.version)) { console.log(`${registry} already has ${m.version}; its upload is skipped`); continue; }
+              if (list.includes(m.version)) {
+                console.log(`${registry} already has ${m.version}; its files are compared with this package's after packing`);
+                require('fs').appendFileSync(`${process.env.RUNNER_TEMP}/published.txt`, `${registry}\n`);
+                continue;
+              }
               console.error(`${m.version} is not above ${registry}'s highest published version ${top}`);
               process.exit(1);
             }
@@ -89,6 +95,11 @@ jobs:
       - name: node test/check.js
         run: node test/check.js
 
+      # vsce packs what is in the checkout, so the chat page's bundle that build/pack.sh adds to its package
+      # (build/pack-stage.js) is made into the checkout first.
+      - name: Make the chat page's bundle
+        run: node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd())"
+
       # vsce packs the release, because build/pack.sh leaves the README's relative links as they are. .vscodeignore
       # gives the two the same files.
       - name: Package
@@ -96,6 +107,30 @@ jobs:
           npx --yes "$VSCE" package --out "$RUNNER_TEMP/extension.vsix" \
             --baseImagesUrl "https://github.com/$GITHUB_REPOSITORY/raw/$GITHUB_SHA/" \
             --baseContentUrl "https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/"
+
+      # The files under extension/ are what VS Code installs; the registries keep the rest of the package to themselves.
+      - name: Compare with the copies the registries already have
+        run: |
+          [ -f "$RUNNER_TEMP/published.txt" ] || exit 0
+          pub=$(node -p "require('./package.json').publisher"); name=$(node -p "require('./package.json').name"); ver=$(node -p "require('./package.json').version")
+          mkdir -p "$RUNNER_TEMP/ours" && unzip -q "$RUNNER_TEMP/extension.vsix" 'extension/*' -d "$RUNNER_TEMP/ours"
+          while read -r registry; do
+            case "$registry" in
+              Marketplace) url="https://marketplace.visualstudio.com/_apis/public/gallery/publishers/$pub/vsextensions/$name/$ver/vspackage" ;;
+              'Open VSX') url="https://open-vsx.org/api/$pub/$name/$ver/file/$pub.$name-$ver.vsix" ;;
+            esac
+            dir="$RUNNER_TEMP/theirs-${registry// /}"
+            mkdir -p "$dir"
+            curl -fsSL --compressed --retry 3 -o "$dir.vsix" "$url"
+            unzip -q "$dir.vsix" 'extension/*' -d "$dir"
+            if diff -r "$RUNNER_TEMP/ours/extension" "$dir/extension" > "$dir.diff"; then
+              echo "$registry's $ver holds the same files as this package; its upload is skipped"
+            else
+              head -50 "$dir.diff"
+              echo "$registry already has $ver with other files than this package" >&2
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/published.txt"
 
       - uses: actions/upload-artifact@v7
         with:

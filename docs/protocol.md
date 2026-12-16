@@ -64,7 +64,7 @@ How an extension shows its agent's conversations in Agent Tower (`xnervwang.agen
 | --- | --- |
 | `family` | `'agent-tower'` |
 | `version` | The core's marketplace version |
-| `protocol` | The newest protocol major the core implements; also the first number of `version` |
+| `protocol` | The newest protocol major the core implements |
 | Other members | `offerStatus`, `markUnread`, `unreadOf`, `addToGroup`, `takePlace` and `sessionHistory` are for Agent Tower's own chat pages. They are not part of the protocol and can change in any release |
 | `accepts` | An array of the source protocol majors the core accepts |
 | `features` | An array naming optional core capabilities: `'allConversations'` provides `allConversations()` (below). With `'waitingFor'`, the core reads each conversation's `waitingFor`, names the reason in its notices (see Notifications), and provides `announcesWaits()` (below). `'planSummary'` provides `planSummary()`, `onDidChangePlanSummary` (below) and the two commands in Plan bar. The features `'deliver'` and `'planPathOf'` each add a method of the same name. `'stewards'` adds `stewardOf()`, and `'stewardList'` adds `stewardsOf()` (rows below). With either feature, the core also has the `onDidChangeStewards` event. With `'stewardLead'`, the core reads the lead (the one supervisor that acts on a conversation, see `stewardOf()` below) that sources mark in their `stewardsOf()` answers. With `'prefill'`, the core adds a pen to each Work plan row when the source of the displayed conversation also lists `'prefill'` (see Writing about a row). With `'answerDraft'`, the core provides `answerDraft()` (below). When a source reports `waitingFor: { kind: 'heldMessage' }` (see Conversations) and the core lists `'heldMessage'`, the core's notice says: `"<title>" has a message from another conversation for you to review.` A source skips its agent's own held-message notice only while the core lists `'heldMessage'` and `announcesWaits()` returns true. With `'messages'`, the core takes the requests that conversations write to message each other and reads a source's `messaging` and `madeRequest` (see Messages between conversations). With `'supervise'`, entries of `allConversations()` can have `supervises` (below). With `'confirmRequest'`, the core provides `confirmRequest()` (below). With `'stewardManaged'`, the core reads `managedBy` (see Source members) from the sources that list `'stewardManaged'`. The features `'closeConversation'`, `'resumeConversation'` and `'setModel'` each add a method of the same name (rows below). |
@@ -920,7 +920,7 @@ Agent Tower starts with its own chat pages, which register the `claude-code`, `c
 
 | Rule | Detail |
 | --- | --- |
-| Marketplace version | Its first number is the protocol major: 1.0.0 implements protocol 1 |
+| Marketplace version | Not tied to the protocol major, which the core's package.json gives as `agentTower.protocol`: 0.9.0 implements protocol 1 |
 | Adding | A new member goes under a feature name and is used only when the other side lists it; the major stays |
 | Breaking | Removing a member or changing its meaning takes a new major |
 | A source | Implements one major |

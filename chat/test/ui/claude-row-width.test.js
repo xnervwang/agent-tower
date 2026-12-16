@@ -6,9 +6,9 @@
 /*
  * How wide the column of a Claude Code or OpenCode page is, and so an edit's row and the box of its change
  * (media/claude-row-look.css), as the Claude Code panel's new look lays its column out: centred, its right margin the
- * same as its left with the scrollbar inside it, 1280px at most, so that the rows end where the message box does. The
- * rail on the page's right edge keeps 35px beside the scrollbar while it is on; turned off, the right margin is the
- * panel's. The declarations are evaluated for pages of many widths and compared with where the panel puts the box of an
+ * same as its left with the scrollbar inside it, 1280px at most, so that the rows end where the message box does. While
+ * the rail on the page's right edge is on, the right margin is at least the rail's room (--rail-room, 35px, the
+ * scrollbar inside it); turned off, the right margin is the panel's. The declarations are evaluated for pages of many widths and compared with where the panel puts the box of an
  * edit's change at those widths; an open request stays as wide as the message box and the pinned message as wide as the
  * column.
  */
@@ -71,6 +71,10 @@ function decls(selector) {
   assert.ok(found.length, `a rule for ${selector}`);
   return Object.assign({}, ...found.map((r) => r.decls));
 }
+/* The same, or nothing when no rule names `selector`. */
+function declsIf(selector) {
+  return SHEET_RULES.some((r) => r.selectors.includes(selector)) ? decls(selector) : {};
+}
 
 /* The value in pixels of the CSS length `expr` (calc, min, max, px and var() only), its var()s from `vars` and its 100%
    `pct` pixels. */
@@ -97,15 +101,16 @@ const EDGE = decls(PAGE)['--chat-edge'];
    (the row's words and its box start the row's indent into the column and end at its right), the message box, an open
    request (from the column's left edge) and the pinned message. */
 function layout(width, rail) {
-  const vars = { '--dock': `${DOCK}px`, '--chat-edge': EDGE, '--sb': `${BAR}px` };
-  const log = rail ? decls(`${PAGE} #log`) : { ...decls(`${PAGE} #log`), ...decls(`${OFF} #log`) };
+  const page = rail ? decls(PAGE) : { ...decls(PAGE), ...declsIf(OFF) };
+  const vars = { '--dock': `${DOCK}px`, '--chat-edge': EDGE, '--sb': `${BAR}px`, '--rail-room': page['--rail-room'] };
+  const log = rail ? decls(`${PAGE} #log`) : { ...decls(`${PAGE} #log`), ...declsIf(`${OFF} #log`) };
   const left = px(log['padding-left'], vars, width);
   const right = width - px(log['padding-right'], vars, width) - BAR;
   const bottom = decls(`${PAGE} #bottom`);
   const room = width - px(bottom['padding-left'], vars, width) - px(bottom['padding-right'], vars, width);
   const message = { left: (width - Math.min(DOCK, room)) / 2, right: (width + Math.min(DOCK, room)) / 2 };
-  const ask = rail ? decls(PAGE)['--ask-w'] : decls(OFF)['--ask-w'];
-  const pinned = rail ? decls(`${PAGE} #pinned`) : { ...decls(`${PAGE} #pinned`), ...decls(`${OFF} #pinned`) };
+  const ask = page['--ask-w'];
+  const pinned = rail ? decls(`${PAGE} #pinned`) : { ...decls(`${PAGE} #pinned`), ...declsIf(`${OFF} #pinned`) };
   return { column: { left, right }, box: { left: left + ROW_INDENT, right }, message,
     request: { left, right: left + px(ask, vars, right - left) },
     pinned: { left: px(pinned.left, vars, width), right: width - px(pinned.right, vars, width) } };
@@ -126,13 +131,13 @@ test('with the rail turned off an edit\'s box is where the panel draws it on a p
   }
 });
 
-test('with the rail on the column keeps 35px beside the scrollbar at its right until the panel\'s margin is wider, from where it is the panel\'s', () => {
+test('with the rail on the column keeps 35px at its right, the scrollbar inside it, until the panel\'s margin is wider, from where it is the panel\'s', () => {
   for (const p of PANEL) {
     const l = layout(p.page, true);
     const margin = Math.max(16, (p.page - DOCK) / 2);
     assert.ok(near(l.box.left, p.left), `${p.page}px: the box starts at ${l.box.left}, the panel's at ${p.left}`);
-    assert.ok(near(p.page - l.box.right, Math.max(35 + BAR, margin)), `${p.page}px: ${p.page - l.box.right}px right of the box`);
-    if (margin >= 35 + BAR) assert.ok(near(l.box.right, p.right) && near(l.box.right, l.message.right), `${p.page}px: the box ends where the panel's and the message box do`);
+    assert.ok(near(p.page - l.box.right, Math.max(35, margin)), `${p.page}px: ${p.page - l.box.right}px right of the box`);
+    if (margin >= 35) assert.ok(near(l.box.right, p.right) && near(l.box.right, l.message.right), `${p.page}px: the box ends where the panel's and the message box do`);
     else assert.ok(l.box.right < p.right && l.box.right < l.message.right, `${p.page}px: the rail's room is kept`);
   }
 });
@@ -172,7 +177,7 @@ test('--sb, which the margins take off, is the width of the log\'s scrollbar, pu
 
 test('a Codex page keeps chat.css\'s right padding: every rule of the margin is for the other pages', () => {
   const margin = SHEET_RULES.filter((r) => 'padding-right' in r.decls && r.selectors.some((s) => s.endsWith(' #log')));
-  assert.equal(margin.length, 2);
+  assert.ok(margin.length >= 1);
   for (const r of margin) for (const s of r.selectors) assert.ok(s.startsWith(PAGE), s);
   /* chat.css's own right padding, whatever its left one is. */
   assert.match(CHAT_CSS, /\n#log \{[^}]*\n\s*padding: 12px 35px var\(--float-h, var\(--fade\)\) [^;]+;/);

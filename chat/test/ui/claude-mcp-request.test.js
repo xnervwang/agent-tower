@@ -182,7 +182,7 @@ test('Request is small and quiet after the state, shows with the row\'s box, its
   assert.match(CSS, /body \.tool-head > \.tool-request \{\n\s*flex: none;\n\s*order: 5;\n\s*font-size: var\(--small\);[\s\S]*?color: var\(--at-ink-quiet, var\(--muted\)\);\n\s*cursor: pointer;\n\s*user-select: none;/);
   assert.match(CSS, /body \.tool:not\(\.open\) > \.tool-head > \.tool-request \{\n\s*display: none;/, 'not on a closed row');
   assert.match(CSS, /body \.tool-head > \.tool-request:hover > \.tool-request-words \{\n\s*text-decoration: underline;/);
-  assert.match(CSS, /body \.tool-head > \.tool-request:focus-visible \{\n\s*outline: 1px solid var\(--vscode-focusBorder\);/);
+  assert.match(CSS, /body \.tool-head > \.tool-request:focus-visible \{\n\s*outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);/);
   assert.match(CSS, /body \.tool-head > \.tool-request\[aria-expanded="true"\] \.thought-caret \{\n\s*transform: rotate\(90deg\);/);
   assert.match(CSS, /body \.tool\.mcp-bare > \.tool-head \.chev,\nbody \.tool\.mcp-bare > \.tool-body,\nbody \.tool\.mcp-row > \.tool-body:not\(:has\(> :not\(\[hidden\]\)\)\) \{\n\s*display: none;/,
     'no arrow and no box before the result, no empty box after it');
