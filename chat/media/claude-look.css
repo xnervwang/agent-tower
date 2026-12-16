@@ -22,11 +22,21 @@
    --cc-scrim     the dim over the page under a dialog
    --cc-control-border, --cc-disabled-fill, --cc-disabled-text   a control's edge, and the fill and words of one that
                   cannot be used
-   --cc-well, --cc-card-well   the dark well of a control on the page, and of a command or a box on a card
+   --cc-well, --cc-card-well   the dark well of a control on the page (the editor's background instead on a light page
+                  outside a tab), and of a command or a box on a card
    --cc-card-edge the edge of a card with the focus in it: Claude's orange (--cc-edge), else the text colour a third of
                   the way over the raised surface, the contrast border in a high contrast theme
-   --cc-main-button-border   the edge of a main button: the theme's, else its fill */
+   --cc-main-button-border   the edge of a main button: the theme's, else its fill
+   --cc-main-hover   a main button's fill under the pointer in a high contrast theme: its words' colour 14% into its fill
+                  in a dark one, the button's words 12% into the button's colour in a light one
+   --cc-theme-accent   the page's accent with no see-through left in it, the ring round an answer with the focus
+   --cc-success-mark   Claude's green for what went well: lighter in a dark theme, darker in a light one, darker still
+                  in a light high contrast one
+   --cc-icon      the size of a mark drawn in lines: the words' size and 3px, down to an even number, from 16 to 20px */
 body:not([data-agent="Codex"]) {
+  --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
+  --cc-theme-accent: oklab(from var(--at-accent) l a b / 1);
+  --cc-success-mark: #5fb983;
   --cc-primary: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
   --cc-faded: color-mix(in oklab, var(--cc-primary) 80%, var(--at-bg));
   --cc-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
@@ -63,8 +73,12 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-card-shadow: 0 1px 2px #0000000d, 0 4px 20px #0000000f;
   --cc-menu-shadow: 0 1px 3px #00000014, 0 8px 24px #0000001a;
   --cc-scrim: color-mix(in srgb, color-mix(in srgb, var(--at-bg) 50%, black) 36%, transparent);
-  --cc-well: #00000008;
+  --cc-well: var(--vscode-editor-background);
   --cc-card-well: #00000008;
+  --cc-success-mark: #2b9459;
+}
+:root[data-place="tab"] body.vscode-light:not([data-agent="Codex"]) {
+  --cc-well: #00000008;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-primary: var(--vscode-foreground);
@@ -83,6 +97,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-scrim: #000000bf;
   --cc-main-fill: oklab(from var(--cc-primary) max(l, .9) a b / 1);
   --cc-main-text: oklab(from var(--at-bg) min(l, .2) a b / 1);
+  --cc-main-hover: color-mix(in srgb, var(--cc-main-text) 14%, var(--cc-main-fill));
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --cc-main-hover: color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background));
+  --cc-success-mark: #1f7a47;
 }
 
 /* ---------- a request card ---------- */
@@ -134,6 +153,12 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title .tool-name 
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title :is(.perm-file, .perm-mono) {
   font-weight: 700;
+}
+/* An MCP tool's question while the card is open: the tool, and "from" with the server, each a block that moves whole
+   to the next line when it does not fit after the words before it, its own lines balanced (media/claude-name-breaks.js). */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) .perm-title [data-tool-name] {
+  display: inline-block;
+  text-wrap: balance;
 }
 /* A space between the question and what it names, at the end of the question: one at the start of the name's block
    would not be drawn. */
@@ -224,12 +249,16 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Code
   --cc-removed-text: var(--cc-error-text);
 }
 /* A command in the card's dark well 2px under the title, at .99 of the card's words on lines 1.5 high, in the strong
-   ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. Its words also stop 8px short
-   of the box's right side: the panel sets no right padding there but keeps a stable 8px gutter for the box's own
-   scrollbar, so a long command wraps at the same place. This box never scrolls, so the 8px is padding instead. */
+   ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. The box scrolls once the
+   command is taller than the card lets it be (claude-command-cap.css), and keeps a stable gutter at its right for its
+   8px scrollbar with no padding there, so a long command's words stop 8px short of its right side whether or not the
+   bar shows. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
+  box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   margin: 2px 0 6px;
-  padding: 5px 8px;
+  padding: 5px 0 5px 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: var(--cc-card-well);
@@ -237,8 +266,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
   line-height: 1.5;
   color: var(--at-ink-strong);
 }
+/* What a request says under its question, at the chat's size on lines 1.45 high. Under a command it is also at least
+   1.5em high, as the panel keeps that line: one line of it is a little taller than its words. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-desc {
   margin: 0 0 4px;
+  font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.45;
   color: var(--cc-quiet);
 }
@@ -267,6 +299,9 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-row:is
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-del):last-child {
   margin-bottom: -6px;
   padding-bottom: 6px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono ~ .perm-desc {
+  min-height: 1.5em;
 }
 /* The answers 4px apart, 8px under what the card asks: each 28px high, 30px in to its words after its number in the
    first 16px past 8px, its words in a medium weight and the read ink, corners of 6px; the lit one in the main button's
@@ -330,6 +365,20 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
 /* A name longer than 30 characters runs on with the words around it instead of moving whole to the next line. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b[data-long] {
   display: inline;
+}
+/* In what it allows, a short word is kept whole, and so is the last name of a word of up to 20 characters; a longer
+   word wraps at the places media/claude-name-breaks.js marks, and a word with none breaks anywhere rather than run
+   under the arrow at the answer's end. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b .cc-rule-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b .cc-rule-row {
+  display: inline-block;
+  text-indent: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="allowSession"] {
+  overflow-wrap: anywhere;
 }
 /* Where it is kept takes the pointer 4px over and under its words and 3px at their sides. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-place {
@@ -407,7 +456,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-de
 /* As the panel's context menu: the raised surface 5px over and under its rows inside a hairline, corners of 8px and the
    floating shadow; each row 26px high, 5px in from the menu's sides, 7px round its words in the read ink, the check
    12px after the words in the strong ink, corners of 6px; the row with the focus on the faint fill inside a ring of the
-   page's accent, the one under the pointer on the faint fill. */
+   page's accent. Once the pointer moves over the menu (data-roving, claude-request-card.js rovePlaceMenu) the row under
+   it is the one on the faint fill, and the row with the focus loses its fill and ring. */
 body:not([data-agent="Codex"]) .cc-place-menu {
   padding: 5px 0;
   border: 1px solid var(--at-float-border);
@@ -429,13 +479,20 @@ body:not([data-agent="Codex"]) .cc-place-item .cc-place-label {
   margin-right: 12px;
 }
 body:not([data-agent="Codex"]) .cc-place-item:hover {
-  background: var(--at-fill);
+  background: transparent;
   color: inherit;
 }
 body:not([data-agent="Codex"]) .cc-place-item:focus {
   outline: none;
   background: var(--at-fill);
   box-shadow: inset 0 0 0 1px var(--at-accent);
+}
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:focus {
+  background: transparent;
+  box-shadow: none;
+}
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+  background: var(--at-fill);
 }
 body:not([data-agent="Codex"]) .cc-place-item[aria-checked="true"] :is(.cc-place-label, .cc-place-check) {
   color: var(--cc-menu-strong);
@@ -518,11 +575,13 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked:not(.settled) .q-
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend {
   margin-bottom: 7px;
 }
-/* The main button's words from 30px in, as the panel's answers start theirs; "Esc to cancel" 8px under it, at .85 of
-   the words on lines 1.5 high in the quiet ink. */
+/* The main button's words from 30px in and 8px kept at its right, as the panel's answers start theirs, its 1px border
+   among them (the panel's button has no border; its edge is drawn inside); "Esc to cancel" 8px under it, at .85 of the
+   words on lines 1.5 high in the quiet ink. */
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit {
+  position: relative;
   justify-content: flex-start;
-  padding-inline: 30px 8px;
+  padding-inline: 29px 7px;
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled) {
   box-shadow: inset 0 0 0 1px var(--at-accent);
@@ -544,6 +603,48 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(> input:not(.q-other):focus-visible) {
   outline-color: var(--at-accent);
+}
+/* How many are answered, as the panel's new look writes it beside the main button's words: a layer over the button
+   inside its padding, a hidden copy of the button's words first (chat.js puts them in data-beside-label) and the count
+   at the far end of the same line, on the words' baseline; when the two do not fit on one line the count goes to a
+   second one, which the layer cuts off, so that the button keeps its height. The count at 12/13 of the chat's size in a
+   regular weight, its figures of one width, kept on one line after a space, in the quiet ink while the button cannot be
+   pressed and in the button's own colour once it can. The layer is stretched over the whole button: centred, as the
+   page centres the count elsewhere, it would be as tall as its lines and its second line would show under the button. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit > .q-count:not(:empty) {
+  position: absolute;
+  inset: 0;
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: flex-start space-between;
+  align-items: baseline;
+  gap: 1em 8px;
+  margin: 0;
+  padding: inherit;
+  overflow: clip;
+  pointer-events: none;
+  color: inherit;
+  opacity: 1;
+  font-size: inherit;
+  font-weight: inherit;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit > .q-count::before {
+  content: attr(data-beside-label) / "";
+  visibility: hidden;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit > .q-count > .q-count-words {
+  color: var(--cc-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit > .q-count > .q-count-words::before {
+  content: " ";
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:enabled > .q-count > .q-count-words {
+  color: inherit;
 }
 
 /* ---------- the model menu ---------- */
@@ -642,6 +743,14 @@ body:not([data-agent="Codex"]) #modelMenu > .model-list {
 body:not([data-agent="Codex"]) #modelMenu .model-switch .switch-track:not(.on) {
   background: var(--cc-well);
   box-shadow: inset 0 0 0 1px var(--cc-control-border);
+}
+/* A switch that is off, here and in the command menu, has its knob in the page's quiet ink, drawn at four fifths of its
+   size round its middle outside a high contrast theme: the panel's new look for all its switches. */
+body:not([data-agent="Codex"]) .switch-track:not(.on) > .switch-thumb {
+  background: var(--cc-quiet);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .switch-track:not(.on) > .switch-thumb {
+  scale: 0.8;
 }
 
 /* ---------- dialogs ---------- */
@@ -778,6 +887,15 @@ body:not([data-agent="Codex"]) .cl-cover .cl-section {
 body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary {
   box-shadow: inset 0 0 0 1px var(--cc-main-button-border);
 }
+/* The answer with the focus ringed 1px wide, 1px out, in the page's accent with nothing of the page showing through it,
+   however the focus came to it; under the pointer the main answer's edge takes its hover colour along with its fill. */
+body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus {
+  outline: 1px solid var(--cc-theme-accent);
+  outline-offset: 1px;
+}
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--at-main-button-hover);
+}
 /* Slash commands: 600px wide as the panel's; its filter in the page's well, 29px in for the glass, an accent edge with
    the focus; each command 4px over and under, its name in a medium weight in the read ink, its line at 12/13 of the
    words on lines 1.4 high in the dialog's quiet ink. */
@@ -870,6 +988,20 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: -2px;
 }
+/* Under the pointer: the row of the menu of places on the list's hover fill once the pointer has moved over the menu,
+   framed by a dashed 1px line of the accent inside its edge unless the keys put the focus on it; an answer of the
+   question card framed so while the focus is not on it, on the list's hover fill in a light high contrast theme. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:hover:not(:focus-visible),
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover:not(:has(> input:not(.q-other):focus)) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
+  background: var(--vscode-list-hoverBackground);
+}
 /* Status and Sandbox: no fade at the foot, and a hairline in place of the fade at the top once scrolled. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before,
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::before {
@@ -880,6 +1012,20 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.c
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after,
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-content::after {
   background: none;
+}
+/* A dialog's answers: the ring round the one with the focus 2px wide, the edge of the one under the pointer in the
+   accent, the main one then on its hover fill and the other left unfilled. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover {
+  --at-main-button-hover: var(--cc-main-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus-visible {
+  outline-width: 2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--cc-theme-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:not(.primary):hover:not(:disabled) {
+  background: var(--at-quiet-button-fill);
 }
 
 /* ---------- the sign-in page ---------- */

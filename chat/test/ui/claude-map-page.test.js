@@ -161,8 +161,8 @@ const OWN_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("if (AGENT !== 'Codex') {"), SU
 test("a Claude Code or OpenCode conversation's own card says Main agent and the model's name, as the Claude Code panel's does", () => {
   assert.match(PAGE, /metaParts\(meta, \[\.\.\.\(AGENT !== 'Codex' \? \['Main agent'\] : \[\]\), \.\.\.\(bits\.length \? bits : \[ME_STATE\[me\.dot\] \|\| ''\]\)\]\);/);
   assert.match(PAGE, /const model = AGENT !== 'Codex' \? mapModelName\(\) : head && head\.model \? head\.model\.short/, "a Codex conversation's keeps Codex Plus's");
-  assert.match(PAGE, /function mapModelName\(\) \{\n\s+const id = \(head && head\.model && head\.model\.id\) \|\| modelSel\.dataset\.current \|\| '';[\s\S]{0,160}return \(known && known\.name\) \|\| \(AGENT === 'OpenCode' \? id : P\.modelLabel\(id\)\);/,
-    'the model of the last reply, by the name the model button gives it');
+  assert.match(PAGE, /function mapModelName\(\) \{\n\s+const id = \(head && head\.model && head\.model\.id\) \|\| modelSel\.dataset\.current \|\| '';[\s\S]{0,400}return named \|\| \(known && listedName\(known\)\) \|\| \(AGENT === 'OpenCode' \? id : P\.modelLabel\(id\)\);/,
+    'the model of the last reply, by the name the model button gives it (claude-map-model-name.test.js)');
   assert.equal(P.modelLabel('global.anthropic.claude-opus-5-5'), 'Opus 5.5', 'not the raw id');
 });
 

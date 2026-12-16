@@ -61,14 +61,29 @@
       const learn = box.querySelector('#learn');
       if (learn) box.insertBefore(row, learn); else box.append(row);
     }
+    /* Whether the empty page's room over its words has the row taken off it (--late-offer, chat.css #welcome::before):
+       the row and the gap before it while it shows, so that an offer coming in after the page showed raises the words
+       over it rather than reaching further down toward the box, as the panel's does. */
+    let late = false;
+    function room() {
+      const shown = !!row && !row.hidden;
+      if (shown === late) return;
+      late = shown;
+      if (!box.style || typeof box.style.setProperty !== 'function') return;
+      if (!shown) { box.style.removeProperty('--late-offer'); return; }
+      const h = typeof row.getBoundingClientRect === 'function' ? row.getBoundingClientRect().height : 0;
+      const gap = typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(box).rowGap) || 0 : 0;
+      box.style.setProperty('--late-offer', `${h + gap}px`);
+    }
     function paint() {
       const on = number !== null && !dismissed && empty();
-      if (!on) { if (row) row.hidden = true; return; }
+      if (!on) { if (row) row.hidden = true; room(); return; }
       if (!row) build();
       const text = WORDS.press(number);
       if (press.textContent !== text) press.textContent = text;
       row.hidden = false;
       row.classList.toggle('typing', typed());
+      room();
     }
     function onPress() {
       if (number === null) return;

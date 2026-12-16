@@ -6,11 +6,11 @@
 /*
  * The room at the right of a long command on Claude Code's command card, for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/claude-command-room.js), its page about 393 pixels wide, in Dark Modern, Light
- * Modern and Default High Contrast. The Claude Code panel's command box sets no right padding but keeps a stable 8px
- * gutter for its own scrollbar, so a long command's words stop 9px inside the box's outer right edge (its 1px edge and
- * the gutter); the card's command box here does not scroll, and keeps those 8px as padding (media/claude-look.css):
- *   the box     8px of padding at each side of its words inside a 1px edge, and no scrollbar gutter: the words' area
- *               ends 9px inside the box's right edge and starts 9px inside its left
+ * Modern and Default High Contrast. As the Claude Code panel's, the command box sets no right padding but keeps a stable
+ * 8px gutter for its own scrollbar, so a long command's words stop 9px inside the box's outer right edge (its 1px edge
+ * and the gutter) whether or not the bar shows (media/claude-look.css, media/claude-command-cap.css):
+ *   the box     8px of padding at the left of its words and none at the right, inside a 1px edge, and an 8px gutter:
+ *               the words' area ends 9px inside the box's right edge and starts 9px inside its left
  *   the words   a run of digits longer than three of the box's lines wraps at the words' area's right edge: each of its
  *               full lines ends less than a character short of it, and none goes past it
  * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
@@ -33,7 +33,7 @@ function readRoom(digits) {
   const c = getComputedStyle(e), b = e.getBoundingClientRect();
   const edge = [parseFloat(c.borderLeftWidth), parseFloat(c.borderRightWidth)];
   const pad = [parseFloat(c.paddingLeft), parseFloat(c.paddingRight)];
-  /* The width the box keeps for a scrollbar beside its padding: none while it is not a scrolling box. */
+  /* The width the box keeps for a scrollbar beside its padding. */
   const gutter = e.offsetWidth - e.clientWidth - edge[0] - edge[1];
   const area = { left: b.left + edge[0] + pad[0], right: b.right - edge[1] - gutter - pad[1] };
   let node = null;
@@ -99,8 +99,8 @@ async function run(t) {
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
       await sleep(400);
       const x = await f.evaluate(readRoom, ROOM.digits);
-      check(near(x.pad[0], 8) && near(x.pad[1], 8) && near(x.edge[1], 1) && near(x.gutter, 0),
-        `the command box (${name}): 8px of padding at each side of its words inside a 1px edge, and no scrollbar gutter beside the padding`, { pad: x.pad, edge: x.edge, gutter: x.gutter, overflow: x.overflow, scrollbarGutter: x.scrollbarGutter });
+      check(near(x.pad[0], 8) && near(x.pad[1], 0) && near(x.edge[1], 1) && near(x.gutter, 8) && x.scrollbarGutter === 'stable',
+        `the command box (${name}): 8px of padding at the left of its words and none at the right inside a 1px edge, and a stable 8px gutter for its scrollbar there`, { pad: x.pad, edge: x.edge, gutter: x.gutter, overflow: x.overflow, scrollbarGutter: x.scrollbarGutter });
       check(near(x.box.right - x.area.right, 9) && near(x.area.left - x.box.left, 9),
         `the command box (${name}): its words' area ends 9px inside its right edge, as on the Claude Code panel (its 1px edge and the 8px it keeps for a scrollbar), and starts 9px inside its left`,
         { box: x.box, area: x.area, innerWidth: x.innerWidth });

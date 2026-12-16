@@ -8,12 +8,14 @@
  * (test/fake-codex-app-server.js with test/fake-codex/hidden-model.js) as the first Codex channel:
  *   a hidden model   a conversation Codex runs on gpt-5.6-sol, which model/list marks hidden: its model pill names the
  *                    model, "5.6 Sol High", not "Custom", its popup's list has no row for it and its efforts' row has
- *                    the model's own efforts, Ultra among them
+ *                    the model's own efforts, Ultra among them; the popup floats over the conversation, the bottom
+ *                    bar as high as before and its foot 4px over the box (lib/menu-float.js)
  *   open elsewhere   a conversation another Codex process holds: its history under a banner with Codex's title "This is
  *                    open in another app" on a line of its own over "Close it there to continue here.", and Retry
  * The channel setting goes back as it was, and the two tabs close.
  */
 const path = require('path');
+const { readFloat, checkFloat } = require('./menu-float');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -65,8 +67,10 @@ async function run(t) {
     const pill = await until(async () => { const m = await chat.evaluate(readModel); return m.agent === 'Codex' && m.name && m.name !== 'Loading models…' && m.effort ? m : null; }, 30000);
     check(!!pill && pill.name === '5.6 Sol' && pill.effort === 'High' && !/Custom/.test(pill.pill),
       "the model pill names the hidden model as Codex's composer does, with the effort Codex runs it at, not Custom", pill || await chat.evaluate(readModel));
+    const shut = await chat.evaluate(readFloat, 'modelMenu');
     await chat.click('#model', { timeout: 5000 }).catch(() => {});
     const menu = await until(async () => { const m = await chat.evaluate(readModel); return m.open && m.rows.length ? m : null; }, 10000);
+    if (menu) checkFloat(check, shut, await chat.evaluate(readFloat, 'modelMenu'), { name: 'the model popup', gap: 4 });
     check(!!menu && !menu.rows.includes('5.6 Sol') && menu.rows.includes('6.2 Sol') && menu.rows.includes('6.1 Terra') && !menu.checked.length,
       "the popup's list has the models Codex lists, no row for the hidden one and none checked, as Codex's list", menu);
     check(!!menu && menu.efforts.join(',') === 'low,medium,high,xhigh,ultra', "its efforts' row has the hidden model's own efforts, Ultra among them", menu && menu.efforts);

@@ -88,16 +88,17 @@ async function run(t) {
   const red = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && Number(m[1]) > 150 && Number(m[1]) > Number(m[2]) + 60 && Number(m[1]) > Number(m[3]) + 40; };
   check(!!card && card.step && card.steps === 'first' && red(card.dot) && card.indent >= 15 && !!after && after.steps === 'last',
     "in place of a remark on the call after it the card is a step of the turn's line: a red dot, indented, the line down to the call", { card, after });
-  /* The extension's log, as Show Logs opens it, has the error once. */
+  /* The extension's log, as Show Logs opens it, has the error once. VS Code writes its logs with the system's line
+     ends, \r\n on Windows. */
   const chatLog = () => {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
     const last = fs.existsSync(logs) ? fs.readdirSync(logs).sort().pop() : '';
     if (!last) return '';
     return fs.readdirSync(path.join(logs, last)).filter((d) => d.startsWith('window')).map((d) => read(path.join(logs, last, d, 'exthost', id, 'Agent Tower Chat.log'))).join('\n');
   };
-  const logged = await until(() => { const l = chatLog().split('\n').filter((x) => x.includes(`could not draw a text row: TypeError: ${WHY}`)); return l.length ? l : null; }, 10000, 250);
+  const logged = await until(() => { const l = chatLog().split(/\r?\n/).filter((x) => x.includes(`could not draw a text row: TypeError: ${WHY}`)); return l.length ? l : null; }, 10000, 250);
   check(!!logged && logged.length === 1 && /\(chat\.js:\d+:\d+\)$/.test(logged[0]), "the extension's log has the error once, with where in the page's script it was thrown",
-    { logged, end: chatLog().split('\n').slice(-8) });
+    { logged, end: chatLog().split(/\r?\n/).slice(-8) });
   if (broken) {
     await chat.evaluate(() => { const c = document.querySelector('#log .part-broken'); const l = document.getElementById('log'); if (c) l.scrollTop += c.getBoundingClientRect().top - l.getBoundingClientRect().top - 120; });
     await page.mouse.move(2, 450);

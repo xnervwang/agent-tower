@@ -89,7 +89,7 @@ test('the header shows the conversation\'s title, and its buttons open the Bookm
 test('the header is 34px over a hairline, its title in bold from the column\'s left edge and its buttons ending at the message box\'s right edge', () => {
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const head = rule('#pageHead');
-  for (const decl of ['flex: none;', 'height: 35px;', 'padding: 0 max(20px, calc((100% - var(--dock)) / 2));', 'border-bottom: 1px solid var(--at-hairline);', 'background: var(--page-bg);']) {
+  for (const decl of ['flex: none;', 'height: 35px;', 'padding: 0 max(var(--page-side), calc((100% - var(--dock)) / 2));', 'border-bottom: 1px solid var(--at-hairline);', 'background: var(--page-bg);']) {
     assert.ok(head.includes(decl), decl);
   }
   const title = rule('#pageHead .page-title');
@@ -101,7 +101,7 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
   assert.match(CSS, /\nbody #pinned \{\n {2}border-top-width: 0;\n {2}border-right-width: 0;\n {2}border-bottom-width: 0;/, 'which every agent\'s page takes away');
   assert.match(CSS, /\n#pinned::before \{\n {2}top: -8px;\n\}/, 'so it starts at the box\'s edge, under the header\'s hairline');
   assert.match(CSS, /\n#pinned::after \{\n {2}top: 100%;\n\}/);
-  assert.match(CSS, /\nbody #log \{\n {2}padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);/, 'the column\'s left edge, as the header\'s padding');
+  assert.match(CSS, /\nbody #log \{\n {2}padding-left: max\(var\(--page-side\), calc\(\(100% - var\(--dock\)\) \/ 2\)\);/, 'the column\'s left edge, as the header\'s padding');
 });
 
 test('the button back to the end shows once the log leaves its end, round over the middle of the message box, with a dot while rows came in below', () => {
