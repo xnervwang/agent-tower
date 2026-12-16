@@ -999,6 +999,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('claude-tool-notes.js')}"></script>
 <script src="${media('claude-cloud.js')}"></script>
+<script src="${media('claude-slash-dialog.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
