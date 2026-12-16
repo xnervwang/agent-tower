@@ -123,7 +123,7 @@ test('the Bedrock help names how OpenCode starts again in the background process
   const { bedrockHelp } = require('../../src/opencode');
   for (const major of [1, 2]) {
     const lines = bedrockHelp(major).split('\n');
-    assert.strictEqual(lines[lines.length - 1], 'Then OpenCode has to start again with them: reload the window, or, while conversations run in the background (agentTower.chat.runInBackground, on by default), run "Agent Tower: Stop Background Conversations" and open the conversation again.');
+    assert.strictEqual(lines[lines.length - 1], 'Then OpenCode has to start again with them: if agentTower.chat.runInBackground is off, reload the window; if it is on (the default), opening or reloading a window with changed credential or Region variables lets any running OpenCode turns finish before Agent Tower stops OpenCode, and the next message starts it again. To stop the background process and all its conversations immediately, including OpenCode conversations, run "Agent Tower: Stop Background Conversations", then reopen the conversation to start OpenCode with the new environment.');
     assert.ok(!/Then reload the window so OpenCode starts again/.test(bedrockHelp(major)));
   }
   assert.match(bedrockHelp(2), /"providers": \{ "amazon-bedrock": \{ "settings"/);
