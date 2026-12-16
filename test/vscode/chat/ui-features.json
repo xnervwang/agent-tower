@@ -280,5 +280,7 @@
     "notInWindow": "The window test has no claude program that makes suggestions. chat/test/host/prompt-suggestions.test.js covers the panel's suggestion, the pausing and the setting, and the page's box and Tab." },
 { "id": "codex-own-find", "what": "Ctrl+F (Cmd+F on macOS) in a Codex chat tab opens the page's own find bar in place of VS Code's find box, once the Codex page has said it has one (Find in Conversation), as on Codex's own page",
   "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [],
-  "notInWindow": "No window step runs a Codex conversation, which needs Codex's program. chat/test/host/codex-own-find.test.js covers the key's condition, the command, the message the page gets and the context key the page's word sets." }
+  "notInWindow": "No window step runs a Codex conversation, which needs Codex's program. chat/test/host/codex-own-find.test.js covers the key's condition, the command, the message the page gets and the context key the page's word sets." },
+{ "id": "outside-run", "what": "A conversation that an opencode run from a terminal continues with --session: its open tab is held under the banner of a page another program has open, its message box out of use, until the run ends, and then shows the turn the run added; its session list row runs there with the green dot and no detached command, and a click on the row says where it runs and opens nothing; a turn a run added while no tab was open shows once the row opens the conversation again",
+  "steps": ["outside-run"], "looks": ["or1-held-tab", "or2-row-runs-there", "or3-after-run", "or4-row-click-refused"], "settings": [], "commands": [], "views": [] }
 ]
