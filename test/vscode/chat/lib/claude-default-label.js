@@ -108,8 +108,10 @@ async function run(t) {
       const got = await when((r) => r.theme === tag && !r.open && r.focus === 'input' && !r.hovered);
       check(!!got && got.name === 'Opus 5.5' && got.effort === ' Medium' && got.words.trim() === 'Opus 5.5 Medium',
         `${tag}: after Default was picked again, the button's words are "Opus 5.5 Medium"`, got || await read());
-      await shot(`claude-default-label-0${which === DARK ? 1 : 2}-${tag}`, { features: ['claude-default-label'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme, its message box empty and with the keyboard (its orange edge). In the row under the box, after the attach button, the slash button and the context ring, the model button reads "Opus 5.5" followed by "Medium" in quieter words. It does not read "Default Medium", "Default model" or "claude-stand-in-1", and no model list is open.` });
+      const opts = { features: ['claude-default-label'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in a ${tag} theme, its message box empty and with the keyboard (its orange edge). In the row under the box, after the attach button, the slash button and the context ring, the model button reads "Opus 5.5" followed by "Medium" in quieter words. It does not read "Default Medium", "Default model" or "claude-stand-in-1", and no model list is open.` };
+      if (which === DARK) await shot('claude-default-label-01-dark', opts);
+      else await shot('claude-default-label-02-light', opts);
     }
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
