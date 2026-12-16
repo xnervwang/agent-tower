@@ -104,9 +104,11 @@ test('the goal bar is the row over Work locally, the two one panel over the mess
 
 test('on a Codex page a command of the agent\'s own picked from the / menu is sent at once, as Claude Code\'s panel sends it', () => {
   const pick = body('accept');
-  assert.match(pick, /if \(menu\.kind === 'slash' && AGENT === 'Codex' && !it\.page && it\.args !== true\) \{\n\s*const rest = \(input\.value\.slice\(0, menu\.token\.start\) \+ input\.value\.slice\(menu\.token\.end\)\.replace\(\/\^ \/, ''\)\)\.trim\(\);\n\s*input\.value = `\/\$\{it\.name\}`;\n\s*closeMenu\(\);\n\s*submit\(\);/);
-  assert.ok(pick.indexOf("AGENT === 'Codex' && !it.page && it.args !== true") < pick.indexOf("r = C.insertToken(input.value, menu.token, `/${it.name}`)"), 'before the command would be put in the box');
-  assert.ok(pick.indexOf("it.name === 'review' && caps.reviewBranches") < pick.indexOf("AGENT === 'Codex' && !it.page && it.args !== true"), '/review still opens its two ways first');
+  assert.match(pick, /const sendsPick = menu\.kind === 'slash' && !it\.page && it\.args !== true\n\s*&& \(AGENT === 'Codex' \|\| /);
+  assert.match(pick, /if \(sendsPick\) \{\n\s*const rest = \(input\.value\.slice\(0, menu\.token\.start\) \+ input\.value\.slice\(menu\.token\.end\)\.replace\(\/\^ \/, ''\)\)\.trim\(\);\n\s*closeMenu\(\);\n\s*sendPicked\(`\/\$\{it\.name\}`, rest, AGENT === 'Claude Code'\);/);
+  assert.match(body('sendPicked'), /input\.value = command;\n\s*submit\(\);/);
+  assert.ok(pick.indexOf('const sendsPick') < pick.indexOf("r = C.insertToken(input.value, menu.token, `/${it.name}`)"), 'before the command would be put in the box');
+  assert.ok(pick.indexOf("it.name === 'review' && caps.reviewBranches") < pick.indexOf('const sendsPick'), '/review still opens its two ways first');
 });
 
 test('an MCP call on a Codex page shows its result under its row once it has one, as the Claude Code panel shows an MCP call\'s', () => {
@@ -136,9 +138,9 @@ test('a reply\'s single line break is a line break on a Codex page too, and its 
 });
 
 test('the Copy under a reply on a Codex page is the Claude Code panel\'s: Copy response, and Copy response to clipboard for a screen reader', () => {
-  assert.match(PAGE, /const REPLY_COPY = AGENT === 'Codex' \? 'Copy response' : 'Copy the reply', REPLY_COPY_NAME = AGENT === 'Codex' \? `\$\{REPLY_COPY\} to clipboard` : REPLY_COPY;/);
+  assert.match(PAGE, /const REPLY_COPY = AGENT === 'OpenCode' \? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' \? REPLY_COPY : `\$\{REPLY_COPY\} to clipboard`;/);
   assert.match(body('replyActions'), /host\.copyBtn\.setAttribute\('aria-label', REPLY_COPY_NAME\);/);
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}/, 'its words stay while it shows it copied');
+  assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}/, 'its words stay while it shows it copied');
 });
 
 /* An element as P.enterAnswers reads one: its tag, what it is in, its text and the controls round it. */
