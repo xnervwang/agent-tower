@@ -64,11 +64,15 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
     assert.match(html, /media\/chat\.js"><\/script>\n<script src="[^"]*src\/page\/session-row\.js"><\/script>\n<script src="[^"]*media\/history-list\.js"><\/script>/,
       'the history list loads after the drawing of a row');
     assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/, 'the icon font loads before the page style');
-    /* Drawn before chat.css applies, an svg without its own size fills the page and a shape without its own fill is black. */
-    const svgs = html.match(/<svg[^>]*>/g) || [];
+    /* Drawn before chat.css applies, an svg without its own size fills the page and a shape without its own fill is black.
+       What a <template> holds (the agents' marks for the empty page's rows) is not drawn: a row takes a copy once the page
+       runs, the svg with its size and its group's fill. */
+    assert.match(html, /<template id="agentMarks">/);
+    const drawn = html.replace(/<template\b[\s\S]*?<\/template>/g, '');
+    const svgs = drawn.match(/<svg[^>]*>/g) || [];
     assert.ok(svgs.length >= 2, 'the ring and the empty page\'s mark');
-    for (const t of svgs) assert.match(t, /\swidth="\d+" height="\d+"/, t);
-    for (const t of html.match(/<(circle|path|rect)\b[^>]*>/g) || []) assert.match(t, /\sfill="/, t);
+    for (const t of html.match(/<svg[^>]*>/g) || []) assert.match(t, /\swidth="\d+" height="\d+"/, t);
+    for (const t of drawn.match(/<(circle|path|rect)\b[^>]*>/g) || []) assert.match(t, /\sfill="/, t);
     const csp = /Content-Security-Policy" content="default-src 'none'; img-src https:\/\/fake\.webview data:; style-src https:\/\/fake\.webview 'unsafe-inline'; font-src https:\/\/fake\.webview; script-src https:\/\/fake\.webview 'nonce-([A-Za-z0-9+/=]{24})';"/.exec(html);
     assert.ok(csp, 'scripts from the extension, and an inline one only with the nonce');
     assert.match(html, /media\/plan-bar\.js"><\/script>\n<script src="[^"]*media\/agent-own\.js"><\/script>\n(?:<script src="[^"]*media\/[\w-]+\.js"><\/script>\n)*<script src="[^"]*media\/chat\.js/, 'the fragment and the drawing of what is the agent\'s own load before the page script');
