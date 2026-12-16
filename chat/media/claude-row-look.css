@@ -149,6 +149,47 @@ body:not([data-agent="Codex"]) .tool.open > .tool-head:has(> .tool-state > :is(.
   content: '\eab4';
 }
 
+/* The words at the end of a row (No output, Fetched, Entered, a change's counts, Command while the request waits) at
+   the panel's secondary size, 12/13 of the chat's text, with figures of one width, in its quiet ink. Those that open
+   something are in the text colour while pointed at or holding the focus, and always in a high contrast theme. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-variant-numeric: tabular-nums;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):is(:hover, :focus-visible),
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+  color: var(--cc-primary, var(--vscode-foreground));
+}
+/* How a call ended, where it did not end done (Declined, Stopped, Interrupted, Stayed in plan mode), is a pill, as the
+   panel marks it: the reading ink on 17% of itself (the strong ink on 15% in a light theme), its ends round, half its
+   size wide, its weight 500; in a high contrast theme the theme's contrast border instead of the fill. An approved
+   plan's row is done: its Approved stays in the quiet ink, as there. */
+body:not([data-agent="Codex"]) .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty),
+body:not([data-agent="Codex"]) .tool.state-aborted > .tool-head > .tool-state:not(:empty) {
+  --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
+  --cc-outcome-share: 17%;
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-outcome-ink) var(--cc-outcome-share), transparent);
+  color: var(--cc-outcome-ink);
+  font-weight: 500;
+  line-height: normal;
+}
+body:not([data-agent="Codex"]).vscode-light .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty),
+body:not([data-agent="Codex"]).vscode-light .tool.state-aborted > .tool-head > .tool-state:not(:empty) {
+  --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
+  --cc-outcome-share: 15%;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty),
+body:not([data-agent="Codex"]).vscode-high-contrast .tool.state-aborted > .tool-head > .tool-state:not(:empty) {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
+
 /* Open diff on an edit's row, as the panel's new look has it, and Copy command on a command's row the same way (the
    panel shows no copy button on that row): no room in the row; while the row is pointed at or holds the focus, a 24px
    button on the page's fill over the end of the folder or the words, 2px before the state's words (a change's counts),

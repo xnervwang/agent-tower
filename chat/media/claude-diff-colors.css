@@ -5,9 +5,9 @@
 /* The marks of a change's lines and the counts of a call's row on a Claude Code or OpenCode page, in the green and red
    the Claude Code panel's new look writes them in (--cc-added-text and --cc-removed-text, claude-look.css): the + and
    the minus sign at the start of a line added or removed, in a call's row and on a request card, and the +N and the
-   minus N at the end of an edit's or a write's row, those counts at the size the panel writes them; and on a request
-   card the numbers of the lines added and removed, in the text colour. The lines' own fills are the page's
-   --at-diff-add-bg and --at-diff-del-bg (chat.css). A Codex page keeps its own. */
+   minus N at the end of an edit's or a write's row (their size is that of a row's other words, claude-row-look.css);
+   and on a request card the numbers of the lines added and removed, in the text colour. The lines' own fills are the
+   page's --at-diff-add-bg and --at-diff-del-bg (chat.css). A Codex page keeps its own. */
 body:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-add .diff-sign,
 body:not([data-agent="Codex"]) .tool-state > .n-add {
   color: var(--cc-added-text);
@@ -55,11 +55,6 @@ body:not([data-agent="Codex"]) .permission .perm-diff :is(.d-add, .d-del) .diff-
 /* A high contrast theme draws the marks semibold. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign {
   font-weight: 600;
-}
-/* A row's counts at 12/13 of the chat's text, their figures all one width. */
-body:not([data-agent="Codex"]) .tool-state:has(> .n-add, > .n-del) {
-  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
-  font-variant-numeric: tabular-nums;
 }
 /* Where a colour can be worked out from the mark's own, a removed line's mark is drawn at a lightness of at least .78
    and a chroma of at most .15 in a dark theme, and every mark at a lightness of at most .48 in a light one. */

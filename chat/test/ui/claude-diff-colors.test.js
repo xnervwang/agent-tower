@@ -11,7 +11,7 @@
  * the marks of the lines and the counts in the panel's green and red, a removed line's mark lifted in a dark theme and
  * every mark held dark in a light one, a change not applied marked in the quiet ink, on a request card held to a
  * lightness that reads on the card and, not applied, in the text colour, semibold in a high contrast theme; and the
- * counts written "+1 −1" with a minus sign and the thousands grouped, at 12/13 of the text. A Codex page keeps its own.
+ * counts written "+1 −1" with a minus sign and the thousands grouped. A Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -170,12 +170,9 @@ test("on a request card the marks are held to a lightness that reads on the card
   }
 });
 
-test('in a high contrast theme the marks are semibold, and a row writes its counts at 12/13 of the text with figures of one width', () => {
+test('in a high contrast theme the marks are semibold; the size of a row\'s counts is that of its other words', () => {
   assert.equal(setBy(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign`)['font-weight'], '600');
-  const counts = `${P} .tool-state:has(> .n-add, > .n-del)`;
-  assert.deepEqual(setBy(RULES, counts), { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', 'font-variant-numeric': 'tabular-nums' });
-  assert.ok(beats(counts, 'body .tool-head .tool-state') && beats(counts, '.tool-state'), "over the page's size for a row's state");
-  assert.equal(setBy(rulesOf(CHAT_CSS), '.tool-state')['font-size'], 'var(--small)', 'a row\'s other words keep the page\'s small size');
+  assert.ok(RULES.every((r) => !r.decl['font-size'] && !r.decl['font-variant-numeric']), 'the sheet sizes no words of a row (claude-row-look.css does)');
 });
 
 test("the sheet's rules win over the page's and the card's rules for the same marks", () => {
