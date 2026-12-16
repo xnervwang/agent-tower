@@ -353,8 +353,9 @@
   const INSTRUCTIONS_TITLE = 'Codex instructions';
 
   /* General's Speed as Codex's page offers it: Standard and each speed Codex gives the model, its words those of
-     Codex's Speed menu; null, and no row, while Codex offers no speed besides standard. */
-  const SPEED_WORDS = 'Choose how quickly ChatGPT runs across chats, subagents, and compaction';
+     Codex's Speed menu; null, and no row, while Codex offers no speed besides standard. The page names the agent
+     Codex throughout, so the description does too where Codex's page says ChatGPT. */
+  const SPEED_WORDS = 'Choose how quickly Codex runs across chats, subagents, and compaction';
   function speedChoices(speed) {
     const tiers = speed && Array.isArray(speed.tiers) ? speed.tiers.filter((t) => t && typeof t.id === 'string' && t.id) : [];
     if (!tiers.length) return null;

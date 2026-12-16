@@ -50,7 +50,7 @@ test('General has Codex\'s Speed row under Review delivery while Codex offers a 
   p.say({ type: 'section', section: 'general', data: { ...GENERAL, speed: { tiers: [{ id: 'priority', name: 'Fast', description: '1.5x speed, increased usage', kind: 'fast' }], selected: null } } });
   const speed = p.rowOf('Speed');
   assert.ok(speed, 'a Speed row');
-  assert.equal(speed.querySelector('.row-desc').textContent, 'Choose how quickly ChatGPT runs across chats, subagents, and compaction');
+  assert.equal(speed.querySelector('.row-desc').textContent, 'Choose how quickly Codex runs across chats, subagents, and compaction', 'Codex\'s words, the agent named Codex as everywhere on the page');
   const titles = p.main.querySelectorAll('.row-title').map((t) => t.textContent);
   assert.deepEqual(titles.slice(0, 3), ['App language', 'Review delivery', 'Speed'], 'after Review delivery, before the Composer group');
   const pick = speed.querySelector('button.pick');
