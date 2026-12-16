@@ -83,6 +83,8 @@ const STYLES = Object.freeze([
   ['media', 'effort-slider.css'],
   /* What opened the menu of places marked while it is open, after claude-look.css, whose arrow it lights. */
   ['media', 'claude-place-menu.css'],
+  /* A place's tip beside the menu of places, in claude-look.css's inks. */
+  ['media', 'claude-place-tip.css'],
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
