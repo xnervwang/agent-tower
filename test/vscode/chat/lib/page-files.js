@@ -8,8 +8,12 @@
  * Codex's and OpenCode's, asks the package for its bundle's style sheet and script (chat/bundle/page.css and page.js,
  * which build/pack-stage.js makes of the files chat/src/ui/page-files.js lists) and for at most the icon font besides,
  * and for none of the files the bundle holds, as the page's own record of what it loaded (its resource timing entries)
- * has it; with those two its script runs and its style applies.
+ * has it; with those two its script runs and its style applies. The run has no codex program, so the Codex conversation
+ * runs on the stand-in the engine's checks use (test/fake-codex-app-server.js), set as the Codex channel's program for
+ * this step alone.
  */
+const path = require('path');
+
 const AGENTS = [
   ['Claude Code', 'agentTower.chat.newClaudeConversation'],
   ['Codex', 'agentTower.chat.newCodexConversation'],
@@ -20,6 +24,7 @@ const TRUST = 'Trust this folder in Claude Code?';
 const BUNDLE = /\/chat\/bundle\/page\.(?:css|js)$/;
 const HELD = /\/chat\/media\/|\/src\/page\/|markdown-it|highlight\.min\.js|codicon\.css/;
 const MOST = 3;
+const FAKE_CODEX = path.join(__dirname, '..', '..', '..', 'fake-codex-app-server.js');
 
 /* Runs in the page: the addresses it loaded, without their queries, whether its script ran and how many rules its style
    sheet has. */
@@ -38,8 +43,11 @@ async function run(t) {
   const closeTab = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, id);
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  const channels = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v);
+  const hadChannels = await call('const i = vscode.workspace.getConfiguration("agentTower.chat").inspect("codex.channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   const opened = [];
   try {
+    await channels([{ name: 'Codex', program: process.execPath, args: [FAKE_CODEX] }]);
     for (const [agent, command] of AGENTS) {
       const was = await activeId();
       await call(`await vscode.commands.executeCommand(${JSON.stringify(command)}); return true;`).catch(() => {});
@@ -60,11 +68,12 @@ async function run(t) {
         const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });
         if (await until(async () => ((await trustBox.count()) > 0) || null, 10000)) await trustBox.locator('.monaco-button', { hasText: 'Cancel' }).first().click().catch(() => {});
         await shot('pf1-claude-page', { features: ['page files'], part: '#workbench\\.parts\\.editor',
-          expect: 'A new Claude Code conversation\'s tab with its page drawn whole and styled: the Claude Code mark and its words in the middle, the message box at the bottom with its toolbar icons and send button.' });
+          expect: 'A new Claude Code conversation\'s tab with its page drawn and styled from the package\'s one style sheet: with no Claude Code account in this run, the sign-in page, "Claude Code" and "How do you want to sign in?" over three choices, the first, Claude.ai subscription, filled in the accent colour, and a Cancel button under them.' });
       }
     }
   } finally {
     for (const id of opened) await closeTab(id).catch(() => {});
+    await channels(hadChannels).catch(() => {});
   }
 }
 

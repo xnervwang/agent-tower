@@ -49,7 +49,6 @@ const NEEDS = {
   'unwatched-wait': [],
   'temp-conversation': [],
   'page-rebuild': [],
-  'page-files': [],
   messages: [],
   supervisors: [],
   'links-closed': [],
@@ -78,6 +77,7 @@ const NEEDS = {
   'claude-find': [],
   'part-broken': [],
   'opencode-find': [],
+  'page-files': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

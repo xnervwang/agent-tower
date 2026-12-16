@@ -3519,7 +3519,6 @@ async function main() {
     if (!real && step('unwatched-wait')) await withStandIns(() => require('./lib/unwatched').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, plans: plansDir }));
     if (step('temp-conversation')) await require('./lib/temporary').run({ page, call, ext, check, shot, until, sleep });
     if (step('page-rebuild')) await require('./lib/page-rebuild').run({ page, call, ext, check, shot, until, sleep, exts: p.exts, logs: path.join(p.user, 'logs') });
-    if (!real && step('page-files')) await require('./lib/page-files').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('messages')) await withStandIns(() => require('./lib/messages').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome }));
     if (!real && step('supervisors')) await withStandIns(() => require('./lib/supervisors').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome }));
     if (!real && step('links-closed')) await withStandIns(() => require('./lib/links-closed').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, home: p.agentHome, closeChat }));
@@ -3639,6 +3638,7 @@ async function main() {
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('page-files')) await require('./lib/page-files').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
