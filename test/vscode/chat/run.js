@@ -4038,6 +4038,12 @@ async function main() {
        its count of lines in the quiet ink, while its request waits and once declined, in a dark, a light and a high
        contrast theme; once allowed, the lines it changed, on the stand-in claude program (lib/claude-write-own-text.js). */
     if (!real && step('claude-write-own-text')) await require('./lib/claude-write-own-text').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* What a screen reader calls an open request's card on Claude Code and OpenCode pages, read from the page's
+       accessibility tree: the card a group named for what it waits for, an Edit's or a plan's holding the group "Details
+       of the request" with the question and the change in it, the answers after it, folded or not, in a dark and a light
+       theme, the card's layout as before; a question's card with no details group; none left once answered, on the
+       stand-in claude program (lib/claude-card-groups.js). */
+    if (!real && step('claude-card-groups')) await require('./lib/claude-card-groups').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
