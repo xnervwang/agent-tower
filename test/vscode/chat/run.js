@@ -49,18 +49,22 @@
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
  * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
- * Codex's with Agent Tower's marks while their official extensions are not installed, then with their logos once
- * stand-ins of those extensions are (lib/tab-icons.js). On the fake backend too, one of the
+ * Codex's with their official logos packed with Agent Tower, the same icons in a window with stand-ins of their
+ * official extensions installed as in one without (lib/tab-icons.js). On the fake backend too, one of the
  * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). After each reload that finds the extension host too busy to resolve a chat tab at
- * first, the tab keeps its page and a message typed into it is answered (lib/slow-reload.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
+ * first, the tab keeps its page and a message typed into it is answered (lib/slow-reload.js). Ctrl+F in a Claude Code
+ * conversation's tab opens its page's Find in session bar and not VS Code's find box, with the keyboard in the page and
+ * on the tab's title (lib/claude-find.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
  * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
  * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
- * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js).
+ * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
+ * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
+ * and Agent calls (lib/claude-bash.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3502,6 +3506,7 @@ async function main() {
       }
     }
     if (step('gap-page')) await require('./lib/gap-page').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line });
+    if (step('narrow-composer')) await require('./lib/narrow-composer').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (step('retry')) await require('./lib/retry').run({ page, call, check, shot, until, sleep, frameWith, real });
     if (step('gap-host')) await require('./lib/gap-host').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line, folder: p.folder, out: OUT, chatUris, front, home: p.agentHome });
     if (step('model-groups')) await require('./lib/model-groups').run({ page, call, check, until, sleep, shot, frameWith, real });
@@ -3550,6 +3555,7 @@ async function main() {
     if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
     if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('claude-bash')) await require('./lib/claude-bash').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('group-chat')) await require('./lib/group-chat').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
@@ -3579,8 +3585,7 @@ async function main() {
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, dir: path.join(root, 'stand-ins-icons'),
-        official: process.env.AGENT_TOWER_CHAT_OFFICIAL_LOGOS || '' });
+      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, dir: path.join(root, 'stand-ins-icons') });
     }
     if (!real && step('restored-reveal')) {
       /* A window of its own for lib/restored-reveal.js, which quits it and opens it again on the same folders: a home,
@@ -3626,6 +3631,7 @@ async function main() {
     }
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
+    if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

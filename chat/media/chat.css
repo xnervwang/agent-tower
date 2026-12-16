@@ -280,6 +280,12 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   height: calc(var(--wordmark) * 0.88);
   color: var(--cc-orange, currentColor);
 }
+/* OpenCode's official logo has a file for each theme; the mark holds both and shows the one of the theme
+   (chat-panel.js AGENT_MARKS). */
+body.vscode-dark .oc-light, body.vscode-high-contrast:not(.vscode-high-contrast-light) .oc-light,
+body:not(.vscode-dark):not(.vscode-high-contrast) .oc-dark, body.vscode-high-contrast-light .oc-dark {
+  display: none;
+}
 #welcome .wordmark-name {
   font-family: Georgia, "Times New Roman", Times, serif;
   font-size: var(--wordmark);
@@ -737,6 +743,19 @@ body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
 body.vscode-high-contrast #log .tool.tl.bg-runs::before {
   border-width: 2px;
 }
+/* Once that command ended (chat.js backgroundEnd), the row of a call that ended well shows how the command did, as the
+   Claude Code panel's new look does: a failed one has the red dot of a failed call, a stopped one a grey hollow ring,
+   as the row of a turn you stopped; one that completed keeps the row's own dot. */
+body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before {
+  background: var(--fail);
+}
+body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
 /* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
    panel. */
 body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tl.state-running.waiting::before, body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool.asking::before {
@@ -976,6 +995,55 @@ body.vscode-high-contrast .md table {
 .md-table > .table-scroll.more-left.more-right {
   mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
+/* On a Claude Code page the box is what has the table's edge, rounded corners and fill, as the Claude Code panel's new
+   look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it, which has
+   none of them. */
+body .md .md-table.boxed {
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.85em 0 4px;
+  border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
+  border-radius: 8px;
+  background: var(--at-well);
+}
+/* It starts 0.6em under a paragraph and 0.45em under a heading, as the panel spaces its table box, the line above
+   keeping no room of its own under it. */
+body .md :is(p, h1, h2, h3, h4, h5, h6):has(+ .md-table.boxed) {
+  margin-bottom: 0;
+}
+body .md p + .md-table.boxed {
+  margin-top: 0.6em;
+}
+body .md :is(h1, h2, h3, h4, h5, h6) + .md-table.boxed {
+  margin-top: 0.45em;
+}
+:root[data-place="tab"] body:not(.vscode-high-contrast) .md .md-table.boxed {
+  background: var(--tab-well);
+}
+body.vscode-light .md .md-table.boxed {
+  border-color: var(--at-hairline);
+}
+body.vscode-high-contrast .md .md-table.boxed {
+  border-color: var(--vscode-contrastBorder);
+}
+.md .md-table.boxed > .table-scroll {
+  border-radius: 7px;
+}
+.md .md-table.boxed > .table-scroll:focus-visible {
+  outline-offset: -1px;
+}
+:root .md .md-table.boxed > .table-scroll > table {
+  display: table;
+  width: 100%;
+  max-width: none;
+  overflow: visible;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
 .md hr {
   border: none;
   border-top: 1px solid var(--rule);
@@ -1053,11 +1121,23 @@ body.vscode-high-contrast .md table {
 }
 
 /* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them, shown whether or not the
-   pointer is on the reply, on every agent's page; a Codex reply has its … and Branch in new chat after them. */
+   pointer is on the reply on a Codex or OpenCode page (a Claude Code page's below); a Codex reply has its … and Branch
+   in new chat after them. */
 .reply-acts {
   display: flex;
   gap: 4px;
   margin-top: 8px;
+}
+/* On a Claude Code page they show as the Claude Code panel's new look shows them: under the last reply of the
+   conversation's last turn while no turn follows it, under another while the pointer or the focus is on it or it is
+   bookmarked, and else not, keeping their place. */
+body[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act {
+  opacity: 0;
+}
+body[data-agent="Claude Code"] .msg.reply:not(:has(~ .tl, ~ .msg.user:not(.queued-msg))) > .reply-acts > .reply-act,
+body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
+body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
+  opacity: 1;
 }
 .reply-act {
   display: inline-flex;
@@ -4881,6 +4961,20 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   box-sizing: border-box;
   max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
 }
+/* A Claude Code page's command menu is as high as the panel's new look draws its own: half the view, at least 24em and
+   at most 32em, within the room above the message box. */
+body[data-agent="Claude Code"] #menu[data-kind="slash"] {
+  max-height: min(max(24em, 50vh), 32em, max(3em, 100vh - 180px));
+}
+/* Its Effort row (chat.js panelRow): the level in use after the name, the levels as a slider at the right. */
+.menu-effort-now {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.menu-item.menu-effort .model-effort-steps {
+  flex: none;
+  margin-left: auto;
+}
 /* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
    staying quiet. */
 #menu .menu-item.at.active {
@@ -4956,6 +5050,14 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
 }
 .menu-item.current .menu-name {
   font-weight: 600;
+}
+/* A Claude Code page's model list as the panel's: the model in use named in the weight of the others, each line under a
+   name at .85em. */
+body[data-agent="Claude Code"] #modelMenu .menu-item.current .menu-name {
+  font-weight: 400;
+}
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-row .menu-desc {
+  font-size: .85em;
 }
 .menu-item {
   display: flex;
@@ -7923,6 +8025,60 @@ body .tool-head .tool-name {
 body .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--at-ink-read);
 }
+/* A Claude Code call of an MCP tool has the tool's words after a dot, "Importer MCP · import details", as the Claude
+   Code panel's new look writes it; a screen reader reads the dot as a colon. */
+body .tool.mcp-row > .tool-head .tool-summary:not(:empty)::before {
+  content: '\00b7\00a0' / ': ';
+  color: var(--at-ink-quiet, var(--muted));
+}
+/* Request after the row's state, in small quiet type with the new look's caret, underlined under the pointer; it shows
+   with the row's box, and the caret turns down while the call's input shows (chat.js paintRequest). */
+body .tool-head > .tool-request {
+  flex: none;
+  order: 5;
+  font-size: var(--small);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--at-ink-quiet, var(--muted));
+  cursor: pointer;
+  user-select: none;
+  border-radius: 4px;
+}
+body .tool:not(.open) > .tool-head > .tool-request {
+  display: none;
+}
+body .tool-head > .tool-request:hover > .tool-request-words {
+  text-decoration: underline;
+}
+body .tool-head > .tool-request:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+body .tool-head > .tool-request .thought-caret {
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  margin: 0 -2px 0 3px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+body .tool-head > .tool-request[aria-expanded="true"] .thought-caret {
+  transform: rotate(90deg);
+}
+/* Before its result such a call's row has nothing under it and no arrow, and does not open; after it, a box with
+   nothing in sight is not drawn. */
+body .tool.mcp-bare > .tool-head {
+  cursor: default;
+}
+body .tool.mcp-bare > .tool-head .chev,
+body .tool.mcp-bare > .tool-body,
+body .tool.mcp-row > .tool-body:not(:has(> :not([hidden]))) {
+  display: none;
+}
 body .tool-head .tool-state {
   order: 5;
   margin-left: auto;
@@ -8398,7 +8554,10 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
 }
 /* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
    Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
-   and sound buttons stay. */
+   and sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts
+   its chip there: whole where the line has room, cut short down to 52px where it has not. The mode and the send button
+   stay at the end of the buttons' line, as the panel keeps its mode there: the mode's words whole where the line has
+   room, cut short where it has not, down to its icon and the send button (54px). */
 body[data-agent] #composer {
   container: composer / inline-size;
 }
@@ -8414,6 +8573,15 @@ body[data-agent] #composer {
   }
   body[data-agent] #tools .model-pill {
     order: -2;
+  }
+  body[data-agent] #tools .ctx-pill {
+    order: -2;
+    flex: 1 1 52px;
+    min-width: 52px;
+  }
+  body[data-agent] #tools .send-group {
+    flex: 999999 1 54px;
+    min-width: 54px;
   }
 }
 @container tools (max-width: 290px) {

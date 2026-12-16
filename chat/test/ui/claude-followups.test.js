@@ -293,7 +293,7 @@ test("Run in background says beside its button why the calls did not move, in th
   const t = focusStand([c]);
   t.btn.click();
   t.lines.answer(c.toolId, 'moved');
-  assert.deepEqual([t.note.textContent, t.btn.disabled], ['', true], 'a call that moved says nothing and waits for its row to change');
+  assert.deepEqual([t.note.textContent, t.bg.hidden], ['', true], 'a call that moved says nothing, and the row goes, as the panel draws none');
 });
 
 test('two calls moved at once say why only once both answered, and nothing if either moved', () => {
@@ -318,7 +318,7 @@ test("the page wires the rows to what the turn in progress does and to the host'
   assert.match(CSS, /\.focus-bg-note:empty \{\n\s*display: none;/);
 });
 
-test("the panel answers Focus view's Run in background with each call's outcome, and the card's with a note", async () => {
+test("the panel answers Run in background with each call's outcome, Focus view's and the card's alike", async () => {
   const conv = fakeConversation();
   const answers = { c1: 'notFound', c2: 'moved' };
   conv.runInBackground = async (toolId) => { if (toolId === 'boom') throw new Error('gone'); return answers[toolId] || 'failed'; };
@@ -335,9 +335,10 @@ test("the panel answers Focus view's Run in background with each call's outcome,
     const got = panel.posted.slice(before).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => [m.type, m.toolId, m.outcome]);
     assert.deepEqual(got, [['runInBackground', 'c1', 'notFound'], ['runInBackground', 'c2', 'moved'], ['runInBackground', 'boom', 'failed']]);
     const mid = panel.posted.length;
-    panel.fromPage({ type: 'runInBackground', toolId: 'c1' });
+    panel.fromPage({ type: 'runInBackground', toolId: 'c1', from: 'card' });
     await settle();
-    assert.deepEqual(panel.posted.slice(mid).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => m.type), ['note'], "the card's button gets the note it had");
+    assert.deepEqual(panel.posted.slice(mid).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => [m.type, m.toolId, m.outcome]), [['runInBackground', 'c1', 'notFound']],
+      "the card's button gets the outcome too, and no note");
   } finally {
     chat.dispose();
   }
@@ -351,7 +352,7 @@ test('the command menu lists Claude in Chrome under Settings while the page has 
   const page = [{ name: 'extension-settings', description: "Open Agent Tower's settings" }, { name: 'focus', label: 'Focus view', toggle: false, description: 'Show only your messages' }, chrome];
   const agent = [{ name: 'chrome', description: 'Claude in Chrome (Beta) settings' }, { name: 'compact', description: 'Clear conversation history but keep a summary in context' }];
   const shown = (q, p = page) => C.slashItems(agent, p, q, how).map((c) => `${c.section}:${c.action ? c.label : `/${c.name}`}`);
-  assert.deepEqual(shown('').filter((x) => x.startsWith('Settings:')), ['Settings:General config', 'Settings:Focus view', 'Settings:Claude in Chrome']);
+  assert.deepEqual(shown('').filter((x) => x.startsWith('Settings:')), ['Settings:Extension settings', 'Settings:Focus view', 'Settings:Claude in Chrome']);
   assert.equal(shown('').includes('Slash Commands:/chrome'), false, 'the program\'s own /chrome gives way to it');
   const row = C.slashItems(agent, page, '', how).find((c) => c.action === 'chrome-settings');
   assert.deepEqual([row.name, row.page, row.label, row.description], ['chrome', true, 'Claude in Chrome', 'Open Claude in Chrome settings']);

@@ -57,12 +57,15 @@
  * typed message does. A message kept both ways, an attachment whose source_uuid is a user record's uuid, is given once,
  * as the record, and one kept as two attachments once, as the first.
  *
- * What a running conversation gives besides (mapper.js) is replayed the same way: each thinking block as a reasoning
- * event, one of a signature and no words too, with how long the model thought; a turn whose last reply is the one the
- * program made up for a model call that failed as a turn that ended in that error, its words the error; ExitPlanMode's
- * plan card, what became of a declined or stopped call, the lines an Edit changed numbered as in the file
- * (`display.patch`), a local command's output as a line in its command's turn, a message a hook blocked as a turn of
- * its own, and a compaction with its trigger, size and summary, put after the /compact that asked for it. The line of
+ * What a running conversation gives besides (mapper.js) is replayed the same way: each text, reasoning and toolCall
+ * event, a subagent's too, with the `replyId` of the model's reply it is part of, the message.id its record keeps; each
+ * thinking block as a reasoning event, one of a signature and no words too, with how long the model thought; a turn
+ * whose last reply is the one the program made up for a model call that failed as a turn that ended in that error, its
+ * words the error; ExitPlanMode's plan card, an AskUserQuestion call's question answered with the answers given or
+ * declined (question-answer.js), what became of a declined or stopped call, the lines an Edit changed numbered as in
+ * the file (`display.patch`), a local command's output as a line in its command's turn, a message a hook blocked as a
+ * turn of its own, and a compaction with its trigger, size and summary at the time it ended, put after the /compact
+ * that asked for it. The line of
  * an informational record Claude Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while
  * the program ran: the refusal of a model the program started on a message with, which the transcript has before that
  * message, follows the message, and the refusal of a switch made once a turn was over comes after that turn.
@@ -93,8 +96,9 @@ const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, synthet
 const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
-const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
+const { ASK_TOOL, settledQuestion } = require('./question-answer');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -132,6 +136,9 @@ const keptTimeOf = (figures, rec) => {
   return k && typeof k.at === 'number' && k.at > 0 ? k.at : 0;
 };
 const contentOf = (rec) => (rec && rec.message ? rec.message.content : undefined);
+/* The model's reply an assistant record's message `m` is part of (src/engines/contract.js replyId), as mapper.js gives
+   it while the conversation runs: { replyId } with its message.id, {} when it has none. */
+const replyOf = (m) => (m && typeof m.id === 'string' && m.id ? { replyId: m.id } : {});
 const hasToolResult = (rec) => Array.isArray(contentOf(rec)) && contentOf(rec).some((b) => b && b.type === 'tool_result');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
@@ -172,14 +179,19 @@ function imagesOf(rec) {
   return imageAttachmentsOf(contentOf(rec));
 }
 
+/* A user record's content as its message is shown: a long paste in it as a Pasted text document, and each other paste
+   as its text alone (attachments.js pastesRestored()). */
+const shownContentOf = (rec) => pastesRestored(contentOf(rec));
+
 /* The PDFs and text files of a user record, as the message showed them while it ran (attachments.js
-   documentAttachmentsOf()): named by their titles, with their media types and sizes. */
+   documentAttachmentsOf()): named by their titles, with their media types and sizes; a Pasted text with its text
+   (shownContentOf()). */
 function documentsOf(rec) {
-  return documentAttachmentsOf(contentOf(rec));
+  return documentAttachmentsOf(shownContentOf(rec));
 }
 
 /* Whether a typed record starts a turn: it shows text, an image or a document. */
-const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0;
+const startsTurn = (rec) => !!shownText(userText(shownContentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0;
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
 /* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
 const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
@@ -198,12 +210,13 @@ function sentWhileRunning(rec, q) {
 
 /*
  * The userMessage of typed record `rec` at `at`, as the running conversation gives the message (conversation.js
- * shownMessage()): what it shows (shownText()), with the file open in the editor or the lines selected in it that it
- * carried (mapper.js ideContextOf), then its images and then its documents as its attachments, as they came while it
- * ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
+ * shownMessage()): what it shows (shownText(), without the pastes shownContentOf() makes documents of), with the file
+ * open in the editor or the lines selected in it that it carried (mapper.js ideContextOf), then its images and then
+ * its documents as its attachments, as they came while it ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one
+ * nobody typed.
  */
 function typedMessage(rec, at) {
-  const shown = shownText(userText(contentOf(rec)));
+  const shown = shownText(userText(shownContentOf(rec)));
   const ev = { type: 'userMessage', text: shown, at, messageId: rec.uuid || undefined };
   if (shown.startsWith(NOTICE_HEAD)) ev.synthetic = true;
   const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec)];
@@ -731,6 +744,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
+  /* The AskUserQuestion calls without a result yet, by id: { input, at }. */
+  const asks = new Map();
   /* What a record that is a local command's output shows: a line in the turn of the command. */
   const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
 
@@ -739,7 +754,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     if (r.type === 'system') {
       if (r.subtype === 'compact_boundary') {
         flushCompaction();
-        compaction = { type: 'compaction', status: 'completed', id: r.uuid || undefined, ...compactionFields(r.compactMetadata) };
+        compaction = { type: 'compaction', status: 'completed', id: r.uuid || undefined, ...compactionFields(r.compactMetadata), at };
       } else if (r.subtype === 'local_command' && r.isSidechain !== true) {
         const run = r.commandRun && typeof r.commandRun === 'object' ? r.commandRun : {};
         flushCompaction();
@@ -811,7 +826,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const last = compaction || out[out.length - 1];
       const summary = userText(contentOf(r));
       if (last && last.type === 'compaction' && !last.summary) last.summary = summary;
-      else { flushCompaction(); out.push({ type: 'compaction', status: 'completed', summary }); }
+      else { flushCompaction(); out.push({ type: 'compaction', status: 'completed', summary, at }); }
       continue;
     }
     if (r.type === 'user' && !o) continue;
@@ -888,17 +903,19 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       /* What the model says after a failed call carries the turn on: the failure stays a reply. */
       const failing = failedCall(r);
       if (!failing) failed = null;
+      const reply = replyOf(m);
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) {
-          const ev = { type: 'text', delta: String(b.text), at };
+          const ev = { type: 'text', delta: String(b.text), at, ...reply };
           out.push(ev);
           if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus) };
-        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content) });
+        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
         else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply });
           tools.set(String(b.id), String(b.name));
+          if (b.name === ASK_TOOL) asks.set(String(b.id), { input, at });
           if (b.name === PLAN_TOOL) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
           if (AGENT_TOOLS.has(b.name)) {
             if (!agents) agents = await subagentsOf(file);
@@ -939,6 +956,14 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         }
         const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult);
         if (patch) ev.display = { patch };
+        /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
+           it ran; an answered one filled in as the transcript's account of the call says. */
+        const ask = asks.get(id);
+        if (ask) {
+          asks.delete(id);
+          const asked = settledQuestion(id, ask.input, { isError: ev.isError, content: ev.content, account: single ? r.toolUseResult : null }, ask.at);
+          if (asked) out.push(asked);
+        }
         out.push(ev);
         const c = callsOpen.get(id);
         if (c) {
@@ -1068,13 +1093,14 @@ async function subagentEvents(file, priced, seen = () => {}) {
       const m = r.message || {};
       if (m.usage) priced(m.id || r.requestId || r.uuid || `${at}`, typeof m.model === 'string' ? m.model : '', m.usage);
       seen(m);
+      const reply = replyOf(m);
       for (const b of content) {
         if (!b) continue;
-        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
-        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content) });
+        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at, ...reply });
+        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
         else if (b.type === 'tool_use') {
           tools.set(String(b.id), String(b.name));
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at, ...reply });
         }
       }
     } else if (r.type === 'user' && !r.isMeta) {
@@ -1093,6 +1119,7 @@ async function subagentEvents(file, priced, seen = () => {}) {
 /*
  * The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript, without
  * those of the branches a rewind left (activeBranch); `upTo`, `through` and the times kept in `figures` as historyOf()'s.
+ * `text` is what the message's userMessage shows (typedMessage()).
  */
 async function userMessagesOf(file, { upTo = '', through = '', figures = null } = {}) {
   const typed = [];
@@ -1109,7 +1136,7 @@ async function userMessagesOf(file, { upTo = '', through = '', figures = null } 
       typed.push({ r });
     });
   } catch (_) { /* gone */ }
-  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
+  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(shownContentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;

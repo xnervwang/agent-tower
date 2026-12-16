@@ -9,8 +9,11 @@
  *
  *   sessions()             the session table of src/supervisors/service.js: [{ key, sourceId, sessionId, engine, label,
  *                          title, cwd, activity, running, waitingFor, lastUserAt, lastActiveAt, createdAt, plan, open,
- *                          shown, supervises }], `createdAt` as the engine's list has it, 0 until it lists the
- *                          conversation. `key` as src/supervisors/keys.js makes it, OpenCode's with the source id in
+ *                          shown, supervises, procs }], `createdAt` and `procs` as the engine's list has them, 0 and []
+ *                          until it lists the conversation: `procs` the processes that have it open, each as a list
+ *                          row's (src/engines/claude/sessions.js processRow), for the supervisors' stop of an idle one
+ *                          whose window is gone (src/supervisors/process-stop.js autoStop).
+ *                          `key` as src/supervisors/keys.js makes it, OpenCode's with the source id in
  *                          use (src/source-ids.js). The conversations the host has open come first, `open` and
  *                          `running`: a message reaches them whether or not a window shows them (`shown`). The others
  *                          come from the engines' lists as stopped; that list is read again in the background once it
@@ -52,6 +55,10 @@
  *   windowAction(name, args, { key })
  *                          what only a window can do (window-actions.js), asked first of the windows attached to
  *                          conversation `key`
+ *   canStopProcess(sourceId), stopProcess(sourceId, sessionId, proc)
+ *                          whether the engine of `sourceId` can stop one of the processes that have a conversation open
+ *                          (its stopProcess(), as Claude Code's has), and that stop of process `proc`, a row's `procs`
+ *                          entry: Promise of what the engine answers, { stopped, work } or { stopped: false, reason }
  *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid }); { dispose }
  *
  * No editor API here.
@@ -167,6 +174,8 @@ function createModuleApi(inner) {
     const out = [];
     const seen = new Set();
     const createdOf = new Map(listed.map((r) => [r.id, Number(r.createdAt) || 0]));
+    const procsBy = new Map(listed.map((r) => [r.id, r.procs]));
+    const procsOf = (id) => { const l = procsBy.get(id); return Array.isArray(l) ? l.filter((p) => p && typeof p === 'object') : []; };
     for (const rec of inner.records.values()) {
       const key = keyOf(rec);
       if (!key || child(rec.id)) continue;
@@ -175,7 +184,7 @@ function createModuleApi(inner) {
       out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
         lastUserAt: Number(c.lastUserAt) || 0, lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
-        plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true });
+        plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id) });
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;
@@ -187,9 +196,20 @@ function createModuleApi(inner) {
       out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: LABELS[engine] || engine, title: String(r.title || ''),
         cwd: String(r.cwd || ''), activity: a.activity, running: a.running, waitingFor: a.waitingFor || null, lastUserAt: Number(r.lastUserAt) || 0,
         lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planOf(engine, r.id), open: false, shown: false,
-        supervises: true });
+        supervises: true, procs: procsOf(r.id) });
     }
     return out;
+  }
+
+  const engineFor = (sourceId) => {
+    const b = inner.backend(), e = engineOfSource(sourceId);
+    return b && e && typeof b.engine === 'function' ? b.engine(e) || null : null;
+  };
+  const canStopProcess = (sourceId) => { try { const e = engineFor(sourceId); return !!e && typeof e.stopProcess === 'function'; } catch (_) { return false; } };
+  async function stopProcess(sourceId, sessionId, proc) {
+    const e = engineFor(sourceId);
+    if (!e || typeof e.stopProcess !== 'function') return { stopped: false, reason: 'its agent cannot stop a process here', work: [] };
+    return e.stopProcess(String(sessionId || ''), proc);
   }
 
   function record(hostKey) {
@@ -406,6 +426,8 @@ function createModuleApi(inner) {
     events,
     windowAction,
     relist,
+    canStopProcess,
+    stopProcess,
     handle(name, fn) {
       const n = String(name || '');
       requests.set(n, fn);

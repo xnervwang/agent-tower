@@ -28,7 +28,7 @@ Choose `Title Color` from the row menu. The current choice has a tick beside it.
 
 Choose `Mark as Unread` or `Mark as Read` from the row menu. Unread rows show an envelope.
 
-If you mark the conversation in front unread, it stays unread until you switch to another conversation or open that conversation from the list.
+If you mark the conversation in front unread, it stays unread until you switch to another conversation or open that conversation from the list. If you mark the one in the open Agent Tower Chat view unread, it stays unread until the view is hidden or shows another conversation, or until you open it from the list.
 
 ## Select several conversations
 

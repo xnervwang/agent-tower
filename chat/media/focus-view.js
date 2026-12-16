@@ -55,6 +55,14 @@
     disabled: 'Moving to the background is turned off for this session.',
     failed: 'Couldn\u2019t move this to the background. Try again.',
   });
+  /* Hands the keyboard's focus from `from`, a Run in background button about to go, to `to`, without scrolling, when
+     `from` holds it and the window has it, as the Claude Code panel moves it on once its button goes; Focus view hands
+     it to the turn's row and a call's card to its head (media/chat.js). */
+  function handFocus(doc, from, to) {
+    if (!doc || !from || doc.activeElement !== from) return;
+    if (typeof doc.hasFocus === 'function' && !doc.hasFocus()) return;
+    if (to && typeof to.focus === 'function') to.focus({ preventScroll: true });
+  }
   const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec|powershell)$/i;
   const NAMES = Object.freeze({
     read: 'read', readcoalesced: 'read', view: 'read', notebookread: 'read',
@@ -339,9 +347,12 @@
    * are now, for a call that changed, and paintAll() every row, for what the turn in progress does that changed.
    * answer(toolId, outcome) takes the host's answer to a Run in background of the row's (the engine's 'moved',
    * 'notFound', 'disabled' or 'failed'), which the row then says beside its button until its calls change.
-   * clear() takes them all out.
+   * clear() takes them all out. `refused()`, whether the session has turned moving to the background off (an answer
+   * 'disabled' to any call), keeps the Run in background row away while the row has no answer of its own, as the
+   * Claude Code panel keeps its row away; paintAll() once it changes. A Run in background button that goes while it
+   * holds the keyboard's focus hands it to the turn's row (handFocus).
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, exitCode, thinking = () => false, goOn = () => null }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
     const byTurn = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -374,12 +385,11 @@
       r.bgBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const ids = movable(r).map((it) => it.toolId).filter(Boolean);
-        if (!ids.length || r.bgBtn.disabled) return;
+        if (!ids.length || waiting(r)) return;
         r.bgFor = ids.join('\n');
         r.bgAnswers = new Map();
-        r.bgNote.textContent = '';
-        r.bgBtn.disabled = true;
         for (const toolId of ids) post({ type: 'runInBackground', toolId, from: 'focus' });
+        paintBg(r);
       });
       r.end = make('div', 'focus-end tl');
       r.end.setAttribute('role', 'button');
@@ -393,6 +403,29 @@
     }
     const calls = (r) => r.ids.map((id) => entry(id)).filter((e) => e && e.item && e.item.kind === 'tool').map((e) => e.item);
     const movable = (r) => calls(r).filter((it) => it.state === 'running' && it.movable === true);
+    const asked = (r) => (r.bgFor ? r.bgFor.split('\n') : []);
+    /* Whether a click on Run in background still waits for an answer for one of the calls it asked to move. */
+    const waiting = (r) => asked(r).some((x) => !r.bgAnswers.has(x));
+    /* The Run in background row as the panel draws its own: once every call asked about is answered and none moved,
+       the first reason beside the button, which stays only after 'failed'; no row once one moved, nor while the
+       session refuses to move calls and the row has no reason to give; the button marked as busy, and not pressed
+       again, until the answers come. */
+    function paintBg(r, can = movable(r)) {
+      const ids = asked(r);
+      const done = ids.length > 0 && !waiting(r);
+      const said = done ? ids.map((x) => r.bgAnswers.get(x)) : [];
+      const moved = said.includes('moved');
+      const why = done && !moved ? (said.find((o) => NOT_MOVED[o]) || 'failed') : '';
+      const note = why ? NOT_MOVED[why] : '';
+      if (r.bgNote.textContent !== note) r.bgNote.textContent = note;
+      const btnGone = !!why && why !== 'failed';
+      const rowGone = isOpen(r.turn) || !can.length || moved || (!why && refused());
+      if (btnGone || rowGone) handFocus(doc, r.bgBtn, r.el);
+      r.bgBtn.hidden = btnGone;
+      r.bg.hidden = rowGone;
+      if (ids.length && !done) r.bgBtn.setAttribute('aria-disabled', 'true');
+      else r.bgBtn.removeAttribute('aria-disabled');
+    }
     function paint(r) {
       const list = calls(r);
       const w = lineWords(list, { declined, exitCode, thinking: thinking(r.turn) === true, goOn: goOn() });
@@ -431,24 +464,16 @@
       if (r.end.className !== endCls) r.end.className = endCls;
       const can = movable(r);
       const canKey = can.map((it) => it.toolId).join('\n');
-      if (r.bgFor && r.bgFor !== canKey) { r.bgFor = ''; r.bgAnswers = new Map(); r.bgNote.textContent = ''; r.bgBtn.hidden = false; r.bgBtn.disabled = false; }
-      r.bg.hidden = open || !can.length;
+      if (r.bgFor && r.bgFor !== canKey) { r.bgFor = ''; r.bgAnswers = new Map(); }
+      paintBg(r, can);
     }
-    /* The host's answer for one of the calls a click on Run in background asked to move: once all are answered and none
-       moved, the first reason is said beside the button, which stays only after 'failed'. */
+    /* The host's answer for one of the calls a click on Run in background asked to move (paintBg). */
     function answer(toolId, outcome) {
       const id = String(toolId || '');
-      const r = [...byTurn.values()].find((x) => x.bgFor && x.bgFor.split('\n').includes(id));
+      const r = [...byTurn.values()].find((x) => asked(x).includes(id));
       if (!r) return;
       r.bgAnswers.set(id, String(outcome || 'failed'));
-      const asked = r.bgFor.split('\n');
-      if (!asked.every((x) => r.bgAnswers.has(x))) return;
-      const said = asked.map((x) => r.bgAnswers.get(x));
-      if (said.includes('moved')) return;
-      const why = said.find((o) => NOT_MOVED[o]) || 'failed';
-      r.bgNote.textContent = NOT_MOVED[why];
-      r.bgBtn.hidden = why !== 'failed';
-      r.bgBtn.disabled = false;
+      paintBg(r);
     }
     function place(lines) {
       for (const [turn, r] of byTurn) {
@@ -500,5 +525,5 @@
     box.hidden = pick < 0;
   }
 
-  return { KINDS, ORDER, GOES_ON, NOT_MOVED, kindOf, liveWords, foldWords, lineWords, statesOf, spokenLines, clockWords, BUTTON, buttonLabel, rows, fitClock };
+  return { KINDS, ORDER, GOES_ON, NOT_MOVED, handFocus, kindOf, liveWords, foldWords, lineWords, statesOf, spokenLines, clockWords, BUTTON, buttonLabel, rows, fitClock };
 }));

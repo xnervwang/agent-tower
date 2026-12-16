@@ -58,7 +58,7 @@ const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
 const SHOWS = 'agentTower.chat.sidebarShows';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
-   in place of Show Conversation History, as Claude Code's sidebar has it. */
+   in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
 const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
@@ -85,7 +85,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
-    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'codex-signin.js', 'codex-mcp-reauth.js'].map((f) => {
+    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js'].map((f) => {
       try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { return ''; }
     });
   }
@@ -107,9 +107,10 @@ const partOf = (file, start, end) => {
     return from >= 0 && to > from ? css.slice(from, to + end.length).replace(/<\/style/gi, '<\\/style') : '';
   } catch (_) { return ''; }
 };
-/* All of media/codex-signin.css and media/codex-mcp-reauth.css: Codex's sign-in page over the home page and its prompt
-   to reconnect an MCP server, as a conversation's page has it. */
-const signInStyle = () => ['codex-signin.css', 'codex-mcp-reauth.css'].map((f) => { try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch (_) { return ''; } }).join('\n');
+/* All of media/signin-page.css, media/codex-signin.css and media/codex-mcp-reauth.css: Codex's sign-in page over the home
+   page, on the shared sign-in page's look that comes first, and its prompt to reconnect an MCP server, as a
+   conversation's page has it. */
+const signInStyle = () => ['signin-page.css', 'codex-signin.css', 'codex-mcp-reauth.css'].map((f) => { try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch (_) { return ''; } }).join('\n');
 const embeddedStyle = () => {
   if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}\n${signInStyle()}`;
   return dialogStyle;

@@ -69,7 +69,7 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) wrapTables\(target\);/, 'Codex\'s scrolling box stays');
+  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| AGENT === 'Claude Code'\) wrapTables\(target\);/, 'Codex\'s scrolling box stays; Claude Code\'s page has one too');
   assert.match(CSS, /\.md-table > \.table-scroll table \{\n\s*margin: 0;\n\}/, 'its table at the top of its box');
 });
 
@@ -87,7 +87,7 @@ test("a thinking row on every agent's page shows its arrow without the pointer o
 test("a narrow message box on every agent's page puts the model over its buttons and keeps them all, the mode with its words", () => {
   assert.match(CSS, /\nbody\[data-agent\] #composer \{\n\s*container: composer \/ inline-size;\n\}/);
   const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) {'));
-  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\}/);
+  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
   assert.doesNotMatch(CSS, /#tools \.mode-pick select \{\n\s*max-width: 0;/);
   assert.doesNotMatch(read('media', 'codex-chrome.css'), /\.cx-mode-words \{\n\s*display: none;/, 'Codex\'s approval mode keeps its words too');
 });

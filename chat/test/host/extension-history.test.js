@@ -5,8 +5,9 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend and a stand-in for Agent Tower's core: the history list of a
- * chat tab (its history button and /history) and of the sidebar (Show Conversation History, the history button in the
- * view's title bar), where a pick opens, and the Command Palette's picker when the core gives no rows.
+ * chat tab (its history button and /history) and of the sidebar (Session History, the history button in the view's
+ * title bar, which is Hide Session History while the list is open), where a pick opens, and the Command Palette's picker
+ * when the core gives no rows.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -115,7 +116,7 @@ test('a chat tab\'s history button and /history open the list above the message 
   }
 });
 
-test('Show Conversation History shows the sidebar with the list at its top, also with no conversation in it; a pick there opens in the sidebar', async () => {
+test('Session History shows the sidebar with the list at its top, also with no conversation in it, and Hide Session History closes it; a pick there opens in the sidebar', async () => {
   let rows = [];
   const { core } = coreWith(() => rows);
   const api = extension.activate(contextOf(), { core });
@@ -142,6 +143,14 @@ test('Show Conversation History shows the sidebar with the list at its top, also
     view.fromPage({ type: 'historyReady' });
     await until(() => view.webview.posted.some((m) => m.type === 'historyShow'));
     assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyShow'), [{ type: 'historyShow', at: 'top', toggle: true }], 'the list opens at the top, and the button pressed again closes it');
+    view.fromPage({ type: 'historyOpen' });
+    assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'open', 'with it open, the title bar has Hide Session History');
+    assert.strictEqual(await control.state.handlers['agentTower.chat.hideHistory'](), true);
+    assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyShow').pop(), { type: 'historyShow', at: 'top', toggle: true }, 'which closes it');
+    view.fromPage({ type: 'historyClose' });
+    assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'closed', 'and then Session History again');
+    assert.strictEqual(await control.state.handlers['agentTower.chat.hideHistory'](), false, 'with nothing open it has nothing to close');
+    view.fromPage({ type: 'historyOpen' });
 
     view.fromPage({ type: 'historyPick', key: JSON.stringify([own, b]) });
     await until(() => api.test.sidebar().current === b);
@@ -151,7 +160,7 @@ test('Show Conversation History shows the sidebar with the list at its top, also
   }
 });
 
-test('without the core\'s rows, Show Conversation History and /history fall back to the picker', async () => {
+test('without the core\'s rows, Session History and /history fall back to the picker', async () => {
   const api = extension.activate(contextOf(), {});
   try {
     await api.test.registered;

@@ -84,7 +84,7 @@ const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
-const { logoFiles, tabIconSets, extensionFolder } = require('./src/host/logo');
+const { logoFiles, tabIconSets } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
 const envelope = require('./src/shared/envelope');
 const ap = require('./src/host/agenttower-source');
@@ -164,6 +164,7 @@ const windowSessions = require('./src/host/window-sessions');
 const { ownDomain } = require('./src/claude-workplan/pythons');
 const { writeAtomic } = require('./src/shared/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
+const { findBarTab } = require('./src/host/find-bar-tab');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
@@ -183,6 +184,10 @@ const CONTEXT_FORK = `${brand.prefix}.canFork`;
 const CONTEXT_RENAME_TABS = `${brand.prefix}.renamableTabs`;
 const CONTEXT_CODEX_TABS = `${brand.prefix}.codexTabs`;
 const CONTEXT_CODEX_FRONT = `${brand.prefix}.codexInFront`;
+/* True while the chat tab in front has a page that opens its own Find in session bar (src/host/find-bar-tab.js): Ctrl+F
+   (Cmd+F on macOS) with the keyboard outside that page, as on the tab's title, then opens the bar through Find in
+   Conversation in place of VS Code's find box (package.json keybindings). */
+const CONTEXT_FIND_BAR = `${brand.prefix}.findBarTabInFront`;
 /* True while the chat page the editor's commands add to (the one used last) is a Codex conversation's: the editor's and
    a file tab's right-click menus then have Codex's own Add to Codex Chat and Add File to Codex Chat, which the Claude
    Code panel has no counterpart of (package.json menus). */
@@ -427,6 +432,9 @@ function start(context, log, gate, channel, core) {
     const rename = canRenameHere(id), fork = backend.canFork(id || undefined) === true;
     let codexFront = false;
     try { codexFront = !!id && backend.engineOf(id) === 'codex'; } catch (_) { codexFront = false; }
+    /* `chats` is defined further down this function: a call before that line reads false rather than throwing. */
+    let findBar = false;
+    try { findBar = findBarTab(id, chats); } catch (_) { findBar = false; }
     /* Each chat tab is judged by its own conversation, so a tab behind the one in front gets the right entries. */
     const renamable = [], codexTabs = [];
     try {
@@ -438,12 +446,13 @@ function start(context, log, gate, channel, core) {
         if (backend.engineOf(sid) === 'codex') codexTabs.push(tab.input.uri.path);
       }
     } catch (_) { /* no tab groups yet */ }
-    const key = JSON.stringify([rename, fork, codexFront, renamable, codexTabs]);
+    const key = JSON.stringify([rename, fork, codexFront, findBar, renamable, codexTabs]);
     if (key === capsShown) return;
     capsShown = key;
     Promise.resolve().then(() => Promise.all([vscode.commands.executeCommand('setContext', CONTEXT_RENAME, rename),
       vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork),
       vscode.commands.executeCommand('setContext', CONTEXT_CODEX_FRONT, codexFront),
+      vscode.commands.executeCommand('setContext', CONTEXT_FIND_BAR, findBar),
       vscode.commands.executeCommand('setContext', CONTEXT_RENAME_TABS, renamable),
       vscode.commands.executeCommand('setContext', CONTEXT_CODEX_TABS, codexTabs)])).catch(() => { capsShown = ''; });
   };
@@ -968,6 +977,8 @@ function start(context, log, gate, channel, core) {
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
       addMcpServer: (o) => claudeMcpAdd.add(o),
+      /* The page takes its commands again when the command menu's Switch account and Sign out come or go. */
+      onCommands: () => chat.postCommands(),
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
       send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
@@ -1145,6 +1156,9 @@ function start(context, log, gate, channel, core) {
     const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
     if (offOutside) panel.onDidDispose(() => offOutside());
     links.settingChanged();
+    /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
+       its page. */
+    noteRename();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
@@ -1191,7 +1205,7 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
     return chat;
   }
 
@@ -2248,10 +2262,8 @@ function start(context, log, gate, channel, core) {
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  /* Each agent's tab icons: Claude Code's and Codex's from their official extension's logo while it is installed, read
-     from the folder it is installed in now (src/host/logo.js). */
-  const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f),
-    official: (engine) => { const agent = engineAgents.AGENTS.find((a) => a.engine === engine); return agent ? extensionFolder(vscode, agent.logo.extension) : ''; } });
+  /* Each agent's tab icons: Claude Code's and Codex's from the official logos packed with Agent Tower (src/host/logo.js). */
+  const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
   const tabsDrawnAs = new Map();
@@ -2314,13 +2326,12 @@ function start(context, log, gate, channel, core) {
     },
     iconFor,
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
-       summary of it does, so the tab follows that too. An official extension installed or removed changes the icon. */
+       summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
-      const exts = vscode.extensions && typeof vscode.extensions.onDidChange === 'function' ? vscode.extensions.onDidChange(() => fn()) : { dispose() {} };
-      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); exts.dispose(); } };
+      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); } };
     },
     log,
   });
@@ -2865,8 +2876,9 @@ function start(context, log, gate, channel, core) {
        to your next or previous message, as its rail's arrows do. */
     vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
     vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
-    /* Ctrl+F in a Codex tab once its page has Codex's own find bar (package.json keybindings): that bar opens, in place
-       of VS Code's find box, as on Codex's own page. */
+    /* Ctrl+F in a Codex tab once its page has Codex's own find bar, and in a Claude Code or OpenCode tab with the
+       keyboard outside its page, as on the tab's title (package.json keybindings): the page's bar opens in place of
+       VS Code's find box, as on Codex's own page and the Claude Code panel. */
     vscode.commands.registerCommand(`${brand.prefix}.findInConversation`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'find' }); return !!c; }),
     /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
     vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {
@@ -2878,7 +2890,7 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
-    vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
+    vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName, how) => signIn(engineId, channelName, how)),
     /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
     vscode.commands.registerCommand(`${brand.prefix}.openClaudeInTerminal`, (arg) => claudeTerminal.open(arg && typeof arg === 'object' && !Array.isArray(arg)
       ? { cwd: typeof arg.cwd === 'string' ? arg.cwd : '', channel: typeof arg.channel === 'string' ? arg.channel : '', location: arg.location === 'bottom' ? 'bottom' : '' } : {})),

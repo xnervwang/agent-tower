@@ -26,6 +26,8 @@
  *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); shownIn() names the sidebar for
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
+ *   on the screen  the one the sidebar shows while the sidebar is open, whatever tab is in front (onScreen), so that the
+ *                  session list counts its replies seen
  *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
  *                  Codex's CODEX_HOME), as planDirFor() picks it; 'brief' is listed while deps.brief(engine) says the
  *                  plugin keeps one, so that a row of the Conversations view shows where the conversation stands.
@@ -103,7 +105,8 @@
  *                           (src/host/official-tabs.js), and resolves whether there was one
  *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's panel in this window hold
  *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
- *                           with no tab in front it is the one in front, as for the OpenCode source
+ *                           with no tab in front it is the one in front, as for the OpenCode source, and it is on
+ *                           the screen whatever is in front
  *   sidebarAhead()          optional: while the sidebar is on the screen and was brought forward after every chat tab,
  *                           the conversation it shows, or '' when it shows none; otherwise null. Then that one is in
  *                           front, also while a chat tab is the active tab, as for the OpenCode source
@@ -498,7 +501,7 @@ function createEngineSource(agent, deps) {
   const env = deps.env || process.env;
   const home = deps.home || os.homedir();
   const exists = deps.exists || ((p) => { try { return fs.existsSync(p); } catch (_) { return false; } });
-  const focused = emitter(), conversationsChanged = emitter(), sessionsChanged = emitter();
+  const focused = emitter(), conversationsChanged = emitter(), sessionsChanged = emitter(), screenChanged = emitter();
   const subs = [];
 
   /* A conversation of this engine: as the backend knows it from the lists it read and the conversations it opened, or,
@@ -528,6 +531,8 @@ function createEngineSource(agent, deps) {
   const inTab = (id) => {
     try { return vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => tabSession(t) === id)); } catch (_) { return false; }
   };
+  /* The conversation the sidebar shows while it is on the screen, or ''. */
+  const sidebarOne = () => { try { return typeof deps.sidebarFront === 'function' ? String(deps.sidebarFront() || '') : ''; } catch (_) { return ''; } };
   /* The conversation in front: the sidebar's while it is in front of the chat tabs (deps.sidebarAhead), unless a tab not
      ours is the active tab; else the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
   const frontSession = () => {
@@ -538,7 +543,7 @@ function createEngineSource(agent, deps) {
       if (typeof ahead === 'string') return ahead;
     }
     if (tab) return tabSession(tab) || '';
-    try { return typeof deps.sidebarFront === 'function' ? String(deps.sidebarFront() || '') : ''; } catch (_) { return ''; }
+    return sidebarOne();
   };
 
   const planDir = () => planDirFor(agent, { env, home });
@@ -957,7 +962,7 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []), ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' && planOn() ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
@@ -993,6 +998,13 @@ function createEngineSource(agent, deps) {
       if (typeof sessionId !== 'string' || !sessionId) return false;
       return frontSession() === sessionId && mine(sessionId);
     },
+    /* The sidebar's conversation while the sidebar is on the screen, also beside a tab in front: the session list
+       counts its replies seen. */
+    onScreen(sessionId) {
+      if (typeof sessionId !== 'string' || !sessionId) return false;
+      return sidebarOne() === sessionId && mine(sessionId);
+    },
+    onDidChangeScreen: screenChanged.event,
     /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Tower keeps those whose
        plans have open rows (running: false). */
     async listConversations() {
@@ -1249,7 +1261,7 @@ function createEngineSource(agent, deps) {
       if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(refocus));
     }
   } catch (_) { /* no tab events: the core still asks isFocused() */ }
-  if (typeof deps.onDidChangeSidebar === 'function') subs.push(deps.onDidChangeSidebar(refocus));
+  if (typeof deps.onDidChangeSidebar === 'function') subs.push(deps.onDidChangeSidebar(() => { refocus(); screenChanged.fire(); }));
 
   return {
     source,
@@ -1260,7 +1272,7 @@ function createEngineSource(agent, deps) {
     stewardsChanged: () => { conversationsChanged.fire(); sessionsChanged.fire(); },
     dispose() {
       for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
-      focused.dispose(); conversationsChanged.dispose(); sessionsChanged.dispose();
+      focused.dispose(); conversationsChanged.dispose(); sessionsChanged.dispose(); screenChanged.dispose();
     },
   };
 }

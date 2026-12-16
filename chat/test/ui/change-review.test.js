@@ -165,11 +165,13 @@ test('a Claude Code edit\'s diff gets a bar under each change; rejecting one sho
 });
 
 test('the title bar\'s allows pass what is left too, and an untouched diff passes nothing more', async () => {
-  const { ui, conversation, chat, responses, right } = setup('claude');
+  const { ui, panel, conversation, chat, responses, right } = setup('claude');
   try {
     conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
     conversation.emit({ type: 'permission', requestId: 'r1', request: { ...REQUEST, tool: 'Write', kind: 'write' } });
     conversation.emit({ type: 'permission', requestId: 'r2', request: { ...REQUEST, requestId: 'r2' } });
+    /* Only the first request's diff opens by itself (claude-diff-queue.test.js); the second's from its View diff. */
+    panel.fromPage({ type: 'viewDiff', requestId: 'r2' });
     await settle();
     const r2 = right();
     assert.equal(answerFromDiff(r2, 'allowOnce'), true);

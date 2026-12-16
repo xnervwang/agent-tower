@@ -7,7 +7,8 @@
  * Stopping the old process of a conversation that two or more processes run, as Claude Code Plus's Supervisor panel
  * does (its src/duplicates.js): the chat pages offer a way to stop one of the processes their engine started
  * (chat/index.js, when the Claude Code engine has stopProcess()), and the Supervisor panel and the supervisors in a
- * window use it (src/supervisors/view.js, window.js). Nothing outside this extension reaches this module.
+ * window use it (src/supervisors/view.js, window.js). The conversation host stops one with its engines' own
+ * stopProcess() (src/agent-host/host-supervisors.js). Nothing outside this extension reaches this module.
  *
  *   offer(fn, { can })     fn(sessionId, proc) -> Promise<boolean>, proc a row's process ({ pid, startedAt, ... }); `can()`
  *                          says whether it can stop one now (the engine that has the process is loaded); { dispose }
@@ -21,10 +22,16 @@
  *   oldOne(procs, windows) the process the button stops: the first whose extension host has no window (no live entry
  *                          beside the supervisors' table names it), else the one that started first; null for fewer than two
  *   windowless(p, windows) whether process `p` runs in an extension host whose window is gone
+ *   autoStop(opts)         the stop by itself of an idle process whose window is gone, for whichever carries the
+ *                          supervisors' requests out: a window or the conversation host (below)
  *
  * No editor API here.
  */
+const fs = require('fs');
+const path = require('path');
 const { withEnd } = require('../../chat/src/notices');
+const windowEntries = require('../../chat/src/shared/window-entries');
+const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
 let offered = null, can = null;
 
@@ -40,14 +47,19 @@ const available = () => { try { return typeof offered === 'function' && (!can ||
 const MAX_WORK = 20, WORK_TEXT = 200;
 const clip = (s, n = WORK_TEXT) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 3) + '...' : t; };
 
-async function stop(sessionId, proc) {
-  if (!available()) return { stopped: false, reason: 'this window cannot stop a process of the conversation', work: [] };
+/* What a way to stop a process answered (true, or { stopped, reason, work }), as stop() gives it; never throws. */
+async function outcomeOf(answer) {
   try {
-    const r = await offered(String(sessionId || ''), proc);
+    const r = await answer;
     const stopped = r === true || (!!r && r.stopped === true);
     const work = stopped && r && Array.isArray(r.work) ? r.work.filter((w) => w && typeof w === 'object').slice(0, MAX_WORK) : [];
     return stopped ? { stopped: true, reason: '', work } : { stopped: false, reason: 'the process was not stopped', work: [] };
   } catch (e) { return { stopped: false, reason: String((e && e.message) || e).slice(0, 200), work: [] }; }
+}
+
+async function stop(sessionId, proc) {
+  if (!available()) return { stopped: false, reason: 'this window cannot stop a process of the conversation', work: [] };
+  return outcomeOf(Promise.resolve().then(() => offered(String(sessionId || ''), proc)));
 }
 
 const utc = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
@@ -88,4 +100,98 @@ function oldOne(procs, windows = []) {
   return procs.find((p) => windowless(p, windows)) || procs[0];
 }
 
-module.exports = { offer, available, stop, oldOne, windowless, describe, tellAbout };
+/* The windows of this machine beside the supervisors' table in `dir`, those of the window that asks among them: a
+   process's extension host is named by its pid, which another machine reuses. */
+function windowsHere(dir) {
+  const own = ownDomain();
+  try { return windowEntries.others(dir, { self: -1, domain: own }).filter((e) => windowEntries.checkable(e.domain, own)); } catch (_) { return []; }
+}
+
+/* The processes of session table `sessions` to stop by themselves, [{ c, p }]: of a conversation two or more processes
+   run, one of which has a window, each idle one whose window is gone. */
+function idleWindowless(sessions, windows) {
+  const out = [];
+  for (const c of Array.isArray(sessions) ? sessions : []) {
+    const procs = c && Array.isArray(c.procs) ? c.procs : [];
+    if (procs.length < 2 || !procs.some((p) => !windowless(p, windows))) continue;
+    for (const p of procs) if (windowless(p, windows) && p.idle === true) out.push({ c, p });
+  }
+  return out;
+}
+
+const CLAIMS = 'process-stops';
+const CLAIM_MS = 24 * 3600000;
+const procId = (p) => `${p.pid}:${p.startedAt || 0}`;
+const claimName = (p) => `${Number(p.pid) || 0}-${Number(p.startedAt) || 0}-${String(ownDomain() || 'local').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120)}.json`;
+
+/*
+ * The stop by itself of an old process, as Claude Code Plus does it: a conversation that two or more processes run, one
+ * of them idle in an extension host whose window is gone (its row's `idle`, which its engine gives once the process has
+ * done nothing for two minutes) while another has a window, has that one stopped, and its lead is told (tellAbout
+ * 'auto'). Whichever carries the supervisors' requests out runs it after each pass: a window (window.js) or the
+ * conversation host (src/agent-host/host-supervisors.js), each with its own way to stop a process.
+ *
+ * A process is tried once. Whoever stops it claims it first: a file of its own under <dir>/process-stops/, named by its
+ * pid, its start and this machine, which only one process can create. So a window and the host, or two windows, that
+ * both find it never both stop it, and one whose stop failed is not tried again by the next to carry the requests out.
+ * Claims older than CLAIM_MS are removed as a new one is made.
+ *
+ * opts: dir (the supervisors' folder), stop(c, p) (Promise of what stop() or an engine's stopProcess() answers, for
+ * process `p` of row `c`), can(c) (whether a process of `c` can be stopped now; only then is it claimed), fresh()
+ * (optional: Promise of the session table read anew, for a table that may be some seconds old; a process is then stopped
+ * only while that one still has it idle with its window gone), log(line). Returns { run(sessions, svc) }, with
+ * `sessions` the session table and `svc` the service's leadOf, tell and send; a run asked for while one runs is skipped.
+ */
+function autoStop(opts = {}) {
+  const dir = String(opts.dir || '');
+  const log = (l) => { try { if (opts.log) opts.log(l); } catch (_) { /* not logged */ } };
+  const can = (c) => { try { return typeof opts.can !== 'function' || opts.can(c) === true; } catch (_) { return false; } };
+  const tried = new Set();
+  let busy = false;
+
+  const prune = (folder) => {
+    let names = [];
+    try { names = fs.readdirSync(folder); } catch (_) { return; }
+    for (const n of names) {
+      const f = path.join(folder, n);
+      try { if (Date.now() - fs.statSync(f).mtimeMs > CLAIM_MS) fs.unlinkSync(f); } catch (_) { /* removed by another */ }
+    }
+  };
+  /* '' once process `p` is claimed here; else why it is not: another claimed it, or the claim could not be written. */
+  const claim = (p) => {
+    const folder = path.join(dir, CLAIMS);
+    try { fs.mkdirSync(folder, { recursive: true }); } catch (e) { return `its claim could not be written: ${(e && e.code) || e}`; }
+    prune(folder);
+    try {
+      fs.writeFileSync(path.join(folder, claimName(p)), JSON.stringify({ pid: p.pid, startedAt: p.startedAt || 0, by: process.pid, at: Date.now() }) + '\n', { flag: 'wx' });
+      return '';
+    } catch (e) { return e && e.code === 'EEXIST' ? 'a window or the conversation host has claimed it' : `its claim could not be written: ${(e && e.code) || e}`; }
+  };
+  const pick = (sessions, windows) => idleWindowless(sessions, windows).filter(({ c, p }) => !tried.has(procId(p)) && can(c));
+
+  async function run(sessions, svc = {}) {
+    if (busy || !dir) return;
+    busy = true;
+    try {
+      let windows = windowsHere(dir);
+      let found = pick(sessions, windows);
+      if (found.length && typeof opts.fresh === 'function') {
+        const again = await Promise.resolve().then(() => opts.fresh()).catch(() => []);
+        windows = windowsHere(dir);
+        found = pick(again, windows);
+      }
+      for (const { c, p } of found) {
+        if (tried.has(procId(p))) continue;
+        tried.add(procId(p));
+        const not = claim(p);
+        if (not) { log(`supervisors: the old process ${p.pid} of ${c.key} is not stopped here: ${not}`); continue; }
+        const r = await outcomeOf(Promise.resolve().then(() => opts.stop(c, p)));
+        log(`supervisors: the old process ${p.pid} of ${c.key} ${r.stopped ? 'was stopped' : `was not stopped: ${r.reason}`}`);
+        if (r.stopped) await tellAbout('auto', { key: c.key, title: c.title, proc: p, windows, work: r.work, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
+      }
+    } finally { busy = false; }
+  }
+  return { run };
+}
+
+module.exports = { offer, available, stop, oldOne, windowless, describe, tellAbout, autoStop, CLAIMS };

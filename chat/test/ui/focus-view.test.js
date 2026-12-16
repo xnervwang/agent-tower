@@ -181,13 +181,13 @@ test("the row goes in front of the turn's first hidden row, with Run in backgrou
   assert.equal(btn.textContent, 'Run in background');
   btn.click();
   assert.deepEqual(s.posted, [{ type: 'runInBackground', toolId: 'tb', from: 'focus' }]);
-  assert.equal(btn.disabled, true, 'once, until the call moves');
+  assert.deepEqual([btn.getAttribute('aria-disabled'), btn.disabled], ['true', false], 'once, until the call moves: busy, and still able to hold the focus');
   btn.click();
   assert.equal(s.posted.length, 1);
   s.rows.b.item = { ...s.items.b, state: 'done', doneAt: 9, movable: undefined };
   s.lines.paint('t1');
   assert.equal(bg.hidden, true, 'gone once the call no longer runs');
-  assert.equal(btn.disabled, false);
+  assert.equal(btn.getAttribute('aria-disabled'), null);
   assert.equal(plain(line.textContent), 'Read a file, ran a command');
   assert.ok(line.textContent.includes('Read\u00a0a\u00a0file, '), 'a phrase does not break across lines');
   assert.match(line.className, /^focus-line tl state-done$/);

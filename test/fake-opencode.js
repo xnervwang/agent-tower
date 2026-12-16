@@ -13,6 +13,8 @@
  *   anything else      one reply "you said <text>"
  *
  * session/cancel ends the turn that runs as cancelled. Each line it reads is appended to FAKE_OPENCODE_LOG, when set.
+ * With FAKE_OPENCODE_SESSIONS set, its sessions are kept in that file after each turn, so that a stand-in started
+ * again loads them, as OpenCode loads the ones of its database.
  */
 const fs = require('fs');
 
@@ -21,10 +23,17 @@ if (args[0] === '--version') { process.stdout.write('2.4.1\n'); process.exit(0);
 if (args[0] === 'api') { process.stdout.write('{"data":[]}\n'); process.exit(0); }
 if (args[0] !== 'acp') { process.stderr.write(`fake opencode: ${args.join(' ')} is not here\n`); process.exit(1); }
 
-const sessions = new Map();
+const keptFile = process.env.FAKE_OPENCODE_SESSIONS || '';
+const readKept = () => { try { return Object.entries(JSON.parse(fs.readFileSync(keptFile, 'utf8'))); } catch (_) { return []; } };
+const sessions = new Map(keptFile ? readKept() : []);
+const keep = () => {
+  if (!keptFile) return;
+  const tmp = `${keptFile}.${process.pid}.tmp`;
+  try { fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(sessions))); fs.renameSync(tmp, keptFile); } catch (_) { /* not kept */ }
+};
 const waiting = new Map();
 let agentId = 9000;
-let n = 0;
+let n = sessions.size;
 const send = (msg) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`);
 const update = (sessionId, u) => send({ method: 'session/update', params: { sessionId, update: u } });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,6 +56,7 @@ async function prompt(id, p) {
   } else if (m) {
     for (let i = 0; i < Number(m[1]) && !s.cancelled; i++) { say(`${i},`); await wait(Number(m[2])); }
   } else say(`you said ${text}`);
+  keep();
   send({ id, result: { stopReason: s.cancelled ? 'cancelled' : 'end_turn' } });
 }
 
@@ -61,6 +71,7 @@ function onMessage(msg) {
     case 'session/new': {
       const sessionId = `ses_fake${String(++n).padStart(6, '0')}`;
       sessions.set(sessionId, { cwd: p.cwd || '', turns: [], cancelled: false });
+      keep();
       send({ id: msg.id, result: { sessionId, configOptions: [] } });
       return;
     }

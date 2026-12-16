@@ -205,7 +205,7 @@ test("a Codex page's \"/\" menu has the panel's Settings section with Extension 
   assert.deepEqual(fields(row('Codex')), ['extension-settings', 'general-config', 'Settings', 'Extension settings', "Open Agent Tower's settings", true], 'the panel\'s row, which runs the page command');
   assert.equal(row('Codex').note, undefined, 'nothing beside it on a Codex page');
   const claudeRow = C.slashItems(AGENT_CMDS, PAGE_CMDS, 'general', { ...how, agentName: 'Claude Code' }).find((c) => c.action === 'general-config');
-  assert.deepEqual([claudeRow.label, claudeRow.note], ['General config', 'Open extension settings'], 'a Claude Code page names it as Claude Code\'s panel does');
+  assert.deepEqual([claudeRow.label, claudeRow.note], ['Extension settings', undefined], 'a Claude Code page names it as Claude Code\'s panel shows it');
 });
 
 test('the host lists /extension-settings for every agent\'s conversation', () => {

@@ -39,6 +39,7 @@ const { dirs: dirsOf, home } = require('./dirs');
 const handoff = require('./handoff');
 const stoppedMark = require('./stopped');
 const { createClient, GONE } = require('./client');
+const { requestsOutliveTurns } = require('./journal');
 const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
@@ -312,12 +313,14 @@ function connectHost(options = {}) {
       if (!listeners.size) { buffered.push(ev); return; }
       for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`a listener of ${p.id} failed: ${(e && e.stack) || e}`); } }
     };
+    /* The requests that wait for an answer from here. A turn's end ends them, except where the engine's requests
+       outlive their turn (journal.js requestsOutliveTurns): those wait until their own settled event. */
     const note = (ev) => {
       if (!ev) return;
       if (ev.type === 'permission') open.add(ev.requestId);
       else if (ev.type === 'question' && !ev.settled) open.add(ev.requestId);
       else if (ev.type === 'permissionSettled' || ev.type === 'questionSettled') open.delete(ev.requestId);
-      else if (ev.type === 'turnEnd') open.clear();
+      else if (ev.type === 'turnEnd' && !requestsOutliveTurns(p.engine)) open.clear();
     };
     const replay = (events) => { open.clear(); for (const ev of events) note(ev); };
 

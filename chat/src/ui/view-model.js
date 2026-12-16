@@ -75,6 +75,10 @@
  * ({ used, window, autoCompactAt, categories, parts, memoryFiles, agents, and `model`, the model it counts for, when it
  * names one }, zeros and empty lists for what it left out), or null. A
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
+ * The Claude engine gives one that counts nothing when its program switches model, { window, autoCompactAt, model,
+ * modelId } (src/engines/claude/conversation.js readWindow()), `modelId` being the model picked as ui.model names it.
+ * Such an account leaves one that counts in the same window and compacts at the same point as it is, since what that
+ * one counted still holds; and a ui.model of the model it names keeps it, whichever of the two comes first.
  *
  * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
  * event that has it and null (compactSource '') until one has: `compactAt`, the context in tokens at which the agent
@@ -155,6 +159,9 @@
  * A text item carries `phase` when the agent says which part of its reply the text is (Codex's 'commentary' for its
  * narration between tool calls, 'final_answer' for the answer), and texts of two phases are two items. A command the
  * agent left running (a `background` event) keeps its row running until it ends, also when a replay ended its turn first.
+ * Once the event that ends it says how (`outcome`: 'completed', 'failed' or 'stopped'), its row's item carries that as
+ * `backgroundOutcome`, live and in a replay alike, until an event says the command runs again; an end that does not
+ * say keeps what an earlier end said.
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -165,6 +172,8 @@ const MAX_SHOWN = 20000;
 const OUTPUT_CUT = '[output truncated]\n';
 /* OpenCode's tools that start a subagent. */
 const SUBAGENT_CALLS = new Set(['task', 'subagent']);
+/* How a command that ran in the background ended, as a `background` event with status 'done' may say (`outcome`). */
+const BACKGROUND_OUTCOMES = new Set(['completed', 'failed', 'stopped']);
 const CHILD_ENTRIES = 60;
 const CHILD_TEXT = 4000;
 const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
@@ -514,9 +523,13 @@ function contextDetailOf(ev) {
     .filter((p) => p && typeof p.label === 'string' && p.label.trim() && n(p.tokens)).slice(0, CONTEXT_ROWS)
     .map((p) => ({ label: oneLine(p.label, 80), tokens: n(p.tokens), count: n(p.count), since: sinceText(p.since) }));
   const model = typeof ev.model === 'string' ? oneLine(ev.model.trim(), 200) : '';
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents, ...(model ? { model } : {}) };
+  const modelId = typeof ev.modelId === 'string' ? oneLine(ev.modelId.trim(), 200) : '';
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents,
+    ...(model ? { model } : {}), ...(modelId ? { modelId } : {}) };
   return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
+/* Whether an account counts nothing: the window and the compaction point alone, as a switch of model gives them. */
+const countsNothing = (d) => !d.used && !d.categories.length && !d.parts.length && !d.memoryFiles.length && !d.agents.length;
 /* What still holds of the agent's account once the context changed under it: the window it counts in and the point
    where it compacts. */
 function keptDetail(d) {
@@ -1132,14 +1145,17 @@ function markAchieved(s) {
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
    says its command still runs, which marked the row stopped; it runs again until its result comes. One that ends with
-   no result coming, as when the agent's program exits, is drawn as ended. */
-function leftRunning(s, id, status, at) {
+   no result coming, as when the agent's program exits, is drawn as ended. The row keeps how its command ended
+   (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs again. */
+function leftRunning(s, id, status, at, outcome) {
   const itemId = toolItemOf(s, id);
   const item = itemId ? s.items[indexOf(itemId)] : null;
   if (!item || item.kind !== 'tool') return s;
-  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null });
-  if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at });
-  return s;
+  const ended = status === 'running' ? (item.backgroundOutcome ? { backgroundOutcome: undefined } : {})
+    : outcome && outcome !== item.backgroundOutcome ? { backgroundOutcome: outcome } : {};
+  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
+  if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at, ...ended });
+  return Object.keys(ended).length ? replace(s, itemId, ended) : s;
 }
 
 /* What went with a message, with the file's path when the agent gives it, so that its card can open the file or show
@@ -2341,6 +2357,12 @@ function reduce(s, ev, now) {
        stands until a call counts again. */
     case 'context': {
       const d = contextDetailOf(ev);
+      /* An account that counts nothing, after a switch of model, leaves one that counts in the same window and compacts
+         at the same point, whichever came first: the page may have asked for the whole account meanwhile. */
+      const was = s.contextDetail;
+      if (d && countsNothing(d) && was && was.window === d.window && was.autoCompactAt === d.autoCompactAt) {
+        return d.modelId && was.modelId !== d.modelId ? { ...s, contextDetail: { ...was, modelId: d.modelId } } : s;
+      }
       return { ...s, contextDetail: d, ...(d && d.used > 0 ? { contextUsed: d.used } : {}) };
     }
 
@@ -2359,11 +2381,15 @@ function reduce(s, ev, now) {
       const id = typeof ev.id === 'string' ? ev.id : '';
       if (!id || (ev.status !== 'running' && ev.status !== 'done')) return s;
       const before = s.background[id];
+      /* How it ended, when the end says so in words the page knows (BACKGROUND_OUTCOMES); an end that does not keeps
+         what an earlier end said. */
+      const outcome = ev.status === 'done' && BACKGROUND_OUTCOMES.has(ev.outcome) ? ev.outcome : '';
+      const kept = outcome || (ev.status === 'done' && before && before.status === 'done' ? before.outcome || '' : '');
       const background = { ...s.background, [id]: { id, kind: ev.kind === 'shell' ? 'shell' : 'other', title: String(ev.title || ''), status: ev.status,
-        since: before ? before.since : at, pid: Number(ev.pid) || 0 } };
+        since: before ? before.since : at, pid: Number(ev.pid) || 0, ...(kept ? { outcome: kept } : {}) } };
       const keys = Object.keys(background);
       if (keys.length > 50) for (const k of keys.slice(0, keys.length - 50)) if (background[k].status !== 'running') delete background[k];
-      return leftRunning({ ...s, background }, id, ev.status, at);
+      return leftRunning({ ...s, background }, id, ev.status, at, outcome);
     }
 
     case 'runningInTurn': {
@@ -2494,8 +2520,10 @@ function reduce(s, ev, now) {
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
-         conversation names it with the mark while a turn runs and without it between turns. */
-      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id);
+         conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
+         model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */
+      const forIt = s.contextDetail && s.contextDetail.modelId && unmarked(s.contextDetail.modelId) === unmarked(m.id);
+      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id) && !forIt;
       return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 

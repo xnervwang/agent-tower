@@ -28,6 +28,12 @@
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
  *
+ * After each pass, as a window does while it carries the requests out (src/supervisors/process-stop.js autoStop): of a
+ * conversation that two or more processes run, one idle in an extension host whose window is gone while another has a
+ * window is stopped, with its engine's stopProcess() (moduleApi stopProcess), and its lead is told. The session table's
+ * `procs` come from the engines' list, which is read in the background and may be some seconds old, so it is read again
+ * before a stop.
+ *
  * start() begins the passes (PASS_MS) and the relay folder's watch; stop() ends them, waits for what it carries out to
  * finish, and hands back what it took and had not started (src/supervisors/relay.js release()). The windows' panel
  * changes come as the module request 'supervisors.panel' { op, args }.
@@ -40,6 +46,7 @@ const keys = require('../supervisors/keys');
 const service = require('../supervisors/service');
 const { createTurnEnds } = require('../supervisors/turn-ends');
 const { createLastTyped } = require('../supervisors/typed');
+const processStop = require('../supervisors/process-stop');
 const { sharedHome } = require('../files');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
@@ -216,10 +223,17 @@ function createHostSupervisors(api, deps) {
     });
   }
 
+  const oldStop = processStop.autoStop({ dir, log: say,
+    can: (c) => typeof api.canStopProcess === 'function' && api.canStopProcess(c.sourceId) === true,
+    stop: (c, p) => api.stopProcess(c.sourceId, c.sessionId, p),
+    fresh: async () => { if (typeof api.relist === 'function') await api.relist(); return api.sessions(); } });
+
   const pass = async () => {
     if (!svc || !running) return;
-    try { await svc.pass(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+    const s = svc;
+    try { await s.pass(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
     try { deps.checks.forget(); } catch (_) { /* next pass */ }
+    if (svc === s && running) { try { await oldStop.run(s.sessions(), s); } catch (e) { say(`supervisors: stopping an old process: ${(e && e.message) || e}`); } }
   };
 
   /* Starts the service while the host runs; resolves to whether it runs. */

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * What a Claude Code page shows of its account, as Claude Code's panel does (media/claude-extras.js): the Account and
- * usage dialog with the panel's figures and words, the Report a problem box, and the card that signs in to Claude Code
- * when it has no sign-in.
+ * usage dialog with the panel's figures and words, the Report a problem box, and the sign-in page over the conversation
+ * while Claude Code has no sign-in.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -217,24 +217,27 @@ test('a report that fails says why and keeps its words; Esc closes the box and k
   assert.equal(byClass(p.doc.body, 'cl-feedback-text').value, 'slow');
 });
 
-/* ---------- the sign-in card ---------- */
+/* ---------- the sign-in page ---------- */
 
-test('with no sign-in the page shows a card over the message box whose Sign in goes to the host; it goes when the host says so', () => {
+test('with no sign-in the sign-in page covers the conversation; its Claude.ai subscription goes to the host, and the page goes when the host says so', () => {
   const p = page();
   p.cl.onMessage({ type: 'claudeSignIn', needed: true });
-  const card = byClass(p.dock, 'cl-sign-in');
-  assert.ok(card);
-  assert.equal(p.dock.childNodes.indexOf(card), p.dock.childNodes.indexOf(p.form) - 1, 'above the message box');
-  assert.equal(byClass(card, 'cl-offer-title').textContent, 'Sign in to Claude Code');
-  assert.equal(byClass(card, 'cl-offer-text').textContent, X.SIGN_IN_TEXT.missing);
-  card.querySelector('.primary').fire('click');
-  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeSignIn'), [{ type: 'claudeSignIn' }]);
+  const box = p.doc.body.querySelector('.signin-root');
+  assert.ok(box && box.hidden === false, 'the whole page');
+  assert.equal(p.dock.inert, true, 'the conversation under it takes no focus');
+  assert.equal(byClass(box, 'signin-logo').getAttribute('aria-label'), 'Sign in to Claude Code');
+  assert.equal(byClass(box, 'signin-question').textContent, 'How do you want to sign in?');
   p.cl.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
-  assert.equal(p.dock.querySelectorAll('.cl-sign-in').length, 1, 'one card');
-  assert.equal(byClass(p.dock, 'cl-offer-text').textContent, X.SIGN_IN_TEXT.failed);
+  assert.equal(p.doc.body.querySelectorAll('.signin-root').length, 1, 'one page');
+  assert.equal(byClass(box, 'signin-error').textContent, 'The last request was refused.Select Cancel to see why. If your sign-in expired, sign in again.Troubleshooting');
+  byClass(box, 'signin-method').querySelector('BUTTON').fire('click');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeSignIn'), [{ type: 'claudeSignIn' }]);
   p.cl.onMessage({ type: 'claudeSignIn', needed: false });
-  assert.equal(byClass(p.dock, 'cl-sign-in'), null);
+  assert.equal(box.hidden, true);
+  assert.equal(p.dock.inert, false, 'the conversation is back');
+  assert.equal(p.doc.activeElement, p.input, 'with the focus in the message box');
   p.cl.onMessage({ type: 'claudeSignIn', needed: true });
-  byClass(p.dock, 'cl-icon-btn').fire('click');
-  assert.equal(byClass(p.dock, 'cl-sign-in'), null, 'the close button puts it away');
+  box.querySelectorAll('BUTTON').find((b) => b.textContent === 'Cancel').fire('click');
+  assert.equal(box.hidden, true, 'Cancel puts it away');
+  assert.deepEqual(p.posted.pop(), { type: 'claudeSignInClose' });
 });

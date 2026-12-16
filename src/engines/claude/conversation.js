@@ -73,8 +73,9 @@
  *
  * abort() asks the program to stop the turn; one still running after STOP_WAIT_MS is ended here and the process
  * stopped. A permission prompt (can_use_tool) becomes a `permission` event and AskUserQuestion's prompt a `question`
- * event; respondPermission() and respondQuestion() answer them. The model, the effort and the permission mode are
- * changed in the running process and kept for the next start. A change of channel stops the process, and the next
+ * event; respondPermission() and respondQuestion() answer them, an answered question's questionSettled carrying the
+ * answer given, which a replay of the transcript gives again (history.js). The model, the effort and the permission
+ * mode are changed in the running process and kept for the next start. A change of channel stops the process, and the next
  * message resumes the conversation on the new channel.
  *
  * Once started, and after the model or the effort changes, the program is asked which model and effort it applies
@@ -148,6 +149,13 @@
  * one still has none and
  * the engine learns that window later (windowsChanged()), a usage event outside any turn gives it.
  *
+ * A switch of model may change the window the program counts the context in, as between a model and its [1m] version.
+ * Once the program runs the new model (setModel(), or the turn of a `/model` message that changed it), its account in
+ * brief (get_context_usage with detail 'summary', which asks the model nothing) gives that window and the point where
+ * the program compacts at once, in a `context` event that counts nothing, { type: 'context', window, autoCompactAt,
+ * model, modelId } (readWindow(); chat/src/ui/view-model.js), `modelId` naming the model as turnStart names one. A
+ * switch made while no program runs is counted by the next turn.
+ *
  * The organization's settings may refuse the model the program is started with or switched to; the program then runs
  * on another and says so (an informational message with model_restriction, or a set_model error restricted_by_org
  * naming the model it keeps). Until the model changes again or the program exits, the conversation's model is that one:
@@ -166,6 +174,11 @@
  * replayed with the replies kept so (history.js `figures`), and the figures it works out for the newest reply, when none
  * were kept for it, are kept as they are shown (history.js onNewest).
  *
+ * `lastReplyAt` is when the conversation last replied with words the page shows: a turn, or the part of one after a
+ * message sent during it, that ends with a quiet reply, a dash or [[quiet]] after its last tool call (quiet-reply.js),
+ * leaves it where it was before that turn, as the transcript's summary does (sessions.js summarize). `lastSaidAt` is
+ * when it last replied at all, quiet replies too.
+ *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
@@ -174,6 +187,7 @@ const childProcess = require('child_process');
 const { startLink, adoptLink } = require('./link');
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
@@ -191,8 +205,10 @@ const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
 const { switchedWords } = require('./program-dialogs');
-const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, mentions, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
+const { questionForm, NOT_ANSWERED } = require('./question-answer');
+const { createReplyTail } = require('./quiet-reply');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -202,6 +218,8 @@ const TITLE_WAIT_MS = 60000;
 const SUBJECT_MAX = 200;
 /* How long the program has to say which model and effort it applies (get_settings), which older ones do not answer. */
 const SETTINGS_WAIT_MS = 5000;
+/* How long the program has to say the window it counts in after a switch of model (readWindow()). */
+const WINDOW_WAIT_MS = 10000;
 /* How long a turn that starts the program waits to name its model, the program's answer, before it begins without. A
    program can take two seconds and more to answer initialize and get_settings; the page shows the conversation busy
    meanwhile (setStatus), so the wait costs nothing but the turn's start. */
@@ -225,7 +243,6 @@ const DENIED = 'The user declined this tool use.';
 /* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
    words follow it. */
 const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
-const NOT_ANSWERED = 'The user declined to answer.';
 /* What Claude Code's own plan card tells the model when the user keeps it planning without saying why. */
 const PLAN_KEEP = 'User chose to stay in plan mode and continue planning';
 /* How a page's denial that carries only comments on the plan begins; Claude Code's card sends those after PLAN_KEEP. */
@@ -343,18 +360,20 @@ function readFromText(text, f, cwd) {
 
 /*
  * The content blocks of a message: its text, its images, its documents (extra.documents, a PDF or a text file each,
- * as a document block of Claude Code's panel: attachments.js documentBlockOf()), and for each file the text does not
- * name for the program to read (readFromText()) a line the program reads it from: its mention (mentionOf()), or its
- * path alone when no mention can name it; lines of a file go as their text. As in Claude Code's own panel, a file the
- * text names goes with the words alone. A file marked `opened` is the editor's, which went with the message without the
- * user adding it (the file open in the editor, or with `text` the lines selected there): as in Claude Code's own panel
- * it is a block of its own before the text, which says only where it is, and the program does not read it. The blocks
- * go in the panel's order: the editor's, then the images, then the documents in the order given, then the text.
+ * as a document block of Claude Code's panel: attachments.js documentBlockOf(); a paste's goes to the program as text
+ * when the message is written, attachments.js wireContentOf()), and for each file the text does not name for the
+ * program to read (readFromText()) a line the program reads it from: its mention (mentionOf()), or its path alone when
+ * no mention can name it; lines of a file go as their text. As in Claude Code's own panel, a file the text names goes
+ * with the words alone. A file marked `opened` is the editor's, which went with the message without the user adding it
+ * (the file open in the editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block
+ * of its own before the text, which says only where it is, and the program does not read it. The blocks go in the
+ * panel's order: the editor's, then the images, then the documents in the order given, then the text.
  *
  * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), a
- * document with its name, media type and size and none of the file, and a file, or lines of one with the lines they
- * are, unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
- * without the line of a file the text mentions (withoutNamedFiles()), as a replay shows them.
+ * document with its name, media type and size and none of the file, but a paste with its whole text, and a file, or
+ * lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the
+ * message's words as a page shows them, without the line of a file the text mentions (withoutNamedFiles()), as a
+ * replay shows them.
  */
 function contentOf(text, extra, { cwd = '' } = {}) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
@@ -405,27 +424,6 @@ function callSubject(req) {
     .find((v) => typeof v === 'string' && v.trim());
   const line = found ? found.trim().split('\n')[0] : '';
   return line.length > SUBJECT_MAX ? `${line.slice(0, SUBJECT_MAX)}…` : line;
-}
-
-/*
- * AskUserQuestion's questions as a JSON Schema form: per question an enum property q<i> whose options also come as
- * { const, title, description } (oneOf, or anyOf under items for one with several answers), and an optional string
- * q<i>_custom for an answer of the user's own (Other).
- */
-function questionForm(input) {
-  const qs = Array.isArray(input && input.questions) ? input.questions : [];
-  const properties = {}, required = [];
-  qs.forEach((q, i) => {
-    const options = (Array.isArray(q && q.options) ? q.options : []).filter((o) => o && o.label)
-      .map((o) => ({ const: String(o.label), title: String(o.label), description: String(o.description || '') }));
-    const labels = options.map((o) => o.const);
-    const base = { title: String((q && q.question) || ''), description: String((q && q.header) || '') };
-    properties[`q${i}`] = q && q.multiSelect ? { ...base, type: 'array', items: { type: 'string', enum: labels, anyOf: options } }
-      : { ...base, type: 'string', enum: labels, oneOf: options };
-    properties[`q${i}_custom`] = { type: 'string', title: 'Other', description: String((q && q.question) || '') };
-    required.push(`q${i}`);
-  });
-  return { schema: { type: 'object', properties, required }, message: qs.map((q) => String((q && q.question) || '')).filter(Boolean).join('\n') };
 }
 
 /*
@@ -536,6 +534,30 @@ function contextOf(u) {
     agents: (Array.isArray(u.agents) ? u.agents : []).filter((a) => a && (a.agentType || a.name))
       .map((a) => ({ name: String(a.agentType || a.name), tokens: n(a.tokens) })),
   };
+}
+
+/*
+ * `folder` as the information box writes it, as Claude Code Plus's box writes ~/.claude/projects/<name>: under the home
+ * folder, "~" followed by the rest of the path in the separators it has; elsewhere, as when CLAUDE_CONFIG_DIR names a
+ * folder outside home, the path as it is. Home is the folder the Claude Code folder is found under when
+ * CLAUDE_CONFIG_DIR is not set (sessions.js claudeDir), matched by its real path too, since CLAUDE_CONFIG_DIR may name
+ * either; on Windows letters match in either case and either slash separates. A home that is the root of a drive or of
+ * the file system shortens nothing.
+ */
+function homeShown(folder, { home = os.homedir(), platform = process.platform, realpath = fs.realpathSync } = {}) {
+  const f = String(folder || '');
+  const win = platform === 'win32';
+  const norm = (s) => (win ? s.replace(/\//g, '\\').toLowerCase() : s);
+  const isSep = (c) => c === '/' || (win && c === '\\');
+  const homes = [String(home || '')];
+  try { homes.push(String(realpath(homes[0]))); } catch (_) { /* as given */ }
+  for (const given of homes) {
+    const h = given.replace(win ? /[\\/]+$/ : /\/+$/, '');
+    if (!h || (win && /^[A-Za-z]:$/.test(h))) continue;
+    const rest = f.slice(h.length);
+    if (norm(f.slice(0, h.length)) === norm(h) && (rest === '' || isSep(rest[0]))) return `~${rest}`;
+  }
+  return f;
 }
 
 /*
@@ -799,7 +821,31 @@ function createConversation(opts) {
     if (jobTimer.unref) jobTimer.unref();
   };
 
-  const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
+  const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0, lastSaidAt: 0 };
+  /* What the turn in progress has said since its last tool call (quiet-reply.js), and lastReplyAt as it was before the
+     turn, or before the message sent during it that the rest of it answers: a turn that ends quietly puts it back. */
+  let replyTail = createReplyTail();
+  let replyBefore = 0;
+  const noteReply = (ev) => {
+    if (ev.type === 'turnStart') {
+      replyTail = createReplyTail();
+      replyBefore = conv.lastReplyAt;
+    } else if (ev.type === 'userMessage') {
+      /* A message that comes during the turn, the user's or another conversation's, a task's end or a timer's, starts
+         what the rest of the turn answers, as such a record starts a turn in the transcript (quiet-reply.js). */
+      if (!replyTail.quiet()) replyBefore = conv.lastReplyAt;
+      replyTail = createReplyTail();
+    } else if (ev.type === 'text') {
+      replyTail.text(ev.delta);
+      conv.lastReplyAt = conv.lastSaidAt = ev.at || now();
+    } else if (ev.type === 'reasoning') replyTail.thinking();
+    else if (ev.type === 'toolCall' || ev.type === 'toolResult') replyTail.call();
+    else if (ev.type === 'turnEnd') {
+      if (replyTail.quiet()) conv.lastReplyAt = replyBefore;
+      replyTail = createReplyTail();
+      replyBefore = conv.lastReplyAt;
+    }
+  };
   /* A message that begins a turn has a userMessageTaken as the program takes it (take()). */
   Object.defineProperty(conv, 'takenSignal', { value: true, enumerable: true });
   /* What the program waits on the user for besides a prompt (conv.waitsOn(), extras.js): a dialog to choose in
@@ -897,7 +943,7 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
     /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
     if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
-    if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
+    noteReply(ev);
     /* The program has taken the first message after a rewind: the transcript goes on from there by itself. */
     if (ev.type === 'userMessage' && ev.synthetic !== true && !ev.held && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
     if (ev.type === 'turnStart') {
@@ -1069,11 +1115,26 @@ function createConversation(opts) {
       if (!next) return;
       ranOn = '';
       mapper.switchedTo(next);
-      if (next !== model) { model = next; emit({ type: 'options', options: conv.options() }); }
+      if (next !== model) { model = next; readWindow(); emit({ type: 'options', options: conv.options() }); }
       const typed = modelTyped;
       modelTyped = '';
       try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next, typed); } catch (_) { /* the engine's own */ }
     });
+  };
+  /* After a switch of model, the window the program now counts the context in and where it compacts, as a `context`
+     event that counts nothing, before a turn on that model reports them. Claude Code's panel sends the same request
+     after a switch once the first reply on the new model comes; here it goes at once. Nothing when the model switched
+     again before the answer, or the program does not answer (an older one). */
+  let windowReads = 0;
+  const readWindow = () => {
+    if (!proto || proto.closed) return;
+    const asked = ++windowReads;
+    proto.request('get_context_usage', { detail: 'summary' }, { timeout: WINDOW_WAIT_MS }).then((u) => {
+      if (disposed || asked !== windowReads) return;
+      const r = contextOf(u);
+      if (!r || !(r.maxTokens > 0)) return;
+      emit({ type: 'context', window: r.maxTokens, autoCompactAt: r.autoCompactAt, ...(r.model ? { model: r.model } : {}), modelId: conv.getModel() });
+    }, () => {});
   };
   /*
    * After the turn of an `/effort <said>` message, the program's own effort command for this session: the effort option
@@ -1193,7 +1254,9 @@ function createConversation(opts) {
     wrote.delete(e.uuid);
     wrote.add(e.uuid);
     if (wrote.size > WROTE_KEPT) wrote.delete(wrote.values().next().value);
-    return proto.send({ type: 'user', message: { role: 'user', content: e.blocks }, parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+    /* A paste goes as text that the message lists in inline_pastes, as Claude Code's panel sends one. */
+    const { content, pastes } = wireContentOf(e.blocks);
+    return proto.send({ type: 'user', message: { role: 'user', content }, ...(pastes.length ? { inline_pastes: pastes } : {}), parent_tool_use_id: null, session_id: id, uuid: e.uuid });
   };
 
   const onExit = (code, signal) => {
@@ -1803,8 +1866,9 @@ function createConversation(opts) {
     }
     ranOn = '';
     model = next;
-    /* Another model may have another effort of its own. */
+    /* Another model may have another effort of its own, and another window. */
     await readApplied();
+    readWindow();
     emit({ type: 'options', options: conv.options() });
   };
 
@@ -2105,6 +2169,10 @@ function createConversation(opts) {
       const all = Array.isArray(v) || (q && q.multiSelect) ? [...chosen, ...(own ? [own] : [])] : chosen.length ? chosen : own ? [own] : [];
       if (all.length && q && q.question) answers[q.question] = all.join(', ');
     });
+    /* The answer goes with its settling, by property as the page gave it: a page drawn again from the events the
+       conversation host keeps shows the form as it was filled in. */
+    const given = answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
+    ask.settled = ((was) => (d, c) => ({ ...was(d, c), answer: { ...given } }))(ask.settled);
     return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
   };
 
@@ -2237,7 +2305,8 @@ function createConversation(opts) {
         for (const ev of given) {
           if (ev && ev.type === 'turnStart') turns++;
           if (ev && ev.type === 'userMessage' && !ev.synthetic && ev.at) conv.lastUserAt = Math.max(conv.lastUserAt, ev.at);
-          if (ev && ev.type === 'turnEnd' && ev.at) conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at);
+          /* emit() puts lastReplyAt back for a turn that ended quietly (noteReply). */
+          if (ev && ev.type === 'turnEnd' && ev.at) { conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at); conv.lastSaidAt = Math.max(conv.lastSaidAt, ev.at); }
           if (ev && ev.type !== 'earlierHistory') emit(ev);
         }
       } finally { replaying = false; }
@@ -2784,8 +2853,8 @@ function createConversation(opts) {
   };
   /*
    * The rows of the conversation's information box (contract.js info): the program's process, the folder that keeps
-   * the transcript, and the size on disk of the transcript with the conversation's folder beside it (its subagents and
-   * tool results).
+   * the transcript (written from ~ when under the home folder, homeShown), and the size on disk of the transcript with
+   * the conversation's folder beside it (its subagents and tool results). The box copies a value as it shows it.
    */
   conv.info = async () => {
     const file = ownTranscript();
@@ -2803,7 +2872,7 @@ function createConversation(opts) {
     return [
       ...(started ? [{ label: 'Program', value: version ? `${started} (${version})` : started }] : []),
       { label: 'Process', value: proc ? `pid ${proc.pid}` : 'not running' },
-      { label: 'Transcripts', value: file ? path.dirname(file) : 'none yet' },
+      { label: 'Transcripts', value: file ? homeShown(path.dirname(file)) : 'none yet' },
       { label: 'On disk', value: file ? shown : 'nothing yet' },
     ];
   };
@@ -2814,9 +2883,10 @@ function createConversation(opts) {
   if (existing) {
     const file = sessions.transcriptOf(id, { cwd, env: here() });
     const s = file ? sessions.summarize(file) : null;
-    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || s.lastActiveAt; conv.lastUserAt = s.lastUserAt; titled = s.titleFrom === 'custom' || s.titleFrom === 'ai'; }
+    /* A transcript whose replies are all quiet has no reply the page shows. */
+    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || (s.saidAt ? 0 : s.lastActiveAt); conv.lastSaidAt = s.saidAt || 0; replyBefore = conv.lastReplyAt; conv.lastUserAt = s.lastUserAt; titled = s.titleFrom === 'custom' || s.titleFrom === 'ai'; }
   }
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };
+module.exports = { createConversation, contentOf, questionForm, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };

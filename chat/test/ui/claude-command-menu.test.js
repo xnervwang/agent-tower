@@ -38,20 +38,20 @@ const shown = (q) => C.slashItems(AGENT, PAGE, q, how).map((c) => `${c.section}:
 
 test("with no words the panel's actions come under its sections, then the slash commands by name; New and Resume session wait for words", () => {
   assert.deepEqual(shown(''), ['Context:Attach file', 'Session:Export session', 'Model:Switch model', 'Model:Thinking', 'Customize:Hooks',
-    'Settings:General config', 'Settings:Focus view', 'Slash Commands:/archive', 'Slash Commands:/compact', 'Slash Commands:/config',
+    'Settings:Extension settings', 'Settings:Focus view', 'Slash Commands:/archive', 'Slash Commands:/compact', 'Slash Commands:/config',
     'Slash Commands:/fork', 'Slash Commands:/update-config', 'Support:Status', 'Support:View help docs']);
   assert.deepEqual(shown('new'), ['Session:New session']);
   assert.deepEqual(shown('resume'), ['Session:Resume session']);
 });
 
 test('the words find the actions by their names and descriptions with the slash commands, each section where its best match is', () => {
-  assert.deepEqual(shown('conf'), ['Slash Commands:/config', 'Slash Commands:/update-config', 'Settings:General config', 'Customize:Hooks'],
+  assert.deepEqual(shown('conf'), ['Slash Commands:/config', 'Slash Commands:/update-config', 'Settings:Extension settings', 'Customize:Hooks'],
     'as Claude Code\'s panel lists /conf');
   assert.deepEqual(shown('cmpct'), [], 'nothing near enough: the menu says so');
   const items = C.slashItems(AGENT, PAGE, 'general', how);
-  assert.deepEqual(items.map((c) => [c.label, c.action, c.page]), [['General config', 'general-config', true]], 'by its name in the panel');
+  assert.deepEqual(items.map((c) => [c.label, c.action, c.page]), [['Extension settings', 'general-config', true]], 'by the name the panel registers it by');
   const ext = C.slashItems(AGENT, PAGE, 'extension', how)[0];
-  assert.deepEqual([ext.label, ext.note, ext.action], ['General config', 'Open extension settings', 'general-config'], 'by its other name, with the words beside it');
+  assert.deepEqual([ext.label, ext.note, ext.action], ['Extension settings', undefined, 'general-config'], 'by the name it shows, with nothing beside it');
   const exp = C.slashItems(AGENT, PAGE, 'export', how)[0];
   assert.deepEqual([exp.label, exp.note, exp.panel, exp.name], ['Export session', 'Copy or save as text', true, 'export'], 'the words beside it, and the page command it runs');
 });
@@ -62,7 +62,7 @@ test("the page draws the panel's rows: section names with a line between, no ico
   assert.match(PAGE_JS, /row\.append\(matchName\('', it\.label, q\), it\.trail \? el\('span', 'menu-trail', it\.trail\) : matchDesc\(it\.label, it\.note \|\| '', q\)\);/);
   assert.match(PAGE_JS, /if \(!items\.length && !NEW_LOOK\) \{ closeMenu\(\); return; \}/);
   assert.match(PAGE_JS, /if \(!rows\.length && menu\.kind === 'slash' && NEW_LOOK\) rows\.push\(el\('div', 'menu-empty', menu\.token\.query \? 'No matching commands' : 'No slash commands available'\)\);/);
-  assert.match(PAGE_JS, /if \(model\) model\.trail = \(modelSel\.textContent \|\| ''\)\.trim\(\);/);
+  assert.match(PAGE_JS, /const modelName = AGENT === 'Claude Code' \? modelSel\.querySelector\('\.model-name'\) : null;\n\s*if \(model\) model\.trail = \(\(modelName \|\| modelSel\)\.textContent \|\| ''\)\.trim\(\);/);
   assert.match(PAGE_JS, /if \(focus\) Object\.assign\(focus, \{ toggle: !!view\.focus, label: 'Focus view' \}\);/);
 });
 
