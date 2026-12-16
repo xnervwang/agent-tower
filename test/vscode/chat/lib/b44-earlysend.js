@@ -154,7 +154,7 @@ async function run(t) {
           if (!pictured && (r.when === 'before the scripts ran' || last)) {
             pictured = true;
             await shot('b44-early-tasks', { features: ['chat-early-send'], part: EDITOR,
-              expect: 'A Claude Code chat tab with the Agent map open over it: the title "Agent map", a close cross, and a section "This conversation" with one card whose second line starts with "Main agent". Behind the map the conversation is empty: no message "/tasks" and no reply of the stand-in. The message box is empty.' });
+              expect: 'A Claude Code chat tab with the Agent map open near its top: the title "Agent map", a close cross, and with no section heading one row "This session" whose second line starts with "Main agent". Behind the map the conversation is empty: no message "/tasks" and no reply of the stand-in. The message box is empty.' });
           }
           await closeMap(r);
         } else {

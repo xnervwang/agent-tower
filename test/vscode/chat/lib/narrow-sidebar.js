@@ -20,6 +20,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { pillLookNow, chipLook } = require('./narrow-composer');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -164,8 +165,10 @@ async function run(t) {
   const r2 = (await row((r) => twoLines(r, true) && r.clockLine < 0 && !r.pillCut)) || await f.evaluate(rowNow);
   check(twoLines(r2, true) && r2.clockLine < 0 && !r2.pillCut && after(r2, 0, 'ring', 'ctxPill'),
     `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), whole, then the buttons with the mode and the send button at their end`, r2);
+  const look2 = await f.evaluate(pillLookNow).catch(() => null);
+  check(chipLook(look2), "on a Claude Code page the selection's pill is drawn as the panel's selection chip: a fill 20px high with corners of 6px, its lines mark 12px 7px in and 4px before the words, and a 24px × holding a 12px cross", look2);
   await picture('ns2-claude-side-selection-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and narrow-side.txt in the editor, lines 3 to 5 selected. Under the message box's field: on one line the model's name, the round context ring and a pill "3 lines" with its lines icon and a × (the words whole, no ellipsis); on the line under it +, /, the information, Focus view and sound buttons, and the mode (its words maybe cut short) and the send button at the right end. No third line.` });
+    expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and narrow-side.txt in the editor, lines 3 to 5 selected. Under the message box's field: on one line the model's name, the round context ring and a pill "3 lines" with its lines icon and a × (the words whole, no ellipsis), the pill a grey box with slightly rounded corners rather than a round-ended capsule; on the line under it +, /, the information, Focus view and sound buttons, and the mode (its words maybe cut short) and the send button at the right end. No third line.` });
 
   // NS3. The same in the light theme.
   await theme('Default Light Modern');

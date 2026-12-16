@@ -222,8 +222,8 @@ test("the fill is the effort slider's, in every theme", () => {
 test("the accent it starts from is the panel's theme accent: the focus border at a lightness of .64 to .8 in a dark theme, .4 to .56 in a light one, as it is in a high contrast one", () => {
   /* The body's own, else the root's, which the body takes. */
   const accent = (kind) => { const p = pageWith('Claude Code', kind); return (valueOf(p.body, '--at-accent', '') || valueOf(p.html, '--at-accent', '') || {}).value; };
-  assert.equal(accent('dark'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b)');
-  assert.equal(accent('light'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b)');
+  assert.equal(accent('dark'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))');
+  assert.equal(accent('light'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b / var(--at-accent-alpha))');
   assert.equal(accent('hc'), 'var(--vscode-focusBorder)');
   assert.equal(accent('hcLight'), 'var(--vscode-focusBorder)');
 });

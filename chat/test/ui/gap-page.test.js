@@ -540,10 +540,11 @@ test("the page draws a question once in its call's place and keeps a subagent ca
   assert.match(PAGE, /target\.closest\('\.tool\.has-prompt:not\(\.open\) > \.tool-body > \.tool-in'\)/, 'a click on the folded prompt opens it');
 });
 
-test('in a light theme the times are lighter; an open request has a paler frame; the rail is one strip against the right edge', () => {
-  assert.match(CSS, /body\.vscode-light \{\s*--faint: color-mix\(/, 'in a light theme the times and figures are lighter');
+test('in a light theme the fainter grey is lighter; the times are their row\'s ink at .6; an open request has a paler frame; the rail is one strip against the right edge', () => {
+  assert.match(CSS, /body\.vscode-light \{\s*--faint: color-mix\(/, 'in a light theme the effort and how a subagent ended are lighter');
   assert.doesNotMatch(CSS, /body\.vscode-light \{\s*--muted:/, 'other grey text keeps the theme\'s colour');
-  assert.match(CSS, /\.time, \.figures \{[^}]*color: var\(--faint\);/);
+  assert.match(CSS, /\.time, \.figures \{[^}]*opacity: var\(--at-stamp-opacity\);/, "the times and figures in their row's ink at .6 of its strength");
+  assert.doesNotMatch(CSS.match(/\n\.time, \.figures \{[^}]*\}/)[0], /\bcolor:/, "of their row's ink");
   assert.match(CSS, /\n\.permission:not\(\.settled\), \.question:not\(\.settled\) \{\s*border-color: color-mix\(/);
   assert.match(CSS, /#log \{\s*scrollbar-color: auto;/, "VS Code's scrollbar-color would turn the log's own thin bar off");
   assert.match(CSS, /\.tool\.state-running \.tool-state \{\s*color: var\(--vscode-foreground\);/);
@@ -559,9 +560,10 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(CSS, /body\.vscode-high-contrast \.ring \.track \{\s*stroke: color-mix\(in srgb, var\(--vscode-foreground\) 25%, var\(--page-bg\)\);/,
     'the track is a faint mix, not the bright contrast border');
-  assert.match(CSS, /body\.vscode-high-contrast \.ring:not\(\.high\) \.fill \{\s*stroke: var\(--vscode-foreground\);/, 'the arc is the text colour');
+  /* A Codex page's ring, which keeps these; a Claude Code or OpenCode page's is the panel's (claude-composer-ring.test.js). */
+  assert.match(CSS, /body\.vscode-high-contrast \.ring \.fill \{\s*stroke: var\(--vscode-foreground\);/, 'the arc is the text colour');
   assert.match(PAGE, /const RING_CAPS = 2\.5;/);
-  assert.match(PAGE, /ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
     "the dash is shorter than the share by its round caps");
   assert.match(PAGE, /ringFill\.style\.visibility = pct \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
   assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor, [^{]*\{[^}]*--sup-own-bg: rgba\(192, 132, 252, \.24\);\s*--sup-own-fg: #e9d5ff;/,
@@ -597,7 +599,7 @@ test('a failed call, the / and @ lists, an open request, a reply\'s rows and, in
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-actions \{\s*gap: 8px;/);
   assert.match(CSS, /\n\.tl \{[^}]*padding: 13px 0 13px 30px;/, "a reply's rows stand as far apart as Claude Code's");
   assert.match(CSS, /\.msg\.reply\.tl \{\s*padding-top: 21px;/);
-  assert.match(CSS, /\ndetails\.reasoning \{\s*color: var\(--faint\);/, 'a thinking row a step lighter');
+  assert.match(CSS, /\ndetails\.reasoning \{\s*color: var\(--at-ink-quiet\);/, "a thinking row in the quiet ink, as the new look's");
   assert.match(CSS, /\.model-pill #effort \{\s*color: var\(--faint\);/, 'the effort a step lighter than the model');
 });
 

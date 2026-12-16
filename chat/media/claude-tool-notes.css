@@ -44,7 +44,7 @@ body.vscode-high-contrast .tool .cn-why-btn:not(:hover) .cn-why-words {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
 }
 .tool .cn-why-btn:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .tool .cn-why-chev::before {
