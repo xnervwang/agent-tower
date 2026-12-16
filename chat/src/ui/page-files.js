@@ -97,6 +97,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-composer-rows.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
+  /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
+     rules for a row's ends it replaces. */
+  ['media', 'claude-command-rows.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

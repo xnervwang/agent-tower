@@ -3998,6 +3998,10 @@ async function main() {
     /* An OpenCode page's call rows counting their lines and marking a removed one as the Claude Code panel's new look
        does, "+1 −1" with a minus sign and a new file's "+3", in a dark and a light theme (lib/claude-opencode-change-marks.js). */
     if (!real && step('claude-opencode-change-marks')) await require('./lib/claude-opencode-change-marks').run({ page, call, check, shot, until, sleep, frameWith });
+    /* The rows of a Claude Code page's command menu across the list and its scroll bar, as the panel's new look lays
+       them out with only the slash typed and with words after it, in a dark, a light and a high contrast theme, on the
+       stand-in claude program (lib/claude-command-rows.js). */
+    if (!real && step('claude-command-rows')) await require('./lib/claude-command-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

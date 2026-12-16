@@ -705,4 +705,7 @@
 ,{ "id": "claude-opencode-change-marks", "what": "An OpenCode page's call rows count their lines as the Claude Code panel's new look does: an edit's \"+1 −1\" with a minus sign, a large one's \"+1,204 −31\" with its thousands grouped, a new file's \"+3\" rather than its line count, in the page's green and red at 12/13 of the chat's text; a removed line of a row is marked with the minus sign, never a hyphen, in a dark and a light theme",
   "steps": ["claude-opencode-change-marks"], "looks": ["opencode-change-marks-01-dark", "opencode-change-marks-02-light"], "settings": [],
   "commands": ["agentTower.chat.newConversation"], "views": [] }
+,{ "id": "claude-command-rows", "what": "The rows of a Claude Code page's command menu across the list as the Claude Code panel's new look lays them out, in Dark Modern, Light Modern and Default High Contrast: each row 5 pixels in from the menu's left edge with 7 pixels of padding at each end, so Effort's slider ends 7 pixels from its row's right edge; with only the slash typed a thin scroll bar 14 pixels wide whose room is kept, the rows running on up to it and 551 pixels wide in a menu 572 pixels wide; with words after the slash a bar 9 pixels wide only while the list scrolls, each row ending 5 pixels from the menu's edge or the bar",
+  "steps": ["claude-command-rows"], "looks": ["command-rows-01-dark", "command-rows-02-light", "command-rows-03-hc", "command-rows-04-words"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
