@@ -7,7 +7,8 @@
  * Why a file tool turned a call down, as the conversation's mapper (src/engines/claude/mapper.js fileRefusalOf,
  * failureOf) reads it from the program's tool_result_meta for a page to say in a sentence: the reason, with the count
  * of a text found more than once, the size of a file too large and the path the program may have meant; and whether the
- * call ran with input other than its own. A failed result carries them, one that did not fail carries neither, and a
+ * call ran with input other than its own. A failed result carries them, one that did not fail carries no reason but
+ * still whether its input was changed (a command the user changed before allowing it, which its row then says), and a
  * reason not known or without the figure it needs is left out. A conversation opened again replays the same from its
  * transcript (history.js). The program's output is replayed as a stand-in program's stream would give it, shaped like
  * Claude Code 2.1.347 run with stream-json; the ids are made up.
@@ -68,9 +69,9 @@ module.exports = async ({ eq, root, tmp }) => {
     ['tu-rep', { reason: 'text_repeated', matches: 2 }, false],
     ['tu-dir', { reason: 'is_folder' }, false],
     ['tu-chg', { reason: 'file_not_found' }, true],
-    ['tu-ok', null, false],
+    ['tu-ok', null, true],
     ['tu-none', null, false],
-  ], 'a failed call\'s result carries the program\'s refusal and whether its input was changed; a result that did not fail, or one with no entry, carries neither');
+  ], 'a failed call\'s result carries the program\'s refusal and whether its input was changed; a result that did not fail carries only whether its input was changed, and one with no entry neither');
   eq(evs.find((e) => e.id === 'tu-nf').content, 'String to replace not found in file.\nString: const z = 9;', 'the result\'s words are the program\'s, without the error tags');
 
   /* Of two results in one message, each finds its own entry. */

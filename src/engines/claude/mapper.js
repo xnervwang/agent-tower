@@ -1229,11 +1229,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (how) Object.assign(ev, how);
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
-      const notes = forClaudeOf(resultMetaOf(msg.tool_result_meta, id), { tool: toolNames.get(id) || '', isError: ev.isError });
+      const entry = resultMetaOf(msg.tool_result_meta, id);
+      const notes = forClaudeOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
       if (notes) Object.assign(ev, notes);
       /* Why a file tool turned the call down (failureOf()), which its row says in a sentence. */
       const why = failureOf(resultMetaOf(msg.tool_result_meta, id), ev.isError);
       if (why) Object.assign(ev, why);
+      /* A call that ran with input other than its own, failed or not: a command the user changed before allowing it. */
+      if (entry && entry.input_changed === true) ev.inputChanged = true;
       /* Whether a WebFetch call got the page (fetchedOf()), which its row says. */
       if (toolNames.get(id) === 'WebFetch' && !ev.isError) {
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);

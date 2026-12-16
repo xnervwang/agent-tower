@@ -112,6 +112,9 @@ const STYLES = Object.freeze([
   /* A file's change and the other boxes on a request card held in their boxes; after claude-look.css and
      claude-command-cap.css, whose rules for the card and the boxes it adds to. */
   ['media', 'claude-box-cap.css'],
+  /* A Claude Code command the user can change on its card (claude-command-edit.js), after command-lines.css and
+     claude-command-cap.css, whose rules for a changed box and the row under it it replaces. */
+  ['media', 'claude-command-edit.css'],
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
      levels it replaces. */
   ['media', 'effort-slider.css'],
@@ -230,6 +233,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-file-name-link.js'],
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
+  ['media', 'claude-command-edit.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
