@@ -2859,13 +2859,16 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);
-            /* Enter takes the row lit (chat.js slashEnter), as in Claude Code's panel: /compact, lit for "comp", and
-               lit again after Down and Up. */
-            await chat.press('#input', 'ArrowDown');
-            await chat.press('#input', 'ArrowUp');
+            /* The words typed are a good match for /compact, so the menu lights it, and Enter takes the row lit
+               (chat.js slashEnter), as in Claude Code's panel: the command goes in the box rather than "/comp" to OpenCode. */
+            const lit = await chat.evaluate(() => [...document.querySelectorAll('#menu .menu-item.active .menu-name')].map((e) => e.textContent));
+            await shot('09a-slash-lit', { features: ['slash command list'],
+              expect: 'Right above the message box, which holds "/comp", the list narrowed to the commands matching it, /compact first and its row lit with the list\'s highlight; no other row is lit.',
+              part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Enter');
             const typed = await chat.inputValue('#input');
-            check(!!narrowed && typed === '/compact ', 'typing narrows the list, and Enter on the command the highlight was moved to puts it in the box', { narrowed, typed });
+            check(!!narrowed && lit.length === 1 && lit[0] === '/compact' && typed === '/compact ',
+              'typing narrows the list and lights /compact, and Enter takes the row lit: the command goes in the box', { narrowed, lit, typed });
             const beforeCompact = await figures();
             await chat.press('#input', 'Enter');
             await waitTurn(beforeCompact, '09b');
