@@ -14,12 +14,12 @@
  * from there with no message sent, Stand-in (1M context) has the program switch (set_model) and say its window again
  * (get_context_usage), and the ring's name says 3% at once; hovered, the box says 97% is left until the program
  * compacts (26,000 of 967,000) and counts "26.0k / 1.0M tokens (3%)"; the dialog a click on the ring opens is headed
- * "26k / 1M tokens (3%)". The next reply's figures say ctx 3%. Back on Stand-in, the ring, the box and the dialog are
+ * "26k / 1M tokens (3%)" and lists what fills that window, asked again for it. The next reply's figures say ctx 3%. Back on Stand-in, the ring, the box and the dialog are
  * back at 13%.
  */
 const fs = require('fs');
 const path = require('path');
-const { openClaude, hoverRing, openDialog, closeDialog, EDITOR } = require('./t4-context');
+const { readContext, openClaude, hoverRing, openDialog, closeDialog, EDITOR } = require('./t4-context');
 
 const USED = 26000;
 const PROFILE = 't4-context-models';
@@ -98,8 +98,11 @@ async function run(t) {
     const dialog = await openDialog(t, f, (d) => !!d.figures);
     check(!!dialog && dialog.figures === '26k / 1M tokens (3%)' && dialog.model === 'Stand-in',
       'the Context usage dialog a click on the ring opens is headed by the model and 26k / 1M tokens (3%)', dialog && { model: dialog.model, figures: dialog.figures, modelTitle: dialog.modelTitle });
+    const listed = await t.until(async () => { const r = await f.evaluate(readContext); return r.dialog && r.dialog.rows.some((x) => x.name === 'Messages') ? r.dialog : null; }, 15000, 200);
+    check(!!listed && listed.rows.some((x) => x.name === 'Free space'),
+      'and it lists what fills the 1M window, Messages and Free space among its rows: the account of the other model is not taken as fresh', listed ? listed.rows.map((x) => x.name) : (await f.evaluate(readContext)).dialog);
     await shot('t4ctx-switch-dialog', { features: ['claude-context-model-switch'], part: EDITOR,
-      expect: 'Over the Claude Code chat tab, near the top and centred, a dialog titled "Context usage" with a close button at its top right. Under the title, the model\'s name "Stand-in" and under it "26k / 1M tokens (3%)" in bold, with a "Compact" button at their right; under them a thin bar with a short coloured part at its left end, a few percent of its width. Whether a table of categories follows the bar is not part of this check.' });
+      expect: 'Over the Claude Code chat tab, near the top and centred, a dialog titled "Context usage" with a close button at its top right. Under the title, the model\'s name "Stand-in" and under it "26k / 1M tokens (3%)" in bold, with a "Compact" button at their right; under them a thin bar with a short coloured part at its left end, a few percent of its width. Under the bar, a table of categories with Messages and Free space among its rows.' });
     await closeDialog(t, f);
 
     // CS3. The next reply on the [1m] version: its figures give its share of the new window.
