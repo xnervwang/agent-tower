@@ -3086,13 +3086,25 @@ async function main() {
           check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindDone && behindPaged === false,
             'a message queued in the conversation of a tab behind another is sent after a reload and answered, while that tab has no page',
             { behindQueued, behindDone, behindPaged });
-          /* Clicked then, the tab draws the conversation as it is now: the message and its answer. */
+          /* Clicked a few seconds later, the tab draws the conversation as it is now: the message and its answer, written
+             at the time the answer came, not the time the page was made. */
+          if (behindDone) await sleep(4000);
+          const clickedAt = Date.now();
           const bp = behindDone ? await gapCi.pageOf(reloadCtx, { id: behind7, text: behindAsks }) : null;
           const behindAnswered = !!bp && await until(() => bp.evaluate((q) => {
             const log = document.getElementById('log').textContent;
             return document.body.dataset.status === 'idle' && log.includes(q) && /delta/.test(log.split(q).pop()) ? true : null;
           }, behindAsks), 30000, 500);
           check(!!behindAnswered, 'once that tab is clicked, its page shows the message sent after the reload and its answer', { behindAnswered });
+          const replyTime = behindAnswered ? await bp.evaluate(() => {
+            const r = [...document.querySelectorAll('#log .msg.reply')].filter((m) => /delta/.test(m.textContent)).pop();
+            const t = r && r.querySelector(':scope > .meta .time');
+            return t ? t.textContent : '';
+          }).catch(() => '') : '';
+          const repliedAt = behindDone ? pageTime(replyTime, behindDone.lastReplyAt) : 0;
+          /* The page shows whole seconds. */
+          check(!!repliedAt && Math.abs(repliedAt - behindDone.lastReplyAt) <= 2000 && clickedAt - repliedAt >= 2500,
+            'and it writes that answer at the time it came, before the tab was clicked', { replyTime, answered: behindDone && new Date(behindDone.lastReplyAt).toISOString(), clicked: new Date(clickedAt).toISOString() });
         }
       }
       await gapCi.closeTabs(call, reloadTabs.slice(1));
@@ -3518,7 +3530,7 @@ async function main() {
             return !!gone;
           } };
       };
-      await require('./lib/restored-reveal').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, own });
+      await require('./lib/restored-reveal').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, own, plans: path.join(p.agentHome, 'plans') });
     }
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     /* Last: it restarts the extension host. */
