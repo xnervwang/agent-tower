@@ -55,21 +55,29 @@ function asked(engine, tool, input, { before = BEFORE, after = AFTER, result = n
 const write = { file_path: FILE, content: AFTER };
 const declinedResult = { content: DECLINE, isError: true, outcome: 'declined' };
 
-/* A button as much as paint() reads and sets of one. */
-function fakeButton() {
-  const classes = new Set(['tool-act', 'tool-open-diff']);
+/* An element as much as paint() and iconOf() read and set of one, made by a document that records the namespace. */
+function fakeElement(tag, ns = '') {
   const attrs = {};
   const children = [];
-  return {
-    title: 'Open diff', hidden: true, children, attrs,
-    setAttribute(k, v) { attrs[k] = String(v); },
+  const classes = new Set();
+  const el = {
+    tag, ns, attrs, children, title: '', hidden: true,
+    setAttribute(k, v) { attrs[k] = String(v); if (k === 'class') { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); } },
     classList: { toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); }, contains: (c) => classes.has(c), add: (c) => classes.add(c) },
-    querySelector(sel) { const m = /^:scope > \.(\S+)$/.exec(sel); return m ? children.find((ch) => ch.classes.has(m[1])) || null : null; },
+    querySelector(sel) { const m = /^:scope > \.(\S+)$/.exec(sel); return m ? children.find((ch) => ch.classList.contains(m[1])) || null : null; },
     append(ch) { children.push(ch); },
   };
+  return el;
 }
-const icons = [];
-const icon = (name) => { const classes = new Set(['codicon', `codicon-${name}`]); const i = { name, classes, classList: { add: (c) => classes.add(c) } }; icons.push(i); return i; };
+const fakeDoc = { createElementNS: (ns, tag) => fakeElement(tag, ns) };
+function fakeButton() {
+  const b = fakeElement('button');
+  b.title = 'Open diff';
+  b.classList.add('tool-act');
+  b.classList.add('tool-open-diff');
+  b.ownerDocument = fakeDoc;
+  return b;
+}
 
 test("a Write's row that shows its whole text opens it in an editor: while its request waits, declined, failed, and for a file it made", () => {
   const { waiting } = asked('claude', 'Write', write);
@@ -104,20 +112,27 @@ test("a Write's row with the lines it changed, an Edit's, and Codex's page keep 
 test('paint() names the button, adds its icon once, shows it for a call that ended in an error, and gives a row back Open diff', () => {
   const b = fakeButton();
   const { waiting } = asked('claude', 'Write', write);
-  assert.equal(WO.paint(b, waiting, { agent: 'Claude Code', wf: WF, icon }), true);
+  assert.equal(WO.paint(b, waiting, { agent: 'Claude Code', wf: WF }), true);
   assert.equal(b.title, 'Open in editor');
   assert.equal(b.attrs['aria-label'], 'Open in editor');
   assert.ok(b.classList.contains(WO.OPENS_TEXT));
-  assert.deepEqual(b.children.map((c) => [...c.classes]), [['codicon', 'codicon-link-external', WO.ICON_CLASS]]);
+  assert.equal(b.children.length, 1);
+  const svg = b.children[0];
+  assert.equal(svg.ns, 'http://www.w3.org/2000/svg');
+  assert.equal(svg.tag, 'svg');
+  assert.deepEqual({ ...svg.attrs }, { class: WO.ICON_CLASS, width: '16', height: '16', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor',
+    'stroke-width': '1.25', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
+    "a 16px square in lines 1.25px wide with round ends, in the button's ink, hidden from screen readers");
+  assert.deepEqual(svg.children.map((c) => c.attrs.d), WO.ICON_PATHS, 'a box open at its top right and an arrow out past that corner');
   assert.equal(b.hidden, true, 'whether a waiting row shows it is left to the rule before it');
   const declined = asked('claude', 'Write', write, { result: declinedResult }).done;
   b.hidden = true;
-  WO.paint(b, declined, { agent: 'Claude Code', wf: WF, icon });
+  WO.paint(b, declined, { agent: 'Claude Code', wf: WF });
   assert.equal(b.hidden, false, 'a declined Write has it');
   assert.equal(b.children.length, 1, 'the icon is added once');
   const edit = asked('claude', 'Edit', { file_path: FILE, old_string: 'item number 10', new_string: 'item number ten' }).waiting;
   b.hidden = false;
-  assert.equal(WO.paint(b, edit, { agent: 'Claude Code', wf: WF, icon }), false);
+  assert.equal(WO.paint(b, edit, { agent: 'Claude Code', wf: WF }), false);
   assert.equal(b.title, 'Open diff');
   assert.equal(b.attrs['aria-label'], 'Open diff');
   assert.equal(b.classList.contains(WO.OPENS_TEXT), false);
@@ -127,7 +142,7 @@ test('paint() names the button, adds its icon once, shows it for a call that end
 
 test('the page sets the button after the rule that shows Open diff, and a click on Open in editor asks for openToolText', () => {
   assert.match(PAGE, /const WO = AGENT !== 'Codex' && window\.ClaudeWriteOpen \? window\.ClaudeWriteOpen : null;/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF, icon \}\);/);
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);/);
   assert.match(PAGE, /if \(WO && entry\.item && entry\.item\.id && entry\.diffAct\.classList\.contains\(WO\.OPENS_TEXT\)\) \{ api\.postMessage\(\{ type: 'openToolText', itemId: entry\.item\.id \}\); return; \}\n\s*if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
   assert.equal(at('claude-write-open.js'), at('claude-whole-file.js') + 1, 'loaded after the whole-file drawing it reads');
   assert.ok(at('claude-write-open.js') < at('chat.js'));

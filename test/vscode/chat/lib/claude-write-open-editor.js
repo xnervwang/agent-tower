@@ -21,8 +21,8 @@ const CONTENT_SCHEME = 'agent-tower-content';
 
 /* The `nth` (0-based) row of a Write of `name`, marked for the mouse with data-wo-row (one row at a time): its state's
    words; whether the row is open and whether its call runs; its button's name, what it is called, its class, whether it is hidden, its opacity,
-   ink and box; the icons in it that show, each with its classes, box and ink; the head's box; the log's width. Null when
-   there is no such row. */
+   ink and box; the icons in it that show, each with its tag, classes, box, ink and the lines it is drawn with; the head's
+   box; the log's width. Null when there is no such row. */
 function readRow([name, nth]) {
   for (const x of document.querySelectorAll('[data-wo-row]')) x.removeAttribute('data-wo-row');
   const tool = [...document.querySelectorAll('#log .tool')].filter((t) => { const h = t.querySelector('.tool-head'); return h && /Write/.test(h.textContent) && h.textContent.includes(name); })[nth];
@@ -32,7 +32,8 @@ function readRow([name, nth]) {
   const b = head.querySelector(':scope > .tool-open-diff');
   const box = (n) => { const r = n.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
   const st = tool.querySelector('.tool-state');
-  const icons = b ? [...b.children].filter((i) => getComputedStyle(i).display !== 'none').map((i) => ({ cls: [...i.classList].join(' '), box: box(i), color: getComputedStyle(i).color, size: parseFloat(getComputedStyle(i).fontSize) })) : [];
+  const lines = (i) => { const p = i.querySelector('path'); const c = p ? getComputedStyle(p) : null; return c ? { stroke: c.stroke, width: parseFloat(c.strokeWidth), cap: c.strokeLinecap, fill: c.fill } : null; };
+  const icons = b ? [...b.children].filter((i) => getComputedStyle(i).display !== 'none').map((i) => ({ tag: i.tagName.toLowerCase(), cls: [...i.classList].join(' '), box: box(i), color: getComputedStyle(i).color, lines: lines(i) })) : [];
   return {
     state: st ? st.textContent.trim() : '', open: tool.classList.contains('open'), running: tool.classList.contains('state-running'), whole: !!tool.querySelector('.tool-diff .diff-rows.whole-file'),
     button: b ? { title: b.title, aria: b.getAttribute('aria-label') || '', text: b.classList.contains('opens-text'), hidden: b.hidden, opacity: getComputedStyle(b).opacity,
@@ -87,10 +88,13 @@ async function run(t) {
   const away = () => t.page.mouse.move(5, 5);
   /* The diff Open diff opens for a call of `name`, which VS Code names "<name> (Claude’s edit)"; not a request's. */
   const toolDiff = async (name) => ((await C.diffTabs(call)) || []).find((x) => x.label.startsWith(`${name} (`)) || null;
-  /* The ink and box of Open in editor's icon, as the button's: 16px, in the middle of the 24px button, in its ink. */
+  /* The ink and box of Open in editor's icon, as the button's: 16px, in the middle of the 24px button, its lines in its ink. */
   const inksOf = (x) => !!x && !!x.button && x.icons.length === 1 && near(x.icons[0].box.w, 16) && near(x.icons[0].box.h, 16)
-    && near(x.button.box.w, 24) && near(x.button.box.h, 24) && near(x.icons[0].box.x - x.button.box.x, 4) && near(x.icons[0].box.y - x.button.box.y, 4) && x.icons[0].color === x.button.color;
-  const editorIcon = (x) => !!x && x.icons.length === 1 && /\bcodicon-link-external\b/.test(x.icons[0].cls) && /\bopen-text-icon\b/.test(x.icons[0].cls);
+    && near(x.button.box.w, 24) && near(x.button.box.h, 24) && near(x.icons[0].box.x - x.button.box.x, 4) && near(x.icons[0].box.y - x.button.box.y, 4) && x.icons[0].color === x.button.color
+    && !!x.icons[0].lines && x.icons[0].lines.stroke === x.button.color;
+  /* Open in editor's own drawing: lines 1.25px wide with round ends, not filled. */
+  const editorIcon = (x) => !!x && x.icons.length === 1 && x.icons[0].tag === 'svg' && /\bopen-text-icon\b/.test(x.icons[0].cls)
+    && !!x.icons[0].lines && near(x.icons[0].lines.width, 1.25) && x.icons[0].lines.cap === 'round' && x.icons[0].lines.fill === 'none';
   let changedTheme = false;
   try {
     await C.send(f, MESSAGE);
