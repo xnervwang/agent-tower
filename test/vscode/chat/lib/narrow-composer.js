@@ -65,7 +65,7 @@ async function run(t) {
   'with the chat about 360 pixels wide and 3 lines selected beside it, "3 lines selected" is whole on the model\'s line after its name, and the buttons, the mode and the send button share the line under it', n);
   if (narrow) {
     await picture('n01-narrow-selection', { features: ['narrow message box with a selection'], part: EDITOR,
-      expect: 'The chat on the left, about a quarter of the editor area wide, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box: on one line the model\'s name and, after it, a pill "3 lines selected" with its lines icon and a ×, the words whole; on the line under it the buttons (+, /, the context ring, information, Focus view, sound) and, at the right end, the mode and the send button. No third line, and nothing cut short with an ellipsis.' });
+      expect: 'The chat on the left, about 400 pixels wide, a little over a third of the editor area, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box: on one line the model\'s name and, after it, a pill "3 lines selected" with its lines icon and a ×, the words whole; on the line under it the buttons (+, /, the context ring, information, Focus view, sound) and, at the right end, the mode and the send button. No third line, and nothing cut short with an ellipsis.' });
   }
 
   // N2. Wide: the model, the pill and the buttons on one line.
