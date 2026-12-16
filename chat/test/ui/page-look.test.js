@@ -6,7 +6,8 @@
 /*
  * Tests for what the chat page shows as the Claude Code panel does: a failed command's exit code, a long output folded
  * to its first lines, a file named with its folder, a call's input as name and value lines, Copy and Bookmark
- * under a reply, a reply's time and figures before its words, and the bookmarks listed with the user's messages.
+ * under a reply, a reply's time and figures before its words, and the bookmarks listed with the user's messages on
+ * a page with no Bookmarks panel (one in the sidebar).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -91,7 +92,7 @@ test("a call's input shows a command as typed and one-line arguments as name: va
   assert.equal(P.inputText('not json…'), 'not json…', 'a clipped input as it is');
 });
 
-test('a reply has Copy and Bookmark under it once its turn has ended, and a bookmarked reply is listed with your messages', () => {
+test('a reply has Copy and Bookmark under it once its turn has ended, and the bookmarks given to the list of your messages are listed there', () => {
   assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', REPLY_COPY\);/);
   assert.match(PAGE, /const REPLY_COPY = AGENT === 'Codex' \? 'Copy' : 'Copy the reply';/);
   assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);/);

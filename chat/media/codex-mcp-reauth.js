@@ -11,6 +11,9 @@
  * starts. A server the x closed is not prompted for again on this page while Codex still lists it as waiting. Codex's
  * page's red notes (the sign-in could not start, or did not finish) show above the prompts for a while.
  *
+ * The prompts and every note of the page share one place at the top of the page (placeOf), as Codex's page shows all
+ * of its toasts in one: chat.js gives it the page's notes (notify), each drawn by its level.
+ *
  * codex-composer.js makes it (create(deps), deps { api, el, icon }) and hands it each 'codexMcpReauth*' message.
  */
 (function (root, factory) {
@@ -23,29 +26,61 @@
     body: 'Authentication expired. Reconnect to keep using this MCP server',
     reconnect: 'Reconnect', close: 'Close',
   });
-  /* How long a red note stays, as Codex's page keeps one. */
+  /* How long a note stays, as Codex's page keeps each of its toasts: the pointer on the toasts holds them, all but a
+     green one, which goes after this time all the same. */
   const NOTE_MS = 5000;
+  /* As many toasts as Codex's page shows at once; the older ones wait, hidden, under them. */
+  const VISIBLE = 3;
+  /* The name of the toasts' place, which Alt+T puts the focus in, as Codex's page names its. */
+  const REGION = 'Notifications alt+T';
+  const LEVELS = Object.freeze(['info', 'success', 'warning', 'danger']);
+  /* A note given no level takes the level Codex's page gives such words: red for what could not be done or is not
+     allowed now, green for what was copied or saved, neutral for any other. */
+  const RED = /^(?:could(?:n['’]t| not)|can(?:['’]t|not)|unable|failed)\b|\bis disabled\b/i;
+  const GREEN = /^(?:copied|saved)\b|\bcopied!?$/i;
+  const levelOf = (text, level) => {
+    if (LEVELS.includes(level)) return level;
+    const t = String(text || '').trim();
+    return RED.test(t) ? 'danger' : GREEN.test(t) ? 'success' : 'info';
+  };
 
   /* The prompts a page shows: the servers waiting, less those its x closed. */
   const shownOf = (servers, closed) => (Array.isArray(servers) ? servers : []).filter((s) => typeof s === 'string' && s && !closed.has(s));
 
-  function create(deps) {
-    const { api, el, icon } = deps;
-    const later = deps.setTimeout || ((fn, ms) => setTimeout(fn, ms));
+  /* The toasts' place of the page of deps.document: one for the page, made by the first part that asks for it. */
+  const places = new WeakMap();
+  function placeOf(deps) {
     const doc = deps.document || (typeof document !== 'undefined' ? document : null);
-    let servers = [];
-    const closed = new Set();
-    const busy = new Set();
+    if (places.has(doc)) return places.get(doc);
+    const { el, icon } = deps;
+    const later = deps.setTimeout || ((fn, ms) => setTimeout(fn, ms));
+    const now = deps.now || (() => Date.now());
     let stack = null;
-    const prompts = new Map();
+    /* The newest first; those after the first VISIBLE hidden until the ones over them go. */
+    const layout = () => { if (stack) [...stack.children].forEach((t, i) => { t.hidden = i >= VISIBLE; }); };
     const ensure = () => {
       if (stack && stack.isConnected) return stack;
-      stack = el('div', 'cx-toasts');
+      stack = el('section', 'cx-toasts');
+      stack.setAttribute('role', 'region');
+      stack.setAttribute('aria-label', REGION);
       stack.setAttribute('aria-live', 'polite');
+      stack.tabIndex = -1;
       follow(stack);
       doc.body.append(stack);
       return stack;
     };
+    const add = (t) => { ensure().prepend(t); layout(); };
+    const drop = (t) => { if (t.isConnected) t.remove(); layout(); };
+    /* Alt+T puts the focus in the toasts, on the first of their buttons, as Codex's page's toasts take it. */
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('keydown', (e) => {
+        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.code !== 'KeyT' && String(e.key).toLowerCase() !== 't') return;
+        if (!stack || !stack.isConnected || !stack.children.length) return;
+        e.preventDefault();
+        (stack.querySelector('button') || stack).focus();
+      });
+    }
     const closeBtn = (onClick) => {
       const x = el('button', 'cx-icon-btn cx-toast-x');
       x.type = 'button';
@@ -55,6 +90,61 @@
       x.addEventListener('click', onClick);
       return x;
     };
+    /* A note's time runs only while the pointer is off the toasts, as Codex's toasts wait while one is pointed at, and
+       goes on from where it stopped; a green one goes after NOTE_MS all the same. */
+    let pointed = false;
+    const notes = new Set();
+    const run = (n) => {
+      n.paused = false;
+      n.start = now();
+      const turn = ++n.turn;
+      later(() => {
+        if (n.turn !== turn) return;
+        drop(n.t);
+        notes.delete(n);
+      }, n.left);
+    };
+    function follow(s) {
+      if (typeof s.addEventListener !== 'function') return;
+      s.addEventListener('mouseenter', () => {
+        pointed = true;
+        for (const n of notes) if (!n.paused && !n.held) { n.turn++; n.paused = true; n.left = Math.max(0, n.left - (now() - n.start)); }
+      });
+      s.addEventListener('mouseleave', () => { pointed = false; for (const n of [...notes]) if (n.paused) run(n); });
+    }
+    /* A note in the toasts' place, at its level: red with an alert's role, green with a tick, orange, or neutral. */
+    function note(text, level) {
+      const lv = levelOf(text, level);
+      const t = el('div', `cx-toast ${lv}`);
+      t.setAttribute('role', lv === 'danger' ? 'alert' : 'status');
+      const mark = el('span', 'cx-toast-mark');
+      mark.append(icon(lv === 'success' ? 'pass' : 'info'));
+      const n = { t, left: NOTE_MS, turn: 0, paused: true, start: 0, held: lv === 'success' };
+      t.append(mark, el('span', 'cx-toast-text', text), closeBtn(() => { drop(t); notes.delete(n); }));
+      add(t);
+      notes.add(n);
+      if (!pointed || n.held) run(n);
+    }
+    const place = { add, drop, note, closeBtn };
+    places.set(doc, place);
+    return place;
+  }
+
+  /* A note of the page (chat.js showNote) in the toasts' place; `level` one of LEVELS, or else taken from its words. */
+  function notify(deps, text, level) {
+    if (typeof text !== 'string' || !text) return;
+    placeOf(deps).note(text.slice(0, 400), level);
+  }
+
+  function create(deps) {
+    const { api, el, icon } = deps;
+    const doc = deps.document || (typeof document !== 'undefined' ? document : null);
+    const place = placeOf(deps);
+    const { closeBtn } = place;
+    let servers = [];
+    const closed = new Set();
+    const busy = new Set();
+    const prompts = new Map();
     function prompt(name) {
       const t = el('div', 'cx-toast warning');
       t.setAttribute('role', 'status');
@@ -80,47 +170,11 @@
     }
     function paint() {
       const want = shownOf(servers, closed);
-      for (const [name, p] of [...prompts]) if (!want.includes(name)) { p.el.remove(); prompts.delete(name); }
+      for (const [name, p] of [...prompts]) if (!want.includes(name)) { place.drop(p.el); prompts.delete(name); }
       for (const name of want) {
-        if (!prompts.has(name)) { const p = prompt(name); prompts.set(name, p); ensure().prepend(p.el); }
+        if (!prompts.has(name)) { const p = prompt(name); prompts.set(name, p); place.add(p.el); }
         paintGo(prompts.get(name), name);
       }
-    }
-    /* A note's time runs only while the pointer is off the toasts, as Codex's toasts wait while one is pointed at, and
-       goes on from where it stopped. */
-    const now = deps.now || (() => Date.now());
-    let pointed = false;
-    const notes = new Set();
-    const run = (n) => {
-      n.paused = false;
-      n.start = now();
-      const turn = ++n.turn;
-      later(() => {
-        if (n.turn !== turn) return;
-        if (n.t.isConnected) n.t.remove();
-        notes.delete(n);
-      }, n.left);
-    };
-    function follow(s) {
-      if (typeof s.addEventListener !== 'function') return;
-      s.addEventListener('mouseenter', () => {
-        pointed = true;
-        for (const n of notes) if (!n.paused) { n.turn++; n.paused = true; n.left = Math.max(0, n.left - (now() - n.start)); }
-      });
-      s.addEventListener('mouseleave', () => { pointed = false; for (const n of [...notes]) if (n.paused) run(n); });
-    }
-    /* A note in the toasts' place: red ('danger', as one about a reconnection that failed), or green ('success'). */
-    function note(text, level = 'danger') {
-      const ok = level === 'success';
-      const t = el('div', `cx-toast ${ok ? 'success' : 'danger'}`);
-      t.setAttribute('role', ok ? 'status' : 'alert');
-      const mark = el('span', 'cx-toast-mark');
-      mark.append(icon(ok ? 'pass' : 'info'));
-      const n = { t, left: NOTE_MS, turn: 0, paused: true, start: 0 };
-      t.append(mark, el('span', 'cx-toast-text', text), closeBtn(() => { t.remove(); notes.delete(n); }));
-      ensure().prepend(t);
-      notes.add(n);
-      if (!pointed) run(n);
     }
     return {
       onMessage(m) {
@@ -135,14 +189,14 @@
           const name = typeof m.server === 'string' ? m.server : '';
           if (m.busy === true) busy.add(name); else busy.delete(name);
           paint();
-        } else if (m.type === 'codexMcpReauthNote' && typeof m.text === 'string' && m.text) note(m.text.slice(0, 400));
+        } else if (m.type === 'codexMcpReauthNote' && typeof m.text === 'string' && m.text) place.note(m.text.slice(0, 400), 'danger');
         return true;
       },
       shown: () => shownOf(servers, closed),
-      /* Another part of the page's note, shown as this part shows its own (codex-composer.js). */
-      toast: (text, level) => { if (typeof text === 'string' && text) note(text.slice(0, 400), level); },
+      /* Another part of the page's note, red unless it is 'success' (codex-composer.js). */
+      toast: (text, level) => { if (typeof text === 'string' && text) place.note(text.slice(0, 400), level === 'success' ? 'success' : 'danger'); },
     };
   }
 
-  return { create, shownOf, WORDS, NOTE_MS };
+  return { create, notify, placeOf, levelOf, shownOf, WORDS, NOTE_MS, VISIBLE, REGION };
 }));

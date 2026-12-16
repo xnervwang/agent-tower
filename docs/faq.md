@@ -2,7 +2,7 @@
 
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
-Check the chips (`All`, `Open`, `Running`, `Needs you`, `Pinned`), the search box and the agent filter in the **Conversations** sidebar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. Each agent's extension decides [which conversations belong to this workspace](conversations.md#what-the-list-shows).
+In the **Conversations** sidebar, check the filter menu, the search box and the agent filter. To open the filter menu, click the funnel button below the New bar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. Each agent's extension decides [which conversations belong to this workspace](conversations.md#what-the-list-shows).
 
 ### Why did I get no notification?
 

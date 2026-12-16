@@ -81,13 +81,15 @@ function withModelChoice(inner, deps) {
       off.dispose = off;
       return off;
     },
+    /* Null when no model was picked: a message not taken (src/delivery-receipt.js), whose words the page puts back in
+       the box. */
     async send(text, extra) {
       let ok;
       try { ok = await ensureModel(); } catch (e) {
         deps.tell(`Couldn't send the message: listing the models failed (${(e && e.message) || e}).`);
-        return undefined;
+        return null;
       }
-      if (!ok) { deps.tell("Couldn't send the message: choose a model first."); return undefined; }
+      if (!ok) { deps.tell("Couldn't send the message: choose a model first."); return null; }
       return inner.send(text, extra);
     },
     abort: pass('abort'),
@@ -160,12 +162,18 @@ function withModelChoice(inner, deps) {
     'approveDenied',
     'autoMode',
     'backgroundWork',
+    'chromeBrowsers',
+    'chromeInfo',
+    'chromeProbe',
+    'chromeState',
     'clearGoal',
     'clearQueue',
     'compact',
+    'connectChrome',
     'deleteMemoryFile',
     'deniedReviews',
     'detached',
+    'disconnectChrome',
     'dismissNudge',
     'editHook',
     'editMessage',
@@ -219,10 +227,12 @@ function withModelChoice(inner, deps) {
     'resumeTurn',
     'retrySafetyBuffered',
     'sandboxInfo',
+    'selectChromeBrowser',
     'sendBlocked',
     'sendNow',
     'sessionChangeText',
     'sessionChanges',
+    'setChromeSetting',
     'setGoal',
     'setMemories',
     'setMemoryMode',

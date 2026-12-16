@@ -318,7 +318,7 @@ async function run(ctx) {
     const selChip = await until(async () => {
       const t = await pill('selection');
       const tip = await f.evaluate(() => { const b = document.getElementById('addSelection'); return b ? b.title : ''; });
-      return t && /^1 line selected/.test(t) && /codeword\.txt:1/.test(tip) ? { t, tip } : null;
+      return t && /^1 line selected/.test(t) && /^Showing \w+ line 1 of codeword\.txt\./.test(tip) ? { t, tip } : null;
     }, 15000);
     check(visit2.inFile && visit2.back && !!selChip, 'a selection the user made there takes the file\'s place once the user is back in the message box, as "1 line selected"',
       { ...visit2, selChip: selChip || await pill('selection') });

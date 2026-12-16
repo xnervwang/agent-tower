@@ -5,9 +5,8 @@
 'use strict';
 /*
  * What a Codex conversation's page has around its log and message box, as Codex's own page has it (media/codex-chrome.js
- * and its host side, src/host/codex-chrome.js): the meter's box and its click, the header's menus, a reply's … menu, the
- * information box's first row, the placeholder, the model pill's words, the approval mode's menu, the slash menu's
- * words; how chat.js and the panel take the file in; and the Recent chats form of the history list.
+ * and its host side, src/host/codex-chrome.js): the meter's box and its click, the header's menus, a reply's … menu,
+ * the placeholder, the model pill's words, the approval mode's menu, the slash menu's words; how chat.js and the panel take the file in; and the Recent chats form of the history list.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -64,13 +63,6 @@ test('a click on the meter compacts while no turn runs, and says why not while o
   assert.match(PAGE, /ring\.addEventListener\('click', \(e\) => \{\n\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'chat.js hands a Codex page\'s click to it first');
   assert.match(PAGE, /function fillCtxBox\(\) \{\n\s*if \(CH && CH\.fillCtxBox\(ctxBox, meterPlan\)\) return;/, 'and the box over the meter');
   assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has it: the others keep the ring as it was');
-});
-
-test('the information box starts with Thread, as Codex\'s own box, then the title and the rest', () => {
-  const rows = [{ label: 'Title', value: 'Import' }, { label: 'Session', value: 'th-1' }, { label: 'Folder', value: '/w' }];
-  assert.deepEqual(CH.infoRows(rows).map((r) => `${r.label}=${r.value}`), ['Thread=th-1', 'Title=Import', 'Folder=/w']);
-  assert.deepEqual(CH.infoRows([{ label: 'Folder', value: '/w' }]), [{ label: 'Folder', value: '/w' }], 'unchanged without one');
-  assert.match(PAGE, /const rows = CH \? CH\.infoRows\(m\.rows\) :/);
 });
 
 test('a reply\'s … menu holds Branch in new chat and Hook stats; the copies are the header\'s', () => {

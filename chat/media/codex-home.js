@@ -226,11 +226,19 @@
     const m = /^\/([^\s/]*)$/.exec(t.slice(0, at));
     return m ? { start: 0, end: at, query: m[1] } : null;
   }
-  /* The information button's box on the home page, where no conversation is started yet. */
-  const INFO_ROWS = Object.freeze([Object.freeze({ label: 'Thread', value: 'no conversation started in this page yet' })]);
-  /* The information and chime buttons' names, as on a conversation's page. */
-  const INFO_TITLE = 'About this conversation';
-  const chimeTitle = (on) => (on ? 'Chimes when a turn ends or Codex waits for you. Click to mute.' : 'Chimes are muted. Click to turn them on.');
+  /* The information button's box on the home page, where no conversation is started yet, in Claude Code Plus's words. */
+  const INFO_ROWS = Object.freeze([Object.freeze({ label: 'Session', value: 'no session id yet' })]);
+  /* The information and chime buttons' names, and the box's place and its copied value, as on a conversation's page
+     (media/composer.js INFO_TITLE, chimeTitle, infoPlace and INFO_COPIED_MS, which this page does not load). */
+  const INFO_TITLE = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, '
+    + 'their size, and the token mode';
+  const chimeTitle = (on) => (on ? 'A chime when a turn finishes, and when Codex is waiting for you - click to mute'
+    : 'Chimes are muted - click to hear a chime when a turn finishes');
+  const INFO_COPIED_MS = 900;
+  function infoPlace(button, dock, width, view) {
+    const left = Math.max(8, Math.min(button.left, view - width - 8));
+    return { bottom: Math.round(dock.bottom - button.top + 6), left: Math.round(left - dock.left) };
+  }
   /* The room the information and chime buttons leave in the toolbar's row to stay there, and the more they want to come
      back to it once they are on their own line. */
   const ROW_KEEP = 8;
@@ -1069,30 +1077,31 @@
     planBtn.addEventListener('click', () => { H.plan = false; paint(); box.focus(); });
     modelBtn.addEventListener('click', openModel);
     ideBtn.addEventListener('click', () => setIde(false));
-    /* The information box, as a conversation's: a row copied with a click, and Copy all. */
+    /* The information box, as a conversation's: a line for each row, its value copied with a click and saying "copied" in
+       its place for a moment; 6px above the ℹ button. */
     function closeInfo() { if (infoBox && !infoBox.hidden) { infoBox.hidden = true; infoBox.replaceChildren(); } }
     function copied(b, text) {
       api.postMessage({ type: 'homeCopy', text });
-      const was = b.classList.contains('home-info-all') ? b.textContent : null;
+      b.textContent = 'copied';
       b.classList.add('copied');
-      if (was) b.textContent = 'Copied';
-      setTimeout(() => { b.classList.remove('copied'); if (was) b.textContent = was; }, 1200);
+      setTimeout(() => { b.classList.remove('copied'); b.textContent = text; }, INFO_COPIED_MS);
     }
     function openInfo() {
       if (!infoBox) return;
       const rows = INFO_ROWS.map((r) => {
-        const b = node('button', 'home-info-row');
-        b.type = 'button';
-        b.title = 'Click to copy';
-        b.append(node('span', 'home-info-label', r.label), node('span', 'home-info-value', r.value));
-        b.addEventListener('click', (e) => { e.stopPropagation(); copied(b, r.value); });
-        return b;
+        const v = node('button', 'home-info-value', r.value);
+        v.type = 'button';
+        v.title = 'Click to copy';
+        v.addEventListener('click', (e) => { e.stopPropagation(); copied(v, r.value); });
+        const line = node('div', 'home-info-row');
+        line.append(node('span', 'home-info-label', r.label), v);
+        return line;
       });
-      const all = node('button', 'home-info-all', 'Copy all');
-      all.type = 'button';
-      all.addEventListener('click', (e) => { e.stopPropagation(); copied(all, INFO_ROWS.map((r) => `${r.label}: ${r.value}`).join('\n')); });
-      infoBox.replaceChildren(...rows, all);
+      infoBox.replaceChildren(...rows);
       infoBox.hidden = false;
+      const at = infoPlace(infoBtn.getBoundingClientRect(), form.getBoundingClientRect(), infoBox.offsetWidth, window.innerWidth);
+      infoBox.style.bottom = `${at.bottom}px`;
+      infoBox.style.left = `${at.left}px`;
     }
     if (infoBtn) {
       infoBtn.title = INFO_TITLE;
@@ -1321,5 +1330,5 @@
 
   return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
     plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, MCP_NONE, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
-    INFO_ROWS, INFO_TITLE, chimeTitle, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
+    INFO_ROWS, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
 }));

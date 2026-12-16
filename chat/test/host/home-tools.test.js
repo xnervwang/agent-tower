@@ -61,8 +61,8 @@ test('the chime button mutes and unmutes the chimes every chat page shares; a va
   h.settings.infoButton = false;
   h.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.infoButton' });
   assert.deepEqual(h.told.pop(), { type: 'homeTools', info: false, sound: { shown: true, on: true } }, 'a setting turning a button off');
-  assert.equal(await h.c.homeAsk({ type: 'homeCopy', text: 'no conversation started in this page yet' }), null);
-  assert.deepEqual(h.copied, ['no conversation started in this page yet']);
+  assert.equal(await h.c.homeAsk({ type: 'homeCopy', text: 'no session id yet' }), null);
+  assert.deepEqual(h.copied, ['no session id yet']);
   h.c.dispose();
 });
 

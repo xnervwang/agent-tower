@@ -13,12 +13,12 @@
  *   dots       each of the five, from what another VS Code window reports of its conversations (the window states
  *              chat/src/host/window-states.js reads) and from the plans' questions; one open in that window is dimmed,
  *              and its hover names the window.
- *   actions    rename, the source's own Fork, archive and unarchive, and delete from Archived, carried out by OpenCode;
- *              no Delete for the one open here.
+ *   actions    rename, the source's own Fork, archive and unarchive, and delete, carried out by OpenCode; Delete on the one
+ *              open here says it cannot delete it yet.
  *   reopening  a row of Recently closed, and Find Conversation by part of the id.
  *   New        the New bar's agent of the chat's source, in a tab.
  *   usage      the chat's part of Account & usage.
- *   look       the list in the dark and light themes, a narrow side bar, search and a chip, a group and Archived.
+ *   look       the list in the dark and light themes, a narrow side bar, search and the filter menu, a group and Archived.
  *
  * The conversations these steps make are deleted at the end, so the steps after them find the window as it was.
  */
@@ -66,6 +66,15 @@ function create({ page, call, until, sleep }) {
     return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => x.textContent.replace('›', '').replace('✓', '').trim()) : null;
   }), 5000);
   h.item = (label, sub = false) => h.sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
+  /* The filter button's menu: choose() opens it unless it is open and ticks or unticks each choice named ('active',
+     'needs', 'working', 'completed', 'open', 'closed', 'pinned'); count() reads a choice's count while it is open;
+     done() closes it. */
+  h.choose = async (...ks) => {
+    if (!await h.sl.evaluate(() => !!document.querySelector('.sl-ctx-filter'))) await h.sl.locator('.sl-tools .sl-tool').click();
+    for (const k of ks) await h.sl.locator(`.sl-ctx-filter [data-filter="${k}"]`).click();
+  };
+  h.count = (k) => h.sl.evaluate((k) => Number((document.querySelector(`.sl-ctx-filter [data-filter="${k}"] .sl-ctx-count`) || {}).textContent || 0), k).catch(() => 0);
+  h.done = async () => { for (let i = 0; i < 3 && await h.sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape'); };
   h.act = async (id, what, section) => { const r = h.row(id, section); await r.hover(); await r.locator(`.sl-act[data-act="${what}"]`).click(); await h.away(); };
   h.hover = () => h.sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; });
   h.notice = () => h.sl.evaluate(() => [...document.querySelectorAll('.sl-notice')].filter((n) => n.offsetParent).map((n) => ({ text: n.querySelector('.sl-note-text').textContent,
@@ -77,7 +86,7 @@ function create({ page, call, until, sleep }) {
   h.away = async () => {
     const frame = h.sl ? await h.sl.frameElement().then((e) => e.boundingBox()).catch(() => null) : null;
     const spot = frame ? await h.sl.evaluate(() => {
-      const busy = (e) => !e || !!e.closest('.sl-row, .sl-hover, .sl-head, .sl-chip, .sl-new, .sl-notice, button, input, a');
+      const busy = (e) => !e || !!e.closest('.sl-row, .sl-hover, .sl-head, .sl-tools, .sl-ctx, .sl-new, .sl-notice, button, input, a');
       const x = Math.round(document.documentElement.clientWidth / 2);
       for (let y = document.documentElement.clientHeight - 4; y > 0; y -= 4) if (!busy(document.elementFromPoint(x, y))) return { x, y };
       return null;
@@ -126,7 +135,7 @@ async function empty(ctx) {
   check(!!rows, 'with no conversation yet, it has no OpenCode rows', rows);
   await h.away();
   await shot('01-sessions-empty', { features: ['session list', 'empty list'],
-    expect: 'The side bar shows Agent Tower\'s session list with nothing in it yet: at the top a New bar (an agent logo with a caret, then New in tab and New in sidebar, and at its right end an hourglass button for a temporary conversation), the chips All, Open, Running, Needs you and Pinned (they may wrap to a second line). No conversation rows, no error and no notice.',
+    expect: 'The side bar shows Agent Tower\'s session list with nothing in it yet: at the top a New bar (an agent logo with a caret, then New in tab and New in sidebar, and at its right end an hourglass button for a temporary conversation), and no filter button under it. No conversation rows, no error and no notice.',
     part: SIDEBAR });
 }
 
@@ -253,8 +262,8 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     check(!!renamed && !!await h.wait((r) => (h.find(r, green, 'ungrouped') || {}).title === 'Renamed from the list'), 'Rename on a row changes the title in OpenCode');
     await h.row(green).click({ button: 'right' });
     const items = await h.menu();
-    check(!!items && items.includes('Fork Conversation') && items.includes('Rename') && items.includes('Archive') && !items.includes('Delete...'),
-      'an OpenCode row\'s menu has its own Fork Conversation, Rename and Archive, and no Delete outside Archived', items);
+    check(!!items && items.includes('Fork Conversation') && items.includes('Rename') && items.includes('Archive') && items.includes('Delete...'),
+      'an OpenCode row\'s menu has its own Fork Conversation, Rename and Archive, and Delete though it is not archived', items);
     const before = await h.frontId();
     await h.item('Fork Conversation').click();
     const fork = await until(async () => { const f = await h.frontId(); return f && f !== before && !made.includes(f) ? f : null; }, 20000);
@@ -278,8 +287,13 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.wait((r) => h.find(r, sessionId, 'archived'));
     await h.row(sessionId, 'archived').click({ button: 'right' });
     const hereItems = await h.menu();
-    check(!!hereItems && !hereItems.includes('Delete...'), 'the menu of a conversation open in this window has no Delete', hereItems);
-    await page.keyboard.press('Escape');
+    check(!!hereItems && hereItems.includes('Delete...'), 'the menu of a conversation open in this window has Delete too', hereItems);
+    await h.item('Delete...').click();
+    const held = await until(() => page.evaluate(() => { const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return d ? d.innerText : null; }), 8000);
+    check(!!held && /Can’t delete “.*” yet/.test(held) && held.includes('A chat has it open. Close that chat, or start a new session there.'),
+      'which says it cannot delete it yet, since a chat has it open, as the Claude Code panel does', held);
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^OK$/ }).first().click().catch(() => {});
+    check(!!await h.wait((r) => h.find(r, sessionId, 'archived')), 'and it stays');
     await h.act(red, 'archive');
     await h.wait((r) => h.find(r, red, 'archived'));
     await h.away();
@@ -341,7 +355,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
     await until(async () => ((await h.frontId()) === sessionId) || null, 15000);
 
-    // Search and the Open chip.
+    // Search and Open in the filter menu.
     await h.show();
     await call('await vscode.commands.executeCommand("agentTower.searchSessions"); return true;');
     await until(() => h.sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000);
@@ -350,14 +364,15 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     check(!!searched, 'Search keeps only the OpenCode conversation whose title matches', (searched || await h.rows()).filter((x) => x.shown).map((x) => x.title));
     await h.away();
     await shot('06h-sessions-search', { features: ['search'],
-      expect: `A search box under the chips holding "permission", and only "${T.permission}" left among the conversations, with "permission" highlighted in its title; it may show once more in RECENTLY CLOSED, since its tab was closed in this window.`,
+      expect: `A search box under the filter button holding "permission", and only "${T.permission}" left among the conversations, with "permission" highlighted in its title; it may show once more in RECENTLY CLOSED, since its tab was closed in this window.`,
       part: SIDEBAR });
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
-    await h.sl.locator('.sl-chip[data-chip="open"]').click();
+    await h.choose('open');
     const onlyOpen = await h.wait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length === 1 && s[0].id === sessionId; }, 10000);
-    check(!!onlyOpen, 'the Open chip keeps only the conversation open here', (onlyOpen || await h.rows()).filter((x) => x.shown).map((x) => x.title));
-    await h.sl.locator('.sl-chip[data-chip="all"]').click();
+    check(!!onlyOpen, 'Open in the filter menu keeps only the conversation open here', (onlyOpen || await h.rows()).filter((x) => x.shown).map((x) => x.title));
+    await h.choose('open');
+    await h.done();
 
     // Account & usage.
     const acct = await until(() => h.sl.evaluate(() => {

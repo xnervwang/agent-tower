@@ -103,6 +103,8 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *                    (src/agent-host/host.js `conversations`), or null; a row that neither this window nor another
  *                    one shows takes its state from there, as one whose tab or window closed during a turn
  *   open(id, where)  Promise<boolean>: opens it here, `where` 'tab' or 'sidebar' (src/host/chat-sidebar.js)
+ *   firstPlace()     optional: 'sidebar' while a row of the list that names no place, and was not open before, opens in
+ *                    the sidebar (agentTower.chat.preferredLocation), else 'tab'
  *   create(where, { temporary })  Promise<string>: starts a conversation here, in a tab or the sidebar, and returns its
  *                    id
  *   canRename()      whether OpenCode can rename (2.x)
@@ -618,7 +620,11 @@ function createSessionSource(deps) {
     },
 
     get sessionActions() {
-      return Object.freeze({ open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: !!deps.canRename(), delete: true, close: canClose(),
+      let first = 'tab';
+      try { first = typeof deps.firstPlace === 'function' ? deps.firstPlace() : 'tab'; } catch (_) { /* a tab */ }
+      /* The first place of `open` is where the list opens a row that names none and has no last place. */
+      return Object.freeze({ open: first === 'sidebar' ? ['sidebar', 'tab'] : ['tab', 'sidebar'], create: ['tab', 'sidebar'],
+        rename: !!deps.canRename(), delete: true, close: canClose(),
         own: deps.canFork && deps.canFork() ? [{ id: 'fork', title: 'Fork Conversation' }] : [] });
     },
 

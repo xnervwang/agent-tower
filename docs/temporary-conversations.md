@@ -10,6 +10,8 @@ Turn on the hourglass beside the New bar. The next conversation you start from t
 
 If the agent selected in the New bar cannot start temporary conversations, the hourglass is disabled and shows `<Agent> cannot start temporary conversations`. While the hourglass is on, `New in tab` is disabled if the agent cannot start a temporary conversation in a tab, and `New in sidebar` is disabled if it cannot start one in the sidebar.
 
+Codex starts temporary conversations in a tab or the sidebar; with Claude Code selected and the hourglass on, `New in sidebar` is disabled and hovering over it shows `Claude Code starts temporary conversations only in a tab`. **Agent Tower: New Temporary Conversation** starts a Claude Code temporary conversation in a tab even when the New bar last opened a conversation in the sidebar.
+
 From the **Command Palette**, run **Agent Tower: New Temporary Conversation** to start one where the New bar last opened a conversation. The command uses the bar's selected agent if it supports temporary conversations. Otherwise, it uses the first agent that supports them.
 
 ## Make an open conversation temporary

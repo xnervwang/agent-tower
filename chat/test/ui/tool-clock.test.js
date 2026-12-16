@@ -29,7 +29,7 @@ test('the working line carries it for the calls of this turn whose rows are not 
   assert.match(PAGE, /e\.item\.state === 'running' && head\.turnStartedAt && e\.item\.at >= head\.turnStartedAt/);
   assert.match(PAGE, /return !\(r\.height > 0 && r\.bottom > box\.top && r\.top < box\.bottom\);/, 'a row folded away in Focus view counts as out of view');
   assert.match(PAGE, /const clockWords = P\.toolClock\(out, hostNow\(\), seconds, clock\);/);
-  assert.match(PAGE, /const tail = `\$\{doing\}\$\{clockWords \? ` · \$\{clockWords\}` : ''\}`;/);
+  assert.match(PAGE, /const tail = clockWords \? ` · \$\{clockWords\}` : '';/);
   assert.match(PAGE, /tail: el\('span', 'tool-clock'\) \};/, 'in a part of its own of the working line, on every agent\'s page');
   assert.match(PAGE, /put\(w\.tail, tail\);\n\s*w\.tail\.hidden = !tail;/);
 });
@@ -39,12 +39,7 @@ test('agentTower.chat.turnFigures off hides the tool in front and the calls stil
   assert.match(CSS, /body\[data-off~="turnFigures"\] \.tool-clock \{\n\s*display: none;/);
 });
 
-test('in Focus view the latest call still running is named with what it does, how long it has run and since when', () => {
-  assert.equal(P.focusDoing({ name: 'Bash', summary: 'Wait 25 seconds', at: 4000 }, 19000, dur, clock), 'Bash Wait 25 seconds · running for 15s (since t4000)');
-  assert.equal(P.focusDoing({ name: 'Read', at: 4000 }, 4000, dur, clock), 'Read · running for 0s (since t4000)');
-  assert.equal(P.focusDoing({ name: 'Bash', summary: 'ls' }, 19000, dur, clock), 'Bash ls', 'no start, no clock');
-  assert.equal(P.focusDoing({ summary: 'x', at: 1 }, 1, dur, clock), 'tool x · running for 0s (since t1)');
-  assert.equal(P.focusDoing(null, 1, dur, clock), '');
-  assert.match(PAGE, /const run = view\.focus \? lastEntry\(\(e\) => e\.item && e\.item\.kind === 'tool' && e\.item\.state === 'running'\) : null;\n\s*if \(run\) doing = ` · \$\{P\.focusDoing\(run\.item, hostNow\(\), seconds, clock\)\}`;/);
-  assert.match(PAGE, /const out = ordered\.filter\(\(e\) => e !== run && e\.item/, 'the calls out of view leave out the one it names');
+test('in Focus view the working line leaves out the calls out of view: its right end names them (media/focus-view.js clockWords)', () => {
+  assert.match(PAGE, /const out = view\.focus \? \[\] : ordered\.filter\(\(e\) => e\.item/);
+  assert.match(PAGE, /const right = view\.focus && FV \? FV\.clockWords\(turnCalls\(\), head\.turnStartedAt, hostNow\(\), seconds, clock,/);
 });

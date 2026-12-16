@@ -51,7 +51,8 @@
  *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
  *     the user;
  *   - Report a problem: /feedback (/bug), offered while the program takes reports, opens the page's feedback box with
- *     the words typed after it ('claudeOpenDialog' { kind: 'feedback', report, feedback }, `feedback` the box's words and
+ *     the words typed after it (offered too while the program or the organization turned reports off, when it says so
+ *     in a notification instead) ('claudeOpenDialog' { kind: 'feedback', report, feedback }, `feedback` the box's words and
  *     button, which 'claudeDialog' { kind: 'feedback' } reads too); the box's 'claudeOp' feedbackSubmit { text } sends
  *     the report, and how it went is said in a notification as the panel says it, a report saved on this machine with
  *     Show folder, which feedbackShow { bundlePath } does too;
@@ -79,7 +80,7 @@ const path = require('path');
 const url = require('url');
 const noticeTime = require('../shared/notice-time');
 const { openPlan: openPlanText } = require('./codex-timeline');
-const { loginPromptOff, launchAffected } = require('./claude-settings');
+const { loginPromptOff, loginPromptAffected, launchAffected } = require('./claude-settings');
 const page = require('../../media/claude-extras');
 
 const CHANGES_SCHEME = 'agenttowerchat-changes';
@@ -105,7 +106,8 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * lists one of that name. A `bare` command stands in for the program's only without words: typed with words it goes to
  * the program, as the panel sends /model <name> and /effort <level>. `words` marks the ones that take what is typed after
  * them, when the page hands it over (createClaudeExtras' passesWords). An `offeredBy` command is offered only while the
- * conversation's field of that name says `offered: true`: /feedback while the program takes reports (feedback.js). An
+ * conversation's field of that name says `offered: true` or `turnedOff: true`: /feedback while the program takes reports
+ * or said it refuses them (feedback.js). An
  * `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo().
  */
 const COMMANDS = Object.freeze([
@@ -638,8 +640,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   };
   /* The names of the program's commands, as it lists them now. */
   const programCommands = () => new Set((Array.isArray(read('commands')) ? read('commands') : []).filter((c) => c && typeof c.name === 'string').map((c) => c.name));
-  /* Whether the conversation's field `name` says `offered: true` now. */
-  const offered = (name) => { const v = read(name); return !!v && typeof v === 'object' && v.offered === true; };
+  /* Whether the conversation's field `name` says `offered: true` now, or `turnedOff: true`: the program said it refuses
+     it, and the command is listed still, to say so when picked, as Claude Code's panel lists /feedback. */
+  const offered = (name) => { const v = read(name); return !!v && typeof v === 'object' && (v.offered === true || v.turnedOff === true); };
   const shown = () => {
     const theirs = programCommands();
     const e = eng();
@@ -683,8 +686,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   let signInShown = false;
   let signInFailed = false;
   let signInFailedAt = 0;
-  /* Never while claudeCode.disableLoginPrompt is on, as Claude Code's panel then never asks. A change of the process
-     wrapper or of the channels clears a failed turn's part (claude-settings.js launchAffected). */
+  /* Never while the setting that turns the prompt off is on (claude-settings.js loginPromptOff), as Claude Code's panel
+     then never asks. A change of the process wrapper or of the channels clears a failed turn's part (launchAffected). */
   function signInWanted() { return !loginPromptOff(vscode) && (failedNow() || signInMissing()); }
   function paintSignIn() {
     const want = signInWanted();
@@ -702,7 +705,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
           /* A turn that ended for want of a sign-in says nothing once the program is started otherwise. */
           const launch = launchAffected(ev);
           if (launch) signInFailed = false;
-          if (launch || ev.affectsConfiguration('claudeCode.disableLoginPrompt')) paintSignIn();
+          if (launch || loginPromptAffected(ev)) paintSignIn();
         });
       } catch (_) { promptSub = null; }
     }
@@ -815,8 +818,17 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       const words = typeof text === 'string' ? text.trim() : '';
       if (c.kind === 'plan') return plan(words);
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
-      /* /feedback [report] opens the feedback box with the words typed after it, and its words and button. */
-      if (c.kind === 'feedback') { say({ type: 'claudeOpenDialog', kind: 'feedback', report: words, feedback: read('feedback') }); return true; }
+      /* /feedback [report] opens the feedback box with the words typed after it, and its words and button; while reports
+         are turned off it says so in a notification, as Claude Code's panel does. */
+      if (c.kind === 'feedback') {
+        const f = read('feedback');
+        if (f && typeof f === 'object' && f.offered !== true && f.turnedOff === true) {
+          Promise.resolve(noticeTime.info(vscode, String(f.offNotice || 'Feedback is turned off.').slice(0, MAX_ERROR))).catch(() => {});
+          return true;
+        }
+        say({ type: 'claudeOpenDialog', kind: 'feedback', report: words, feedback: f });
+        return true;
+      }
       if (c.bare && words) return passOn(`/${name} ${words}`);
       say({ type: 'claudeOpenDialog', kind: c.kind, ...(c.page ? { page: c.page } : {}) });
       return true;

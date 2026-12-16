@@ -141,20 +141,29 @@
     attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
     mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Add a file from this project to your message', section: 'Context', place: 1 },
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
+    bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
     history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
     model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
+    ultracode: { id: 'ultracode', label: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)', note: 'Run workflows', section: 'Model', place: 3 },
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged', description: '', section: 'Model', place: 6 },
+    /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], description: 'Install, enable, or disable plugins', section: 'Customize', place: 1 },
+    'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
     hooks: { id: 'hooks-config', label: 'Hooks', description: 'View and edit hooks', section: 'Customize', place: 3 },
     instructions: { id: 'instructions', label: 'Instructions', description: 'Edit CLAUDE.md files', note: 'CLAUDE.md files', section: 'Customize', place: 4 },
     memory: { id: 'memory', label: 'Memory', description: 'View and manage what Claude remembers about this project', note: 'What Claude remembers', section: 'Customize', place: 5 },
+    'output-style': { id: 'output-style', label: 'Output styles', description: 'Change response formatting style', note: 'Response format', section: 'Customize', place: 6 },
     permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
+    /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
+    terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
+    usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
   });
@@ -170,8 +179,9 @@
 
   /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
      command's name: a new conversation and the folder's others (the host runs both for every agent's page), the export
-     and the help, the folder's instructions file and the conversation's status. Every other command is Codex's own. */
-  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'status', 'docs']);
+     and the help, the folder's instructions file, this extension's settings and the conversation's status. Every other
+     command is Codex's own. */
+  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs']);
   /* The section of a Codex conversation's menu with Codex's own commands, where the panel has its slash commands. */
   const CODEX_SECTION = 'Codex';
   /*
@@ -231,7 +241,8 @@
     const words = String(query || '').trim();
     const bySection = new Map(CLAUDE_SECTIONS.map((name) => [name, []]));
     for (const c of own) {
-      const a = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      const found = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      const a = found && (!found.only || found.only === agentName) ? found : null;
       if (a && a.filterOnly && !words) continue;
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
@@ -256,14 +267,16 @@
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
-     moved the highlight to it (`moved`) or typed the whole name of one of the page's own commands (`page`), which run
-     here; else `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu
-     only matches by part, or by its description, does not run another command. */
+     moved the highlight to it (`moved`) or typed the whole name, or one of the other names (`aliases`: /undo for
+     /rewind, /continue for Resume session), of one of the page's own commands (`page`), which run here; else
+     `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu only
+     matches by part, or by its description, does not run another command. */
   function slashEnter({ items, index, query, moved }) {
     const list = Array.isArray(items) ? items : [];
     if (moved && list[index]) return { pick: index };
     const q = String(query || '').toLowerCase();
-    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && c.name.toLowerCase() === q) : -1;
+    const named = (c) => c.name.toLowerCase() === q || (Array.isArray(c.aliases) && c.aliases.some((a) => typeof a === 'string' && a.toLowerCase() === q));
+    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && named(c)) : -1;
     return exact >= 0 ? { pick: exact } : { send: true };
   }
 
@@ -491,6 +504,32 @@
     return p && p.goes ? p.item : null;
   }
 
+  /* What the pill's tooltip says it shows `agent` (the name in the placeholder: Claude, OpenCode), as the Claude Code
+     panel's new look words it: a selection's lines of its file ("Showing Claude lines 3–5 of rules.py", "line 3" for
+     one), or that the file in the editor is open ("Showing Claude that rules.py is open"). */
+  function contextTip(item, agent) {
+    const it = item || {};
+    const name = String(it.name || it.label || '');
+    if (it.kind !== 'selection' || !(it.startLine > 0)) return `Showing ${agent} that ${name} is open`;
+    const end = it.endLine > it.startLine ? it.endLine : it.startLine;
+    return end === it.startLine ? `Showing ${agent} line ${it.startLine} of ${name}` : `Showing ${agent} lines ${it.startLine}–${end} of ${name}`;
+  }
+
+  /* The keys that bring the editor's selection into the message box (package.json's focusInput keybindings), as the
+     Claude Code panel names them: Alt+Y on Windows, ⌘ Esc on a Mac, Ctrl+Esc elsewhere. */
+  function mentionKeys(platform) {
+    const p = String(platform || '');
+    if (p.startsWith('Win')) return 'Alt+Y';
+    if (/Mac|iPhone|iPad|iPod/.test(p)) return '⌘ Esc';
+    return 'Ctrl+Esc';
+  }
+
+  /* The words after the idle placeholder, as the Claude Code panel's new look has them: while the editor has lines
+     selected and the page does not have the keyboard, "Ctrl+Esc to mention selection"; '' otherwise. */
+  function focusHint({ selection, pageFocused, platform } = {}) {
+    return selection && !pageFocused ? `${mentionKeys(platform)} to mention selection` : '';
+  }
+
   /* Base64 of a data: URL and its type, or null for anything that is not an image. */
   function imageOfDataUrl(url) {
     const m = /^data:(image\/[\w.+-]+);base64,(.+)$/.exec(String(url || ''));
@@ -604,12 +643,13 @@
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
      image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
      one is, and
-     Mention file, which starts an @ in the box, where the agent reads files. Browse the web is left out: it needs Claude
-     in Chrome, which Agent Tower does not connect. */
-  function addMenu({ images = false, files = false, pdf = false, text = false } = {}) {
+     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
+     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js). */
+  function addMenu({ images = false, files = false, pdf = false, text = false, browser = false } = {}) {
     const out = [];
     if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
     if (files) out.push({ id: 'files', name: 'Mention file', hint: 'From this project', title: 'Add files or folders to your message', icon: 'mention' });
+    if (files && browser) out.push({ id: 'browser', name: 'Browse the web', hint: 'With Claude in Chrome', title: 'Let Claude use your browser for this message', icon: 'globe' });
     return out;
   }
 
@@ -637,6 +677,25 @@
     if (!counts) return { open: false, last };
     if (last && now - last <= ms) return { open: true, last: 0 };
     return { open: false, last: now };
+  }
+
+  /* The ℹ and ♪ buttons under the message box in Claude Code Plus's words, on every page; the chime button names the
+     agent as Claude Code Plus names Claude Code, "Claude". */
+  const INFO_TITLE = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, '
+    + 'their size, and the token mode';
+  function chimeTitle(on, agent) {
+    const who = agent === 'Claude Code' ? 'Claude' : String(agent || 'the agent');
+    return on ? `A chime when a turn finishes, and when ${who} is waiting for you - click to mute`
+      : 'Chimes are muted - click to hear a chime when a turn finishes';
+  }
+  /* How long a value of the information box says "copied" in its place once a click has copied it. */
+  const INFO_COPIED_MS = 900;
+  /* Where the information box goes, as Claude Code Plus places its own: its bottom 6px above the ℹ button, its left edge
+     at the button's but at least 8px inside the page on either side. `button` and `dock` are client rects, `width` the
+     box's and `view` the page's width; the place is the dock's { bottom, left } in pixels. */
+  function infoPlace(button, dock, width, view) {
+    const left = Math.max(8, Math.min(button.left, view - width - 8));
+    return { bottom: Math.round(dock.bottom - button.top + 6), left: Math.round(left - dock.left) };
   }
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
@@ -958,8 +1017,9 @@
   }
 
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
-     replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
-     hidden }). A bookmark's label is the first line of its reply that has words.
+     replies bookmarked (ids in `bookmarks`, a Set or an array, which a page gives when it has no Bookmarks panel), in
+     the order of `items` ({ id, kind, text, at, status, hidden }). A bookmark's label is the first line of its reply
+     that has words.
      With `opts.rules` (a Codex conversation, as the official Codex panel lists it) a compaction is a 'rule' row only once it
      completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
      after it, or '' when there is none yet. */
@@ -1235,5 +1295,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint };
 }));

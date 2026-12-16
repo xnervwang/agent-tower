@@ -143,7 +143,7 @@ test("the filter's pill opens a menu like the model popup: All, Main, a line, th
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
   try {
     assert.match(panel.webview.html, /<button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All<\/button>/);
-    assert.match(panel.webview.html, /<div id="infoBox" role="dialog" hidden><\/div>\n\s*<div id="subMenu" role="menu" aria-label="Whose rows to show" tabindex="-1" hidden><\/div>/);
+    assert.match(panel.webview.html, /<div id="infoBox" role="dialog" hidden><\/div>\n\s*<div id="subMenu" role="menu" aria-label="Whose messages to show" tabindex="-1" hidden><\/div>/);
   } finally { chat.dispose(); }
   assert.match(PAGE, /const rows = \[row\('all', 'All'\), row\('main', 'Main'\)\];\n\s*if \(subViews\.length\) rows\.push\(el\('div', 'menu-sep'\)\);/);
   assert.match(PAGE, /r\.append\(el\('span', `sub-dot\$\{dot \? ` state-\$\{dot\}` : ''\}`\)\);/);

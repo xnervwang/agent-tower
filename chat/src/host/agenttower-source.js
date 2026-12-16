@@ -175,7 +175,11 @@ function emitter() {
  *   sidebarFront()     optional: the conversation the sidebar shows while it is on the screen, or ''. With it, the one in
  *                      front while no tab is active is that one; without it, the one of the latest focus report, which
  *                      a closed tab or a hidden sidebar leaves behind
- *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
+ *   sidebarAhead()     optional: while the sidebar is on the screen and was brought forward after every chat tab, the
+ *                      conversation it shows, or '' when it shows none; otherwise null. Then that one is in front, also
+ *                      while a chat tab is the active tab, as the Claude Code panel's Next Session steps from the chat
+ *                      page focused last (src/host/chat-sidebar.js aheadOne)
+ *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() or sidebarAhead() may have changed
  *   prefill(sessionId, text, deadline)  optional, and needed for the 'prefill' feature: Promise<{ outcome, reason? }>;
  *                      puts `text` in its message box without sending it, answering by `deadline`, a Date.now() value
  *   trusted()          whether the workspace is trusted
@@ -202,13 +206,24 @@ function createAgentTowerSource(deps) {
   const sidebarOne = () => { try { return String(deps.sidebarFront() || ''); } catch (_) { return ''; } };
   /* The conversation in front while no tab is active. */
   const tablessFront = () => (typeof deps.sidebarFront !== 'function' ? front : sidebarOne());
-  let sidebarSub = null;
-  try { if (typeof deps.onDidChangeSidebar === 'function') sidebarSub = deps.onDidChangeSidebar(() => screened.fire()) || null; } catch (_) { sidebarSub = null; }
   const deliveries = new Map();
   const canPrefill = typeof deps.prefill === 'function';
 
   const activeTab = () => {
     try { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; } catch (_) { return undefined; }
+  };
+  /* What deps.sidebarAhead() says while the active tab, `tab`, is a chat tab or there is none; null when a tab not ours
+     is the active tab, which is in front whatever the sidebar was. */
+  const sidebarAhead = (tab) => {
+    if (typeof deps.sidebarAhead !== 'function' || (tab && !isChatTab(tab))) return null;
+    try { const v = deps.sidebarAhead(); return typeof v === 'string' ? v : null; } catch (_) { return null; }
+  };
+  /* This source's conversation in front now, or ''. */
+  const ownFront = () => {
+    const tab = activeTab();
+    const ahead = sidebarAhead(tab);
+    const id = ahead !== null ? ahead : isChatTab(tab) ? sessionOfUri(tab.input.uri) : tab ? '' : tablessFront();
+    return id && ownsId(id) ? id : '';
   };
   const trusted = () => { try { return deps.trusted ? deps.trusted() !== false : true; } catch (_) { return false; } };
 
@@ -318,6 +333,8 @@ function createAgentTowerSource(deps) {
     isFocused(sessionId) {
       if (typeof sessionId !== 'string' || !sessionId || !ownsId(sessionId)) return false;
       const tab = activeTab();
+      const ahead = sidebarAhead(tab);
+      if (ahead !== null) return ahead === sessionId;
       if (tab && isChatTab(tab)) return sessionOfUri(tab.input.uri) === sessionId;
       if (tab) return false;
       return tablessFront() === sessionId;
@@ -461,6 +478,16 @@ function createAgentTowerSource(deps) {
     Object.defineProperty(source, 'sessionActions', { get: () => s.sessionActions, enumerable: true });
   }
 
+  /* The sidebar coming in front of the chat tabs, or going behind them, changes the conversation in front: a new one of
+     this source's is reported. Shown or hidden, it changes what is on the screen (onScreen). */
+  let sidebarSaw = '';
+  const sidebarSub = typeof deps.onDidChangeSidebar === 'function' ? deps.onDidChangeSidebar(() => {
+    const id = ownFront();
+    if (id && id !== sidebarSaw) focused.fire({ sessionId: id });
+    sidebarSaw = id;
+    screened.fire();
+  }) : null;
+
   return {
     source,
     /* The same list as listConversations(), for the window state file. */
@@ -476,15 +503,14 @@ function createAgentTowerSource(deps) {
     /* `tab` is the active tab. */
     tabsChanged(tab) { if (tab && !isChatTab(tab)) front = ''; },
     refocus() {
-      const tab = activeTab();
-      const id = isChatTab(tab) ? sessionOfUri(tab.input.uri) : tab ? '' : tablessFront();
-      if (id && ownsId(id)) focused.fire({ sessionId: id });
+      const id = ownFront();
+      if (id) focused.fire({ sessionId: id });
     },
     changed() { changed.fire(); },
     noticeChanged() { noticed.fire(); },
     log,
     dispose() {
-      try { if (sidebarSub) sidebarSub.dispose(); } catch (_) { /* gone */ }
+      if (sidebarSub) { try { sidebarSub.dispose(); } catch (_) { /* gone */ } }
       focused.dispose(); changed.dispose(); noticed.dispose(); screened.dispose(); deliveries.clear();
     },
   };

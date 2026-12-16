@@ -53,7 +53,7 @@
   const PASTE_PREVIEW_CHARS = 80;
   /* A paste longer than this can no longer be put back in the message box. */
   const PASTE_RESTORE_MAX = 25000;
-  /* A message that asks Codex to carry out its plan, and what Codex's panel shows in its place. */
+  /* What Codex's panel shows in place of a message that carries out a changed plan (implementsChangedPlan). */
   const IMPLEMENT_PLAN = 'Yes, implement this plan';
   /* The words of an image written into the reply as data, turned off and with no alt text. */
   /* The first message of a sub-agent that carries on its parent's turns, and the card it shows above it. */
@@ -82,17 +82,15 @@
     const m = /^\/goal[ \t]+(\S[\s\S]*)$/i.exec(String(text == null ? '' : text).trim());
     return m ? m[1].trim() : '';
   }
-  /* Whether a message is the one Codex's panel sends to carry out the plan Codex proposed: "Please implement the plan.",
-     or the plan after "PLEASE IMPLEMENT THIS PLAN:". */
-  const implementsPlan = (text) => {
-    const t = String(text == null ? '' : text);
-    return t.trim() === 'Please implement the plan.' || t.trimStart().startsWith('PLEASE IMPLEMENT THIS PLAN:');
-  };
+  /* Whether a message carries out a plan that was changed before it went: the plan after "PLEASE IMPLEMENT THIS PLAN:".
+     "Please implement the plan." itself, clicked or typed, is no such message: Codex's panel sends those words from its
+     message box with a line break at the end, and its own check wants the bare words, so it draws them as written. */
+  const implementsChangedPlan = (text) => String(text == null ? '' : text).trimStart().startsWith('PLEASE IMPLEMENT THIS PLAN:');
   /* A user message as the page draws it: one that set a goal shows its objective, marked as a goal; one that carries out
-     the plan shows "Yes, implement this plan" in place of its words, marked so that it offers no Edit message. */
+     a changed plan shows "Yes, implement this plan" in place of its words, marked so that it offers no Edit message. */
   function userItem(item) {
     if (!item || item.kind !== 'user' || item.supervisor || item.sender) return item;
-    if (implementsPlan(item.text)) return { ...item, text: IMPLEMENT_PLAN, implementPlan: true };
+    if (implementsChangedPlan(item.text)) return { ...item, text: IMPLEMENT_PLAN, implementPlan: true };
     const objective = goalObjective(item.text);
     return objective ? { ...item, text: objective, goal: true } : item;
   }
@@ -417,8 +415,9 @@
     /*
      * Lays message `entry` (media/chat.js) out once it is drawn: the heading only a screen reader reads before it. The
      * name of the conversation it came from stays on the line over its box and a supervisor's line under it, as on the
-     * other agents' pages; its time stays at the start of its words, as the Claude Code panel's new look writes it. A
-     * message that carries out the plan is marked so that it offers no Edit message.
+     * other agents' pages; its time stays at the start of its words, as the Claude Code panel's new look writes it, under
+     * a wake-up's badge where it has one (wakeTime). A message that carries out the plan is marked so that it offers no
+     * Edit message.
      */
     /* The heading only a screen reader reads before a message (ROLE_WORDS), put before `before`, its message's own
        part: a reply's may take the focus. */
@@ -440,6 +439,19 @@
       entry.el.classList.toggle('cx-implement', !!(entry.item && entry.item.implementPlan));
       const parts = entry.item && entry.body ? replyParts(entry.item.questionReply) : null;
       if (parts) entry.body.replaceChildren(...parts.map((x) => el('span', x.question ? 'cx-reply-q' : 'cx-reply-a', x.text)));
+      wakeTime(entry);
+    }
+    /* A wake-up's badge, the first thing in the message's words (media/chat.js paintWakeup), heads the message on a line
+       of its own and the time starts the line under it, as the Claude Code panel heads a scheduled prompt. The time
+       floats at the start of the words, and a block after a float is laid out as if the float were not there, so the
+       time goes right after the badge rather than before it, where the badge would be drawn over it. Without a badge,
+       the time is back at the start of the words; a sender's line, which the page moves over the box, is left there. */
+    function wakeTime(entry) {
+      const { meta, body, clip, wake } = entry;
+      if (!meta || !body || !clip) return;
+      if (wake && wake.parentNode === body) {
+        if (wake.nextSibling !== meta) wake.after(meta);
+      } else if (!meta.parentNode || meta.parentNode === body) clip.prepend(meta);
     }
     /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
        in a square, its name, and its type and lines; × removes it. `remove` is the page's own removal: a button with
@@ -738,7 +750,7 @@
       viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
-  return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
+  return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
     viewerArrows, viewerZoomKey, resourceParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, create,
     CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
 }));

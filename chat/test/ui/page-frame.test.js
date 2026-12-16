@@ -106,15 +106,14 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
 
 test('the button back to the end shows once the log leaves its end, round over the middle of the message box, with a dot while rows came in below', () => {
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
-  const b = rule('body:not([data-agent="Codex"]) #toBottom');
+  const b = rule('body #toBottom');
   for (const decl of ['right: auto;', 'left: 50%;', 'bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);', 'width: 28px;', 'height: 28px;', 'transform: translateX(-50%);',
     'background: var(--at-raised);']) assert.ok(b.includes(decl), decl);
-  const dot = rule('body:not([data-agent="Codex"]) #toBottom.has-new::after');
-  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'background: #d97757;']) assert.ok(dot.includes(decl), decl);
-  assert.match(PAGE, /toBottom\.hidden = AGENT === 'Codex' \? log\.scrollHeight - log\.scrollTop - log\.clientHeight <= CX_TO_BOTTOM\n {6}: atBottom\(\);/,
-    'away from the end however short the log, not only from a log half a page taller than the panel');
-  assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}toBottom\.classList\.toggle\('has-new', AGENT !== 'Codex' && newBelow && !toBottom\.hidden\);/);
-  assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(AGENT === 'Codex' \|\| stick\) return;\n {4}newBelow = true;/, 'not on a Codex page, whose button is Codex\'s');
+  const dot = rule('body #toBottom.has-new::after');
+  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'background: #d97757;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
+  assert.match(PAGE, /toBottom\.hidden = atBottom\(\);/, 'away from the end however short the log, not only from a log half a page taller than the panel');
+  assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}const news = newBelow && !toBottom\.hidden;\n {4}toBottom\.classList\.toggle\('has-new', news\);\n {4}toBottom\.title = news \? 'Jump to bottom: new messages' : 'Jump to bottom';/);
+  assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(stick\) return;\n {4}newBelow = true;/, 'on every agent\'s page');
   assert.match(PAGE, /if \(wasAtBottom\) scheduleEnd\(\);\n {6}else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);/, 'rows of an update that came while the log did not follow its end');
   assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => paintToBottom\(\), true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(paintToBottom\)\);/,
     'and again when a row opened or closed moves the log off its end with no scroll');

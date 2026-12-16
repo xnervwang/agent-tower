@@ -188,7 +188,7 @@ test("in the shared header Codex's More and Settings come first among its button
   const acts = p.doc.body.querySelector('.page-acts');
   assert.deepEqual(ids(acts), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks', 'headHistory', 'headNew']);
   const [more, gear] = acts.children;
-  assert.equal(more.title, 'More');
+  assert.equal(more.title, '');
   assert.equal(more.getAttribute('aria-label'), 'Chat actions');
   assert.equal(gear.title, 'Settings');
   more.click();

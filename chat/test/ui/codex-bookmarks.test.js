@@ -5,8 +5,9 @@
 'use strict';
 /*
  * A Codex conversation's bookmarks, as every page has them after the Claude Code panel: Bookmark under each reply
- * after Copy, before Codex's own … and Branch in new chat; the bookmarked replies listed with your messages, beside
- * the rules of its compactions; Bookmarks in the header of its tab. A page drawn again (a reload) takes the bookmarks
+ * after Copy, before Codex's own … and Branch in new chat; Bookmarks in the header of its tab, whose panel lists them;
+ * in the sidebar, with no header, the bookmarked replies listed with your messages, beside the rules of its
+ * compactions. A page drawn again (a reload) takes the bookmarks
  * its saved state keeps for its conversation (media/view-state.js), and Branch in new chat leaves the bookmarks of
  * the conversation it was made from as they were.
  *
@@ -48,8 +49,8 @@ function el(tag, cls) {
 const icon = (name) => ({ icon: name });
 
 /* The page's code that draws the buttons under a reply, as the page of `agent` runs it with the parts of its saved
-   state `kept` (V.own): its bookmarks and replyActions. Branch in new chat is a plain button here (its rows and turn
-   are media/codex-turn.js's). */
+   state `kept` (V.own): its bookmarks and replyActions, in the sidebar (no Bookmarks panel). Branch in new chat is a
+   plain button here (its rows and turn are media/codex-turn.js's). */
 function replyButtons(agent, kept) {
   const fn = (name) => {
     const m = new RegExp(`\\n  function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`).exec(PAGE);
@@ -57,10 +58,10 @@ function replyButtons(agent, kept) {
     return m[0];
   };
   const line = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m[0]; };
-  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton',
-    `${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
+  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP',
+    `${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
      return { replyActions, marked: () => marked };`);
-  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); });
+  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null);
 }
 const buttons = (host) => host.acts.children.map((b) => b.className);
 const pressed = (host) => !!host.markBtn && host.markBtn.classList.contains('on') && host.markBtn.getAttribute('aria-pressed') === 'true';
@@ -82,7 +83,7 @@ function codexPanel(opts = {}) {
   return { panel, chat };
 }
 
-test('a Codex page drawn again from its saved state has the Bookmark of the reply it kept pressed, and lists that reply with your messages', () => {
+test('a Codex page drawn again from its saved state has the Bookmark of the reply it kept pressed, and in the sidebar lists that reply with your messages', () => {
   /* What the page saved for its conversation, beside another conversation's in the same view (the sidebar). */
   let saved = V.put({}, 'thr-1', { bookmarks: ['i3'], foldedRequests: ['r1'] }, 'Codex');
   saved = V.put(saved, 'thr-2', { bookmarks: ['i9'] }, 'Codex');
@@ -113,8 +114,8 @@ test('a Codex page drawn again from its saved state has the Bookmark of the repl
   const rows = C.outlineRows(items, page.marked(), { rules: true, clock: () => '10:00' });
   assert.deepEqual(rows.map((r) => [r.kind, r.id, r.label]), [['user', 'i1', 'What does the importer do?'], ['bookmark', 'i3', 'The importer reads bank statements.'],
     ['rule', 'i5', 'Context compacted 10:00'], ['user', 'i6', 'And the categories?']], 'the bookmarked reply is listed, with the compaction\'s rule');
-  assert.match(PAGE, /const rows = C\.outlineRows\(entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\), marked,\n\s+AGENT === 'Codex' \? \{ rules: true, clock:/,
-    'the page lists its own bookmarks with Codex\'s rules');
+  assert.match(PAGE, /const rows = C\.outlineRows\(entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\), MP \? null : marked,\n\s+AGENT === 'Codex' \? \{ rules: true, clock:/,
+    'a page with no Bookmarks panel lists its own bookmarks with Codex\'s rules');
   assert.doesNotMatch(CHROME_CSS, /\.reply-mark\s*\{[^}]*display:\s*none/, 'nothing hides a Codex reply\'s Bookmark');
 
   const { panel, chat } = codexPanel();

@@ -38,8 +38,9 @@
  *
  * The links: View details while a conversation is in front, for the Account and usage dialog of Claude Code's panel,
  * whose figures are in `details` (detailsOf); Sign in when no sign-in is found; Log out with a claude.ai account or the
- * key a Console account sign-in keeps, saying which API key or token variable the program would still read once it
- * has logged out, as Claude Code's own Sign out warns.
+ * key a Console account sign-in keeps, saying what the program would still sign in with once it has logged out
+ * (stillSet: a provider's switch, an API key or token variable, or an apiKeyHelper), as Claude Code's own Sign out warns
+ * of the variables. `details` also says whether a chat page shows Learn Claude Code for the conversation (onboardingOf).
  */
 const fs = require('fs');
 const os = require('os');
@@ -78,6 +79,10 @@ const COMMANDS = Object.freeze({ details: 'agentTower.chat.openClaudeAccountUsag
 const STILL_SET = Object.freeze(['ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY']);
 /* The program's name for the key a Console account sign-in keeps. */
 const CONSOLE_KEY = '/login managed key';
+/* The program's name for the claude.ai account it keeps, as the source of its token. */
+const CLAUDE_AI_SOURCE = 'claude.ai';
+/* The variables that turn the program's analytics off (the analytics_disabled of its answer to initialize). */
+const ANALYTICS_OFF = Object.freeze(['DISABLE_TELEMETRY', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC']);
 
 const on = (v) => /^(1|true|yes|on)$/i.test(String(v === undefined || v === null ? '' : v).trim());
 const set = (v) => typeof v === 'string' && v.trim() !== '';
@@ -130,7 +135,7 @@ function methodOf({ layers = [], helper = null, config = {}, configFile = '.clau
   if (token && set(token.value)) return found('authToken', `ANTHROPIC_AUTH_TOKEN in ${token.from}`);
   const oauth = lookup(layers, 'CLAUDE_CODE_OAUTH_TOKEN');
   if (oauth && set(oauth.value)) return found('claudeAi', `CLAUDE_CODE_OAUTH_TOKEN in ${oauth.from}`);
-  if (config && config.oauthAccount && typeof config.oauthAccount === 'object') return found('claudeAi', `the claude.ai account ${configFile} keeps`);
+  if (config && config.oauthAccount && typeof config.oauthAccount === 'object') return found('claudeAi', `the claude.ai account ${configFile} keeps`, { stored: true });
   return found('none', '');
 }
 
@@ -258,7 +263,49 @@ function signInFromFiles({ env = process.env, channel = { name: '', program: '',
   else parts.push('No sign-in was found in the variables, the settings or .claude.json that Claude Code reads.');
   if (tier.login) parts.push(`${tier.login.from[0].toUpperCase()}${tier.login.from.slice(1)} sets forceLoginMethod to "${String(tier.login.value).slice(0, 40)}", which limits how Claude Code may sign in.`);
   if (wrapper) parts.push(`${channel.wrapper === true ? startedThrough(channel, wrapper) : `The channel starts Claude Code through ${wrapper}`}, which can change this.`);
-  return { label, value: m.label, tooltip: parts.join(' '), method: m.method, ...(m.console ? { console: true } : {}) };
+  return { label, value: m.label, tooltip: parts.join(' '), method: m.method, ...(m.console ? { console: true } : {}), ...(m.stored ? { stored: true } : {}) };
+}
+
+/*
+ * What the program still signs in with once `claude auth logout` has removed the claude.ai account and the Console key
+ * it keeps, from `layers` and `helper` as programLayers() gives them: { name, from, note } for the first one set, or
+ * null for none. A provider's switch comes first, as the program then uses that provider whatever else is set; then the
+ * variables in the order Claude Code's Sign out names them; then an apiKeyHelper.
+ */
+function stillSet(layers, helper = null) {
+  for (const [method, name] of PROVIDER_VARS) {
+    const v = lookup(layers, name);
+    if (v && on(v.value)) return { name, from: v.from, note: `Signed out of Claude, but ${name} is still set in ${v.from}, so Claude Code keeps using ${LABELS[method]}.` };
+  }
+  for (const name of STILL_SET) {
+    const v = lookup(layers, name);
+    if (v && set(v.value)) return { name, from: v.from, note: `Signed out, but ${name} is still set in ${v.from}. Claude Code may use it until it is unset.` };
+  }
+  if (helper) return { name: 'apiKeyHelper', from: helper.from, note: `Signed out, but the apiKeyHelper in ${helper.from} still gives Claude Code a key. Claude Code may use it until it is removed.` };
+  return null;
+}
+
+/* stillSet() for the program of `channel` in `cwd`, read now; the arguments are those of signInFromFiles(). */
+function stillSetFor({ env = process.env, channel = { name: '', program: '', env: {} }, cwd = '', home = os.homedir(), platform = process.platform,
+  managed = MANAGED[platform], documents = [] } = {}) {
+  const { layers, helper } = programLayers({ env, channel, cwd, home, platform, managed, documents });
+  return stillSet(layers, helper);
+}
+
+/*
+ * Whether Claude Code's panel would show its Learn Claude Code checklist for a program that signs in as `login`
+ * (createAccount's signIn()), `info` being its process's answer to initialize while that says how it signs in (null
+ * otherwise) and `variable(name)` a variable as the program gets it ({ value }, or null). The panel shows it for the
+ * claude.ai account the program keeps while the program sends analytics, unless an experiment the program hears of
+ * says otherwise; such experiments reach only Claude Code's own extension, so none is read here.
+ */
+function onboardingOf(login, info, variable) {
+  if (info && info.account) {
+    const m = methodOfAccount(info.account);
+    return !!m && m.method === 'claudeAi' && m.source === CLAUDE_AI_SOURCE && info.analytics_disabled !== true;
+  }
+  if (!login || login.method !== 'claudeAi' || login.stored !== true) return false;
+  return !ANALYTICS_OFF.some((name) => { const v = safe(() => variable(name), null); return !!v && on(v.value); });
 }
 
 /* The variable that chose a sign-in method of methodOfAccount() whose answer names no source: the provider's switch. */
@@ -435,9 +482,10 @@ function limitsOf(limits, subscription) {
  * plan }, `account` the email, organization and subscription type its answer to initialize gives, `figures` the cost,
  * times and lines of its newest get_usage answer ({ costUsd, apiMs, wallMs, added, removed }, null before one),
  * `models` modelUsage(), `subscription` and `limits` limitsOf() (empty unless the program reads a plan's limits), and
- * `at` when that answer came (epoch ms, 0 before one). The cost is left out with a claude.ai account.
+ * `at` when that answer came (epoch ms, 0 before one), and `onboarding` whether the page shows Learn Claude Code
+ * (onboardingOf). The cost is left out with a claude.ai account.
  */
-function detailsOf({ sessionId, title = '', login, info = null, report = null }) {
+function detailsOf({ sessionId, title = '', login, info = null, report = null, onboarding = false }) {
   const a = info && info.account && typeof info.account === 'object' ? info.account : {};
   const plan = set(a.subscriptionType) ? text(a.subscriptionType, 60) : '';
   const s = report && report.session && typeof report.session === 'object' ? report.session : null;
@@ -453,6 +501,7 @@ function detailsOf({ sessionId, title = '', login, info = null, report = null })
     figures, models, subscription,
     limits: report && report.rate_limits_available === true ? limitsOf(report.rate_limits, report.subscription_type) : [],
     at: report && Number.isFinite(report.at) ? report.at : 0,
+    onboarding: onboarding === true,
   };
 }
 
@@ -628,12 +677,8 @@ function createAccount(deps = {}) {
     if (login.method === 'none') out.push({ label: 'Sign in', command: COMMANDS.signIn, arguments: ['claude', ...named] });
     if (login.method === 'claudeAi' || login.console) {
       const arg = named.length ? { channel: named[0] } : {};
-      for (const name of STILL_SET) {
-        const v = safe(() => variable(name, { channel: login.of.channel, cwd: login.of.cwd }), null);
-        if (!v || !set(v.value)) continue;
-        arg.stillSet = { name, from: v.from, note: `Signed out, but ${name} is still set in ${v.from}. Claude Code may use it until it is unset.` };
-        break;
-      }
+      const still = safe(() => stillSetFor({ env, channel: pick(channelsOf(), login.of.channel), cwd: login.of.cwd, home, platform, managed, documents: documents() }), null);
+      if (still) arg.stillSet = still;
       out.push({ label: 'Log out', command: COMMANDS.logOut, arguments: [arg] });
     }
     return out.slice(0, 3);
@@ -650,7 +695,9 @@ function createAccount(deps = {}) {
       const links = linksOf(login, shown);
       if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links };
       const changed = shown.launchAt ? { launchChangedAt: shown.launchAt } : {};
-      const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report });
+      const said = current(shown) && shown.infoChannel === login.of.channel ? current(shown) : null;
+      const onboarding = onboardingOf(login, said, (name) => variable(name, { channel: login.of.channel, cwd: login.of.cwd }));
+      const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report, onboarding });
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
       const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
       const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
@@ -712,5 +759,5 @@ function createAccount(deps = {}) {
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
-  detailsOf, modelUsage, limitsOf, COMMANDS, STILL_SET,
+  detailsOf, modelUsage, limitsOf, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF,
 };

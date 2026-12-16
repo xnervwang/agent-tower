@@ -95,6 +95,17 @@
     return '';
   }
 
+  /*
+   * Whether Implement this plan?, now asking about plan `id` (implementTarget), opens the plan beside the conversation,
+   * as the Claude Code panel's new look opens a plan it asks you to accept: once for each plan (`opened`, a Set of the
+   * plan ids it opened), and only once the page has seen the conversation at work since it loaded (`live`), so that a
+   * plan from before the page was loaded, as after a reload, is not opened by itself.
+   */
+  function opensPlanBeside(id, { live = false, opened = null } = {}) {
+    if (!id || live !== true) return false;
+    return !(opened && typeof opened.has === 'function' && opened.has(id));
+  }
+
   /* The IDE context toggle under the box: { shown, on, title, label }. `state` is the 'ideContext' message's
      { shown, on }. */
   function ideToggle(state) {
@@ -121,5 +132,5 @@
   }
 
   return { PLAN_OPTION, PLAN_PLACEHOLDER, IMPLEMENT_QUESTION, IDE_LABEL, BRANCH_TITLE, planOption, planOn, planToggleValue, planToggle,
-    implementTarget, ideToggle, branchTurns, QUEUE_WORDS, reverseKey, REVIEW_ROWS, GOAL_PLACEHOLDER, GOAL_SENT };
+    implementTarget, opensPlanBeside, ideToggle, branchTurns, QUEUE_WORDS, reverseKey, REVIEW_ROWS, GOAL_PLACEHOLDER, GOAL_SENT };
 }));

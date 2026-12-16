@@ -390,7 +390,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const before = said.length;
     list.noteNoDelete([{ key: key('busy'), why: row('busy').deleteWhy }, { key: key('idle'), why: '' }, { key: 'nothing' }, 'x']);
     const lines = said.slice(before);
-    eq([row('busy').deletable, row('idle').deletable, lines.length], [false, true, 2], 'only rows the list holds get a line');
+    eq([row('busy').deletable, row('idle').deletable, lines.length], [true, true, 2],
+      'a running one keeps Delete..., which then says why it waits; only rows the list holds get a line');
     eq(/^session list: Delete\.\.\. left out of the menu of codex busy: it is running; here false, open elsewhere 0, activity working, running true, pinned false, detail true$/.test(lines[0]),
       true, 'the line for a left-out Delete... gives the reason the page sent and what the list holds for the row', lines[0]);
     eq(/: nothing the list holds now; .*activity stopped/.test(lines[1]), true,
@@ -528,8 +529,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.store().flush();
     await list.refresh();
     t.control.answer('Delete', 'Delete');
+    const details = [];
+    const warnOf = t.vscode.window.showWarningMessage;
+    t.vscode.window.showWarningMessage = (msg, ...rest) => { const o = rest.find((x) => x && typeof x === 'object'); if (o && o.modal) details.push(o.detail); return warnOf(msg, ...rest); };
     await list.act('delete', ['["codex","w"]']);
-    eq([codex.calls.filter((c) => c[0] === 'delete').length, t.control.state.said.some((s) => /open in the VS Code window/.test(s.message))], [0, true],
+    t.vscode.window.showWarningMessage = warnOf;
+    eq([codex.calls.filter((c) => c[0] === 'delete').length, details.length === 1 && /^It’s open in the VS Code window "proj-b \[SSH: host-b\]"\. Close it there first\.$/.test(details[0])], [0, true],
       'one open in another window is not deleted, and the user is told where it is open');
     list.dispose();
   }
@@ -657,7 +662,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.store().archive([['codex', 'a']], true); list.store().pin([['codex', 'k'], ['codex', 'z']], true); list.store().flush();
     await list.refresh();
     codex.childrenOf = { a: ['k'] };
-    t.control.answer('Delete "', 'Delete');
+    t.control.answer('Delete “', 'Delete');
     await list.act('delete', ['["codex","a"]']);
     list.store().flush();
     const kept = list.store().keys().map((k) => k[1]);
@@ -682,17 +687,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       if (o && o.modal) asked = [msg, o.detail];
       return warnOf(msg, ...rest);
     };
-    t.control.answer('Delete "', 'Delete');
+    t.control.answer('Delete 2', 'Delete');
     await list.act('delete', ['["codex","a"]', '["codex","b"]', '["codex","p"]']);
-    eq([codex.calls.pop(), asked && asked[0], asked && /"Old" \(codex\): the file of a/.test(asked[1]), asked && /Left alone: "Live": only an archived conversation/.test(asked[1]),
-      asked && /Left alone: "Pinned": it is pinned/.test(asked[1])],
-    [['delete', ['a'], {}], 'Delete "Old" from disk?', true, true, true],
-    'only archived, unpinned ones are deleted, after a confirmation that says what goes and what is left alone');
+    eq([codex.calls.pop(), asked && asked[0], asked && /“Old” \(codex\): the file of a\n“Live” \(codex\): the file of b/.test(asked[1]),
+      asked && /Left alone: “Pinned”: it is pinned/.test(asked[1])],
+    [['delete', ['a', 'b'], {}], 'Delete 2 conversations?', true, true],
+    'unpinned ones are deleted, archived or not, after a confirmation that says what goes and what is left alone');
     list.store().flush();
     await list.refresh();
     const kept = list.store().keys().map((k) => k[1]);
     const drawn = list.model().sections.flatMap((x) => x.rows).map((r) => r.id).sort();
-    eq([kept.includes('a'), list.store().record('codex', 'p').pinned, drawn], [false, true, ['b', 'p']],
+    eq([kept.includes('a'), list.store().record('codex', 'p').pinned, drawn], [false, true, ['p']],
       'a deleted conversation\'s record leaves the store, and its row leaves the list before its agent\'s '
       + 'next listing; the other conversations keep their records');
     list.dispose();
@@ -709,11 +714,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.refresh();
     list.store().archive([['codex', 'a']], true); list.store().flush();
     await list.refresh();
-    t.control.answer('Delete "', 'Delete');
+    t.control.answer('Delete “', 'Delete');
     await list.act('delete', ['["codex","a"]']);
-    const told = t.control.state.said.filter((x) => /Not deleted/.test(x.message)).map((x) => x.message);
-    eq(told, ['Not deleted: "Held": it is open in codex exec (pid 1). Close it there first.'],
-      'an agent\'s refusal that begins with "Not deleted:" is told with those words once');
+    const told = t.control.state.said.filter((x) => /Couldn’t delete|Not deleted/.test(x.message)).map((x) => x.message);
+    eq(told, ['Couldn’t delete “Held”: it is open in codex exec (pid 1). Close it there first.'],
+      'an agent\'s refusal is told once, in the Claude Code panel\'s words, without the "Not deleted:" it begins with');
     list.dispose();
   }
 
@@ -737,8 +742,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     };
     t.control.answer('Delete 2', 'Delete');
     await list.act('delete', ['["codex","a"]', '["codex","b"]']);
-    const told = t.control.state.said.filter((x) => /Not deleted/.test(x.message)).map((x) => x.message);
-    eq([codex.calls.filter((c) => c[0] === 'delete'), told], [[['delete', ['b'], {}]], ['Not deleted: "Taken": it is open in codex exec']],
+    const told = t.control.state.said.filter((x) => /Couldn’t delete|Not deleted/.test(x.message)).map((x) => x.message);
+    eq([codex.calls.filter((c) => c[0] === 'delete'), told], [[['delete', ['b'], {}]], ['Couldn’t delete “Taken”: it is open in codex exec']],
       'a row that became held while the confirmation was up is left alone and told, not skipped silently');
     list.dispose();
   }

@@ -49,11 +49,11 @@ test('Send message\'s description follows the way chosen, and Follow-up behavior
   assert.equal(S.followUpDescription('enter', 'darwin'), `Queue follow-ups while Codex runs or steer the current run. Press ⌘⏎${tail}`);
 });
 
-test('the sections are icons only, their names the tooltip and what a screen reader says', () => {
+test('the sections carry their names, with a button folding them to icons', () => {
   const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-settings.js'), 'utf8');
-  assert.doesNotMatch(page, /nav-label/, 'no name drawn beside the icon');
+  assert.match(page, /nav-name/, 'a name beside each icon');
+  assert.match(page, /nav-fold/, 'a button folding the names away');
   assert.match(page, /b\.setAttribute\('aria-label', s\.label\)/);
-  assert.doesNotMatch(CSS, /nav-label/);
 });
 
 test('MCP servers and Plugins count the plugins installed, the servers, the skills and the marketplaces in their tabs, and search by name', () => {
@@ -84,7 +84,7 @@ test('Hooks folds each source into one line: its count, its folder\'s load issue
   assert.deepEqual(S.hookLine({ hooks: [{}], review: 0 }), { count: '1 hook', issues: '' });
   assert.equal(S.HOOKS_DOCS, 'https://developers.openai.com/codex/hooks');
   const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-settings.js'), 'utf8');
-  assert.match(page, /hooks \? 'Reload hooks' : /, 'Hooks\' reload is Reload hooks, its tooltip and its name');
+  assert.match(page, /'Reload hooks'/, 'Hooks\' reload is Reload hooks, its tooltip and its name');
   assert.match(CSS, /#nav \{[^}]*position: sticky;/, 'the sections stay in view while the page scrolls');
 });
 
@@ -102,7 +102,7 @@ test('Personalization has Codex\'s words for AGENTS.md and the memories, of the 
   const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-settings.js'), 'utf8');
   assert.equal(S.HOST_NAME, 'Local');
   for (const words of ['Applies on the selected computer. Edit its AGENTS.md file to set instructions for Codex. Repository instructions may also apply. ',
-    "'View preview' : 'View source'", 'Configure how Codex manages memory for ${HOST_NAME}. ', 'Delete all Codex memories for ${HOST_NAME}',
+    'Configure how Codex manages memory for ${HOST_NAME}. ', 'Delete all Codex memories for ${HOST_NAME}',
     'Create memories from chats on ${HOST_NAME} and use them to personalize future chats on ${HOST_NAME}']) assert.ok(page.includes(words), words);
   assert.equal(S.AGENTS_DOCS, 'https://developers.openai.com/codex/guides/agents-md/#create-global-guidance');
   assert.equal(S.MEMORY_DOCS, 'https://developers.openai.com/codex/memories');

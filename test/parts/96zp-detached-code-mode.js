@@ -140,6 +140,8 @@ module.exports = async ({ eq, tmp, root }) => {
     drop(FP(10));
     clock += 1000;
     await part.engine.scanLeftRunning();
+    clock += bg.BATCH_QUIET_MS;
+    await part.engine.scanLeftRunning();
     await flush();
     eq(notices.map((n) => n.split('\n')[0]), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`],
       'the end of the detached sleep is told to the conversation');

@@ -118,13 +118,14 @@
  * proposed, as Implement this plan? in Codex's panel; 'savePlan' { text } saves a proposed plan as PLAN.md where the
  * user picks, beside the conversation's folder to start with.
  *
- * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then offers Load
- * earlier messages ('loadEarlier'), when the conversation has history(). The panel keeps the events its view was
- * built from while that is so (this.events), reads the turns before the earliest one with history({ before }), and
- * builds the view again from those followed by the events it had (src/host/history.js withEarlier): every item keeps
- * the place its id gives it, and the page gets the view whole, its reset carrying `shift`, how many items came in
- * above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }. onEarlier(older, before),
- * optional, gets the turns read, so that the host can keep them for a tab opened again.
+ * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then asks for the
+ * older messages ('loadEarlier') as the reader nears the top, when the conversation has history(). The panel keeps
+ * the events its view was built from while that is so (this.events), reads the turns before the earliest one with
+ * history({ before }), and builds the view again from those followed by the events it had (src/host/history.js
+ * withEarlier): every item keeps the place its id gives it, and the page gets the view whole, its reset carrying
+ * `shift`, how many items came in above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }, and none read as 'earlier'
+ * { ok: false, none: true }. onEarlier(older, before), optional, gets the turns read, so that the host can keep them
+ * for a tab opened again.
  *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
@@ -202,6 +203,9 @@ const MARKDOWN_IT = ['..', 'node_modules', 'markdown-it', 'dist', 'browser'];
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
 /* highlight.js's browser build, with its common languages. Code blocks in replies stay plain without it. */
 const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
+/* Mermaid's tiny browser build, which media/mermaid-view.js loads once a reply has a Mermaid block; without it those
+   blocks stay code. */
+const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
 /* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
@@ -284,7 +288,7 @@ const { toolDiffSides } = require('../host/tool-diff');
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
-const { openContent } = require('../host/open-content');
+const { openContent, asChangedParts, partWraps } = require('../host/open-content');
 const brand = require('../brand');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
@@ -779,6 +783,7 @@ class ChatPanel {
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
     const iconDir = vscode.Uri.joinPath(this.extensionUri, ...CODICONS);
     const hlDir = vscode.Uri.joinPath(this.extensionUri, ...HIGHLIGHT);
+    this.mermaidDir = vscode.Uri.joinPath(this.extensionUri, ...MERMAID);
     /* The plan's tab draws the plan with the same markdown-it, highlight.js and icons. */
     this.previewDirs = { mdDir, hlDir, iconDir };
     /* The history list draws its rows with the session list's row (src/page/session-row.js), beside the chat pages. */
@@ -792,7 +797,7 @@ class ChatPanel {
     if (!adopt) {
       webview.options = {
         enableScripts: true,
-        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir],
+        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir, this.mermaidDir],
       };
     }
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
@@ -864,6 +869,11 @@ class ChatPanel {
     const icons = iconDir && iconDir.fsPath && fs.existsSync(path.join(iconDir.fsPath, 'codicon.css'))
       ? `<link rel="stylesheet" href="${webview.asWebviewUri(this.vscode.Uri.joinPath(iconDir, 'codicon.css'))}">\n`
       : '';
+    /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
+    const mm = this.mermaidDir;
+    const mermaid = mm && mm.fsPath && fs.existsSync(path.join(mm.fsPath, 'mermaid.tiny.js'))
+      ? ` data-library="${webview.asWebviewUri(this.vscode.Uri.joinPath(mm, 'mermaid.tiny.js'))}"`
+      : '';
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
     const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
@@ -887,7 +897,7 @@ class ChatPanel {
        approval mode's button where the mode is (codex-chrome.js). */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
-    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
+    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
@@ -919,8 +929,13 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
+<link rel="stylesheet" href="${media('claude-tool-notes.css')}">
+<link rel="stylesheet" href="${media('claude-cloud.css')}">
+<link rel="stylesheet" href="${media('claude-chrome.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
+<link rel="stylesheet" href="${media('mermaid-view.css')}">
+<link rel="stylesheet" href="${media('agent-map-detail.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -941,7 +956,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
   <div id="dock">
     <button id="toBottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>${icon('arrow-down')}</button>
     <div id="infoBox" role="dialog" hidden></div>
-    <div id="subMenu" role="menu" aria-label="Whose rows to show" tabindex="-1" hidden></div>
+    <div id="subMenu" role="menu" aria-label="Whose messages to show" tabindex="-1" hidden></div>
     <div id="ctxBox" role="dialog" aria-label="Context usage" hidden></div>
     <div id="queued"></div>
     <div id="note" hidden></div>
@@ -959,13 +974,13 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
         ${modelPill}
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
-        <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>
+        <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Remove from message" aria-label="Remove from message" hidden>×</button></span>
         ${ideCtx}
         <span class="spacer"></span>${infoSound}
         <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
-        <button id="send" class="send-btn empty" type="submit" title="Send (Enter)" aria-label="Send">${icon('arrow-up')}</button></span>
+        <button id="send" class="send-btn empty" type="submit" title="Send message" aria-label="Send message">${icon('arrow-up')}</button></span>
       </div>
     </form>
   </div>
@@ -985,13 +1000,21 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
+<script src="${media('claude-tool-notes.js')}"></script>
+<script src="${media('claude-cloud.js')}"></script>
+<script src="${media('claude-slash-dialog.js')}"></script>
+<script src="${media('claude-chrome.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
+<script src="${media('agent-map-detail.js')}"></script>
+<script src="${media('notice-queue.js')}"></script>
 <script src="${media('view-state.js')}"></script>
+<script src="${media('focus-view.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
+<script src="${media('mermaid-view.js')}"${mermaid}></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -1300,7 +1323,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       .then((got) => {
         if (this.disposed) return;
         const older = historyFor(got).events;
-        if (!older.length) throw new Error('No earlier messages could be read.');
+        /* None read: the page says so as Claude Code's panel does, and no longer offers them. */
+        if (!older.length) { if (this.ready && !this.disposed) this.post({ type: 'earlier', ok: false, none: true }); return; }
         if (!this.state.earlier || this.state.earlier.before !== before || !this.events) return;
         const events = withEarlier(older, this.events);
         if (!events) return;
@@ -1800,9 +1824,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'attachPicked', images, ...(documents.length ? { documents } : {}), ...(refused.empty.length || refused.unsupported.length ? { refused } : {}) });
   }
 
-  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
-  /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and the
-     page says which (mentionRules.misreadByClaude), as Claude Code's panel does. */
+  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string, dropped?: true }. */
+  /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and a
+     VS Code warning says which (mentionRules.misreadByClaude), as Claude Code's panel does: one for each path a drop on
+     the page (`dropped`) left out, else one for them all. */
   compose(payload) {
     if (this.disposed || !payload) return;
     /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
@@ -1821,8 +1846,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       const refused = refs.filter((r) => mentionRules.misreadByClaude(r.rel)).map((r) => r.rel);
       if (refused.length) {
         refs = refs.filter((r) => !mentionRules.misreadByClaude(r.rel));
-        const note = { type: 'note', text: mentionRules.misreadNote(refused) };
-        if (this.ready) this.post(note); else this.waiting.push(note);
+        const notes = payload.dropped === true ? refused.map((p) => mentionRules.misreadNote([p])) : [mentionRules.misreadNote(refused)];
+        for (const text of notes) Promise.resolve(noticeTime.warning(this.vscode, text)).catch(() => {});
         if (!refs.length && !draft) return;
       }
     }
@@ -2585,13 +2610,14 @@ ${hl}<script src="${media('kit.js')}"></script>
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
-        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, command: part === 'input' && /^\s*\{\s*"command"/.test(text) }).catch((err) => this.showError(err));
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
         break;
       }
-      /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */
+      /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
+         editor of its own, as the Claude Code panel opens a fetch's output. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
-        if (item) codexTimeline.openPlan(this.vscode, fetchedText(item)).catch((err) => this.showError(err));
+        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} OUT`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
         break;
       }
       /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
@@ -2638,7 +2664,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'info':
         if (!this.info) break;
         Promise.resolve().then(() => this.info()).then(
-          (rows) => this.post({ type: 'info', rows: this.titled((Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) }))) }),
+          (rows) => this.post({ type: 'info', rows: (Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) })) }),
           (err) => this.post({ type: 'info', rows: [], error: (err && err.message) || String(err) }));
         break;
       /* What fills the context window, for the box over the context ring when it opens. */
@@ -2771,7 +2797,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;
         Promise.resolve().then(() => this.addFiles(paths)).then((r) => {
-          if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs });
+          if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs, dropped: true });
           if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
         }).catch((err) => this.showError(err));
         break;
@@ -2814,7 +2840,8 @@ ${hl}<script src="${media('kit.js')}"></script>
           if (input) this.showReviewed(requestId);
           /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
           const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
-          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}) };
+          /* An allow the page gives after the user read a request's message to its end says so (readToEnd). */
+          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}), ...(msg.readToEnd === true ? { readToEnd: true } : {}) };
           Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
@@ -2932,6 +2959,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         else if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
         break;
       }
+      /* A reply's diagram, from its Open diagram in editor (media/mermaid-view.js): in a tab of its own, in the
+         conversation's group when it is in a tab. */
+      case 'openDiagram':
+        try { require('../host/diagram-tab').open(this.vscode, msg, this.panel && this.panel.viewColumn); } catch (err) { this.logLine(`the diagram's tab did not open: ${err && err.message}`); }
+        break;
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);
@@ -3096,15 +3128,6 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
   }
 
-  /* The information box's rows; a Codex conversation's with its title first, as Codex Plus's box has it, unless they
-     name it. Claude Code Plus's box starts with the session, so the other conversations' rows go as they are. */
-  titled(rows) {
-    if (!this.conversation || this.conversation.engine !== 'codex' || rows.some((r) => r.label === 'Title')) return rows;
-    let title = '';
-    try { title = String(vm.head(this.state).title || (this.conversation && this.conversation.title) || '').trim(); } catch (_) { title = ''; }
-    return title ? [{ label: 'Title', value: title }, ...rows] : rows;
-  }
-
   /* Download image in the page's larger view of a reply's image: saves the image it shows (a data: URL, checked to be
      the image it says) where the user picks, under `name` in the conversation's folder to start with. */
   async saveImage(dataUrl, name) {
@@ -3173,6 +3196,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${itemId}/edit-after/${name}` });
     putDiffDoc(left, sides.before);
     putDiffDoc(right, sides.after);
+    /* The changed parts alone show without line numbers, which would be those of the pieces rather than of the file. */
+    if (!sides.whole) await asChangedParts(this.vscode, [left, right]);
+    if (this.disposed) return;
     const who = this.state.engine === 'claude' ? 'Claude' : AGENT_NAMES[this.state.engine] || 'Agent';
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
