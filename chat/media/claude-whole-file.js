@@ -1,0 +1,35 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A write of a whole file on a Claude Code or OpenCode page, as the Claude Code panel's new look draws a new file in a
+ * call's row and in its request card: the file's text with the number of each line, no fill on its lines and no plus
+ * sign before them (claude-whole-file.css). The page draws a change with it in drawChange (media/chat.js); the tests
+ * require this file; the page loads it as window.ClaudeWholeFile before chat.js.
+ *
+ * A write's change is a whole file's text when it is of kind 'write' and all its lines are added: the lines of the
+ * call's input, or of its request's texts when there was no file before it (src/ui/view-model.js changeOf,
+ * changeOfTexts). They are the file's from its first line, and the numbers the request's texts give them are those.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ClaudeWholeFile = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  /* The fewest columns the numbers take, as in the panel. */
+  const MIN_DIGITS = 2;
+
+  /* `change` drawn as a whole file: { change, digits }, `change` a copy with each line numbered as it stands in the file
+     and `digits` the columns the widest of those numbers takes, at least MIN_DIGITS. null for any other change. */
+  function wholeFile(change) {
+    const rows = change && change.kind === 'write' && Array.isArray(change.rows) ? change.rows : [];
+    if (!rows.length || !rows.every((r) => r && r.k === '+')) return null;
+    const numbered = rows.map((r, i) => (Number.isInteger(r.n) && r.n > 0 ? r : { ...r, n: i + 1 }));
+    const widest = numbered.reduce((m, r) => Math.max(m, r.n), 0);
+    return { change: { ...change, rows: numbered }, digits: Math.max(MIN_DIGITS, String(widest).length) };
+  }
+
+  return { wholeFile, MIN_DIGITS };
+}));

@@ -2595,6 +2595,9 @@
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
+  /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
+     its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
+  const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -3976,6 +3979,9 @@
      fills the text of row i in colour (claude-card-diff.js painter). */
   function drawChange(box, change, split = false, signOf = null, painter = null) {
     if (!change) { box.replaceChildren(); return; }
+    /* A whole file's text (WF), never side by side. WF is undeclared where a check runs drawChange on its own. */
+    const whole = typeof WF !== 'undefined' && WF ? WF.wholeFile(change) : null;
+    if (whole) { change = whole.change; split = false; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -3992,7 +3998,8 @@
       rows.push(row);
     }
     /* Only the rows scroll, so that the count of those left out shows under them. */
-    const list = el('div', 'diff-rows');
+    const list = el('div', whole ? 'diff-rows whole-file' : 'diff-rows');
+    if (whole) list.style.setProperty('--digits', String(whole.digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
