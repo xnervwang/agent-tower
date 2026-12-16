@@ -326,5 +326,7 @@
 { "id": "walkthrough-room", "what": "Open Walkthrough beside the chat tabs' locked group, where VS Code opens it in a new group of half the editor area and leaves out a step's picture at 950 pixels or less: that group is maximized, so the first step's picture shows, and going back to the chat tabs' group puts both groups on the screen again",
   "steps": ["walkthrough"], "looks": ["walkthrough-01-first-step"], "settings": [], "commands": ["agentTower.chat.openWalkthrough"], "views": [] },
 { "id": "outside-run-row-after", "what": "Once an opencode run that continued a conversation open here ends, its session list row stops running there and stops counting the run as a second process within moments, as the tab's banner goes, rather than at the list's next reading of the processes",
-  "steps": ["outside-run"], "looks": ["or3b-row-after-run"], "settings": [], "commands": [], "views": [] }
+  "steps": ["outside-run"], "looks": ["or3b-row-after-run"], "settings": [], "commands": [], "views": [] },
+{ "id": "restored-tab-supervised", "what": "A chat tab VS Code brought back behind another after a reload, with no page yet, counts as open in the Supervisor panel: with the other conversation in front the panel lists it among the open conversations and a tick there makes the one in front its lead, with the conversations in this window and in the conversation host alike",
+  "steps": ["restored-supervisor"], "looks": ["rs1-restored-tab-ticked", "rs2-restored-tab-ticked-hosted"], "settings": [], "commands": [], "views": [] }
 ]
