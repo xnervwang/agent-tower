@@ -66,5 +66,7 @@ test('the walkthrough of the chat pages, and Open Walkthrough, which opens it', 
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) assert.ok(welcome.description.includes(agent), `the first step names ${agent}`);
   assert.match(start.description, /\(command:agentTower\.chat\.newConversation\)/);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.openWalkthrough' && c.title === 'Open Walkthrough'));
-  assert.match(INDEX, /executeCommand\('workbench\.action\.openWalkthrough',\n\s*`\$\{context\.extension \? context\.extension\.id : 'xnervwang\.agent-tower'\}#agentTower\.chatWalkthrough`, false\)/);
+  assert.match(INDEX, /openWalkthrough\(vscode,\n\s*`\$\{context\.extension \? context\.extension\.id : 'xnervwang\.agent-tower'\}#agentTower\.chatWalkthrough`\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'src', 'host', 'walkthrough.js'), 'utf8'), /executeCommand\('workbench\.action\.openWalkthrough', id, false\)/,
+    'by VS Code\'s Open Walkthrough in the active group, as Claude Code\'s');
 });

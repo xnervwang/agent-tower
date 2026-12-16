@@ -165,6 +165,7 @@ const { ownDomain } = require('./src/claude-workplan/pythons');
 const { writeAtomic } = require('./src/shared/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 const { findBarTab } = require('./src/host/find-bar-tab');
+const { openWalkthrough } = require('./src/host/walkthrough');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
@@ -2688,9 +2689,10 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
        session list's rows, Open Conversation, which opens the one picked in the sidebar. */
-    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough. */
-    vscode.commands.registerCommand(`${brand.prefix}.openWalkthrough`, () => vscode.commands.executeCommand('workbench.action.openWalkthrough',
-      `${context.extension ? context.extension.id : 'xnervwang.agent-tower'}#agentTower.chatWalkthrough`, false)),
+    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough, given the room
+       to show its pictures beside the chat tabs' locked group (src/host/walkthrough.js). */
+    vscode.commands.registerCommand(`${brand.prefix}.openWalkthrough`, () => openWalkthrough(vscode,
+      `${context.extension ? context.extension.id : 'xnervwang.agent-tower'}#agentTower.chatWalkthrough`)),
     /* The sidebar's history button: a second press closes the list, as Claude Code's Hide does. */
     vscode.commands.registerCommand(`${brand.prefix}.showHistory`, async () => {
       await sidebar.show();
