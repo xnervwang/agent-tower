@@ -10,7 +10,8 @@
  * beside its fold and close buttons, each not yet answered after a small ring, the one shown underlined, and no title;
  * the question is in bold at 14px, its choices have no frames, and while none is picked Next question cannot be
  * pressed; the call's row in the log is named "2 questions". An answer picked on the first goes on to the second by
- * itself, and the main button says "Submit answers · 1 of 2 answered"; back on the first, its header has a tick and
+ * itself, and the main button says "Submit answers" with "1 of 2 answered" at its right end and no dot between them;
+ * back on the first, its header has a tick and
  * the main button, Next question, holds "1 of 2 answered" at its right end. The second's last choice is Other, a choice
  * like the others whose box, "Type your answer…", shows once it is picked and counts once it has words. Answered, the
  * row in the log is still named "2 questions" and holds the form with the answers ticked, and the model's reply names
@@ -81,6 +82,7 @@ function readCard() {
       picked: !!other.querySelector('input[type="radio"]:checked'), box: shown(box), placeholder: box ? box.placeholder : '', words: box ? box.value : '' } : null,
     submit: submit ? text(submit) : '', submitOff: !!submit && submit.disabled === true, dot: !!submit && /·/.test(`${submit.textContent} ${drawn}`),
     count: count && shown(count) ? text(count) : '', countInSubmit: !!count && !!submit && submit.contains(count),
+    countAtRight: !!count && !!submit && submit.getBoundingClientRect().right - count.getBoundingClientRect().right <= 24,
   };
 }
 
@@ -135,8 +137,8 @@ async function run(t) {
     check(!!moved && moved.tabs[0].answered && moved.tabs[1].active, 'picking Tea answers Drink and goes on to Which color? by itself', moved || await cardNow());
     check(!!moved && moved.tabs[0].tick && !moved.tabs[0].ring && moved.tabs[1].ring && moved.tabs[1].underlined && !moved.tabs[0].underlined,
       'Drink now has a tick in place of its ring, and Color, the one shown, is underlined', moved && moved.tabs);
-    check(!!moved && moved.submit.startsWith('Submit answers') && moved.count === '1 of 2 answered' && moved.countInSubmit && moved.dot,
-      'the main button says "Submit answers · 1 of 2 answered"', moved && { submit: moved.submit, count: moved.count, inside: moved.countInSubmit, dot: moved.dot });
+    check(!!moved && moved.submit.startsWith('Submit answers') && moved.count === '1 of 2 answered' && moved.countInSubmit && moved.countAtRight && !moved.dot,
+      'the main button says "Submit answers" with "1 of 2 answered" at its right end, and no dot between them', moved && { submit: moved.submit, count: moved.count, inside: moved.countInSubmit, right: moved.countAtRight, dot: moved.dot });
     await f.locator('.question.docked .q-tab', { hasText: 'Drink' }).first().click();
     const back = await card((r) => r.question === 'Which drink?');
     check(!!back && back.submit.startsWith('Next question') && !back.submitOff && back.count === '1 of 2 answered' && back.countInSubmit,
