@@ -42,9 +42,11 @@ const accountOf = (m) => {
   };
 };
 
-/* A stand-in program that runs the model set_model last named. Each get_context_usage is answered for the model it ran
-   when it was asked, at once or, while hold() is on, when release() lets the answers held back go in order; `refuse`
-   answers each with an error, as an older program does. */
+const SID = '7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7';
+/* A stand-in program that runs the model set_model or a `/model <name>` message last named; a /model message is run as
+   Claude Code 2.1.347 runs its local command, a turn with no model call. Each get_context_usage is answered for the model
+   it ran when it was asked, at once or, while hold() is on, when release() lets the answers held back go in order;
+   `refuse` answers each with an error, as an older program does. */
 function standIn({ refuse = false } = {}) {
   const st = { asked: [], held: [], holding: false, current: BASE };
   st.hold = () => { st.holding = true; };
@@ -54,12 +56,26 @@ function standIn({ refuse = false } = {}) {
     c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.pid = 65200;
     const out = (m) => { if (!c.stdout.writableEnded) c.stdout.write(`${JSON.stringify(m)}\n`); };
     const ok = (id, response) => out({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
+    const modelCommand = (m, name) => {
+      out({ type: 'command_lifecycle', command_uuid: m.uuid, state: 'started', session_id: SID });
+      out({ type: 'system', subtype: 'init', session_id: SID, model: st.current, permissionMode: 'default', tools: [], cwd: '/w' });
+      st.current = name;
+      const said = `Set model to \`${name}\` for this session only`;
+      out({ type: 'assistant', message: { model: '<synthetic>', id: 'syn-1', role: 'assistant', content: [{ type: 'text', text: said }] }, parent_tool_use_id: null,
+        local_command_source: `<local-command-stdout>${said}</local-command-stdout>`, local_command_run: { command: 'model', args: name }, session_id: SID, uuid: 'out-1' });
+      out({ type: 'user', message: { role: 'user', content: `<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>${name}</command-args>` },
+        session_id: SID, uuid: m.uuid, isReplay: true });
+      out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 0, result: said, total_cost_usd: 0, usage: {}, session_id: SID });
+      out({ type: 'command_lifecycle', command_uuid: m.uuid, state: 'completed', session_id: SID });
+    };
     let buf = '';
     c.stdin.on('data', (d) => {
       buf += d;
       for (let i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n')) {
         const m = JSON.parse(buf.slice(0, i));
         buf = buf.slice(i + 1);
+        const typed = m.type === 'user' ? /^\/model\s+(\S+)$/.exec(String(m.message.content[0].text || '')) : null;
+        if (typed) modelCommand(m, typed[1]);
         if (m.type !== 'control_request') continue;
         const req = m.request;
         if (req.subtype === 'initialize') {
@@ -121,6 +137,17 @@ test('a switch of model reads the window the program now counts in, in brief, an
   await c.setModel(`claude/${BASE}`);
   await until((evs) => accounts(evs).length === 2, 'the window of the model without its mark');
   assert.deepEqual(accounts(events)[1], { type: 'context', window: 200000, autoCompactAt: 167000, model: BASE, modelId: `claude/${BASE}` });
+});
+
+test('a /model message that switches to the [1m] version reads the window once its turn has ended', async (t) => {
+  const fake = standIn();
+  const { c, events, until } = open(t, fake);
+  await c.start();
+  await c.send(`/model ${LONG}`);
+  await until((evs) => accounts(evs).length === 1, 'the window after the /model turn');
+  assert.deepEqual(fake.asked, [{ detail: 'summary', model: LONG }]);
+  assert.deepEqual(accounts(events)[0], { type: 'context', window: 1000000, autoCompactAt: 967000, model: LONG, modelId: `claude/${LONG}` });
+  assert.equal(c.getModel(), `claude/${LONG}`, 'the conversation runs the model it named');
 });
 
 test('an answer that comes after the next switch is let go; a program that does not answer, or none running, gives nothing', async (t) => {
