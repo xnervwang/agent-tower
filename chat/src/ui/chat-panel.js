@@ -916,6 +916,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
+<link rel="stylesheet" href="${media('claude-cloud.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
@@ -982,6 +983,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
+<script src="${media('claude-cloud.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('learn.js')}"></script>
@@ -2810,7 +2812,8 @@ ${hl}<script src="${media('kit.js')}"></script>
           if (input) this.showReviewed(requestId);
           /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
           const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
-          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}) };
+          /* An allow the page gives after the user read a request's message to its end says so (readToEnd). */
+          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}), ...(msg.readToEnd === true ? { readToEnd: true } : {}) };
           Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
