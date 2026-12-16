@@ -109,7 +109,7 @@ test('with Codex\'s IDE context switch off nothing of the editor goes with a mes
 
 test('a Codex page\'s + says Add files and more with its key, and an image chip\'s × reads as on the other pages', () => {
   assert.match(PAGE, /if \(CX\) \{ attachBtn\.title = 'Add files and more \(@\)'; attachBtn\.setAttribute\('aria-label', 'Add files and more'\); \}/);
-  assert.match(PAGE, /x\.title = 'Remove this image';\n\s*x\.dataset\.remove = `img:\$\{img\.id\}`;/);
+  assert.match(PAGE, /x\.title = 'Remove attachment';\n\s*x\.setAttribute\('aria-label', `Remove attachment \$\{imageLabel\(img\)\}`\);\n\s*x\.dataset\.remove = `img:\$\{img\.id\}`;/);
 });
 
 test('every page has ℹ and ♪ after the spacer, at the right, as the Claude Code panel has them', () => {

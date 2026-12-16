@@ -8274,6 +8274,13 @@
       }
       out.push(subFold(`${e.key}:tools`, `Tool calls (${tools.length})`, [list], true));
     }
+    /* One that ended whose call is in the log with none of its steps, its transcript not read (gone, or never written),
+       says so where its steps would be, in the words of the Claude Code panel's details. */
+    if (AGENT !== 'Codex' && row && e.ended && !(child && ((child.entries || []).length || child.dropped))) {
+      const none = el('div', 'map-sub-none', 'This agent’s transcript isn’t available.');
+      none.setAttribute('role', 'status');
+      out.push(none);
+    }
     const acts = el('div', 'map-acts');
     /* The Claude Code panel's details have no way to the call; without this one the map would have none. */
     if (row) {
@@ -9982,7 +9989,10 @@
       thumb.alt = img.name;
       const x = el('button', 'att-remove', '×');
       x.type = 'button';
-      x.title = 'Remove this image';
+      /* The words of Claude Code's panel on every agent's page: the tooltip, and the chip's name after it for a screen
+         reader. */
+      x.title = 'Remove attachment';
+      x.setAttribute('aria-label', `Remove attachment ${imageLabel(img)}`);
       x.dataset.remove = `img:${img.id}`;
       chip.append(thumb, el('span', 'att-name', imageLabel(img)), x);
       chip.title = img.name;
@@ -9993,7 +10003,8 @@
       const chip = el('span', 'att-chip att-document');
       const x = el('button', 'att-remove', '×');
       x.type = 'button';
-      x.title = 'Remove this file';
+      x.title = 'Remove attachment';
+      x.setAttribute('aria-label', `Remove attachment ${doc.name}`);
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
       chip.append(icon('file'), el('span', 'att-name', doc.name), x);
