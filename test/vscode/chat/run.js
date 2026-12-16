@@ -4186,6 +4186,10 @@ async function main() {
        a declaration, a changed number in the strong ink, on the request cards, the calls' rows and a code block, in a
        dark and a light theme, on the stand-in claude program (lib/claude-code-kinds.js). */
     if (!real && step('claude-code-kinds')) await require('./lib/claude-code-kinds').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The prompt cache's clock once the cache is cold, its icon alone in a box 20 by 26 pixels as the Claude Code panel's
+       new look draws it, after the context ring under the message box of a Claude Code page in a side bar 240, 300 and
+       344 pixels wide, in a dark and a light theme, on the fake backend (lib/claude-cache-clock-room.js). */
+    if (!real && step('claude-cache-clock-room')) await require('./lib/claude-cache-clock-room').run({ page, call, ext, check, shot, until, sleep, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
