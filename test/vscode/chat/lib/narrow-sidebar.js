@@ -130,7 +130,7 @@ async function run(t) {
     ed.selection = new vscode.Selection(2, 0, 4, 10); return true;`, file);
   const unselect = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;');
 
-  // NS1. A Claude Code page in the side bar, its prompt cache warm, no lines selected, in its first mode, Manual.
+  // NS1. A Claude Code page in the side bar, its prompt cache warm, no lines selected, in Manual.
   await setEngine('claude');
   const standby = await until(async () => ((await state()) || {}).standby || null, 20000);
   let f = standby ? await inView('#input', 30000, 'Claude Code') : null;
@@ -142,6 +142,12 @@ async function run(t) {
   const signIn = f.locator('.signin-root:visible');
   if (await until(async () => ((await signIn.count()) > 0) || null, 5000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
   check(!!await until(async () => ((await signIn.count()) === 0) || null, 5000), "the page's message box shows, its sign-in page put away", await signIn.count());
+  /* Manual, whatever mode the page starts in: its words are the ones the row is laid out for here. */
+  const modeNow = () => f.evaluate(() => { const s = document.getElementById('mode'); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : ''; });
+  if ((await until(async () => ((await f.locator('#mode:visible').count()) > 0) || null, 10000)) && (await modeNow()) !== 'Manual') {
+    await f.selectOption('#mode', { label: 'Manual' }).catch(() => {});
+  }
+  check(!!await until(async () => ((await modeNow()) === 'Manual') || null, 10000), 'the page is in Manual', await modeNow());
   await cache(Date.now());
   await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'warm'; }), 10000);
   const row = (test) => until(async () => { const r = await f.evaluate(rowNow); return test(r) ? r : null; }, 10000);
