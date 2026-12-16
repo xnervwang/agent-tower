@@ -5,15 +5,18 @@
 'use strict';
 /*
  * A long paste sent with a Claude Code message (a DocumentAttachment marked `pasted`; src/engines/claude/
- * attachments.js, conversation.js contentOf() and its write, history.js), as Claude Code's own panel sends one: not a
- * document block but a text block of the paste in the document's place, the message listing each paste in its
- * inline_pastes, in order, so that the program marks them as pasted for the model; a message whose last text block is
- * a paste ends with an empty text block. The userMessage's 'document' attachment of a paste carries its whole text,
- * live and held. A kept message gives each paste back as Claude Code keeps it, wrapped in <pasted_content> marks: while
- * the message's text is over 50000 characters, the pastes that begin its text blocks are Pasted text attachments with
- * their text, and every other paste shows as its text alone. A text file or an editor's text that is not a paste goes
- * as a document block, as before. Records and messages are shaped like those of Claude Code 2.1.347 run with
- * stream-json, with made-up ids and words; the program is a stand-in in this process.
+ * attachments.js, conversation.js contentOf() and its write, history.js, mapper.js, sessions.js), as Claude Code's own
+ * panel sends one: not a document block but a text block of the paste in the document's place, the message listing
+ * each paste in its inline_pastes, in order, so that the program marks them as pasted for the model; a message whose
+ * last text block is a paste ends with an empty text block. The userMessage's 'document' attachment of a paste carries
+ * its whole text, live and held. A kept message gives each paste back as Claude Code keeps it, wrapped in
+ * <pasted_content> marks: while the message's text is over 50000 characters, the pastes that begin its text blocks are
+ * Pasted text attachments with their text, and every other paste shows as its text alone; so does a message the
+ * program replays that was not sent here (mapper.js), and the title a conversation takes from its first message has
+ * each paste as its text, without the marks (sessions.js). A text file or an editor's text that is not a paste goes as
+ * a document block, as before.
+ * Records and messages are shaped like those of Claude Code 2.1.347 run with stream-json, with made-up ids and words;
+ * the program is a stand-in in this process.
  */
 const fs = require('fs');
 const path = require('path');
@@ -238,5 +241,56 @@ module.exports = async ({ eq, tmp, root }) => {
     const sel = `<ide_selection>The user selected the lines 1 to 2 from /w/a.js:\n${kept('abcd', LONG)}\n\nThis may or may not be related to the current task.</ide_selection>`;
     eq(A.pastesRestored([{ type: 'text', text: sel }, { type: 'text', text: 'Hm.' }]).map((b) => b.text === sel), [true, false], 'the lines selected in the editor are not looked into');
     eq([A.pastesRestored(`x${kept('abcd', SHORT)}y`), A.pastesRestored(undefined)], [`x${SHORT}y`, undefined], 'words kept as a string show each paste as its text; no content is none');
+  }
+
+  /* ---------- a message the program replays that was not sent here: its pastes as a replay of the transcript ---------- */
+  {
+    const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
+    /* A fresh mapper for each replay, so that each is the first message it sees. */
+    const replayed = (uuid, content) => M.createMapper({ now: () => T0, durable: () => [], newTurnId: () => 'own-1', claudeDir: () => '' })
+      .feed({ type: 'user', message: { role: 'user', content }, session_id: SID, parent_tool_use_id: null, uuid, isReplay: true })
+      .filter((e) => e.type === 'userMessage').map((e) => [e.text, e.attachments]);
+    eq(replayed('x1', [{ type: 'text', text: kept('a1b2', LONG) }, { type: 'text', text: 'Summarize it.' }]), [['Summarize it.', [pasted(keptBody(LONG))]]],
+      'a replayed message sent elsewhere, over 50000 characters, shows its words and its paste as a Pasted text attachment with the paste\'s text, as a replay of the transcript does');
+    eq(replayed('x2', [{ type: 'text', text: kept('c3d4', SHORT) }, { type: 'text', text: 'What is it?' }]), [[`${SHORT}\nWhat is it?`, undefined]],
+      'one of 50000 characters or fewer shows its paste in the words, without the marks');
+    eq(replayed('x3', [{ type: 'text', text: `Look at this: ${kept('1d2e', LONG)}\n thanks` }]), [[`Look at this: ${keptBody(LONG)} thanks`, undefined]],
+      'and a paste in the midst of the words stays in them, without the marks');
+    eq(replayed('x4', [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG } }, { type: 'text', text: kept('7a7b', LONG) }, { type: 'text', text: 'Look.' }])
+      .map(([t, a]) => [t, a.map((x) => `${x.kind} ${x.name}`)]), [['Look.', ['image image 1', 'document Pasted text']]], 'its image comes before the Pasted text');
+  }
+
+  /* ---------- the title a conversation takes from its first message: a paste as its text, without the marks ---------- */
+  {
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const dir = tmp('claude-pasted-titles');
+    let n = 0;
+    /* The title of a transcript whose first message has `content`, and where it comes from. */
+    const titleOf = (content) => {
+      const id = `5d4c3b2a-1f0e-4d9c-8b7a-6e5d4c3b2a${String(++n).padStart(2, '0')}`;
+      const file = path.join(dir, `${id}.jsonl`);
+      const recs = [
+        { type: 'user', message: { role: 'user', content }, timestamp: '2026-12-16T05:10:00.000Z', cwd: '/w', sessionId: id, uuid: `${id.slice(0, 30)}aaaaaa`, parentUuid: null },
+        { type: 'assistant', message: { role: 'assistant', model: MODEL, id: `m-${n}`, content: [{ type: 'text', text: 'ok' }] }, timestamp: '2026-12-16T05:10:05.000Z', cwd: '/w',
+          sessionId: id, uuid: `${id.slice(0, 30)}bbbbbb`, parentUuid: `${id.slice(0, 30)}aaaaaa` },
+      ];
+      fs.writeFileSync(file, recs.map((r) => JSON.stringify(r)).join('\n') + '\n');
+      const s = S.summarize(file);
+      return s ? [s.title, s.titleFrom] : null;
+    };
+    eq(titleOf([{ type: 'text', text: kept('abcd', SHORT) }, { type: 'text', text: 'What is it?' }]), ['short paste line one line two line three What is it?', 'prompt'],
+      'a first message with a paste is titled with the paste\'s text and then the words, as Claude Code\'s panel takes a title, not with the words alone');
+    eq(titleOf([{ type: 'text', text: kept('abcd', 'a <= b\nc') }, { type: 'text', text: 'Check.' }]), ['a <= b c Check.', 'prompt'],
+      'a paste with a < in it leaves none of the marks in the title');
+    eq(titleOf([{ type: 'text', text: kept('abcd', SHORT) }, { type: 'text', text: '' }]), ['short paste line one line two line three', 'prompt'],
+      'a first message of a paste alone is titled with the paste');
+    const MEDIUM = `MEDIUM ${'river stone '.repeat(400)}`;
+    const [long] = titleOf([{ type: 'text', text: kept('abcd', MEDIUM) }, { type: 'text', text: 'Go.' }]);
+    eq([long.length, long.startsWith('MEDIUM river stone river'), long.endsWith('\u2026'), long.includes('pasted_content')], [200, true, true, false],
+      'a long paste gives the title its start, cut at 200 characters with an ellipsis, and no mark');
+    eq(titleOf([{ type: 'text', text: `Look at ${kept('abcd', SHORT)}\n please` }]), ['Look at short paste line one line two line three please', 'prompt'],
+      'a paste in the midst of the words is its text in the title');
+    eq(titleOf([{ type: 'text', text: 'Fix the <b>build</b> now' }]), ['Fix the now', 'prompt'],
+      'words without a paste are titled as before: a tag and what it holds are left out');
   }
 };

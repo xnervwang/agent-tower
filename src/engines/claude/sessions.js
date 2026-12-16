@@ -63,6 +63,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { userText, NOTICE_HEAD } = require('./mapper');
+const { unwrapPastes } = require('./attachments');
 const { startOf, sameStart, isAlive: processAlive, descendsFrom } = require('./processes');
 const { claudeRecordElsewhere } = require('./machine');
 const history = require('./history');
@@ -547,11 +548,15 @@ function wordsOf(text) {
 }
 
 /* The words a typed record gives the conversation for a title: of a message from another conversation, or of one a
-   supervisor passed on, the message without its first line (wordsOf); none from a notice. */
+   supervisor passed on, the message without its first line (wordsOf); none from a notice. A paste in a text block
+   counts as its text, without the marks Claude Code keeps it in (attachments.js unwrapPastes()), as Claude Code's
+   panel names a conversation. */
 function promptOf(rec) {
-  const text = userText(contentOf(rec));
+  const content = contentOf(rec);
+  const text = userText(content);
   if (!messageFrom(text.replace(/^\s+/, '')) && !byUser(text)) return '';
-  const line = wordsOf(text).replace(/<[^>]+>[^<]*<\/[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const words = userText(Array.isArray(content) ? content.map((b) => (b && b.type === 'text' ? { ...b, text: unwrapPastes(b.text) } : b)) : unwrapPastes(content));
+  const line = wordsOf(words).replace(/<[^>]+>[^<]*<\/[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   return line.length > MAX_PROMPT ? line.slice(0, MAX_PROMPT - 1) + '…' : line;
 }
 
