@@ -4056,6 +4056,10 @@ async function main() {
        gives it, the model the Default resolves to once Default is picked, in a dark and a light theme, on the stand-in
        claude program (lib/claude-map-model-name.js). */
     if (!real && step('claude-map-model-name')) await require('./lib/claude-map-model-name').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's question about a folder it does not trust on the side bar's empty Claude Code page, asked once the
+       page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-trust-line.js). */
+    if (!real && step('claude-trust-line')) await require('./lib/claude-trust-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Claude Code's Sandbox dialog scrolling inside as the Status dialog does, 600px wide, and the keys that scroll both,
        in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-sandbox-scroll.js). */
     if (!real && step('claude-sandbox-scroll')) await require('./lib/claude-sandbox-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
