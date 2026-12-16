@@ -197,7 +197,7 @@ test('a code block stays plain past the bounds the Claude Code panel colours wit
 });
 
 test("the page draws an edit's row with the painter on a Claude Code or OpenCode page, and a Claude Code reply's code blocks in its kinds", () => {
-  assert.match(PAGE, /const split = !!change && change\.rows\.some\(\(r\) => r\.k === '-'\);\n\s*drawChange\(entry\.diffBox, change, split, RC \? RC\.signOf : null\);\n\s*const painter = rowPainter\(change\);\n\s*if \(painter\) CD\.whenSeen\(entry\.diffBox, \(\) => \{ if \(entry\.change === change\) drawChange\(entry\.diffBox, change, split, RC \? RC\.signOf : null, painter\); \}, window\.IntersectionObserver\);/,
+  assert.match(PAGE, /const painter = rowPainter\(change\);\n\s*let paint = null;\n\s*const draw = \(\) => drawChange\(entry\.diffBox, change, split\(\), RC \? RC\.signOf : null, paint && \(\(\) => paint\)\);\n\s*draw\(\);\n\s*if \(painter\) CD\.whenSeen\(entry\.diffBox, \(\) => \{ if \(entry\.change === change\) \{ paint = painter\(change\.rows\); draw\(\); \} \}, window\.IntersectionObserver\);/,
     'a row is drawn at once, a line removed marked with the minus sign its request card uses, and coloured once it is in view, unless its change has been replaced by then');
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('not-applied', !!CD && !!change && CD\.rowNotApplied\(item\)\);/);
