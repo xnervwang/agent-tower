@@ -1453,8 +1453,11 @@ function createConversation(opts) {
     /* A process an earlier window left goes on with its turn: this one starts after it, so that one process runs the
        conversation. */
     if (opts.processes) {
-      let still = [];
-      try { still = await opts.processes.settle(id, { waiting: () => setStatus('working') }); } catch (_) { still = []; }
+      let still = [], waited = false;
+      try { still = await opts.processes.settle(id, { waiting: () => { waited = true; setStatus('working'); } }); } catch (_) { still = []; }
+      /* The conversation was working for that process only: a start that no message asked for (a page that opens it)
+         leaves it idle again, unless the turn that process ran is still being followed (followLeft()). */
+      if (waited && !current && !leftTurn && conv.status === 'working') setStatus('idle');
       if (still.length) {
         throw Object.assign(new Error(`A Claude Code process that an earlier window started (pid ${still.join(', ')}) is still running this conversation's turn; it goes on there, and this tab can continue the conversation once it ends.`), { code: 'elsewhere' });
       }
@@ -2282,10 +2285,20 @@ function createConversation(opts) {
         }
       } finally { replaying = false; }
     };
+    /* The process the processes file names may be a launcher (a wrapper script): what is stopped is the claude process
+       at or under it that has the conversation open (sessions.js openProcesses), as Stop the old process stops one. */
+    const stopLeft = (pid) => {
+      const { descendsFrom } = require('./processes');
+      let open = [];
+      try { open = (sessions.openProcesses({ env: here(), ids: new Set([id]) }).get(id) || []).filter((p) => !p.machine && (p.pid === pid || descendsFrom(p.pid, [pid]))); } catch (_) { open = []; }
+      const deps = { homes: [{ dir: sessions.homeOf(here()) }], conversations: [], transcript: () => ownTranscript(), log: say };
+      const stopOne = require('./process-stop').stopProcess;
+      return Promise.all((open.length ? open : [{ pid }]).map((p) => stopOne(id, { pid: p.pid, ...(p.startedAt ? { startedAt: p.startedAt } : {}) }, deps)))
+        .then((answers) => answers.find((a) => a && a.stopped) || answers[0]);
+    };
     const t = createLeftTurn({
-      pids, events: Array.isArray(shown) ? shown : [], replay: read, give, log: say,
+      pids, events: Array.isArray(shown) ? shown : [], replay: read, give, log: say, stop: stopLeft,
       size: () => { const file = ownTranscript(); return file ? sizeOf(file) : -1; },
-      stop: (pid) => require('./process-stop').stopProcess(id, { pid }, { homes: [{ dir: sessions.homeOf(here()) }], conversations: [], transcript: () => ownTranscript(), log: say }),
       onEnd: ({ stopped }) => {
         if (leftTurn !== t) return;
         leftTurn = null;

@@ -139,7 +139,7 @@ const sessions = require('./sessions');
 const deletion = require('./deletion');
 const { baseModel } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
-const { createProcesses, createLaunches, runningJob } = require('./processes');
+const { createProcesses, createLaunches, runningJob, descendsFrom } = require('./processes');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
@@ -577,8 +577,11 @@ function createEngine(ctx = {}) {
     const drivenBy = (pid) => (driven || (driven = drivenElsewhere(snap))).has(pid);
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids, start: snap.startOf, own: snap.descendsFrom })) {
+        /* A process an earlier window left finishing a turn is not elsewhere, nor the program a launcher of it runs (a
+           wrapper script's claude), whose session record names the conversation. */
         const left = snap.left(id);
-        const shown = list.filter((p) => p.machine || !left.includes(p.pid));
+        const under = typeof snap.descendsFrom === 'function' ? snap.descendsFrom : descendsFrom;
+        const shown = list.filter((p) => p.machine || !(left.includes(p.pid) || (left.length > 0 && under(p.pid, left))));
         if (turns) {
           const t = sessions.turnOf(shown), was = turns.get(id);
           if (t && (!was || (t.status === 'waiting' && was.status !== 'waiting'))) turns.set(id, t);

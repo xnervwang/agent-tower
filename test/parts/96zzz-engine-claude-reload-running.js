@@ -47,6 +47,12 @@ function leftProgram() {
   say('ready');
 }
 
+/* A launcher, as a wrapper script is: runs LEFT_PROGRAM with its own arguments and input and exits when it does. */
+function launcherProgram() {
+  const child = require('child_process').spawn(process.execPath, [process.env.LEFT_PROGRAM, ...process.argv.slice(2)], { stdio: 'inherit' });
+  child.on('exit', (code) => process.exit(code === null ? 1 : code));
+}
+
 /* The stand-in for this window's program: answers every control request, and a message with a reply and its result. */
 function quietProgram() {
   const args = process.argv.slice(2);
@@ -85,6 +91,8 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
   const quietJs = path.join(bin, 'quiet-claude.js');
   fs.writeFileSync(leftJs, `'use strict';\n(${leftProgram.toString()})();\n`);
   fs.writeFileSync(quietJs, `'use strict';\n(${quietProgram.toString()})();\n`);
+  const launcherJs = path.join(bin, 'launcher.js');
+  fs.writeFileSync(launcherJs, `'use strict';\n(${launcherProgram.toString()})();\n`);
   const chan = { name: 'Quiet', program: process.execPath, args: [quietJs], env: {} };
   const ID = (n) => `00000000-7777-4777-8777-${String(n).padStart(12, '0')}`;
   /* The pid of a process that has exited: the extension host of the window that reloaded. */
@@ -118,8 +126,8 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
   };
   /* The stand-in an earlier window left, entered in the engine's processes file as that window's extension host
      started it. */
-  const leave = async (p, id, file) => {
-    const child = childProcess.spawn(process.execPath, [leftJs, '--resume', id], { cwd: p.cwd, env: { ...p.env, LEFT_TRANSCRIPT: file }, stdio: ['pipe', 'pipe', 'ignore'] });
+  const leave = async (p, id, file, { launcher = false } = {}) => {
+    const child = childProcess.spawn(process.execPath, [launcher ? launcherJs : leftJs, '--resume', id], { cwd: p.cwd, env: { ...p.env, LEFT_TRANSCRIPT: file, LEFT_PROGRAM: leftJs }, stdio: ['pipe', 'pipe', 'ignore'] });
     children.push(child);
     const lines = [];
     let wake = null;
@@ -177,6 +185,10 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
         'fresh() gives the events of the followed turn the replay given before did not have, a subagent\'s step put in before them too');
       eq(fresh(open, later, 'turn-b').map((ev) => ev.type), ['subagent', 'toolResult', 'text', 'usage', 'turnEnd'], 'and with the turn\'s end once it is not left open');
       eq([cutOff(open), cutOff(later)], [true, false], 'cutOff() tells a last turn with a call that has no result from one whose calls all have theirs');
+      const had = [{ type: 'turnStart', turnId: 'turn-a', at: 1 }, { type: 'text', delta: 'A', at: 1 }, { type: 'turnStart', turnId: 'turn-c', at: 7 }, { type: 'text', delta: 'C', at: 7 }];
+      const filled = [had[0], had[1], { ...had[2], effort: 'high', modelId: 'claude/claude-fake-1' }, had[3], { type: 'text', delta: 'C', at: 8 }, { type: 'text', delta: 'C', at: 8 }];
+      eq(fresh(had, filled, 'turn-a'), [filled[4], filled[5]],
+        'a turn the replay has filled in since (its effort, its model) is not given again, while two events alike that are new are both given');
     }
 
     /* ---------- the engine: opened while the program runs, it follows the program to its end ---------- */
@@ -244,6 +256,63 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
           'the stop button stops the program an earlier window left, as Stop the old process does, and the turn it ran ends as stopped');
       } finally {
         c.dispose();
+      }
+    }
+
+    /* ---------- through a launcher: the claude process under it is not elsewhere, and the stop button stops it ---------- */
+    if (process.platform !== 'linux') note('a program an earlier window left through a launcher: checked on Linux');
+    else {
+      const p = place('launcher');
+      const id = ID(4);
+      const file = path.join(p.pdir, `${id}.jsonl`);
+      const r = records(p.cwd, id);
+      fs.writeFileSync(file, r.typed(ID(401), null, 'Run the long command.') + r.call(ID(402), ID(401), 'toolu_fake_left4'));
+      const left = await leave(p, id, file, { launcher: true });
+      const engine = createEngine({ env: p.env, storageDir: p.store, channels: () => [chan], log: () => {}, processes: createProcesses({ dir: p.store }) });
+      try {
+        const where = await engine.runningElsewhere(id);
+        const rows = await engine.listSessions({ folders: [p.cwd] });
+        const c = await engine.session(id, { cwd: p.cwd });
+        const rec = recorder(c);
+        await c.history();
+        const was = c.status;
+        c.abort();
+        const out = await left.exited;
+        const end = await rec.event((ev) => ev.type === 'turnEnd');
+        eq([left.ready, where, rows.map((row) => [row.id, row.status, row.elsewhere || null]), was, out.code, end && end.reason, c.status],
+          ['ready', '', [[id, 'working', null]], 'working', 1, 'aborted', 'idle'],
+          'when the program an earlier window left runs under a launcher, the claude process under it, whose session record names the conversation, is not taken for another program: the conversation opens and follows it, and the stop button stops that process, the launcher exiting with it');
+      } finally {
+        await engine.dispose();
+      }
+    }
+
+    /* ---------- a page that starts the program as it opens: working while that program runs, idle after ---------- */
+    {
+      const p = place('start');
+      const id = ID(5);
+      const file = path.join(p.pdir, `${id}.jsonl`);
+      const r = records(p.cwd, id);
+      fs.writeFileSync(file, r.typed(ID(501), null, 'Run the long command.') + r.call(ID(502), ID(501), 'toolu_fake_left5'));
+      const left = await leave(p, id, file);
+      const engine = createEngine({ env: p.env, storageDir: p.store, channels: () => [chan], log: () => {}, processes: createProcesses({ dir: p.store }) });
+      try {
+        const c = await engine.session(id, { cwd: p.cwd });
+        const rec = recorder(c);
+        await c.history();
+        const started = c.start();
+        const during = c.status;
+        await left.tell({ append: r.result(ID(503), ID(502), 'toolu_fake_left5', 'LEFT-SHELL') + r.reply(ID(504), ID(503), 'LEFT-DONE') });
+        await left.tell({ exit: true });
+        await rec.event((ev) => ev.type === 'turnEnd');
+        await started;
+        const open = (await engine.listSessions({ folders: [p.cwd] })).map((row) => row.status);
+        c.dispose();
+        const closed = (await engine.listSessions({ folders: [p.cwd] })).map((row) => row.status);
+        eq([during, c.running(), c.status, open, closed], ['working', true, 'idle', ['idle'], ['idle']],
+          'a page that starts the program as the conversation opens has it wait for the program an earlier window left, and once that one has exited and this one runs the conversation is idle, its row too, with the tab open and once it is closed');
+      } finally {
+        await engine.dispose();
       }
     }
 

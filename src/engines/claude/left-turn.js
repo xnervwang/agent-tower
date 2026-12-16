@@ -15,14 +15,17 @@
  * at that end because the transcript does not end them, and the background subagents it stops after its last turn.
  *
  * createLeftTurn() follows the program. Every pollMs it looks whether the program still runs (`alive`) and whether
- * the transcript grew (`size`). When it grew, the transcript is replayed again (`replay(false)`) and the events that are
- * new are given (`give(events, false)`); once the program is gone it is replayed a last time (`replay(true)`) and the
- * rest is given, the end of the turn included (`give(events, true)`), `onEnd()` is called and `done` resolves. An event
- * is new when the replay given before has none the same, each counted as many times as it comes (fresh()). Only the
- * new events after the followed turn's turnStart are given: a replay works out again what comes before a turn, such
- * as the cost so far (history.js settle()), and the page keeps those where it has them. A replay that gives nothing,
- * as one that could not read the transcript, is passed over. events() is the replay as given so far, for a page that
- * opens the conversation meanwhile: it hears the rest as the others do.
+ * the transcript's size changed (`size`), the first look counting as a change, since the replay it was given was read
+ * before. On a change the transcript is replayed again (`replay(false)`) and the events that are new are given
+ * (`give(events, false)`); once the program is gone it is replayed a last time (`replay(true)`) and the rest is given,
+ * the end of the turn included (`give(events, true)`), `onEnd()` is called and `done` resolves. An event that adds a
+ * thing of its own (a turn's start or end, a tool call or its result, a message, a prompt) is new when the replay given
+ * before has none with its id, since a replay fills such an event in as later records come (a turn's effort); any
+ * other is new when that replay has none the same, each counted as many times as it comes (fresh()). Only the new
+ * events after the followed turn's turnStart are given: a replay works out again what comes before a turn, such as the
+ * cost so far (history.js settle()), and the page keeps those where it has them. A replay that gives nothing, as one
+ * that could not read the transcript, is passed over. events() is the replay as given so far, for a page that opens
+ * the conversation meanwhile: it hears the rest as the others do.
  *
  * stop() has the program stopped through `stop(pid)`, as a session list's Stop the old process stops one
  * (process-stop.js); the turn then ends as stopped. A last turn whose replay has a tool call with no result ends as
@@ -58,16 +61,39 @@ function leftOpen(events) {
 }
 
 const keyOf = (ev) => { try { return JSON.stringify(ev); } catch (_) { return ''; } };
+/* The id of an event that adds a thing of its own to what a page shows, '' for the others: a replay fills in such an
+   event as later records come (a turn's effort and model, history.js), and it is still the same one. */
+const ID_OF = { turnStart: 'turnId', turnEnd: 'turnId', toolCall: 'id', toolResult: 'id', userMessage: 'messageId', permission: 'requestId',
+  permissionSettled: 'requestId', question: 'requestId', questionSettled: 'requestId' };
+const idOf = (ev) => {
+  const k = ev && ID_OF[ev.type];
+  const v = k ? ev[k] : '';
+  return typeof v === 'string' && v ? `${ev.type}:${v}` : '';
+};
 
-/* The events of `after` that `before` has none the same of, each counted as often as it comes, and only those after
-   the turnStart of turn `turnId` when `after` has it. */
+/* The events of `after` that `before` does not have, and only those after the turnStart of turn `turnId` when `after`
+   has it. An event with an id of its own (idOf()) is had when `before` has one with that id; any other when `before`
+   has one the same, each counted as often as it comes. */
 function fresh(before, after, turnId) {
+  const ids = new Set();
   const left = new Map();
-  for (const ev of before) { const k = keyOf(ev); left.set(k, (left.get(k) || 0) + 1); }
+  for (const ev of before) {
+    const id = idOf(ev);
+    if (id) { ids.add(id); continue; }
+    const k = keyOf(ev);
+    left.set(k, (left.get(k) || 0) + 1);
+  }
   let from = -1;
   if (turnId) for (let i = 0; i < after.length && from < 0; i++) if (after[i] && after[i].type === 'turnStart' && after[i].turnId === turnId) from = i;
   const out = [];
   after.forEach((ev, i) => {
+    const id = idOf(ev);
+    if (id) {
+      if (ids.has(id)) return;
+      ids.add(id);
+      if (i > from) out.push(ev);
+      return;
+    }
     const k = keyOf(ev);
     const n = left.get(k) || 0;
     if (n > 0) left.set(k, n - 1);
@@ -105,7 +131,9 @@ function createLeftTurn({ pids, events, replay, size, give, stop = () => Promise
   const start = lastStart(list);
   const turnId = start >= 0 ? String(list[start].turnId || '') : '';
   let running = (Array.isArray(pids) ? pids : []).filter((p) => Number.isInteger(p) && p > 0);
-  let seen = size();
+  /* The transcript's size at the last replay: none yet, since `events` were read before the program was looked for,
+     and the first look replays it again. */
+  let seen = null;
   let closed = false, timer = null, busy = false, again = false, asked = false, stopped = false;
   let finish = null;
   const done = new Promise((resolve) => { finish = resolve; });
