@@ -237,6 +237,7 @@ const NEEDS = {
   'claude-root-name-gap': [],
   'claude-row-dot': [],
   'claude-row-waits': [],
+  'claude-code-kinds': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
