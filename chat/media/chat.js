@@ -7430,9 +7430,11 @@
     return learnt;
   }
 
-  /* The latest conversations of the folder under an empty page's mark, on every agent's page as the Claude Code panel's
-     new look lists its recent sessions: the first three in place of the line under the mark, each with how long ago,
-     and the agent's name only for a conversation of another agent. */
+  /* The latest conversations of the folder under an empty page's wordmark, on every agent's page as the Claude Code
+     panel's new look lists its recent sessions: the first three under Recent sessions in place of the line under the
+     wordmark, each with how long ago at its right and nothing else there. Once another agent's conversation is among
+     them, every row starts with its agent's mark (chat-panel.js #agentMarks), as the Conversations view starts its
+     rows, and a screen reader is told the agent of another agent's row. */
   const RECENT_SHOWN = 3;
   function paintRecent(items) {
     const box = $('recent');
@@ -7442,20 +7444,25 @@
     box.hidden = !rows.length;
     if (box.parentElement) box.parentElement.classList.toggle('has-recent', rows.length > 0);
     if (!rows.length) return;
-    box.append(el('div', 'recent-head', 'Recent conversations'));
+    box.append(el('div', 'recent-head', 'Recent sessions'));
+    const marks = $('agentMarks');
+    const mixed = rows.some((it) => it.agent !== AGENT);
     for (const it of rows) {
       const b = el('button', 'recent-row');
       b.type = 'button';
       b.title = String(it.title || '');
+      const title = String(it.title || '(untitled)');
       /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
       const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
-      const agent = it.agent === AGENT ? '' : it.agent;
       const when = ago || (it.at ? stamp(it.at) : '');
-      const meta = el('span', 'recent-meta', [agent, it.waiting === true ? '' : when].filter(Boolean).join(' · '));
-      if (it.at) meta.title = stamp(it.at);
       /* One that waits for you says so in place of how long ago, as the Claude Code panel's list does. */
-      if (it.waiting === true) { if (meta.textContent) meta.append(' · '); meta.append(el('b', 'recent-needs', 'Needs input')); }
-      b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
+      const meta = el('span', 'recent-meta', it.waiting === true ? '' : when);
+      if (it.at) meta.title = stamp(it.at);
+      if (it.waiting === true) meta.append(el('b', 'recent-needs', 'Needs input'));
+      const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
+      if (mark) b.append(mark.cloneNode(true));
+      b.append(el('span', 'recent-title', title), meta);
+      b.setAttribute('aria-label', [title, it.agent === AGENT ? '' : it.agent, it.waiting === true ? 'needs input' : when].filter(Boolean).join(', '));
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
     }
