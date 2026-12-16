@@ -380,7 +380,9 @@ async function cards(t) {
     { type: 'turnEnd', turnId: 'cd1', reason: 'endTurn', at: at(8) },
   ];
   await post(chat, viewOf(events, now));
-  const drawn = await until(() => chat.evaluate(() => (document.querySelector('#log .changes-card') && document.querySelector('#log .cx-forked') ? true : null)), 10000);
+  /* The card is read once the Codex page's own pass has gone over it (codex-timeline.js paintChanges, which puts its
+     hit area in): a reset's rows are made a slice at a time on a slow machine, and that pass comes after the last. */
+  const drawn = await until(() => chat.evaluate(() => (document.querySelector('#log .changes-card .cx-changes-hit') && document.querySelector('#log .cx-forked') ? true : null)), 10000);
   if (!check(!!drawn, 'the Codex page draws the turn\'s change card and the line it was forked with', await chat.evaluate(() => (document.getElementById('log').innerText || '').slice(0, 600)))) return;
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
 
