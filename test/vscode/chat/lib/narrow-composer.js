@@ -35,9 +35,11 @@ function pillLookNow() {
 }
 /* Whether pillLookNow()'s `look` is the panel's selection chip with its mark: a fill 20px high with corners of 6px on the
    row's 26px, the mark 12px 7px in and 4px before the words, a 24px × with corners of 7px by 8px holding a 12px cross. */
-const chipLook = (look) => !!look && look.height === 26 && look.radius === '6px' && look.inset[0] === '3px' && look.inset[1] === '3px' && look.mark.shown
-  && look.mark.width === '12px' && look.mark.mask && look.mark.left === '7px' && look.mark.right === '4px' && look.x.width === 24 && look.x.height === 24
-  && look.x.radius === '7px 8px' && look.x.padding === '4px 3px' && look.x.crossWidth === '12px' && look.x.crossMask;
+const chipLook = (look) => !!look && look.height === 26 && look.radius === '6px' && px(look.inset[0], 3) && px(look.inset[1], 3) && look.mark.shown
+  && px(look.mark.width, 12) && look.mark.mask && px(look.mark.left, 7) && px(look.mark.right, 4) && look.x.width === 24 && look.x.height === 24
+  && look.x.radius === '7px 8px' && look.x.padding === '4px 3px' && px(look.x.crossWidth, 12) && look.x.crossMask;
+/* Whether a computed length `v` is `n` pixels: a window zoomed out gives 12px as 11.9925px. */
+function px(v, n) { return Math.abs(parseFloat(v) - n) < 0.05; }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
 async function run(t) {
