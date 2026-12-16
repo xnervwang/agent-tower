@@ -1299,9 +1299,10 @@ body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > 
   background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-foreground)) 14%, transparent);
 }
 
-/* Thinking: one grey row that opens to the reasoning. */
+/* Thinking: one row in the quiet ink, its words and what it thought, as the Claude Code panel's new look draws it, that
+   opens to the reasoning. */
 details.reasoning {
-  color: var(--faint);
+  color: var(--at-ink-quiet);
 }
 /* Claude Code puts a reply's dot 52px below a thinking row's dot, and a call's dot 46px below a reply's. A reply row
    already has 8px more room at its top than other rows, so a thinking row keeps 2px less below it. */

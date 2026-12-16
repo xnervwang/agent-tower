@@ -598,7 +598,7 @@ test('a failed call, the / and @ lists, an open request, a reply\'s rows and, in
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-actions \{\s*gap: 8px;/);
   assert.match(CSS, /\n\.tl \{[^}]*padding: 13px 0 13px 30px;/, "a reply's rows stand as far apart as Claude Code's");
   assert.match(CSS, /\.msg\.reply\.tl \{\s*padding-top: 21px;/);
-  assert.match(CSS, /\ndetails\.reasoning \{\s*color: var\(--faint\);/, 'a thinking row a step lighter');
+  assert.match(CSS, /\ndetails\.reasoning \{\s*color: var\(--at-ink-quiet\);/, "a thinking row in the quiet ink, as the new look's");
   assert.match(CSS, /\.model-pill #effort \{\s*color: var\(--faint\);/, 'the effort a step lighter than the model');
 });
 

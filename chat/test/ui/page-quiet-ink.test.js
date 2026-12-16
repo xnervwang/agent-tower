@@ -148,3 +148,7 @@ test("a row's time and figures are drawn as Claude Code Plus stamps a row: the r
   assert.deepEqual([pinned['font-size'], pinned.color, pinned.opacity], ['var(--at-stamp-size)', 'var(--own-text, var(--at-ink-strong))', 'var(--at-stamp-opacity)'],
     'and your pinned message\'s as your message\'s');
 });
+
+test("a thinking row is in the quiet ink, as the panel's new look draws its words and what it thought", () => {
+  assert.equal(declsOf(CSS, 'details.reasoning').color, 'var(--at-ink-quiet)');
+});
