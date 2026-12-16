@@ -232,7 +232,9 @@ test('asked is refused when the user typed nothing here in the last 30 minutes; 
   const a = await t.call(conv, { title: 'Parser', asked: true }, 'aaaaaaaaaaa1');
   const NOT_ASKED = 'the user typed nothing in this conversation in the 30 minutes before this rename, so it is not one the user asked for; '
     + 'rename it without asked, or suggest the title in your reply';
-  assert.deepEqual([a.outcome, a.reason], ['refused', NOT_ASKED], 'the last message the user typed is 31 minutes old');
+  const RELAYED = 'the latest message here before this rename that speaks for the user is one a supervisor passed on, so it is '
+    + 'not one the user asked for; rename it without asked, or suggest the title in your reply';
+  assert.deepEqual([a.outcome, a.reason], ['refused', RELAYED], 'the latest message that speaks for the user is a supervisor\'s');
   const u = setup();
   const c2 = conversation();
   u.r.track(A, c2);
@@ -255,14 +257,18 @@ test("asked is refused when a supervisor's message is the latest before the call
     for (const [text, ago] of after) conv.emit({ type: 'userMessage', text, at: t.clock.at - ago });
     t.ask(input);
     await t.r.take(`${KEY}.json`);
-    return [t.answer().outcome, t.renamed];
+    return [t.answer().outcome, t.renamed, t.answer().reason];
   };
-  assert.deepEqual(await run([[TYPED, 20 * MIN], [PEER, 10 * MIN], [RELAY, 3000]]), ['refused', []],
-    'a supervisor\'s message after the user\'s own, 20 minutes before the call');
-  assert.deepEqual(await run([[TYPED, 20 * MIN], [PEER, 10 * MIN]]), ['done', [[A, 'Parser', 'user']]], 'another conversation\'s message is passed over');
-  assert.deepEqual(await run([[RELAY, 10 * MIN], ['Yes, call it Parser', 2 * MIN]]), ['done', [[A, 'Parser', 'user']]], 'the user wrote after the supervisor');
-  assert.deepEqual(await run([[TYPED, MIN]], { after: [[RELAY, 0]] }), ['done', [[A, 'Parser', 'user']]], 'a supervisor\'s message after the call');
-  assert.deepEqual(await run([[TYPED, 31 * MIN], [PEER, 10 * MIN]]), ['refused', []], 'the user typed 31 minutes before the call');
+  const RELAYED = /^the latest message here before this rename that speaks for the user is one a supervisor passed on/;
+  const relayed = await run([[TYPED, 20 * MIN], [PEER, 10 * MIN], [RELAY, 3000]]);
+  assert.deepEqual(relayed.slice(0, 2), ['refused', []], 'a supervisor\'s message after the user\'s own, 20 minutes before the call');
+  assert.match(relayed[2], RELAYED, 'the reason says a supervisor passed the latest message on, not that the user typed nothing');
+  const late = await run([[TYPED, 31 * MIN], [PEER, 10 * MIN]]);
+  assert.match(late[2], /^the user typed nothing in this conversation in the 30 minutes before this rename/, 'the user typed 31 minutes before the call');
+  assert.deepEqual(await run([[TYPED, 20 * MIN], [PEER, 10 * MIN]]), ['done', [[A, 'Parser', 'user']], ''], 'another conversation\'s message is passed over');
+  assert.deepEqual(await run([[RELAY, 10 * MIN], ['Yes, call it Parser', 2 * MIN]]), ['done', [[A, 'Parser', 'user']], ''], 'the user wrote after the supervisor');
+  assert.deepEqual(await run([[TYPED, MIN]], { after: [[RELAY, 0]] }), ['done', [[A, 'Parser', 'user']], ''], 'a supervisor\'s message after the call');
+  assert.deepEqual(late.slice(0, 2), ['refused', []], 'the user typed 31 minutes before the call');
 });
 
 test('suggest records a title in titling.json without renaming, and refuses a title suggested before or the current one', async () => {

@@ -118,10 +118,42 @@ conversation leaves its group and is unpinned. It can still be opened and run, a
 list. The script prints one line per conversation: "Archived: ..." or "Not archived: ...: <reason>". It exits 0 only if
 all were archived.
 
---transfer <target session id> <session id or key> [...] [--said-at <time>], and --transfer <target> --auto <session id
-or key> with a reason on standard input, ask to move conversations to another steward. Agent Tower refuses both: it
-does not move conversations from one supervisor to another, and the script prints its reason. The user unticks them in
-this steward's Supervisor panel and ticks them in the other's.
+--transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks Agent Tower to move
+up to 100 conversations, the most a steward's list holds, to the target Claude Code conversation. A here-document can
+supply one session id or key per line. Agent Tower accepts the command only if this steward is a Claude Code
+conversation and ran the command itself. A subagent cannot run it for this steward. Agent Tower refuses a move to a
+Codex or OpenCode conversation. To move conversations to a Codex or OpenCode steward, the user unticks them in this
+steward's Supervisor panel and ticks them in the target's Supervisor panel. Agent Tower moves the conversations on this
+steward's list that this steward leads or that have no lead. It skips the target itself, any steward, conversations off
+this steward's list and conversations being handed over to another steward. If another steward leads a conversation, the
+script prints which one and skips the conversation. When the target's list is full, Agent Tower unticks the
+conversations idle longest on that list to make room and says which it unticked. It skips a conversation if none on the
+target's list can make room for it. Agent Tower unticks the moved conversations for this steward and ticks them for the
+target in the Supervisor panel. The target becomes the lead for the moved conversations and is the only steward that
+acts on them. Any other steward with a moved conversation on its list only observes that conversation. If the target was
+not a steward, it becomes one and leaves all lists it was on. With "All, including new ones" on, the moved conversations
+stay off this steward's list until the user turns the switch off and on again or this steward takes one back with
+--take. "New conversations" does not add them back either. Agent Tower requires a request the user typed in this
+steward's conversation no more than 30 minutes before the command. By default it uses the latest message the user typed
+there. If the user typed another message in this steward's conversation after asking for the move, --said-at "<time>"
+selects the request by the time steward-peek.py --said <this steward's session id> prints for it, such as
+2026-01-15 09:30:00 UTC. Notices, handoffs, messages from other sessions and messages Agent Tower typed in from other
+conversations do not count as messages the user typed. If Agent Tower typed the latest user message in this steward's
+conversation from its Answer view, it refuses the move. The script prints the user's message that asked for the move,
+then one "Moved: ..." or "Not moved: ...: <reason>" line per conversation. The final line says the target leads the
+moved conversations and Agent Tower sent it one notice listing them. The script exits 0 only if all were moved. The
+target's first message to each moved conversation starts with a line saying this steward handed it over at the user's
+request.
+
+--transfer <target session id> --auto <session id or key> moves one conversation on this steward's "byNew" list
+(steward_table.py) to a Claude Code conversation that is already a steward, without the user's request. It reads the
+reason from standard input and sends it with the request (`auto`, `text`); it takes no --said-at. The script refuses
+before writing a request if the conversation is not on that list, the target is not a steward, no reason is given, more
+than one conversation is given or --said-at is present. Agent Tower checks that the target is already a Claude Code
+steward, this steward leads the conversation, the "New conversations" switch added it to this steward's list, and the
+user has not ticked, unticked or moved it since. After the move, neither steward can use --auto on that conversation
+again. The target's first message to the moved conversation starts with a line saying this steward moved it without the
+user's request and giving this steward's reason.
 
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
 VS Code window that shows this steward to put it in Agent Tower's Answer view as a draft for the question on that row,

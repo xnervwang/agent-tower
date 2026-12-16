@@ -2281,6 +2281,10 @@
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
+  /* The rows of the calls whose commands run on in the background (head().background, renderBackground), whose dot
+     is a hollow ring, as the Claude Code panel draws a background command's row; its subagents are drawn otherwise. */
+  let bgRows = new Set();
+  const backgroundRows = (list) => new Set((Array.isArray(list) ? list : []).filter((b) => b && typeof b === 'object' && b.kind === 'shell' && typeof b.itemId === 'string' && b.itemId).map((b) => b.itemId));
   /* The parts of the page a setting turns off, as the last 'parts' message named them. */
   const partsOff = () => String(document.body.dataset.off || '').split(' ').filter(Boolean);
   /* The entries of `nodes` in the log's order, for walking it from the end. */
@@ -2386,8 +2390,8 @@
   else attachBtn.title = 'Add';
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
-  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
-    render: () => renderAttachments(), note: (t) => showNote(t), inFolder: (t) => inFolder(t) }) : null;
+  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api,
+    render: () => renderAttachments(), inFolder: (t) => inFolder(t) }) : null;
   /* A Codex page's message box as Codex's panel has it: the focus Ctrl+N reads, Enter's three behaviors, the send
      button's name and Resume, and Persistent mode's Sleeping (codex-cmds.js). */
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
@@ -6185,7 +6189,7 @@
         const waiting = item.state === 'running' && !!item.permissionItem;
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
-        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
+        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
         entry.el.classList.toggle('quiet', item.quietTurn === true);
@@ -7109,6 +7113,8 @@
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
      large on a click, a file or selection opens in the editor. It is the Claude Code panel's chip on every agent's
      page: a picture's is its thumbnail and Image, or with nothing to draw it from an image's icon as wide. */
+  /* The words of each sent Pasted text's card (attachmentEl), for a click on it. */
+  const sentPastes = new WeakMap();
   function attachmentEl(a) {
     /* Claude Code's panel names the file and the selection's lines on the card, not the file's type. */
     const c = P.attachmentCard(a, { type: false });
@@ -7127,6 +7133,14 @@
       }
     }
     if (c.path) { card.dataset.path = c.path; if (c.line) card.dataset.line = String(c.line); card.classList.add('opens'); }
+    /* A Pasted text a message carried opens its words in an editor, as its card in the message box does (openPasted). */
+    if (a.kind === 'document' && typeof a.text === 'string' && a.text) {
+      sentPastes.set(card, a.text);
+      card.classList.add('att-pasted', 'opens');
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.postMessage({ type: 'openPasted', text: a.text }); } });
+    }
     /* A picture you sent is drawn small whatever agentTower.chat.replyImages says: from its data: URL as it came, or read
        from its file. */
     if (c.dataUrl) {
@@ -9353,6 +9367,13 @@
   window.addEventListener('resize', snapMap);
   function renderBackground(list) {
     bgItems = listOf(list);
+    /* A background command's row has its ring while the command runs (bgRows). */
+    const rows = backgroundRows(bgItems);
+    for (const id of new Set([...bgRows, ...rows])) {
+      const n = nodes.get(id);
+      if (n && n.el && n.item && n.item.kind === 'tool') n.el.classList.toggle('bg-runs', rows.has(id));
+    }
+    bgRows = rows;
     const key = bgItems.map((b) => `${b.kind}:${b.id}:${b.itemId || ''}`).join('\n');
     if (key === bgKey) return;
     bgKey = key;
@@ -9772,8 +9793,6 @@
      that the message box can take it back. */
   function answer(entry, decision) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
-    /* A Codex server's Action required card opens its page first (codex-composer.js). */
-    if (CX && CX.openFirst(entry, decision)) return;
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
     const notes = decision === 'deny' ? planNotes.get(entry.item.requestId) || [] : [];
@@ -11483,12 +11502,11 @@
       if (!items.length && !NEW_LOOK) { closeMenu(); return; }
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
          Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
-         lights it. A highlight the user moved counts for Enter (C.slashEnter). */
+         lights it. Enter takes the row lit (C.slashEnter). */
       const keep = menu && menu.kind === 'slash' && menu.token.query === slash.query ? menu.items[menu.index] : null;
       const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
       const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT }) ? 0 : -1;
-      const moved = !!(keep && menu.moved && kept >= 0);
-      menu = { kind: 'slash', items, index, token: slash, moved };
+      menu = { kind: 'slash', items, index, token: slash };
       renderMenu();
       return;
     }
@@ -11716,7 +11734,8 @@
       const items = slashCommands('');
       if (!items.length) return;
       input.setSelectionRange(0, 0);
-      menu = { kind: 'slash', items, index: 0, token: { start: 0, end: 0, query: '' }, moved: false };
+      /* No row is lit until the user moves to one, as on Claude Code's panel; Codex's composer lights its first. */
+      menu = { kind: 'slash', items, index: AGENT === 'Codex' ? 0 : -1, token: { start: 0, end: 0, query: '' } };
       renderMenu();
       return;
     }
@@ -11953,7 +11972,6 @@
         const n = menu.items.length;
         /* With no row lit, Down lights the first and Up the last. */
         menu.index = menu.index < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
-        menu.moved = true;
         renderMenu();
         return;
       }
@@ -12017,7 +12035,9 @@
     if (act === 'accept') {
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
-        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, moved: menu.moved });
+        /* Taking an agent's command only puts it in the box outside a Codex conversation (accept). */
+        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: AGENT !== 'Codex' });
+        if (how.stay) return;
         if (how.send) { closeMenu(); submit(); return; }
         accept(how.pick);
         return;
@@ -12134,6 +12154,7 @@
       const pic = att.querySelector('img.att-img');
       if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
       if (att.dataset.path) { api.postMessage({ type: 'openFile', path: att.dataset.path, line: Number(att.dataset.line) || 0, col: 0 }); return; }
+      if (sentPastes.has(att)) { api.postMessage({ type: 'openPasted', text: sentPastes.get(att) }); return; }
     }
     /* A file of a turn's changes opens the turn's diff, as on Codex's page; with Ctrl or Cmd, the file itself. */
     const changed = target.closest('button.changes-file');

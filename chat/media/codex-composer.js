@@ -8,7 +8,7 @@
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
  * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
  * account's usage, and the card of a connector or plugin Codex suggests; and around
- * approvals, the Open link of a server's Action required card, which opens its page first, the suggestion of Approve
+ * approvals, the suggestion of Approve
  * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
  * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, and of Codex's report that the
  * account's conversations were flagged for cybersecurity risk again and again, the list of /approve, the rows of
@@ -247,7 +247,7 @@
 
   /*
    * The /status box's rows as Codex's /status writes them: Session/Chat, or Session and its subagents under Chat (one)
-   * or Chats (more), one under the other; Context; then each rate-limit window with what is left and when it resets,
+   * or Chats (more), one under the other, with no Session/Chat row while there is no conversation yet; Context; then each rate-limit window with what is left and when it resets,
    * another limit's under its heading; "Rate limit: Unavailable" without any, its reason the row's tooltip, and then,
    * when Codex warns of a limit, its Alert after a gap.
    */
@@ -258,7 +258,7 @@
     if (subs.length) {
       rows.push({ kind: 'text', label: 'Session:', value: s.sessionId || '' });
       rows.push({ kind: 'ids', label: subs.length === 1 ? 'Chat:' : 'Chats:', ids: subs, shown: STATUS_CHATS_SHOWN });
-    } else rows.push({ kind: 'text', label: 'Session/Chat:', value: s.sessionId || '' });
+    } else if (s.sessionId) rows.push({ kind: 'text', label: 'Session/Chat:', value: s.sessionId });
     const c = s.context;
     if (c && c.window > 0) {
       rows.push({ kind: 'text', label: 'Context:', value: `${Math.max(0, Math.round(c.percentLeft))}% left`,
@@ -521,7 +521,7 @@
     return { open: enable ? 'Enable' : 'Connect', after, title: name };
   }
 
-  /* An address a server's Action required card may open: an https URL with nothing around it, else ''. */
+  /* An address the page may open for a server that asks you to open a link: an https URL with nothing around it, else ''. */
   function httpsUrl(u) {
     const t = typeof u === 'string' ? u.trim() : '';
     return /^https:\/\/[^\s]+$/i.test(t) && t.length <= 4096 ? t : '';
@@ -1110,23 +1110,6 @@
       if (!decided && !entry.sent) { entry.submit.disabled = false; entry.cancel.disabled = false; }
     }
 
-    /* ---- a server's Action required card ---- */
-
-    /* Open link on a card that carries the page to open (`request.url`), pressed the first time: the page asks the host
-       to open the address in the browser, and the button becomes Continue, whose press answers, as Codex's panel does.
-       True when the press opened the page, and so is not the answer. */
-    function openFirst(entry, decision) {
-      const req = entry && entry.item && entry.item.request;
-      if (!req || !req.url || decision !== 'open' || entry.urlOpened) return false;
-      entry.urlOpened = true;
-      const url = httpsUrl(req.url);
-      if (url) api.postMessage({ type: 'codexOpenUrl', url });
-      else deps.showNote('Codex asked to open an address that is not https; it was not opened.');
-      const b = (entry.decide || []).find((x) => x.dataset.decision === 'open');
-      if (b) { b.textContent = 'Continue'; b.title = 'Go on once you are done on the page'; }
-      return true;
-    }
-
     /* ---- the suggestion of Approve for me ---- */
 
     /* As Codex's panel draws it, in the message box's place, the message box hidden meanwhile with what is written in
@@ -1575,10 +1558,10 @@
       };
       const words = (label) => String(label || '').replace(/:\s*$/, '');
       const ofSession = (r) => (r.kind === 'text' || r.kind === 'ids') && /^(Session\/Chat|Session|Chats?|Context):$/.test(r.label);
-      open('Session');
       let limits = false;
       for (const r of rows) {
         if (!limits && !ofSession(r)) { limits = true; if (r.kind !== 'section') open('Rate limits'); }
+        else if (!limits && !list) open('Session');
         if (r.kind === 'section') { open(words(r.label)); continue; }
         if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); list.append(gap); continue; }
         const label = el('dt', 'cl-label', words(r.label));
@@ -1685,7 +1668,6 @@
       TERMINALS_NOTE,
       createSuggestion,
       fillSuggestion,
-      openFirst,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {
         const out = mentionsIn(text, picked, skills || []);

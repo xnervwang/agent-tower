@@ -221,3 +221,14 @@ test('a Claude Code message sends a file its words name with an @ as the words n
   assert.match(sub, /const files = \[\.\.\.named\.filter\(\(f\) => !f\.startLine && AGENT !== 'Claude Code'\)\.map\(\(f\) => \(\{ path: f\.path, name: f\.name \}\)\), \.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/,
     'OpenCode and Codex still send it, which their programs attach');
 });
+
+test('a sent Pasted text keeps the words the engine gives with it, and its card opens them', () => {
+  const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'userMessage', text: 'look', at: 1, attachments: [{ kind: 'document', name: 'Pasted text', text: 'a long paste' }, { kind: 'document', name: 'notes.txt' }, { kind: 'file', name: 'x', path: '/w/x', text: 'not kept' }] }]);
+  assert.deepEqual(s.items.find((it) => it.kind === 'user').attachments,
+    [{ kind: 'document', name: 'Pasted text', text: 'a long paste' }, { kind: 'document', name: 'notes.txt' }, { kind: 'file', name: 'x', path: '/w/x' }],
+    'only a document keeps its text, and only when the engine gave it');
+  assert.match(PAGE, /if \(a\.kind === 'document' && typeof a\.text === 'string' && a\.text\) \{\n\s*sentPastes\.set\(card, a\.text\);/, 'the sent card holds its words');
+  assert.match(PAGE, /if \(sentPastes\.has\(att\)\) \{ api\.postMessage\(\{ type: 'openPasted', text: sentPastes\.get\(att\) \}\); return; \}/, 'a click on it opens them, as the box\'s card does');
+  assert.match(PAGE, /card\.addEventListener\('keydown', \(e\) => \{ if \(e\.key === 'Enter' \|\| e\.key === ' '\) \{ e\.preventDefault\(\); api\.postMessage\(\{ type: 'openPasted', text: a\.text \}\); \} \}\);/, 'and Enter or Space on it');
+});

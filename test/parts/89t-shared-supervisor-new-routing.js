@@ -172,7 +172,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8'));
     eq(['claude', 'codex', 'opencode'].map((a) => { const s = skill(a); return [s.includes('## Conversations added by the New conversations switch'),
       s.includes('--transfer <target session id> --auto'), s.includes('when a conversation joins your list through New conversations')]; }),
-    [[true, false, true], [true, false, true], [true, false, true]],
-    'every supervisor skill has the New conversations section, and none moves conversations itself');
+    [[true, true, true], [true, false, true], [true, false, true]],
+    'every supervisor skill has the New conversations section; only Claude Code\'s moves a conversation itself, with --transfer --auto');
   }
 };
