@@ -51,8 +51,8 @@ const LET_GO_MS = 70000;
 const RECORD_BEAT_MS = 60000;
 const RECORD_STALE_MS = 2 * RECORD_BEAT_MS;
 /* The holders that let go of the lock by themselves: an Agent Tower app-server whose extension host has gone, one whose
-   window has let the conversation go or is closing, and one of this window's that is stopping. */
-const LEAVING = Object.freeze(['agentTowerGone', 'agentTowerLeaving', 'agentTowerHere']);
+   window or background process has let the conversation go or is closing, and one of this window's that is stopping. */
+const LEAVING = Object.freeze(['agentTowerGone', 'agentTowerLeaving', 'agentTowerBackgroundLeaving', 'agentTowerHere']);
 /* The protocol's limits for a place (docs/protocol.md, Limits). */
 const LABEL_MAX = 80;
 const DETAIL_MAX = 200;
@@ -101,6 +101,8 @@ const envOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
    app-servers through runners when the engine runs there. A desktop VS Code's extension host is not told by its command
    line, which it rewrites, as it does the environment /proc shows for it; see startedAt() and underHost(). */
 const isHost = (argv) => argv.some((a) => a === '--type=extensionHost' || a.includes('extensionHost') || /[\\/]agent-host[\\/]main\.js$/.test(a));
+/* Agent Tower's conversation host itself, the background process that runs conversations while no window does. */
+const isAgentHost = (argv) => argv.some((a) => /[\\/]agent-host[\\/]main\.js$/.test(a));
 /* What an extension host passes on to the processes it starts, such as Codex's own app-server: its VSCODE_ variables.
    A process of the integrated terminal has the terminal's own values. */
 const HOST_MARKS = Object.freeze(['VSCODE_CRASH_REPORTER_PROCESS_TYPE=extensionHost', 'VSCODE_ESM_ENTRYPOINT=vs/workbench/api/node/extensionHostProcess']);
@@ -283,6 +285,9 @@ const lettingGo = (rec, threadId, now = Date.now()) => {
  *   'agentTowerGone'     one whose extension host is gone, as after a reload or once the window closed
  *   'agentTowerLeaving'  one whose window is closing or let `threadId` go lately (its record in `hosts`)
  *   'agentTowerHere'     one HOST_ENV names `hostPid`, this window's, for an app-server this window is stopping
+ *   'agentTowerBackground', 'agentTowerBackgroundLeaving'
+ *                       'agentTower' and 'agentTowerLeaving' for one HOST_ENV names Agent Tower's conversation host,
+ *                       the background process (src/agent-host/main.js), rather than a window's extension host
  *   'panel'             any other process under an editor's extension host, as Codex's own extension runs its
  *                       app-server: one of its parents has an extension host's command line, or, as under a desktop
  *                       VS Code's, it has the variables an extension host passes on (HOST_MARKS); 'panelHere' when
@@ -298,8 +303,9 @@ function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid =
     const host = Number(mark.slice(HOST_ENV.length + 1));
     if (host === Number(hostPid)) return 'agentTowerHere';
     if (!hostAlive(host, { proc, readFile, since: startedAt(pid, { proc, readFile }), slack: 0 })) return 'agentTowerGone';
-    if (hosts && lettingGo(readHostRecord(hosts, host), threadId, now)) return 'agentTowerLeaving';
-    return 'agentTower';
+    const background = isAgentHost(argvOf(host, { proc, readFile }));
+    if (hosts && lettingGo(readHostRecord(hosts, host), threadId, now)) return background ? 'agentTowerBackgroundLeaving' : 'agentTowerLeaving';
+    return background ? 'agentTowerBackground' : 'agentTower';
   }
   for (let p = parentOf(pid, { proc, readFile }), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) {
     if (p === Number(hostPid)) return 'panelHere';
@@ -317,6 +323,11 @@ function tilde(folder, home = os.homedir()) {
 }
 
 const readLinkOf = (file) => { try { return fs.readlinkSync(file); } catch (_) { return ''; } };
+/* A time as the session list's hover writes a conversation's own (src/session-list.js stampOf): local, to the minute. */
+const localTime = (ms) => {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 
 /* The name /proc/<pid>/stat gives the process, or ''. */
 function commOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
@@ -363,10 +374,15 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
   const cwd = readLink(path.join(proc, String(pid), 'cwd'));
   const inFolder = cwd ? ` in ${tilde(cwd, home)}` : '';
   const tty = /^\/dev\/(pts\/\d+|tty\w*)$/.exec(readLink(path.join(proc, String(pid), 'fd', '0')) || '');
-  const detail = [`process ${pid}`];
-  if (cwd) detail.push(`folder ${cwd}`);
+  /* The hover's lines: the process with when it started, so that the time is not read as the conversation's own
+     Started, and its command. Its folder is in the label where the label names it, and a line of its own elsewhere. */
+  const started = startedAt(pid, { proc, readFile });
+  const detail = [`process ${pid}${started ? `, started ${localTime(started)}` : ''}`];
   if (argv.length) detail.push(`command ${argv.join(' ')}`);
-  const at = (k, label) => ({ kind: k, label: label.slice(0, LABEL_MAX), detail: detail.map((d) => d.slice(0, DETAIL_MAX)), running: false });
+  const at = (k, label) => {
+    const lines = cwd && !label.endsWith(inFolder) ? [detail[0], `folder ${cwd}`, ...detail.slice(1)] : detail;
+    return { kind: k, label: label.slice(0, LABEL_MAX), detail: lines.map((d) => d.slice(0, DETAIL_MAX)), running: false };
+  };
   switch (kind) {
     case 'exec': return { where: '`codex exec`', place: at('exec', `codex exec${inFolder}`) };
     case 'agentTower': return { where: 'Agent Tower in another window', place: at('vscode', `another VS Code window${inFolder}`) };
@@ -375,6 +391,8 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
     case 'panelHere': return { where: 'Codex\'s panel in this window', place: { ...thisWindowPlace(at), pid } };
     case 'agentTowerGone': return { where: 'Agent Tower in a window that has reloaded or closed', place: null };
     case 'agentTowerLeaving': return { where: 'Agent Tower in another window, which has let it go', place: null };
+    case 'agentTowerBackground': return { where: 'the Agent Tower background process', place: at('other', 'Agent Tower background process') };
+    case 'agentTowerBackgroundLeaving': return { where: 'the Agent Tower background process, which has let it go', place: null };
     case 'agentTowerHere': return { where: 'an app-server of this window that is stopping', place: null };
     default: break;
   }
