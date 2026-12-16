@@ -161,6 +161,7 @@ const windowEntries = require('./src/shared/window-entries');
 const { ownDomain } = require('./src/claude-workplan/pythons');
 const { writeAtomic } = require('./src/shared/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
+const { findBarTab } = require('./src/host/find-bar-tab');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
@@ -180,6 +181,10 @@ const CONTEXT_FORK = `${brand.prefix}.canFork`;
 const CONTEXT_RENAME_TABS = `${brand.prefix}.renamableTabs`;
 const CONTEXT_CODEX_TABS = `${brand.prefix}.codexTabs`;
 const CONTEXT_CODEX_FRONT = `${brand.prefix}.codexInFront`;
+/* True while the chat tab in front has a page that opens its own Find in session bar (src/host/find-bar-tab.js): Ctrl+F
+   (Cmd+F on macOS) with the keyboard outside that page, as on the tab's title, then opens the bar through Find in
+   Conversation in place of VS Code's find box (package.json keybindings). */
+const CONTEXT_FIND_BAR = `${brand.prefix}.findBarTabInFront`;
 /* True while the chat page the editor's commands add to (the one used last) is a Codex conversation's: the editor's and
    a file tab's right-click menus then have Codex's own Add to Codex Chat and Add File to Codex Chat, which the Claude
    Code panel has no counterpart of (package.json menus). */
@@ -424,6 +429,9 @@ function start(context, log, gate, channel, core) {
     const rename = canRenameHere(id), fork = backend.canFork(id || undefined) === true;
     let codexFront = false;
     try { codexFront = !!id && backend.engineOf(id) === 'codex'; } catch (_) { codexFront = false; }
+    /* `chats` is defined further down this function: a call before that line reads false rather than throwing. */
+    let findBar = false;
+    try { findBar = findBarTab(id, chats); } catch (_) { findBar = false; }
     /* Each chat tab is judged by its own conversation, so a tab behind the one in front gets the right entries. */
     const renamable = [], codexTabs = [];
     try {
@@ -435,12 +443,13 @@ function start(context, log, gate, channel, core) {
         if (backend.engineOf(sid) === 'codex') codexTabs.push(tab.input.uri.path);
       }
     } catch (_) { /* no tab groups yet */ }
-    const key = JSON.stringify([rename, fork, codexFront, renamable, codexTabs]);
+    const key = JSON.stringify([rename, fork, codexFront, findBar, renamable, codexTabs]);
     if (key === capsShown) return;
     capsShown = key;
     Promise.resolve().then(() => Promise.all([vscode.commands.executeCommand('setContext', CONTEXT_RENAME, rename),
       vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork),
       vscode.commands.executeCommand('setContext', CONTEXT_CODEX_FRONT, codexFront),
+      vscode.commands.executeCommand('setContext', CONTEXT_FIND_BAR, findBar),
       vscode.commands.executeCommand('setContext', CONTEXT_RENAME_TABS, renamable),
       vscode.commands.executeCommand('setContext', CONTEXT_CODEX_TABS, codexTabs)])).catch(() => { capsShown = ''; });
   };
@@ -1137,6 +1146,9 @@ function start(context, log, gate, channel, core) {
     chats.add(chat);
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
     links.settingChanged();
+    /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
+       its page. */
+    noteRename();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
@@ -1183,7 +1195,7 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteRename(); noteAddTarget(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
     return chat;
   }
 
@@ -2823,8 +2835,9 @@ function start(context, log, gate, channel, core) {
        to your next or previous message, as its rail's arrows do. */
     vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
     vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
-    /* Ctrl+F in a Codex tab once its page has Codex's own find bar (package.json keybindings): that bar opens, in place
-       of VS Code's find box, as on Codex's own page. */
+    /* Ctrl+F in a Codex tab once its page has Codex's own find bar, and in a Claude Code or OpenCode tab with the
+       keyboard outside its page, as on the tab's title (package.json keybindings): the page's bar opens in place of
+       VS Code's find box, as on Codex's own page and the Claude Code panel. */
     vscode.commands.registerCommand(`${brand.prefix}.findInConversation`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'find' }); return !!c; }),
     /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
     vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {
