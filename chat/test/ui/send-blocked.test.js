@@ -17,12 +17,13 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const host = require('../../src/host/send-blocked');
 const SB = require('../../media/send-blocked.js');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'send-blocked.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'send-blocked.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const NO_FOLDER = 'Please open a folder or workspace to continue';
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
@@ -77,8 +78,8 @@ test('the page: what the caps and the message say, and where chat.js asks before
   const at = fn.indexOf('window.SendBlocked.refuse()');
   assert.ok(at > 0 && at < fn.indexOf("input.value = ''") && at < fn.indexOf("api.postMessage({ type: 'setGoal'") && at < fn.indexOf('api.postMessage(msg)'),
     'chat.js asks before it sends anything or empties the box');
-  assert.ok(PANEL.indexOf("media('send-blocked.js')") > 0 && PANEL.indexOf("media('send-blocked.js')") < PANEL.indexOf("media('chat.js')"), 'the page loads it before chat.js');
-  assert.match(PANEL, /media\('send-blocked\.css'\)/);
+  assert.ok(pageAt('send-blocked.js') > 0 && pageAt('send-blocked.js') < pageAt('chat.js'), 'the page loads it before chat.js');
+  assert.ok(pageAt('send-blocked.css') > 0);
 });
 
 test('the dialog: Codex\'s words, OK and the close button, Escape and a click beside it close it, and its colours are the theme\'s', () => {

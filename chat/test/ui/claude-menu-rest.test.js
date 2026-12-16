@@ -27,11 +27,12 @@ const path = require('path');
 const C = require('../../media/composer.js');
 const ES = require('../../media/effort-slider.js');
 const { el, fire } = require('./codex-fake-page');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */
 function partOf(from, to) {
@@ -235,8 +236,7 @@ test('a slider that had the focus has it again once drawn anew; the effort box\'
 });
 
 test('the page loads the slider before chat.js, and /effort opens the model list with the slider focused', () => {
-  const at = (f) => PANEL.indexOf(`media('${f}')`);
-  assert.ok(at('effort-slider.js') > 0 && at('effort-slider.js') < at('chat.js'));
+  assert.ok(pageAt('effort-slider.js') > 0 && pageAt('effort-slider.js') < pageAt('chat.js'));
   assert.match(PAGE, /effortBox\.querySelector\('\[role="slider"\]'\) \|\| effortBox\.querySelector\('\.effort-step\.current'\)/);
 });
 

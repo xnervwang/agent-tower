@@ -14,10 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const SQ = require('../../media/side-question.js');
 const P = require('../../media/chat.js');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
 /* Just enough of a document for create(). */
@@ -104,6 +105,6 @@ test('the page opens it from /btw, the selection\'s bar and the right-click item
   assert.equal(cmd.title, 'Ask Side Question About Reply Text');
   assert.ok(PKG.contributes.menus['webview/context'].some((m) => m.command === 'agentTower.chat.askAboutSelection'
     && m.when === 'webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion'));
-  assert.match(PANEL, /<script src="\$\{media\('side-question\.js'\)\}"><\/script>/);
-  assert.ok(PANEL.indexOf("media('side-question.js')") < PANEL.indexOf("media('chat.js')"), 'loaded before chat.js');
+  assert.ok(pageAt('side-question.js') > 0);
+  assert.ok(pageAt('side-question.js') < pageAt('chat.js'), 'loaded before chat.js');
 });

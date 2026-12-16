@@ -1,0 +1,163 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The files a chat page loads (chat-panel.js html()), in the order it loads them. This is the one list that names them:
+ * a file the page needs goes in here, at its place in the order, and nowhere else.
+ *
+ * Run from the repository, the page loads each file on its own. The package holds them made into one style sheet and
+ * one script (build/pack-stage.js), and the page loads those two in their place. VS Code's webview service worker serves
+ * only so many file requests of a window's webviews at once, and a page closed while it is still loading leaves each of
+ * its requests holding one of those places until the worker gives up on it, 30 seconds later; so the fewer files a page
+ * asks for, the less a closed page holds up the pages after it.
+ *
+ * Each entry is [folder, file] or [folder, file, attribute]. `folder` is a key of FOLDERS. A library's file (any folder
+ * but media and rows) is left out while the library is not installed. `attribute` names a data-* attribute that html()
+ * puts on the file's tag, read by the file from document.currentScript as it starts: 'library' is the address of
+ * mermaid, which media/mermaid-view.js loads once a reply has a Mermaid block. In the package that attribute is on the
+ * bundle's tag, which is then the current script.
+ */
+const fs = require('fs');
+const path = require('path');
+
+/* Each folder, relative to chat/. */
+const FOLDERS = Object.freeze({
+  media: ['media'],
+  /* The session list's row, which the history list draws its rows with. */
+  rows: ['..', 'src', 'page'],
+  codicons: ['..', 'node_modules', '@vscode', 'codicons', 'dist'],
+  'markdown-it': ['..', 'node_modules', 'markdown-it', 'dist', 'browser'],
+  highlight: ['..', 'node_modules', '@highlightjs', 'cdn-assets'],
+  /* Mermaid's browser build: not one of the page's files, but where it is loaded from when a reply needs it. */
+  mermaid: ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'],
+  /* What build/pack-stage.js makes; only in the package. */
+  bundle: ['bundle'],
+});
+const OWN = new Set(['media', 'rows']);
+
+const STYLES = Object.freeze([
+  /* VS Code's icon font, before the page's own style. */
+  ['codicons', 'codicon.css'],
+  ['media', 'chat.css'],
+  ['rows', 'session-row.css'],
+  ['media', 'history-list.css'],
+  ['media', 'claude-find.css'],
+  ['media', 'codex-timeline.css'],
+  ['media', 'codex-composer.css'],
+  ['media', 'codex-mcp-reauth.css'],
+  ['media', 'codex-ask.css'],
+  ['media', 'codex-messages.css'],
+  ['media', 'codex-chrome.css'],
+  ['media', 'claude-extras.css'],
+  ['media', 'claude-permission-mode.css'],
+  ['media', 'claude-tool-notes.css'],
+  ['media', 'claude-cloud.css'],
+  ['media', 'claude-chrome.css'],
+  ['media', 'claude-export.css'],
+  ['media', 'signin-page.css'],
+  ['media', 'send-blocked.css'],
+  ['media', 'resume-failed.css'],
+  ['media', 'mermaid-view.css'],
+  ['media', 'agent-map-detail.css'],
+  ['media', 'context-usage.css'],
+].map(Object.freeze));
+
+const SCRIPTS = Object.freeze([
+  ['media', 'codex-agents.js'],
+  ['media', 'codex-ask.js'],
+  ['media', 'codex-hooks.js'],
+  ['media', 'codex-mcp-reauth.js'],
+  ['media', 'codex-undo.js'],
+  ['media', 'codex-composer.js'],
+  ['media', 'codex-messages.js'],
+  ['media', 'codex-cmds.js'],
+  ['media', 'codex-dots.js'],
+  ['media', 'codex-chrome.js'],
+  ['media', 'page-extras.js'],
+  ['media', 'goal-bar.js'],
+  ['media', 'codex-timeline.js'],
+  ['media', 'claude-extras.js'],
+  ['media', 'claude-permission-mode.js'],
+  ['media', 'claude-tool-notes.js'],
+  ['media', 'claude-cloud.js'],
+  ['media', 'claude-slash-dialog.js'],
+  ['media', 'claude-chrome.js'],
+  ['media', 'claude-export.js'],
+  ['media', 'signin-page.js'],
+  ['media', 'claude-signin.js'],
+  ['media', 'send-blocked.js'],
+  ['media', 'side-question.js'],
+  ['media', 'claude-find.js'],
+  ['media', 'effort-slider.js'],
+  ['media', 'bookmarks-panel.js'],
+  ['media', 'learn.js'],
+  ['media', 'resume-failed.js'],
+  ['media', 'agent-map-detail.js'],
+  ['media', 'notice-queue.js'],
+  ['media', 'view-state.js'],
+  ['media', 'focus-view.js'],
+  ['media', 'slash-match.js'],
+  ['media', 'claude-request-card.js'],
+  ['media', 'mermaid-view.js', 'library'],
+  ['markdown-it', 'markdown-it.umd.min.js'],
+  ['highlight', 'highlight.min.js'],
+  ['media', 'kit.js'],
+  ['media', 'composer.js'],
+  ['media', 'context-ring.js'],
+  ['media', 'context-usage.js'],
+  ['media', 'plan-bar.js'],
+  ['media', 'agent-own.js'],
+  ['media', 'codex-turn.js'],
+  ['media', 'asks.js'],
+  ['media', 'plan-notes.js'],
+  ['media', 'chat.js'],
+  ['rows', 'session-row.js'],
+  ['media', 'history-list.js'],
+].map(Object.freeze));
+
+/* The two files the package makes of them, in FOLDERS.bundle. */
+const BUNDLE = Object.freeze({ style: 'page.css', script: 'page.js' });
+
+/* Whether the package's bundle is in the chat folder `chatDir` (a path), as it is once the package is built. Once found
+   it is taken to stay: a page built again while one of its files cannot be read still asks for the bundle, which its
+   webview's folders were set for. */
+const found = new Set();
+function bundled(chatDir) {
+  const dir = typeof chatDir === 'string' && chatDir ? path.join(chatDir, ...FOLDERS.bundle) : '';
+  if (!dir) return false;
+  if (!found.has(dir) && fs.existsSync(path.join(dir, BUNDLE.style)) && fs.existsSync(path.join(dir, BUNDLE.script))) found.add(dir);
+  return found.has(dir);
+}
+
+/* The folders the page loads files from, for its webview's localResourceRoots: with the bundle, the bundle's, the icon
+   font's, which the style sheet names, and mermaid's. */
+function roots(withBundle) {
+  return withBundle ? ['bundle', 'codicons', 'mermaid'] : ['media', 'markdown-it', 'codicons', 'highlight', 'rows', 'mermaid'];
+}
+
+/* The page's tags, one a line: { styles, scripts }. uri(folder, file) is a file's address for the page and has(folder,
+   file) whether a library's file is installed; attrs holds each attribute's value, '' for none. */
+function tags({ uri, has = () => true, attrs = {}, withBundle = false }) {
+  const attr = (names) => names.map((n) => (attrs[n] ? ` data-${n}="${attrs[n]}"` : '')).join('');
+  if (withBundle) {
+    const names = SCRIPTS.filter((e) => e[2]).map((e) => e[2]);
+    return {
+      styles: `<link rel="stylesheet" href="${uri('bundle', BUNDLE.style)}">`,
+      scripts: `<script src="${uri('bundle', BUNDLE.script)}"${attr(names)}></script>`,
+    };
+  }
+  const shown = (e) => OWN.has(e[0]) || has(e[0], e[1]);
+  return {
+    styles: STYLES.filter(shown).map((e) => `<link rel="stylesheet" href="${uri(e[0], e[1])}">`).join('\n'),
+    scripts: SCRIPTS.filter(shown).map((e) => `<script src="${uri(e[0], e[1])}"${attr(e[2] ? [e[2]] : [])}></script>`).join('\n'),
+  };
+}
+
+/* A file's path relative to the extension's folder, with '/': chat/media/chat.js, node_modules/…, src/page/…. */
+function inExtension(folder, file) {
+  return path.posix.normalize(['chat', ...FOLDERS[folder], file].join('/'));
+}
+
+module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, bundled, roots, tags, inExtension };

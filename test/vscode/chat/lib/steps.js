@@ -49,6 +49,7 @@ const NEEDS = {
   'unwatched-wait': [],
   'temp-conversation': [],
   'page-rebuild': [],
+  'page-files': [],
   messages: [],
   supervisors: [],
   'links-closed': [],

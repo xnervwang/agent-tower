@@ -20,11 +20,12 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 const SESSION = '7c1d2e3f-0000-4000-8000-0000000000a1';
 const PICK = { type: 'object', properties: { pick: { type: 'string', title: 'Pick', description: 'Which one?', enum: ['a', 'b'] } }, required: ['pick'] };
@@ -180,7 +181,7 @@ test('a question the agent answers by itself says so, counting down the time it 
 /* ---------- the page ---------- */
 
 test('the page loads the helpers before its script, and draws approvals and self-answered questions with them', () => {
-  assert.match(PANEL, /<script src="\$\{media\('asks\.js'\)\}"><\/script>\n<script src="\$\{media\('plan-notes\.js'\)\}"><\/script>\n<script src="\$\{media\('chat\.js'\)\}"><\/script>/);
+  assert.ok(pageAt('asks.js') > 0 && pageAt('plan-notes.js') === pageAt('asks.js') + 1 && pageAt('chat.js') === pageAt('plan-notes.js') + 1);
   assert.match(PAGE, /const A = window\.ChatAsks;/);
   assert.match(PAGE, /case 'question': \{\n\s+if \(A\.approvalChoices\(item\)\) \{ createApproval\(entry, item\); break; \}/);
   assert.match(PAGE, /case 'question': \{\n\s+if \(entry\.approvalCard\) \{ fillApproval\(entry, item\); break; \}/);

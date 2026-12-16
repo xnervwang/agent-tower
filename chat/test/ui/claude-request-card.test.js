@@ -27,7 +27,6 @@ const { fakeEl, fire } = require('./codex-fake-page');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 const BEFORE = [
@@ -209,7 +208,7 @@ test('Enter with the message box empty answers the request with its highlighted 
   assert.match(PAGE, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
   assert.match(PAGE, /if \(!RC\.entersAnswer\(e, \{ active: document\.activeElement, box: input, body: document\.body, listOpen: !!menu \}\)\) return;\n\s*const entry = openPermission\(\);\n\s*if \(!entry \|\| entry\.approvalCard \|\| entry\.el\.classList\.contains\('folded'\)\) return;/);
   assert.match(PAGE, /answer\(entry, b\.dataset\.decision\);\n\s*\}, true\);/, 'in the capture phase');
-  assert.match(PANEL, /<script src="\$\{media\('slash-match\.js'\)\}"><\/script>\n<script src="\$\{media\('claude-request-card\.js'\)\}"><\/script>/, 'the page loads it before chat.js');
+  assert.ok(pageAt('slash-match.js') > 0 && pageAt('claude-request-card.js') === pageAt('slash-match.js') + 1 && pageAt('claude-request-card.js') < pageAt('chat.js'), 'the page loads it before chat.js');
 });
 
 test("a write's request is headed as the panel heads it, and the card is drawn from RC.fileCard on a Claude Code page", () => {
@@ -315,6 +314,8 @@ test("the Codex page's question card keeps its look: its headers over the questi
 
 const R = require('../../src/ui/diff-review');
 const { createChangeBars } = require('../../src/ui/change-bars');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 /* The bars drawn for one review in a fake VS Code with the comments API, and their titles in order. */
 function barsOf(review) {
