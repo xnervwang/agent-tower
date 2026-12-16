@@ -134,8 +134,11 @@ async function reloaded(t) {
       return r.status !== 'idle' && r.last && /\bstate-running\b/.test(r.last.classes) && r.log.includes(RELOAD.opening) ? r : null;
     }, 30000, 300);
     const g = going || await read();
+    /* Whether the program the window before started still runs, as this process sees it, for a failure's report. */
+    const pid = Number(c.wrote(RELOAD.ready));
+    const program = { pid, running: Number.isInteger(pid) && pid > 0 && (() => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } })() };
     check(!!going && g.placeholder === BUSY && g.last.summary === RELOAD.description,
-      'the reopened tab shows the turn in progress: its reply so far, the Bash call still running and the box saying "Queue another message…"', g);
+      'the reopened tab shows the turn in progress: its reply so far, the Bash call still running and the box saying "Queue another message…"', { ...g, program });
     await shot('t7-bg-reload-01-running', { features: ['claude-reload-left-turn'], part: kit.EDITOR,
       expect: `The chat tab after the window reloaded: the message "${RELOAD_ASK}", the reply "${RELOAD.opening}", a "Bash" row "${RELOAD.description}" with an orange dot (still running) and no output under it, the working line under it; the message box says "${BUSY}" and its right end has the square stop button, not the send arrow. No "Interrupted", no "Stopped", no red card saying "Something went wrong".` });
 

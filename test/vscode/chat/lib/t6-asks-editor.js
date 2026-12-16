@@ -61,7 +61,7 @@ async function run(t) {
     await f.fill('#input', '');
   };
   /* Closes the editors that show `file`, a file of the folder, without saving. */
-  const closeFile = (file) => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => (t.input instanceof vscode.TabInputText || t.input instanceof vscode.TabInputNotebook) && t.input.uri.fsPath === arg);
+  const closeFile = (file) => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => (t.input instanceof vscode.TabInputText || t.input instanceof vscode.TabInputNotebook) && t.input.uri.fsPath === vscode.Uri.file(arg).fsPath);
     await vscode.window.tabGroups.close(tabs); return true;`, file).catch(() => {});
   const nb = path.join(folder, NOTEBOOK);
   const prices = path.join(folder, PRICES);
@@ -88,7 +88,7 @@ async function run(t) {
     }
     if (!fromMenu) {
       console.log(`  note  the cell's ... menu with "${CELL_MENU}" did not show; the step runs the command with the cell, as that menu does`);
-      await call(`const d = vscode.workspace.notebookDocuments.find((x) => x.uri.fsPath === arg);
+      await call(`const d = vscode.workspace.notebookDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath);
         return vscode.commands.executeCommand("agentTower.chat.addCellToConversation", d ? d.cellAt(0) : undefined);`, nb);
     }
     const cellName = `Cell 1 of ${NOTEBOOK}`;
@@ -103,7 +103,10 @@ async function run(t) {
       await f.locator('#attachments .att-chip.att-document', { hasText: cellName }).locator('.att-name').first().click();
       const opened = await until(() => call(`const e = vscode.window.activeTextEditor; const t = vscode.window.tabGroups.activeTabGroup.activeTab;
         return e && e.document.uri.scheme === "agent-tower-content" ? { label: t ? t.label : "", text: e.document.getText() } : null;`), 10000);
-      check(!!opened && /^Attachment\b/.test(opened.label) && opened.text.startsWith(`Cell 1 of ${nb}`) && opened.text.includes(SOURCE) && opened.text.includes(`Output:\n${PRINTED}`),
+      /* The cell's place is its notebook's path as VS Code gives it, as Claude Code's panel writes it: on Windows with
+         the drive letter in lower case. */
+      const nbShown = await call('return vscode.Uri.file(arg).fsPath;', nb).catch(() => nb);
+      check(!!opened && /^Attachment\b/.test(opened.label) && opened.text.startsWith(`Cell 1 of ${nbShown}`) && opened.text.includes(SOURCE) && opened.text.includes(`Output:\n${PRINTED}`),
         "a click on the card opens its text in an editor named Attachment: the cell's place, its source and what it printed", opened);
       await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
     }

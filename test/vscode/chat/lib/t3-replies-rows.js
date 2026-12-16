@@ -220,7 +220,9 @@ async function run(t) {
     const review = all.find((r) => r.name === 'Report findings');
     check(!!review && review.state === '1 finding' && review.open && review.input === null, 'a ReportFindings call is the Report findings card, "1 finding" at its right, open without its input', review);
     const card = await c.f.evaluate(readCard);
-    const placed = FINDING.file.replace(/\\/g, '/');
+    /* The link opens the finding's file by its path in the folder as the finding writes it, with the system's
+       separator: src\sum.js on Windows. The problem's file above comes from a file:// URI, and has / there too. */
+    const placed = FINDING.file;
     check(!!card && card.count === 1 && !!card.place && card.place.text === `${path.basename(FINDING.file)}:${FINDING.line}` && card.place.path === placed
       && card.folder === path.dirname(placed) && card.severity === 'Nit' && card.paragraphs.length === 1 && card.paragraphs[0].includes(FINDING.summary)
       && card.more === 'Show more' && card.openWords === 'Open in editor',
