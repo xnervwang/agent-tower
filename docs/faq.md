@@ -30,7 +30,7 @@ In the **Work plan** view's title bar, select **Agent Tower: Open the Work Plan 
 
 ### My Agent Tower chat tab stays blank.
 
-A blank chat tab is most likely waiting for a free request slot. Agent Tower chat tabs share VS Code's limit of 32 requests at once with every other webview tab in every window. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
+It is most likely waiting for a free request slot. Agent Tower chat tabs share VS Code's limit of 32 requests at once with every other webview tab in every window. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
 
 ### How do I keep the agent from spending tokens on Agent Tower's features?
 
@@ -42,15 +42,15 @@ Yes. Install Agent Tower on the remote machine, where it also starts the agent p
 
 ### What happens to an archived conversation?
 
-You can still open it from **Archived**. Agent Tower deletes the conversation 90 days after you archive it or 90 days after its last message, whichever is later. It keeps the conversation if it is pinned, open, running or waiting for you. You can [delete it by hand](archive-and-delete.md) sooner.
+You can still open it from **Archived**. Agent Tower deletes the conversation 90 days after you archive it or 90 days after its last message, whichever is later. It keeps the conversation if it is pinned, open, running or waiting for you. You can [delete it yourself](archive-and-delete.md) before then.
 
 ### How do I get back a conversation I just closed?
 
-Open **Recently closed** in the sidebar and choose the conversation. Right after you close the conversation, Ctrl+Shift+T (Cmd+Shift+T on macOS) [reopens it](conversations.md#reopen-a-closed-conversation) with the **Agent Tower: Reopen Closed Conversation** command.
+Open **Recently closed** in the sidebar and choose the conversation. Right after you close it, Ctrl+Shift+T (Cmd+Shift+T on macOS) [reopens it](conversations.md#reopen-a-closed-conversation) with the **Agent Tower: Reopen Closed Conversation** command.
 
 ### A row says "this version of Agent Tower does not know this state".
 
-A newer version of Agent Tower wrote that plan. Your version leaves that row out of every count. Update Agent Tower; see [When the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
+A newer version of Agent Tower wrote the plan that row is in. Your version leaves that row out of every count. Update Agent Tower; see [When the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
 
 ### Can I answer a question in another window's conversation?
 

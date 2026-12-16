@@ -14,13 +14,13 @@ node test/vscode/run.js <the Agent Tower .vsix> --local
 
 Add `--look` to save a screenshot of each step for review. Use `--out <folder>` to choose where screenshots and logs go. When a step fails, the test saves a screenshot and the window's HTML and text in `<folder>/state/`.
 
-To select steps by name, set `AGENT_TOWER_UI_STEPS` to a regular expression. The window test runs the matching steps in `test/vscode/ui.js` and follows `needs()` to include their direct and indirect dependencies. This command runs the first two steps:
+To select steps by name, set `AGENT_TOWER_UI_STEPS` to a regular expression. The window test runs the matching steps in `test/vscode/ui.js` and follows `needs()` to include their direct and indirect dependencies. For example, to run the first two steps:
 
 ```sh
 AGENT_TOWER_UI_STEPS='^(alone|first-start)$' node test/vscode/run.js <the Agent Tower .vsix> --local --out <folder>
 ```
 
-`.github/workflows/vscode.yml` runs `test/vscode/run.js` on Linux, macOS and Windows. To start a run on GitHub, open the `vscode` workflow and click "Run workflow". Choose one system or `all` in `os`. The `steps` field accepts a regular expression and runs every step when empty.
+`.github/workflows/vscode.yml` runs `test/vscode/run.js` on Linux, macOS and Windows. To start a run on GitHub, open the `vscode` workflow and click "Run workflow". Choose one system or `all` in `os`. The `steps` field takes a regular expression; leave it empty to run every step.
 
 For each VS Code window, `test/vscode/run.js` and `test/vscode/chat/run.js` point `HOME`, `CODEX_HOME` and, on Windows, `USERPROFILE` into a new temporary folder and unset `CLAUDE_CONFIG_DIR` so it follows `HOME`. This keeps Claude Code and Codex conversations out of your own `~/.claude` and `~/.codex`. If your script calls `open()` from `test/vscode/lib/window.js` or `test/vscode/chat/lib/window.js`, use the same temporary folder setup, but set `CLAUDE_CONFIG_DIR` to a path in that folder too; otherwise `open()` throws before VS Code starts and names the variable and the folder it points to.
 
@@ -34,7 +34,7 @@ If the rebuilt `.vsix` changes a view's `when` clause, quit VS Code and open it 
 
 ## Screenshots
 
-`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots. It opens a separate copy of VS Code with only the Agent Tower `.vsix` you supply installed. It runs no `claude`, `codex` or `opencode` program. The demo conversations run on the same stand-ins as the window tests, so the pages show the conversations as they were recorded. No model is called. The script's header lists its requirements and describes how a shot is written.
+`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots. It opens a separate copy of VS Code with only the Agent Tower `.vsix` you supply installed. It runs no `claude`, `codex` or `opencode` program. The demo conversations run on the same stand-ins as the window tests, so the pages show the conversations as they were recorded. The script's header lists its requirements and describes how a shot is written.
 
 The script copies the demo project and conversations from the demo pack into a throwaway home folder. The pack's `pack.json` lists the Claude Code and Codex conversations. Its `opencode` entry names the folder that holds OpenCode's database. If your machine has a copy of the work tree but not the pack, copy the pack into `.shots-pack/` at the work tree's root and pass `--pack .shots-pack`. The records contain paths from the machine where the conversations were recorded, so `.gitignore` keeps `.shots-pack/` out of git.
 
@@ -42,4 +42,4 @@ The script copies the demo project and conversations from the demo pack into a t
 xvfb-run -a -s '-screen 0 3200x2000x24' node test/vscode/readme-shots.js --pack <demo pack> --vsix <the Agent Tower .vsix> [--out <folder>] [--list] [<shot> | <prefix>* ...]
 ```
 
-In `test/vscode/shots/`, `shared.js` lists shots common to all three kinds of conversation. `opencode.js`, `claude.js` and `codex.js` list each agent's own shots, whose names start with the agent's name, as in `claude-…`. Use `--list` to print the names without taking a screenshot. A trailing `*` takes all shots whose names start with the preceding text. Without `--out`, the script saves screenshots in `images/shots/`.
+In `test/vscode/shots/`, `shared.js` lists shots common to all three kinds of conversation. `opencode.js`, `claude.js` and `codex.js` list each agent's own shots, whose names start with the agent's name. Use `--list` to print the names without taking a screenshot. A trailing `*` takes all shots whose names start with the preceding text. Without `--out`, the script saves screenshots in `images/shots/`.

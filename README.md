@@ -43,7 +43,7 @@ If you used the Claude Code or Codex extension, you can keep it installed and co
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for instructions on building the extension, testing it, and running the window tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for building and testing the extension, including the window tests.
 
 ## License
 

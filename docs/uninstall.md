@@ -48,7 +48,7 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 
 VS Code removes Agent Tower's own storage folder with the extension. That folder holds the conversation list icons and Agent Tower's records of interrupted turns and unsent messages.
 
-Temporary and archived conversations that Agent Tower would have deleted stay in their agent's storage.
+Temporary and archived conversations stay in their agent's storage, since Agent Tower is no longer there to delete them.
 
 ### The work plan plugin in Claude Code
 
@@ -58,13 +58,13 @@ If another editor on the machine still has Agent Tower, the script leaves the re
 
 The registration and plans stay if the script cannot find `claude`, copy the plans, or write a Claude Code file it needs to change. It deletes `~/.agent-tower/marketplace/claude/`, so Claude Code no longer loads the plugin.
 
-If the script runs `claude plugin uninstall` and `claude plugin marketplace remove` but the plugin or marketplace is still registered, the script keeps `~/.agent-tower/marketplace/claude/`, so Claude Code can still load the plugin.
+If the script runs `claude plugin uninstall` and `claude plugin marketplace remove` but the plugin or marketplace is still registered, the script keeps `~/.agent-tower/marketplace/claude/`.
 
 If a Claude Code [channel](claude.md) uses a different `CLAUDE_CONFIG_DIR`, its registration and plans stay in that folder. The channel shares the marketplace folder, so once that folder is deleted, Claude Code stops loading the plugin for the channel too.
 
 ## What stays in OpenCode
 
-Agent Tower writes nothing to OpenCode's configuration files or plugin folders. Its plugin, permission rules and environment apply only to the OpenCode processes it starts.
+Agent Tower's plugin, permission rules and environment apply only to the OpenCode processes it starts; it writes nothing to OpenCode's configuration files or plugin folders.
 
 Your conversations stay in OpenCode's database with their titles, forks and rewinds from Agent Tower. You can continue the conversations in OpenCode's terminal interface or delete them there. Their plan and scratch files are in `~/.agent-tower-chat/` until you delete that folder.
 
@@ -94,13 +94,13 @@ If another VS Code installation uses the same home folder and has Agent Tower in
 
 After you remove the last installation, an OpenCode process that already loaded the plugin stops adding the plan and notes from its next message on.
 
-If you delete `~/.agent-tower-chat/` while Agent Tower is still installed, it copies its plugin and scripts back the next time it starts. Your plans, images and downloaded copy of OpenCode do not come back.
+If you delete `~/.agent-tower-chat/` while Agent Tower is still installed, it copies its plugin and scripts back the next time it starts. Your plans, images and downloaded copy of OpenCode are not restored.
 
 ## Remove what is left
 
 On each machine, including remote machines, uninstall Agent Tower, Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`, `~/.agent-tower-chat/` and `~/.agent-tower/`. Deleting these folders removes your OpenCode conversations' plans and images, the backups of Claude Code plans in `~/.agent-tower/backup/`, and the downloaded copy of OpenCode. Claude Code and Codex keep the plans and images of their conversations in their own folders.
 
-Use the command for your operating system. If you set `AGENT_TOWER_CHAT_HOME`, replace the `~/.agent-tower-chat` path in the command with the value of `AGENT_TOWER_CHAT_HOME`.
+If you set `AGENT_TOWER_CHAT_HOME`, replace the `~/.agent-tower-chat` path in the command with the value of `AGENT_TOWER_CHAT_HOME`.
 
 - Linux and macOS: `rm -rf ~/.agent-work-plan ~/.agent-tower-chat ~/.agent-tower`
 - Windows (PowerShell): `Remove-Item -Recurse -Force ~\.agent-work-plan, ~\.agent-tower-chat, ~\.agent-tower`
