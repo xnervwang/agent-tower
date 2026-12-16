@@ -153,6 +153,7 @@ const fs = require('fs');
 const childProcess = require('child_process');
 const { createSessionIndex } = require('./src/opencode/session-index');
 const { createElsewhere } = require('./src/opencode/elsewhere');
+const { createOutside } = require('./src/opencode/outside');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
@@ -1137,6 +1138,9 @@ function start(context, log, gate, channel, core) {
     });
     chats.add(chat);
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
+    /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
+    const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
+    if (offOutside) panel.onDidDispose(() => offOutside());
     links.settingChanged();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
@@ -3175,6 +3179,37 @@ function start(context, log, gate, channel, core) {
   };
   const elsewhere = createElsewhere({ stateDir: async () => ((await backend.dataPaths()) || {}).state || '', active: () => sessionIndex.active(),
     execFile: childProcess.execFile, memory: runs, ours: (id) => manager.has(id) });
+  /* The OpenCode pages of this window whose conversation an `opencode run` outside Agent Tower writes, held until it
+     ends and then read again, and those that lack a turn OpenCode's records have (src/opencode/outside.js). */
+  const outside = createOutside({ writers: (ids) => elsewhere.writers(ids), stamp: () => sessionIndex.stamp(), records: () => sessionIndex.all(),
+    busy: (id) => { const s = manager.snapshot(id); return !!s && (s.activity === 'working' || s.activity === 'waiting'); }, log });
+  subs.push(outside);
+  /* Each page of the conversation is read again once, with the history read for all of them. */
+  const readingAgain = new Map();
+  function followOutside(id, conv, chat) {
+    const newest = (events) => (Array.isArray(events) ? events : []).reduce((m, e) => Math.max(m, Number(e && e.at) || 0), 0);
+    let upTo = newest(conv.saved && conv.saved.events);
+    const offEvents = conv.on((ev) => { const at = Number(ev && ev.at) || 0; if (at > upTo) upTo = at; });
+    const readAgain = () => {
+      if (chat.disposed) return;
+      if (!readingAgain.has(id)) {
+        readingAgain.set(id, Promise.resolve().then(() => conv.reload()).then((events) => { conv.saved = historyFor(events); return conv.saved.events; })
+          .finally(() => readingAgain.delete(id)));
+      }
+      readingAgain.get(id).then((events) => {
+        if (chat.disposed) return;
+        upTo = Math.max(upTo, newest(events));
+        chat.replaceHistory(events);
+      }, (e) => log(`reading ${id} again for what another program wrote: ${(e && e.message) || e}`));
+    };
+    const f = outside.follow(id, {
+      held: (place) => chat.hold({ text: require('./src/host/chat-editor').heldText(place.label, 'opencode'), retry: true }, () => f.check()),
+      released: () => { chat.release(); readAgain(); },
+      behind: () => readAgain(),
+      shownUpTo: () => upTo,
+    });
+    return () => { offEvents(); f.dispose(); };
+  }
   const sessionSource = createSessionSource({
     index: sessionIndex, elsewhere, manager, git: createGitInfo(),
     ours: (id) => manager.has(id),
@@ -3222,6 +3257,7 @@ function start(context, log, gate, channel, core) {
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */
     noted: (records) => {
+      outside.noted(records);
       noteRename();
       titleRecords.noteListed(records);
       for (const r of records) {

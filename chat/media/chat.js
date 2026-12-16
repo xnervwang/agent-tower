@@ -11797,7 +11797,19 @@
      own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). */
   let heldBar = null;
   let childNote = '';
+  /* 'readOnly' { clear: true }: the program outside this window that wrote the open conversation is done; the banner
+     goes and the message box is in use again. */
+  function releaseReadOnly() {
+    if (heldBar) { heldBar.remove(); heldBar = null; }
+    document.body.classList.remove('read-only');
+    form.inert = false;
+    form.removeAttribute('aria-disabled');
+    form.title = '';
+    childNote = '';
+    placeholder();
+  }
   function applyReadOnly(m) {
+    if (m.clear === true) { releaseReadOnly(); return; }
     if (!heldBar) {
       heldBar = el('div', 'held-bar');
       heldBar.id = 'heldBar';
