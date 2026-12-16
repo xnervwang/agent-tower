@@ -271,7 +271,8 @@ body.cx-tl #log .cx-num .cx-place {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly. */
+/* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly;
+   nor an automatic review's row where Codex's page draws none of its own (codex-timeline.js quietReview). */
 body.cx-tl #log .cx-unshown {
   display: none !important;
 }
@@ -638,6 +639,58 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
   background: var(--vscode-button-secondaryBackground, var(--at-fill));
 }
 .question.cx-form .perm-actions > [hidden] {
+  display: none;
+}
+/* An MCP server's request to open a link, as the Claude Code panel draws it (codex-timeline.js paintLink): its title
+   as large as a form's, the address with its host in strong type, the server's words, and Open in browser, I'm done,
+   continue and Decline side by side at the left, Open in browser filled. */
+body.cx-tl .permission.cx-link:not(.settled) .perm-title .perm-label {
+  display: inline;
+  font-size: 1.15em;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.permission.cx-link .cx-link-body > p {
+  margin: 4px 0 8px;
+}
+.permission.cx-link .cx-link-body > p[hidden] {
+  display: none;
+}
+.permission.cx-link .cx-link-capped,
+.permission.cx-link .cx-link-message {
+  overflow-wrap: anywhere;
+}
+.permission.cx-link .cx-link-message {
+  white-space: pre-wrap;
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button {
+  width: auto;
+  justify-content: center;
+  min-width: 90px;
+  padding: 4px 14px;
+  font-weight: 400;
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, var(--at-fill));
+  border: 1px solid var(--rule);
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button:hover {
+  border-color: var(--vscode-focusBorder);
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button.primary {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+}
+body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button:disabled {
+  opacity: 0.6;
+}
+body.cx-tl .permission.cx-link .perm-actions > [hidden] {
   display: none;
 }
 /* A command's card that says No output says it in the card's own type, medium weight, as Codex's page writes it; a

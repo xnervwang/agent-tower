@@ -59,15 +59,15 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const end = t.conv.send('mcp-url');
       await until(() => t.evs.some((e) => e.type === 'permission'));
       const item = t.items().find((it) => it.kind === 'permission');
-      eq(item && [item.request.url, item.request.choices.map((c) => c.id)], ['https://ledger.example.com/login', ['open', 'decline']],
-        'the card keeps the page to open and Open link\'s answer');
+      eq(item && [item.request.url, item.request.choices.map((c) => c.id)], ['https://ledger.example.com/login', ['open', 'accept', 'decline']],
+        'the card keeps the page to open, Open in browser, I\u2019m done, continue and Decline');
       eq(CX.httpsUrl(item.request.url), 'https://ledger.example.com/login', 'which the page may open');
       t.part.onMessage({ type: 'codexOpenUrl', url: item.request.url });
       await until(() => opened.length > 0);
-      eq(opened, ['https://ledger.example.com/login'], 'Open link opens it in the browser');
-      t.conv.respondPermission(item.requestId, 'open');
+      eq(opened, ['https://ledger.example.com/login'], 'Open in browser opens it in the browser');
+      t.conv.respondPermission(item.requestId, 'accept');
       await end;
-      eq(t.evs.filter((e) => e.type === 'text').map((e) => e.delta).join(''), 'The page was {"action":"accept","content":null,"_meta":null}.', 'and Continue then accepts the request');
+      eq(t.evs.filter((e) => e.type === 'text').map((e) => e.delta).join(''), 'The page was {"action":"accept","content":null,"_meta":null}.', 'and I\u2019m done, continue then accepts the request');
       t.done();
     });
 

@@ -1781,7 +1781,8 @@ function createConversation(opts) {
       if (method === 'mcpServer/elicitation/request') {
         /* Codex's own elicitation to approve an MCP tool's call, with nothing to fill in: a permission request with the
            answers Codex keeps for the tool (once, this conversation, always), named as its hooks name the tool. */
-        /* A server asking the user to open a page: Codex's panel's Action required card, answered Open link or Not now. */
+        /* A server asking the user to open a page, as the Claude Code panel asks it: Open in browser, I'm done, continue
+           or Decline. */
         const approval = mcpApprovalOf(p) || urlRequestOf(p);
         if (approval) {
           /* One with a countdown in its _meta is declined when the time is up, as Codex's panel declines any
