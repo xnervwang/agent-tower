@@ -1147,8 +1147,6 @@ function start(context, log, gate, channel, core) {
       vscode,
     });
     chats.add(chat);
-    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
-    if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
     /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
     const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
@@ -1157,6 +1155,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
+    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
+    if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
