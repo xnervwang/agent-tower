@@ -502,6 +502,15 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit
   gap: 8px;
   margin-top: 8px;
 }
+/* The Feedback dialog keeps its words and its buttons in the part that scrolls, as the panel's does, and as there that
+   part keeps 8px at its sides and 4px under its last line for the ring round what has the focus, so that nothing cuts
+   off the ring of the main button at the right or at the foot; the room comes out of its margins, so nothing moves. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > .cl-dialog-content:has(> .cl-feedback-actions) {
+  margin-right: 0;
+  margin-bottom: -4px;
+  margin-left: -8px;
+  padding: 0 8px 4px;
+}
 .cl-lock {
   margin: 0 0 10px;
 }

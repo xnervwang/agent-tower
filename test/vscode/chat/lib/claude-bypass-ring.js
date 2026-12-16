@@ -17,6 +17,9 @@
  *               last answer; in a picture of the window each of its four sides is in the ring's colour
  *   low view    in a view too low for the dialog the box scrolls as a whole, the answers as wide as in a high one, and
  *               the last answer reached with the arrow keys is scrolled to with its ring whole under it
+ *   Feedback    (dark and high contrast) the dialog /feedback opens, which keeps its buttons in the part that scrolls:
+ *               its main button, reached with Tab, ringed with the ring inside that part at its right and under it,
+ *               each of the ring's four sides in its colour in the picture
  * Each colour is worked out in the page from the theme's own colours by the panel's formulas (expected() of
  * lib/claude-export-marks.js) and compared a channel off by one at most; a pixel of the picture is in the ring's colour
  * when each channel is within 24 of it; each length within half a pixel. The channel setting, the setting that allows
@@ -59,6 +62,33 @@ function readRing(sel) {
   out.ring = { style: c.outlineStyle, width: parseFloat(c.outlineWidth), offset: parseFloat(c.outlineOffset), color: rgba(c.outlineColor) };
   out.answer = { x: r.left, y: r.top, right: r.right, bottom: r.bottom, words: (act.textContent || '').trim() };
   for (let p = act.parentElement; p; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const b = p.getBoundingClientRect();
+    out.clip = { what: String(p.className), x: b.left + p.clientLeft, y: b.top + p.clientTop, right: b.left + p.clientLeft + p.clientWidth, bottom: b.top + p.clientTop + p.clientHeight };
+    break;
+  }
+  const reach = out.ring.offset + out.ring.width;
+  if (out.clip) out.room = { left: r.left - out.clip.x, right: out.clip.right - r.right, top: r.top - out.clip.y, bottom: out.clip.bottom - r.bottom, reach };
+  return out;
+}
+
+/* In the page: the open Feedback dialog, whether its main button has the focus, and the ring round what has the focus,
+   with the nearest box that clips it. */
+function readFeedback() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const box = document.querySelector('.cl-cover > .cl-dialog-box');
+  const main = box && box.querySelector('.cl-dialog-content > .cl-feedback-actions > button.primary');
+  if (!main || !box.querySelector('textarea')) return { open: false };
+  const act = document.activeElement;
+  const out = { open: true, onMain: act === main, words: (main.textContent || '').trim(), focusVisible: !!act && act.matches(':focus-visible'), inContent: !!main.closest('.cl-dialog-content') };
+  if (act !== main) return out;
+  const c = getComputedStyle(main), r = main.getBoundingClientRect();
+  out.ring = { style: c.outlineStyle, width: parseFloat(c.outlineWidth), offset: parseFloat(c.outlineOffset), color: rgba(c.outlineColor) };
+  for (let p = main.parentElement; p; p = p.parentElement) {
     const s = getComputedStyle(p);
     if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
     const b = p.getBoundingClientRect();
@@ -116,9 +146,10 @@ async function run(t) {
       check(!!x, `choosing Bypass permissions asks Switch to bypass permissions? with an answer lit (${name})`, await read());
       return x;
     };
-    /* The pixels of the window on the middle line of each side of the ring round answer `x.lit`. */
-    const sides = async (x) => {
-      const bb = await f.locator(ANSWERS).nth(x.lit).boundingBox();
+    /* The pixels of the window on the middle line of each side of the ring `x.ring` round answer `x.lit`, or round the
+       element `at` finds. */
+    const sides = async (x, at0 = null) => {
+      const bb = await (at0 || f.locator(ANSWERS).nth(x.lit)).boundingBox();
       const img = pixels.decode(await page.screenshot());
       const at = (px, py) => { const i = (Math.floor(py) * img.width + Math.floor(px)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       const o = x.ring.offset, w = x.ring.width / 2;
@@ -207,6 +238,46 @@ async function run(t) {
           expect: 'A Claude Code chat tab in Dark Modern in a window too low for the whole dialog "Switch to bypass permissions?": the dialog fills the height of the page and is scrolled down so that its sentence is partly or wholly above its top. At its right a thin scroll bar runs inside the dialog. The last answer has the focus, filled blue with a thin blue ring a pixel outside it on all four sides, and under the ring a strip of the dialog before its bottom edge. The ring is not cut off at the bottom or the sides.' });
       }
       await close();
+    }
+    await page.setViewportSize({ width: sized[0], height: sized[1] });
+    await until(async () => ((await page.evaluate(() => window.innerHeight)) === sized[1]) || null, 5000, 100);
+    sized = null;
+
+    /* The Feedback dialog keeps its buttons in the part that scrolls, with room there for the ring of the one with the focus. */
+    const readFb = () => f.evaluate(readFeedback);
+    for (const [name, idOf, kind, shown] of [THEMES[0], THEMES[2]]) {
+      await theme(idOf);
+      await until(async () => (await f.evaluate((y) => document.body.classList.contains(y) && (y.includes('high-contrast') || !document.body.classList.contains('vscode-high-contrast')), kind)) || null, 15000, 200);
+      await page.mouse.move(2, 2);
+      const exp = await f.evaluate(expected, { kind, success: '#000' });
+      await f.fill('#input', '/feedback');
+      await f.press('#input', 'Enter');
+      const fb = await until(async () => {
+        const y = await readFb();
+        if (y.open) return y;
+        if ((await f.evaluate(() => document.getElementById('input').value.trim())) === '/feedback') await f.press('#input', 'Enter');
+        return null;
+      }, 10000, 300);
+      if (!check(!!fb, `/feedback opens the Feedback dialog (${name})`, await f.evaluate(() => document.body.innerText.slice(-300)))) continue;
+      let y = fb;
+      for (let i = 0; i < 4 && y && y.open && !y.onMain; i++) {
+        await page.keyboard.press('Tab');
+        y = await until(async () => { const z = await readFb(); return z.open && z.onMain ? z : null; }, 1500, 50) || await readFb();
+      }
+      if (check(!!y && y.onMain && y.inContent, `Tab reaches its main button, "${y && y.words}", which is in the part that scrolls (${name})`, y)) {
+        const wide = exp.hc && y.focusVisible ? 2 : 1;
+        check(y.ring.style === 'solid' && near(y.ring.width, wide) && near(y.ring.offset, 1), `it is ringed ${wide}px wide, 1px out (${name})`, y.ring);
+        check(!!y.room && y.room.right + 0.5 >= y.room.reach && y.room.bottom + 0.5 >= y.room.reach,
+          `its ring stands inside that part at its right and under it, ${y.room ? `${y.room.right}px and ${y.room.bottom}px out of the button for a ring reaching ${y.room.reach}px` : 'no box'} (${name})`, { clip: y.clip, room: y.room });
+        const s4 = await sides(y, f.locator('.cl-cover > .cl-dialog-box .cl-feedback-actions > button.primary'));
+        check(!off(s4, y.ring.color).length, `in the picture its ring is drawn on all four sides (${name})`, { sides: s4, ring: y.ring.color, missing: off(s4, y.ring.color) });
+        if (name === 'high contrast') {
+          await shot('claude-bypass-ring-06-feedback-high-contrast', { features: ['claude-bypass-ring'], part: EDITOR,
+            expect: `A Claude Code chat tab in ${shown}, the page dimmed under the dialog "Feedback": a box to type in, a line about the report, and at the bottom right the buttons Cancel and the main one. The main button has the focus with a 2px orange ring a pixel outside it, whole on all four sides: its right line and its bottom line are not cut off by the edge of the dialog's content.` });
+        }
+      }
+      await page.keyboard.press('Escape');
+      await until(async () => !(await readFb()).open || null, 5000, 100);
     }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});

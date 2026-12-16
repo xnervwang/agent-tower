@@ -171,3 +171,25 @@ test("in a view too low for it the box scrolls as the panel's dialog does: a scr
   assert.deepEqual(['border', 'border-radius', 'background-clip', 'min-height'].map((p) => value(EXTRAS, `${box}::-webkit-scrollbar-thumb`, p)),
     ['2px solid transparent', '4px', 'padding-box', '24px'], 'its thumb 4px wide inside the 8px, with round ends');
 });
+
+test("the Feedback dialog keeps its buttons in the part that scrolls, with the panel's room there for the ring, and nothing moves", () => {
+  const page = 'body:not([data-agent="Codex"])';
+  const part = `${page} .cl-cover > .cl-dialog-box > .cl-dialog-content:has(> .cl-feedback-actions)`;
+  assert.match(read('claude-extras.js'), /const acts = el\('div', 'cl-feedback-actions'\);[\s\S]{0,400}out\.push\(acts\);\n {6}dialog\.content\.replaceChildren\(\.\.\.out\);/,
+    'its buttons are drawn in the part that scrolls');
+  const pad = value(EXTRAS, part, 'padding');
+  assert.equal(pad, '0 8px 4px', '8px at its sides and 4px under its last line');
+  const [padTop, padSide, padBottom] = pad.split(' ').map((v) => (v === '0' ? 0 : px(v)));
+  assert.equal(padTop, 0);
+  const len = (v) => (v === '0' ? 0 : px(v));
+  const [left, right, bottom] = ['margin-left', 'margin-right', 'margin-bottom'].map((p) => len(value(EXTRAS, part, p)));
+  assert.equal(value(EXTRAS, part, 'margin'), null, 'the 3px over it, under the title, left as it is');
+  assert.equal(value(LOOK, `${page} .cl-cover > .cl-dialog-box > .cl-dialog-head + *`, 'margin-top'), '3px');
+  const kept = px(value(EXTRAS, `${page} .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover)`, 'margin-right'));
+  assert.equal(right + padSide, kept, 'what is in it ends where it did at the right, its padding in place of the margin the other dialogs keep');
+  assert.equal(left + padSide, 0, 'and at the left');
+  assert.equal(bottom + padBottom, 0, 'and under it');
+  const offset = px(value(LOOK, 'body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus', 'outline-offset'));
+  const reach = offset + 2;
+  assert.ok(padSide >= reach && padBottom >= reach, `room for a ring ${offset}px out and up to 2px wide at the right and under the buttons`);
+});
