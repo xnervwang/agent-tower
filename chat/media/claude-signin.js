@@ -12,13 +12,17 @@
  *   Anthropic Console             the same, for Console's sign-in ('claudeSignIn' { method: 'console' })
  *   Bedrock, Foundry, or Vertex   opens the guide to setting them up
  *
+ * While the managed settings force one of the first two (forceLoginMethod, which the host gives as `forced`), the page
+ * lists that one alone, in the primary colour, with the guide under it, and says which way is pre-selected in place of
+ * the question, in the panel's words.
+ *
  * A way that signs in shows "Signing in…" with Back, and once the host says the terminal is open, where to finish; it
  * goes back to the ways in when the host says the sign-in ended without one, and the page goes once one is found.
  * After a turn Claude Code refused for want of a sign-in the page says so over the question, as the panel does, with
  * its Troubleshooting link. Cancel, and Esc on the ways in, put the page away to show the conversation, where the
  * refused turn says why; it comes back after the next turn refused so. Esc while signing in is Back.
  *
- * The part hears claudeSignIn { needed, failed } (chat/src/host/claude-extras.js) and claudeSignInState { state:
+ * The part hears claudeSignIn { needed, failed, forced } (chat/src/host/claude-extras.js) and claudeSignInState { state:
  * 'pending' | 'idle' }; it asks with claudeSignIn { method? } and claudeSignInClose.
  */
 (function (root, factory) {
@@ -31,6 +35,11 @@
     title: 'Claude Code', signInTo: 'Sign in to Claude Code', question: 'How do you want to sign in?',
     refused: 'The last request was refused. Select Cancel to see why. If your sign-in expired, sign in again.',
     troubleshooting: 'Troubleshooting', terminal: 'Complete the sign-in in the terminal.',
+    /* In place of the question while the managed settings force a way in. */
+    preselected: Object.freeze({
+      claudeai: 'Sign-in method pre-selected: Claude subscription (claude.ai account)',
+      console: 'Sign-in method pre-selected: API usage billing (Anthropic Console)',
+    }),
   });
   const LINKS = Object.freeze({
     cloud: 'https://code.claude.com/docs/en/vs-code#use-third-party-providers',
@@ -43,6 +52,15 @@
     Object.freeze({ id: 'cloud', label: 'Bedrock, Foundry, or Vertex', note: 'Setup guide', url: LINKS.cloud, external: true }),
   ]);
   const pageModule = () => required || (root && root.SignInPage) || null;
+
+  /* The way in the host says the managed settings force, as the panel takes it: 'claudeai' or 'console', else ''. */
+  const forcedOf = (v) => (v === 'claudeai' || v === 'console' ? v : '');
+  /* The ways the page lists while `forced` is the one the managed settings leave: of the first two only that one, in
+     the primary colour, then the guide; all of them while none is. */
+  function methodsFor(forced) {
+    if (!forcedOf(forced)) return METHODS;
+    return METHODS.filter((m) => m.id === forced || m.url).map((m) => (m.id === forced ? { ...m, primary: true } : m));
+  }
 
   /* What the page shows for `s`: 'none', 'start' (the ways in) or 'pending' ("Signing in…"). */
   function viewOf(s) {
@@ -60,7 +78,7 @@
     const K = Page.kit(doc);
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* gone */ } };
     /* step: 'start', 'starting' (a way was picked and the host has not said the terminal is open) or 'pending'. */
-    const s = { needed: false, failed: false, closed: false, step: 'start' };
+    const s = { needed: false, failed: false, forced: '', closed: false, step: 'start' };
     const box = K.root('clSignIn', 'cl-signin');
     let shownView = 'none';
     let covered = [];
@@ -91,14 +109,18 @@
       if (v === 'pending') back(); else cancel();
     });
 
+    /* The panel's order: the pre-selected way, the reason the last turn was refused, then the question where no way
+       is pre-selected, and the ways in. */
     function paintStart(at) {
+      if (s.forced) at.append(K.el('p', 'signin-preselected', WORDS.preselected[s.forced]));
       if (s.failed) {
         const help = K.link(WORDS.troubleshooting, () => openLink(LINKS.troubleshooting), LINKS.troubleshooting);
         at.append(K.errorBox(WORDS.refused, { lead: true, after: [help] }));
       }
-      const list = K.methods(METHODS, pick, 'clSignInWay');
+      const list = K.methods(methodsFor(s.forced), pick, 'clSignInWay');
       list.append(K.action(Page.WORDS.cancel, cancel));
-      at.append(K.question(WORDS.question), list);
+      if (!s.forced) at.append(K.question(WORDS.question));
+      at.append(list);
     }
     function paint() {
       const view = viewOf(s);
@@ -131,6 +153,7 @@
       if (m.type === 'claudeSignIn') {
         s.needed = m.needed === true;
         s.failed = s.needed && m.failed === true;
+        s.forced = s.needed ? forcedOf(m.forced) : '';
         if (s.needed) s.closed = false;
         else s.step = 'start';
         paint();
@@ -147,5 +170,5 @@
     return { onMessage, state: () => ({ ...s, view: viewOf(s) }), element: box };
   }
 
-  return { create, viewOf, WORDS, LINKS, METHODS };
+  return { create, viewOf, methodsFor, WORDS, LINKS, METHODS };
 }));

@@ -7,8 +7,9 @@
  * The sign-in page the kinds of conversation share (media/signin-page.js, media/signin-page.css), laid out as the
  * Claude Code panel's new look lays out its own, on both pages that draw it: Codex's over the sidebar's home page
  * (media/codex-signin.js, whose steps chat/test/ui/codex-panel-signin.test.js checks in full) and Claude Code's over a
- * conversation's page (media/claude-signin.js), with its host's side (chat/src/host/claude-extras.js) and the command it
- * signs in with (chat/src/host/sign-in.js).
+ * conversation's page (media/claude-signin.js), with its host's side (chat/src/host/claude-extras.js), the command it
+ * signs in with (chat/src/host/sign-in.js), and the way in a forceLoginMethod of the managed settings leaves, as the
+ * Claude Code engine reads it (src/engines/claude/account.js forcedLogin). The ids and folders are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -460,4 +461,103 @@ test('Sign In to Claude Code takes the way of signing in: Anthropic Console adds
   assert.deepEqual(terminals.map((x) => [x.shellPath, x.shellArgs]), [
     ['/bin/claude', ['auth', 'login', '--console']], ['/bin/claude', ['auth', 'login']], ['/bin/claude', ['auth', 'login']], ['/bin/codex', ['login']]]);
   assert.match(read('index.js'), /registerCommand\(`\$\{brand\.prefix\}\.signIn`, \(engineId, channelName, how\) => signIn\(engineId, channelName, how\)\)/, 'the command passes the way on');
+});
+
+/* ---- a way in the managed settings force ---- */
+
+test('a forceLoginMethod of the managed settings is the engine\'s forcedLogin, from a managed settings file or the MDM policy: claudeai or console, nothing for any other value or none', () => {
+  const os = require('os');
+  const A = require('../../../src/engines/claude/account.js');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forced-home-'));
+  const channels = () => [{ name: 'Claude Code', program: '', args: [], env: {} }];
+  /* The answer of accountInfo() with the managed settings file holding `settings` (none for undefined) and the MDM
+     policy `docs`; with and without a conversation in front. */
+  const info = (settings, docs = []) => {
+    const managed = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'forced-managed-')), 'managed-settings.json');
+    if (settings !== undefined) fs.writeFileSync(managed, JSON.stringify(settings));
+    const a = A.createAccount({ channels, env: {}, home, managed, transcriptOf: () => '', managedSources: { peek: () => docs, onChange: () => ({ dispose() {} }) } });
+    const conv = { id: 'b0a1c2d3-0000-4000-8000-00000000f00d', cwd: home, channel: () => 'Claude Code', on: () => () => {}, running: () => false };
+    a.track(conv);
+    try { return [a.accountInfo(''), a.accountInfo(conv.id)]; } finally { a.dispose(); }
+  };
+  for (const v of ['claudeai', 'console']) {
+    const [none, shown] = info({ forceLoginMethod: v });
+    assert.deepEqual([none.forcedLogin, shown.forcedLogin], [v, v], `${v} from the managed settings file`);
+  }
+  for (const v of ['gateway', 'claude.ai', '', 7]) assert.equal(info({ forceLoginMethod: v })[1].forcedLogin, undefined, `not for ${JSON.stringify(v)}`);
+  const [plain] = info(undefined);
+  assert.equal('forcedLogin' in plain, false, 'nothing without one');
+  assert.equal(info({ env: {} })[1].forcedLogin, undefined, 'nor with managed settings that force nothing');
+  const mdm = { id: 'profile', kind: 'mdm', from: 'the configuration profile', present: true, settings: { forceLoginMethod: 'console' } };
+  assert.equal(info(undefined, [mdm])[1].forcedLogin, 'console', 'from the MDM policy');
+  assert.equal(info({ forceLoginMethod: 'claudeai' }, [mdm])[1].forcedLogin, 'console', 'the MDM policy over the file');
+  assert.deepEqual([A.forcedLoginOf({ login: { value: 'console', from: 'x' } }), A.forcedLoginOf({ login: null }), A.forcedLoginOf(null)], ['console', '', '']);
+});
+
+test('the host gives the page the way in the engine says is forced, and draws the page again when that changes; only while the page is wanted', () => {
+  let forced = 'console';
+  let links = SIGN_IN_LINK;
+  const t = host({ account: () => ({ rows: [], links, ...(forced === undefined ? {} : { forcedLogin: forced }) }) });
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(t.of('claudeSignIn'), [{ type: 'claudeSignIn', needed: true, forced: 'console' }]);
+  t.read();
+  assert.equal(t.of('claudeSignIn').length, 1, 'said once while it is the same');
+  forced = 'claudeai';
+  t.read();
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, forced: 'claudeai' }, 'a change draws the page again');
+  forced = 'gateway';
+  t.read();
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true }, 'a way the panel does not take forces nothing');
+  forced = 'console';
+  t.read();
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true, forced: 'console' }, 'with the refused turn\'s line');
+  links = [];
+  t.x.onEvent({ type: 'turnEnd', reason: 'end' });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'no way said once the page goes');
+  t.x.dispose();
+  const plain = host({ account: () => ({ rows: [], links: SIGN_IN_LINK }) });
+  plain.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(plain.of('claudeSignIn'), [{ type: 'claudeSignIn', needed: true }], 'nothing forced, nothing said of it');
+  plain.x.dispose();
+});
+
+test('with a way in forced, the page lists it alone in the primary colour with the guide, and says it is pre-selected in place of the question, in the panel\'s words', () => {
+  const p = claudePage();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true, forced: 'console' });
+  let box = p.box();
+  assert.deepEqual(texts(box), ['Claude Code', 'Sign-in method pre-selected: API usage billing (Anthropic Console)',
+    'Anthropic Console', 'Pay for API usage. Creates an API key in your organization’s Claude Code workspace.',
+    'Bedrock, Foundry, or Vertex', 'Setup guide', 'Cancel']);
+  assert.equal(byCls(box, 'signin-question'), null, 'no question');
+  assert.equal(byCls(box, 'signin-preselected').tagName, 'P');
+  assert.deepEqual(byCls(box, 'signin-methods').children.filter((n) => cls(n, 'signin-method')).map((n) => n.className), ['signin-method main', 'signin-method'],
+    'the forced way is the main card');
+  button(box, 'Anthropic Console').click();
+  assert.deepEqual(p.sent.pop(), { type: 'claudeSignIn', method: 'console' });
+  p.part.onMessage({ type: 'claudeSignInState', state: 'idle' });
+  p.part.onMessage({ type: 'claudeSignIn', needed: true, failed: true, forced: 'claudeai' });
+  box = p.box();
+  const t = texts(box);
+  assert.deepEqual(t.filter((x) => x !== 'The last request was refused.' && !x.startsWith('Select Cancel') && x !== 'Troubleshooting'),
+    ['Claude Code', 'Sign-in method pre-selected: Claude subscription (claude.ai account)', 'Claude.ai subscription', 'Individual, Team, or Enterprise',
+      'Bedrock, Foundry, or Vertex', 'Setup guide', 'Cancel']);
+  assert.ok(t.indexOf('Sign-in method pre-selected: Claude subscription (claude.ai account)') < t.indexOf('The last request was refused.')
+    && t.indexOf('Troubleshooting') < t.indexOf('Claude.ai subscription'), 'the pre-selected way, then why the last turn was refused, then the ways in');
+  button(box, 'Claude.ai subscription').click();
+  assert.deepEqual(p.sent.pop(), { type: 'claudeSignIn' });
+  p.part.onMessage({ type: 'claudeSignInState', state: 'idle' });
+  p.part.onMessage({ type: 'claudeSignIn', needed: true, forced: 'gateway' });
+  assert.ok(texts(p.box()).includes('How do you want to sign in?') && button(p.box(), 'Anthropic Console'), 'a way the panel does not take: all the ways');
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  assert.equal(byCls(p.box(), 'signin-preselected'), null, 'and none once nothing is forced');
+  assert.deepEqual(Claude.methodsFor('console').map((m) => [m.id, !!m.primary]), [['console', true], ['cloud', false]]);
+  assert.equal(Claude.methodsFor('toString'), Claude.METHODS);
+});
+
+test('the pre-selected way is in the strong ink at the page\'s size, as the panel\'s new look has its only line', () => {
+  const m = CSS.match(/(?:^|\n|\})\s*\.signin-preselected\s*\{([^}]*)\}/);
+  assert.ok(m, '.signin-preselected');
+  assert.match(m[1], /color:\s*var\(--signin-ink-strong\);[\s\S]*font-weight:\s*600;/);
+  assert.doesNotMatch(m[1], /font-size/);
 });
