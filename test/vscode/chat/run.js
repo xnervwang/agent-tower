@@ -4295,6 +4295,10 @@ async function main() {
        them, and the version row at its foot, as Claude Code's panel draws them in its new look, in a dark, a light and
        two high contrast themes, on the stand-in claude program (lib/claude-command-sections.js). */
     if (!real && step('claude-command-sections')) await require('./lib/claude-command-sections').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The file a Write's or an Edit's row names while its request waits: a link from the start, in the colour of links,
+       also for a file not written yet, which a click says cannot be found; in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-write-name-link.js). */
+    if (!real && step('claude-write-name-link')) await require('./lib/claude-write-name-link').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
