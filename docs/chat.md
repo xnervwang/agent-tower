@@ -207,7 +207,10 @@ A Claude Code conversation also shows what Claude Code's panel shows beside the 
 | **Update** and **Configure options** in a plugin's **⋯** menu | Updates the plugin, or edits the options it asks for. Turning off a plugin your team turned on asks whether to turn it off for you or for everyone |
 | `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog for the conversation: how you are signed in and, as Claude Code reports them, your plan's limits or this session's cost, time, changed lines and usage by model |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
-| `/plan`, `/tasks` | `/plan` turns plan mode on, then sends the words after it or shows the plan. `/tasks` opens the map of the session's background work |
+| `/plan`, `/tasks`, `/workflows` | `/plan` turns plan mode on, then sends the words after it or shows the plan. `/tasks` and `/workflows` open the map of the session's background work; with nothing in the background, it shows this conversation alone |
+| `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel. The conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first |
+| `/mcp`, **MCP servers** in the `/` menu | Claude Code's MCP servers dialog: each server's state, with **Reconnect**, **Disable** or **Enable**. **Add server** adds a command, or a server's URL, for you in every project, for this project in `.mcp.json`, or for you in this project alone, with `claude mcp add`. The session that runs gets the new server once it starts again |
+| `/terminal`, **Open Claude in Terminal** in the `/` menu | Starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel. It is a session of its own, not this conversation |
 | **Sign in to Claude Code** over the message box | Claude Code found no sign-in, or a turn ended for want of one. **Sign in** runs Claude Code's sign-in in a terminal |
 | **Held message from another session** over the message box | A message from another session that Claude Code holds for your review. **Deliver** sends it to the conversation and **Deny** drops it. The two **Always deliver** answers stop holding such messages, in this session or in every session on this computer |
 | **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
@@ -495,6 +498,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Implement with Codex** (the link above a TODO comment) | Starts a Codex conversation in the sidebar and asks it to implement the comment and remove it |
 | **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Tower Chat view) | Closes the conversation the sidebar shows |
 | **Show Conversation History** (also the history button in the title bar of the Agent Tower Chat view) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens in the sidebar |
+| **Hide Session History** (the history button while the list is open) | Closes the list of conversations in the Agent Tower Chat view |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
@@ -526,6 +530,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans of OpenCode, Claude Code and Codex conversations; on Linux and macOS, where python.org has no such build, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode, Claude Code and Codex conversations run on, after you install one |
+| **Open Claude Code in Terminal** | Starts a new `claude` in a terminal beside the editor, with the channel you pick when there are several |
 | **Show MCP Servers** | Shows the output of `opencode mcp list`, or, when the chat tab in front is a Codex conversation, Codex's MCP servers and their state |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel, with what the conversation host and the agents' programs logged since it was last shown, their error output among it |
 | **Stop Background Conversations** | Stops the conversations running in the background, after asking: [Conversations in the background](#conversations-in-the-background) |

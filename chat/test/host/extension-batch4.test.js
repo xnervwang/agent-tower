@@ -98,7 +98,7 @@ test('package.json: the chat pages\' only view is the sidebar\'s, in the seconda
   assert.deepStrictEqual(c.viewsContainers.secondarySidebar.map((v) => [v.id, v.when]), [['agentTowerChatSecondary', '!agentTower.chat.noSecondarySidebar']]);
   assert.deepStrictEqual((c.viewsWelcome || []).map((w) => w.view).filter(chat), []);
   assert.deepStrictEqual((c.menus['view/title'] || []).filter((m) => chat(m.command)).map((m) => m.command),
-    ['agentTower.chat.showHistory', 'agentTower.chat.newConversationInSidebar', 'agentTower.chat.closeSidebarConversation']);
+    ['agentTower.chat.showHistory', 'agentTower.chat.hideHistory', 'agentTower.chat.newConversationInSidebar', 'agentTower.chat.closeSidebarConversation']);
   assert.ok((c.menus['view/title'] || []).filter((m) => chat(m.command)).every((m) => m.when.includes('view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary')));
   assert.deepStrictEqual((c.menus['view/item/context'] || []).map((m) => m.command).filter(chat), []);
   for (const id of ['agentTower.chat.findConversation', 'agentTower.chat.clearRecentlyClosed', 'agentTower.chat.deleteConversation']) {
