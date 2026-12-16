@@ -186,6 +186,8 @@ class HostError extends Error {
 }
 
 const keyOf = (engine, id) => `${engine}:${id}`;
+/* JSON.stringify(ev), or '' for an event it cannot write. */
+const jsonOf = (ev) => { try { return JSON.stringify(ev) || ''; } catch (_) { return ''; } };
 
 /* The well-formed items of a `pending` event. */
 function pendingItems(ev) {
@@ -497,8 +499,10 @@ function createHost(deps) {
 
   function onEvent(rec, ev) {
     if (!ev || typeof ev !== 'object' || records.get(rec.key) !== rec) return;
-    const seq = rec.ring.push(ev);
-    rec.journal.append(seq, ev);
+    /* Serialized once, for the ring's count and the journal's line. */
+    const json = jsonOf(ev);
+    const seq = rec.ring.push(ev, json ? json.length : undefined);
+    rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
     rec.owner.event(ev);
@@ -531,7 +535,7 @@ function createHost(deps) {
     if (saved) {
       base = saved.base;
       ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
-      for (const x of saved.events) ring.push(x.ev);
+      for (const x of saved.events) ring.push(x.ev, x.size);
       epoch = saved.meta.epoch;
       writer = saved.writer();
     } else {

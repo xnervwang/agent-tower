@@ -51,15 +51,57 @@ function foldPending(into, ev, engine) {
   return false;
 }
 
-function readLines(file) {
-  let text = '';
-  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return null; }
+/* The value of each line of `file`, up to one that does not parse; null when the file cannot be read. With `more`
+   ({ sizes: [], spans: [] }), each line read also gives what eventSize() reads off it and where it is in the file
+   ([start, end] in bytes, its newline after `end`), and `more.buf` holds the file. */
+function readLines(file, more = null) {
+  let buf;
+  try { buf = fs.readFileSync(file); } catch (_) { return null; }
   const out = [];
-  for (const line of text.split('\n')) {
+  for (let from = 0; from < buf.length;) {
+    const nl = buf.indexOf(10, from);
+    const start = from;
+    const end = nl < 0 ? buf.length : nl;
+    from = end + 1;
+    const line = buf.toString('utf8', start, end);
     if (!line.trim()) continue;
-    try { out.push(JSON.parse(line)); } catch (_) { /* a line cut by a crash: the ones before it stand */ break; }
+    let v;
+    try { v = JSON.parse(line); } catch (_) { /* a line cut by a crash: the ones before it stand */ break; }
+    out.push(v);
+    if (more) { more.sizes.push(eventSize(v, line)); more.spans.push([start, end]); }
   }
+  if (more) more.buf = buf;
   return out;
+}
+
+const NL = Buffer.from('\n');
+/* The log lines of `events` ([{ seq, ev, size }]) as append() writes them: each one whose line `spans` gives in `buf`
+   as it is there, the others written anew. A turn told again keeps its log up to that turn this way, without
+   serializing every event before it again (load() cutAt). */
+function linesOf(events, spans, buf) {
+  const parts = [];
+  let run = null;
+  events.forEach((x, i) => {
+    const at = spans[i];
+    if (at && x.size !== undefined) {
+      if (run && run[1] + 1 === at[0]) run[1] = at[1];
+      else { if (run) parts.push(buf.subarray(run[0], run[1]), NL); run = [at[0], at[1]]; }
+      return;
+    }
+    if (run) { parts.push(buf.subarray(run[0], run[1]), NL); run = null; }
+    parts.push(Buffer.from(`${JSON.stringify({ s: x.seq, e: x.ev })}\n`));
+  });
+  if (run) parts.push(buf.subarray(run[0], run[1]), NL);
+  return Buffer.concat(parts);
+}
+
+/* The length of the event's JSON in a log line {"s":<seq>,"e":<event>} as append() writes it, which is what a ring
+   counts the event as (ring.js push), read off the line so that the event is not serialized again; undefined for a line
+   not of that form. */
+function eventSize(v, line) {
+  if (!v || typeof v !== 'object' || !Number.isSafeInteger(v.s) || !Object.prototype.hasOwnProperty.call(v, 'e')) return undefined;
+  const head = `{"s":${v.s},"e":`;
+  return line.startsWith(head) && line.endsWith('}') && Object.keys(v).length === 2 ? line.length - head.length - 1 : undefined;
 }
 
 /* deps: dir (run/<host>/conversations), maxBytes, log. */
@@ -107,12 +149,13 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
     return {
       get epoch() { return meta.epoch; },
       get bytes() { return size; },
-      /* Writes event `ev`, numbered `seq`, before any window gets it. */
-      append(seq, ev) {
+      /* Writes event `ev`, numbered `seq`, before any window gets it; `json`, when given, is JSON.stringify(ev), which
+         the host has worked out already (host.js onEvent). */
+      append(seq, ev, json) {
         if (closed) return;
         try {
           openLog();
-          const line = `${JSON.stringify({ s: seq, e: ev })}\n`;
+          const line = typeof json === 'string' && json && Number.isSafeInteger(seq) ? `{"s":${seq},"e":${json}}\n` : `${JSON.stringify({ s: seq, e: ev })}\n`;
           fs.writeSync(fd, line);
           size += Buffer.byteLength(line);
           if (foldPending(state, ev, meta.engine)) writePending();
@@ -157,8 +200,9 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
     },
 
     /*
-     * The conversation kept in `folder` (a name in dir): { meta, base, start, events: [{ seq, ev }], ops, writer() },
-     * `base` the history (its trimmed part included), `start` the seq before the first logged event; or null when the
+     * The conversation kept in `folder` (a name in dir): { meta, base, start, events: [{ seq, ev, size }], ops, writer() },
+     * `base` the history (its trimmed part included), `start` the seq before the first logged event, `size` the length
+     * of the event's JSON as its line gives it (undefined when the line does not say); or null when the
      * files do not agree. With `cutAt` (a turnId) the log is cut before the last turnStart of that turn and the
      * conversation goes on under `epoch` (a new one): its windows read it again whole.
      */
@@ -167,11 +211,14 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const meta = readJson(path.join(at, 'meta.json'));
       if (!meta || meta.format !== FORMAT || !meta.key || !meta.epoch) return null;
       const hist = readLines(path.join(at, `history-${safeEpoch(meta.epoch)}.jsonl`));
-      const logged = readLines(path.join(at, `events-${safeEpoch(meta.epoch)}.jsonl`));
+      const more = { sizes: [], spans: [], buf: null };
+      const logged = readLines(path.join(at, `events-${safeEpoch(meta.epoch)}.jsonl`), more);
       if (!hist || !logged) return null;
       const base = hist.map((l) => l.e).filter((e) => e && typeof e === 'object');
       const lastTrimmed = hist.reduce((m, l) => (Number(l.s) > m ? Number(l.s) : m), 0);
-      const events = logged.filter((l) => Number(l.s) > lastTrimmed).map((l) => ({ seq: Number(l.s), ev: l.e }));
+      const events = [];
+      const spans = [];
+      logged.forEach((l, i) => { if (Number(l.s) > lastTrimmed) { events.push({ seq: Number(l.s), ev: l.e, size: more.sizes[i] }); spans.push(more.spans[i]); } });
       for (let i = 1; i < events.length; i++) if (events[i].seq !== events[i - 1].seq + 1) return null;
       if (events.length && lastTrimmed && events[0].seq !== lastTrimmed + 1) return null;
       let kept = events;
@@ -183,7 +230,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
         m = { ...meta, epoch: epoch || `${meta.epoch}.r` };
         try {
           fs.renameSync(path.join(at, `history-${safeEpoch(meta.epoch)}.jsonl`), path.join(at, `history-${safeEpoch(m.epoch)}.jsonl`));
-          writeAtomic(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`), kept.map((x) => `${JSON.stringify({ s: x.seq, e: x.ev })}\n`).join(''));
+          writeAtomic(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`), linesOf(kept, spans, more.buf));
           try { fs.unlinkSync(path.join(at, `events-${safeEpoch(meta.epoch)}.jsonl`)); } catch (_) { /* gone */ }
           writeAtomic(path.join(at, 'meta.json'), JSON.stringify(m));
         } catch (e) { log(`starting ${meta.key} again from the turn it runs: ${e.message}`); return null; }
