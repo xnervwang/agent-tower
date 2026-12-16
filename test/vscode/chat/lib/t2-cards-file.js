@@ -197,7 +197,16 @@ async function run(t) {
     check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new) && C.fileText(folder, DEEP.file) === DEEP.before.replace(DEEP.old, DEEP.new),
       'Yes runs the two edits, and the turn ends', { file: C.fileText(folder, EDIT.file), deep: C.fileText(folder, DEEP.file), page: !!ended });
 
-    // TF7. Open diff on a write's row: the file before the write against the file as written.
+    // TF7. Open diff on a write's row: the file before the write against the file as written. With notes.md in front of
+    // a second group, the active one, the diff opens there as a preview tab, as Claude Code's panel picks its group
+    // (chat/src/host/diff-group.js), and not beside that group in a third.
+    const notesOpen = await call(`const d = await vscode.workspace.openTextDocument(vscode.Uri.file(require("path").join(arg.folder, arg.file)));
+      await vscode.window.showTextDocument(d, { viewColumn: 2, preview: false });
+      return vscode.window.tabGroups.all.map((g) => ({ active: g.isActive, front: g.activeTab ? g.activeTab.label : '' }));`, { folder, file: EDIT.file });
+    check(!!notesOpen && notesOpen.length === 2 && notesOpen[1].active && notesOpen[1].front === 'notes.md', 'before Open diff, notes.md in front of a second group, the active one', notesOpen);
+    /* The group of the diff Open diff opened, whether it is a preview tab, and how many groups there are. */
+    const placeOf = () => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputTextDiff && /\\/edit-before\\//.test(x.input.original.path));
+      return t ? { column: t.group.viewColumn, preview: t.isPreview, front: t.group.activeTab === t, groups: vscode.window.tabGroups.all.length } : null;`);
     /* Clicks Open diff on the Write row of `name` and gives the two sides of the diff it opens: { label, before, after }. */
     const openDiffOf = async (name) => {
       await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputTextDiff && /\\/edit-before\\//.test(x.input.original.path))); return true;').catch(() => false);
@@ -218,16 +227,22 @@ async function run(t) {
     check(!!whole && whole.before === LIST.before && whole.after === LIST.after,
       "Open diff on the row of a Write that replaced a file has the file as it was before the write on its left, not an empty document, and the file as written on its right",
       whole && { label: whole.label, before: shortCut(whole.before), after: shortCut(whole.after) });
-    await shot('cards-file-06-open-diff', { features: ['claude-write-open-diff'], part: C.EDITOR,
-      expect: 'A diff of list.txt opened from the Write row\'s Open diff, beside the conversation: the left side has the file as it was ("one" to "nine", nine lines), the right side the file as written ("one", "TWO", "three", "four", "five", "eight", "nine"); only "two" against "TWO" and the removed "six" and "seven" are marked, every other line unmarked on both sides. The left side is not empty and not all green on the right.' });
+    const placed = await placeOf();
+    check(!!placed && placed.column === 2 && placed.preview && placed.front && placed.groups === 2,
+      'it opens as a preview tab in front of notes.md in the second group, and no third group is added', placed);
+    await shot('cards-file-06-open-diff', { features: ['claude-write-open-diff', 'claude-diff-group'], part: C.EDITOR,
+      expect: 'Two editor groups: the conversation on the left, and on the right the group that had notes.md in front, now with a diff of list.txt in front, opened from the Write row\'s Open diff, its tab name "list.txt (Claude’s edit)" in italics (a preview tab) after the tab notes.md. The group is narrow, so the diff is drawn inline, with the old and the new line numbers side by side: all of "one" to "nine" are there, "two" on red followed by "TWO" on green, "six" and "seven" on red, every other line unmarked. Not every line is green, as it would be against an empty file. No third editor group.' });
     const partial = await openDiffOf('settings.ini');
     check(!!partial && partial.before === WRITE.before && partial.after === written,
       "on the row of a Write whose change was partly rejected in its diff, Open diff shows what was written: the rejected change is on neither side",
       partial && { label: partial.label, before: shortCut(partial.before), after: partial.after.split('\n').filter((x) => /port|mode/.test(x)) });
+    const again = await placeOf();
+    check(!!again && again.column === 2 && again.preview && again.groups === 2, 'in the second group again', again);
     const page2 = await f.evaluate(C.readCards);
     check(!page2.broken.length && !C.BROKEN.test(page2.log) && !page2.errors.length, 'no part of the conversation is drawn as one that could not be shown, and the page logs no error', { broken: page2.broken, errors: page2.errors });
   } finally {
     await page.mouse.move(5, 5).catch(() => {});
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && /\\/cards\\/notes\\.md$/.test(x.input.uri.path))); return true;').catch(() => false);
     await conv.close();
     await sleep(300);
   }

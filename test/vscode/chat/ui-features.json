@@ -354,7 +354,7 @@
   "commands": ["agentTower.chat.rejectChange", "agentTower.chat.acceptChange"], "views": [] },
 { "id": "claude-write-open-diff", "what": "Open diff on the row of a Claude Code Write that replaced a file that existed: the diff has the file as it was before the write on its left, not an empty document, so that only the lines the write changed are marked; after a review in its diff that rejected part of the change, it shows what was written",
   "steps": ["cards-file"], "looks": ["cards-file-06-open-diff"], "settings": ["agentTower.chat.claude.channels"], "commands": ["agentTower.chat.newClaudeConversation"], "views": [] },
-{ "id": "claude-diff-queue", "what": "Claude Code's request to change a file opens its diff beside the conversation, named \"<file> · Claude Code\", with Accept Proposed Changes and Reject Proposed Changes in its title bar; while several wait only the first one's opens by itself, the next once it is answered, and View diff opens any of them",
+{ "id": "claude-diff-queue", "what": "Claude Code's request to change a file opens its diff in the group claude-diff-group picks, named \"<file> · Claude Code\", with Accept Proposed Changes and Reject Proposed Changes in its title bar; while several wait only the first one's opens by itself, the next once it is answered, and View diff opens any of them",
   "steps": ["cards-file", "cards-queue"], "looks": ["cards-queue-01-head-only", "cards-queue-02-next-opens"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.acceptProposedDiff", "agentTower.chat.rejectProposedDiff"], "views": [] },
 { "id": "claude-late-requests", "what": "Requests of Claude Code subagents run in the background that come after their turn has ended, in the conversation host (agentTower.chat.runInBackground): after another turn has begun and ended, Yes on the card still answers one, and Accept Proposed Changes in a diff's title bar answers another, its tab closing once the answer is taken",
@@ -550,5 +550,8 @@
 { "id": "thinking-row-spacing", "what": "A thinking row's room as in the Claude Code panel's new look after a reply's words and after an open call, and before the call and the reply's words under it",
   "steps": ["timeline-rows"], "looks": ["tt03-thinking-rows"], "settings": [], "commands": [], "views": [] },
 { "id": "subagent-transcript-unread", "what": "A subagent that ended with none of its steps in the log says This agent’s transcript isn’t available in its agent map details, as the Claude Code panel's details do",
-  "steps": ["timeline-rows"], "looks": ["tt05-transcript-unavailable"], "settings": [], "commands": [], "views": [] }
+  "steps": ["timeline-rows"], "looks": ["tt05-transcript-unavailable"], "settings": [], "commands": [], "views": [] },
+{ "id": "claude-diff-group", "what": "The editor group a Claude Code request's diff and an edit row's Open diff open in, as Claude Code's panel picks it: of the groups other than the conversation's, the one with the file in front, else that of the text editor last in front, else the leftmost with an editor in front, else one with a web view or nothing in front; a new group beside the conversation only when none fits. A request's diff opens as a tab of its own, not a preview one, and once one is answered in its title bar the next opens in that diff's group; Open diff opens a preview tab",
+  "steps": ["cards-file", "cards-queue"], "looks": ["cards-queue-01-head-only", "cards-queue-02-next-opens", "cards-file-06-open-diff"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation", "agentTower.chat.acceptProposedDiff"], "views": [] }
 ]
