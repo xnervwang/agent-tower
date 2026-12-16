@@ -615,4 +615,7 @@
   "steps": ["claude-command-room"], "looks": ["claude-command-room-01-dark", "claude-command-room-02-high-contrast"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "code-block-ink", "what": "A reply's code block on a Claude Code or an OpenCode page, as Claude Code's panel draws it in its new look: its plain text in the editor's text colour rather than the page's, and its code in the kinds and colours of a change's lines, in a dark, a light and a high contrast theme; a block without a language plain",
   "steps": ["code-block-ink"], "looks": ["code-ink-01-claude-dark", "code-ink-02-claude-light", "code-ink-03-claude-hc", "code-ink-04-opencode-dark", "code-ink-05-opencode-light"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-channel-pin", "what": "A Claude Code conversation that names no channel keeps the one it started on: with another channel put first in agentTower.chat.claude.channels, one that has no sign-in and a Claude Code folder of its own, its page puts up no sign-in page and the next message goes to the program it started on, which answers it; a new conversation opened then starts on the first channel, whose missing sign-in puts up the sign-in page",
+  "steps": ["claude-channel-pin"], "looks": ["claude-channel-pin-01-reordered", "claude-channel-pin-02-answered", "claude-channel-pin-03-new-on-first"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
