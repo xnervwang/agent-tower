@@ -136,6 +136,9 @@ function tipRule(menu, label, size, view) {
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* Whether the inline length `css` is what a page writes for `n` pixels: the page keeps six significant digits of it, so
+   a fractional room, as a zoomed-out window lays the menu at, reads back rounded. */
+const writtenAs = (css, n) => /px$/.test(String(css)) && Math.abs(parseFloat(css) - n) <= Math.abs(n) * 5e-6 + 1e-9;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -292,7 +295,7 @@ async function run(t) {
       const z = await tipShown(w.rows[0].tip);
       if (check(!!z, `${w.view.width}px: the pointer on "This session" shows its tip`, z || await read())) {
         const room = z.menu.left - 6 - 8;
-        check(z.tip.maxWidth === `${room}px` && near(z.tip.box.right, z.menu.left - 6) && near(z.tip.box.left, 8) && z.tip.height > 30,
+        check(writtenAs(z.tip.maxWidth, room) && near(z.tip.box.right, z.menu.left - 6) && near(z.tip.box.left, 8) && z.tip.height > 30,
           `${z.view.width}px: the tip at the menu's left as wide as the ${Math.round(room * 10) / 10}px there, 8px from the page's left side, its words over two lines`, { tip: z.tip, menu: z.menu });
         placed(z, 0, 'left', `${z.view.width}px`);
         await shot('place-tip-06-narrowed', { features: ['claude-place-tip'], part: EDITOR,
