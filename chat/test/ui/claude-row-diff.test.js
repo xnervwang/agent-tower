@@ -196,14 +196,14 @@ test('a code block stays plain past the bounds the Claude Code panel colours wit
   assert.deepEqual([CD.BLOCK_CHARS, CD.BLOCK_LINES, CD.LINE_CHARS], [15000, 1000, 500], "the Claude Code panel's bounds");
 });
 
-test("the page draws an edit's row with the painter on a Claude Code or OpenCode page, and a Claude Code reply's code blocks in its kinds", () => {
+test("the page draws an edit's row with the painter on a Claude Code or OpenCode page, and a reply's code blocks there in its kinds", () => {
   assert.match(PAGE, /const split = !!change && change\.rows\.some\(\(r\) => r\.k === '-'\);\n\s*drawChange\(entry\.diffBox, change, split, RC \? RC\.signOf : null\);\n\s*const painter = rowPainter\(change\);\n\s*if \(painter\) CD\.whenSeen\(entry\.diffBox, \(\) => \{ if \(entry\.change === change\) drawChange\(entry\.diffBox, change, split, RC \? RC\.signOf : null, painter\); \}, window\.IntersectionObserver\);/,
     'a row is drawn at once, a line removed marked with the minus sign its request card uses, and coloured once it is in view, unless its change has been replaced by then');
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('not-applied', !!CD && !!change && CD\.rowNotApplied\(item\)\);/);
   assert.match(PAGE, /function rowPainter\(change\) \{\n\s*if \(!CD \|\| !change\) return null;\n\s*themeColors\(\);\n\s*return CD\.changePainter\(HL, change, document\);/);
-  assert.match(PAGE, /if \(CD && AGENT === 'Claude Code'\) blockKinds = \(str, lang\) => \{ themeColors\(\); return CD\.blockHtml\(HL, str, lang\); \};/,
-    "only a Claude Code page's code blocks take the kinds");
+  assert.match(PAGE, /if \(CD\) blockKinds = \(str, lang\) => \{ themeColors\(\); return CD\.blockHtml\(HL, str, lang\); \};/,
+    "a Claude Code or OpenCode page's code blocks take the kinds");
   assert.match(PAGE, /html = blockKinds \? blockKinds\(str, lang\) : P\.highlightCode\(HL, str, lang\);/);
   assert.match(PAGE, /if \(split\) rows\.push\(\.\.\.splitRows\(change, numbered, paint, signOf\)\);/, 'side by side drawn with the painter and the signs too');
   /* The other two changes the page draws are Codex's (a turn's diff and its change card), left as Codex draws them. */
