@@ -15,7 +15,9 @@
  * history under a banner that says where it is open, and opens it on its own once that program lets it go
  * (onReleased) or when the banner's Retry is pressed. One the Agent Tower background process has while it is busy there,
  * in a window that runs its conversations itself (src/host/host-let-go.js), shows its history as that process has it
- * under a banner that says what it does there, and opens once that process lets it go (watchBackground). A Codex
+ * under a banner that says what it does there, its icon's dot saying so too as it did while the conversation ran here,
+ * answers there a prompt it puts meanwhile (backgroundAnswer), and opens once that process lets it go
+ * (watchBackground). A Codex
  * conversation that failed to open otherwise shows the row
  * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js). One whose failure deps.failAction
  * has something to do about gets a button for it under the text.
@@ -93,7 +95,8 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            reports none, rather than going back to "New conversation"
  *   iconFor(activity, snapshot)
  *                            optional: the tab's icon ({ light, dark } Uris) for the conversation's activity, 'working',
- *                            'waiting', 'background' or 'stopped', and its snapshot; or undefined to leave it
+ *                            'waiting', 'background' or 'stopped', and its snapshot; or undefined to leave it. For a
+ *                            conversation the Agent Tower background process has, the snapshot is { sessionId } alone
  *   onDidChangeLook(fn, sessionId)
  *                            optional: fires when the label or icon for the same state changes (the colour theme, the
  *                            conversation's plan)
@@ -114,6 +117,9 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   backgroundHistory(sessionId)
  *                            optional: Promise of that conversation's events as the background process has them, or
  *                            null
+ *   backgroundAnswer(sessionId, method, params)
+ *                            optional: answers a prompt of that conversation in the background process (host-let-go.js
+ *                            answer()), for the history page's permission and question cards
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
  *   log(line)                optional
  */
@@ -332,12 +338,14 @@ class ChatEditorProvider {
 
   /* Shows `id`, which the Agent Tower background process has while it is busy there (host-let-go.js): its history as
      that process has it, read again as its account changes, under a banner that says what it does there (the error's
-     words), and opens it once that process lets go of it. Where no history page can be made, the words alone. */
+     words), a permission prompt or question in it answered in that process (backgroundAnswer), and opens it once that
+     process lets go of it. Where no history page can be made, the words alone. */
   background(id, tab, r) {
     let engine = r.engine || '';
     try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
     const text = String(r.error || '');
     const banner = { text, retry: true, busy: false };
+    this.heldIcon(id, tab, r.background);
     if (tab.view) {
       try {
         tab.view.banner(banner);
@@ -345,8 +353,9 @@ class ChatEditorProvider {
       } catch (e) { this.log(`showing what ${id} does in the background process failed: ${(e && e.message) || e}`); }
     } else {
       const read = this.deps.backgroundHistory ? () => this.deps.backgroundHistory(id) : null;
+      const answer = this.deps.backgroundAnswer ? (method, params) => this.deps.backgroundAnswer(id, method, params) : undefined;
       let view = null;
-      try { view = this.deps.heldPage && read ? this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), read }) || null : null; } catch (e) {
+      try { view = this.deps.heldPage && read ? this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), read, answer }) || null : null; } catch (e) {
         this.log(`showing the history of ${id} from the background process failed: ${(e && e.stack) || e}`);
         view = null;
       }
@@ -359,6 +368,7 @@ class ChatEditorProvider {
       const subs = [];
       const again = () => this.retry(id, tab);
       const changed = (info) => {
+        if (info && typeof info.state === 'string') this.heldIcon(id, tab, info.state);
         if (!tab.view) return;
         try {
           if (info && info.words) tab.view.banner({ text: info.words, retry: true, busy: false });
@@ -370,6 +380,15 @@ class ChatEditorProvider {
       tab.released = { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
     }
     return true;
+  }
+
+  /* The icon of a tab whose conversation the Agent Tower background process has, by what it does there (`state`, the
+     host's: 'working', 'waiting', 'background', or anything else, drawn as stopped), as the tab had it while the
+     conversation ran here; once the conversation opens here, its own activity gives the icon (attach()). */
+  heldIcon(id, tab, state) {
+    let next;
+    try { next = this.deps.iconFor ? this.deps.iconFor(String(state || ''), { sessionId: id }) : undefined; } catch (_) { next = undefined; }
+    if (next && !tab.gone && tab.panel.iconPath !== next) tab.panel.iconPath = next;
   }
 
   /* A Codex conversation that did not open, in a tab that says so as Codex's own page does; false when it is not one or

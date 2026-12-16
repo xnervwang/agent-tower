@@ -76,7 +76,6 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono:has(+
    share a line at their last baselines, the end of the command under both. While lines are below, the line over the
    row fades into it; a line cut at the box's top fades out there too. */
 body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-row {
-  --cc-goes-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 22' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 4v5a3 3 0 0 0 3 3h7M10.5 9l3 3-3 3'/%3E%3C/svg%3E");
   position: relative;
   display: grid;
   grid-template-columns: fit-content(100%) minmax(0, 1fr);
@@ -111,7 +110,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row > .cmd-top-f
 }
 /* The button in the meta size and a medium weight, in the read ink, 6px in and 2px out, lined up with the command's words
    after its "$ "; its arrow 12px in the quiet ink; its hover fill on a pointer over a larger area than it; a ↳ before it
-   while the line the row cuts goes on. With nothing to scroll to, it is quiet and cannot be pressed. */
+   while the line the row cuts goes on, the hooked arrow of the box's wrapped lines (--cc-goes-on-sign, from
+   command-lines.css). With nothing to scroll to, it is quiet and cannot be pressed. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more {
   position: relative;
   margin: 2px 2px 2px calc(2px + 1.4em);
@@ -158,7 +158,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-goes-on
   width: 1.1em;
   margin-right: 1px;
   background: var(--cc-control-border);
-  mask: var(--cc-goes-on) center / 100% no-repeat;
+  mask: var(--cc-goes-on-sign) center / 100% no-repeat;
   pointer-events: none;
 }
 /* "End of command" in the meta size and the quiet ink, at the row's right 10px in, cut short with "…" when the row is
@@ -177,8 +177,9 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end-label::before 
   font-size: calc(var(--vscode-chat-font-size, 13px) * 1.1);
 }
 /* The end of the command in the box's font and ink, 8px in, three of its lines at most, the line over them fading out;
-   2ch in, with a ↳ before each line it wraps to; a hyphenated word of up to 18 characters kept on one line. Between a
-   last line and the last comment, how many lines are left out, in the meta size and the quiet ink. */
+   2ch in, with a ↳ before each line it wraps to, the one the box's wrapped lines have; a hyphenated word of up to 18
+   characters kept on one line. Between a last line and the last comment, how many lines are left out, in the meta size
+   and the quiet ink. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end {
   --whole: 4.5em;
   grid-column: 1 / -1;
@@ -207,8 +208,16 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span::after 
   inset: 1lh auto 0 -.25ch;
   width: 1.5ch;
   background: var(--cc-control-border);
-  mask: var(--cc-goes-on) 0 0 / 100% 1lh repeat-y;
+  mask: var(--cc-goes-on-sign) 0 0 / 100% 1lh repeat-y;
   pointer-events: none;
+}
+/* With forced colours, both ↳ in the text's colour, as the box's wrapped lines have it. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-goes-on] > .cmd-more::before,
+  body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end .cmd-word {
   white-space: pre;

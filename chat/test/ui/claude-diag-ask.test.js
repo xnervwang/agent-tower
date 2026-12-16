@@ -40,8 +40,8 @@ test('the page asks about an MCP tool in the new look as "Allow MCP tool <tool> 
   assert.match(PAGE, /mcpAsk = O\.mcpAsk\(tool\);/);
   assert.match(PAGE, /else if \(mcpAsk\) Object\.assign\(lines, \{ label: 'Allow MCP tool', tool: '', what: lines\.what\.toLowerCase\(\) === mcpAsk\.tool\.toLowerCase\(\) \|\| lines\.what === tool \? '' : lines\.what \}\);/,
     'no tool after the words, and the display name the program gives (GetDiagnostics) not again under them');
-  assert.match(PAGE, /if \(mcpAsk && !lines\.headed && lines\.label === 'Allow MCP tool'\) \{\n\s*entry\.heading\.querySelector\('\.perm-label'\)\.replaceChildren\('Allow MCP tool ', el\('span', 'perm-mono', mcpAsk\.tool\), ' from ', el\('span', 'perm-mono', mcpAsk\.server\), '\?'\);\n\s*entry\.heading\.querySelector\('\.tool-name'\)\.hidden = true;\n\s*\}/,
-    'the whole question in one run of words with spaces in it, so that its text reads as it shows');
+  assert.match(PAGE, /if \(mcpAsk && !lines\.headed && lines\.label === 'Allow MCP tool'\) \{\n\s*entry\.heading\.querySelector\('\.perm-label'\)\.replaceChildren\(\.\.\.\(NB \? NB\.mcpQuestion\(document, mcpAsk\.tool, mcpAsk\.server\)\n\s*: \['Allow MCP tool ', el\('span', 'perm-mono', mcpAsk\.tool\), ' from ', el\('span', 'perm-mono', mcpAsk\.server\), '\?'\]\)\);\n\s*entry\.heading\.querySelector\('\.tool-name'\)\.hidden = true;\n\s*\}/,
+    'the whole question in one run of words with spaces in it, so that its text reads as it shows, its two names in blocks that wrap as the panel\'s (media/claude-name-breaks.js mcpQuestion)');
   const at = PAGE.indexOf('let mcpAsk = null;');
   assert.ok(at > 0 && PAGE.indexOf('if (NEW_LOOK && AGENT === \'Claude Code\' && !decided && !lines.headed) {', at) - at < 40, 'only in the new look of a Claude Code page, for a request still open');
   assert.match(CSS, /\n\.perm-label \{\n\s*font-weight: 700;\n\}/, 'the whole question is bold, as the label is');

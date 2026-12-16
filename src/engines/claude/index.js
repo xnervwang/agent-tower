@@ -24,7 +24,9 @@
  *
  * Each channel's program keeps its conversations in its own Claude Code folder: CLAUDE_CONFIG_DIR from the extension's
  * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
- * every such folder, and a conversation is opened on the first channel whose folder has it.
+ * every such folder. A conversation keeps the channel it runs on, which the engine keeps with its choices (choices.js),
+ * so that channels added, removed or reordered later do not move it (channel-pin.js); it is opened on that channel
+ * while the channel's folder has its transcript, else on the first channel whose folder has it.
  *
  * Claude Code writes a conversation's transcript with its first message. A conversation started here that has none yet
  * is kept in the engine's storage folder (src/engines/unsent-ids.js), so that its tab, restored after a reload, is still
@@ -127,6 +129,7 @@ const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
+const pin = require('./channel-pin');
 const { EngineError } = require('../contract');
 const { createConversation, modelName, settingsMode, LIVE_FORMAT } = require('./conversation');
 const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
@@ -309,6 +312,11 @@ function createEngine(ctx = {}) {
     return null;
   };
   const fileOf = (id, cwd) => { const l = located(id, cwd); return l ? l.file : ''; };
+  /* The channel conversation `id`, found at `l` (located()), opens on (channel-pin.js openOn): the one it last ran on,
+     kept for it, while the list has it and that channel's folder has the transcript; else the first channel of the
+     folder it was found in. */
+  const keptChannel = (id, l, cwd) => pin.openOn(channels(), choices.get(id).channel, l.home.channels,
+    (ch) => !!sessions.transcriptOf(id, { cwd, env: { ...env, ...(ch.env || {}) } }));
 
   const changed = (info) => { for (const fn of [...listeners]) { try { fn(info); } catch (_) { /* its own */ } } };
   const ownPids = () => [...open.values()].map((c) => c.pid()).filter(Boolean);
@@ -441,6 +449,8 @@ function createEngine(ctx = {}) {
         channels: () => channels().map(extras.channelOf) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
       ...extras.wire(() => c),
       model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
+      /* The channel it runs on is kept with it, for the next time it opens (keptChannel). */
+      onChannel: (name) => choices.set(c.id, { channel: name }),
       mcpServers: () => editor.serversFor(c),
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
@@ -526,6 +536,8 @@ function createEngine(ctx = {}) {
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
     c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames])];
+    /* The model its list checks (conversation.js modelSelection), read with its other fields by a window it is shown in. */
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
@@ -761,10 +773,12 @@ function createEngine(ctx = {}) {
   };
   /*
    * Conversation `c` is in auto mode as the default (autoByDefault()): its autoMode() says so (fromDefaultFallback), as
-   * the program does in Claude Code's panel, while it is in auto mode. With `launched` false its program was started in
-   * its own mode, as it had listed no models yet: once it lists one that runs auto mode, while it is in manual mode, no
-   * message was sent and auto mode is not ruled out (autoMode().available), it is asked for auto mode, once; a refusal
-   * leaves it as it is.
+   * the program does in Claude Code's panel, while it is in auto mode. With `launched` false its program is started in
+   * its own mode, as it had listed no models yet: once its first start has answered initialize, while it is in manual
+   * mode, it lists a model that runs auto mode, no mode was picked in the conversation meanwhile and auto mode is not
+   * ruled out (autoMode().available), it is asked for auto mode, once; a refusal leaves it as it is. Its start settles
+   * only after that, so that a message sent before the program listed its models, which is written once the start has
+   * settled, goes out in the mode the conversation starts in, as it does in the panel.
    */
   const startInAuto = (c, launched) => {
     const own = c.autoMode;
@@ -775,15 +789,19 @@ function createEngine(ctx = {}) {
       };
     }
     if (launched) return;
-    let off = null;
-    off = c.on((ev) => {
-      if (!ev || ev.type !== 'options' || !c.permissionMode()) return;
-      if (off) off();
+    const decide = async () => {
+      if (c.permissionMode() !== 'default' || choices.get(c.id).mode || autoListed(c.channel()) !== true) return;
       const a = typeof own === 'function' ? own() : null;
-      if (firstSentAt.has(c) || c.permissionMode() !== 'default' || autoListed(c.channel()) !== true) return;
       if (a && (a.available === 'settings' || a.available === 'model')) return;
-      Promise.resolve().then(() => c.setOption('mode', 'auto')).catch((e) => log(`auto mode as the default was refused for ${c.id}: ${e.message}`));
-    });
+      try { await c.setOption('mode', 'auto'); } catch (e) { log(`auto mode as the default was refused for ${c.id}: ${e.message}`); }
+    };
+    const start = c.start;
+    let decided = null;
+    c.start = async () => {
+      await start();
+      if (!decided) decided = decide().finally(() => { c.start = start; });
+      await decided;
+    };
   };
   /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s (what an
      unsent conversation was made with). A model or effort kept for it is not taken while picks of it are not kept per
@@ -834,7 +852,7 @@ function createEngine(ctx = {}) {
     const s = sessions.summarize(l.file);
     const from = open.get(id);
     const kept = chosenFor(id);
-    const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] };
+    const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : keptChannel(id, l) };
     const cwd = startFolder(l, (s && s.cwd) || (from && from.cwd), s);
     let written = null;
     if (!place || place.at) {
@@ -885,9 +903,9 @@ function createEngine(ctx = {}) {
     const l = located(id);
     const kept = l ? null : unsent.get(id);
     if (l) unsent.drop(id);
-    if (kept) return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: kept.channel || undefined, ...chosenFor(id, kept) });
+    if (kept) return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: choices.get(id).channel || kept.channel || undefined, ...chosenFor(id, kept) });
     const s = l ? sessions.summarize(l.file) : null;
-    return make(startFolder(l, cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
+    return make(startFolder(l, cwd, s), { sessionId: id, channel: l ? keptChannel(id, l, cwd) : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
   };
 
   /* The folder of the list row of transcript `t` with summary `s`: the one its program starts in (sessions.js
@@ -1163,7 +1181,9 @@ function createEngine(ctx = {}) {
       const c = make(cwd, { model: o.model, effort: o.effort, channel: o.channel, permissionMode: first || undefined });
       if (first) choices.set(c.id, { mode: first });
       if (auto && listed !== false) startInAuto(c, listed === true);
-      unsent.add(c.id, { cwd, channel: c.channel(), model: o.model, effort: o.effort });
+      /* A conversation started on no channel of its own follows the first one until its program starts the session
+         (conversation.js), after a reload too. */
+      unsent.add(c.id, { cwd, channel: pin.given(channels(), o.channel), model: o.model, effort: o.effort });
       if (o.model || o.effort) choices.set(c.id, { model: o.model ? keptModel(o.model) : undefined, effort: EFFORTS.includes(o.effort) ? o.effort : undefined });
       return c;
     },

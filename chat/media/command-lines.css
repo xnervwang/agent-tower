@@ -1,0 +1,94 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A command on a Claude Code or OpenCode request card in lines, words and steps (media/command-lines.js), as the Claude
+   Code panel's new look wraps a long command in its box: every line of the command 2ch in from the box's padding, the
+   quiet "$" in those 2ch of its first line, and on every line a long line wraps onto a hooked arrow in the control edge's
+   colour; a short word with a hyphen in it unbroken, and a step of a chain unbroken while the line is wider than the
+   shortest of its sizes that holds it, until an unbroken run would be wider than the box (data-too-wide). A Codex page
+   keeps its own command box. */
+
+/* --cc-goes-on-sign   the hooked arrow that marks a line going on from the one above, as a mask */
+body:not([data-agent="Codex"]) {
+  --cc-goes-on-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 16 26' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3.5V6.5A3 3 0 0 0 6 9.5H13.5M10.5 6.5L13.5 9.5L10.5 12.5'/%3E%3C/svg%3E");
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
+  position: relative;
+}
+/* The "$" out of the run of the words, in the first 2ch of the first line; not read out. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono::before {
+  content: '$' / '';
+  position: absolute;
+  left: 8px;
+}
+/* A PowerShell command's prompt is ">", as on the Claude Code panel; chat.js marks its box data-shell="PowerShell". */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-shell="PowerShell"]::before {
+  content: '>' / '';
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not(:has(> .cmd-line)) {
+  padding-left: calc(8px + 2ch);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono > .cmd-line {
+  position: relative;
+  min-height: 1.5em;
+  padding-left: 2ch;
+}
+/* One arrow a line high in the 2ch before each line under the line's first, the first an arrow a line down. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono > .cmd-line::after {
+  content: '';
+  position: absolute;
+  inset: 1lh auto 0 -.25ch;
+  width: 1.5ch;
+  background: var(--cc-control-border);
+  mask: var(--cc-goes-on-sign) 0 0 / 100% 1lh repeat-y;
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono > .cmd-line::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) .cmd-word {
+  white-space: pre;
+}
+/* A step kept on one line while the line is wider than the step's size. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain {
+  container-type: inline-size;
+}
+@container (width > 16ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="16"] { white-space: pre; }
+}
+@container (width > 20ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="20"] { white-space: pre; }
+}
+@container (width > 24ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="24"] { white-space: pre; }
+}
+@container (width > 28ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="28"] { white-space: pre; }
+}
+@container (width > 32ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="32"] { white-space: pre; }
+}
+@container (width > 36ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="36"] { white-space: pre; }
+}
+@container (width > 40ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="40"] { white-space: pre; }
+}
+@container (width > 48ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="48"] { white-space: pre; }
+}
+@container (width > 56ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="56"] { white-space: pre; }
+}
+@container (width > 80ch) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step[data-up-to="80"] { white-space: pre; }
+}
+/* A card that gives the command its rows (claude-command-cap.js, data-command-takes "rows") lets the steps wrap as the
+   rest of the line does, so that the command takes fewer of them; over the rules above whatever their order. */
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-command-takes~="rows"] .perm-what.mono:not([data-too-wide]) > .cmd-chain > .cmd-step.cmd-step {
+  white-space: inherit;
+}

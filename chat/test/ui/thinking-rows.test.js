@@ -91,3 +91,14 @@ test("a thinking row has its time, its delay after your message and the model be
   assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text::before \{\n\s*content: attr\(data-time\);/,
     "the pinned copy's time at the start of its first line, the words wrapping under it");
 });
+
+test("the pinned copy's time leaves its first line as high as the others, as your messages' times in the log do", () => {
+  /* In a smaller monospace font on the words' line height, the time's line is taller than the words' wherever the two
+     fonts sit differently on the baseline (Consolas beside Segoe UI on Windows), and the pinned copy's two lines with
+     it. */
+  const at = CSS.indexOf('\nbody:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {');
+  assert.ok(at >= 0, "chat.css has the rule of the pinned copy's time");
+  const body = CSS.slice(at, CSS.indexOf('}', at));
+  assert.match(body, /\n\s*font-size: var\(--small\);/, 'in the smaller font');
+  assert.match(body, /\n\s*line-height: 1;/, 'on a line of its own font size, inside the line of the words');
+});

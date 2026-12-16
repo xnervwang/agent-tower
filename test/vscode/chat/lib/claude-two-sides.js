@@ -167,8 +167,8 @@ async function run(t) {
     check(!!shown && shown.inner >= WIDE && shown.split && !!wDel && !!wAdd && wDel.side === 'left' && wAdd.side === 'right' && wDel.t === EDIT.old && wAdd.t === EDIT.new,
       `with the side bars closed and the chat alone in the window the Edit's box is ${WIDE} pixels wide or more and its change is side by side, the removed line on the left, the added one on the right`,
       shown && { inner: shown.inner, page: shown.page, rows: shown.rows.map((r) => `${r.side}:${r.k}:${r.t}`) });
-    check(!!shown && shown.pairs.length > 0 && shown.pairs.every((p) => near(p.left, p.right) && near(p.left + p.right, p.width)),
-      'its two columns are of the same width and fill the box between them', shown && shown.pairs);
+    check(!!shown && shown.pairs.length > 0 && shown.pairs.every((p) => near(p.left, p.right) && near(p.left + p.right + 1, p.width)),
+      'its two columns are of the same width and fill the box between them and the 1px gap that parts them', shown && shown.pairs);
     const [wd, wa] = [markOf(wDel), markOf(wAdd)];
     check(!!wDel && !!wAdd && wDel.sign === '−' && wAdd.sign === '+' && wDel.bg !== CLEAR && wAdd.bg !== CLEAR && wDel.bg !== wAdd.bg
       && !!wd && wd.text === '4' && !!wa && wa.text === '5',
