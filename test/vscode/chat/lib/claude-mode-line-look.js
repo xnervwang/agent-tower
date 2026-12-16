@@ -24,6 +24,10 @@
  *   the edges      inside the message box's edge with the hairline under it; in a high contrast theme a box of its own
  *                  laid over the message box's edge, its top and sides the contrast border, under it the message box's
  *                  own edge, the focus colour while the focus is in the box
+ *   the ring       in a high contrast theme, with the focus in the box, 2px of the focus colour 1px inside the box's
+ *                  outer edge round the part of the box under the line, as the panel rings its box and not its notice
+ *                  line: its top on the line's bottom edge, so that the edge between them is 2px of the focus colour;
+ *                  the box itself not ringed. No ring in a dark or a light theme
  * Learn more then puts the description in the line, the Permission modes link on a line of its own under it, 35px in,
  * underlined in the quiet ink, and Show less at that line's right end, 12px from the box's edge.
  *
@@ -74,7 +78,14 @@ function readLine() {
   return { width: innerWidth, hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
     focused: box.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), box: part(box), line: part(line), text: part(q('.cl-mode-line-text')), lines: tops.size, sign: part(q('.codicon-info')), head: part(q('.cl-mode-line-head')),
     clause: part(clause), clauseBottom: rects.length ? rects[rects.length - 1].bottom : 0, learn: part(q('.cl-mode-line-more')), learnText: (q('.cl-mode-line-more') || {}).textContent || '',
-    close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')) };
+    close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')),
+    boxOutline: getComputedStyle(box).outlineStyle,
+    ring: (() => {
+      const a = getComputedStyle(box, '::after');
+      if (a.content === 'none' || a.position !== 'absolute') return null;
+      return { top: parseFloat(a.top), left: parseFloat(a.left), right: parseFloat(a.right), bottom: parseFloat(a.bottom), style: a.outlineStyle, width: a.outlineWidth,
+        offset: a.outlineOffset, color: rgba(a.outlineColor), edge: parseFloat(getComputedStyle(box).borderTopWidth) };
+    })() };
 }
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
@@ -131,7 +142,7 @@ async function run(t) {
       light: () => shot('mode-line-look-03-narrow-light', { features: ['claude-mode-line-look'], part: C.EDITOR,
         expect: 'The same in a light theme: the info sign a darker blue, the words dark grey with the title darker, "Learn more" a white button with a thin grey edge on a line of its own at the right. Not: a grey info sign, or the button at the left.' }),
       hc: () => shot('mode-line-look-04-narrow-hc', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: 'The same in the dark high contrast theme, on black: the line is a box of its own, its top and sides the light blue contrast border with round top corners; under it the message box, its edge orange (the focus is in it), the orange line under the auto mode line being the message box\'s top edge. "Learn more" has a light blue edge on black. Not: one orange edge around the line and the box together.' }),
+        expect: 'The same in the dark high contrast theme, on black: the line is a box of its own, its top and sides a thin light blue contrast border with round top corners; under it the message box ringed in a thicker orange (the focus is in it), the orange line under the auto mode line, as thick as the ring, being the message box\'s top edge, and the orange ring stopping there, square, where the blue sides of the line begin. "Learn more" has a light blue edge on black. Not: the orange ring going on up round the auto mode line, or one orange edge around the line and the box together.' }),
     };
     for (const [name, id] of THEMES) {
       changedTheme = true;
@@ -164,9 +175,17 @@ async function run(t) {
           && ['top', 'left', 'right'].every((k) => same(v.line.edges[k], want.hairline)) && same(v.line.edges.bottom, o.edges.bottom) && same(o.edges.bottom, want.focus),
         'high contrast: the line is a box of its own laid over the message box\'s edge, its top and sides the contrast border, under it the message box\'s edge in the focus colour',
         { line: at(v.line), edges: v.line.edges, widths: v.line.widths, boxEdge: o.edges.bottom, want: [want.hairline, want.focus] });
+        /* The ring's box from the box's padding edge, where its placing starts: its top on the line's bottom edge. */
+        const r = v.ring;
+        const ringTop = r ? o.y + r.edge + r.top : NaN;
+        check(v.boxOutline === 'none' && !!r && r.style === 'solid' && r.width === '2px' && r.offset === '-1px' && same(r.color, want.focus)
+          && near(ringTop, v.line.bottom - 1) && [r.left, r.right, r.bottom].every((n) => near(n, -r.edge)),
+        'high contrast: with the focus in the box, a 2px ring of the focus colour round the part of the box under the line, its top on the line\'s bottom edge so the edge between them is 2px, and none round the line',
+        { boxOutline: v.boxOutline, ring: r, ringTop: round(ringTop - o.y), lineBottom: round(v.line.bottom - o.y), want: want.focus });
       } else {
         check(near(v.line.x, o.x + 1) && near(v.line.y, o.y + 1) && near(v.line.right, o.right - 1) && v.line.widths[0] === 0 && v.line.widths[2] === 1 && same(v.line.edges.bottom, want.hairline),
           `${name}: the line inside the message box's edge, the hairline under it`, { line: at(v.line), widths: v.line.widths, bottom: v.line.edges.bottom, want: want.hairline });
+        check(v.boxOutline === 'none' && !v.ring, `${name}: no ring round the box or under the line`, { boxOutline: v.boxOutline, ring: v.ring });
       }
       await pictures[name]();
     }
