@@ -8540,16 +8540,9 @@
   const usageCompacts = () => agentHas('compact') || caps.compact === true;
   const CU = window.ChatUsage || null;
   /* The window and the compaction point of the agent's last account, kept across the heads that lose them
-     (context-usage.js keeper); accountHead(h) is `h` with them, and with what the latest compaction left while the
-     head still counts the context from before it (context-usage.js leftByCompaction). */
+     (context-usage.js keeper); accountHead(h) is `h` with them. */
   const heldAccount = AGENT !== 'Codex' && CU ? CU.keeper() : null;
-  const compactionSeen = { id: '', used: -1 };
-  const lastItem = (ok) => { const e = lastEntry((x) => x.item && ok(x.item)); return e ? e.item : null; };
-  const accountHead = (h) => {
-    const k = heldAccount ? heldAccount.head(h) : h;
-    const left = k && heldAccount ? CU.leftByCompaction(lastItem, k, compactionSeen) : 0;
-    return left ? { ...k, contextUsed: left } : k;
-  };
+  const accountHead = (h) => (heldAccount ? heldAccount.head(h) : h);
   function fillCtxBox() {
     if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;
     const hh = accountHead(head);
