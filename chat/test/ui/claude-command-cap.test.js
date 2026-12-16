@@ -6,7 +6,7 @@
 /*
  * A long command on a Claude Code or OpenCode request card, held as the Claude Code panel's new look holds one
  * (media/claude-command-cap.js and .css, the command's box in media/claude-look.css, the wiring in media/chat.js). The
- * card is given a view: the log's height and the 35px over it, at most the page's, less the bar under the log. The card
+ * card is given a view: the log's height and the 35px over it, at most the page's, less what is under the card. The card
  * is at most its room, the larger of 70% of the view and 36 lines (at most the view less 118px); the command's box at
  * most 40% of the view and 1.85 lines more, 40% once it scrolls, and a command up to half the view and 39px is first given
  * more room. A box that scrolls has a row under it: "N more lines ↓", "More ↓" for one line taller than two rows, "N
@@ -83,12 +83,29 @@ const TALL = { box: { top: 250.61, bottom: 455.94 }, area: { top: 213.61, bottom
 const lines42 = (scrolled) => Array.from({ length: 42 }, (_, k) => lineAt(256.61 - scrolled + k * LINE, 1, `line ${k}`));
 const MANY = (scrolled = 0) => ({ box: { top: 250.61, bottom: 511.25 }, area: { top: 213.61, bottom: 770 }, lines: lines42(scrolled), scroll: { top: scrolled, height: 821, client: 259 }, pad: [5, 5], line: LINE, edge: 1 });
 
-test('the card\'s view is the log\'s height and the 35px over it, at most the page\'s, less the bar under the log', () => {
-  assert.equal(C.viewOf(864, 899, 132), 767, 'the panel\'s page: its 864px under a 35px head, its message box 132px');
+test('the card\'s view is the log\'s height and the 35px over it, at most the page\'s, less what is under the card', () => {
+  assert.equal(C.viewOf(864, 899, 132), 767, 'the panel\'s page: its 864px under a 35px head, 132px under its card');
   assert.equal(C.viewOf(864, 899, 135), 764);
   assert.equal(C.viewOf(500, 520, 100), 420, 'never more than the page');
   assert.equal(C.viewOf(40, 899, 135), 0, 'never under nothing');
   assert.equal(C.OVER_TOP, 35);
+});
+
+test("the bar under the log takes the blocks it shows from the view, not the room around them, as the panel takes its message box's stack", () => {
+  const styles = new Map();
+  const win = { getComputedStyle: (e) => styles.get(e) || { display: 'block', position: 'static' } };
+  const status = { clientHeight: 20, hidden: true };
+  const banner = { clientHeight: 57 };
+  const dock = { clientHeight: 106 };
+  const menu = { clientHeight: 300 };
+  styles.set(menu, { display: 'block', position: 'absolute' });
+  const gone = { clientHeight: 30 };
+  styles.set(gone, { display: 'none', position: 'static' });
+  /* The bar 24px of fade over the log and 16px under the message box: 146px high, the blocks in it 106px. */
+  assert.equal(C.underOf({ offsetHeight: 146, children: [status, dock, menu, gone] }, win), 106, 'the message box, not the bar\'s own room, nor what is hidden or floats over it');
+  assert.equal(C.underOf({ offsetHeight: 203, children: [banner, dock] }, win), 163, 'a notice over the message box is one of its blocks');
+  assert.equal(C.underOf(null, win), 0);
+  assert.equal(C.viewOf(864, 899, C.underOf({ offsetHeight: 146, children: [dock] }, win)), 793, 'the page 899px high: 899 less the message box');
 });
 
 test('a command up to half the view and 39px (at 13px) is given more room before it scrolls', () => {
@@ -202,13 +219,11 @@ test('the command\'s box scrolls with an 8px gutter at its right and no padding 
 });
 
 test('the box is held to 40% of the view and 1.85 lines more, 40% once it scrolls, and gives way first on the card', () => {
-  const card = declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`);
-  assert.equal(card['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
-  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win. */
-  const base = declOf(CAP, CARD);
-  assert.deepEqual([base['--view'], base['--rows'], base['--around']], ['100vh', '36', '118px']);
-  assert.equal(card['--rows'], undefined);
-  assert.equal(card['--around'], undefined);
+  assert.equal(declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`)['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
+  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win; the room is
+     every open card's, whatever it asks. */
+  const card = declOf(CAP, CARD);
+  assert.deepEqual([card['--view'], card['--rows'], card['--around']], ['100vh', '36', '118px']);
   assert.equal(card['--room'], 'max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)))');
   assert.equal(card['max-height'], 'calc(var(--room) + 2 * 10px + 2 * 1px)', 'the room inside the card\'s 10px padding and 1px edge');
   assert.equal(card['overflow-y'], 'auto');
@@ -295,18 +310,21 @@ test('the page loads the row\'s sheet after claude-look.css and its script befor
 /* ---------- on a stand-in page ---------- */
 
 /* A small page for paint(): elements with children, classes, attributes, a style, scroll measures and a box (`rect`);
-   the frame callbacks it is given are run by flush(). */
-function page({ innerHeight = 899, log = 864, bar = 135 } = {}) {
+   the frame callbacks it is given are run by flush(). Its bar under the log shows a message box `held` high inside its
+   own room of 40px, and its hidden button to the latest message is 28px high with a 1px edge, as on the page. */
+function page({ innerHeight = 899, log = 864, held = 109 } = {}) {
   const frames = [];
+  const ids = { log: { clientHeight: log }, bottom: { offsetHeight: held + 40, children: [{ clientHeight: held }] },
+    toBottom: { hidden: true, clientHeight: 0, own: { height: '28px', boxSizing: 'border-box', borderTopWidth: '1px', borderBottomWidth: '1px', paddingTop: '3px', paddingBottom: '3px' } } };
   const doc = {
     activeElement: null,
     createElement: (tag) => node(tag),
     createTreeWalker: () => ({ nextNode: () => null }),
-    getElementById: (id) => (id === 'log' ? { clientHeight: log } : id === 'bottom' ? { offsetHeight: bar } : null),
+    getElementById: (id) => ids[id] || null,
   };
   doc.defaultView = {
     innerHeight,
-    getComputedStyle: (e) => ({ lineHeight: `${LINE}px`, fontSize: e.mono ? '12.87px' : '13px', paddingTop: '5px', paddingBottom: '5px' }),
+    getComputedStyle: (e) => e.own || ({ lineHeight: `${LINE}px`, fontSize: e.mono ? '12.87px' : '13px', paddingTop: '5px', paddingBottom: '5px' }),
     requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
   };
   function node(tag, cls = '') {

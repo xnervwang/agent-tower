@@ -119,7 +119,8 @@ test("a key, a string and keywords take their kinds, a keyword's by the word it 
 
 test("highlight.js's HTML read as lines of coloured pieces, a piece that runs over a line end coloured on both lines", () => {
   const tree = CD.treeOf('<span class="hljs-comment">/* a\nb */</span> x = <span class="hljs-string">&quot;&lt;&amp;&#x27;&quot;</span>');
-  assert.deepEqual(CD.linesOf(tree, 'JavaScript'), [[{ text: '/* a', kind: 'comment' }], [{ text: 'b */', kind: 'comment' }, { text: ' x = ', kind: '' }, { text: '"<&\'"', kind: 'string' }]]);
+  assert.deepEqual(CD.linesOf(tree, 'JavaScript'), [[{ text: '/* a', kind: 'comment' }], [{ text: 'b */', kind: 'comment' }, { text: ' ', kind: '' }, { text: 'x', kind: 'variable' },
+    { text: ' ', kind: '' }, { text: '=', kind: 'operator' }, { text: ' ', kind: '' }, { text: '"<&\'"', kind: 'string' }]]);
 });
 
 test('each side of a change is coloured as one text: a removed line by the old side, any other by the new one', { skip: !hl && 'no highlight.js here' }, () => {

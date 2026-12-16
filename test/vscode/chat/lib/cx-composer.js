@@ -22,7 +22,9 @@
  *                      first answer, Enter after a click on the second's card answers that one, a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
  *                      Keep manual approvals putting the box back; the Status dialog with the conversation's id; "/re"
- *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex.
+ *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
+ *                      the model button's effort in the page's quiet ink, the colour of a call row's name, as the Claude
+ *                      Code panel draws its own.
  */
 const fs = require('fs');
 const os = require('os');
@@ -189,6 +191,16 @@ function readNudge() {
   focus: !a || a === document.body ? 'body' : a.id || text(a) };
 }
 
+/* The colour of the model button's effort and of the name of the first call row shown in the log, which takes the
+   page's quiet ink (chat.css .tool-head .tool-name), with the words of each. */
+function readEffortInk() {
+  const effort = document.querySelector('#tools .model-pill #model .model-effort');
+  const name = [...document.querySelectorAll('#log .tool-head > .tool-name')].find((n) => n.getClientRects().length > 0 && n.textContent.trim());
+  return { effort: effort ? getComputedStyle(effort).color : '', effortText: effort ? effort.textContent.trim() : '',
+    quiet: name ? getComputedStyle(name).color : '', nameText: name ? name.textContent.trim() : '',
+    words: getComputedStyle(document.getElementById('model')).color };
+}
+
 /* Types "/<q>" into the empty box, as the user does, and reads the menu it opens. */
 async function slash(t, chat, q) {
   await chat.fill('#input', '');
@@ -198,6 +210,16 @@ async function slash(t, chat, q) {
   return t.until(() => chat.evaluate(readMenu), 5000);
 }
 
+/* A finished Codex turn of one command, as the view model gives it to a page. */
+function commandView(now) {
+  const events = [{ type: 'userMessage', text: 'List the files.', at: now - 5000 }, { type: 'turnStart', turnId: 'q1', at: now - 5000 },
+    { type: 'toolCall', id: 'q1-0', name: 'exec_command', input: { command: 'ls' }, at: now - 4000 },
+    { type: 'toolResult', id: 'q1-0', content: 'budget.py', isError: false, at: now - 3000 },
+    { type: 'text', delta: 'One file.', at: now - 2000 }, { type: 'turnEnd', turnId: 'q1', reason: 'endTurn', at: now - 1000 }];
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduceAll(events, s, now);
+  return vm.toView(s);
+}
 /* A Codex conversation of `turns` questions and answers, as the view model gives it to a page. */
 function longView(now, turns) {
   const events = [];
@@ -464,6 +486,7 @@ async function turn(t) {
   await shot('cx-composer-nudge-kept', { features: ['codex approval suggestion'], part: EDITOR,
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });
 
+
   /* The Status dialog of a conversation that has begun names it. */
   await slash(t, chat, 'status');
   await page.keyboard.press('Enter');
@@ -496,6 +519,18 @@ async function turn(t) {
     const named = await until(() => requests().find((r) => r.method === 'thread/name/set' && r.params && r.params.threadId === id && r.params.name === NEW_TITLE) || null, 10000);
     check(!!named, 'the title typed names the thread in Codex', requests().filter((r) => r.method === 'thread/name/set'));
   }
+
+  /* The effort after the model's name in the quiet ink, as the Claude Code panel draws its model button: the colour of
+     a call row's name, read on a turn of one command drawn in the page once the effort's own colour is read. */
+  const before = await chat.evaluate(readEffortInk);
+  await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), commandView(Date.now()));
+  const after = (await until(() => chat.evaluate(readEffortInk).then((r) => (r.quiet ? r : null)), 8000)) || await chat.evaluate(readEffortInk);
+  const inks = { effort: before.effort, effortText: before.effortText, words: before.words, quiet: after.quiet, nameText: after.nameText };
+  check(!!inks.effortText && !!inks.quiet && inks.effort === inks.quiet && inks.effort !== inks.words,
+    "the model button's effort is in the page's quiet ink, the colour of a call row's name, and not in the model's colour, as the Claude Code panel draws it", inks);
+  await page.mouse.move(2, 450);
+  await shot('cx-composer-effort-ink', { features: ['codex effort quiet ink'], part: EDITOR,
+    expect: `A Codex conversation of one turn: your "List the files.", a row of the command "ls" and the reply "One file.". The model button under the message box names the model and after it the effort "${inks.effortText || 'Medium'}" in a quieter grey than the model's name, the same grey as the name at the start of the command's row.` });
   await sleep(300);
   await chat.fill('#input', '').catch(() => {});
   await leave(t, 1);
@@ -510,4 +545,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, longView };
+module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView };

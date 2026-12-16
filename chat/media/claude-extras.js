@@ -14,7 +14,8 @@
  * not be loaded and what of it is not running, and the state of its MCP servers, read again while one connects; the
  * card that offers auto mode as the default permission mode; the Continue / Stop card of auto mode's built-in
  * classifier; and the words of a call auto mode's classifier refused. The host's side is chat/src/host/claude-extras.js.
- * The page loads it as window.ClaudeExtras; chat.js creates it for a Claude Code page only.
+ * The page loads it as window.ClaudeExtras, after claude-signs.js, whose cross a dialog's close button draws; chat.js
+ * creates it for a Claude Code page only.
  *
  * Messages in:  claudeChanges { count, added, removed }, claudeCache { record }, claudeAuto { auto, mode },
  *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error, again },
@@ -29,10 +30,11 @@
  *               kind, ... } (src/host/claude-extras.js), copy { text } for Copy error.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns);
+  if (node) module.exports = api;
   else root.ClaudeExtras = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (Signs) => {
   /* ---------- the prompt cache, as Claude Code's panel reads its record ---------- */
 
   const TTL_MS = Object.freeze({ '5m': 300000, '1h': 3600000 });
@@ -1828,8 +1830,10 @@
         return b;
       });
       list.append(...buttons);
-      content.append(el('p', 'cl-dialog-message', BYPASS_SWITCH_TEXT), list);
-      box.append(head, content);
+      content.append(el('p', 'cl-dialog-message', BYPASS_SWITCH_TEXT));
+      /* The answers after the words, not in the part that scrolls, as the panel's dialogs hold their answers: nothing
+         then cuts off the ring round the one with the focus at its sides (claude-extras.css). */
+      box.append(head, content, list);
       cover.append(box);
       const onKey = (e) => {
         if (e.isComposing) return;
@@ -2189,7 +2193,7 @@
       x.type = 'button';
       x.title = 'Close';
       x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
+      x.append(Signs.sign('close'));
       x.addEventListener('click', closeDialog);
       /* In place of the title, a page's back button and name (stepHead); beside the close button, what the page shown
          puts in the title bar (the Hooks list's Add hook). */

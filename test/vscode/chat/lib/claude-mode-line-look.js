@@ -17,13 +17,21 @@
  *                  1.65 high, the title in the strong ink at a medium weight; the message box's words right under it
  *   the sign       16px, 12px in and 11px down, in the panel's blue: its banner tint #4a63af, at a lightness of .72
  *                  in a dark theme
- *   Learn more     a button 22px high on a line of its own under the words, 12px from the box's right edge and 1px
- *                  under that line's top, the line ending 8px under it: a hairline edge, a medium weight in the strong
- *                  ink, the control fill (the raised surface in a light theme, none in a high contrast one)
+ *   Learn more     a button 22px high at the right end of the words' last line when that line has room for it after
+ *                  the words, else of a line of its own under them, 12px from the box's right edge and 1px under that
+ *                  line's top, the line ending 8px under the words or under Learn more on its own line: a hairline edge,
+ *                  a medium weight in the strong ink, the control fill (the raised surface in a light theme, none in a
+ *                  high contrast one). Which of the two depends on how wide the computer's font sets the words: the
+ *                  panel floats Learn more the same way, so that the same words put it on their last line on one
+ *                  computer and on a line of its own on another
  *   the ×          24 by 20, 7px from the box's right edge and 8.9px down, in the quiet ink
  *   the edges      inside the message box's edge with the hairline under it; in a high contrast theme a box of its own
  *                  laid over the message box's edge, its top and sides the contrast border, under it the message box's
  *                  own edge, the focus colour while the focus is in the box
+ *   the ring       in a high contrast theme, with the focus in the box, 2px of the focus colour 1px inside the box's
+ *                  outer edge round the part of the box under the line, as the panel rings its box and not its notice
+ *                  line: its top on the line's bottom edge, so that the edge between them is 2px of the focus colour;
+ *                  the box itself not ringed. No ring in a dark or a light theme
  * Learn more then puts the description in the line, the Permission modes link on a line of its own under it, 35px in,
  * underlined in the quiet ink, and Show less at that line's right end, 12px from the box's edge.
  *
@@ -33,6 +41,7 @@
 const path = require('path');
 const C = require('./t2-cards');
 const { inks, EXPECT } = require('./claude-styleset');
+const { learnPlace, learnTop } = require('./claude-mode-line-place');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
@@ -63,18 +72,41 @@ function readLine() {
     const c = getComputedStyle(e), r = e.getBoundingClientRect();
     return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, size: parseFloat(c.fontSize), weight: c.fontWeight, line: parseFloat(c.lineHeight) || 0,
       color: rgba(c.color), bg: rgba(c.backgroundColor), float: c.float, deco: c.textDecorationLine,
+      margins: [c.marginTop, c.marginRight, c.marginBottom, c.marginLeft].map(parseFloat),
       edges: { top: rgba(c.borderTopColor), right: rgba(c.borderRightColor), bottom: rgba(c.borderBottomColor), left: rgba(c.borderLeftColor) },
       widths: [c.borderTopWidth, c.borderRightWidth, c.borderBottomWidth, c.borderLeftWidth].map(parseFloat) };
   };
   const q = (s) => line.querySelector(s);
   const clause = q('.cl-mode-line-clause');
-  const rects = clause ? [...clause.getClientRects()] : [];
+  const rects = clause ? [...clause.getClientRects()].filter((r) => r.width > 0.5) : [];
   /* How many lines the words take: the distinct tops of the title's and the rest's boxes. */
   const tops = new Set([q('.cl-mode-line-head'), clause].filter(Boolean).flatMap((e) => [...e.getClientRects()]).filter((r) => r.width > 0.5).map((r) => Math.round(r.top)));
+  /* The space the words end with (their ::after), which comes before Learn more on their last line: one space in the
+     words' font, widened by the word spacing it is given, measured on a span of the same kind put beside them for the
+     moment, where it takes the same font. */
+  const words = q('.cl-mode-line-words');
+  let space = 0;
+  if (words) {
+    const after = getComputedStyle(words, '::after');
+    const s = document.createElement('span');
+    s.style.cssText = `white-space: ${after.whiteSpace}; word-spacing: ${after.wordSpacing};`;
+    s.textContent = ' ';
+    words.after(s);
+    space = s.getBoundingClientRect().width;
+    s.remove();
+  }
   return { width: innerWidth, hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
     focused: box.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), box: part(box), line: part(line), text: part(q('.cl-mode-line-text')), lines: tops.size, sign: part(q('.codicon-info')), head: part(q('.cl-mode-line-head')),
-    clause: part(clause), clauseBottom: rects.length ? rects[rects.length - 1].bottom : 0, learn: part(q('.cl-mode-line-more')), learnText: (q('.cl-mode-line-more') || {}).textContent || '',
-    close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')) };
+    clause: part(clause), clauseBottom: rects.length ? rects[rects.length - 1].bottom : 0, clauseRight: rects.length ? rects[rects.length - 1].right : 0, space,
+    learn: part(q('.cl-mode-line-more')), learnText: (q('.cl-mode-line-more') || {}).textContent || '',
+    close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')),
+    boxOutline: getComputedStyle(box).outlineStyle,
+    ring: (() => {
+      const a = getComputedStyle(box, '::after');
+      if (a.content === 'none' || a.position !== 'absolute') return null;
+      return { top: parseFloat(a.top), left: parseFloat(a.left), right: parseFloat(a.right), bottom: parseFloat(a.bottom), style: a.outlineStyle, width: a.outlineWidth,
+        offset: a.outlineOffset, color: rgba(a.outlineColor), edge: parseFloat(getComputedStyle(box).borderTopWidth) };
+    })() };
 }
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
@@ -127,11 +159,11 @@ async function run(t) {
     }
     const pictures = {
       dark: () => shot('mode-line-look-02-narrow-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: 'The chat about 393px wide beside an empty editor group, in a dark theme. The message box\'s top line: a blue info sign, "Auto mode is now the default · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and on a third line of its own, at the right, a small bordered button "Learn more". The box\'s edge is Claude\'s orange around the line and the box together, a hairline between them. Not: Learn more at the left of the third line, or straight after "asks".' }),
+        expect: 'The chat about 393px wide beside an empty editor group, in a dark theme. The message box\'s top line: a blue info sign, "Auto mode is now the default · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The box\'s edge is Claude\'s orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.' }),
       light: () => shot('mode-line-look-03-narrow-light', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: 'The same in a light theme: the info sign a darker blue, the words dark grey with the title darker, "Learn more" a white button with a thin grey edge on a line of its own at the right. Not: a grey info sign, or the button at the left.' }),
+        expect: 'The same in a light theme: the info sign a darker blue, the words dark grey with the title darker, "Learn more" a white button with a thin grey edge at the right, where it is in the dark picture. Not: a grey info sign, or the button at the left.' }),
       hc: () => shot('mode-line-look-04-narrow-hc', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: 'The same in the dark high contrast theme, on black: the line is a box of its own, its top and sides the light blue contrast border with round top corners; under it the message box, its edge orange (the focus is in it), the orange line under the auto mode line being the message box\'s top edge. "Learn more" has a light blue edge on black. Not: one orange edge around the line and the box together.' }),
+        expect: 'The same in the dark high contrast theme, on black: the line is a box of its own, its top and sides a thin light blue contrast border with round top corners; under it the message box ringed in a thicker orange (the focus is in it), the orange line under the auto mode line, as thick as the ring, being the message box\'s top edge, and the orange ring stopping there, square, where the blue sides of the line begin. "Learn more" has a light blue edge on black. Not: the orange ring going on up round the auto mode line, or one orange edge around the line and the box together.' }),
     };
     for (const [name, id] of THEMES) {
       changedTheme = true;
@@ -149,24 +181,41 @@ async function run(t) {
         { head: at(v.head), text: at(v.text), size: v.head.size, line: v.head.line, weight: v.head.weight, title: v.head.color, rest: v.clause.color, want: [want.strong, want.read] });
       check(near(v.sign.w, 16) && near(v.sign.h, 16) && near(v.sign.x - o.x, 12) && near(v.sign.y - o.y, 11) && same(v.sign.color, MARK[name]),
         `${name}: the info sign 16px, 12px in and 11px down, in the panel's blue ${MARK[name].slice(0, 3)}`, { sign: at(v.sign), color: v.sign.color });
-      check(v.learn.float === 'inline-end' && near(v.learn.h, 22) && near(o.right - v.learn.right, 12) && v.lines >= 2 && near(v.learn.y - o.y, 10 + 19.8 * v.lines) && v.learn.y >= v.clauseBottom - 0.5,
-        `${name}: Learn more on a line of its own under the words' ${v.lines} lines, at its right end: 12px from the box's right edge, 1px under that line's top, 22px high`,
-        { learn: at(v.learn), float: v.learn.float, lines: v.lines, wordsEnd: round(v.clauseBottom - o.y) });
+      /* Learn more at the right end of the words' last line when that line has room for it, else of a line of its own
+         under them: a font that sets the words narrower leaves the room (learnPlace()). */
+      const fit = learnPlace(v);
+      const tops = fit.place === 'either' ? [learnTop(v, 'last', 19.8), learnTop(v, 'own', 19.8)] : [learnTop(v, fit.place, 19.8)];
+      const clear = fit.place === 'own' ? v.learn.y >= v.clauseBottom - 0.5 : fit.place === 'last' ? v.learn.x - v.learn.margins[3] >= v.clauseRight - 0.5 : true;
+      check(v.learn.float === 'inline-end' && near(v.learn.h, 22) && near(o.right - v.learn.right, 12) && v.lines >= 2 && tops.some((y) => near(v.learn.y - o.y, y)) && clear,
+        `${name}: Learn more at the right end of the words' last line when that line has room for it, else of a line of its own under them: 12px from the box's right edge, 1px under that line's top, 22px high`,
+        { learn: at(v.learn), float: v.learn.float, lines: v.lines, ...fit, wordsEnd: round(v.clauseBottom - o.y), wordsRight: round(o.right - v.clauseRight), tops: tops.map(round) });
       check(v.learn.weight === '500' && same(v.learn.color, want.strong) && same(v.learn.edges.top, want.hairline) && same(v.learn.bg, want.fillControl),
         `${name}: Learn more at a medium weight in the strong ink, its edge the hairline and its fill the control's`,
         { weight: v.learn.weight, color: v.learn.color, edge: v.learn.edges.top, bg: v.learn.bg, want: [want.strong, want.hairline, want.fillControl] });
       check(near(v.close.w, 24) && near(v.close.h, 20) && near(o.right - v.close.right, 7) && near(v.close.y - o.y, 8.9) && same(v.close.color, want.quiet),
         `${name}: the × 24 by 20, 7px from the box's right edge and 8.9px down, in the quiet ink`, { close: at(v.close), color: v.close.color, want: want.quiet });
-      check(near(v.text.h, 19.8 * v.lines + 17.4) && near(v.input.y, v.line.bottom), `${name}: the line ends 8px under Learn more, and the message box's words start right under it`,
-        { text: at(v.text), lines: v.lines, input: at(v.input), lineBottom: round(v.line.bottom - o.y) });
+      /* The words' lines, or Learn more's own line as far as its margin box reaches (its bottom margin pulls it up into
+         the line it is on), then the line's 8px under them and its edge. */
+      const wordsHeight = Math.max(19.8 * v.lines, v.learn.bottom + v.learn.margins[2] - v.text.y);
+      check(near(v.text.h, wordsHeight) && near(v.line.bottom - v.line.widths[2] - v.text.bottom, 8) && near(v.input.y, v.line.bottom),
+        `${name}: the line ends 8px under its words or under Learn more on a line of its own, and the message box's words start right under it`,
+        { text: at(v.text), lines: v.lines, place: fit.place, wordsHeight: round(wordsHeight), input: at(v.input), lineBottom: round(v.line.bottom - o.y) });
       if (name === 'hc') {
         check(near(v.line.x, o.x) && near(v.line.y, o.y) && near(v.line.right, o.right) && v.line.widths.every((n) => n === 1)
           && ['top', 'left', 'right'].every((k) => same(v.line.edges[k], want.hairline)) && same(v.line.edges.bottom, o.edges.bottom) && same(o.edges.bottom, want.focus),
         'high contrast: the line is a box of its own laid over the message box\'s edge, its top and sides the contrast border, under it the message box\'s edge in the focus colour',
         { line: at(v.line), edges: v.line.edges, widths: v.line.widths, boxEdge: o.edges.bottom, want: [want.hairline, want.focus] });
+        /* The ring's box from the box's padding edge, where its placing starts: its top on the line's bottom edge. */
+        const r = v.ring;
+        const ringTop = r ? o.y + r.edge + r.top : NaN;
+        check(v.boxOutline === 'none' && !!r && r.style === 'solid' && r.width === '2px' && r.offset === '-1px' && same(r.color, want.focus)
+          && near(ringTop, v.line.bottom - 1) && [r.left, r.right, r.bottom].every((n) => near(n, -r.edge)),
+        'high contrast: with the focus in the box, a 2px ring of the focus colour round the part of the box under the line, its top on the line\'s bottom edge so the edge between them is 2px, and none round the line',
+        { boxOutline: v.boxOutline, ring: r, ringTop: round(ringTop - o.y), lineBottom: round(v.line.bottom - o.y), want: want.focus });
       } else {
         check(near(v.line.x, o.x + 1) && near(v.line.y, o.y + 1) && near(v.line.right, o.right - 1) && v.line.widths[0] === 0 && v.line.widths[2] === 1 && same(v.line.edges.bottom, want.hairline),
           `${name}: the line inside the message box's edge, the hairline under it`, { line: at(v.line), widths: v.line.widths, bottom: v.line.edges.bottom, want: want.hairline });
+        check(v.boxOutline === 'none' && !v.ring, `${name}: no ring round the box or under the line`, { boxOutline: v.boxOutline, ring: v.ring });
       }
       await pictures[name]();
     }

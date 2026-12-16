@@ -101,8 +101,8 @@ test("while the focus is in it the edge is the mode's colour: by default the pag
   assert.equal(value(cc, '--cc-orange'), '#d97757');
   assert.equal(value(only('body.vscode-light[data-agent="Claude Code"]'), '--cc-edge'), 'var(--cc-clay)', 'its clay in a light theme');
   assert.equal(value(cc, '--cc-clay'), '#c6613f');
-  assert.equal(value(declsOf(':root'), '--at-accent'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b)',
-    'the theme\'s accent: its focus colour at a lightness between .64 and .8');
+  assert.equal(value(declsOf(':root'), '--at-accent'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))',
+    'the theme\'s accent: its focus colour at a lightness between .64 and .8, with nothing let through');
 });
 
 test("on a Claude Code or OpenCode page the edge follows the mode as the panel's does: the text colour with edits accepted, the accent in plan mode, a red with permissions bypassed", () => {

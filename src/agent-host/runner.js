@@ -61,7 +61,8 @@
  * `hello` also carries `carries`, the most programs the process takes in all (CARRY_MAX), and `frames` (1), that it
  * sends output as frames to a host that asks; a runner that does not say so is not asked to carry, or for frames, and
  * a host that does not ask for frames gets base64 as before. An error in what the runner does for one program (writing
- * its output, reading it back) stops that program rather than the process.
+ * its output, reading it back) stops that program rather than the process; a connection whose follow could not read
+ * the output back gets a gap up to its end and then follows, so that the exit reaches it.
  *
  * After the program exits the runner waits up to KEEP_MS for a host to release it, then lets it go and leaves the folder.
  * A runner that was asked to stop its program (`stop`, or SIGTERM to the runner) does not wait: once the program has
@@ -257,14 +258,27 @@ function run(dir, specText, programEnv = process.env) {
         sendOut(c, at, buf.subarray(0, got));
         at += n;
         if (c.writableNeedDrain) {
-          const resume = () => { c.off('drain', resume); c.off('close', resume); guarded(step)(); };
+          const resume = () => { c.off('drain', resume); c.off('close', resume); guarded(go)(); };
           c.on('drain', resume);
           c.on('close', resume);
           return;
         }
       }
     };
-    step();
+    /* Output that cannot be read back stops the program (guarded); `c` is then told that what it was not sent is not
+       kept and follows from the end all the same, so that the program's exit still reaches it and its host releases
+       the runner. */
+    const go = () => {
+      try { step(); } catch (e) {
+        if (!c.destroyed && !finished && c.follows === run) {
+          send(c, { t: 'gap', from: size });
+          c.following = true;
+          if (exit) send(c, exitLine());
+        }
+        throw e;
+      }
+    };
+    go();
   }
 
   function finish(removeDir) {

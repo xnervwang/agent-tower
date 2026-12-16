@@ -36,8 +36,9 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) {
 
 /* The line: 8px over and under its words and 11px before them, 6px after Hide where the panel keeps room for its
    scroll bar; its words at 12/13 of the chat's on lines 1.65 high, at least one line and 17px high; its icon, words and
-   Hide 7px apart. Its edge is the message box's: the box's own at rest, the focus colour (Claude's orange on a Claude
-   Code page) while the box has the focus, the warning colour in a high contrast theme. */
+   Hide 7px apart. Its edge is the message box's: the box's own at rest (the strong hairline, as the panel's docked lines
+   take the edge of the box under them), the focus colour (Claude's orange on a Claude Code page) while the box has the
+   focus, the warning colour in a high contrast theme. */
 body:not([data-agent="Codex"]) #dock > .trust-line {
   position: relative;
   z-index: 1;
@@ -48,7 +49,7 @@ body:not([data-agent="Codex"]) #dock > .trust-line {
   min-height: calc(1lh + 17px);
   margin: 0;
   padding: 8px 6px 8px 11px;
-  border: 1px solid var(--vscode-input-border, var(--rule));
+  border: 1px solid var(--at-hairline-strong);
   border-bottom: none;
   border-radius: 12px 12px 0 0;
   background: var(--cc-amber-tray);
@@ -185,6 +186,6 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line .trust-h
 
 /* The empty page under it keeps its mark; its line of words and its recent conversations keep their place unseen
    (chat.js paintTrust marks the page while the line shows). */
-body:not([data-agent="Codex"]) #welcome[data-stop-notice] > :is(p, #recent) {
+body:not([data-agent="Codex"]) #welcome[data-stop-notice] .welcome-words > :is(p, #recent) {
   visibility: hidden;
 }

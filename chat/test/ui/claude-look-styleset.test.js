@@ -79,7 +79,7 @@ test('the sheet is loaded after the sheets whose rules it replaces, and no rule 
   for (const before of ['chat.css', 'claude-extras.css', 'claude-export.css', 'signin-page.css', 'claude-signin.css']) {
     assert.ok(styles.indexOf(before) >= 0 && styles.indexOf(before) < at, `after ${before}`);
   }
-  const loose = RULES.filter((r) => !/^(:root\[data-place="tab"\] )?body(\.[a-z-]+)*(:not\([^)]*\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin'));
+  const loose = RULES.filter((r) => !/^(:root(\[data-place="tab"\]|:not\(\[data-place="tab"\]\)) )?body(\.[a-z-]+|\[[a-z-]+(="[^"]*")?\])*(:not\([^)]*\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin'));
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s, or the Claude Code sign-in page');
 });
 

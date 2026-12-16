@@ -80,8 +80,9 @@ function compound(s) {
     if ((x = /^\.([\w-]+)/.exec(rest))) { const k = x[1]; tests.push((p) => p.classes.has(k)); b++; }
     else if ((x = /^\[data-agent="([^"]+)"\]/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent === a); b++; }
     else if ((x = /^\[data-place="([^"]+)"\]/.exec(rest))) { const a = x[1]; tests.push((p) => p.place === a); b++; }
+    else if ((x = /^\[data-ground(?:="([^"]+)")?\]/.exec(rest))) { const g = x[1]; tests.push((p) => (g === undefined ? !!p.ground : p.ground === g)); b++; }
     else if ((x = /^:not\(\[data-agent="([^"]+)"\]\)/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent !== a); b++; }
-    else if ((x = /^:has\(> body((?:\.[\w-]+|:not\(\[data-agent="[^"]+"\]\)|\[data-agent="[^"]+"\])*)\)/.exec(rest)) && el === 'root') {
+    else if ((x = /^:has\(> body((?:\.[\w-]+|:not\(\[data-agent="[^"]+"\]\)|\[data-agent="[^"]+"\]|\[data-ground(?:="[^"]+")?\])*)\)/.exec(rest)) && el === 'root') {
       const inner = compound(`body${x[1]}`);
       tests.push(inner.test);
       b += inner.spec[0]; c += inner.spec[1];
@@ -93,7 +94,15 @@ function compound(s) {
 
 /* A selector of the root or the body, an ancestor compound of the root before the body's allowed: { el, test, spec }. */
 function target(sel) {
-  const parts = sel.split(/\s+/).filter(Boolean);
+  /* Split at the spaces outside brackets, so that `:root:has(> body…)` stays one compound. */
+  const parts = [];
+  let depth = 0, cur = '';
+  for (const ch of sel) {
+    if (ch === '(' || ch === '[') depth++;
+    if (ch === ')' || ch === ']') depth--;
+    if (/\s/.test(ch) && depth === 0) { if (cur) parts.push(cur); cur = ''; } else cur += ch;
+  }
+  if (cur) parts.push(cur);
   const last = compound(parts[parts.length - 1]);
   if (!last) return null;
   if (parts.length === 1) return last;
