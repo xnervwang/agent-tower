@@ -69,6 +69,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-card-diff.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
+  /* A command on a request card in lines, words and steps (command-lines.js), after the sheets whose rules for its box
+     it adds to. */
+  ['media', 'command-lines.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -112,6 +115,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-card-diff.js'],
+  ['media', 'command-lines.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

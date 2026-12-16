@@ -1,0 +1,193 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A command on a Claude Code or OpenCode request card, laid out as the Claude Code panel's new look lays out a command
+ * in its box (media/command-lines.css draws it):
+ *
+ *   lines   each line of the command is a block of its own (`cmd-line`), its words 2ch in from the box's padding: the
+ *           box's "$" sits in those 2ch of the first line, and a hooked arrow in those of every line a long line wraps
+ *           onto
+ *   words   a short word with a hyphen in it (an option such as --max-count, a file such as notes-2.txt) is one unbroken
+ *           run (`cmd-word`), so that a line wraps between words and not at a hyphen
+ *   steps   a line that chains commands with &&, || or |, or after a ;, is split into its steps (`cmd-step`), each with
+ *           the shortest of STEP_WIDTHS that holds it (`data-up-to`): a step as many characters long as that is kept on
+ *           one line while the line is wider, so that a line wraps between steps first; the && or | that starts a step
+ *           stays with the short word after it
+ *   too wide  an unbroken run wider than the box would run past its side: the box then carries `data-too-wide`, and
+ *           its words and steps wrap as the rest of the line does, worked out again whenever the box changes size or
+ *           the page's fonts do
+ *
+ * Only a line's first SHAPED_CHARS characters are split into words, a line longer than that has no steps, and the lines
+ * after the first SHAPED_LINES are left whole, as on the panel. A Codex page keeps its own command box.
+ *
+ * lineParts has no DOM, so the tests can require it. The pages load the file as window.CommandLines.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.CommandLines = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  const STEP_WIDTHS = Object.freeze([16, 20, 24, 28, 32, 36, 40, 48, 56, 80]);
+  const SHAPED_CHARS = 500;
+  const SHAPED_LINES = 200;
+  /* The longest word kept unbroken, and the longest word kept with the && or | before it. */
+  const WORD_MAX = 18;
+  const LEAD_MAX = 14;
+
+  const printable = (s) => /^[!-~]+$/.test(s);
+  /* The words of `text` (its first SHAPED_CHARS characters): runs of plain text, and each word of 2 to WORD_MAX
+     printable characters with a hyphen in it as { word }. */
+  function wordParts(text) {
+    const head = text.slice(0, SHAPED_CHARS);
+    const out = [];
+    let plain = '';
+    for (const piece of head.split(/(\s+)/)) {
+      if (piece.length >= 2 && piece.length <= WORD_MAX && piece.includes('-') && printable(piece)) {
+        if (plain) out.push({ text: plain });
+        plain = '';
+        out.push({ word: piece });
+      } else plain += piece;
+    }
+    plain += text.slice(SHAPED_CHARS);
+    if (plain) out.push({ text: plain });
+    return out;
+  }
+
+  /* Whether the backslash at line[i] escapes a character: one follows it that does not end a line. */
+  const escapes = (line, i) => i + 1 < line.length && !/[\n\r\u2028\u2029]/.test(line[i + 1]);
+  /* Where `line` splits into steps: [start, end] of each run of spaces between two of them, outside quotes and
+     escapes. A run after a word and before "&& ", "|| " or "| " is one; so is a run after a ; that no backslash escapes,
+     before more of the line. */
+  function stepGaps(line) {
+    const gaps = [];
+    let i = 0;
+    while (i < line.length) {
+      const ch = line[i];
+      if (ch === "'") {
+        const end = line.indexOf("'", i + 1);
+        if (end > 0) { i = end + 1; continue; }
+      } else if (ch === '"') {
+        /* A backslash escapes the character after it, unless that ends a line: then the quote is not closed. */
+        let j = i + 1;
+        while (j < line.length && line[j] !== '"' && (line[j] !== '\\' || escapes(line, j))) j += line[j] === '\\' ? 2 : 1;
+        if (line[j] === '"') { i = j + 1; continue; }
+      } else if (ch === '\\') {
+        if (escapes(line, i)) { i += 2; continue; }
+      } else if (ch === ' ') {
+        let end = i;
+        while (line[end] === ' ') end++;
+        const rest = line.slice(end);
+        const beforeOp = i > 0 && /\S/.test(line[i - 1]) && /^(&&|\|\|?) /.test(rest);
+        const afterSemicolon = i > 1 && line[i - 1] === ';' && line[i - 2] !== '\\' && /^\S/.test(rest);
+        if (beforeOp || afterSemicolon) { gaps.push([i, end]); i = end; continue; }
+      }
+      i++;
+    }
+    return gaps;
+  }
+
+  /* The steps of `line` as { step, lead, parts } with the plain gaps between them, or null for a line of one step or
+     one longer than SHAPED_CHARS. `step` is the shortest of STEP_WIDTHS at least the step's length (null for a longer
+     step or one with characters outside printable ASCII); `lead` the && or | that starts it with the short word after. */
+  function stepParts(line) {
+    if (line.length > SHAPED_CHARS) return null;
+    const gaps = stepGaps(line);
+    if (!gaps.length) return null;
+    const out = [];
+    let from = 0;
+    for (const gap of [...gaps, null]) {
+      const text = line.slice(from, gap ? gap[0] : line.length);
+      const fits = /^[ -~]*$/.test(text) ? STEP_WIDTHS.find((n) => text.length <= n) : undefined;
+      const lead = (new RegExp(`^(?:&&|\\|\\|?) (?:[!-~]{1,${LEAD_MAX}}(?!\\S)|[!-~])`).exec(text) || [''])[0];
+      out.push({ step: fits === undefined ? null : fits, lead, parts: wordParts(text.slice(lead.length)) });
+      if (gap) out.push({ text: line.slice(gap[0], gap[1]) });
+      from = gap ? gap[1] : line.length;
+    }
+    return out;
+  }
+
+  /* The lines of `command` as { text, chain, parts }: `parts` its steps and the gaps between them for a line that
+     chains commands (`chain`), else its words; a line past the first SHAPED_LINES is one plain run. */
+  function lineParts(command) {
+    const text = typeof command === 'string' ? command : String(command == null ? '' : command);
+    return text.split('\n').map((line, n) => {
+      if (n >= SHAPED_LINES) return { text: line, chain: false, parts: line ? [{ text: line }] : [] };
+      const steps = stepParts(line);
+      return { text: line, chain: !!steps, parts: steps || wordParts(line) };
+    });
+  }
+
+  /* ---------- the box on the page ---------- */
+
+  /* Whether an unbroken run in `box` is wider than its words' room: worked out with the runs unbroken, so that a box
+     that has become wide enough loses the mark. Each line is measured against its own width, which ends where the
+     words' room does: the box may keep padding at its right, which a run can reach into without the box itself
+     overflowing, where the panel's box keeps the gutter of its scrollbar instead. */
+  function markTooWide(box) {
+    box.removeAttribute('data-too-wide');
+    const over = (e) => e.scrollWidth - e.clientWidth > 1;
+    box.toggleAttribute('data-too-wide', over(box) || Array.prototype.some.call(box.children, over));
+  }
+  /* The boxes shown, each worked out again when it changes size, and all of them when the page's root changes its
+     style (as VS Code sets the editor's font size there). A box no longer on the page is let go. */
+  const shown = new Set();
+  let sizes = null;
+  let fonts = null;
+  const letGo = (box) => { shown.delete(box); if (sizes) sizes.unobserve(box); };
+  function prune() { for (const box of [...shown]) if (!box.isConnected) letGo(box); }
+  function watch(box) {
+    const win = box.ownerDocument && box.ownerDocument.defaultView;
+    prune();
+    if (win && typeof win.ResizeObserver === 'function') {
+      if (!sizes) sizes = new win.ResizeObserver((seen) => { for (const e of seen) { if (e.target.isConnected) markTooWide(e.target); else letGo(e.target); } });
+      if (!fonts && typeof win.MutationObserver === 'function') {
+        fonts = new win.MutationObserver(() => { prune(); for (const box of shown) markTooWide(box); });
+        fonts.observe(box.ownerDocument.documentElement, { attributeFilter: ['style'] });
+      }
+      if (!shown.has(box)) { shown.add(box); sizes.observe(box); }
+    }
+    markTooWide(box);
+  }
+
+  /* What `box` holds: the command it was last filled with and its first line, so that painting the same command again
+     leaves the box as it is. */
+  const filled = new WeakMap();
+  function append(doc, into, parts) {
+    for (const p of parts) {
+      if (p.word !== undefined) {
+        const w = doc.createElement('span');
+        w.className = 'cmd-word';
+        w.textContent = p.word;
+        into.append(w);
+      } else if (p.step !== undefined) {
+        const s = doc.createElement('span');
+        s.className = 'cmd-step';
+        if (p.step !== null) s.dataset.upTo = String(p.step);
+        if (p.lead) append(doc, s, [{ word: p.lead }]);
+        append(doc, s, p.parts);
+        into.append(s);
+      } else into.append(doc.createTextNode(p.text));
+    }
+  }
+  /* Fills `box` with `command`, a block for each of its lines (lineParts), and keeps its `data-too-wide` up to date. */
+  function fill(box, command) {
+    const doc = box.ownerDocument;
+    const had = filled.get(box);
+    if (had && had.command === command && had.first && had.first === box.firstChild) { watch(box); return; }
+    const blocks = lineParts(command).map((line) => {
+      const d = doc.createElement('div');
+      d.className = line.chain ? 'cmd-line cmd-chain' : 'cmd-line';
+      d.setAttribute('role', 'none');
+      append(doc, d, line.parts);
+      return d;
+    });
+    box.replaceChildren(...blocks);
+    filled.set(box, { command, first: box.firstChild });
+    watch(box);
+  }
+
+  return { lineParts, wordParts, stepParts, fill, markTooWide, STEP_WIDTHS, SHAPED_CHARS, SHAPED_LINES, WORD_MAX };
+}));
