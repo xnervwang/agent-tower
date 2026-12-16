@@ -376,6 +376,25 @@ test('what runs elsewhere is read every 30 seconds (a minute on macOS and Window
   assert.equal(scans(), 3, 'once');
 });
 
+test('processesChanged(), as a page sees the run that wrote its conversation end, reads what runs elsewhere again at once, also within 10 seconds of the last reading', async () => {
+  const clock = { at: Date.UTC(2026, 10, 26, 8, 30) };
+  const activeRef = { ids: ['ses_a'] };
+  const { source, scans } = setup({ records: [rec('ses_a')], clock, activeRef });
+  source.processesChanged();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(scans(), 0, 'nothing is read while the list reads no rows');
+  await source.listSessions({ folders: ['/w/p'] });
+  assert.equal(scans(), 1);
+  let fired = 0;
+  source.onDidChangeSessions(() => fired++);
+  clock.at += 1000;
+  activeRef.ids = [];
+  source.processesChanged();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(scans(), 2, 'read again a second after the last reading');
+  assert.equal(fired, 1, 'and the rows are built again, the run gone');
+});
+
 test('rows another window read later are announced at the next poll, even at the same stamp or while a change made elsewhere is held back', async () => {
   const clock = { at: Date.UTC(2026, 10, 26, 8, 30) };
   const db = { stamp: 's1', holding: 0 };
