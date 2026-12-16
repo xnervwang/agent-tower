@@ -4107,6 +4107,19 @@ async function main() {
     /* A mouse button pressed on the menu of places of a Claude Code request moving no focus, as the Claude Code panel's
        new look has it: on an item, on the menu's edge, the keys still moving the focus (lib/claude-place-menu-press.js). */
     if (!real && step('claude-place-menu-press')) await require('./lib/claude-place-menu-press').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Each agent's page in the Claude Code panel's quiet ink, in a dark, a light and a high contrast theme (lib/page-quiet-ink.js). */
+    if (!real && step('page-quiet-ink')) await require('./lib/page-quiet-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The colour a request card's command lines and the boxes of a WebFetch's address and a WebSearch's query are drawn
+       in, each from its own colour, in a dark theme with its own text colour and with one the lift changes, a light and a
+       high contrast theme, on the stand-in claude program (lib/claude-card-fill.js). */
+    if (!real && step('claude-card-fill')) await require('./lib/claude-card-fill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The tracks of a Claude Code page's switches and the knob of one that is on, as the Claude Code panel's new look
+       draws them in the model popup and the command menu, in a dark, a light and a high contrast theme and with the
+       system's forced colours, on the stand-in claude program (lib/claude-switch-parts.js). */
+    if (!real && step('claude-switch-parts')) await require('./lib/claude-switch-parts').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The numbers of the lines of an edit's and a write's row once their requests are answered, in a dark, a light and a
+       high contrast theme, on the stand-in claude program (lib/claude-row-numbers.js). */
+    if (!real && step('claude-row-numbers')) await require('./lib/claude-row-numbers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Where the keys pressed in the menu of places of a Claude Code request go, as from the Claude Code panel's menu: on to
        VS Code, answering nothing, but for those that move in it (lib/claude-place-menu-keys.js). */
     if (!real && step('claude-place-menu-keys')) await require('./lib/claude-place-menu-keys').run({ page, call, check, shot, until, folder: p.folder, root });
