@@ -77,7 +77,8 @@
  *              with its first line or the tab closes
  *   snapshot   () => the conversation's state in src/host/session-manager.js. Its background commands and subagents,
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
- *              'agentMap' each time it changes
+ *              'agentMap' each time it changes; 'taskOutput' { key } from the page gets the end of the output of a
+ *              background command the map names a file for (agent-map.js taskOutputOf())
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
  *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
  *              { key, ok } back; without it no entry can be stopped. An entry is 'engine' for a Codex conversation
@@ -2752,6 +2753,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'stopWork':
         this.stopEntry(String(msg.key || '').slice(0, 500));
+        break;
+      /* The end of a background command's output, from the file the agent map names for it (agent-map.js taskOutputOf). */
+      case 'taskOutput':
+        if (this.ready) this.post(agentMap.taskOutputOf(this.map, String(msg.key || '').slice(0, 500)));
         break;
       case 'mapAction':
         this.actOnMap(String(msg.key || '').slice(0, 500), String(msg.action || '').slice(0, 40));

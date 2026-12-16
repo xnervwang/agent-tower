@@ -965,7 +965,8 @@
     if (!map || map.shown !== true) return '';
     const click = 'Click to open the agent map';
     if (failures > 0) return `An agent failed · ${click}`;
-    const working = listOf(map, 'subagents').filter(runsNow).length;
+    /* A subagent that handed back and waits on a command of its own (`parked`) is not at work. */
+    const working = listOf(map, 'subagents').filter((x) => runsNow(x) && x.parked !== true).length;
     if (working) return `${map.me && map.me.dot === 'waiting' ? 'An agent is waiting for your permission' : 'Agents are working'} · ${click}`;
     const tasks = listOf(map, 'background').filter(runsNow).length;
     return tasks ? `${tasks === 1 ? 'A background task is' : 'Background tasks are'} running · ${click}` : '';
