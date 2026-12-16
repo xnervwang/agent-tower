@@ -253,14 +253,14 @@ test('Compact now is offered only where the agent has a compact command, and wai
   assert.equal(C.contextBox(h, { ...BOX, compact: false }).compact, null);
   assert.deepEqual(C.contextBox({ ...h, status: 'working' }, { ...BOX, compact: true }).compact, { disabled: true, title: 'Compacting waits until the turn ends' });
   assert.deepEqual(C.contextBox({ ...h, status: 'waiting' }, { ...BOX, compact: true }).compact.disabled, true);
-  /* The page asks the agent's command list, and compacts as the slash menu would. */
+  /* The page asks the agent's command list, and the Context usage dialog compacts as the slash menu would. */
   assert.match(PAGE, /const agentHas = \(name\) => commands\.some\(\(c\) => c && c\.name === name\);/);
-  assert.match(PAGE, /C\.contextBox\(head, \{ compact: agentHas\('compact'\)(?: \|\| caps\.compact)?, kfmt: KIT && KIT\.kfmt, pct: KIT && KIT\.pct \}\)/);
-  assert.match(PAGE, /closeCtxBox\(\);\n[\s\S]{0,240}?api\.postMessage\(\{ type: 'send', text: '\/compact' \}\);/);
+  assert.match(PAGE, /const usageCompacts = \(\) => agentHas\('compact'\) \|\| caps\.compact === true;/);
+  assert.match(PAGE, /function compactFromUsage\(\) \{[\s\S]{0,240}?api\.postMessage\(\{ type: 'send', text: '\/compact' \}\);/);
   assert.match(PAGE, /if \(!ctxBox\.hidden\) fillCtxBox\(\);/, 'a box that is open follows a new command list');
 });
 
-test('the ring opens the box on hover and keyboard focus, keeps it open on a click, closes it on leaving and on Esc, and never compacts by itself', () => {
+test('the ring opens the box on hover and keyboard focus, closes it on leaving and on Esc, opens the Context usage dialog on a click, and never compacts by itself', () => {
   const vscode = createFakeVscode();
   const panel = createFakePanel();
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }), listModels: async () => [], respond: () => {} });
@@ -272,15 +272,17 @@ test('the ring opens the box on hover and keyboard focus, keeps it open on a cli
   assert.match(PAGE, /ring\.addEventListener\('focus', \(\) => \{ if \(!ctxRefocus && ring\.matches\(':focus-visible'\)\) openCtxBox\(false\); \}\);/);
   assert.match(PAGE, /ctxBox\.addEventListener\('mouseleave', leaveCtxBox\);\n\s*ctxBox\.addEventListener\('focusout', leaveCtxBox\);/);
   assert.match(PAGE, /if \(ctxPinned \|\| ring\.matches\(':hover'\) \|\| ctxBox\.matches\(':hover'\) \|\| ctxBox\.contains\(a\)/);
-  /* A click pins the box, or closes the one it pinned; only Compact now in the box compacts. */
+  /* A click opens the Context usage dialog, which alone compacts; without it the click pins the box, or closes the one
+     it pinned. */
   const click = /ring\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
+  assert.match(click, /if \(usage\) \{ openUsage\(e\.detail === 0 \|\| ring\.matches\(':focus-visible'\) \? ring : null\); return; \}/,
+    'from the keyboard the focus comes back to the ring');
   assert.match(click, /openCtxBox\(true\);/);
   assert.doesNotMatch(click, /\/compact|postMessage|\.click\(\)/);
-  assert.match(click, /if \(b && !b\.disabled && e\.detail === 0\) b\.focus\(\);/, 'from the keyboard the focus goes to Compact now');
   assert.match(PAGE, /box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden/, 'Esc closes it before it stops a turn');
-  assert.match(PAGE, /if \(!ctxBox\.hidden && performance\.now\(\) > ctxKeepUntil && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/);
+  assert.match(PAGE, /if \(!ctxBox\.hidden && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/);
   assert.doesNotMatch(PAGE, /ring\.title =/, 'no native tooltip under the box');
-  assert.match(PAGE, /ring\.setAttribute\('aria-label', pct == null \? 'Context usage' : AGENT === 'Codex'\n[^\n]*\n\s*: `\$\{pct\}% of the context window used\. Context usage`\);/);
+  assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) : pct == null \? 'Context usage' : AGENT === 'Codex'\n[^\n]*\n\s*: `\$\{pct\}% of the context window used\. Context usage`\);/);
   assert.match(PAGE, /if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}/, 'an open box follows each new head');
 });
 

@@ -1,0 +1,163 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The Context usage dialog (media/context-usage.js), laid out as the Claude Code panel's new look lays out its own: the
+   frame of the page's other dialogs (claude-extras.css .cl-cover, .cl-dialog-box), at most 440px wide; Compact at the
+   right of the model and the count; a bar across the window; a table of the categories; then the memory files and the
+   custom agents. Every colour is the theme's. */
+.cl-dialog-box.cu-box {
+  width: min(440px, calc(100vw - 32px));
+}
+.cu-body {
+  position: relative;
+  font-size: var(--small);
+  line-height: 1.5;
+}
+.cu-compact {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 8px;
+  font-size: inherit;
+  line-height: 22px;
+}
+.cu-compact[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+.cu-message {
+  margin: 0;
+  color: var(--muted);
+}
+.cu-compact + .cu-message, .cu-compact + .cu-failed {
+  min-height: 24px;
+  padding-right: 120px;
+}
+.cu-failed {
+  margin: 0 0 8px;
+  color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
+  overflow-wrap: anywhere;
+}
+.cu-header {
+  display: flex;
+  flex-direction: column;
+  min-height: 24px;
+  padding-right: 120px;
+}
+.cu-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cu-figures {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cu-track {
+  display: flex;
+  height: 8px;
+  margin: 8px 0 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+.cu-seg {
+  flex: none;
+}
+.cu-table {
+  margin-top: 8px;
+}
+.cu-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 64px 56px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.cu-row.cu-head {
+  font-weight: 600;
+  border-bottom: 1px solid var(--rule);
+}
+.cu-sw {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
+  background: var(--line);
+}
+.cu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cu-tokens, .cu-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cu-row.free .cu-name, .cu-row.free .cu-tokens, .cu-row.free .cu-pct {
+  color: var(--muted);
+}
+.cu-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.cu-kinds {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.cu-section {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+.cu-section.cu-top {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.cu-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cu-section-title {
+  font-weight: 600;
+}
+.cu-section-hint {
+  color: var(--muted);
+}
+.cu-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 1px 0;
+}
+.cu-detail-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cu-detail-tokens {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+button.cu-more {
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font-size: inherit;
+  cursor: pointer;
+}
+button.cu-more:hover {
+  text-decoration: underline;
+}

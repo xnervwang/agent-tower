@@ -2029,7 +2029,7 @@
       const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
       if (step) step.focus();
     },
-    openContext: () => { if (head) openCtxBox(true); } }) : null;
+    openContext: () => { if (head) openUsage(null); } }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -7689,7 +7689,9 @@
     placeholder();
     applyExit(h.exited);
 
-    const pct = typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
+    /* A Codex conversation's ring is its share of the window, as Codex Plus fills its meter; another's is the share of
+       the size it fills before compacting (context-usage.js ringShare), which its box and its name say too. */
+    const pct = AGENT !== 'Codex' && CU ? CU.ringShare(h) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
     /* RING_CAPS comes off the dash, or the caps would close the gap of a nearly full window. Even a dash of length 0
        draws its caps as a dot, hence the hidden fill while nothing is used. */
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
@@ -7704,11 +7706,14 @@
     ring.classList.toggle('empty', pct == null);
     ringPct = pct;
     paintThreshold();
-    /* What the box over the ring says, read out for the ring itself; the box has the rest. */
-    ring.setAttribute('aria-label', pct == null ? 'Context usage' : AGENT === 'Codex'
+    /* What the box over the ring says, read out for the ring itself, as the Claude Code panel names its ring; the box has
+       the rest. */
+    ring.setAttribute('aria-label', AGENT !== 'Codex' && CU ? CU.ringName(pct, usageCompacts()) : pct == null ? 'Context usage' : AGENT === 'Codex'
       ? `Context: ${pct}% of the window in use.${caps.compact === true ? ' Click to compact this conversation now.' : ''}`
       : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
+    if (usage) usage.refresh();
+    askCompactPoint(h);
     paintRing();
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
@@ -8511,39 +8516,35 @@
 
   /* ---------- the box over the context ring ---------- */
 
-  /* As on the Claude Code panel, the ring shows a box while the pointer is on it or the keyboard's focus reaches it:
-     how much of the context is left until the agent compacts on its own, the model and the count, and, when the agent
-     gives them (head.contextDetail), what fills the window by category and the instruction files it read, then the
-     counts by kind of token and the cost so far. A click on the ring keeps the box open until a click elsewhere, Esc
-     or another click on the ring. Compact now sends /compact, as the slash menu would, and shows only when the agent
-     lists that command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a
-     small button between the / button and the model pill, easy to hit on the way to either. On a Codex page it does,
-     as Codex's own meter does, and the box is Codex's (codex-chrome.js). */
+  /* As on the Claude Code panel with Claude Code Plus, the ring shows a box while the pointer is on it or the keyboard's
+     focus reaches it: how much of the context is left until the agent compacts on its own, what a click on the ring
+     does, the model and the count, and, when the agent gives them (head.contextDetail), what fills the window by
+     category and the instruction files it read, or else the counts by kind of token. A click on the ring opens the
+     Context usage dialog (context-usage.js), as the panel's does, with its Compact button where the agent has a compact
+     command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a small
+     button between the / button and the model pill, easy to hit on the way to either. On a Codex page it does, as
+     Codex's own meter does, and the box is Codex's (codex-chrome.js). */
   const ctxBox = $('ctxBox');
   /* The swatch colours, one theme chart colour each (chat.css .sw-0 to .sw-5). */
   const SWATCHES = 6;
   let ctxPinned = false;
   let ctxTimer = 0;
-  /* Until when a click elsewhere leaves the box open: /context opens it from the slash menu, whose click comes after. */
-  let ctxKeepUntil = 0;
   /* The host's last word on the breakdown it was asked for ('contextUsage' { state, reason }): loading, failed or null. */
   let ctxAsk = null;
   /* Set while Esc in the box gives the focus back to the ring, which would open the box again. */
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
+  /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. */
+  const usageCompacts = () => agentHas('compact') || caps.compact === true;
+  const CU = window.ChatUsage || null;
   function fillCtxBox() {
     if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;
-    const m = C.contextBox(head, { compact: agentHas('compact') || caps.compact, kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
-    const out = [el('div', 'ctx-remaining', m.remaining)];
+    const m = C.contextBox(head, { kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
+    const out = [el('div', 'ctx-remaining', CU ? CU.remainingLine(head) : m.remaining)];
+    /* The panel's line under it: Enter for the keyboard's focus, a click for the pointer. */
+    if (usage) out.push(el('div', 'ctx-remaining ctx-click', CU.hintLine(!ring.matches(':hover') && ring.matches(':focus-visible'), usageCompacts())));
     /* An agent's own counts beyond these, as Codex gives: where it compacts, the reasoning share, the totals. */
     for (const line of R.meterLines(head, optionSels.effort.dataset.current || '', meterPlan)) out.push(el('div', 'ctx-meter', line));
-    if (m.compact) {
-      const b = el('button', 'secondary ctx-compact', 'Compact now');
-      b.type = 'button';
-      b.disabled = m.compact.disabled;
-      b.title = m.compact.title;
-      out.push(b);
-    }
     if (m.figures) {
       const top = el('div', 'ctx-head');
       top.append(el('span', 'ctx-model', m.model), el('span', 'ctx-figures', m.figures));
@@ -8598,7 +8599,6 @@
       kinds.append(...m.kinds.map((t) => el('div', 'ctx-kind', t)));
       out.push(kinds);
     }
-    if (m.cost) out.push(el('div', 'ctx-cost', m.cost));
     ctxBox.replaceChildren(...out);
   }
   /* 4px above the ring, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
@@ -8668,14 +8668,14 @@
   ctxBox.addEventListener('mouseenter', () => clearTimeout(ctxTimer));
   ctxBox.addEventListener('mouseleave', leaveCtxBox);
   ctxBox.addEventListener('focusout', leaveCtxBox);
-  /* A click keeps the box open, or closes one it kept open. From the keyboard it also takes the focus to Compact now. */
+  /* A click opens the Context usage dialog; from the keyboard the focus comes back to the ring once it closes. Where the
+     dialog is not there, it keeps the box open, or closes one it kept open. */
   ring.addEventListener('click', (e) => {
     if (CH && CH.ringClick(e)) return;
     e.stopPropagation();
+    if (usage) { openUsage(e.detail === 0 || ring.matches(':focus-visible') ? ring : null); return; }
     if (!ctxBox.hidden && ctxPinned) { closeCtxBox(); return; }
     openCtxBox(true);
-    const b = ctxBox.querySelector('.ctx-compact');
-    if (b && !b.disabled && e.detail === 0) b.focus();
   });
   ring.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !ctxBox.hidden) { e.preventDefault(); e.stopPropagation(); closeCtxBox(); }
@@ -8688,16 +8688,58 @@
     ctxRefocus = true;
     try { ring.focus(); } finally { ctxRefocus = false; }
   });
-  ctxBox.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const b = e.target.closest('.ctx-compact');
-    if (!b || b.disabled) return;
-    closeCtxBox();
+  ctxBox.addEventListener('click', (e) => e.stopPropagation());
+
+  /* ---------- the Context usage dialog ---------- */
+
+  /* The dialog's Compact button by what the conversation is doing (context-usage.js compactButton), and the latest
+     completed compaction, after which the dialog reads the breakdown again. */
+  const slashCompact = (t) => /^\/compact(\s|$)/.test(String(t || '').trim());
+  function usageState() {
+    const status = head ? head.status : 'idle';
+    const said = lastEntry((e) => e.item && (e.item.kind === 'compaction' || e.item.kind === 'user'));
+    const user = lastEntry((e) => e.item && e.item.kind === 'user');
+    const done = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'completed');
+    return {
+      can: usageCompacts(),
+      any: !!(head && head.contextUsed > 0) || !!user,
+      compacting: !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running') || (status !== 'idle' && !!user && slashCompact(user.item.text)),
+      queued: !!(head && Array.isArray(head.queued) && head.queued.some((q) => q && slashCompact(q.text))),
+      waiting: status === 'waiting',
+      done: !!said && said.item.kind === 'compaction' && said.item.status === 'completed',
+      own: caps.compact === true,
+      busy: status !== 'idle',
+      last: done ? done.item.id : '',
+    };
+  }
+  /* Compact, as the dialog's button does it. */
+  function compactFromUsage() {
     /* Codex compacts on its own request; the others take /compact as the slash menu sends it. */
     if (caps.compact) api.postMessage({ type: 'compact' });
     else api.postMessage({ type: 'send', text: '/compact' });
     stick = true;
-  });
+  }
+  const usage = AGENT !== 'Codex' && CU ? CU.create({
+    el, icon, head: () => head, ask: () => ctxAsk, breakdown: () => caps.contextUsage === true,
+    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p),
+    memoryHint: () => (agentHas('memory') ? '/memory' : ''), compact: compactFromUsage, focusInput: () => input.focus(),
+  }) : null;
+  /* Opens the dialog, or where it is not there the box over the ring, kept open. */
+  function openUsage(opener) {
+    if (!usage) { openCtxBox(true); return; }
+    closeCtxBox();
+    usage.open(opener || null);
+  }
+  /* The point where Claude Code compacts sets the ring's share. As the panel reads it during the first turn it sees,
+     the page asks for the breakdown once a running turn has used context and none is there yet, once per model. */
+  let pointAskedFor = null;
+  function askCompactPoint(h) {
+    if (!usage || !caps.contextUsage || !h || h.contextDetail || !(h.contextUsed > 0) || h.status === 'idle') return;
+    const model = h.model ? h.model.id : '';
+    if (pointAskedFor === model) return;
+    pointAskedFor = model;
+    api.postMessage({ type: 'contextUsage' });
+  }
 
   /* ---------- the info box ---------- */
 
@@ -8738,7 +8780,7 @@
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
-    if (!ctxBox.hidden && performance.now() > ctxKeepUntil && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
+    if (!ctxBox.hidden && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
     /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
        details, the back button) and so took the clicked element out of the page. */
     if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
@@ -10080,7 +10122,7 @@
     button('model', 'Choose the model', 'sparkle', modelSel, cc);
     if (cc && asksAside()) own({ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
     if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Choose the effort', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
-    if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => { ctxKeepUntil = performance.now() + 500; openCtxBox(true); } });
+    if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => openUsage(null) });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
        Switch models when a message is flagged, each with its switch, when the conversation offers them. */
     if (AGENT === 'Claude Code') {
@@ -11568,6 +11610,8 @@
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
       if (!ctxBox.hidden) fillCtxBox();
+      /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
+      if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
@@ -11612,6 +11656,7 @@
     } else if (m.type === 'contextUsage') {
       ctxAsk = m.state === 'loading' || m.state === 'failed' ? { state: m.state, reason: typeof m.reason === 'string' ? m.reason.slice(0, 300) : '' } : null;
       if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
+      if (usage) usage.refresh();
     } else if (m.type === 'image') {
       const src = imageWaiting.get(m.id);
       if (!src) return;
