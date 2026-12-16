@@ -2647,6 +2647,8 @@
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
+  /* What a screen reader calls a change's lines on a Claude Code or OpenCode page (claude-diff-name.js). */
+  const DN = AGENT !== 'Codex' && window.ClaudeDiffName ? window.ClaudeDiffName : null;
   /* The unchanged lines an edit's or a write's row shows around its change on a Claude Code or OpenCode page, as the
      Claude Code panel's new look keeps them (claude-row-context.js). */
   const RX = AGENT !== 'Codex' && window.ClaudeRowContext ? window.ClaudeRowContext : null;
@@ -6652,6 +6654,8 @@
         entry.diffBox.classList.toggle('cc-row', !!CD);
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
         entry.diffBox.hidden = !change;
+        /* A group named for its file, as the Claude Code panel's new look names a call's change (claude-diff-name.js). */
+        if (DN) DN.nameRow(entry.diffBox, change, item, { wf: WF, claude: AGENT === 'Claude Code' });
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
@@ -6884,6 +6888,9 @@
         if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null); }
         entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
         entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
+        /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
+           (claude-diff-name.js); drawn here alone, so named again each time. */
+        if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });
         paintFileCard(entry, file);
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
