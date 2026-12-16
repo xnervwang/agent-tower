@@ -507,10 +507,12 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked .prompt-hint {
    at the far end of the same line, on the words' baseline; when the two do not fit on one line the count goes to a
    second one, which the layer cuts off, so that the button keeps its height. The count at 12/13 of the chat's size in a
    regular weight, its figures of one width, kept on one line after a space, in the quiet ink while the button cannot be
-   pressed and in the button's own colour once it can. */
+   pressed and in the button's own colour once it can. The layer is stretched over the whole button: centred, as the
+   page centres the count elsewhere, it would be as tall as its lines and its second line would show under the button. */
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit > .q-count:not(:empty) {
   position: absolute;
   inset: 0;
+  align-self: stretch;
   display: flex;
   flex-wrap: wrap;
   place-content: flex-start space-between;

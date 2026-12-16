@@ -124,6 +124,8 @@ test('a layer over the button inside its padding: a hidden copy of the words fir
   assert.equal(b.position, 'relative', 'the button holds the layer');
   const l = of(LOOK_RULES, LAYER);
   assert.deepEqual([l.position, l.inset, l.padding, l.margin], ['absolute', '0', 'inherit', '0'], "over the button, inside the button's own padding");
+  assert.equal(of(CHAT_RULES, '.question.cc-ask .q-count')['align-self'], 'center', 'the page centres the count elsewhere');
+  assert.equal(l['align-self'], 'stretch', 'the layer as tall as the button: centred, it would be as tall as its lines and a second line would show under the button');
   assert.deepEqual([l.display, l['flex-wrap'], l['place-content'], l['align-items'], l.gap], ['flex', 'wrap', 'flex-start space-between', 'baseline', '1em 8px'],
     "the copy and the count 8px apart at least, on one baseline, the count at the line's far end, a line that does not fit 1em further down");
   assert.equal(l.overflow, 'clip', 'a second line is cut off: the count is not shown at all where it does not fit');

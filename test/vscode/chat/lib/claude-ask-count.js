@@ -50,7 +50,7 @@ function readCount() {
   const b = button.getBoundingClientRect();
   const out = { width: innerWidth, theme: document.body.className, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     question: legend ? legend.textContent : '', label: own ? own.data : '', disabled: button.disabled,
-    button: { x: b.left, right: b.right, h: b.height, color: rgba(getComputedStyle(button).color) },
+    button: { x: b.left, right: b.right, top: b.top, bottom: b.bottom, h: b.height, border: parseFloat(getComputedStyle(button).borderTopWidth) || 0, color: rgba(getComputedStyle(button).color) },
     own: ownBox ? { left: ownBox.left, lines: ownLines } : null, count: null };
   const layer = button.querySelector(':scope > .q-count');
   const words = layer ? layer.querySelector(':scope > .q-count-words') : null;
@@ -138,6 +138,8 @@ async function run(t) {
       check(near(x.button.right - n.right, 8) && !!x.own && near(x.own.left - x.button.x, 30) && x.own.lines === 1,
         `${name}: the count ends 8px from the button's right edge and the button's words start 30px in, on one line`, { right: x.button.right - n.right, left: x.own && x.own.left - x.button.x, lines: x.own && x.own.lines });
       check(near(x.button.h, x.em + 15), `${name}: the button is ${x.em + 15}px high, the count over it taking no room`, x.button.h);
+      check(near(n.layer.top, x.button.top + x.button.border) && near(n.layer.bottom, x.button.bottom - x.button.border),
+        `${name}: the count's layer covers the button inside its border, no taller`, { layer: n.layer, button: x.button });
       if (name === 'dark') tall = x.button.h;
       const held = { features: ['claude-ask-count'], part: EDITOR };
       if (name === 'dark') {
@@ -170,6 +172,8 @@ async function run(t) {
     const thin = await card((r) => r.width <= NARROW + 1 && r.question === ASK.questions[1].question && !!r.count);
     if (check(!!thin, 'the narrow page still shows the second question with its count in the button', thin)) {
       const n = thin.count;
+      check(near(n.layer.top, thin.button.top + thin.button.border) && near(n.layer.bottom, thin.button.bottom - thin.button.border),
+        'the count\'s layer still covers the button inside its border, no taller', { layer: n.layer, button: thin.button });
       check(n.top >= n.layer.bottom - 0.5, 'too narrow for both: the count goes under the button\'s words, where the layer over the button cuts it off, so none of it shows', { count: { top: n.top, bottom: n.bottom }, layer: n.layer });
       check(near(thin.button.h, tall || thin.em + 15) && !!thin.own && thin.own.lines === 1, 'and the button keeps its height, its words on one line', { h: thin.button.h, wide: tall, lines: thin.own && thin.own.lines });
       await shot('claude-ask-count-05-narrow', { features: ['claude-ask-count'], part: EDITOR, expect: `The card in Dark Modern on a page about ${NARROW} pixels wide, on its second question "Which colour?". The main button is one line high and reads "Submit answers" alone, with no "1 of 2 answered" beside it, under it or cut in half at its edges; "Esc to cancel" right under the button.` });
