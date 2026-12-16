@@ -3,8 +3,9 @@
    All rights reserved. */
 
 /* The prompts and notes at the top of a Codex conversation's page (codex-mcp-reauth.js), as Codex's page shows its
-   toasts: one under the other in the middle of the top, the newest first; a warning in the warning colour over a tint
-   of it, a red note in the error colour. */
+   toasts: one under the other in the middle of the top, the newest first, three at most; a neutral note on the
+   widget's background, a warning in the warning colour over a tint of it, a red note in the error colour, a green one
+   in the success colour. */
 .cx-toasts {
   position: fixed;
   top: 8px;
@@ -21,6 +22,7 @@
   pointer-events: none;
 }
 .cx-toasts:empty { display: none; }
+.cx-toasts:focus { outline: none; }
 .cx-toast {
   pointer-events: auto;
   box-sizing: border-box;
@@ -35,16 +37,36 @@
   font-size: 14px;
   line-height: 23px;
   box-shadow: 0 4px 12px var(--vscode-widget-shadow, transparent);
-  /* Codex's toasts: a tint of the level's colour over the page, its edge the colour a little darker, the words the
-     colour a lot lighter. */
-  --cx-toast-base: var(--vscode-charts-orange, #d18616);
-  --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 50%, white);
+  /* A neutral note, as Codex's info toasts: the page's widget surface, its words the page's, its mark the quieter
+     colour. */
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border-color: var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+  color: var(--vscode-foreground);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: cx-toast-in 120ms ease-out;
+}
+.cx-toast[hidden] { display: none; }
+@keyframes cx-toast-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* Codex's toasts of a level: a tint of the level's colour over the page, its edge the colour a little darker, the
+   words the colour a lot lighter. */
+.cx-toast.warning, .cx-toast.danger, .cx-toast.success {
   background: color-mix(in srgb, var(--cx-toast-base) 16%, transparent);
   border-color: color-mix(in srgb, var(--cx-toast-base) 84%, black);
   color: var(--cx-toast-words);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
+.cx-toast.warning {
+  --cx-toast-base: var(--vscode-charts-orange, #d18616);
+  --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 50%, white);
+}
+.cx-toast.info {
+  align-items: center;
+  line-height: 20px;
+}
+.cx-toast.info .cx-toast-mark { padding-top: 0; color: var(--vscode-descriptionForeground); }
 .cx-toast.danger {
   --cx-toast-base: var(--vscode-charts-red, #f14c4c);
   --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 25%, white);
@@ -63,7 +85,7 @@ body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-to
 .cx-toast-mark { display: inline-flex; padding-top: 4px; }
 .cx-toast.danger .cx-toast-mark { padding-top: 0; }
 .cx-toast-mark .codicon { font-size: 14px; }
-.cx-toast-words { min-width: 0; }
+.cx-toast-words, .cx-toast-text { min-width: 0; overflow-wrap: anywhere; }
 .cx-toast-title, .cx-toast-text { font-weight: 500; }
 .cx-toast-body { opacity: 0.86; }
 /* The x as Codex's toasts draw it; its own look here, since the sidebar's home page has none of the conversation

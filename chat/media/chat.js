@@ -9722,44 +9722,14 @@
     if (CH) CH.paint();
   }
 
-  function showNote(text) {
-    if (AGENT === 'Codex') { if (text) toast(text); return; }
+  /* Codex's page says these in its notifications at the top of the page, where its prompts are, each at a level
+     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). */
+  function showNote(text, level) {
+    if (AGENT === 'Codex' && window.CodexMcpReauth) { window.CodexMcpReauth.notify({ el, icon }, text, level); return; }
     noteEl.textContent = text;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
-  }
-  /* Codex's page says these in its notifications: a region at the top of the page, named Notifications alt+T, which
-     Alt+T puts the focus in, holding at most TOASTS_MAX notes one under the other, each gone after TOAST_MS or on its
-     close button. */
-  const TOASTS_MAX = 3, TOAST_MS = 4000;
-  let toasts = null;
-  function toast(text) {
-    if (!toasts) {
-      toasts = el('section', 'cx-toasts');
-      toasts.setAttribute('role', 'region');
-      toasts.setAttribute('aria-label', 'Notifications alt+T');
-      toasts.tabIndex = -1;
-      document.body.appendChild(toasts);
-      document.addEventListener('keydown', (e) => {
-        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || String(e.key).toLowerCase() !== 't' || !toasts.firstChild) return;
-        e.preventDefault();
-        (toasts.querySelector('button') || toasts).focus();
-      });
-    }
-    const note = el('div', 'cx-toast');
-    note.setAttribute('role', 'status');
-    const words = el('span', 'cx-toast-text', text);
-    const close = el('button', 'cx-toast-close');
-    close.type = 'button';
-    close.setAttribute('aria-label', 'Close');
-    close.appendChild(icon('close'));
-    const drop = () => { clearTimeout(note._timer); note.remove(); };
-    close.addEventListener('click', drop);
-    note.append(words, close);
-    note._timer = setTimeout(drop, TOAST_MS);
-    toasts.appendChild(note);
-    while (toasts.children.length > TOASTS_MAX) { clearTimeout(toasts.firstChild._timer); toasts.firstChild.remove(); }
   }
 
   /* The pill under the message box for what the editor offers (composer.js contextPill), or null. None while the IDE
@@ -11136,26 +11106,19 @@
   const toBottom = $('toBottom');
   /* Named as the Claude Code panel's new look names its button, on every agent's page. */
   if (toBottom) { toBottom.title = 'Jump to bottom'; toBottom.setAttribute('aria-label', 'Jump to bottom'); }
-  /* A Codex page shows it once the log is more than CX_TO_BOTTOM px from its end, over the middle of the log as the
-     Claude Code panel places it; while a turn runs it holds three dots (chat.css). */
-  const CX_TO_BOTTOM = 112;
-  if (toBottom && AGENT === 'Codex') {
-    const dots = el('span', 'tb-dots');
-    for (let i = 0; i < 3; i++) dots.appendChild(el('span', 'tb-dot'));
-    toBottom.appendChild(dots);
-  }
-  /* Rows that came in while the log was away from its end mark the button with a dot (chat.css), as the Claude Code
-     panel's new look marks it; the mark goes once the log is back at its end. */
+  /* Rows that came in while the log was away from its end mark the button with a dot (chat.css) and its name, as the
+     Claude Code panel's new look marks it; the mark goes once the log is back at its end. */
   let newBelow = false;
   const paintToBottom = () => {
     if (!toBottom) return;
-    toBottom.hidden = AGENT === 'Codex' ? log.scrollHeight - log.scrollTop - log.clientHeight <= CX_TO_BOTTOM
-      : atBottom();
+    toBottom.hidden = atBottom();
     if (atBottom()) newBelow = false;
-    toBottom.classList.toggle('has-new', AGENT !== 'Codex' && newBelow && !toBottom.hidden);
+    const news = newBelow && !toBottom.hidden;
+    toBottom.classList.toggle('has-new', news);
+    toBottom.title = news ? 'Jump to bottom: new messages' : 'Jump to bottom';
   };
   const noteBelow = () => {
-    if (AGENT === 'Codex' || stick) return;
+    if (stick) return;
     newBelow = true;
     paintToBottom();
   };
@@ -11528,7 +11491,7 @@
       for (const e of nodes.values()) if (e.markBtn) paintMark(e);
       renderSide();
     } else if (m.type === 'note') {
-      showNote(typeof m.text === 'string' ? m.text : '');
+      showNote(typeof m.text === 'string' ? m.text : '', m.level);
     } else if (m.type === 'unsent') {
       /* Messages of yours that were not sent, as Claude Code's panel gives one back: into an empty message box, or else
          kept for Up in the empty box; either way the page says so. */
