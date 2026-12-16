@@ -1158,6 +1158,23 @@ body.vscode-high-contrast-light .cx-fa-confirm {
    a check once it is set up, an error mark when it failed), the title over its words, and the button, the spinner or
    × at the right. In a row while the banner is 434 pixels wide or more; in a narrower one the button goes under the
    words, across the banner's width. */
+/* The line over the message box while a message the window sent waits for the trust dialog (codex-composer.js
+   showTrustWait): as the page's line that waits for your answer (chat.css #status.waiting), the red dot, then the words
+   in the muted colour. */
+.cx-trust-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px 6px;
+  color: var(--muted);
+}
+.cx-trust-wait::before {
+  flex: none;
+  font-family: codicon;
+  font-size: 14px;
+  content: '\ea71';
+  color: var(--vscode-charts-red, var(--vscode-errorForeground));
+}
 .cx-winsandbox-wrap {
   container: cx-winsandbox / inline-size;
   margin-bottom: 8px;

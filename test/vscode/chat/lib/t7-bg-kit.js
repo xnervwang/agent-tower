@@ -49,9 +49,15 @@ function dotOf(el) {
 const hollow = (d) => !!d && parseFloat(d.borderWidth) > 0 && d.borderStyle !== 'none' && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(d.background);
 /* Whether dot `d` is filled in. */
 const filled = (d) => !!d && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(d.background);
+/* The red, green and blue of a CSS colour as getComputedStyle gives it, or null. */
+const rgb = (c) => { const m = /^rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return m ? m.slice(1, 4).map(Number) : null; };
+/* Whether colour `c` is a red (a failed call's dot), and whether it is a grey, its three parts close together. */
+const reddish = (c) => { const x = rgb(c); return !!x && x[0] > x[1] + 60 && x[0] > x[2] + 60; };
+const greyish = (c) => { const x = rgb(c); return !!x && Math.max(...x) - Math.min(...x) <= 40; };
 
 /*
- * A new Claude Code conversation for step `name`: { f, id, gates, open(gate, words), send(text), state(), close() },
+ * A new Claude Code conversation for step `name`: { f, id, gates, open(gate, words), wrote(name), send(text), state(),
+ * refind(), received(), close() },
  * or null once a check said why there is none. t: { page, call, check, until, sleep, folder, root }.
  */
 async function conversation(t, name) {
@@ -88,15 +94,29 @@ async function conversation(t, name) {
   const agent = f ? await f.evaluate(() => document.body.dataset.agent || '') : '';
   if (!check(!!f && agent === 'Claude Code', `${name}: New Claude Code Conversation opens a Claude Code chat page in a tab of its own`, { id, page: !!f, agent })) { await close(); return null; }
   await f.evaluate(watchErrors);
-  return {
+  const c = {
     f, id, gates, close,
     /* Opens gate `gate` of the stand-in's turn, with `words` for it to read. */
     open: (gate, words = '') => fs.writeFileSync(path.join(gates, gate), words),
-    send: async (text) => { await f.fill('#input', text); await f.press('#input', 'Enter'); },
-    state: () => f.evaluate(pageState),
+    /* Whether the stand-in's turn has written file `name` beside the gates, and its words. */
+    wrote: (name) => { try { return fs.readFileSync(path.join(gates, name), 'utf8'); } catch (_) { return null; } },
+    /* Types `text` and sends it with Enter. Resolves to whether the box let the words go. */
+    send: async (text) => {
+      await c.f.fill('#input', text);
+      await c.f.press('#input', 'Enter');
+      return !!await until(() => c.f.evaluate((w) => (document.getElementById('input').value !== w ? true : null), text).catch(() => null), 15000, 200);
+    },
+    state: () => c.f.evaluate(pageState),
+    /* The conversation's chat page again, as after a reload of the window: c.f, or null when it does not come. */
+    refind: async (ms = 60000) => {
+      c.f = await until(() => pageOf(id), ms);
+      if (c.f) await c.f.evaluate(watchErrors).catch(() => {});
+      return c.f;
+    },
     /* What the stand-in read, line by line ({ received }), from its log. */
     received: () => { try { return fs.readFileSync(path.join(gates, 'stand-in.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => 'received' in l).map((l) => l.received); } catch (_) { return []; } },
   };
+  return c;
 }
 
 /* Checks that nothing on the page was drawn as a part that could not be shown and that it logged no error. */
@@ -106,4 +126,4 @@ async function clean(t, c, name) {
     { broken: s.broken, errors: s.errors });
 }
 
-module.exports = { conversation, clean, dotOf, hollow, filled, EDITOR };
+module.exports = { conversation, clean, dotOf, hollow, filled, reddish, greyish, EDITOR };

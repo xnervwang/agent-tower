@@ -1787,7 +1787,8 @@
       if (switchCover) return true;
       const choices = bypassSwitchChoices(auto && auto.bypassSwitch, cycled === true);
       if (!choices.length) return false;
-      const cover = el('div', 'cl-cover');
+      /* In the middle of the page, as the panel stands a dialog that ends in answers to choose (claude-extras.css). */
+      const cover = el('div', 'cl-cover cl-switch-cover');
       const box = el('div', 'cl-dialog-box cl-switch-box');
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');

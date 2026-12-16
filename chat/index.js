@@ -75,8 +75,8 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels } = require('./src/host/models');
-const { withModelChoice, hadTurn } = require('./src/host/model-choice');
-const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
+const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
+const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
@@ -328,8 +328,9 @@ function start(context, log, gate, channel, core) {
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
      are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
      sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
-     trust to reach Codex (`turn`). */
+     trust to reach Codex (`turn`). While one waits for the dialog, its conversation's page says so (`codexTrustWait`). */
   const codexReady = { wait: async () => {}, turn: async () => {} };
+  const codexTrustWait = createTrustWait();
   const beforeCodex = () => {
     usedEngine('codex');
     Promise.resolve().then(() => codexReady.wait()).catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -604,7 +605,7 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(),
         tell,
       });
-      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn());
+      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
          choose, is not kept. */
@@ -694,8 +695,10 @@ function start(context, log, gate, channel, core) {
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
   const memo = context.globalState && typeof context.globalState.get === 'function' ? context.globalState : null;
-  /* The slash commands each agent listed last (ChatPanel's commandsStore), under this key and the engine's id. */
-  const COMMANDS_KEY = 'chat.knownCommands';
+  /* The slash commands each agent listed last, for its folder and channel (ChatPanel's commandsStore). */
+  const knownCommands = require('./src/host/known-commands');
+  const commandsStore = context.workspaceState && typeof context.workspaceState.get === 'function' ? knownCommands.createCommandsStore({ state: context.workspaceState }) : null;
+  if (memo) knownCommands.forgetGlobalLists(memo);
   let timeZone = memo ? String(memo.get(ZONE_KEY, '') || '') : '';
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
@@ -733,6 +736,7 @@ function start(context, log, gate, channel, core) {
     onTrusted: () => trustReload.run() });
   codexReady.wait = () => codexPlan.beforeConversation();
   codexReady.turn = async () => { await codexPlan.beforeConversation(); await trustReload.settled(); };
+  subs.push(codexTrustWait.from(codexPlan));
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -977,6 +981,8 @@ function start(context, log, gate, channel, core) {
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
       addMcpServer: (o) => claudeMcpAdd.add(o),
+      /* While its sign-in page covers the conversation, Ctrl+F is VS Code's (src/host/find-bar-tab.js). */
+      onSignIn: () => noteRename(),
       /* The page takes its commands again when the command menu's Switch account and Sign out come or go. */
       onCommands: () => chat.postCommands(),
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
@@ -989,7 +995,7 @@ function start(context, log, gate, channel, core) {
       extensionUri: context.extensionUri,
       conversation: conv,
       trustGate: conv.engine === 'claude' ? folderTrust : null,
-      commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
+      commandsStore,
       recent: () => recentConversations(conv.id),
       worktreeOf: (cwd) => worktreeOf(cwd),
       /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
@@ -1072,7 +1078,7 @@ function start(context, log, gate, channel, core) {
       modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
       respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts)
-        : saveEdited().then(() => (opts && opts.input ? conv.respond(requestId, decision, { input: opts.input }) : conv.respond(requestId, decision)))),
+        : saveEdited().then(() => { const extras = allowExtras(opts); return extras ? conv.respond(requestId, decision, extras) : conv.respond(requestId, decision); })),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
       /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
@@ -1153,6 +1159,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
+    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
+    if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in

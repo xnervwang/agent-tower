@@ -69,7 +69,9 @@ function readCards() {
     const diff = c.querySelector('.perm-diff');
     const view = c.querySelector('button.diff');
     const tool = c.querySelector('.perm-title .tool-name');
-    const ts = tool ? getComputedStyle(tool) : null;
+    /* The file's name has a part of its own (the question mark after it is the title's), else the tool name is it. */
+    const named = c.querySelector('.perm-title .perm-file') || tool;
+    const ts = named ? getComputedStyle(named) : null;
     const place = c.querySelector('.perm-place');
     return {
       request: yes ? yes.dataset.request || '' : '',
@@ -206,9 +208,20 @@ function readAccepted(sel) {
 }
 /* The right side's editor of the diff in front. */
 const MODIFIED = `${EDITOR} .editor-group-container.active .monaco-diff-editor .editor.modified`;
-/* The text of the hover the mouse brings over the mark `icon` of readAccepted(), '' for none. */
-async function hoverOf(page, icon) {
-  await page.mouse.move(icon.left + icon.width / 2, icon.top + icon.height / 2);
+/* The text of the hover the mouse brings over the words of the line `text` in the editor `sel`, '' for none or for no
+   such line. VS Code shows a mark's hover there: the hover a decoration is given is the one of the text it decorates,
+   a whole line for a mark of a whole line, and not the one of its icon in the gutter. */
+async function lineHoverOf(page, sel, text) {
+  const at = await page.evaluate(({ sel, text }) => {
+    const ed = document.querySelector(sel);
+    const line = ed && [...ed.querySelectorAll('.view-lines .view-line')].find((n) => n.textContent.replace(/\u00a0/g, ' ') === text);
+    const words = line && [...line.querySelectorAll('span')].find((s) => !s.children.length && s.textContent.trim());
+    if (!words) return null;
+    const r = words.getBoundingClientRect();
+    return { x: r.left + Math.min(r.width / 2, 12), y: r.top + r.height / 2 };
+  }, { sel, text });
+  if (!at) return '';
+  await page.mouse.move(at.x, at.y);
   const hover = await page.waitForSelector('.monaco-hover:not(.hidden) .hover-contents', { state: 'visible', timeout: 5000 }).catch(() => null);
   const said = hover ? (await hover.textContent()).trim() : '';
   await page.mouse.move(5, 5);
@@ -236,5 +249,5 @@ function received(log) {
   } catch (_) { return []; }
 }
 
-module.exports = { STAND_IN, EDITOR, MODIFIED, BROKEN, CLAUDE_TAB, open, send, tap, key, readCards, readAccepted, hoverOf, diffTabs, diffLabels, onDiffTab, titleButton, titleButtons,
+module.exports = { STAND_IN, EDITOR, MODIFIED, BROKEN, CLAUDE_TAB, open, send, tap, key, readCards, readAccepted, lineHoverOf, diffTabs, diffLabels, onDiffTab, titleButton, titleButtons,
   fileText, putFiles, turnOf, received };

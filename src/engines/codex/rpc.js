@@ -122,6 +122,8 @@ function createRpc(child, opts = {}) {
     /* Ends the stream without waiting for the process: pending requests fail at once. */
     close(message = 'codex app-server was stopped') { shut({ code: null, signal: null, message }); },
     get closed() { return closed; },
+    /* How many requests sent have had no answer yet. */
+    get pending() { return pending.size; },
   };
 }
 

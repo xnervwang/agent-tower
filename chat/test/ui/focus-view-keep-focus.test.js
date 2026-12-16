@@ -7,13 +7,15 @@
  * Tests for the keyboard's focus on Focus view's rows while they move (media/focus-view.js rows, place): once a turn's
  * last reply comes, the reply that opened the turn is folded too and the turn's row goes in front of it, and an open
  * turn's Collapse row goes after the turn's new last row. A row taken out and put back loses the focus in a browser, so
- * place() gives it back to the element that held it, without scrolling, while the window has the focus. The page here
- * drops the focus to the body when the element holding it is taken out, as a browser does. The ids are made up.
+ * place() gives it back to the element that held it, without scrolling, while the window has the focus. A Collapse row
+ * that folds its turn goes from the page; holding the focus, it hands it to the turn's row, as the Claude Code panel
+ * focuses the folded row once Collapse is pressed. The page here drops the focus to the body when the element holding
+ * it is taken out, as a browser does. The ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const FV = require('../../media/focus-view.js');
-const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
 
 /* A page with a log of made-up rows (`items`, in order) and Focus view's rows for them: `doc.at` is the element holding
    the focus and `doc.windowFocused` whether the window has it; every element records the options it was focused with
@@ -40,14 +42,27 @@ function page(items) {
   for (const it of items) add(it);
   const open = new Set();
   const posted = [];
-  const lines = FV.rows({ doc, entry: (id) => rows[id] || null, isOpen: (turn) => open.has(turn), toggle() {}, post: (m) => posted.push(m) });
+  let placed = null;
+  /* A click or Enter on the turn's row or its Collapse row opens or folds the turn and places the rows again, as the
+     page's toggle draws them again. */
+  const toggle = (turn) => {
+    if (open.has(turn)) open.delete(turn); else open.add(turn);
+    if (placed) place(...placed);
+  };
+  const lines = FV.rows({ doc, entry: (id) => rows[id] || null, isOpen: (turn) => open.has(turn), toggle, post: (m) => posted.push(m) });
   const ids = () => items.filter((it) => it.kind === 'tool' && rows[it.id]).map((it) => it.id);
-  const place = (before, last) => lines.place(new Map([['t1', { before, last, ids: ids() }]]));
+  function place(before, last) {
+    placed = [before, last];
+    lines.place(new Map([['t1', { before, last, ids: ids() }]]));
+  }
   const of = (re) => log.children.find((c) => re.test(c.className));
   /* The log's rows in order: an item's id, or Focus view's row by its part. */
-  const order = () => log.children.map((c) => c.dataset.id || (/^focus-line /.test(c.className) ? 'line' : /^focus-bg /.test(c.className) ? 'bg' : /^focus-end /.test(c.className) ? 'end' : '?'));
+  const nameOf = (c) => (c === doc.body ? 'body' : c.dataset.id || (/^focus-line /.test(c.className) ? 'line' : /^focus-bg /.test(c.className) ? 'bg' : /^focus-end /.test(c.className) ? 'end' : '?'));
+  const order = () => log.children.map(nameOf);
   return {
     doc, rows, open, posted, lines, place, order, log,
+    /* The element holding the focus, by the same names. */
+    who: () => nameOf(doc.activeElement),
     add: (it) => { items.push(it); add(it); },
     line: () => of(/^focus-line /),
     bg: () => of(/^focus-bg /),
@@ -129,4 +144,46 @@ test('the focus is left alone when the window does not have it, when it is elsew
   still.lines.paintAll();
   still.place('c1', 'c1');
   assert.deepEqual([still.doc.activeElement, still.line().focused], [still.line(), []], 'a row in place is not moved, so not focused again');
+});
+
+test("Enter on an open turn's Collapse row folds the turn, and the focus the row held as it went moves to the turn's row, without scrolling", () => {
+  const p = page(turn());
+  p.place('c1', 'c1');
+  p.doc.at = p.line();
+  fire(p.line(), 'keydown', { key: 'Enter' });
+  assert.deepEqual(p.order(), ['u1', 'r1', 'line', 'bg', 'c1', 'end'], 'Enter on the row opens the turn, ended by its Collapse row');
+  assert.deepEqual([p.who(), p.line().focused], ['line', []], 'the row keeps the focus as the turn opens');
+  const end = p.end();
+  p.doc.at = end;
+  const ev = fire(end, 'keydown', { key: 'Enter' });
+  assert.equal(ev.prevented, true);
+  assert.deepEqual(p.order(), ['u1', 'r1', 'line', 'bg', 'c1'], 'the Collapse row goes');
+  assert.deepEqual([p.who(), p.line().focused], ['line', [{ preventScroll: true }]], 'the turn\'s row has the focus');
+
+  const q = page(turn());
+  q.open.add('t1');
+  q.place('c1', 'c1');
+  q.doc.at = q.end();
+  q.end().click();
+  assert.deepEqual([q.order(), q.who(), q.line().focused], [['u1', 'r1', 'line', 'bg', 'c1'], 'line', [{ preventScroll: true }]],
+    'a click, which in a browser focuses the Collapse row first, hands the focus on as well');
+});
+
+test("a Collapse row that goes without holding the focus, or while the window does not have it, leaves the focus alone", () => {
+  const p = page(turn());
+  p.open.add('t1');
+  p.place('c1', 'c1');
+  const input = p.rows.u1.el;
+  p.doc.at = input;
+  p.end().click();
+  assert.deepEqual([p.order(), p.who(), p.line().focused, input.focused], [['u1', 'r1', 'line', 'bg', 'c1'], 'u1', [], []], 'focus elsewhere stays where it is');
+
+  const away = page(turn());
+  away.open.add('t1');
+  away.place('c1', 'c1');
+  away.doc.at = away.end();
+  away.doc.windowFocused = false;
+  away.open.delete('t1');
+  away.place('c1', 'c1');
+  assert.deepEqual([away.order(), away.who(), away.line().focused], [['u1', 'r1', 'line', 'bg', 'c1'], 'body', []], "a window in the background does not take the editor's focus");
 });

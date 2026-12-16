@@ -539,7 +539,8 @@ test("a form's answer is checked, then sent to the conversation; Cancel sends a 
 test('the page finds the word typed after / or @, and replaces it with the item picked', () => {
   assert.deepEqual(composer.slashToken('/comp', 5), { start: 0, end: 5, query: 'comp' });
   assert.equal(composer.slashToken('/compact now', 12), null, 'past the command name');
-  assert.equal(composer.slashToken('say /compact', 12), null, 'only at the start');
+  assert.deepEqual(composer.slashToken('say /compact', 12), { start: 4, end: 12, query: 'compact' }, 'after a space too, as Claude Code\'s panel takes it');
+  assert.equal(composer.slashToken('say/compact', 11), null, 'not straight after a word');
   const cmds = [{ name: 'init', description: 'guided AGENTS.md setup' }, { name: 'review', description: 'review changes' }, { name: 'compact', description: 'Compact the session' }];
   assert.deepEqual(composer.filterCommands(cmds, '').map((c) => c.name), ['compact', 'init', 'review'], 'by name, as Claude Code\'s panel lists them');
   assert.deepEqual(composer.filterCommands(cmds, 'c').map((c) => c.name), ['compact', 'review'], 'review by its description');

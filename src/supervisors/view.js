@@ -295,17 +295,29 @@ function body(m) {
   return lines.join('\n');
 }
 
+/* The panel's boxes are drawn as VS Code draws the checkbox of a tree item: 16px, the theme's checkbox colours, and when
+   ticked the check of VS Code's icon font at 13px in the checkbox's foreground; a group with a part of it ticked has the
+   dash of that font. The two are the icons' own outlines, since the panel loads no font. */
+const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z';
+const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z';
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
 .who{display:flex;align-items:baseline;flex:1 1 14em;min-width:0;white-space:nowrap;opacity:.85}.who>span:first-child,.who .crown{white-space:pre}
-.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .crown{flex:0 0 auto}
+.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto}
 .acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
 .every{display:flex;align-items:center;gap:4px;white-space:nowrap}.every:has(input:disabled){opacity:.6}input:disabled{pointer-events:none}
+input[type=checkbox]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:16px;height:16px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:3px;
+background:var(--vscode-checkbox-background);color:var(--vscode-checkbox-foreground);cursor:pointer}
+input[type=checkbox]:disabled{background:var(--vscode-checkbox-disabled-background,var(--vscode-checkbox-background));border-color:var(--vscode-checkbox-disabled-background,var(--vscode-checkbox-border));
+color:var(--vscode-checkbox-disabled-foreground,var(--vscode-checkbox-foreground));cursor:default}
+input[type=checkbox]:checked:not(:indeterminate)::before,input[type=checkbox]:indeterminate::before{content:'';position:absolute;left:-1px;top:-1px;width:16px;height:16px;background:currentColor;transform:scale(.8125)}
+input[type=checkbox]:checked:not(:indeterminate)::before{clip-path:path('${CHECK}')}input[type=checkbox]:indeterminate::before{clip-path:path('${DASH}')}
+input[type=checkbox]:focus{outline:none}input[type=checkbox]:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
 .box{display:inline-flex}.box input:disabled,.ghead[title] input:disabled{opacity:.4}
 .role{flex:0 0 4.6em;font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .role.lead{font-weight:600;color:var(--vscode-charts-orange,#d18616)}.role.observer{color:var(--vscode-charts-green,#89d185)}
@@ -316,7 +328,7 @@ body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:co
 .eyes .pop{display:none;position:absolute;right:0;top:100%;z-index:10;flex-direction:column;gap:2px;padding:6px 8px;border-radius:4px;width:max-content;max-width:calc(100cqw - 16px);white-space:normal;
 background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background,#252526));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,#454545));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground,#ccc))}
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
-.row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed){opacity:.7}
+.row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
 .by{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
@@ -326,7 +338,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .env{flex:0 0 auto;line-height:1}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
-.row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(13px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
+.row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(16px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
 
 function shell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -336,7 +348,31 @@ function shell(content, nonce, cspSource) {
 const vscode = acquireVsCodeApi();
 /* A group's box shows a part of its conversations ticked as neither ticked nor clear, which only a property can say. */
 const mixed = () => { for (const b of document.querySelectorAll('input[data-mixed]')) b.indeterminate = true; };
-const apply = (html) => { document.getElementById('body').innerHTML = html; mixed(); };
+/* The heading's title, cut short where the line has no room for it: the letters that fit and an ellipsis, the colon
+   and count right after them, as a VS Code label cut with its count after it reads. Cut by the style alone, the title's
+   box keeps the room of the letters it hides, a gap before the colon; so it is cut here, and the whole title is its
+   hover. What fits is measured with the whole title in place first, the room its line leaves it. */
+const fitTitle = () => {
+  const t = document.querySelector('.who .t');
+  if (!t) return;
+  if (t.dataset.full === undefined) t.dataset.full = t.textContent;
+  const full = Array.from(t.dataset.full);
+  t.textContent = t.dataset.full;
+  t.classList.remove('cut');
+  t.removeAttribute('title');
+  if (t.scrollWidth <= t.clientWidth) return;
+  t.classList.add('cut');
+  let lo = 0, hi = full.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    t.textContent = full.slice(0, mid).join('') + '\\u2026';
+    if (t.scrollWidth <= t.clientWidth) lo = mid; else hi = mid - 1;
+  }
+  t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
+  t.title = t.dataset.full;
+};
+const apply = (html) => { document.getElementById('body').innerHTML = html; mixed(); fitTitle(); };
+window.addEventListener('resize', fitTitle);
 /* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
    close it under the pointer. A choice there blurs it, so the list for the choice is drawn at once. */
 let held = null;
@@ -345,6 +381,7 @@ const release = () => { if (held !== null && !picking()) { const h = held; held 
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') { if (picking()) held = e.data.html; else apply(e.data.html); } });
 document.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('select[data-subject]')) setTimeout(release, 0); });
 mixed();
+fitTitle();
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('select[data-subject]')) { held = null; vscode.postMessage({ type: 'subject', key: t.value }); t.blur(); return; }

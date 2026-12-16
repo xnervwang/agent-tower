@@ -8,11 +8,11 @@
  * test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js) of a channel of
  * agentTower.chat.claude.channels whose profile (helper/stand-in-profiles/t1-menu-mcp.js) answers mcp_status with a
  * server of each of the project, local and user scopes, two claude.ai connectors that never connected and the editor's
- * server the engine gives the program itself (ide).
+ * server the engine gives the program itself (claude-vscode).
  *
  * The dialog lists the servers under a heading for each scope with how many there are (Project, Local, User, then
  * claude.ai), each by name with its state; the two connectors fold under Show unused (2); Filter servers… has the
- * keyboard, words typed keep the servers whose names hold them and say No matching servers when none does. ide is in no
+ * keyboard, words typed keep the servers whose names hold them and say No matching servers when none does. claude-vscode is in no
  * list. A server clicked opens its page: the back button and its name in the title bar, its state, its scope with what
  * the scope means, its buttons, and its tools with their read-only and destructive marks; Esc goes back to the list, and
  * Esc there closes the dialog. The channel setting and the tab are put back as they were.
@@ -66,7 +66,7 @@ async function run(t) {
     check(!!await until(() => (startsIn(log).length ? true : null), 30000), 'its stand-in program starts once the page is up', startsIn(log));
     const listed = (x) => x.open && x.groups.length > 0;
 
-    // TC1. /mcp: the servers by scope, the unused connectors folded, the filter with the keyboard, no ide.
+    // TC1. /mcp: the servers by scope, the unused connectors folded, the filter with the keyboard, no claude-vscode.
     await f.fill('#input', '/mcp');
     await f.press('#input', 'Enter');
     const list = await until(async () => { const x = await f.evaluate(readMcp); return listed(x) ? x : null; }, 20000);
@@ -80,10 +80,10 @@ async function run(t) {
     const ai = list.groups.find((g) => g.label === 'claude.ai') || { rows: [], unused: '' };
     check(ai.rows.length === 0 && ai.unused === 'Show unused (2)', 'the two claude.ai connectors that never connected fold under Show unused (2)', ai);
     check(!!list.filter && list.filter.placeholder === 'Filter servers…' && list.filter.focused, 'Filter servers… is over the list, with the keyboard in it', list.filter);
-    check(!list.groups.some((g) => g.rows.some((r) => r.name === 'ide')) && !/\bide\b/.test(list.text),
-      "the editor's server the engine gives the program itself (ide) is not listed", list.text.slice(0, 600));
+    check(!list.groups.some((g) => g.rows.some((r) => r.name === 'claude-vscode')) && !/claude-vscode/.test(list.text),
+      "the editor's server the engine gives the program itself (claude-vscode) is not listed", list.text.slice(0, 600));
     await shot('t1-menu-mcp-01-list', { features: ['claude-mcp-dialog'], part: EDITOR,
-      expect: 'A Claude Code chat tab with a dialog near its top titled "MCP servers", with "+ Add server" and a close button at the right of the title. Under the title a box "Filter servers…" with a blue focus border, then the small bold headings "Project (1)" over the row "docs" with a green "✓ Connected" at its right, "Local (1)" over "tracker" with a yellow "⚠ Needs sign-in", "User (1)" over "builds" with a red "✗ Failed", and "claude.ai" over a blue "Show unused (2)" link; no row named "ide". "Learn more about MCP" in blue at the bottom. The page behind it is dimmed.' });
+      expect: 'A Claude Code chat tab with a dialog near its top titled "MCP servers", with "+ Add server" and a close button at the right of the title. Under the title a box "Filter servers…" with a blue focus border, then the small bold headings "Project (1)" over the row "docs" with a green "✓ Connected" at its right, "Local (1)" over "tracker" with a yellow "⚠ Needs sign-in", "User (1)" over "builds" with a red "✗ Failed", and "claude.ai" over a blue "Show unused (2)" link; no row named "claude-vscode". "Learn more about MCP" in blue at the bottom. The page behind it is dimmed.' });
 
     // TC2. The filter.
     await f.fill('.cl-mcp-filter', 'zzz');

@@ -297,11 +297,12 @@ function createEngine(ctx = {}) {
   const serverIdleMs = Number.isFinite(ctx.serverIdleMs) ? ctx.serverIdleMs : SERVER_IDLE_MS;
   let idleTimer = null;
   /* Stops each app-server no open conversation runs on and nothing has used for serverIdleMs (SERVER_IDLE_MS). One a
-     listing is still using (`busy`, listNow) is in use. */
+     listing is still using (`busy`, listNow), or that has not answered a request sent to it yet, is in use: the
+     reads a conversation is opened with, or a slow answer to any other part, are not cut off however long they take. */
   function stopIdle() {
     const at = Date.now();
     for (const [key, entry] of [...servers]) {
-      if (!entry.handle || entry.handle.exited || entry.busy > 0 || at - entry.usedAt < serverIdleMs) continue;
+      if (!entry.handle || entry.handle.exited || entry.busy > 0 || entry.handle.pending > 0 || at - entry.usedAt < serverIdleMs) continue;
       if ([...open.values()].some((c) => c._channel === key)) continue;
       servers.delete(key);
       log(`stopped the app-server of channel ${key}: no conversation of it is open and nothing used it for ${Math.round(serverIdleMs / 1000)} s`);
@@ -1107,6 +1108,11 @@ function createEngine(ctx = {}) {
       }
       if (!entry) return Promise.resolve(mine(lastListed(o)));
       return quietly(() => listShared(o, listNow)).then(mine);
+    },
+    /* The app-servers running, as the idle sweep sees them (stopIdle): [{ channel, pid, usedAt }], `usedAt` the time
+       something other than a background read last used it. */
+    appServers() {
+      return [...servers].filter(([, e]) => e.handle && !e.handle.exited).map(([channel, e]) => ({ channel, pid: e.handle.pid, usedAt: e.usedAt }));
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's

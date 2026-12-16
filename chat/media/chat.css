@@ -1962,21 +1962,32 @@ body .permission.settled {
   min-width: 0;
   margin: 0;
 }
+/* A header is at 12/13 of the chat's text in a medium weight, 28px high with its line; the one shown is in the strong
+   ink, under the line of the theme's active panel title, one answered quiet, and one under the pointer strong over a
+   faint line. */
 .question.cc-ask.cc-tabs .q-tab {
   min-width: 0;
-  padding: 4px 2px;
+  padding: 7px 2px 5px;
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   color: var(--vscode-foreground);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.2;
   font-weight: 500;
 }
 .question.cc-ask.cc-tabs .q-tab.active {
-  border-bottom-color: var(--vscode-focusBorder);
+  border-bottom-color: var(--vscode-panelTitle-activeBorder, var(--at-ink-strong));
 }
 .question.cc-ask.cc-tabs .q-tab.answered {
   color: var(--at-ink-quiet, var(--muted));
-  font-weight: 400;
+}
+.question.cc-ask.cc-tabs .q-tab.active,
+.question.cc-ask.cc-tabs .q-tab:not(.q-tab-one):hover {
+  color: var(--at-ink-strong);
+}
+.question.cc-ask.cc-tabs .q-tab:not(.active):not(.q-tab-one):hover {
+  border-bottom-color: color-mix(in srgb, var(--at-ink-quiet) 75%, transparent);
 }
 .question.cc-ask.cc-tabs .q-tab:not(.answered)::before {
   content: '';
@@ -1988,11 +1999,15 @@ body .permission.settled {
   border: 1px solid var(--at-ink-quiet, var(--muted));
   border-radius: 50%;
 }
+/* Its name is cut with an ellipsis; .3em more above and below it, given back by its margins, keeps the low strokes of
+   its letters from being cut on that short line. */
 .question.cc-ask.cc-tabs .q-tab-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 16em;
+  margin-block: -.3em;
+  padding-block: .3em;
 }
 .question.cc-ask.cc-tabs .q-tab.q-tab-one {
   color: var(--at-ink-quiet, var(--muted));
@@ -2014,9 +2029,56 @@ body .permission.settled {
 .question.cc-ask.cc-tabs.docked.q-one .q-field legend {
   display: block;
 }
+/* An answer is a row with no frame, its words at the chat's size on lines 1.5 high: its number centred in the first 16px,
+   its round button (--q-mark, 16px at the usual size, 1.1 of the text above it) and its name each 6px on, the number
+   and the button on its name's line; the name in a medium weight in the read ink (the strong ink once picked), the
+   description under it at .93 of it in the quiet ink, a step brighter on the row under the pointer or picked. */
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option {
+  --q-mark: max(16px, round(calc(var(--vscode-chat-font-size, 13px) * 1.1), 2px));
+  grid-template-columns: max(16px, .7em) var(--q-mark) minmax(0, 1fr);
+  column-gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-width: 0;
   border-color: transparent;
-  border-radius: 4px;
+  border-radius: 6px;
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > .q-num {
+  grid-row: 1;
+  align-self: start;
+  text-align: center;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other) {
+  grid-row: 1;
+  align-self: start;
+  box-sizing: border-box;
+  width: var(--q-mark);
+  height: var(--q-mark);
+  margin: calc(var(--vscode-chat-font-size, 13px) * .75 - var(--q-mark) / 2) 0 0;
+  border-color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input[type="radio"]:checked {
+  border-color: var(--vscode-button-border, var(--at-main-button-fill));
+  background: radial-gradient(circle closest-side, var(--at-main-button-text) 0 40%, var(--at-main-button-fill) calc(40% + 0.5px));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other) + span {
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-weight: 500;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:checked + span {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option .q-hint {
+  font-size: .93em;
+  line-height: 1.4;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover .q-hint,
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) .q-hint {
+  color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)), var(--at-fg, var(--vscode-foreground)));
 }
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
   background: var(--at-fill-hover, var(--pill-hover));
@@ -2057,15 +2119,41 @@ body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
 body .question.cc-ask.cc-tabs.docked {
   width: 100%;
 }
-/* The main button while it cannot be pressed, as the panel's new look draws it: no fill, a dashed edge, quiet words. */
+/* The card keeps 8px at its sides, 12px once the page is 400px wide, as the panel's new look sizes its cards. */
+.question.cc-ask.cc-tabs.docked {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+@media (min-width: 400px) {
+  .question.cc-ask.cc-tabs.docked {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+/* The main button is 28px high, its words in a medium weight: the panel's has 5px above and below a line 5px taller
+   than its words, its 1px edge drawn inside those 5px; here that edge is the button's border, so 4px are left. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  border-radius: 6px;
+  line-height: calc(1em + 5px);
+  font-weight: 500;
+}
+/* While it cannot be pressed: a faint fill with no edge and quiet words, as the panel's new look draws it; in a high
+   contrast theme no fill and a dashed edge. */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
-  background: none;
+  background: color-mix(in srgb, var(--at-fill-control) 55%, transparent);
   border-color: transparent;
+  outline: none;
+  color: color-mix(in srgb, var(--at-ink-quiet) 80%, transparent);
+  opacity: 1;
+  cursor: default;
+}
+body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
+  background: none;
   outline: 1px dashed var(--at-box-border);
   outline-offset: -1px;
   color: var(--at-ink-quiet);
-  opacity: 1;
-  font-weight: 400;
 }
 /* How many are answered, at the right end of Next question, in the button's own colour. */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
@@ -4810,10 +4898,12 @@ button.pill:hover, .pill:hover {
 
 /* The model list as the Claude Code panel's new look has it, on every agent's page: a narrow box over the model pill
    (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the one in use
-   are filled. */
+   are filled. "Model" is padded and set as the panel sets the header at the top of its list (chat.js modelTitle):
+   12px at the usual font size, a little heavier than the rows. */
 .model-menu-title {
-  padding: 6px 12px 2px;
-  font-size: var(--small);
+  padding: 4px 12px 3px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 500;
   color: var(--at-ink-quiet);
 }
 /* A Claude Code or Codex page's menu has no filter box and takes the keys itself, with no ring around it, as the
@@ -4824,6 +4914,31 @@ body[data-agent="Claude Code"] #modelMenu:focus, body[data-agent="Codex"] #model
 .model-effort-box {
   justify-content: space-between;
   border-top-color: var(--at-hairline);
+}
+/* Under the list, as the panel's section under its list: the line straight after the list, 4px under it to the Effort
+   row and the switch rows, each 26px high at the usual font size, and 5px under the last of them. */
+#modelMenu > .model-effort-box {
+  position: relative;
+  margin-top: 0;
+  padding-top: 9px;
+  border-top: 0;
+}
+/* The line over it set in by 12px at each end, as the panel's line between its list and its efforts. */
+#modelMenu > .model-effort-box::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--at-hairline);
+}
+#modelMenu > .model-effort-box:has(+ .model-switch-box[hidden]) {
+  padding-bottom: 9px;
+}
+#modelMenu > .model-switch-box {
+  padding-top: 0;
+  padding-bottom: 5px;
 }
 .model-effort-steps {
   flex-wrap: nowrap;
@@ -5071,12 +5186,20 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   color: var(--muted);
   opacity: 1;
 }
-/* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is. */
+/* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is, and as
+   high as that popup: 60% of the view, at least 34em and at most 44em, within the room above the message box, which
+   the / menu has too; its lines 1em + 5px high. The list of models takes what the other parts leave of that and
+   scrolls, at least 6em high. */
 #modelMenu {
   box-sizing: border-box;
   width: min(100%, 376px);
   margin-bottom: 4px;
-  padding: 4px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: min(max(34em, 60vh), 44em, max(3em, 100vh - 180px));
+  overflow-y: auto;
+  line-height: calc(1em + 5px);
   border: 1px solid var(--at-float-border);
   border-radius: 8px;
   background: var(--at-raised);
@@ -5104,11 +5227,30 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   margin-bottom: 2px;
   border-bottom: 1px solid var(--rule);
 }
-/* The list scrolls on its own, so the filter and the two actions above it stay in view. */
+/* The list scrolls on its own, so the filter and the two actions above it and the efforts under it stay in view; 4px
+   over its first row and 5px under its last, as the panel pads its list. */
+#modelMenu > * {
+  flex: none;
+}
+#modelMenu > .model-list {
+  flex: 0 1 auto;
+  min-height: 6em;
+}
 .model-list {
   position: relative;
-  max-height: min(300px, 40vh);
   overflow-y: auto;
+  padding-block: 4px 5px;
+}
+/* A row of the list as high as the panel's: 4px over and under its name at the usual font size, the smaller the font
+   the more, and 5px around a name with its line under it, that line 2px higher than the font. */
+#modelMenu .menu-item {
+  padding-block: max(.5em - 2.5px, 9.5px - .5em);
+}
+#modelMenu .menu-item.model-row.described {
+  padding-block: calc(.5em - 1.5px);
+}
+#modelMenu .menu-item.model-row.described .menu-desc {
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 2px);
 }
 .model-group-label {
   padding: 6px 12px 2px;
@@ -5233,6 +5375,27 @@ body[data-agent="Claude Code"] #menu[data-kind="slash"] .menu-name {
 }
 .menu-item.active .menu-trail {
   color: inherit;
+}
+/* The command menu's words at the sizes Claude Code's panel's new look gives its own, on a Claude Code or OpenCode
+   page: a section's name at 12/13 of the rows' text in a medium weight (heavier in a high contrast theme), the words
+   beside a row's name at .85 of it, and what an action shows at its right (Switch model's model) at 12/13 of it. */
+body:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+  font-size: calc(1em * 12 / 13);
+  font-weight: 500;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc {
+  font-size: .85em;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
+  font-size: calc(1em * 12 / 13);
+}
+/* On a Codex page as Codex's composer sizes its list: a section's name and the words beside a row's name at 12px, its
+   text size, the name in the usual weight. */
+body[data-agent="Codex"] #menu[data-kind="slash"] :is(.model-group-label.panel-section, .menu-item.slash .menu-desc) {
+  font-size: calc(1em * 12 / 13);
 }
 
 #attachments:empty {
@@ -5583,7 +5746,16 @@ button.ctx-compact {
 #background > summary::-webkit-details-marker {
   display: none;
 }
-/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box. */
+/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box: the pill, which
+   holds the map, takes no room in the row and draws nothing there, as Claude Code's panel shows no pill then. */
+#background.solo {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
 #background.solo > summary {
   display: none;
 }
@@ -8284,6 +8456,13 @@ body .tool.diag-row .tool-out > .tool-row-label {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The box of a Claude Code call of an MCP tool, the editor's problems' too, in 12px at the usual font size, where any
+   other call's box is in .85em, as the Claude Code panel's new look sizes an MCP call's box (chat.js mcp-call). */
+body .tool.mcp-call .tool-row-label,
+body .tool.mcp-call .tool-row pre,
+body .tool.mcp-call .tool-row code {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
 /* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
 body .tool.shut-row:not(.open) > .tool-head .chev::before {
   opacity: 1;
@@ -8484,24 +8663,32 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 /* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey, what a write does to
    the file under it and the lines added and removed after that, or at the right of the folder for an edit; then what a
-   review in the diff tab rejected, with Show Claude's version. */
+   review in the diff tab rejected, with Show Claude's version. The line is at 12/13 of the chat's text, as the panel's
+   new look sets it. The folder takes the room the counts leave it and wraps after a slash (chat.js puts a break after
+   each), balanced over its lines, so that an edit's counts stay at the right end of the folder's first line. */
 .cc-file-line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 12px;
   margin-top: 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 .cc-file-line[hidden], .cc-file-note[hidden], .cc-file-version[hidden] {
   display: none;
 }
 .cc-file-dir {
+  flex: 1 1 9em;
   min-width: 0;
   color: var(--at-ink-quiet, var(--muted));
   overflow-wrap: anywhere;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 .cc-file-effect {
+  max-width: 100%;
   margin-left: auto;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 .cc-file-line.has-words .cc-file-effect {

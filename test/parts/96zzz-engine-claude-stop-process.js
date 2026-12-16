@@ -149,8 +149,8 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     }
 
     /* Where the conversation host runs the engine, the window that shows the conversation: its own process is in the
-       window that took it up last, in none while no window shows it. The button then stops the old process in the
-       terminal while the conversation's tab is open, and the engine's own only once its window is gone. */
+       window that took it up last, and once no window shows it, in the last that showed it. The button then stops the
+       old process in the terminal while that window is there, and the engine's own once its window is gone. */
     {
       const SHOWN = fakePid(31), EARLIER = fakePid(32), GONE = fakePid(33);
       const ownRow = async () => {
@@ -166,10 +166,10 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
       const open = await ownRow();
       c.setShownIn([GONE]);
       const gone = await ownRow();
-      eq([two.own.host, 'host' in nowhere.own, PS.oldOne(nowhere.list, shownWindows).pid, open.own.host, PS.oldOne(open.list, shownWindows).pid,
+      eq([two.own.host, nowhere.own.host, PS.oldOne(nowhere.list, shownWindows).pid, PS.oldOne(nowhere.list, []).pid, open.own.host, PS.oldOne(open.list, shownWindows).pid,
         PS.windowless(open.own, shownWindows), PS.oldOne(gone.list, shownWindows).pid],
-      [SHOWN, false, old.pid, SHOWN, old.pid, false, own],
-      'the engine\'s own process is in the window that took the conversation up last and in none without one; with its tab open the button stops the old process in the terminal, and only once that window is gone the engine\'s own');
+      [SHOWN, SHOWN, old.pid, own, SHOWN, old.pid, false, own],
+      'the engine\'s own process is in the window that took the conversation up last, and in the last that showed it once none does; while that window is there the button stops the old process in the terminal, and once that window is gone the engine\'s own');
       c.setShownIn([process.pid]);
     }
 

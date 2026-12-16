@@ -73,7 +73,7 @@ function readSignIn() {
   const err = box.querySelector('.signin-error');
   return { ...base, made: true, shown: !box.hidden && box.getBoundingClientRect().height > 0,
     title: t(logo), label: logo ? logo.getAttribute('aria-label') || '' : '', onLogo: !!logo && document.activeElement === logo,
-    question: t(box.querySelector('.signin-question')),
+    question: t(box.querySelector('.signin-question')), preselected: t(box.querySelector('.signin-preselected')),
     ways: [...box.querySelectorAll('.signin-method')].map((m) => ({ label: t(m.querySelector('.signin-way')), note: t(m.querySelector('.signin-note')), main: m.classList.contains('main') })),
     buttons: [...box.querySelectorAll('.signin-button')].map(t),
     error: err ? [...err.children].map(t).filter(Boolean) : [],
@@ -461,4 +461,5 @@ async function exportSession(t) {
   }
 }
 
-module.exports = { signIn, switchAccount, transcripts, exportSession, readSignIn, readMenu, readInfo, readExport, launcher, projectName, WAYS, REFUSED_LINES };
+module.exports = { signIn, switchAccount, transcripts, exportSession, readSignIn, readMenu, readInfo, readExport, launcher, projectName, kit, jsonLines, textLines,
+  WAYS, REFUSED_LINES, NO_SIGN_IN, CHANNEL, TERMINAL, TERMINAL_LINE, STAND_IN, EDITOR };

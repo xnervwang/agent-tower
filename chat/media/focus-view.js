@@ -55,9 +55,9 @@
     disabled: 'Moving to the background is turned off for this session.',
     failed: 'Couldn\u2019t move this to the background. Try again.',
   });
-  /* Hands the keyboard's focus from `from`, a Run in background button about to go, to `to`, without scrolling, when
-     `from` holds it and the window has it, as the Claude Code panel moves it on once its button goes; Focus view hands
-     it to the turn's row and a call's card to its head (media/chat.js). */
+  /* Hands the keyboard's focus from `from`, a Run in background button or a Collapse row about to go, to `to`, without
+     scrolling, when `from` holds it and the window has it, as the Claude Code panel moves it on once its button goes;
+     Focus view hands it to the turn's row and a call's card to its head (media/chat.js). */
   function handFocus(doc, from, to) {
     if (!doc || !from || doc.activeElement !== from) return;
     if (typeof doc.hasFocus === 'function' && !doc.hasFocus()) return;
@@ -350,8 +350,8 @@
    * clear() takes them all out. `refused()`, whether the session has turned moving to the background off (an answer
    * 'disabled' to any call), keeps the Run in background row away while the row has no answer of its own, as the
    * Claude Code panel keeps its row away; paintAll() once it changes. A Run in background button that goes while it
-   * holds the keyboard's focus hands it to the turn's row (handFocus), and a row place() moves keeps the focus it or
-   * its button holds.
+   * holds the keyboard's focus hands it to the turn's row (handFocus), as does a Collapse row that goes once its turn
+   * folds, and a row place() moves keeps the focus it or its button holds.
    */
   function rows({ doc, entry, isOpen, toggle, post, declined, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
     const byTurn = new Map();
@@ -498,7 +498,12 @@
           if (r.bg.nextElementSibling !== anchor.el) anchor.el.before(r.bg);
           if (r.bg.previousElementSibling !== r.el) r.bg.before(r.el);
           const last = isOpen(turn) ? entry(line.last) : null;
-          if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) r.end.remove();
+          if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) {
+            /* The turn folded: its Collapse row goes, and hands the focus it holds to the turn's row, as the Claude Code
+               panel focuses the folded row once Collapse is pressed. */
+            handFocus(doc, r.end, r.el);
+            r.end.remove();
+          }
         });
       }
     }

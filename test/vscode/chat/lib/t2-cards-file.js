@@ -17,11 +17,15 @@
  * colour, and turns into Hide Claude's version; Yes then writes the file with the rest only.
  *
  * A second Write changes a line and removes two. Accept this change on the first change's bar draws a green border
- * 2px wide down the left of its line and a green check in the line number gutter, whose hover says "Accepted"; once
- * the removal is accepted too, its line ends in "Accepted · 2 lines removed". Yes writes the file.
+ * 2px wide down the left of its line and a green check in the line number gutter, and the mouse on the words of that
+ * line shows the hover "Accepted" (VS Code gives the check no hover of its own); once the removal is accepted too, its
+ * line ends in "Accepted · 2 lines removed". Yes writes the file.
  *
  * Then an Edit asks "Make this edit to <file>?", with its folder and the lines it adds and removes on the line under
- * it, its change only the removed and the added lines, with no line numbers; Yes runs it. Once the turn has ended,
+ * it, its change only the removed and the added lines, with no line numbers; Yes runs it. The folder line of every card
+ * is at 12/13 of the chat's text (12px). A second Edit, of a file in a folder whose path is longer than the card is
+ * wide, wraps the folder after its slashes only, over two lines or more, and keeps "+1 −1" at the right end of the
+ * folder's first line. Once the turn has ended,
  * Open diff on the second Write's row opens a diff whose left side is the file as it was before the write, not an
  * empty one, so that only the changed lines are marked; on the first Write's row, whose change was partly rejected,
  * it shows what was written, as Claude Code's panel shows the change a call made.
@@ -31,12 +35,40 @@ const C = require('./t2-cards');
 const MESSAGE = '[turn:t2-cards-file] Update the settings, the list and the notes.';
 const MINUS = '−';
 
+/* How the open request `request` draws its folder line: the line's and the folder's font size and line height, the
+   chat's text size, the folder's lines (from where each of its letters is drawn) with the letter each ends in, the
+   pieces between its breaks that are split over two lines, and where the counts are against the folder's first line
+   and the line's right end. */
+function readFolderLine(request) {
+  const yes = document.querySelector(`#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${request}"]`);
+  const card = yes && yes.closest('.permission');
+  const line = card && card.querySelector('.cc-file-line');
+  const dir = line && line.querySelector('.cc-file-dir');
+  const effect = line && line.querySelector('.cc-file-effect');
+  if (!dir || !effect) return null;
+  const range = document.createRange();
+  /* Each letter of text node `n` with the top of the line it is drawn on. */
+  const letters = (n) => [...n.textContent].map((c, i) => { range.setStart(n, i); range.setEnd(n, i + 1); const r = range.getBoundingClientRect(); return { c, top: Math.round(r.top) }; });
+  const pieces = [...dir.childNodes].filter((n) => n.nodeType === 3).map((n) => { const l = letters(n); return { t: n.textContent, l, tops: [...new Set(l.map((x) => x.top))] }; });
+  const drawn = pieces.flatMap((x) => x.l);
+  const all = [...new Set(drawn.map((x) => x.top))].sort((a, b) => a - b);
+  const d = dir.getBoundingClientRect(), e = effect.getBoundingClientRect(), l = line.getBoundingClientRect();
+  const s = getComputedStyle(dir);
+  return {
+    folder: dir.textContent, effect: effect.textContent.replace(/\s+/g, ' ').trim(), breaks: dir.querySelectorAll('wbr').length,
+    size: { line: getComputedStyle(line).fontSize, dir: s.fontSize, effect: getComputedStyle(effect).fontSize, chat: getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size').trim() || '13px' },
+    lineHeight: parseFloat(s.lineHeight), lines: all.length, splitPiece: pieces.filter((x) => x.tops.length > 1).map((x) => x.t),
+    lineEnds: all.map((top) => { const on = drawn.filter((x) => x.top === top); return on.length ? on[on.length - 1].c : ''; }),
+    effectTop: Math.round(e.top - d.top), effectRight: Math.round(l.right - e.right), dirRight: Math.round(d.right), effectLeft: Math.round(e.left),
+  };
+}
+
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, folder } = t;
   const { viaUi } = require('./window').helpers(call);
-  const { WRITE, LIST, EDIT, DONE } = C.turnOf('t2-cards-file');
-  C.putFiles(folder, { [WRITE.file]: WRITE.before, [LIST.file]: LIST.before, [EDIT.file]: EDIT.before });
+  const { WRITE, LIST, EDIT, DEEP, DONE } = C.turnOf('t2-cards-file');
+  C.putFiles(folder, { [WRITE.file]: WRITE.before, [LIST.file]: LIST.before, [EDIT.file]: EDIT.before, [DEEP.file]: DEEP.before });
   const conv = await C.open(t, { channel: 'Stand-in cards' });
   if (!conv) return;
   const { f } = conv;
@@ -57,6 +89,9 @@ async function run(t) {
     check(w.answers.map((a) => `${a.key} ${a.text}`).join(' | ') === '1 Yes | 2 Yes, allow all edits and deletes this session | 3 No' && w.answers[0].primary,
       'its answers are 1 Yes, highlighted, 2 Yes, allow all edits and deletes this session, and 3 No', w.answers);
     check(!!w.toolFont && w.toolFont.mono && w.toolFont.weight >= 600, "the file's name in the question is drawn in a bold monospace font", w.toolFont);
+    const wLine = await f.evaluate(readFolderLine, w.request);
+    check(!!wLine && wLine.size.line === '12px' && wLine.size.dir === '12px' && wLine.size.effect === '12px',
+      "the line under the question, folder and words, is at 12px for the chat's 13px text, as the panel draws it", wLine && wLine.size);
     const long = w.rows[0] || {};
     const short = w.rows.find((r) => r.k === 'ctx' && r.t === 'timeout = 30') || {};
     check(long.cut && long.height > 0 && long.height <= short.height + 2, 'a line longer than the card stays on one row, as high as a short one, and is cut off at its end with an ellipsis',
@@ -114,8 +149,10 @@ async function run(t) {
       check(JSON.stringify(marked) === JSON.stringify(['TWO']), 'once the first change is accepted, its line on the right has a green border 2px wide down its left', one && { marked, borders: one.borders });
       const icon = one && one.icons.find((i) => lineOf(i.top) && lineOf(i.top).text === 'TWO');
       check(!!icon, "and a mark in the line number gutter of that line", one && one.icons);
-      const tip = icon ? await C.hoverOf(page, icon) : '';
-      check(tip === 'Accepted', 'whose hover says "Accepted"', tip);
+      /* The mark's hover is the line's: VS Code shows the hover an extension gives a decoration over the text it
+         decorates, here the whole line, and none over its icon in the gutter, as with Claude Code's own mark. */
+      const tip = icon ? await C.lineHoverOf(page, C.MODIFIED, 'TWO') : '';
+      check(tip === 'Accepted', 'with the mouse on the words of that line, its hover says "Accepted"', tip);
       const next = page.locator(`${C.EDITOR} [aria-label="Accept this change"]`).first();
       if (await next.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)) await viaUi('agentTower.chat.acceptChange', () => next.click());
       const both = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && a.words.length ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);
@@ -136,9 +173,29 @@ async function run(t) {
       "the Edit's card lists only the removed and the added lines, with no line numbers and no unchanged line around them", e && e.rows);
     await shot('cards-file-04-edit', { features: ['claude-file-cards'],
       expect: 'The card over the message box is headed "Make this edit to notes.md?", "notes.md?" in a bold monospace font; under it the grey folder "cards" on the left and "+2 −1" at the right end of the same line, +2 green and −1 red; its box has three rows only, "− - second item" on red, "- second item, revised" and "- third item" on green, with no line numbers and no "- first item". No "Overwrites the file." on an edit. The diff "notes.md · Claude Code" is open on the right.' });
+    const eLine = e ? await f.evaluate(readFolderLine, e.request) : null;
+    check(!!eLine && eLine.size.dir === '12px' && eLine.size.effect === '12px' && eLine.lines === 1 && eLine.effectTop < eLine.lineHeight && eLine.effectRight <= 1,
+      'its folder line is at 12px, and "+2 −1" is on the folder\'s line at its right end', eLine);
     if (e) await yes(e.request);
+
+    // TF6b. An edit of a file in a folder longer than the card is wide: the folder wraps after its slashes, the counts stay.
+    const deep = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'deep.md?');
+    const folderOf = DEEP.file.slice(0, DEEP.file.lastIndexOf('/'));
+    check(!!deep && deep.folder === folderOf && deep.effect === '+1 −1',
+      `an Edit of a file in a long folder names the whole folder, "${shortCut(folderOf)}", and "+1 −1" on its line`, deep || await f.evaluate(C.readCards));
+    const dLine = deep ? await f.evaluate(readFolderLine, deep.request) : null;
+    check(!!dLine && dLine.breaks === folderOf.split('/').length - 1 && dLine.folder === folderOf,
+      'the folder is drawn with a place to wrap after each of its slashes, its words as they are', dLine && { breaks: dLine.breaks, folder: shortCut(dLine.folder) });
+    check(!!dLine && dLine.lines >= 2 && !dLine.splitPiece.length && dLine.lineEnds.slice(0, -1).every((c) => c === '/'),
+      'too long for one line, the folder wraps over two lines or more, each line but the last ending in a slash: no name between two slashes is cut in two', dLine && { lines: dLine.lines, ends: dLine.lineEnds, split: dLine.splitPiece });
+    check(!!dLine && dLine.effectTop < dLine.lineHeight && dLine.effectRight <= 1 && dLine.effectLeft >= dLine.dirRight,
+      '"+1 −1" stays at the right end of the folder\'s first line, beside it, not moved under it', dLine && { effectTop: dLine.effectTop, lineHeight: dLine.lineHeight, effectRight: dLine.effectRight, effectLeft: dLine.effectLeft, dirRight: dLine.dirRight });
+    await shot('cards-file-07-long-folder', { features: ['claude-file-card-folder-line'],
+      expect: 'The card over the message box is headed "Make this edit to deep.md?"; under it the grey folder "cards/deep/the_first_level_of_a_long_folder/the_second_level_of_it/…/the_ninth_level_of_it" in smaller text than the question, over two or three lines, each line but the last ending in "/" and no name between two slashes cut in two; "+1 −1" (+1 green, −1 red) at the right end of the folder\'s first line, level with it. Not: "+1 −1" alone on a line under the folder. Its box has "− depth = 9" on red and "depth = 10" on green.' });
+    if (deep) await yes(deep.request);
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 300);
-    check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new), 'Yes runs the edit, and the turn ends', { file: C.fileText(folder, EDIT.file), page: !!ended });
+    check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new) && C.fileText(folder, DEEP.file) === DEEP.before.replace(DEEP.old, DEEP.new),
+      'Yes runs the two edits, and the turn ends', { file: C.fileText(folder, EDIT.file), deep: C.fileText(folder, DEEP.file), page: !!ended });
 
     // TF7. Open diff on a write's row: the file before the write against the file as written.
     /* Clicks Open diff on the Write row of `name` and gives the two sides of the diff it opens: { label, before, after }. */

@@ -163,6 +163,19 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     offG();
   }
 
+  /* An allow given once the user read the request to its end (a claude.ai tool's approval) says so to the engine. */
+  {
+    const seenR = [];
+    const offR = c2.on((ev) => seenR.push(ev));
+    const read = c2.send('ask');
+    const asking = await until(() => seenR.find((e) => e.type === 'permission'));
+    c2.respondPermission(asking.requestId, 'allowOnce', { readToEnd: true });
+    await read;
+    const last = fake.answers[fake.answers.length - 1];
+    eq([last && last.decision, last && last.opts], ['allowOnce', { readToEnd: true }], 'that the request was read to its end goes through the host with the answer');
+    offR();
+  }
+
   /* The connection drops in the middle of a reply: the window connects again and gets the rest, nothing twice. */
   {
     const seen = [];
