@@ -1,0 +1,14 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The details group of an open request's card on a Claude Code or OpenCode page (claude-card-groups.js) takes the
+   card's parts in for a screen reader and draws nothing: out of the card's flow, with no size. A folded card hides all
+   but its title (chat.css .permission.folded), and keeps this group, which then holds the title's words. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-details:not([hidden]) {
+  display: block;
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}

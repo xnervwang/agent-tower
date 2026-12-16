@@ -7,23 +7,26 @@
  * The line a Claude Code page draws over a failed call whose words are for the model rather than the person, as the
  * Claude Code panel's new look draws it: "Details for Claude" when the error tells the model what to do next (the
  * engine's `forClaude`), "The call had invalid parameters." when the call's input did not fit the tool
- * (`invalidInput`). The words the model got are folded under the line; a click on it, or Enter or Space, shows them
- * there and folds them again. An edit's row keeps its own drawing, and so does a question's, a plan's or a subagent's
- * unless its words are advice. A call the user declined or stopped, or one auto mode refused, says so in its own
- * words instead.
+ * (`invalidInput`); for a call a file tool turned down because of the path or what the file holds, the panel's sentence
+ * for that (claude-edit-failure.js refusalSentence). The words the model got are folded under the line; a click on it,
+ * or Enter or Space, shows them there and folds them again. An edit's, a write's or a notebook edit's row says why it
+ * failed in words of its own (claude-edit-failure.js sentenceOf); a REPL call keeps its own drawing, and so does a
+ * question's, a plan's or a subagent's unless its words are advice. A call the user declined or stopped, or one auto
+ * mode refused, says so in its own words instead.
  *
  * The page loads it as window.ClaudeToolNotes; chat.js calls paint(entry, item, { refill }) at the end of each draw of
  * a Claude Code tool row, `refill` drawing the row again.
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('./claude-edit-failure.js') : root.ClaudeEditFailure);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeToolNotes = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (EF) => {
   const ADVICE = 'Details for Claude';
   const INVALID = 'The call had invalid parameters.';
-  /* The tools whose failed call is drawn as a change of its own, which no line folds. */
+  /* The tools whose failed call is drawn as a change of its own: the first three say why in words of their own. */
   const OWN_ROWS = new Set(['Edit', 'Write', 'NotebookEdit', 'REPL']);
+  const FILE_ROWS = new Set(['Edit', 'Write', 'NotebookEdit']);
   /* The tools whose failed call gets the line only when its words are advice to the model. */
   const ADVICE_ONLY = new Set(['Agent', 'Task', 'AskUserQuestion', 'ExitPlanMode']);
 
@@ -32,9 +35,11 @@
     const it = item && typeof item === 'object' ? item : null;
     if (!it || it.kind !== 'tool' || it.state !== 'error' || it.outcome || it.autoBlock) return '';
     const name = String(it.name || '');
+    if (FILE_ROWS.has(name)) return EF ? EF.sentenceOf(it) : '';
     if (OWN_ROWS.has(name) || (ADVICE_ONLY.has(name) && it.forClaude !== true)) return '';
     if (it.forClaude === true && it.invalidInput !== true) return ADVICE;
-    return it.invalidInput === true ? INVALID : '';
+    if (it.invalidInput === true) return INVALID;
+    return EF ? EF.refusalSentence(it) : '';
   }
 
   /* What a screen reader hears for the line's button, as the panel words it: the line, a full stop, and Full text. */
@@ -83,7 +88,9 @@
     line.hidden = !sentence;
     if (!sentence) {
       entry.el.classList.remove('cn-empty');
-      if (entry.inBox && entry.inBox.parentNode === box && entry.inBox.nextSibling !== entry.outBox) box.insertBefore(entry.outBox, entry.inBox.nextSibling);
+      /* A failed file row keeps its words above its change (claude-edit-failure.js paint). */
+      const own = entry.el.classList.contains('ef-failed');
+      if (!own && entry.inBox && entry.inBox.parentNode === box && entry.inBox.nextSibling !== entry.outBox) box.insertBefore(entry.outBox, entry.inBox.nextSibling);
       return;
     }
     if (entry.cnWords.textContent !== sentence) entry.cnWords.textContent = sentence;

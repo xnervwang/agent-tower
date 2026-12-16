@@ -279,11 +279,13 @@ function createEngine(ctx = {}) {
   const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()],
     trusted: (cwd, channel) => folders.trustedNow(cwd, channel) });
   /* The channels or the process wrapper changed: an open conversation whose process its channel would now start
-     otherwise lets it go (conversation.js launchChanged), and Account & usage reads how it signs in again, for those
+     otherwise lets it go (conversation.js launchChanged), its pages are given its options again, with the channels as
+     they now are and the one it runs on (channelsChanged), and Account & usage reads how it signs in again, for those
      with no process running too (account.js launchesChanged). */
   const relaunchOpen = () => {
     for (const c of open.values()) {
       try { if (typeof c.launchChanged === 'function' && c.launchChanged()) account.programChanged(c.id); } catch (_) { /* the next start uses the settings */ }
+      try { if (typeof c.channelsChanged === 'function') c.channelsChanged(); } catch (_) { /* the pages keep the options they have */ }
     }
     account.launchesChanged();
   };
@@ -536,6 +538,8 @@ function createEngine(ctx = {}) {
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
     c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames])];
+    /* The model its list checks (conversation.js modelSelection), read with its other fields by a window it is shown in. */
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;

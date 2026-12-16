@@ -103,7 +103,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
@@ -1004,12 +1004,15 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const id = String(b.tool_use_id || '');
         const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
         const single = content.filter((x) => x && x.type === 'tool_result').length === 1;
-        const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '' });
+        const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry: single ? transcriptResultMeta(r) : null });
         if (how) Object.assign(ev, how);
         /* A failed call whose words are for the model, as while it ran (mapper.js forClaudeOf), from what the transcript keeps of
            the program's tool_result_meta. */
         const notes = forClaudeOf(single ? transcriptResultMeta(r) : null, { tool: tools.get(id) || '', isError: ev.isError });
         if (notes) Object.assign(ev, notes);
+        /* Why a file tool turned the call down, as while it ran (mapper.js failureOf). */
+        const why = failureOf(single ? transcriptResultMeta(r) : null, ev.isError);
+        if (why) Object.assign(ev, why);
         /* Whether a WebFetch call got the page, as while it ran (mapper.js fetchedOf); the transcript keeps the call's
            account (toolUseResult) and not what a plugin did to the result, so a 2xx answer counts unless the account
            says it may have been rewritten. */
@@ -1017,7 +1020,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const got = fetchedOf(ev.content, single ? r.toolUseResult : null, null);
           if (got !== null) ev.fetched = got;
         }
-        const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult);
+        /* The transcript keeps whether a plugin screened the result as toolResultScreened (edit-patch.js). */
+        const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult, r.toolResultScreened === true);
         if (patch) ev.display = { patch };
         /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
            it ran; an answered one filled in as the transcript's account of the call says. */
