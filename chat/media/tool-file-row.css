@@ -1,0 +1,110 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A file's call row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws a Read, an Edit, a
+   Write or a NotebookEdit (tool-file-row.js): the tool's name and the file's name as one run of words, the file's name
+   whole, wrapping under the tool's name when it is too long for the row; then the folder in what the row has left, in
+   the quiet ink and the small size, cut at its start to "…" so that its last folders show. Left less room than eight
+   characters the folder is not drawn, and one that would be left less than 6em goes under the name instead. A folder
+   outside the conversation's folders is written whole, on lines of its own under the name. The sheet comes after
+   chat.css, so that these rules win over its rules for the same parts. A Codex page keeps its own rows
+   (codex-timeline.css). */
+
+/* On every other row the tool's name and its words are parts of the row as they were. */
+body:not([data-agent="Codex"]) .tool-lead {
+  display: contents;
+}
+/* The tool's name in the panel's quiet ink, which its folder has too: --cc-quiet, the panel's own value, where the page
+   defines it. Kept as specific as chat.css's rule, so that a row's own colour for its name still wins. */
+body:where(:not([data-agent="Codex"])) .tool-head .tool-name {
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
+
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead {
+  display: flow-root;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+}
+/* Within 6em of filling the row, the name takes the row and the folder goes under it. */
+@supports (flex-basis: calc-size(max-content, size)) {
+  body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden]):not([data-whole])) > .tool-lead {
+    flex-basis: calc-size(max-content, max(size, (size - 100% + 6em) * 999));
+  }
+}
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name {
+  margin-right: 6px;
+}
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-summary {
+  white-space: normal;
+}
+
+/* The folder takes the rest of the row, one line high; its words are cut at their start (direction: rtl) and stay in
+   the path's order inside their isolate. A zero-width space before them gives the box its baseline when they have no
+   room on that line. */
+body:not([data-agent="Codex"]) .tool-head > .tool-dir:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1000 1 0;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+  margin-right: 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  white-space: normal;
+  text-overflow: clip;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-dir::before {
+  content: "\200b" / "";
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-dir > span {
+  flex: 8ch;
+  min-width: 8ch;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@supports (min-width: calc-size(max-content, size)) {
+  body:not([data-agent="Codex"]) .tool-head > .tool-dir:not([data-whole]) > span {
+    min-width: calc-size(max-content, min(size, 8ch));
+    flex-basis: 0;
+  }
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-dir bdi {
+  direction: ltr;
+}
+
+/* A folder written from the root: whole, up to four lines, after the row's other parts. */
+body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]:not([hidden]) {
+  order: 9;
+  flex: 1 1 100%;
+  height: auto;
+  margin-right: 0;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]::before {
+  content: none;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole] > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  flex-basis: auto;
+  direction: ltr;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

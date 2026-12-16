@@ -3094,6 +3094,11 @@ ${files.scripts}
       case 'openDiagram':
         try { require('../host/diagram-tab').open(this.vscode, msg, this.panel && this.panel.viewColumn); } catch (err) { this.logLine(`the diagram's tab did not open: ${err && err.message}`); }
         break;
+      /* The colours the theme gives code, for the lines of Claude Code's request card for a file
+         (media/claude-card-diff.js followThemeColors). */
+      case 'codeColors':
+        require('../host/claude-code-colors').answer(this.vscode, msg, (m) => this.post(m));
+        break;
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);

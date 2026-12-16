@@ -3843,11 +3843,16 @@ async function main() {
       await require('./lib/host-autostop-reload').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeR, folder: p.folder, env: qEnv, log: standInLog,
         termLog: path.join(root, 'autostop-reload-terminal.jsonl'), out: OUT });
     }
+    /* The lines of Claude Code's request card for a file: their code in the theme's colours and what a changed line changed
+       marked, in a dark and a light theme and not applied, on the stand-in claude program (lib/claude-card-diff.js). */
+    if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A narrow chat's log on a Codex, a Claude Code and an OpenCode page: a notice and a thinking row stay inside its column. */
     if (!real && step('narrow-log-lines')) await require('./lib/narrow-log-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
     if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
+    /* A file's call rows on a narrow Claude Code page, its name whole and its folder cut at its start (lib/tool-file-row.js). */
+    if (!real && step('tool-file-row')) await require('./lib/tool-file-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

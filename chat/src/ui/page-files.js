@@ -53,6 +53,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-extras.css'],
   ['media', 'claude-permission-mode.css'],
   ['media', 'claude-tool-notes.css'],
+  /* A file's call row on a Claude Code or OpenCode page, after chat.css, whose rules for the row's parts it replaces. */
+  ['media', 'tool-file-row.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -64,6 +66,7 @@ const STYLES = Object.freeze([
   ['media', 'mermaid-view.css'],
   ['media', 'agent-map-detail.css'],
   ['media', 'context-usage.css'],
+  ['media', 'claude-card-diff.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -83,6 +86,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
   ['media', 'claude-tool-notes.js'],
+  ['media', 'tool-file-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
@@ -105,6 +109,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'focus-view.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
+  ['media', 'claude-card-diff.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

@@ -1,0 +1,153 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The lines of the change in Claude Code's request card for a file, as the Claude Code panel's new look draws them
+   (media/claude-card-diff.js): its code in the colour of its kind, and the characters a changed line changed on a
+   stronger fill of the line's colour, in the strong ink.
+
+   The colours of the kinds are Visual Studio Code's Dark+ and Light+ until the extension says those of the theme the
+   page is drawn in (src/host/claude-code-colors.js), which the page then sets on the body. A kind's colour that names
+   another kind follows it. */
+body {
+  --cc-code-foreground: var(--vscode-editor-foreground);
+  --cc-code-control: #c586c0;
+  --cc-code-keyword: #569cd6;
+  --cc-code-type: #4ec9b0;
+  --cc-code-function: #dcdcaa;
+  --cc-code-variable: #9cdcfe;
+  --cc-code-string: #ce9178;
+  --cc-code-number: #b5cea8;
+  --cc-code-regexp: #d16969;
+  --cc-code-comment: #6a9955;
+  --cc-code-selector: #d7ba7d;
+  --cc-code-declaration: var(--cc-code-keyword);
+  --cc-code-modifier: var(--cc-code-keyword);
+  --cc-code-constant: var(--cc-code-keyword);
+  --cc-code-self: var(--cc-code-keyword);
+  --cc-code-tag: var(--cc-code-keyword);
+  --cc-code-wordOperator: var(--cc-code-keyword);
+  --cc-code-header: var(--cc-code-keyword);
+  --cc-code-primitive: var(--cc-code-type);
+  --cc-code-property: var(--cc-code-variable);
+  --cc-code-attribute: var(--cc-code-variable);
+  --cc-code-style: var(--cc-code-variable);
+  --cc-code-key: var(--cc-code-variable);
+  --cc-code-inserted: var(--cc-code-number);
+  --cc-code-deleted: var(--cc-code-string);
+  --cc-code-styleValue: var(--cc-code-string);
+  --cc-code-operator: currentColor;
+  /* A word changed: the fill of the theme's inserted or removed text, an inserted one turned from yellow towards green
+     when it is in between. */
+  --cc-word-add: oklch(from var(--vscode-diffEditor-insertedTextBackground, transparent) l c calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / alpha);
+  --cc-word-del: rgb(from var(--vscode-diffEditor-removedTextBackground, transparent) r g b / max(alpha * 0.7, min(alpha * 2, 0.14)));
+}
+body.vscode-light, body.vscode-high-contrast-light {
+  --cc-code-control: #af00db;
+  --cc-code-keyword: #00f;
+  --cc-code-type: #267f99;
+  --cc-code-function: #795e26;
+  --cc-code-variable: #001080;
+  --cc-code-string: #a31515;
+  --cc-code-number: #098658;
+  --cc-code-regexp: #811f3f;
+  --cc-code-comment: green;
+  --cc-code-selector: maroon;
+  --cc-code-tag: maroon;
+  --cc-code-attribute: #e50000;
+  --cc-code-style: #e50000;
+  --cc-code-key: #0451a5;
+  --cc-code-styleValue: #0451a5;
+  --cc-word-add: oklch(from var(--vscode-diffEditor-insertedTextBackground, transparent) l c calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / max(alpha, min(alpha * 2, 0.3)));
+  --cc-word-del: rgb(from var(--vscode-diffEditor-removedTextBackground, transparent) r g b / max(alpha * 0.7, min(alpha * 2, 0.22)));
+}
+body.vscode-high-contrast-light {
+  --cc-code-control: #b5200d;
+  --cc-code-keyword: #0f4a85;
+  --cc-code-type: #185e73;
+  --cc-code-function: #5e2cbc;
+  --cc-code-string: #0f4a85;
+  --cc-code-number: #096d48;
+  --cc-code-comment: #515151;
+  --cc-code-tag: #0f4a85;
+  --cc-code-attribute: #264f78;
+  --cc-code-style: #264f78;
+  --cc-code-deleted: #b5200d;
+}
+
+.perm-diff.cc-card .cc-code-foreground { color: var(--cc-code-foreground); }
+.perm-diff.cc-card .cc-code-control { color: var(--cc-code-control); }
+.perm-diff.cc-card .cc-code-declaration { color: var(--cc-code-declaration); }
+.perm-diff.cc-card .cc-code-modifier { color: var(--cc-code-modifier); }
+.perm-diff.cc-card .cc-code-keyword { color: var(--cc-code-keyword); }
+.perm-diff.cc-card .cc-code-constant { color: var(--cc-code-constant); }
+.perm-diff.cc-card .cc-code-self { color: var(--cc-code-self); }
+.perm-diff.cc-card .cc-code-primitive { color: var(--cc-code-primitive); }
+.perm-diff.cc-card .cc-code-type { color: var(--cc-code-type); }
+.perm-diff.cc-card .cc-code-function { color: var(--cc-code-function); }
+.perm-diff.cc-card .cc-code-variable { color: var(--cc-code-variable); }
+.perm-diff.cc-card .cc-code-property { color: var(--cc-code-property); }
+.perm-diff.cc-card .cc-code-string { color: var(--cc-code-string); }
+.perm-diff.cc-card .cc-code-number { color: var(--cc-code-number); }
+.perm-diff.cc-card .cc-code-regexp { color: var(--cc-code-regexp); }
+.perm-diff.cc-card .cc-code-comment { color: var(--cc-code-comment); }
+.perm-diff.cc-card .cc-code-operator { color: var(--cc-code-operator); }
+.perm-diff.cc-card .cc-code-wordOperator { color: var(--cc-code-wordOperator); }
+.perm-diff.cc-card .cc-code-tag { color: var(--cc-code-tag); }
+.perm-diff.cc-card .cc-code-attribute { color: var(--cc-code-attribute); }
+.perm-diff.cc-card .cc-code-selector { color: var(--cc-code-selector); }
+.perm-diff.cc-card .cc-code-style { color: var(--cc-code-style); }
+.perm-diff.cc-card .cc-code-key { color: var(--cc-code-key); }
+.perm-diff.cc-card .cc-code-inserted { color: var(--cc-code-inserted); }
+.perm-diff.cc-card .cc-code-deleted { color: var(--cc-code-deleted); }
+.perm-diff.cc-card .cc-code-header { color: var(--cc-code-header); }
+.perm-diff.cc-card .cc-code-styleValue { color: var(--cc-code-styleValue); }
+/* A theme that makes its modifiers bold makes declarations bold too. */
+body[data-cc-bold-keywords] .perm-diff.cc-card :is(.cc-code-declaration, .cc-code-modifier) {
+  font-weight: 700;
+}
+
+/* The characters a changed line changed, their fill rounded at the ends of the change: in a line that wraps, a change
+   cut by the wrap is square where it is cut. */
+.perm-diff.cc-card .cc-word {
+  color: var(--at-ink-strong);
+  text-decoration: none;
+}
+.perm-diff.cc-card .d-add .cc-word {
+  background: var(--cc-word-add);
+}
+.perm-diff.cc-card .d-del .cc-word {
+  background: var(--cc-word-del);
+}
+.perm-diff.cc-card .cc-word[data-start] {
+  border-start-start-radius: 2px;
+  border-end-start-radius: 2px;
+}
+.perm-diff.cc-card .cc-word[data-end] {
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
+}
+/* A high contrast theme fills nothing: the change is underlined in the colour of an added or a removed line. */
+body.vscode-high-contrast .perm-diff.cc-card .cc-word {
+  text-decoration: underline 2px var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green, #81b88b));
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+body.vscode-high-contrast .perm-diff.cc-card .d-del .cc-word {
+  text-decoration-color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+}
+@media (forced-colors: active) {
+  .perm-diff.cc-card .cc-word {
+    text-decoration: underline 2px;
+  }
+}
+
+/* A change that is not what Yes makes is drawn in the colour of the text, nothing in it coloured or filled. */
+.perm-diff.cc-card.not-applied [class^="cc-code-"], .perm-diff.cc-card.not-applied .cc-word {
+  color: inherit;
+  background: none;
+  font-weight: inherit;
+}
+body.vscode-high-contrast .perm-diff.cc-card.not-applied .cc-word {
+  text-decoration-color: currentColor;
+}
