@@ -66,6 +66,12 @@
  * conversation whose history Codex cannot read gives a `historyFailed` event before history() or reload() rejects, for
  * the page's Couldn't load messages.
  *
+ * A long conversation is read from its end, as Codex's panel reads it (history-read.js readLatest): history() and
+ * reload() give its newest turns, after an earlierHistory event { before } while it has turns before them, and
+ * history({ before }) gives the turns before that point in the same way, for the page's older messages (contract.js).
+ * A turn given once is not given again: a page whose place no longer holds older turns comes back empty. A fork's row
+ * that says where it goes on from its source is in the page that holds its first own turn (forked.js).
+ *
  * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered into
  * the turn that asked while it runs, from Codex's card (answerQuestions), and once it has ended by the user's next
  * message, which may come long after the turn: from the turn's end until then the conversation waits for a question
@@ -102,8 +108,8 @@ const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, 
 const { suggestionOf } = require('./tool-suggestion');
 const { mcpApprovalOf, urlRequestOf, createNudge, settingsAskOf } = require('./approvals');
 const review = require('./review-init');
-const { readWhole } = require('./history-read');
-const { forkOf, markFork } = require('./forked');
+const { readWhole, readLatest, readBefore, cursorAt } = require('./history-read');
+const { forkOf, firstOwnOf, markFork } = require('./forked');
 const { filesHead, mentionsOf, requestOf, wordsOf, goalShown } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
 /* What send() answers a conversation made for a page that waits for its first message (opts.standby), whose window
@@ -529,17 +535,33 @@ function createConversation(opts) {
   /* A turn stopped at the usage limit says so in the words Codex's page gives this account (usage-limit.js). */
   const wordLimit = (ev) => (ev && ev.type === 'turnEnd' && ev.error && ev.error.kind === 'usageLimit' && typeof opts.usageLimitText === 'function'
     ? { ...ev, error: { ...ev.error, message: String(opts.usageLimitText() || ev.error.message) } } : ev);
-  const replayOf = (t) => {
+  /* The replay of `t`'s turns; `older` for turns before the newest, which say nothing of what waits now. */
+  const replayOf = (t, older = false) => {
     const r = markAsks(markNotices(historyEvents(t).map(wordLimit).map((ev) => turnFigures.filled(id, ev))));
-    if (!turnId && !starting) { asksOpen = r.open; asksAsked = r.asked; }
+    if (!older && !turnId && !starting) { asksOpen = r.open; asksAsked = r.asked; }
     /* A turn read back that failed in a way Codex's panel resumes says so as it did when it ended, and the last one
        says whether the conversation can be resumed. */
     const turns = t && Array.isArray(t.turns) ? t.turns : [];
     const can = new Set(turns.filter((x) => x && x.status === 'failed' && resumableOf(x)).map((x) => String(x.id)));
     const last = turns.length ? turns[turns.length - 1] : null;
-    if (!turnId && !starting) resumable = !!last && resumableOf(last);
+    if (!older && !turnId && !starting) resumable = !!last && resumableOf(last);
     const events = can.size ? r.events.map((ev) => (ev.type === 'turnEnd' && ev.error && can.has(String(ev.turnId)) ? { ...ev, error: { ...ev.error, resumable: true } } : ev)) : r.events;
     return events;
+  };
+  /* For a conversation read from its end: the cursor of each place of an earlierHistory event given, the turns given
+     since it was last read (none is given twice), its metadata (thread/read without turns) and, for a fork, where it
+     goes on from its source with its first own turn of all. */
+  const earlierCursors = new Map();
+  const turnsGiven = new Set();
+  let pageHead = null;
+  let pageFork = null;
+  let forkPart = null;
+  /* A page's answer (history-read.js) as thread/read gives the thread's metadata: without its turns or `earlier`. */
+  const metaOf = (r) => {
+    const out = { ...(r || {}), thread: { ...((r && r.thread) || {}) } };
+    delete out.earlier;
+    delete out.thread.turns;
+    return out;
   };
   if (thread.turns && thread.turns.length) replay = replayOf(thread);
   /* The turns this conversation asked Codex for, so that one Codex starts on its own is told apart: `asking` counts
@@ -1584,6 +1606,36 @@ function createConversation(opts) {
     return ok;
   }
 
+  /* The turns before rollout place `before` (an earlierHistory event's), replayed as reload() replays the newest: after
+     an earlierHistory event of their own while there are turns before them; [] when none is left there. */
+  async function olderTurns(before) {
+    const s = await live();
+    const cursor = earlierCursors.get(before) || await cursorAt(s, id, before);
+    if (!cursor) return [];
+    const r = await readBefore(s, id, cursor, pageHead);
+    const t = r && r.thread;
+    const turns = (t && Array.isArray(t.turns) ? t.turns : []).filter((x) => x && x.id && !turnsGiven.has(String(x.id)));
+    if (!turns.length) return [];
+    for (const x of turns) turnsGiven.add(String(x.id));
+    const page = { ...t, turns };
+    /* Read once for the pages of a conversation this engine did not read from its end itself (a host took on its
+       record): its metadata, its source and its first own turn. */
+    if (!pageHead) {
+      pageHead = metaOf(r);
+      pageFork = await forkOf(s, t);
+      if (pageFork && typeof opts.forkMade === 'function' && opts.forkMade()) {
+        try { forkPart = { fork: pageFork, own: await firstOwnOf(s, t, pageFork) }; } catch (e) { log(`codex first own turn of fork ${id}: ${e.message}`); }
+      }
+    }
+    const fork = pageFork;
+    const events = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...page, sourcePath: fork.sourcePath } : page, true)), page,
+      forkPart ? forkPart.fork : null, forkPart ? { own: forkPart.own, latest: false } : null);
+    const earlier = r.earlier;
+    if (!earlier) return events;
+    earlierCursors.set(earlier.before, earlier.cursor);
+    return [{ type: 'earlierHistory', before: earlier.before }, ...events];
+  }
+
   /*
    * Edits the user's message `messageId` (a replayed userMessage's) and sends it again, as Codex's panel does: Codex
    * drops that message's turn and every later one (thread/revert), a `rewound` event { messageId } tells the page to
@@ -2214,7 +2266,8 @@ function createConversation(opts) {
     respondQuestion,
     /* A conversation opened again may have commands that its earlier opening left running in this app-server; they
        are looked for once its history has been read. */
-    async history() {
+    async history(o) {
+      if (o && Number.isInteger(o.before)) return olderTurns(o.before);
       if (opts.existing && !historyRead) {
         historyRead = true;
         Promise.resolve().then(checkBackground).catch(() => {});
@@ -2231,7 +2284,7 @@ function createConversation(opts) {
       let s;
       try {
         s = await live();
-        r = await readWhole(s, id);
+        r = await readLatest(s, id);
       } catch (e) {
         /* The page says it could not load the messages, with a Retry that reads them again (reload). */
         emit({ type: 'historyFailed', message: String((e && e.message) || e || 'Codex could not read the conversation'), at: now() });
@@ -2241,7 +2294,24 @@ function createConversation(opts) {
       if (t && typeof t.path === 'string' && t.path) thread.path = t.path;
       const fork = await forkOf(s, t);
       const made = typeof opts.forkMade === 'function' && opts.forkMade();
-      replay = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made ? fork : null);
+      const earlier = r && r.earlier;
+      earlierCursors.clear();
+      turnsGiven.clear();
+      pageHead = null;
+      pageFork = fork;
+      forkPart = null;
+      let part = null;
+      if (earlier) {
+        pageHead = metaOf(r);
+        earlierCursors.set(earlier.before, earlier.cursor);
+        if (made && fork) {
+          try { forkPart = { fork, own: await firstOwnOf(s, t, fork) }; } catch (e) { log(`codex first own turn of fork ${id}: ${e.message}`); }
+        }
+        if (forkPart) part = { own: forkPart.own, latest: true };
+      }
+      for (const x of (t && Array.isArray(t.turns) ? t.turns : [])) if (x && x.id) turnsGiven.add(String(x.id));
+      const events = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made && (!earlier || part) ? fork : null, part);
+      replay = earlier ? [{ type: 'earlierHistory', before: earlier.before }, ...events] : events;
       return replay.slice();
     },
     checkBackground: () => Promise.all([checkBackground(), family ? Promise.resolve().then(() => family.check()).catch((e) => log(`codex sub-agent commands of ${id}: ${e.message}`)) : null]).then(() => {}),
