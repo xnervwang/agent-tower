@@ -79,8 +79,8 @@
  * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
  * log.
  *
- * A long conversation shows its latest turns first; Load earlier messages at the top of the log brings the turns
- * before them, which go in above while the row being read stays where it is on the screen.
+ * A long conversation shows its latest turns first; the turns before them come as the reader scrolls up near the top
+ * of the log, and go in above while the row being read stays where it is on the screen.
  *
  * A tab whose conversation another program has open shows its history only: 'readOnly' { text, retry, busy } puts a
  * banner above the log, whose Retry sends 'retry', and leaves the message box out of use.
@@ -1457,12 +1457,28 @@
     return null;
   }
 
-  /* What Load earlier messages shows for { busy, error }: its words, whether it is disabled, and the line under it
-     after a failure, whose tooltip names the reason. */
+  /* What the top of a long conversation's log shows for { busy, error, none }, in the words of Claude Code's panel: a
+     quiet line while the older messages are read (`quiet`), or once they turned out not to be there; after a failure the
+     line in the error colour, its tooltip naming the reason, with Show older messages (`button`) to try again. Nothing
+     while there is nothing to tell: the older messages come by themselves (earlierDue). */
   function earlierView(s) {
     const busy = !!(s && s.busy);
-    const error = !busy && s && typeof s.error === 'string' ? s.error : '';
-    return { text: busy ? 'Loading…' : 'Load earlier messages', disabled: busy, note: error ? "Couldn't load earlier messages." : '', reason: error };
+    const none = !busy && !!(s && s.none);
+    const error = !busy && !none && s && typeof s.error === 'string' ? s.error : '';
+    if (busy) return { line: 'Loading older messages\u2026', quiet: true, button: '', reason: '' };
+    if (none) return { line: 'Older messages aren\u2019t saved in this session', quiet: true, button: '', reason: '' };
+    if (error) return { line: 'Couldn\u2019t load older messages. Try again.', quiet: false, button: 'Show older messages', reason: error };
+    return { line: '', quiet: true, button: '', reason: '' };
+  }
+  /* Whether the page asks for the older messages now: they are there to read (`offered`), none is being read, none
+     turned out missing and none failed (a failure waits for Show older messages), every row read is in the log and none
+     is held in place, and the reader is within a screen of the top (`top`, the log's scrollTop) or the rows do not fill
+     two screens (`height` against `view`), as Claude Code's panel draws its older rows as you scroll up to them. */
+  function earlierDue(s) {
+    const v = s && typeof s === 'object' ? s : {};
+    if (!v.offered || v.busy || v.none || v.error || v.staged || v.held) return false;
+    const view = Number(v.view) || 0;
+    return Number(v.top) < view || Number(v.height) < view * 2;
   }
 
   /* The callbacks Agent Tower's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
@@ -1752,7 +1768,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue };
 }));
 
 (function () {
@@ -1917,9 +1933,10 @@
   const staged = document.createElement('div');
   const SLICE_MS = 25;
   /* A long conversation's transcript is read from its end. While there are turns before the first one shown
-     (head.earlier) and the extension can read them (caps.earlier), the log starts with Load earlier messages, which
-     asks for them ('loadEarlier'). They come back in a reset with `shift`, and a failure as 'earlier' { ok: false,
-     error }. Staged rows go in after it. */
+     (head.earlier) and the extension can read them (caps.earlier), the page asks for them ('loadEarlier') as the reader
+     comes near the top (P.earlierDue), and the log starts with a line that says what became of them. They come back in
+     a reset with `shift`, a failure as 'earlier' { ok: false, error }, and none read as 'earlier' { ok: false,
+     none: true }. Staged rows go in after it. */
   const earlierEl = el('div', 'earlier');
   const earlierBtn = el('button', 'earlier-btn');
   earlierBtn.type = 'button';
@@ -2665,20 +2682,34 @@
     if (log.firstChild !== earlierEl) log.prepend(earlierEl);
     const v = P.earlierView(earlierAsk);
     const key = JSON.stringify(v);
-    if (key === earlierShown) return;
-    earlierShown = key;
-    earlierBtn.replaceChildren(...(v.disabled ? [] : [icon('chevron-up')]), el('span', 'earlier-words', v.text));
-    earlierBtn.disabled = v.disabled;
-    earlierNote.textContent = v.note;
-    earlierNote.title = v.reason;
-    earlierNote.hidden = !v.note;
+    if (key !== earlierShown) {
+      earlierShown = key;
+      earlierBtn.replaceChildren(icon('chevron-up'), el('span', 'earlier-words', v.button));
+      earlierBtn.hidden = !v.button;
+      earlierNote.classList.toggle('earlier-quiet', v.quiet);
+      earlierNote.textContent = v.line;
+      earlierNote.title = v.reason;
+      earlierNote.hidden = !v.line;
+      earlierEl.hidden = !v.line && !v.button;
+    }
+    /* Rows that do not fill the log ask at once. */
+    requestAnimationFrame(askEarlier);
   }
-  earlierBtn.addEventListener('click', () => {
+  function loadEarlier() {
     if (earlierAsk.busy) return;
     earlierAsk = { busy: true, error: '' };
     paintEarlier();
     api.postMessage({ type: 'loadEarlier' });
-  });
+  }
+  /* The older messages asked for as the reader comes near the top, or scrolls up at it. */
+  function askEarlier() {
+    if (!P.earlierDue({ offered: !!(head && head.earlier === true && caps.earlier === true), busy: earlierAsk.busy, none: earlierAsk.none,
+      error: earlierAsk.error, staged: !!staged.lastChild, held: !!held, top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight })) return;
+    loadEarlier();
+  }
+  earlierBtn.addEventListener('click', loadEarlier);
+  log.addEventListener('scroll', askEarlier, { passive: true });
+  log.addEventListener('wheel', (e) => { if (e.deltaY < 0) askEarlier(); }, { passive: true });
   /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
   function readingAt() {
     const top = log.getBoundingClientRect().top;
@@ -2801,7 +2832,8 @@
     c.drawn = { dropped: child.dropped || 0, entries: child.entries || [], rows };
     if (child.dropped) {
       if (!c.more) c.more = el('div', 'child-more');
-      c.more.textContent = `${child.dropped} earlier step${child.dropped === 1 ? '' : 's'} not shown`;
+      /* Claude Code's panel says it in these words, with no count; Codex's page keeps the count. */
+      c.more.textContent = AGENT === 'Codex' ? `${child.dropped} earlier step${child.dropped === 1 ? '' : 's'} not shown` : 'Older steps are not shown';
     }
     const all = child.dropped ? [c.more, ...rows] : rows;
     const shown = c.list.children;
@@ -9852,6 +9884,8 @@
      that dismisses it. It stays until dismissed; the next files added replace it, and sending a message takes it away.
      Codex's page says these in its notifications, as Codex's own page does. */
   let leftOut = { text: '', fromFiles: '' };
+  /* The notices over a Claude Code or OpenCode page's box that take turns, one shown with "N of M" (notice-queue.js). */
+  const noticeQueue = AGENT !== 'Codex' && window.NoticeQueue ? window.NoticeQueue.forPage({ el, icon }) : null;
   const leftOutEl = AGENT === 'Codex' ? null : (() => {
     const bar = el('div', 'att-banner');
     bar.setAttribute('role', 'alert');
@@ -9871,6 +9905,10 @@
     const [head, rest] = C.noticeHead(leftOut.text);
     leftOutEl.querySelector('.att-banner-text').replaceChildren(el('span', 'att-banner-head', head), document.createTextNode(rest));
     leftOutEl.hidden = !leftOut.text;
+    /* It takes its turn among the notices over the box as an answer to what the user just did, as on Claude Code's panel. */
+    if (!noticeQueue) return;
+    if (leftOut.text) noticeQueue.put(leftOutEl, 'answer', leftOut.text, leftOutEl.querySelector('.att-banner-close'));
+    else noticeQueue.drop(leftOutEl);
   }
   /* What the files just added left out (`note`, '' when all of them went in). */
   function showLeftOut(note) {
@@ -11416,6 +11454,8 @@
       const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
       const reading = shift && !stick ? readingAt() : null;
       if (held) letGo();
+      /* The older messages asked for came in: a screen reader says so, as Claude Code's panel does. */
+      if (shift && earlierAsk.busy) sayToReader('Older messages shown');
       earlierAsk = { busy: false, error: '' };
       if (shift && marked.size) {
         marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
@@ -11479,7 +11519,8 @@
       try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
       api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked] });
     } else if (m.type === 'earlier') {
-      earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
+      earlierAsk = m.ok === false && m.none === true ? { busy: false, error: '', none: true }
+        : { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
       paintEarlier();
     } else if (m.type === 'models') {
       lastModels = m;
@@ -11695,6 +11736,11 @@
       for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
       for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
       if (wasAtBottom) scheduleEnd();
+    } else if (m.type === 'elsewhere') {
+      /* A conversation made in a folder the window does not have open asks what to do with it (created-elsewhere.js). */
+      if (window.CreatedElsewhere && typeof m.folder === 'string' && m.folder) {
+        window.CreatedElsewhere.show({ folder: m.folder, answer: (choice) => api.postMessage({ type: 'elsewhereAnswer', choice }) });
+      }
     } else if (m.type === 'folderTrust') {
       paintTrust(m.trusted === true);
     } else if (m.type === 'draft') {
