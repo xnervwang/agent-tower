@@ -744,8 +744,6 @@ class ChatPanel {
     this.selection = opts.selection || null;
     this.planBar = opts.planBar || null;
     this.onTimeZone = typeof opts.onTimeZone === 'function' ? opts.onTimeZone : null;
-    /* Told when the page says it has a find bar of its own, which Ctrl+F then opens in place of VS Code's. */
-    this.onOwnFind = typeof opts.onOwnFind === 'function' ? opts.onOwnFind : null;
     this.onPage = typeof opts.onPage === 'function' ? opts.onPage : null;
     this.rewind = typeof opts.rewind === 'function' ? opts.rewind : null;
     /* What a rewind of the conversation can take back, once its engine has said (setRewindModes). */
@@ -2534,10 +2532,6 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* Retry on the Couldn't load messages bar. */
       case 'reloadHistory':
         this.reloadHistory();
-        break;
-      /* A page with a find bar of its own, as a Codex page has Codex's: Ctrl+F opens it ('find') in place of VS Code's. */
-      case 'ownFind':
-        if (this.onOwnFind) { try { this.onOwnFind(); } catch (_) { /* the caller's */ } }
         break;
       /* The Review trust of the page's line about a folder that is not trusted: asked again. */
       case 'reviewTrust':

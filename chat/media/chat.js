@@ -9841,10 +9841,10 @@
     }, 100);
   }
 
-  /* Ctrl+F (Cmd+F on a Mac) on a Claude Code or OpenCode page opens Find in session in place of VS Code's find box, as on
-     the Claude Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come
-     from its item. A Codex page keeps VS Code's find box. */
-  if (AGENT !== 'Codex' && window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: () => input.focus() });
+  /* Ctrl+F (Cmd+F on a Mac) on every agent's page opens Find in session in place of VS Code's find box, as on the Claude
+     Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come from its
+     item. */
+  if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: () => input.focus() });
 
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .

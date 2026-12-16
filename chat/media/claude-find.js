@@ -14,7 +14,10 @@
  * What the page folds is looked in too, as the panel looks in what it folds, and going to a match there opens it: the
  * calls Focus view folds under their turn's line, a call's box that is not open (its input and output, which the page
  * draws only once the box opens, are read from the call), the rest of a long output behind its button, a thinking row
- * or any other closed box, and a long message folded to its first lines.
+ * or any other closed box, a long message folded to its first lines, and a plan card folded to its title or cut short
+ * at its height. What the page never shows is not looked in: the box of a call drawn as a line with nothing to open
+ * (its head or the arrow on it put out of sight, as for a command in Codex's everyday detail mode), and a closed box
+ * that is out of sight itself.
  *
  * A page turns the bar on with create(); one that does not keeps VS Code's find box. The tests require the parts that
  * need no page.
@@ -295,23 +298,41 @@
     let left = -1;
     let settle = 0;
 
-    /* Whether the text in `el` is the row's to search: drawn and not put out of sight, or out of sight only in a fold the
-       bar opens (Focus view's, a closed box). */
+    /* Whether the text in `el` is the row's to search: drawn and not put out of sight, or out of sight only in folds the
+       bar opens (Focus view's, a closed box that shows itself, a plan card folded to its title). */
     function shown(el, row) {
       const cs = win.getComputedStyle(el);
       if (cs.visibility === 'hidden' || /^inset\(50%/.test(String(cs.clipPath || ''))) return false;
       if (cs.display !== 'none' && (cs.display === 'contents' || typeof el.checkVisibility !== 'function' || el.checkVisibility({ opacityProperty: true }))) return true;
+      let folded = false;
       for (let a = el; a && a !== log; a = a.parentElement) {
         if (a === row && has(a, 'focus-out')) return true;
-        if (a !== el && a.tagName === 'DETAILS' && !a.open) return true;
+        if (a.hidden && a !== el && foldedPlan(a)) { folded = true; continue; }
         if (a.hidden || (a === el ? cs : win.getComputedStyle(a)).display === 'none') return false;
+        if (a !== el && a.tagName === 'DETAILS' && !a.open) folded = true;
       }
-      return false;
+      return folded;
+    }
+    /* The parts of a plan card (chat.js createPlan): its box, the text in it and the button over the rest of a long one. */
+    const planParts = (card) => {
+      const box = kid(card, (c) => has(c, 'plan-box'));
+      return { box, md: box && kid(box, (c) => has(c, 'plan-md')), more: box && kid(box, (c) => has(c, 'plan-more') && !c.hidden) };
+    };
+    /* Whether `a` is the text of a plan card folded to its title. */
+    const foldedPlan = (a) => has(a, 'plan-md') && has(a.parentElement, 'plan-box') && has(a.parentElement.parentElement, 'plan-card')
+      && has(a.parentElement.parentElement, 'plan-folded');
+    /* Whether a call's box that is not open would show once its head is clicked: its head, and the arrow on it, are not
+       put out of sight. A row with nothing to open hides them (a call drawn as one line, a line with nothing under it). */
+    function opens(tool) {
+      const head = kid(tool, (c) => has(c, 'tool-head'));
+      if (!head || head.hidden || win.getComputedStyle(head).display === 'none') return false;
+      const chev = kid(head, (c) => has(c, 'chev'));
+      return !chev || !(chev.hidden || win.getComputedStyle(chev).display === 'none');
     }
     function undrawn(el, k) {
       const tool = up(el, (a) => has(a, 'tool'), log);
       const it = tool && tool.dataset && tool.dataset.id ? item(tool.dataset.id) : null;
-      if (k === 'body') return bodyOf(it, inputText);
+      if (k === 'body') return tool && opens(tool) ? bodyOf(it, inputText) : [];
       /* The output's first lines are what the box above the button shows. */
       const foot = el.parentElement;
       const pre = foot && foot.previousElementSibling;
@@ -442,6 +463,16 @@
         const head = tool && !has(tool, 'open') ? kid(tool, (c) => has(c, 'tool-head')) : null;
         if (head) { head.click(); return true; }
         return did;
+      }
+      /* A plan card folded to its title opens, and one cut short at its height shows the whole plan when the match is past
+         the cut. */
+      const card = up(el, (a) => has(a, 'plan-card'), log);
+      if (card) {
+        const { box, md, more } = planParts(card);
+        const fold = box && has(card, 'plan-folded') ? findIn(box, (c) => has(c, 'plan-fold')) : null;
+        if (fold) { fold.click(); return true; }
+        const r = md && more && !has(card, 'plan-whole') ? live(m) : null;
+        if (r && r.getBoundingClientRect().bottom > md.getBoundingClientRect().bottom + 1) { more.click(); did = true; }
       }
       /* A box that shows only its first lines opens when the match is past them. */
       const prompt = (a) => has(a, 'tool-in') && has(a.parentElement, 'tool-body') && has(a.parentElement.parentElement, 'has-prompt')

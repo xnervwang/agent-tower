@@ -8,8 +8,8 @@
  *   the foot's heading   "Latest response", only a screen reader's, is there once the log has a row, as Codex's page
  *                        has it in a conversation's thread and not on the page of a new chat
  *   Work locally         Local's hover in its menu is Codex's tooltip at the row's right, not a native title
- *   Ctrl+F               finds words with VS Code's find box, as on the other agents' pages: the page does not tell the
- *                        host it has a find bar of its own, so the key Find in Conversation waits on is never set
+ *   Ctrl+F               opens the page's Find in session bar, as on the other agents' pages (media/claude-find.js): the
+ *                        page takes no find of its own, and Find in Conversation's key is the one every chat tab has
  * A page of elements enough for codex-chrome.js create() drives them.
  */
 const test = require('node:test');
@@ -21,6 +21,7 @@ const CH = require('../../media/codex-chrome.js');
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const TRUST = fs.readFileSync(path.join(ROOT, 'src', 'host', 'trust-gate.js'), 'utf8');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
 
 /* ---- a page of elements enough for create() ---- */
@@ -268,11 +269,14 @@ test("the tooltip at a row's side is drawn in Codex's look like the page's other
 
 /* ---- Ctrl+F ---- */
 
-test("Ctrl+F in a Codex tab finds with VS Code's find box, as on the other agents' pages", () => withPage({ rows: true }, (p) => {
-  assert.equal(p.sent.filter((m) => m && m.type === 'ownFind').length, 0, 'the page says no find bar of its own');
-  assert.equal(p.chrome.handles('find'), false, 'nor takes a find for one');
-  /* Find in Conversation's key waits on the context only that word sets, so Ctrl+F stays VS Code's in the tab. */
+test("Ctrl+F in a Codex tab opens the page's Find in session bar, as on the other agents' pages", () => withPage({ rows: true }, (p) => {
+  assert.equal(p.sent.filter((m) => m && m.type === 'ownFind').length, 0, 'the page says nothing of a find bar of its own');
+  assert.equal(p.chrome.handles('find'), false, "Codex's chrome leaves a find to the page's bar");
+  assert.match(PAGE, /\n {2}if \(window\.ClaudeFind\) window\.ClaudeFind\.create\(/, 'which chat.js makes on every page, a Codex one too');
+  /* With the keyboard on the tab's title, Find in Conversation's key is a Codex tab's as any chat tab's. */
   const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.findInConversation');
-  for (const k of keys) assert.match(k.when, /agentTower\.chat\.codexOwnFind/);
-  assert.match(TRUST, /webviewOptions: \{[^}]*enableFindWidget: true/, "and a chat tab has VS Code's find box");
+  assert.equal(keys.length, 1);
+  assert.match(keys[0].when, /agentTower\.chat\.findBarTabInFront/);
+  assert.doesNotMatch(keys[0].when, /codexOwnFind|codexTabInFront/);
+  assert.match(TRUST, /webviewOptions: \{[^}]*enableFindWidget: true/, "VS Code's find box is still there for a page without the bar");
 }));
