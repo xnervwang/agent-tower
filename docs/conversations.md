@@ -113,19 +113,33 @@ To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` i
 
 ## Narrow the list
 
-Use the chips, search box and agent filter to choose which rows you see. Each chip above the sections shows a count:
+You can narrow the list with the filter menu, the search box and the agent filter. To open the filter menu, click the funnel button at the right end of its own row under the New bar. The button is hidden when the list has no conversations.
 
-- `All`: conversations that match the search and agent filter.
-- `Open`: conversations open in this window.
-- `Running`: conversations with a turn or background work in progress.
-- `Needs you`: conversations with a red dot or red ring.
+`Status` and `Tabs` are headings. Each choice has a checkbox and a count:
+
+- `Active` includes conversations in `Needs input` or `Working` and conversations with a reply you haven't read. It also keeps the conversation in front.
+- `Status`
+  - `Needs input`: conversations with a red dot or red ring.
+  - `Working`: conversations with a turn or background work in progress that aren't waiting for you. They have a green dot or green ring.
+  - `Completed`: conversations in neither of the other two statuses.
+- `Tabs`
+  - `Open`: conversations open in this window.
+  - `Closed`: conversations not open in this window.
 - `Pinned`: conversations with a purple pin.
 
-Click the selected chip again to return to `All`. When you hide an agent or enter a search, the chip counts include only rows that remain visible under those filters.
+You can tick any number of choices. The menu stays open while you tick them. Click outside it or press `Escape` to close it. While any choice is ticked, the funnel is filled, the button looks pressed and archived conversations are hidden.
+
+If you tick any `Status` choices, a conversation must match one of them. If you also tick a choice under `Tabs`, it must match one of your `Tabs` choices too. You can use `Tabs` on its own. Ticking `Pinned` requires a pin. Ticking `Active` adds its conversations whatever else you've ticked.
+
+The counts include all conversations that aren't archived from the agents you've chosen to show. A conversation that appears in two sections counts once. Searching doesn't change the counts.
+
+If your choices hide all the conversations left by the search and the agent filter, you see `No conversations match the filter` with a `Clear filter` button. If only `Active` is ticked and there's no search, the message is `No active conversations` instead. Click `Clear filter` to untick all choices and keep your search.
+
+Your filter choices survive the view redrawing and a reload of the window.
 
 To search, click the search icon in the view's title bar, run **Agent Tower: Search Conversations** or start typing while the list has focus. Search matches the title or Git branch. Four or more characters with no spaces also match part of the session ID. Press `Enter` to open the first match. Press `Escape` to clear the box and `Escape` again to close it. Your search survives the view redrawing, but not a reload.
 
-Click the filter icon or run **Agent Tower: Choose the Agents Shown**. The menu lists each agent with a checkbox. Clear it to hide that agent's rows. If no rows match your filters, you see `No conversations match`.
+Click the funnel icon in the view's title bar or run **Agent Tower: Choose the Agents Shown**. The menu lists each agent with a checkbox. Clear it to hide that agent's rows. If no rows match your filters, you see `No conversations match`.
 
 ![A search for "budget" in the Conversations sidebar, with one matching conversation](../images/shots/conversations-search.png)
 
