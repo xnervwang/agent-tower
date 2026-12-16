@@ -29,6 +29,8 @@ When more than one row applies, a No in any of them wins. Both automatic and man
 
 `agentTower.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentTower.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later.
 
+In Codex Plus, the extension Agent Tower replaces, `codexPlus.deleteArchivedAfterDays` applies only to Codex conversations and sets how many days after archiving to delete them (30 by default, 0 for never). At startup, Agent Tower checks your user settings once: 0 turns off `agentTower.sessions.deleteArchived`, and a value over 90 sets `agentTower.sessions.deleteAfterDays` to that value, up to 3650, unless you already set the corresponding Agent Tower setting. If you leave the Codex Plus setting unset or set it to 1 through 90, Agent Tower copies nothing because its two settings apply to every agent's archived conversations, and a shorter interval would delete other agents' archived conversations sooner.
+
 In a trusted workspace, the list checks each project on a schedule, at most once an hour and in one window at a time. It also checks half a second after you change any of these three settings. Neither check touches [temporary conversations](temporary-conversations.md).
 
 You don't receive a notification. The **Agent Tower** channel of the **Output** panel lists what the checks archive and delete, for example: `session list: archived 3 conversation(s) inactive for 14 days or more`.
