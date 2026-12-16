@@ -264,7 +264,9 @@ function declinedTitle(a) {
  * The row of one automatic review: { id, title, text, status, detail, action, verdict, explain, authorization?,
  * command? }, its parts as Codex's panel shows them: `action` what the action was, `verdict` how the review went,
  * `explain` the reviewer's rationale or, without one, the sentence of that outcome, `command` the command reviewed,
- * and `detail` Codex's own account of it. `title` is the verdict and `text` the action over the explanation; a denied
+ * and `detail` Codex's own account of it, with the id of the call it reviewed (`targetItemId`, the id of that call's
+ * row), by which the page tells a review of a call that has a row of its own. `title` is the verdict and `text` the
+ * action over the explanation; a denied
  * command or file change is titled as Codex's panel titles it, "Command declined by auto-review: <command>", its text
  * the reason under "Why it was denied", and `authorization` says why it needs the user. One review keeps one row (its
  * reviewId), from its start to its end.
@@ -284,7 +286,7 @@ function reviewOf(method, p) {
   const command = commandOf(params.action);
   return { id: `autoReview:${params.reviewId || params.targetItemId || params.turnId || ''}`, title: declined || verdict,
     text: declined ? ['Why it was denied', rationale || 'No denial reason was provided'].join('\n') : `${action}\n${explain}`, status: REVIEW_STATUS[status] || 'done',
-    detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null }, action, verdict, explain,
+    detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null, targetItemId: params.targetItemId == null ? null : String(params.targetItemId) }, action, verdict, explain,
     ...(declined ? { authorization: high ? AUTHORIZATION_HIGH : AUTHORIZATION } : {}), ...(command ? { command } : {}) };
 }
 

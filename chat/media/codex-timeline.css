@@ -272,7 +272,7 @@ body.cx-tl #log .cx-num .cx-place {
   text-overflow: ellipsis;
 }
 /* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly;
-   nor an automatic review that allowed its action or is still deciding, as the Claude Code panel draws none. */
+   nor an automatic review's row where Codex's page draws none of its own (codex-timeline.js quietReview). */
 body.cx-tl #log .cx-unshown {
   display: none !important;
 }

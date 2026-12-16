@@ -111,18 +111,37 @@
   /* A wait of Codex's clock.sleep tool (Codex's sleep item), which Codex's page leaves out of the log altogether. */
   const isSleep = (it) => !!it && it.kind === 'tool' && it.name === 'sleep';
   const REVIEW_KIND = /^item\/autoApprovalReview\//;
-  /* An automatic review that allowed its action, or that is still deciding: the Claude Code panel draws no row for an
-     action its auto mode allows, nor while it decides. A review that denied its action, or ended without a decision,
-     keeps its row; every review stays in its turn's Auto-review stats. */
-  const quietReview = (it) => !!it && it.kind === 'other' && REVIEW_KIND.test(String(it.otherKind || '')) && it.state !== 'error';
+  /* The row the engine titles for a command or a file change automatic review denied (approvals.js declinedTitle). */
+  const DECLINED_ROW = /^(?:Command|File change) declined by auto-review:\s*/;
+  /* The ids of the calls the log has rows of (`toolId`), as a review names the call it reviewed. */
+  const callIds = (items) => new Set((Array.isArray(items) ? items : []).filter((it) => it && it.kind === 'tool' && it.toolId != null).map((it) => String(it.toolId)));
+  /* The call an automatic review's row reviewed (its record's targetItemId), or ''. */
+  function reviewTarget(it) {
+    let record = it && it.detail;
+    try { record = typeof record === 'string' && record.trim() ? JSON.parse(record) : record; } catch (_) { record = null; }
+    return record && typeof record === 'object' && record.targetItemId != null ? String(record.targetItemId) : '';
+  }
+  /*
+   * Whether `it` is an automatic review's row the page leaves out, as Codex's page and the Claude Code panel both draw
+   * no row of a review of their own: one that allowed its action or is still deciding, and one that denied a command or
+   * a file change whose call has its row in the log (`calls`, callIds), which says itself that it was declined. A
+   * review that denied any other action, which has no row of its own, or that ended without a decision keeps its row;
+   * every review stays in its turn's Auto-review stats, and a denied one in /approve.
+   */
+  function quietReview(it, calls) {
+    if (!it || it.kind !== 'other' || !REVIEW_KIND.test(String(it.otherKind || ''))) return false;
+    if (it.state !== 'error') return true;
+    const target = DECLINED_ROW.test(String(it.title || '').trim()) ? reviewTarget(it) : '';
+    return !!target && !!calls && calls.has(target);
+  }
   /*
    * Whether the page draws no row for `it`: a sleep, which Codex's page leaves out of the log whatever its settings, and
-   * an automatic review that allowed its action or is still deciding (quietReview). A plan update is a row with its
-   * list, as the Claude Code panel's new look draws a list of todos, and a reasoning summary a thinking row (chat.js
-   * paintThought).
+   * an automatic review's row that Codex's page draws no row of (quietReview; `calls` the calls the log has rows of). A
+   * plan update is a row with its list, as the Claude Code panel's new look draws a list of todos, and a reasoning
+   * summary a thinking row (chat.js paintThought).
    */
-  function unshown(it) {
-    return isSleep(it) || quietReview(it);
+  function unshown(it, calls) {
+    return isSleep(it) || quietReview(it, calls);
   }
   /* The turns the user stopped: their figures say so. */
   function stoppedTurns(items) {
@@ -267,7 +286,6 @@
    * command, the command in a box (`command`). The engine gives the action as the first line of the row's words and
    * the explanation after it; the review's record (detail) says its risk and the command.
    */
-  const DECLINED_ROW = /^(?:Command|File change) declined by auto-review:\s*/;
   const AUTHORIZATION = 'Requires explicit authorization';
   const AUTHORIZATION_HIGH = 'Requires explicit authorization because this action is considered high risk';
   function reviewView(item) {
@@ -1190,7 +1208,9 @@
          judged again at once, as paintTimeline judges it, since a row that changes (a review that reaches its verdict)
          is drawn again without the log being drawn again. */
       marksBack(entry.el);
-      mark(entry.el, 'cx-unshown', unshown(item) || stopNote(item, stoppedNow) || item.quietTurn === true);
+      const calls = quietReview(item) || !REVIEW_KIND.test(String(item.otherKind || '')) ? null
+        : callIds((typeof deps.entries === 'function' ? deps.entries() : []).map((e) => e && e.item));
+      mark(entry.el, 'cx-unshown', unshown(item, calls) || stopNote(item, stoppedNow) || item.quietTurn === true);
       if (entry.detailBox && !otherDetailShown(item)) entry.detailBox.hidden = true;
       paintAutoReview(entry, item);
       if (entry.head) tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
@@ -2230,6 +2250,7 @@
       const idle = !h || h.status === 'idle';
       for (const e of entries) if (busyNotice(e.item) || e.cxRetry) paintRetry(e, busyNotice(e.item) && idle && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
       const stopped = stoppedNow;
+      const calls = callIds(items);
       for (const e of entries) {
         /* A stopped turn's figures go only where no reply carries them (a row of their own). */
         const quiet = stopNote(e.item, stopped);
@@ -2239,7 +2260,7 @@
           mark(e.el, 'cx-unshown', unshown(e.item));
         }
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
-        else mark(e.el, 'cx-unshown', unshown(e.item) || quiet || e.item.quietTurn === true);
+        else mark(e.el, 'cx-unshown', unshown(e.item, calls) || quiet || e.item.quietTurn === true);
       }
 
       for (const e of entries) {
@@ -2292,5 +2313,5 @@
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
-    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview };
+    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds };
 }));

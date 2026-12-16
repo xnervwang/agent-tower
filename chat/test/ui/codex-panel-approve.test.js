@@ -117,44 +117,56 @@ test('the page draws the link as the Claude Code panel does: the address with it
   assert.match(CSS, /\.permission\.cx-link:not\(\.settled\) \.perm-actions \{\n  flex-direction: row;/, 'the buttons in a row');
 });
 
-const review = (title, status, text = 'touch a.txt\nThe user asked for it') => itemsOf([start,
+const review = (title, status, text = 'touch a.txt\nThe user asked for it', more = {}) => itemsOf([start,
   { type: 'other', kind: status === 'running' ? 'item/autoApprovalReview/started' : 'item/autoApprovalReview/completed', id: 'autoReview:r1', title, text, status, at: 3,
-    detail: { action: { type: 'command', command: 'touch a.txt' }, review: { status: title === 'Auto-review approved' ? 'approved' : 'denied' } } }]).find((it) => it.kind === 'other');
+    detail: { action: { type: 'command', command: 'touch a.txt' }, review: { status: title === 'Auto-review approved' ? 'approved' : 'denied' }, targetItemId: 'exec-1', ...more } }])
+  .find((it) => it.kind === 'other');
+const APPROVED = ['Auto-review approved', 'done'];
+const DECIDING = ['Auto-reviewing', 'running', 'touch a.txt\nChecking whether this action can proceed'];
+const DENIED = ['Command declined by auto-review: touch a.txt', 'failed', 'Why it was denied\nNot asked for'];
+const NET = ['Auto-review denied high risk', 'failed', 'Network access to evil.test\nNot allowed', { action: { type: 'networkAccess', target: 'evil.test' }, targetItemId: null }];
 
-test('an action automatic review allows has no row, as the Claude Code panel draws none for what its auto mode allows; one it denies keeps its row', () => {
-  assert.equal(CT.unshown(review('Auto-review approved', 'done')), true, 'approved');
-  assert.equal(CT.unshown(review('Auto-reviewing', 'running', 'touch a.txt\nChecking whether this action can proceed')), true, 'while it is reviewed');
-  assert.equal(CT.unshown(review('Command declined by auto-review: touch a.txt', 'failed', 'Why it was denied\nNot asked for')), false, 'denied');
-  assert.equal(CT.unshown(review('Auto-review timed out', 'failed')), false, 'without a decision');
-  /* The page. */
+test("automatic review draws no row of its own, as Codex's page and the Claude Code panel draw none: not for an action it allows, nor for a command it denies, whose row says it was declined", () => {
+  const reviewed = approvals.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r1', targetItemId: 'exec-1', review: { status: 'approved' }, action: { type: 'command', command: 'ls' } });
+  assert.equal(reviewed.detail.targetItemId, 'exec-1', 'the engine names the call it reviewed');
+  const calls = new Set(['exec-1']);
+  assert.equal(CT.unshown(review(...APPROVED)), true, 'approved');
+  assert.equal(CT.unshown(review(...DECIDING)), true, 'while it decides');
+  assert.equal(CT.unshown(review(...DENIED), calls), true, 'a command it denied, whose call has its row');
+  assert.equal(CT.unshown(review(...DENIED), new Set()), false, 'one whose call has no row keeps its own');
+  assert.equal(CT.unshown(review(...NET), calls), false, 'as does a denied action with no row of its own');
+  assert.equal(CT.unshown(review('Auto-review timed out', 'failed'), calls), false, 'and one without a decision');
+  assert.deepEqual([...CT.callIds([{ kind: 'tool', toolId: 'exec-1' }, { kind: 'other', id: 'x' }])], ['exec-1']);
+  /* The page: the call's row, and the reviews' rows. */
   const log = el('div', 'log');
   log.root = true;
-  const rows = [review('Auto-review approved', 'done'), review('Command declined by auto-review: touch a.txt', 'failed', 'Why it was denied\nNot asked for')].map((it, n) => {
-    const r = { el: el('div', 'tool other tl'), head: el('div', 'tool-head'), name: el('span', 'tool-name', it.title), summary: el('span', 'tool-summary'), item: { ...it, id: `autoReview:r${n}` } };
+  const row = (it, cls = 'tool other tl') => {
+    const r = { el: el('div', cls), head: el('div', 'tool-head'), name: el('span', 'tool-name', it.title || it.name), summary: el('span', 'tool-summary'), item: it };
     r.head.append(r.name, r.summary);
     r.el.append(r.head);
     log.append(r.el);
     return r;
-  });
+  };
+  const call = row({ kind: 'tool', id: 'i1', toolId: 'exec-1', turn: 't', name: 'shell', state: 'error', at: 2 }, 'tool tl');
+  const rows = [call, row({ ...review(...APPROVED), id: 'autoReview:r0' }), row({ ...review(...DENIED), id: 'autoReview:r1' }), row({ ...review(...NET), id: 'autoReview:r2' })];
   const page = CT.create({ el, icon, entries: () => rows, head: () => null, now: () => 0 });
-  for (const r of rows) page.paintOther(r, r.item);
+  for (const r of rows.slice(1)) page.paintOther(r, r.item);
   page.paintTimeline();
-  assert.ok(rows[0].el.classList.contains('cx-unshown'), 'the approval is not drawn');
-  assert.ok(!rows[1].el.classList.contains('cx-unshown'), 'the denial is');
-  assert.equal(findAll(log, /\bcx-review-words\b/).filter((w) => !w.closest('.cx-unshown')).map((w) => w.textContent).join(), 'Requires explicit authorization');
+  const shown = () => rows.filter((r) => !r.el.classList.contains('cx-unshown')).map((r) => r.item.id);
+  assert.deepEqual(shown(), ['i1', 'autoReview:r2'], "the call's row stands, and the denial of an action with no row of its own");
   /* chat.js draws a row again with its classes written anew (fillOther), without the log being drawn again: a review
-     that reached its verdict while its turn runs. */
+     that reaches its verdict while its turn runs. */
   const refill = (r, it) => { r.item = it; r.el.className = `tool other tl state-${it.state}`; page.paintOther(r, it); };
-  refill(rows[0], { ...review('Auto-review approved', 'done'), id: 'autoReview:r0' });
-  assert.ok(rows[0].el.classList.contains('cx-unshown'), 'an approval drawn again is still not drawn');
-  const late = { r: { el: el('div', 'tool other tl'), head: el('div', 'tool-head'), name: el('span', 'tool-name'), summary: el('span', 'tool-summary') } };
-  late.r.head.append(late.r.name, late.r.summary);
-  late.r.el.append(late.r.head);
-  log.append(late.r.el);
-  rows.push(late.r);
-  refill(late.r, { ...review('Auto-reviewing', 'running', 'touch a.txt\nChecking whether this action can proceed'), id: 'autoReview:r2' });
+  refill(rows[1], { ...review(...APPROVED), id: 'autoReview:r0' });
+  assert.ok(rows[1].el.classList.contains('cx-unshown'), 'an approval drawn again is still not drawn');
+  const late = row({ ...review(...DECIDING, { targetItemId: 'exec-2' }), id: 'autoReview:r3' });
+  rows.push(late);
+  page.paintOther(late, late.item);
   page.paintTimeline();
-  assert.ok(late.r.el.classList.contains('cx-unshown'), 'nor one still deciding');
-  refill(late.r, { ...review('Command declined by auto-review: touch a.txt', 'failed', 'Why it was denied\nNot asked for'), id: 'autoReview:r2' });
-  assert.ok(!late.r.el.classList.contains('cx-unshown'), 'one that then denies its action is drawn at once');
+  assert.ok(late.el.classList.contains('cx-unshown'), 'nor one still deciding');
+  refill(late, { ...review(...DENIED, { targetItemId: 'exec-2' }), id: 'autoReview:r3' });
+  assert.ok(!late.el.classList.contains('cx-unshown'), 'one that denies a call with no row yet is drawn at once');
+  rows.push(row({ kind: 'tool', id: 'i2', toolId: 'exec-2', turn: 't', name: 'shell', state: 'error', at: 4 }, 'tool tl'));
+  page.paintTimeline();
+  assert.ok(late.el.classList.contains('cx-unshown'), 'and put away once its call has its row');
 });
