@@ -35,8 +35,9 @@ EXTRA_DEFAULTS = {
     # against the lower one too (refresh-work-plan.py).
     "compactTokenLimit": 0,
     # True while the extension's token mode is Interface features, which tells Codex not to load the plugin. Codex goes
-    # on running the hooks of a conversation that loaded the plugin before, so a note with no setting of its own
-    # (tell-supervisor.py) reads this to add nothing, as the other hooks do through the settings the mode turns off.
+    # on running the hooks of a conversation that loaded the plugin before, so the notes with no setting of their own
+    # read this to add nothing (tell-supervisor.py, and run-event.py for the note on a message from another
+    # conversation), as the other hooks do through the settings the mode turns off.
     "unloaded": False,
 }
 

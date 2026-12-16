@@ -7,9 +7,10 @@
  * The token mode in a Codex conversation that is already open. Such a conversation goes on running the plugin's hooks
  * after Interface features tells Codex not to load the plugin, so each hook that adds text reads the plugin's
  * config.json, which Agent Tower rewrites at each change of mode (src/engines/codex/plugin.js settingsValues). From the
- * next message the supervisor note (tell-supervisor.py) is left out in Interface features, as nothing is added in a
- * Claude Code conversation then, and comes back in every other mode. The modes are written here by the extension's own
- * code, in the order a user may choose them: All, Interface, All again, Essential, Custom.
+ * next message the supervisor note (tell-supervisor.py) and the note on a message from another conversation
+ * (tell-message-from.py, which run-event.py runs) are left out in Interface features, as nothing is added in a Claude
+ * Code conversation then, and come back in every other mode. The modes are written here by the extension's own code, in
+ * the order a user may choose them: All, Interface, All again, Essential, Custom.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -53,4 +54,16 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(seen, [['all', true, true, 0], ['interface', false, false, 2], ['all', true, true, 0], ['essential', true, true, 0], ['custom', true, true, 0]],
     'in an open Codex conversation, Interface features leaves out the supervisor note, for the supervised conversation and for its supervisor, '
     + 'from the next message: the hook adds nothing; back in All features it comes again from the next message, and Essential features and Custom keep it');
+
+  /* A turn that brings a message from the supervisor, as Agent Tower types one in (messaging.first_line). */
+  const relayed = `Message from "Release supervisor" (codex:${S}), not from the user:\nCheck the build.`;
+  const told = [];
+  for (const mode of ['all', 'interface', 'all', 'essential', 'custom']) {
+    plugin.writeSettings(codexHome, plugin.settingsValues({ mode }));
+    const text = added('run-event.py', turn(M, relayed));
+    told.push([mode, /^You received a message from another conversation in this turn/.test(text), text === '']);
+  }
+  eq(told, [['all', true, false], ['interface', false, true], ['all', true, false], ['essential', true, false], ['custom', true, false]],
+    'a turn that brings a message from another conversation gets no note about it in Interface features, and nothing else is added to it either; '
+    + 'in All features again, Essential features and Custom it gets the note');
 };
