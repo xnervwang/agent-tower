@@ -45,7 +45,13 @@ SOURCE_ID = "claude-code"
 DATA_ENV = ("CLAUDE_PLUGIN_DATA",)
 FALLBACK = os.path.join(claude_data.config_dir(), "plugins", "data", _named("dataFolder", claude_data.NAME))
 
-EXTRA_DEFAULTS = {}
+EXTRA_DEFAULTS = {
+    # True while the extension's token mode is Interface features, which tells Claude Code not to load the plugin. A
+    # claude program that loaded it before goes on running its hooks until it is started again, so the notes with no
+    # setting of their own read this to add nothing (steward.py, and run-event.py for the note on a message from
+    # another conversation), as the other hooks do through the settings the mode turns off.
+    "unloaded": False,
+}
 
 # The shape of a session id: a UUID, in hex with hyphens. plan_common.py reads plans by this pattern, so it must not
 # match any other file in the data directory.

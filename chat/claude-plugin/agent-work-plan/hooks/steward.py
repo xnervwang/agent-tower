@@ -11,8 +11,9 @@ state of each; for a managed conversation, name its lead, the one steward that a
     python3 steward.py --key <key> [--list] [<plugin data directory>]
 
 Claude Code runs it as a hook: it takes the conversation's session id from the hook's input and prints the hook's
-output. The plugins of Codex and OpenCode run it with --key, the key of their conversation ("codex:<thread>",
-"opencode:<session id>"; a Claude Code session id works too), and it prints the text alone, or nothing, for them to
+output, or nothing while the plugin's config.json says `unloaded` (the token mode's Interface features). The plugins
+of Codex and OpenCode run it with --key, the key of their conversation ("codex:<thread>", "opencode:<session id>"; a
+Claude Code session id works too), and it prints the text alone, or nothing, for them to
 add to the turn. The table is read from Agent Tower's supervisors folder (steward_table.claude_data_dir()), and the
 directory given is that agent's own, where its plans and their compaction marks are. A Claude Code conversation's plan is where the table recorded it, else
 in the folder of Claude Code's plans (steward_table.claude_plans()). The words that name what a
@@ -82,8 +83,8 @@ import shlex  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import (  # noqa: E402
-    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, listed, model_name, read_model, read_payload, side_file,
-    utf8_output, write_quietly,
+    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, listed, model_name, read_model, read_payload, settings,
+    side_file, utf8_output, write_quietly,
 )
 from proc_alive import alive, claude_record_elsewhere, here  # noqa: E402
 import agent_states  # noqa: E402
@@ -611,6 +612,10 @@ def main(argv=None):
     if not SESSION_NAME.match(sid):
         return 0
     plans = data_dir()
+    # The note has no setting of its own; the token mode's Interface features turns it off (plan_agent.py `unloaded`).
+    # Nothing is recorded meanwhile, so the turn after the mode changes back is told as if this one had not happened.
+    if settings(plans).get("unloaded"):
+        return 0
     text = turn_text(sid, steward_table.supervisors_dir(plans), plans)
     if text:
         print(json.dumps({"hookSpecificOutput": {
