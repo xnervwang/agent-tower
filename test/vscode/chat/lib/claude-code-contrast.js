@@ -16,13 +16,16 @@
  * against the colour worked out here for its kind, from the colour the theme gives it as the extension reads it
  * (src/host/claude-code-colors.js) and the page's background and well as the page resolves them; and some of them are
  * in a colour other than the theme's. The row and the block are checked again in the dark theme the window started in
- * and in the two high contrast themes.
+ * and in the two high contrast themes. Last, the light theme is given a grey editor text colour that stands out too
+ * little: the text of code's colour the page sets is the one that grey is taken to.
  */
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 
 const MESSAGE = '[turn:claude-code-contrast] Write the limits.';
+/* An editor text colour that stands out from a light page less than 4.5 times. */
+const GREY = '#8c8c8c';
 
 /* The colours of code as they are weighed, worked out from the panel's rule, apart from the page's own working. */
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -71,7 +74,8 @@ function readPage(has) {
   const block = [...document.querySelectorAll('#log .msg.reply pre code')].find((b) => /(^|\s)language-js(\s|$)/.test(b.className)) || null;
   return {
     theme: document.body.dataset.vscodeThemeId || '', kind: document.body.dataset.vscodeThemeKind || '',
-    bg: style.getPropertyValue('--at-bg').trim(), well: style.getPropertyValue('--cc-well').trim(), fg: style.getPropertyValue('--vscode-editor-foreground').trim(),
+    bg: style.getPropertyValue('--at-bg').trim(), well: style.getPropertyValue('--cc-code-well').trim(), fg: style.getPropertyValue('--vscode-editor-foreground').trim(),
+    codeFg: document.body.style.getPropertyValue('--cc-code-foreground').trim(),
     set: Array.from(document.body.style).filter((p) => p.startsWith('--cc-code-')).length,
     card: piecesOf(card), row: piecesOf(row), block: piecesOf(block),
   };
@@ -137,6 +141,8 @@ async function run(t) {
   };
   const kindsOk = (s) => !!s.colors && Object.keys(s.colors).length === 26;
   let changedTheme = false;
+  let customized = false;
+  let customWas;
   try {
     changedTheme = true;
     await setTheme(light);
@@ -188,9 +194,29 @@ async function run(t) {
           expect: 'The window in the high contrast theme, black with bright edges. The Write row of limits.js and the reply\'s code block: the code in the theme\'s bright colours on black, the comment, the keywords, 10 and the strings each in a colour of its own, all of them easy to read. Not: a dark or dim colour on the black, or the code all in one colour.' });
       }
     }
+
+    // CC4. The light theme with a grey editor text colour that stands out too little: the text of code takes the
+    // colour that colour is taken to.
+    customWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorCustomizations").globalValue;');
+    customized = true;
+    await call('await vscode.workspace.getConfiguration("workbench").update("colorCustomizations", arg, vscode.ConfigurationTarget.Global); return true;',
+      { [`[${light}]`]: { 'editor.foreground': GREY } });
+    await setTheme(light);
+    const g = await settled(light, false);
+    const x4 = await until(async () => { const y = await read(); return y && y.theme === light && y.fg.toLowerCase() === GREY && y.codeFg ? y : null; }, 15000, 300) || await read();
+    const want4 = g.ground ? weighed(g.ground, GREY) : null;
+    check(!!want4 && same(x4.codeFg, want4) && !same(x4.codeFg, [...channels(GREY).slice(0, 3).map((v) => Math.round(v * 255)), 1]),
+      `with the editor's text colour ${GREY} in the light theme, the page sets the text of code in the colour it is taken to`, { fg: x4.fg, set: x4.codeFg, want: want4, bg: x4.bg, well: x4.well });
+    await call('await vscode.workspace.getConfiguration("workbench").update("colorCustomizations", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
+      customWas === undefined ? null : customWas);
+    customized = false;
     await setTheme(themeWas);
     changedTheme = false;
   } finally {
+    if (customized) {
+      await call('await vscode.workspace.getConfiguration("workbench").update("colorCustomizations", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
+        customWas === undefined ? null : customWas).catch(() => {});
+    }
     if (changedTheme) await setTheme(themeWas).catch(() => {});
     await t.page.mouse.move(5, 5).catch(() => {});
     await conv.close();

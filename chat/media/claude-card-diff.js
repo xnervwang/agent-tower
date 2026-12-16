@@ -558,14 +558,15 @@
     return `rgb(${step.map((v) => Math.round(v * 255)).join(', ')})`;
   }
   /* The ground the colours of code are weighed against, as the panel weighs them: the page's background (--at-bg: the
-     editor's in a tab, the side bar's elsewhere) under the page's well (--cc-well), wherever on the page the code is;
-     null when the page's style cannot be read or neither of the two covers the other. */
+     editor's in a tab, the side bar's elsewhere) under the well the panel lays there (--cc-code-well,
+     media/claude-card-diff.css), wherever on the page the code is; null when the page's style cannot be read or
+     neither of the two covers the other. */
   function groundOf(view, body) {
     let style = null;
     try { style = view && typeof view.getComputedStyle === 'function' ? view.getComputedStyle(body) : null; } catch (_) { style = null; }
     if (!style) return null;
     const page = channelsOf(style.getPropertyValue('--at-bg'));
-    const well = channelsOf(style.getPropertyValue('--cc-well'));
+    const well = channelsOf(style.getPropertyValue('--cc-code-well'));
     return page ? laidOver(page, well || [0, 0, 0, 0]) : null;
   }
   /* A colour named by a word ("green") written in hex, as a canvas reads it; any other as it is. */

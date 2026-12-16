@@ -34,7 +34,7 @@ function declared(css, sel) {
 const DARK = declared(CSS, 'body');
 const LIGHT = new Map([...DARK, ...declared(CSS, 'body.vscode-light, body.vscode-high-contrast-light')]);
 /* A ground from the page's background and well, as groundOf reads them. */
-const groundFrom = (bg, well) => CD.groundOf({ getComputedStyle: () => ({ getPropertyValue: (k) => ({ '--at-bg': bg, '--cc-well': well })[k] || '' }) }, {});
+const groundFrom = (bg, well) => CD.groundOf({ getComputedStyle: () => ({ getPropertyValue: (k) => ({ '--at-bg': bg, '--cc-code-well': well })[k] || '' }) }, {});
 const LIGHT_TAB = groundFrom('#ffffff', '#00000008');
 const DARK_TAB = groundFrom('#1f1f1f', '#ffffff0b');
 const rgb = (g) => g.map((v) => Math.round(v * 255));
@@ -75,7 +75,7 @@ function page(sheet, { canvas = true } = {}) {
     set: () => Object.fromEntries([...inline].filter(([k]) => k.startsWith('--cc-code-'))),
   };
 }
-const withGround = (sheet, bg, well, fg) => new Map([...sheet, ['--at-bg', bg], ['--cc-well', well], ['--vscode-editor-foreground', fg]]);
+const withGround = (sheet, bg, well, fg) => new Map([...sheet, ['--at-bg', bg], ['--cc-code-well', well], ['--vscode-editor-foreground', fg]]);
 const ALL = (over) => Object.fromEntries(CD.KINDS.filter((k) => k !== 'foreground').map((k) => [k, Object.prototype.hasOwnProperty.call(over, k) ? over[k] : '#000000']));
 
 test('a colour that stands out 4.5 times from the ground is itself, one from 1.5 up is taken towards black or white, one under is the text\'s', () => {
@@ -110,6 +110,10 @@ test("the ground is the page's background under its well; none when that cannot 
   assert.equal(groundFrom('', '#ffffff0b'), null, 'nor a background the page does not have');
   assert.equal(groundFrom('oklab(0.2 0 0)', '#ffffff0b'), null, 'nor one in a form not read');
   assert.deepEqual(rgb(groundFrom('#1f1f1f', '')), [31, 31, 31], 'no well is none');
+  const side = groundFrom('#fafafd', '#ffffff');
+  assert.deepEqual(rgb(side), [255, 255, 255], "a light page in the side bar: the editor's background is its well");
+  assert.equal(CD.fitted(side, '#098658'), '#098658', "and there Light+'s number stands out enough as it is, as the panel draws it there");
+  assert.equal(CD.fitted(side, '#267f99'), '#267f99');
   assert.equal(CD.groundOf(null, {}), null, 'and no window to read the page in is no ground');
   assert.equal(CD.groundOf({ getComputedStyle: () => { throw new Error('gone'); } }, {}), null);
   assert.deepEqual(CD.channelsOf('#abcd').map((v) => Math.round(v * 255)), [170, 187, 204, 221]);
@@ -192,6 +196,9 @@ test('the page weighs the colours against its own background and well, the cards
     'body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast:not([data-agent="Codex"])']) {
     assert.ok(declared(LOOK, sel).has('--cc-well'), `the page's well, ${sel}`);
   }
+  assert.equal(DARK.get('--cc-code-well'), 'var(--cc-well, transparent)', "the colours are weighed against the page's well");
+  assert.equal(declared(CSS, ':root:not([data-place="tab"]) body.vscode-light').get('--cc-code-well'), 'var(--vscode-editor-background, transparent)',
+    "but in a light theme's side bar against the editor's background, the panel's well there");
   for (const k of CD.KINDS) {
     assert.match(CSS, new RegExp(`:is\\(\\.perm-diff\\.cc-card, \\.tool-diff\\.cc-row, \\.md pre code\\) \\.cc-code-${k} \\{ color: var\\(--cc-code-${k}\\); \\}`),
       `the cards, the rows and the code blocks take the colour set for ${k}`);
