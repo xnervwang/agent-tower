@@ -56,6 +56,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   {
+    /* The runner itself cannot be started (its Node is not there): the host's log says so, naming the program. */
+    const said = [];
+    const broken = createRunners({ d: dirs(tmp('runner-start-error-node')), node: path.join(base, 'no-node'), log: (l) => said.push(l) });
+    await events(broken.spawn(process.execPath, ['-e', '0'], { cwd: base, env: process.env }));
+    eq(said.some((l) => /^node \(runner [0-9a-f]+\) did not start after \d+ ms: spawn .*no-node ENOENT$/.test(l)), true,
+      "a runner that cannot be started is in the host's log, with its program, the runner and how long it was waited for");
+  }
+
+  {
     const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
     const engine = createEngine({ channels: () => [{ name: 'Bad', program: noInterp, args: [], env: {} }], env: { PATH: path.join(base, 'empty-path') },
       home: tmp('runner-start-error-home'), storageDir: tmp('runner-start-error-store'), spawn: runners.spawn, log: () => {} });

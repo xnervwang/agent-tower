@@ -31,6 +31,8 @@ const { runnerDirs, RUNNER_PROTOCOL } = require('./dirs');
 const { privateDir, readJson, writeAtomic } = require('./files');
 
 const START_MS = 15000;
+/* How long a program may take to start before the host's log says so. */
+const SLOW_START_MS = 5000;
 const STOP_GRACE_MS = 10000;
 const CHECKPOINT_FORMAT = 1;
 /* How long a runner asked to start another program has to say whether it did. */
@@ -266,7 +268,10 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     child.runnerId = id;
     child.checkpointFile = rd.checkpoint;
     const key = crypto.randomBytes(32).toString('hex');
+    const name = path.basename(String(command));
+    const asked = Date.now();
     const fail = (e) => {
+      log(`${name} (runner ${id}) did not start after ${Date.now() - asked} ms: ${(e && e.message) || e}`);
       const h = child.hub;
       if (h && h.settle && !h.members.size) h.settle(false);
       left(id);
@@ -303,6 +308,8 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
         }
         follow(0);
         for (const msg of child.queue.splice(0)) conn.send(msg);
+        /* A start this slow is worth a line: what was written to the program meanwhile waited for it. */
+        if (Date.now() - asked >= SLOW_START_MS) log(`${name} (runner ${id}, process ${child.pid}) started ${Date.now() - asked} ms after it was asked for`);
         child.emit('spawn');
       }, (e) => { if (Date.now() > until) fail(e); else setTimeout(attempt, 100); });
     };
@@ -328,6 +335,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       hub.slots += 1;
       child.hub = hub;
       carryInto(hub, rd.dir, spec, env).then((r) => {
+        if (r === 'unknown') log(`${name} (runner ${id}): the runner asked to start it too did not answer; looking for it as started`);
         if (child.exitCode !== null) return;
         if (r === 'refused') { leaveHub(child); own(); } else begin();
       }, () => { leaveHub(child); own(); });

@@ -6,7 +6,9 @@
 /*
  * The restart command while a Claude Code conversation's message is written to its program and not yet taken by it
  * (takenSignal: no userMessageTaken has come): the next host knows the message, so the window's second try gets the end
- * of the turn the program runs, not an answer that it is over; the message reaches the engine once. In temporary folders, with the fake engine of
+ * of the turn the program runs, not an answer that it is over; the message reaches the engine once. The host's log
+ * says that the message came, with its length and not its words, that the next host had it already, and how long the
+ * requests waited for what the host before left. In temporary folders, with the fake engine of
  * test/fake-host-engine.js standing for Claude Code's.
  */
 const path = require('path');
@@ -41,10 +43,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const reopen = fr.engine.session;
   fr.engine.session = async (...a) => counted(await reopen(...a));
   fr.engine.suspend = async () => {};
-  fr.engine.adopt = async () => ({ conversations: [...fr.live.values()].map((conv) => ({ conv })), start() {} });
+  /* The next host takes the conversation on only once the check lets it, so that the window's requests wait for it. */
+  let letAdopt = () => {};
+  const adoptGate = new Promise((r) => { letAdopt = r; });
+  fr.engine.adopt = async () => { await adoptGate; return { conversations: [...fr.live.values()].map((conv) => ({ conv })), start() {} }; };
   const made = [];
+  const logs = [];
   const host = () => {
-    const h = createHost({ d: rd, version: 't', log: () => {}, idleConversationMs: 600000, idleHostMs: 600000,
+    const n = made.length;
+    const h = createHost({ d: rd, version: 't', log: (l) => logs.push({ host: n, line: l }), idleConversationMs: 600000, idleHostMs: 600000,
       makeBackend: () => createRouter({ engines: { claude: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fr.engine }) }),
       onExit: () => { h.exited = true; } });
     made.push(h);
@@ -63,6 +70,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const perm = await until(() => seen.find((e) => e.type === 'permission'));
     const restarted = await background.restartBackground({ confirm: async () => true, tell: () => {}, askHost: (method, params) => remote.askHost(method, { d: rd, params }) });
     await until(() => made[0] && made[0].exited);
+    const waited = !!(await until(() => logs.some((x) => x.host === 1 && /^a window's \w+ waits until what an earlier host left is taken on or stopped$/.test(x.line)), 10000));
+    letAdopt();
     const key = `claude:${c.id}`;
     const rec2 = await until(() => made[1] && made[1].records.get(key));
     /* The second try waits on the turn the next host took on; the permission is answered there, and the turn ends. */
@@ -73,6 +82,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([restarted, !!rec2, sent, waits, end && end.type, end && end.reason], [true, true, ['private words of the user\nask'], true, 'turnEnd', 'endTurn'],
       'restarting while a message is written to the program and not yet taken by it: the next host knows the message, the window\'s second try gets the end of the turn the program runs, and the message reached the engine once');
 
+    const lines = (n) => logs.filter((x) => x.host === n).map((x) => x.line);
+    eq([lines(0).some((l) => /: message [0-9a-f]+ from a window, 29 characters$/.test(l)), logs.some((x) => x.line.includes('private words'))], [true, false],
+      "the host's log names a window's message by its id and length, never by its words");
+    eq(lines(1).some((l) => /: message [0-9a-f]+ came again from a window; an earlier host took it, so it is not sent again$/.test(l)), true,
+      "the next host's log says the window's second try was one the host before took");
+    eq([waited, lines(1).some((l) => /^\d+ request\(s\) waited up to \d+ ms for what an earlier host left: .*attach x\d/.test(l))], [true, true],
+      "the next host's log says how long the windows' requests waited for what the host before left, and which ones");
   } finally {
     await w.dispose();
     for (const h of made) { try { await h.close(); } catch (_) { /* closed */ } }
