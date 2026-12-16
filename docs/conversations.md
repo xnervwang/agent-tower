@@ -6,7 +6,7 @@ The **Conversations** sidebar shows this workspace's Claude Code, Codex and Open
 
 ## Open the sidebar
 
-Click `Agent Tower - Conversations` in the activity bar. Its icon is a control tower, above the Agent Tower icon for the **Work plan** view. The icon's badge counts the conversations in this project that are waiting for you, those with a red dot or red ring, including conversations from agents you hide in the list.
+Click `Agent Tower - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Tower icon for the **Work plan** view. The icon's badge counts the conversations in this project that are waiting for you, those with a red dot or red ring, including conversations from agents you hide in the list.
 
 Hover over the icon to see the count as text, for example `3 conversations need you`. The [status bar count](notifications.md#the-status-bar-count) covers every project on this machine.
 
