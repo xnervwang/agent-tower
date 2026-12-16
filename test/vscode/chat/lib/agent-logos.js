@@ -448,7 +448,10 @@ async function run(t) {
       if (key === 'claude light') return shot('agent-logos-20-empty-look-claude-light', opts);
       return shot('agent-logos-21-empty-look-claude-hc', opts);
     };
+    /* One editor group, so that the new conversation opens in the one the layout below puts at the left. */
+    const oneGroup = () => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{}] }); return true;').catch(() => {});
     for (const [agent, command] of [['claude', 'newClaudeConversation'], ['codex', 'newCodexConversation'], ['opencode', 'newOpenCodeConversation']]) {
+      await oneGroup();
       const known = ((await tabs()) || []).map((x) => x.id);
       await call(`return vscode.commands.executeCommand("agentTower.chat.${command}");`);
       const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
@@ -490,7 +493,7 @@ async function run(t) {
       }
       await closeTab(id);
     }
-    await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{}] }); return true;').catch(() => {});
+    await oneGroup();
   } finally {
     for (const id of made) await closeTab(id);
     await w.close().catch(() => {});
