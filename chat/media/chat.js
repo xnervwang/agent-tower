@@ -2581,6 +2581,9 @@
      answering it (claude-request-card.js). The host says what a review in the diff tab left of a change ('diffReview'),
      kept by request until the request is answered. */
   const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
+     its folder cut at its start (tool-file-row.js). */
+  const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
   const diffReviews = new Map();
   if (RC) {
     window.addEventListener('message', (e) => {
@@ -5373,6 +5376,7 @@
         entry.summary = el('span', 'tool-summary');
         entry.dir = el('span', 'tool-dir');
         entry.dir.hidden = true;
+        if (FR) entry.dirWords = FR.folderBox(entry.dir, document);
         entry.from = el('span', 'from-sub');
         entry.state = el('span', 'tool-state');
         entry.exit = el('span', 'exit-code');
@@ -5426,6 +5430,7 @@
           entry.reqFold = requestFold(entry);
           entry.state.after(entry.reqFold);
         }
+        if (FR) FR.lead(entry.name, entry.summary, document);
         entry.bodyBox = el('div', 'tool-body');
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
@@ -6382,7 +6387,8 @@
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
         const parts = where && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
         put(entry.summary, parts ? parts.name + parts.rest : said);
-        put(entry.dir, parts ? parts.dir : '');
+        if (entry.dirWords) FR.paintFolder(entry.dir, entry.dirWords, parts ? parts.dir : '', !!parts && FR.isWhole(item.file.path, where));
+        else put(entry.dir, parts ? parts.dir : '');
         entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
         /* A web fetch's address is a link, in the colour of links, that opens the page outside the editor, as on the

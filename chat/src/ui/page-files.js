@@ -53,6 +53,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-extras.css'],
   ['media', 'claude-permission-mode.css'],
   ['media', 'claude-tool-notes.css'],
+  /* A file's call row on a Claude Code or OpenCode page, after chat.css, whose rules for the row's parts it replaces. */
+  ['media', 'tool-file-row.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -83,6 +85,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
   ['media', 'claude-tool-notes.js'],
+  ['media', 'tool-file-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
