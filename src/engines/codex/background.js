@@ -44,6 +44,9 @@
  * (ctx.codexSettings().detachedEndNotices, which the token mode decides), its end is written down for its conversation
  * (src/engines/codex/left-ends.js), open here or not, and the conversation is told with a turn of its own
  * (sendNotice()) once it is open here and idle, at most once every BATCH_MS; ends that come meanwhile wait for the next.
+ * Ends that come close together go in one notice, as the Claude engine's do (src/engines/claude/notices.js): it waits
+ * until BATCH_QUIET_MS have passed since the latest end written down for the conversation, or BATCH_MAX_MS since the
+ * oldest, so that commands a script stops one after another open one turn, not one each.
  * This extension did not start the process, so its exit code cannot be known. A `claude --bg` session a conversation
  * launched is told the same way when it finishes, fails, is stopped, dies or waits for an answer, unless the
  * conversation stopped it itself (claude-left.js signature(), stoppedBy()); the states last seen are kept in the same
@@ -97,6 +100,9 @@ const SHARE_FORMAT = 2;
 /* A reading's file is read again at most this often for the rows of one listing. */
 const SHARED_READ_MS = 1000;
 const BATCH_MS = 60000;
+/* A conversation's ends are told once none has come for BATCH_QUIET_MS, or BATCH_MAX_MS after the oldest. */
+const BATCH_QUIET_MS = 15000;
+const BATCH_MAX_MS = 60000;
 const POLL_MS = 100;
 /* The reading and the check before a stop compute a start time the same way; the slack covers only rounding. */
 const START_SLACK_MS = 1000;
@@ -329,6 +335,13 @@ function span(ms) {
 /* The words a notice starts with (src/engines/codex/conversation.js NOTICE_HEAD), read when the first notice is made:
    the worker thread never makes one. */
 const noticeHead = () => require('./conversation').NOTICE_HEAD;
+
+/* When the ends `list` written down for a conversation (left-ends.js waiting(), each with its `at`) are due to be told:
+   BATCH_QUIET_MS after the latest, or BATCH_MAX_MS after the oldest, whichever is sooner. */
+function dueAt(list) {
+  const ats = list.map((e) => Number(e.at) || 0);
+  return Math.min(Math.max(...ats) + BATCH_QUIET_MS, Math.min(...ats) + BATCH_MAX_MS);
+}
 
 /* The notice for `ends`, [{ pid, startedAt, endedAt, command }]: what it is, then a line for each command. */
 function noticeText(ends) {
@@ -787,15 +800,17 @@ function create(api) {
     if (key !== s.key) { s.key = key; fire(id); if (typeof api.fireSessions === 'function') api.fireSessions({ sessionId: id }); }
   }
 
-  /* Sends the ends written down for conversation `id` in one notice of each kind, once it is open here and idle and
-     BATCH_MS has passed since its last notice of that kind. Its next turn's end tries again. */
+  /* Sends the ends written down for conversation `id` in one notice of each kind, once it is open here and idle, the
+     ends are due (dueAt()) and BATCH_MS has passed since its last notice of that kind. The timer and its next turn's end
+     try again. */
   const telling = new Set();
   async function tell(id, store, text) {
     const conv = convOf(id);
     const mark = `${id}:${store === ends ? 'd' : 'b'}`;
     if (disposed || !conv || typeof conv.sendNotice !== 'function' || telling.has(mark)) return;
     if ((conv.status !== 'idle' && conv.turnRunning !== false) || now() - store.sentAt(id) < BATCH_MS) return;
-    if (!(store.waiting().get(id) || []).length) return;
+    const pending = store.waiting().get(id) || [];
+    if (!pending.length || now() < dueAt(pending)) return;
     telling.add(mark);
     try {
       const c = store.claim(id);
@@ -1023,4 +1038,4 @@ if (!isMainThread && workerData && workerData.mark === WORKER_MARK) {
 }
 
 module.exports = { create, scanThreads, commandProcesses, HOVER_WORDS, KINDS, ownedProcess, stopProcess, stopSession, noticeText, isCodexExec, envValue,
-  LEFT_EVERY_MS, SHARE_MS, IDLE_SHARE_MS, QUIET_MS, BATCH_MS, KEEP_MS };
+  LEFT_EVERY_MS, SHARE_MS, IDLE_SHARE_MS, QUIET_MS, BATCH_MS, BATCH_QUIET_MS, BATCH_MAX_MS, KEEP_MS };
