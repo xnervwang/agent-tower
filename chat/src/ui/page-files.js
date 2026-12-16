@@ -82,6 +82,9 @@ const STYLES = Object.freeze([
   /* The count of a write's lines at its row's right before its result, after chat.css, whose colour for a running row's
      words it replaces. */
   ['media', 'claude-write-lines.css'],
+  /* A Claude Code Read's range after its file's name, after tool-file-row.css, whose rules for the row's words it adds
+     to. */
+  ['media', 'claude-read-lines.css'],
   /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
   ['media', 'claude-card-fill.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
@@ -167,6 +170,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-model-name.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
+  ['media', 'claude-read-lines.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   ['media', 'claude-command-cap.js'],

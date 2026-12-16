@@ -109,6 +109,7 @@ const path = require('path');
 const { createWork, durableJobs } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { patchOf } = require('./edit-patch');
+const { readLinesOf } = require('./read-lines');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { resumeFailure } = require('./channel-pin');
 
@@ -1192,6 +1193,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* The lines an Edit changed, numbered as in the file, for its row. */
       const patch = ev.isError ? null : patchOf(toolNames.get(id), meta);
       if (patch) ev.display = { patch };
+      /* The lines a Read gave, for the words at the end of its row (readLinesOf()). */
+      const lines = readLinesOf(toolNames.get(id), ev.content, meta, ev.isError);
+      if (lines) ev.display = { ...ev.display, lines };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
