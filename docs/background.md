@@ -1,0 +1,49 @@
+# Conversations in the background
+
+By default, Agent Tower runs Claude Code, Codex and OpenCode conversations in its own background process, so you can close the conversation's tab or the VS Code window and leave a turn running. To run conversations in the window, set `agentTower.chat.runInBackground` to `false`.
+
+![A closed conversation still working in the Conversations sidebar](../images/shots/background.png)
+
+## Close the tab or the window
+
+If you close a tab during a turn, you can still see the conversation marked as working in the **Conversations** sidebar. It appears as unread when the turn ends.
+
+Reloading the window, quitting VS Code or losing the Remote-SSH connection leaves the turn running. Its permission requests and questions wait for you. When you reopen the conversation or VS Code restores its tab, you can see what happened and answer them.
+
+## Stop the background conversations
+
+Run **Agent Tower: Stop Background Conversations** to see which conversations are busy. Confirm to stop all background conversations and the process. On Windows, run the command before you update VS Code.
+
+## After you update Agent Tower
+
+Reload the window. The background conversations move to the new version. A status bar message tells you when the move is complete or if it's waiting.
+
+Agent Tower postpones the move while a Codex conversation is busy. A conversation waiting for your answer still counts as busy.
+
+To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks for confirmation only if the restart would stop something, such as a Codex turn. Open chat tabs reconnect within seconds, and Claude Code and OpenCode turns keep running.
+
+## If the background process stops
+
+If the background process stops unexpectedly, the next window that needs it starts a new one. Any Claude Code or Codex turn in progress stops. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
+
+In an OpenCode tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. If you queued a message behind the turn, send it again because the queued message is lost.
+
+## Settings
+
+When you turn `agentTower.chat.runInBackground` on or off, select **Reload Window** in the notification to apply the change.
+
+With the setting off, closing a chat tab stops its turn for any of the three agents. Closing or reloading the window stops a running OpenCode or Codex turn. A Claude Code turn finishes, and you see the reply when you reopen the conversation.
+
+## Commands
+
+| Command | See |
+| --- | --- |
+| **Agent Tower: Stop Background Conversations** | [Stop the background conversations](#stop-the-background-conversations) |
+| **Agent Tower: Restart Background Host** | [After you update Agent Tower](#after-you-update-agent-tower) |
+
+## See also
+
+- [Chat pages](chat.md)
+- [Supervisor panel](supervisor.md)
+- [Supervisors in the background](supervisor.md#supervisors-in-the-background)
+- [Uninstall](uninstall.md#before-you-uninstall)
