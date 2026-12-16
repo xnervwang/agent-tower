@@ -162,7 +162,7 @@ async function run(t) {
         waiting(away || await read(), `${tag}, Ctrl+Shift+E with the menu open`);
         if (name === 'light' && away) {
           await shot('place-menu-keys-02-explorer-light', { features: ['claude-place-menu-keys'],
-            expect: `The window in ${tag} with the Explorer shown on the left, its title EXPLORER, and the Claude Code chat tab on the right with the request card still waiting, its second answer filled in the button colour. No menu of places over the card or anywhere in the chat.` });
+            expect: `The window in ${tag} with the Explorer shown on the left, headed Explorer over the workspace's files, and the Claude Code chat tab on the right with the request card still waiting, its second answer filled in the button colour. No menu of places over the card or anywhere in the chat.` });
         }
         if (!sideWas) await exec('workbench.action.closeSidebar');
       }
