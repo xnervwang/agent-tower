@@ -3501,6 +3501,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await until(async () => (await calls('codex')).some((c) => c[0] === 'goal.pause' && sameList(c[1], ['sl-run'])), 8000, 300), 'and goes to that agent');
     await slRowLoc(SLT.ask).click();
     check(!!await frontIs(SLT.ask), 'clicking a conversation opens it in a tab');
+    /* The list marks the row open here at its next refresh after the tab opens. */
+    await slWait((r) => (slFind(r, SLT.ask) || {}).stripe === 'here');
     await slRowLoc(SLT.ask).click({ button: 'right' });
     const openMenu = await slMenu();
     check(!!openMenu && openMenu[0] === 'Switch to Session' && !openMenu.includes('Resume Session') && !openMenu.includes('Open in Tab'),
