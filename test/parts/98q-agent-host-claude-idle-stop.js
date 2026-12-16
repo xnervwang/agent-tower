@@ -96,6 +96,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const soon = [alive(pid), host.records.has(key(id)), host.records.has(key(id)) ? host.records.get(key(id)).clients.size : -1];
       const stopped = await until(() => !alive(pid), IDLE + 8000, 100);
       const took = Date.now() - closedAt;
+      /* The engine hears of the exit from the runner a moment after the process is gone; the row is read once it has. */
+      await until(() => !host.records.has(key(id)) || !host.records.get(key(id)).conv.running(), 5000, 20);
       const row = await rowOf(id);
       const said = engineLog.find((l) => l.startsWith(`claude (pid ${pid}): the engine stops it:`)) || '';
       eq([a.seen.filter((e) => e.type === 'text').map((e) => e.delta).join(''), liveBefore, soon, !!stopped, took >= IDLE - 50, host.records.has(key(id)),
