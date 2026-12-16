@@ -176,17 +176,17 @@ test('the hovers of Codex\'s controls are in its tooltip\'s look: 16px round, 5p
 test('a header button\'s hover is centred 2px under it, and over it where the page has no room under it', () => {
   assert.equal(CH.TIP_GAP_MENU, 2);
   withPage({}, (p) => {
-    const btn = p.doc.body.querySelector('.cx-head-btn');
+    const btn = p.doc.body.querySelector('.cx-recent');
     const box = p.hover(btn);
     assert.equal(box.className, 'cx-tip cx-tip-codex');
-    assert.equal(box.textContent, 'More');
+    assert.equal(box.textContent, 'Chat history');
     /* The button is at [100, 400] 120 by 22; the box 160 by 40. */
     assert.equal(box.style.left, `${100 + 60 - 80}px`, 'its middle under the button\'s');
     assert.equal(box.style.top, `${422 + 2}px`, '2px under it');
     assert.equal(box.dataset.side, 'bottom');
   });
   withPage({ innerHeight: 450 }, (p) => {
-    const box = p.hover(p.doc.body.querySelector('.cx-head-btn'));
+    const box = p.hover(p.doc.body.querySelector('.cx-recent'));
     assert.equal(box.style.top, `${400 - 2 - 40}px`, 'over it, 2px from it');
     assert.equal(box.dataset.side, 'top');
   });

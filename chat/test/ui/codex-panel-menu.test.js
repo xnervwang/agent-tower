@@ -262,7 +262,6 @@ test('in a Codex tab, Rename in More names the thread in Codex by the title type
     rename.click();
     assert.ok(await until(() => requests().some((r) => r.method === 'thread/name/set' && r.params.threadId === TAB && r.params.name === NAME)), 'Codex is asked to name the thread');
     assert.equal(control.state.inputs.at(-1).prompt, 'A new title for this Codex conversation', 'from the box the tab\'s Rename Conversation opens');
-    control.state.answers.push(['Archive chat?', 'Archive']);
     p.more().click();
     const archive = p.row('Archive');
     assert.ok(archive, 'More lists Archive');
