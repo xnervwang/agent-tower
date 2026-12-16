@@ -4895,7 +4895,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
     const frameOf = (title) => until(async () => {
       for (const f of page.frames()) {
-        try { if (await f.evaluate((t) => { const h = document.querySelector('#body .who .t'); return !!h && h.textContent === t; }, title)) return f; } catch (_) { /* not that frame */ }
+        try { if (await f.evaluate((t) => { const h = document.querySelector('#body .who .t'); return !!h && (h.dataset.full || h.textContent) === t; }, title)) return f; } catch (_) { /* not that frame */ }
       }
       return null;
     }, 20000, 300);
@@ -4935,19 +4935,32 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'a Supervisor box at the top offers The conversation in front, chosen, and each conversation that can supervise as its title and agent', box);
       await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Managed by Release supervisor: 0, where the line is narrow with the title cut short by an ellipsis and the count kept, followed on the same line, or the next where it is narrow, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
+      /* Where the heading's line has no room for the whole title, the panel cuts it to the letters that fit: its box hides
+         no letter, the colon comes right after the ellipsis, and the whole title is its hover. */
+      const head = await f.evaluate(() => {
+        const t = document.querySelector('#body .who .t'), colon = document.querySelector('#body .who > span:last-child');
+        const r = document.createRange();
+        r.selectNodeContents(t);
+        return { text: t.textContent, full: t.dataset.full || t.textContent, hover: t.title, hidden: t.scrollWidth > t.clientWidth,
+          gap: Math.round((colon.getBoundingClientRect().left - r.getBoundingClientRect().right) * 10) / 10 };
+      });
+      check(head.full === 'Release supervisor' && !head.hidden && Math.abs(head.gap) <= 0.5
+        && (head.text === head.full ? !head.hover : head.text.endsWith('…') && head.full.startsWith(head.text.slice(0, -1)) && head.hover === head.full),
+      'the heading\'s title hides no letter in its box: whole, or cut to its first letters and an ellipsis with the colon right after it and the whole title as its hover', head);
       await f.click('input[data-key="codex:svp-a"]');
       const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);
       const stewards = await call(`${API} return api.stewardsOf('codex', 'svp-a');`);
       check(!!after && sameList((stewards || []).map((s) => [s.sessionId, s.lead, s.title]), [['svp-lead', true, 'Release supervisor']]),
         'a tick in the panel makes the conversation in front its lead supervisor, which the core\'s stewardsOf() reports', { after, stewards });
-      const count = await f.evaluate(() => document.querySelector('.who').textContent);
+      /* The heading's words with the whole title, which the panel may have cut short in a narrow line. */
+      const count = await f.evaluate(() => { const w = document.querySelector('.who').cloneNode(true), t = w.querySelector('.t'); if (t && t.dataset.full) t.textContent = t.dataset.full; return w.textContent; });
       check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the crown after the title; where the line is narrow the title is cut short by an ellipsis and the crown and the count stay. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('button[data-act="clear"]');
       await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
       /* Another supervisor chosen in the box: the panel is about it, and its ticks are its own. */
-      const heading = () => f.evaluate(() => (document.querySelector('#body .who .t') || { textContent: '' }).textContent);
+      const heading = () => f.evaluate(() => { const t = document.querySelector('#body .who .t'); return t ? t.dataset.full || t.textContent : ''; });
       await f.selectOption('select[data-subject]', 'codex:svp-b');
       /* The heading first: the rows read after it are of the same list or a later one. */
       const chosen = await until(async () => { if ((await heading()) !== 'Docs pass') return null; const r = await rows(); return r.length === 2 && r; }, 15000, 300);

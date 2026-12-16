@@ -301,7 +301,7 @@ p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
 .who{display:flex;align-items:baseline;flex:1 1 14em;min-width:0;white-space:nowrap;opacity:.85}.who>span:first-child,.who .crown{white-space:pre}
-.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .crown{flex:0 0 auto}
+.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto}
 .acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
@@ -336,7 +336,31 @@ function shell(content, nonce, cspSource) {
 const vscode = acquireVsCodeApi();
 /* A group's box shows a part of its conversations ticked as neither ticked nor clear, which only a property can say. */
 const mixed = () => { for (const b of document.querySelectorAll('input[data-mixed]')) b.indeterminate = true; };
-const apply = (html) => { document.getElementById('body').innerHTML = html; mixed(); };
+/* The heading's title, cut short where the line has no room for it: the letters that fit and an ellipsis, the colon
+   and count right after them, as a VS Code label cut with its count after it reads. Cut by the style alone, the title's
+   box keeps the room of the letters it hides, a gap before the colon; so it is cut here, and the whole title is its
+   hover. What fits is measured with the whole title in place first, the room its line leaves it. */
+const fitTitle = () => {
+  const t = document.querySelector('.who .t');
+  if (!t) return;
+  if (t.dataset.full === undefined) t.dataset.full = t.textContent;
+  const full = Array.from(t.dataset.full);
+  t.textContent = t.dataset.full;
+  t.classList.remove('cut');
+  t.removeAttribute('title');
+  if (t.scrollWidth <= t.clientWidth) return;
+  t.classList.add('cut');
+  let lo = 0, hi = full.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    t.textContent = full.slice(0, mid).join('') + '\\u2026';
+    if (t.scrollWidth <= t.clientWidth) lo = mid; else hi = mid - 1;
+  }
+  t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
+  t.title = t.dataset.full;
+};
+const apply = (html) => { document.getElementById('body').innerHTML = html; mixed(); fitTitle(); };
+window.addEventListener('resize', fitTitle);
 /* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
    close it under the pointer. A choice there blurs it, so the list for the choice is drawn at once. */
 let held = null;
@@ -345,6 +369,7 @@ const release = () => { if (held !== null && !picking()) { const h = held; held 
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') { if (picking()) held = e.data.html; else apply(e.data.html); } });
 document.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('select[data-subject]')) setTimeout(release, 0); });
 mixed();
+fitTitle();
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('select[data-subject]')) { held = null; vscode.postMessage({ type: 'subject', key: t.value }); t.blur(); return; }
