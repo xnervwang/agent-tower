@@ -95,9 +95,9 @@ module.exports = async ({ eq, root, tmp }) => {
     { remedy: { kind: 'advice_to_claude', long_sleep: true } },
     { rewritten_by_plugin: true },
     { remedy: ADVICE, input_changed: true },
+    { file_refusal: { reason: 'not_read' } },
     null,
-    null,
-  ], 'a transcript record gives the entry the program\'s history reader makes: remedy and invalid input, nothing of them once a plugin rewrote the result, and changed input');
+  ], 'a transcript record gives the entry the program\'s history reader makes: remedy and invalid input, nothing of them once a plugin rewrote the result, changed input, and a file tool\'s refusal');
   eq([
     M.forClaudeOf(M.transcriptResultMeta({ toolResultRemedy: ADVICE, toolInputInvalid: true }), { tool: 'Read', isError: true }),
     M.forClaudeOf(M.transcriptResultMeta({ toolResultRemedy: ADVICE }), { tool: 'WebFetch', isError: true }),

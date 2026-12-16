@@ -101,6 +101,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-composer-rows.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
+  /* A failed edit's or write's row on a Claude Code or OpenCode page, after chat.css, claude-tool-notes.css and
+     claude-error-ink.css, whose rules for the row's boxes it adds to and whose error ink it takes. */
+  ['media', 'claude-edit-failure.css'],
   /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
      rules for a row's ends it replaces. */
   ['media', 'claude-command-rows.css'],
@@ -122,6 +125,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-timeline.js'],
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
+  ['media', 'claude-edit-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
   ['media', 'claude-search-row.js'],
