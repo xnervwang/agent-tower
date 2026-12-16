@@ -87,7 +87,7 @@ const NOTIFICATIONS = Object.freeze({
   'process/outputDelta': answersUnused('process/spawn'),
   'process/exited': answersUnused('process/spawn'),
   'thread/search/partial': answersUnused('thread/search/stream'),
-  'item/commandExecution/outputDelta': { in: 'conversation.js', handled: 'a toolOutput event of the running command\'s call, its pieces merged and passed on after a wait of 50 ms, then of a second once 20000 characters went, up to a million (live-output.js); a replay gives none, its result gives all of the output' },
+  'item/commandExecution/outputDelta': { in: 'conversation.js', handled: 'a toolOutput event of the running command\'s call, its pieces merged and passed on after a wait of 50 ms, then of a second once 20000 characters went, then of five seconds past a million, each event the last 20000 characters of its wait with skipped for the rest, up to four million (live-output.js); a replay gives none, its result gives all of the output' },
   'item/commandExecution/terminalInteraction': { in: 'native.js', handled: 'left off the page on purpose: the input written to a running command' },
   'item/fileChange/outputDelta': { in: 'native.js', handled: 'left off the page on purpose: a delta of a file change, which comes whole once completed' },
   'item/fileChange/patchUpdated': { in: 'native.js', handled: 'left off the page on purpose: a file change in progress, which comes whole once completed' },

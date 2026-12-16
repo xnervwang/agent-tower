@@ -58,16 +58,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await print(a.id, Array.from({ length: 30 }, () => 'x'.repeat(1000)));
     eq(due(), [50], 'while what it passed on is under what a page shows of a result, the next pieces wait 50 ms as well');
     run();
+    const big = outputs(a.id)[1];
+    eq([big.delta.length, big.delta === 'x'.repeat(20000), big.skipped], [20000, true, 10000],
+      'an event carries at most the last 20000 characters that came in its wait, and skipped says how many came before them');
+    eq([row(a.id).result.startsWith('[output truncated]\n'), row(a.id).result.endsWith('x'.repeat(20000))], [true, true],
+      'and the row shows the end of what was printed, after a line saying its start was cut, as Codex\'s page does');
     await print(a.id, ['y'.repeat(10)]);
-    eq(due(), [1000], 'past the 20000 characters a page shows, where the rest only adds to the count after them, the pieces wait a second');
+    eq(due(), [1000], 'past the 20000 characters a page shows, the pieces wait a second');
     run();
-    await print(a.id, Array.from({ length: 975 }, () => 'z'.repeat(1000)));
-    run();
-    const atMost = passed(a.id);
-    await print(a.id, ['more\n']);
-    eq([atMost, passed(a.id), due()], [1000000, 1000000, []],
-      'a call passes on at most a million characters while it runs; past that nothing more is held or passed on, its result gives the rest');
-    eq(outputs(a.id).length, 4, 'four waits, four events, for some million characters printed in a thousand pieces');
+    const small = outputs(a.id)[2];
+    eq([small.delta, 'skipped' in small], ['y'.repeat(10), false], 'what came in a wait goes whole when it fits, with no skipped');
+    eq(row(a.id).result.endsWith('x'.repeat(19990) + 'y'.repeat(10)), true, 'and the row keeps the end of all of it');
     await conv._server.request('test/finish', { threadId: conv.id, itemId: a.id, output: 'all of it\n' });
     await conv._server.request('test/endTurn', { threadId: conv.id });
     await first;
@@ -128,20 +129,37 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const given = [];
     const held = [];
     const lo = createLiveOutput({ emit: (ev) => given.push(ev), now: () => 7, schedule: (fn, ms) => { const w = { fn, ms, off: false }; held.push(w); return () => { w.off = true; }; },
-      max: 4 });
+      shown: 4, lateMax: 8, max: 12 });
     const go = () => { for (const w of held.splice(0)) if (!w.off) w.fn(); };
-    lo.add('c', 'ab');
-    lo.add('c', 'c😀d');
+    const due = () => held.filter((w) => !w.off).map((w) => w.ms);
+    const last = () => { const e = given[given.length - 1]; return [e.delta, e.skipped]; };
+    lo.add('c', 'a😀bcd');
     go();
-    eq(given.map((e) => e.delta), ['abc'], 'the most a call passes on is not cut inside a character of two code units');
-    lo.add('c', 'x');
+    eq(last(), ['bcd', 3], 'an event carries the end of what came, not cut inside a character of two code units, and how much came before it');
+    lo.add('c', 'e');
+    eq(due(), [50], 'under what a page shows, the wait is 50 ms');
+    go();
+    eq(last(), ['e', undefined], 'what fits goes whole, with no skipped');
+    lo.add('c', 'fg');
+    eq(due(), [1000], 'past what a page shows, a second');
+    go();
+    lo.add('c', 'hi');
+    go();
+    lo.add('c', 'jk');
+    eq(due(), [5000], 'past a million, five seconds');
+    go();
+    lo.add('c', 'lmnop');
+    go();
+    eq(last(), ['op', 3], 'the last event before the most a call passes on carries only what is left of it');
+    lo.add('c', 'q');
+    eq([due(), given.length], [[], 6], 'past the most, nothing more is held or passed on: its result gives the rest');
     lo.add('', 'x');
     lo.add('d', '');
-    eq([held.length, lo.size], [1, 1], 'what is under the most still comes; nothing is held for no call or no text');
+    eq([held.length, lo.size], [0, 1], 'nothing is held for no call or no text');
     lo.add('e', 'one');
     lo.clear();
     go();
-    eq([given.map((e) => `${e.id}:${e.delta}`), lo.size], [['c:abc'], 0], 'clear() drops every call and what is held for it');
+    eq([given.length, lo.size], [6, 0], 'clear() drops every call and what is held for it');
   } catch (e) {
     bad(`holding what a call prints: ${(e && e.stack) || e}`);
   }

@@ -9,13 +9,16 @@
  * event a conversation gives is written to the conversation host's journal and sent to every window that shows it
  * (src/agent-host/host.js onEvent). So a call's pieces are held and passed on together:
  *
- *   - the first piece held starts a wait of INTERVAL_MS, 50 ms, the interval Codex's own panel merges these pieces at;
- *     what came meanwhile then goes as one event, so a call that prints all the time gives one event in each wait;
- *   - once a call has passed on SHOWN characters, what a page shows of a result (chat/src/ui/view-model.js MAX_SHOWN, and
- *     all Codex's own panel keeps of a command's output), what it prints after them only adds to the count the page
- *     writes under them, and its pieces wait LATE_INTERVAL_MS, a second;
- *   - a call passes on at most MAX characters, a million: past that what it prints waits for its result, which gives
- *     all of it, so that a turn of several large commands still adds little to a journal of 32 MB.
+ *   - the first piece held starts a wait; what came meanwhile then goes as one event, so a call that prints all the
+ *     time gives one event in each wait;
+ *   - an event carries at most the last SHOWN characters of what came in its wait, 20000, all a page shows of a
+ *     running call (chat/src/ui/view-model.js) and all Codex's own panel keeps of a command's output; `skipped` says how
+ *     many came before them, so that a page shows the end of what was printed, as Codex's panel does;
+ *   - the wait is INTERVAL_MS, 50 ms, the interval Codex's own panel merges these pieces at, until the call has passed
+ *     on SHOWN characters; then LATE_INTERVAL_MS, a second, until it has passed on LATE_MAX, a million; then
+ *     SLOW_INTERVAL_MS, five seconds;
+ *   - a call passes on at most MAX characters, four million: past that what it prints waits for its result, which
+ *     gives all of it. A journal trims only at a turn's end, so this bounds what one command adds to it within a turn.
  *
  *   add(id, delta)   holds what call `id` printed
  *   end(id)          the call has its result: what is held for it is dropped, and its wait called off
@@ -23,37 +26,46 @@
  *   size             the calls it holds anything for or has passed anything on for
  *
  * `schedule(fn, ms)`, in place of setTimeout, returns a function that calls the wait off; `now()` gives each event's
- * time. `interval`, `lateInterval`, `shown` and `max` are there for checks.
+ * time. `interval`, `lateInterval`, `slowInterval`, `shown`, `lateMax` and `max` are there for checks.
  */
 const INTERVAL_MS = 50;
 const LATE_INTERVAL_MS = 1000;
+const SLOW_INTERVAL_MS = 5000;
 const SHOWN = 20000;
-const MAX = 1000000;
+const LATE_MAX = 1000000;
+const MAX = 4000000;
 
-/* The start of `text` that fits in `room` code units, not cut between the two halves of a character. */
-function fit(text, room) {
+/* The end of `text` in at most `room` code units, not cut between the two halves of a character. */
+function tail(text, room) {
   if (text.length <= room) return text;
-  const code = text.charCodeAt(room - 1);
-  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? room - 1 : room);
+  let at = text.length - room;
+  const code = text.charCodeAt(at);
+  if (code >= 0xdc00 && code <= 0xdfff) at += 1;
+  return text.slice(at);
 }
 
-function createLiveOutput({ emit, now = Date.now, schedule = null, interval = INTERVAL_MS, lateInterval = LATE_INTERVAL_MS, shown = SHOWN, max = MAX } = {}) {
+function createLiveOutput({ emit, now = Date.now, schedule = null, interval = INTERVAL_MS, lateInterval = LATE_INTERVAL_MS,
+  slowInterval = SLOW_INTERVAL_MS, shown = SHOWN, lateMax = LATE_MAX, max = MAX } = {}) {
   const later = typeof schedule === 'function' ? schedule : (fn, ms) => {
     const t = setTimeout(fn, ms);
     if (t && typeof t.unref === 'function') t.unref();
     return () => clearTimeout(t);
   };
-  /* Call id -> { held, given, cancel }: the text held, the characters passed on, and the wait running. */
+  /* Call id -> { held, skipped, given, cancel }: the end of the text held, how much came before it in this wait, the
+     characters passed on, and the wait running. */
   const calls = new Map();
+  const waitFor = (given) => (given < shown ? interval : given < lateMax ? lateInterval : slowInterval);
   function pass(id) {
     const c = calls.get(id);
     if (!c) return;
     c.cancel = null;
     if (!c.held) return;
     const delta = c.held;
+    const skipped = c.skipped;
     c.held = '';
+    c.skipped = 0;
     c.given += delta.length;
-    emit({ type: 'toolOutput', id, delta, at: now() });
+    emit({ type: 'toolOutput', id, delta, ...(skipped > 0 ? { skipped } : {}), at: now() });
   }
   function end(id) {
     const c = calls.get(String(id || ''));
@@ -66,13 +78,13 @@ function createLiveOutput({ emit, now = Date.now, schedule = null, interval = IN
       const key = String(id || '');
       if (!key || typeof delta !== 'string' || !delta) return;
       let c = calls.get(key);
-      if (!c) { c = { held: '', given: 0, cancel: null }; calls.set(key, c); }
-      const room = max - c.given - c.held.length;
-      if (room <= 0) return;
-      const piece = fit(delta, room);
-      if (!piece) return;
-      c.held += piece;
-      if (!c.cancel) c.cancel = later(() => pass(key), c.given >= shown ? lateInterval : interval);
+      if (!c) { c = { held: '', skipped: 0, given: 0, cancel: null }; calls.set(key, c); }
+      if (c.given >= max) return;
+      const all = c.held + delta;
+      const kept = tail(all, Math.min(shown, max - c.given));
+      c.skipped += all.length - kept.length;
+      c.held = kept;
+      if (!c.cancel) c.cancel = later(() => pass(key), waitFor(c.given));
     },
     end,
     clear() { for (const key of [...calls.keys()]) end(key); },
@@ -80,4 +92,4 @@ function createLiveOutput({ emit, now = Date.now, schedule = null, interval = IN
   };
 }
 
-module.exports = { createLiveOutput, INTERVAL_MS, LATE_INTERVAL_MS, SHOWN, MAX };
+module.exports = { createLiveOutput, INTERVAL_MS, LATE_INTERVAL_MS, SLOW_INTERVAL_MS, SHOWN, LATE_MAX, MAX };
