@@ -142,7 +142,7 @@ const { createCodexComposer } = require('./src/host/codex-composer');
 const { createCodexCmds, droppedNote } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
-const { policyRows } = require('./src/host/codex-policy');
+const infoBoxRows = require('./src/host/info-rows');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
@@ -1667,36 +1667,22 @@ function start(context, log, gate, channel, core) {
     return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
   }
 
+  /* The information box's rows, the same six for every agent (src/host/info-rows.js). */
   async function infoRows(id) {
     const e = manager.get(id);
     const engine = backend.engineOf(id) || 'opencode';
+    const cwd = e ? e.cwd : '';
+    const mode = tokenMode.labelOf(tokenMode.modeNow(vscode)) || '';
     if (engine !== 'opencode') {
       /* What the engine knows of the program running it (its process, where it keeps the conversation), when it says. */
       let own = [];
       try { const c = e && e.conversation; own = c && typeof c.info === 'function' ? await c.info() : []; } catch (err) { own = [{ label: 'Details', value: `unknown: ${(err && err.message) || err}` }]; }
-      let program = '';
-      try { const en = backend.engines().find((x) => x.id === engine); program = en ? await en.program() : ''; } catch (_) { program = ''; }
-      return [
-        { label: 'Session', value: id },
-        { label: 'Folder', value: e ? e.cwd : '' },
-        { label: engineLabel(id), value: program || 'not found' },
-        ...(Array.isArray(own) ? own.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: r.label, value: String(r.value == null ? '' : r.value) })) : []),
-        /* The approval policy and sandbox Codex runs the next turn with (src/host/codex-policy.js). */
-        ...policyRows(e && e.conversation),
-        { label: 'Token mode', value: tokenMode.labelOf(tokenMode.modeNow(vscode)) || '' },
-      ];
+      return infoBoxRows.engineRows({ id, cwd, own, mode });
     }
     const info = backend.info();
     let db = '';
     try { db = (await backend.dataPaths()).db || 'not named by OpenCode'; } catch (err) { db = `unknown: ${(err && err.message) || err}`; }
-    const version = info && info.version ? info.version.text || `${info.version.major}.${info.version.minor}.${info.version.patch}` : '';
-    return [
-      { label: 'Session', value: id },
-      { label: 'Folder', value: e ? e.cwd : '' },
-      { label: 'OpenCode', value: info ? `${version || 'version unknown'}, acp process ${info.pid}` : 'not running in this window' },
-      { label: 'Session database', value: db },
-      { label: 'Token mode', value: tokenMode.labelOf(tokenMode.modeNow(vscode)) || '' },
-    ];
+    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, db, mode });
   }
 
   /* Connect a Model Provider. OpenCode is restarted only when no turn of an OpenCode conversation in this window is

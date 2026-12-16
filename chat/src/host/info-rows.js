@@ -1,0 +1,60 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The rows of a conversation's information box (the ℹ under the message box), the same six for every agent, in the
+ * order Claude Code Plus's box has them: Session, Process, Project (the folder the conversation started in),
+ * Transcripts (where the agent keeps it), On disk and Token mode. A row with nothing to say is left out, as that box
+ * leaves out a size it does not know.
+ *
+ *   engineRows({ id, cwd, own, mode })        a Claude Code or Codex conversation's; `own` is its engine's info():
+ *                                             Process ("pid N", a bare number or "not running"), Transcripts or
+ *                                             Codex's Rollout, On disk, and Details when info() failed. Its other
+ *                                             rows (the program, its version, the model, the context and the
+ *                                             account) are not in the box: Show Status, the model button, the
+ *                                             context ring and Account & usage have them.
+ *   openCodeRows({ id, cwd, pid, db, mode })  an OpenCode conversation's: `pid` the acp process of this window, 0 when
+ *                                             none runs, and `db` OpenCode's session database, which keeps every
+ *                                             session and so gives no size of this one
+ */
+
+const valueOf = (rows, label) => {
+  const r = (Array.isArray(rows) ? rows : []).find((x) => x && x.label === label);
+  return r ? String(r.value == null ? '' : r.value).trim() : '';
+};
+
+/* A process as the box says it: its number alone, "none running", or "unknown" when the engine did not say. */
+function processText(said) {
+  const m = /^(?:pid )?(\d+)$/.exec(said);
+  if (m) return m[1];
+  return said === 'not running' ? 'none running' : said || 'unknown';
+}
+
+const row = (label, value) => (value ? [{ label, value }] : []);
+
+function engineRows({ id, cwd, own, mode }) {
+  const size = valueOf(own, 'On disk');
+  return [
+    { label: 'Session', value: String(id) },
+    { label: 'Process', value: processText(valueOf(own, 'Process')) },
+    ...row('Project', cwd),
+    ...row('Transcripts', valueOf(own, 'Transcripts') || valueOf(own, 'Rollout')),
+    ...row('On disk', size === 'nothing yet' ? '' : size),
+    ...row('Details', valueOf(own, 'Details')),
+    ...row('Token mode', mode),
+  ];
+}
+
+function openCodeRows({ id, cwd, pid, db, mode }) {
+  return [
+    { label: 'Session', value: String(id) },
+    { label: 'Process', value: pid ? String(pid) : 'none running' },
+    ...row('Project', cwd),
+    ...row('Transcripts', db),
+    ...row('Token mode', mode),
+  ];
+}
+
+module.exports = { engineRows, openCodeRows };

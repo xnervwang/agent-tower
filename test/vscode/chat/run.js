@@ -1007,10 +1007,12 @@ async function main() {
 
         // 4y. The info box, the mute button and the ring's outline.
         await chat.click('#infoBtn');
-        const infoRows = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden ? [...b.querySelectorAll('.info-row')].map((r) => r.textContent) : null; }), 10000);
-        check(!!infoRows && infoRows.some((t) => t.includes(sessionId)) && infoRows.some((t) => /2\.0\.0-fake, acp process \d+/.test(t)), 'the info button opens a box with the session id, the agent and its process', infoRows);
+        const infoRows = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden ? [...b.querySelectorAll('.info-row')].map((r) => [r.querySelector('.info-label').textContent, r.querySelector('.info-value').textContent]) : null; }), 10000);
+        const infoProcess = ((infoRows || []).find((r) => r[0] === 'Process') || [])[1] || '';
+        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess),
+          "the info button opens a box with the session id, the agent's process, the folder, where the agent keeps the conversation and the token mode", infoRows);
         await shot('04y-info', { features: ['session info'],
-          expect: 'Above the message box, opened from its "ℹ" button, a box with rows Session (an id starting ses_), Folder, OpenCode ("2.0.0-fake, acp process" and a number), Session database (a path) and Token mode (All features), and a "Copy all" button.',
+          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; no "Copy all" button.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#input', 'Escape');
         const infoClosed = await chat.evaluate(() => document.getElementById('infoBox').hidden);
@@ -1339,8 +1341,11 @@ async function main() {
           await chat.click('#infoBtn');
           const v1Info = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden && b.querySelector('.info-row') ? b.textContent : null; }), 15000);
           await chat.press('#input', 'Escape');
-          check(v1Items.includes('Fork Conversation') && !v1Rewind && /1\.19\.6, acp process \d+/.test(v1Info || ''),
-            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names 1.19.6', { items: v1Items, rewind: v1Rewind, info: v1Info });
+          const v1Backend = await ext('return api.test.backendInfo();');
+          const v1Version = v1Backend && v1Backend.version ? v1Backend.version.text || `${v1Backend.version.major}.${v1Backend.version.minor}.${v1Backend.version.patch}` : '';
+          check(v1Items.includes('Fork Conversation') && !v1Rewind && v1Version === '1.19.6' && !!v1Backend && (v1Info || '').includes(`Process${v1Backend.pid}`),
+            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names the acp process of OpenCode 1.19.6',
+            { items: v1Items, rewind: v1Rewind, info: v1Info, version: v1Version });
           await shot('04z2-v1-info', { features: ['session info on OpenCode 1'],
             expect: 'The chat page of OpenCode 1.19.6 with no "Rewind to here" on the user messages; the info box may still be closing.',
             part: '#workbench\\.parts\\.editor' });
@@ -2709,15 +2714,14 @@ async function main() {
             await chat.click('#infoBtn');
             const info = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden && b.querySelector('.info-row') ? [...b.querySelectorAll('.info-row')].map((r) => [r.querySelector('.info-label').textContent, r.querySelector('.info-value').textContent]) : null; }), 15000);
             const infoOf = Object.fromEntries(info || []);
-            const runs = real ? { version: '2.4.1', db: path.join(xdgEnv.XDG_DATA_HOME, 'opencode', 'opencode.db') } : { version: '2.0.0-fake', db: path.join(p.agentHome, 'fake-backend.json') };
+            const runs = real ? { db: path.join(xdgEnv.XDG_DATA_HOME, 'opencode', 'opencode.db') } : { db: path.join(p.agentHome, 'fake-backend.json') };
             /* On Windows the folder's drive letter can come back upper or lower case. */
             const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
-            const versionRow = new RegExp(`^${runs.version.replace(/\./g, '\\.')}, acp process \\d+$`);
-            check(!!info && infoOf.Session === sessionId && versionRow.test(infoOf.OpenCode || '') && samePath(infoOf.Folder, p.folder)
-              && samePath(infoOf['Session database'] || '', runs.db) && infoOf['Token mode'] === 'All features',
-            'the info box shows the session, the folder, OpenCode and its acp process, the session database and the token mode', infoOf);
+            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
+              && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db) && infoOf['Token mode'] === 'All features',
+            "the info box shows the session, OpenCode's acp process, the folder, the session database and the token mode, in that order", infoOf);
             await shot('21-info', { features: ['session info'],
-              expect: `A box with no heading, opened from the "ℹ" button under the message box and drawn above it, with Session, Folder, OpenCode ("${runs.version}, acp process <n>"), Session database (a path ending ${path.basename(runs.db)}) and Token mode (All features), and a Copy all button.`,
+              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Project, Transcripts (a path ending ${path.basename(runs.db)}) and Token mode (All features), each a grey label and its value; no Copy all button.`,
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 
