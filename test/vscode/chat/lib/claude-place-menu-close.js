@@ -18,7 +18,11 @@
  *                 back on the page, and the second answer, which the card lights, has the focus again (lib/focus-back.js)
  *   focus back    once, as the Claude Code panel puts the focus back when the page has it again with nothing on it
  *                 focused: from the message box, in the message box; from the second answer, even after a button
- *                 outside the card had the focus, on the second answer; once the request is answered, in the box
+ *                 outside the card had the focus, on the second answer; once the request is answered, in the box.
+ *                 A click on the log's empty room gives the log the focus, as the panel's list of messages takes it,
+ *                 the second answer still lit; coming back by one puts the focus where coming back by the tab does;
+ *                 Enter on the log answers the request with the answer lit; with nothing waiting a letter typed on
+ *                 the log goes to the message box
  *
  * Whether a right click reaches VS Code is read where VS Code reads it: whether the page's own handlers prevented it by
  * the time it reaches the document. The theme, the editor layout and the channel setting are put back as they were.
@@ -26,7 +30,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PLACE } = require('../helper/stand-in-turns/claude-place-menu');
-const { awayAndBack, counter } = require('./focus-back');
+const { awayAndBack, awayAndBackByLog, clickLog, counter } = require('./focus-back');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
@@ -201,12 +205,37 @@ async function run(t) {
       `from the second answer, and a button outside the card (${outside}) after it: the second answer has the focus again`, fromSecond);
     await shot('focus-back-01-claude-light', { features: ['focus-back'], part: EDITOR,
       expect: `A Claude Code chat tab in Light Modern with the request card "Allow this bash command?" over the message box, its second answer "2 Yes, allow ${PLACE.rule} for this project (just you)" filled in the button colour, as the answer that has the focus; the message box under the card shows no caret. No menu of places anywhere on the page.` });
+    // FL. The log's empty room, as the panel's list of messages: a click there with the page keeping the focus, and coming back by one.
+    await f.evaluate((sel) => document.querySelector(sel).focus(), SECOND);
+    const onLog = await clickLog(t, f);
+    check(onLog.clicked && onLog.at === 'log' && onLog.lit === 'allowSession', "a click on the log's empty room with the page keeping the focus: the log has it, the second answer still lit", onLog);
+    await f.evaluate((sel) => document.querySelector(sel).focus(), SECOND);
+    const secondByLog = await awayAndBackByLog(t, f);
+    check(secondByLog.left && secondByLog.clicked && secondByLog.back && secondByLog.at === 'answer allowSession',
+      "from the second answer, back by a click on the log's empty room: the second answer has the focus again", secondByLog);
+    await f.evaluate(() => document.getElementById('input').focus());
+    const boxByLog = await awayAndBackByLog(t, f);
+    check(boxByLog.left && boxByLog.clicked && boxByLog.back && boxByLog.at === 'message box', "from the message box, back by a click on the log's empty room: the message box", boxByLog);
 
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
+    // FE. Enter with the focus on the log answers the request with the answer lit, the first after the focus was on it.
+    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().focus();
+    const firstOnLog = await clickLog(t, f);
+    await page.keyboard.press('Enter');
+    const byEnter = await until(async () => ((await f.evaluate(() => !document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision]:not([hidden])'))) ? true : null), 5000, 100);
+    check(firstOnLog.at === 'log' && firstOnLog.lit === 'allowOnce' && !!byEnter, 'Enter with the focus on the log answers the request with the answer lit', firstOnLog);
+    if (!byEnter) await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once the request is answered', await f.evaluate(() => document.body.innerText.slice(-300)));
     const answered = await awayAndBack(t, f);
     check(answered.left && answered.back && answered.at === 'message box', 'the request answered, nothing waits: the message box has the focus once the page has it back', answered);
+    const idleLog = await clickLog(t, f);
+    check(idleLog.clicked && idleLog.at === 'log', "nothing waits, a click on the log's empty room: the log has the focus", idleLog);
+    await page.keyboard.press('z');
+    const typed = await until(async () => { const x = await f.evaluate(() => ({ id: document.activeElement && document.activeElement.id, value: document.getElementById('input').value })); return x.id === 'input' && x.value === 'z' ? x : null; }, 3000, 100);
+    check(!!typed, 'a letter typed then goes to the message box, as on the panel', typed || await f.evaluate(() => ({ id: document.activeElement && document.activeElement.id, value: document.getElementById('input').value })));
+    await f.evaluate(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    const idleByLog = await awayAndBackByLog(t, f);
+    check(idleByLog.left && idleByLog.clicked && idleByLog.back && idleByLog.at === 'message box', "nothing waits, from the message box back by a click on the log's empty room: the message box", idleByLog);
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (!sideWas && await sideShown().catch(() => false)) await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
