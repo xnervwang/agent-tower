@@ -228,8 +228,30 @@ const { approvalOf } = require('./cloud');
 const { questionForm, NOT_ANSWERED } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 const { createLeftTurn } = require('./left-turn');
+const { programLayers, lookup } = require('./account');
 
 const INIT_TIMEOUT_MS = 60000;
+/* The variable that has the program make prompt suggestions where it makes none by default. */
+const SUGGESTION_VAR = 'CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION';
+/* The variables with which the program uses a third-party provider, as Claude Code's extension lists them. */
+const THIRD_PARTY_VARS = Object.freeze(['CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_ANTHROPIC_AWS',
+  'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX']);
+const envOn = (v) => /^(1|true|yes|on)$/i.test(String(v === undefined || v === null ? '' : v).trim());
+/*
+ * Whether Claude Code's panel shows no prompt suggestions for this program: its program makes none with a third-party
+ * provider (Amazon Bedrock, Google Vertex AI, Microsoft Foundry and the like) unless SUGGESTION_VAR is on where the
+ * program reads it. `layers` are the variables the program reads (account.js programLayers()); `answer` is its answer
+ * to initialize, null before it. The provider is the one the answer names (`account.apiProvider`, firstParty for
+ * Anthropic's own API), else the one the variables choose (THIRD_PARTY_VARS).
+ */
+function suggestionsWithheld(layers, answer) {
+  const value = (name) => { const v = lookup(Array.isArray(layers) ? layers : [], name); return v ? v.value : ''; };
+  if (envOn(value(SUGGESTION_VAR))) return false;
+  const a = answer && typeof answer === 'object' ? answer.account : null;
+  const provider = a && typeof a.apiProvider === 'string' ? a.apiProvider : '';
+  if (provider) return provider !== 'firstParty';
+  return THIRD_PARTY_VARS.some((name) => envOn(value(name)));
+}
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
 const TITLE_ASKS = 3;
 const TITLE_WAIT_MS = 60000;
@@ -953,9 +975,21 @@ function createConversation(opts) {
   /* Whether the conversation shows anything yet: a turn, a message on its way, or the transcript it was opened with. */
   const showsAnything = () => shownTurns.size > 0 || !!current || inbox.size > 0 || (existing && opts.unsent !== true);
   const messageToShow = () => !!current && [...inbox.values()].some((e) => e.turn === current && !e.shown);
+  /* The variables the program of the channel it runs on reads in this folder. */
+  const programVars = () => { try { return programLayers({ env, channel: ranChannel || mine(), cwd }).layers; } catch (_) { return []; } };
+  /* Whether the program that answered initialize makes no prompt suggestions here (suggestionsWithheld()), decided once
+     for each answer. */
+  let withheldFor = { answer: null, withheld: false };
+  const suggestionsHeld = () => {
+    if (!info) return false;
+    if (withheldFor.answer !== info) withheldFor = { answer: info, withheld: suggestionsWithheld(programVars(), info) };
+    return withheldFor.withheld;
+  };
 
   const emit = (ev) => {
     if (!ev) return;
+    /* A prompt suggestion the program sends where Claude Code's panel would show none is not shown. */
+    if (ev.type === 'promptSuggestion' && suggestionsHeld()) return;
     /* A turn that ends before its message showed still shows the lines that waited for it. */
     if (ev.type === 'turnEnd' && linesAfter.length) lineUp();
     /* A replayed event (catchUp()) has its model marked already, by the replay's pick. */
@@ -1558,6 +1592,7 @@ function createConversation(opts) {
         ...suggestionFields(),
         ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
+        tellSuggestions();
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
         const def = Array.isArray(info.models) ? info.models.find((m) => m && m.value === 'default') : null;
         if (!model && def && def.resolvedModel) mapper.state.model = def.resolvedModel;
@@ -2947,19 +2982,23 @@ function createConversation(opts) {
    * seen (set_prompt_suggestions_paused), and pauseSuggestions(false) has it go on; the setting turned off pauses them
    * too, from the next call or start. The state is kept for the next process, which is told it as it starts, and a
    * process is told only what differs from what it was told last. A program that does not know the request refuses it,
-   * which changes nothing.
+   * which changes nothing. With a third-party provider Claude Code's panel shows none (suggestionsWithheld()): a
+   * program whose variables choose one is started with them off, which then makes none, and one whose answer to
+   * initialize names one is paused once it answers; what it sends all the same is not shown (emit()).
    */
   let suggestionsPaused = false;
   /* The process last told whether suggestions pause, and what it was told; a process started with them on starts with
      them going, one started with them off makes none, as if paused. */
   let suggestionsTold = { to: null, paused: false };
+  /* The process started with them off for its provider, which is not told to pause them or go on. */
+  let startedWithheld = null;
   const suggestionsOn = () => {
     try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return !(s && s.promptSuggestions === false); } catch (_) { return true; }
   };
   const tellSuggestions = () => {
     const p = proto;
-    if (!p || p.closed) return;
-    const paused = suggestionsPaused || !suggestionsOn();
+    if (!p || p.closed || startedWithheld === p) return;
+    const paused = suggestionsPaused || !suggestionsOn() || suggestionsHeld();
     const told = suggestionsTold.to === p ? suggestionsTold.paused : false;
     suggestionsTold = { to: p, paused };
     if (told === paused) return;
@@ -2968,8 +3007,10 @@ function createConversation(opts) {
   /* The initialize field of the process starting; once the request is written, the process is told when suggestions
      pause. */
   const suggestionFields = () => {
-    const on = suggestionsOn();
+    const withheld = suggestionsWithheld(programVars(), null);
+    const on = suggestionsOn() && !withheld;
     suggestionsTold = { to: proto, paused: !on };
+    startedWithheld = withheld ? proto : null;
     Promise.resolve().then(tellSuggestions);
     return { promptSuggestions: on };
   };
@@ -3064,4 +3105,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };
+module.exports = { createConversation, contentOf, questionForm, suggestionsWithheld, SUGGESTION_VAR, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };
