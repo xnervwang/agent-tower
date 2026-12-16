@@ -61,7 +61,8 @@ const until = async (fn) => {
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+/* The stand-in's log: each request on a line of its own; a last line with no line end yet is still being written. */
+const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').slice(0, -1).filter(Boolean).map((l) => JSON.parse(l)) : []);
 const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
 const run = (id) => vscode.commands.executeCommand(id);
 
