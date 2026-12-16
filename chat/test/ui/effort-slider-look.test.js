@@ -37,28 +37,38 @@ function topLevel(head) {
   }
   return cur.trim() ? [...out, cur] : out;
 }
-/* The sheet's rules in order: { selector, decl } for each selector of each rule. */
+/* The sheet's rules in order: { media, selector, decl } for each selector of each rule, `media` the condition of the
+   @media block it is in ('' for none). */
 function rulesOf(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const out = [];
-  let i = 0;
-  while (i < text.length) {
-    const open = text.indexOf('{', i);
-    if (open < 0) break;
-    const close = text.indexOf('}', open);
-    const decl = {};
-    for (const part of text.slice(open + 1, close).split(';')) {
-      const at = part.indexOf(':');
-      if (at > 0) decl[part.slice(0, at).trim()] = part.slice(at + 1).trim().replace(/\s+/g, ' ');
+  const read = (body, media) => {
+    let i = 0;
+    while (i < body.length) {
+      const open = body.indexOf('{', i);
+      if (open < 0) break;
+      const head = body.slice(i, open).trim();
+      let depth = 1, j = open + 1;
+      while (j < body.length && depth) { if (body[j] === '{') depth++; else if (body[j] === '}') depth--; j++; }
+      const inner = body.slice(open + 1, j - 1);
+      if (head.startsWith('@media')) read(inner, head.replace(/^@media\s*/, ''));
+      else {
+        const decl = {};
+        for (const part of inner.split(';')) {
+          const at = part.indexOf(':');
+          if (at > 0) decl[part.slice(0, at).trim()] = part.slice(at + 1).trim().replace(/\s+/g, ' ');
+        }
+        for (const selector of topLevel(head).map((x) => x.trim().replace(/\s+/g, ' '))) out.push({ media, selector, decl });
+      }
+      i = j;
     }
-    for (const selector of topLevel(text.slice(i, open)).map((s) => s.trim().replace(/\s+/g, ' '))) out.push({ selector, decl });
-    i = close + 1;
-  }
+  };
+  read(text, '');
   return out;
 }
 const RULES = rulesOf(CSS);
-/* What the rules for `selector` set, the later over the earlier. */
-const of = (selector) => Object.assign({}, ...RULES.filter((r) => r.selector === selector).map((r) => r.decl));
+/* What the rules for `selector` (in `media`) set, the later over the earlier. */
+const of = (selector, media = '') => Object.assign({}, ...RULES.filter((r) => r.selector === selector && r.media === media).map((r) => r.decl));
 const S = 'body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
 const LIGHT = 'body.vscode-light:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
@@ -146,6 +156,16 @@ test('in a high contrast theme the track is framed and not filled, the fill the 
   const at = (sel) => RULES.findIndex((r) => r.selector === sel);
   assert.ok(at(`${S} > .effort-step[data-passed]`) > at(`${S} > .effort-step:is(:hover, .current, .filled, :first-child)`));
   assert.ok(at(`${HC} > .effort-step[data-passed]`) > at(`${HC} > .effort-step:is(:hover, .current, .filled, :first-child)`));
+});
+
+test("with the system's forced colours the panel's system colours: the track framed in the text colour, the fill in the selection's, the knob on it in the selection's text", () => {
+  const F = '(forced-colors: active)';
+  assert.ok(RULES.filter((r) => r.media).every((r) => r.media === F), 'no other @media');
+  assert.deepEqual(of(`${S}:not(:focus-visible)`, F), { outline: '1px solid CanvasText !important', 'outline-offset': '-1px !important' });
+  assert.deepEqual(of(`${S} > :is(.effort-step, .effort-thumb)`, F), { background: 'CanvasText !important' });
+  assert.deepEqual(of(`${S} > .effort-fill`, F), { background: 'Highlight !important' });
+  assert.deepEqual(of(`${S} > .effort-fill ~ .effort-thumb`, F), { outline: '1px solid Highlight', background: 'HighlightText !important' },
+    'the knob after the fill, the more particular rule, in the selection\'s text colour');
 });
 
 /* ---------- the slider's parts ---------- */

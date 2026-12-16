@@ -103,3 +103,24 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort
 body.vscode-light:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
   --effort-fill: oklab(from var(--at-accent) min(l, .66) a b / 1);
 }
+
+/* With the system's forced colours, which would draw the fill and the knob in the page's own colour, the panel's system
+   colours: the track framed in the text colour unless it has the keys, the marks and a knob in the text colour, the
+   fill in the selection colour and the knob on it in the selection's text colour inside a ring of the selection
+   colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:not(:focus-visible) {
+    outline: 1px solid CanvasText !important;
+    outline-offset: -1px !important;
+  }
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > :is(.effort-step, .effort-thumb) {
+    background: CanvasText !important;
+  }
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill {
+    background: Highlight !important;
+  }
+  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill ~ .effort-thumb {
+    outline: 1px solid Highlight;
+    background: HighlightText !important;
+  }
+}

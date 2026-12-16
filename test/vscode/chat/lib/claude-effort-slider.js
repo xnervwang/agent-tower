@@ -24,6 +24,8 @@
  *   the keys    with the keys on the slider a ring of the accent 1px outside it; Right, Home, Left at the first, End and
  *               Left move the level as the panel's slider does, the slider keeping the keys, named Effort with the
  *               level's place and name
+ *   forced colours  the track framed in the text colour, the marks in it, the fill in the selection colour and the
+ *               knob on it in the selection's text colour inside a ring of the selection colour
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -193,6 +195,32 @@ async function run(t) {
       if (!x || x.slider.text !== LEVELS[at - 1] || !x.slider.focused || !x.pill.includes(LEVELS[at - 1])) kept = false;
     }
     check(kept, 'Right goes to Extra high, Home to Low, Left at Low stays, End to Max, Left back down to Medium, the slider keeping the keys and the model button naming each, as the panel\'s', seen);
+
+    // ES4. With the system's forced colours: the panel's system colours, the fill and the knob still seen.
+    await f.focus('#input').catch(() => {});
+    await page.emulateMedia({ forcedColors: 'active' });
+    try {
+      const forced = await until(() => f.evaluate(() => {
+        if (!matchMedia('(forced-colors: active)').matches) return null;
+        const s = document.querySelector('#modelMenu .model-effort-steps');
+        if (!s) return null;
+        const probe = document.createElement('span');
+        probe.style.forcedColorAdjust = 'none';
+        document.body.append(probe);
+        const sys = (c) => { probe.style.color = c; return getComputedStyle(probe).color; };
+        const want = { text: sys('CanvasText'), lit: sys('Highlight'), litText: sys('HighlightText') };
+        probe.remove();
+        const bg = (q) => getComputedStyle(s.querySelector(q)).backgroundColor;
+        const cs = getComputedStyle(s), knob = getComputedStyle(s.querySelector('.effort-thumb'));
+        return { want, fill: bg('.effort-fill'), knob: knob.backgroundColor, knobRing: `${knob.outlineStyle} ${knob.outlineWidth} ${knob.outlineColor}`,
+          marks: [...s.querySelectorAll('.effort-step')].map((m) => getComputedStyle(m).backgroundColor), track: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor} ${cs.outlineOffset}` };
+      }), 10000, 200);
+      check(!!forced && forced.fill === forced.want.lit && forced.knob === forced.want.litText && forced.knobRing === `solid 1px ${forced.want.lit}`
+        && forced.marks.every((m) => m === forced.want.text) && forced.track === `solid 1px ${forced.want.text} -1px`,
+      "with the system's forced colours the track is framed in the text colour, the marks in it, the fill in the selection colour and the knob on it in the selection's text colour inside a ring of the selection colour, as the panel's", forced);
+    } finally {
+      await page.emulateMedia({ forcedColors: null });
+    }
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     if (id) await k.close(id);
