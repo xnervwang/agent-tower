@@ -6684,8 +6684,8 @@
   /* ---------- a part that could not be drawn ---------- */
 
   /* A row that throws while it is drawn is replaced on its own, as the Claude Code panel's new look draws a part it
-     could not show: in its place the error mark, Something went wrong, Couldn't show this part. and the error, until the
-     row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey) with the item
+     could not show: in its place a box with Something went wrong, Couldn't show this part., Show logs and the error,
+     until the row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey) with the item
      that threw; the hidden row still gets its updates meanwhile. The error also goes to the extension's log (tellBroke). */
   const brokenTurns = new Map();
   const brokenKey = (item) => `row:${item ? item.id : ''}`;
@@ -6713,8 +6713,12 @@
       tellBroke(item, err);
       const card = el('div', 'turn-broken part-broken');
       card.setAttribute('role', 'alert');
+      /* Where the Claude Code panel links its own troubleshooting page, Show logs opens the log the error went to. */
+      const logs = el('a', 'part-broken-logs', 'Show logs');
+      logs.setAttribute('href', '#');
+      logs.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'showLogs' }); });
       card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
-        el('div', 'part-broken-rule'), el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
+        logs, el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
       broken = { card, failed: new Map() };
       brokenTurns.set(key, broken);
     }

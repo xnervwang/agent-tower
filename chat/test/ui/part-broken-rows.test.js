@@ -74,7 +74,7 @@ function page() {
 }
 
 const item = (id, turn, text, kind = 'text') => ({ id, kind, turn, text, at: 1000 });
-const CARD = "card: Something went wrongCouldn't show this part.Error rendering content: cannot draw r2";
+const CARD = "card: Something went wrongCouldn't show this part.Show logsError rendering content: cannot draw r2";
 
 test('a row that throws while drawn gives way to its card alone, the rows before and after it drawn as usual', () => {
   const p = page();
@@ -84,6 +84,13 @@ test('a row that throws while drawn gives way to its card alone, the rows before
   const card = p.log.children[3];
   assert.equal(card.getAttribute('role'), 'alert');
   assert.equal(p.errors.length, 1, 'the error is in the page\'s console');
+  /* Show logs, where the Claude Code panel links its troubleshooting page, opens the extension's log with the error. */
+  const logs = card.children.find((c) => /\bpart-broken-logs\b/.test(c.className));
+  assert.ok(logs, 'Show logs');
+  const clicked = { prevented: false };
+  logs.dispatchEvent({ type: 'click', target: logs, preventDefault() { clicked.prevented = true; }, stopPropagation() {} });
+  assert.ok(clicked.prevented, 'not followed as a link');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'showLogs'), [{ type: 'showLogs' }]);
 });
 
 test('the error goes to the extension\'s log, once for a row that keeps throwing as it changes', () => {
