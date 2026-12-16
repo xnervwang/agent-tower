@@ -74,6 +74,13 @@ async function run(t) {
       && (h || !document.body.classList.contains('vscode-high-contrast')) && (k === 'vscode-high-contrast-light' || !document.body.classList.contains('vscode-high-contrast-light')), [kind, hc])) || null, 15000, 200));
     const read = (sel, want, ms = 20000) => until(async () => { const r = await c.f.evaluate(readBox, sel); return r && want(r) ? r : null; }, ms, 150);
     const blur = () => c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+    /* The pointer onto the page's left margin, away from the cards, once the page has seen it leave them: a move out of
+       the page leaves the page's last hover standing, Other's row framed as if under the pointer. */
+    const away = async () => {
+      const bb = await c.f.locator('body').boundingBox();
+      await page.mouse.move(bb.x + 6, bb.y + bb.height * 0.3);
+      await until(async () => (await c.f.evaluate(() => !document.querySelector('.permission:hover, .question:hover'))) || null, 3000, 50);
+    };
     /* The window's pixels about the box `sel`: just outside, on and just inside its left edge at its middle height and
        its top edge at its middle width. */
     const edgePixels = async (sel) => {
@@ -88,7 +95,7 @@ async function run(t) {
     const box = async (name, hc, what, sel, focus, fill, look) => {
       await fill('');
       await blur();
-      await page.mouse.move(2, 2);
+      await away();
       const rest = await read(sel, (r) => !r.focused && !r.lit);
       if (!check(!!rest, `${name}: ${what} with the focus elsewhere`, rest)) return;
       if (hc) {
@@ -96,7 +103,7 @@ async function run(t) {
           `${name}: with the focus elsewhere, ${what} is framed by the contrast border, no ring`, { edge: rest.edge, ring: rest.ring, want: rest.want.contrast });
       }
       await focus();
-      await page.mouse.move(2, 2);
+      await away();
       const lit = await read(sel, (r) => r.focused);
       if (!check(!!lit, `${name}: a click puts the focus in ${what}`, lit)) return;
       const colour = hc ? lit.want.focus : lit.want.accent;
@@ -111,7 +118,7 @@ async function run(t) {
       check(px.on.every(drawn) && px.inside.every((p) => !drawn(p)) && (hc ? px.outside.every(drawn) : px.outside.every((p) => !drawn(p))),
         `${name}: the window draws the ${hc ? 'focus colour from 1px outside' : "accent on the edge of"} ${what}${hc ? ' to 1px inside it' : ', not outside it'}, and not further in`, { px, ink });
       await fill(WORDS);
-      await page.mouse.move(2, 2);
+      await away();
       const words = await read(sel, (r) => r.focused && r.value === WORDS);
       if (check(!!words, `${name}: the words go into ${what}`, words && { focused: words.focused, value: words.value })) {
         check(ringed(words), `${name}: holding words, ${what} keeps that edge and ring`, { edge: words.edge, ring: words.ring, want: colour });
@@ -146,7 +153,7 @@ async function run(t) {
     for (const [name, id, kind, hc] of THEMES) {
       if (!check(!!(await follow(id, kind, hc)), `the page follows ${id}`, await c.f.evaluate(() => document.body.className))) continue;
       const look = name === 'hcl' ? () => shot('claude-hc-box-ring-03-other-high-contrast-light', { features: ['claude-hc-box-ring'], part: EDITOR,
-        expect: `A Claude Code chat tab in Default High Contrast Light, the question card asking "Which fruit?" with "Apple", "Banana" and "Other", Other picked and "${WORDS}" written in its box, which is framed by a bright blue ring two lines thick. Not: a thin dark blue edge round the box, or no ring.` }) : null;
+        expect: `A Claude Code chat tab in Default High Contrast Light, the question card asking "Which fruit?" with "Apple", "Banana" and "Other", Other picked and "${WORDS}" written in its box, which is framed by a bright blue ring two lines thick; Other's row not filled and not framed by a dashed line. Not: a thin dark blue edge round the box, or no ring.` }) : null;
       await box(name, hc, "Other's box", OTHER, () => otherBox.click(), (w) => c.f.fill(OTHER, w), look);
     }
 
