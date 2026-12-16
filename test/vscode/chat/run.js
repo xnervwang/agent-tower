@@ -329,6 +329,9 @@ async function main() {
   const picked = stepFilter.chosen(only, RUN);
   if (picked && !picked.size) {
     console.log(`  note  AGENT_TOWER_CHAT_UI_STEPS (${only}) picks none of this run's steps; nothing to run`);
+    /* The summary line all the same, so that the job's annotations (test/vscode/annotate.js) read a run that ran no
+       step as one that ended, not as one cut short before its first step. */
+    console.log('\nVS Code window: 0 passed, 0 failed, 0 skipped; nothing to run');
     return;
   }
   if (picked) console.log(`  note  AGENT_TOWER_CHAT_UI_STEPS (${only}) picks ${[...picked].join(', ')}`);
