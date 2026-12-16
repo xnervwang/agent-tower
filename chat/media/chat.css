@@ -4942,9 +4942,9 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   box-sizing: border-box;
   max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
 }
-/* A Claude Code page's command menu is as high as the panel's new look draws its own: half the view, at least 24em and
-   at most 32em, within the room above the message box. */
-body[data-agent="Claude Code"] #menu[data-kind="slash"] {
+/* A Claude Code page's command menu and its list of files are as high as the panel's new look draws its own: half the
+   view, at least 24em and at most 32em, within the room above the message box. */
+body[data-agent="Claude Code"] #menu:is([data-kind="slash"], [data-kind="at"]) {
   max-height: min(max(24em, 50vh), 32em, max(3em, 100vh - 180px));
 }
 /* Its Effort row (chat.js panelRow): the level in use after the name, the levels as a slider at the right. */
@@ -4955,6 +4955,16 @@ body[data-agent="Claude Code"] #menu[data-kind="slash"] {
 .menu-item.menu-effort .model-effort-steps {
   flex: none;
   margin-left: auto;
+}
+/* A Claude Code page's levels as one slider (media/effort-slider.js): pressed and dragged across, with a ring while the
+   keys move it. */
+.model-effort-steps[role="slider"] {
+  cursor: pointer;
+  touch-action: none;
+}
+.model-effort-steps[role="slider"]:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
 }
 /* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
    staying quiet. */
