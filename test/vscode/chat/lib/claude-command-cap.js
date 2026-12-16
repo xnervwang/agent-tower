@@ -99,6 +99,12 @@ function press(key) {
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* A slack of `d` pixels, or one screen pixel where that is more, as the box scrolls by whole screen pixels in a window
+   that is zoomed out. */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+/* How near its scroll height less its height the box's end is: a pixel, and a screen pixel more where the window is
+   zoomed out. */
+const atEnd = (x) => x.scroll.top + x.scroll.client >= x.scroll.height - (PX > 1 ? 1 + PX : 1);
 /* How far into its line box `x`'s top is: a line box of the box's text starts at the top of its padding. */
 const intoLine = (x) => { const v = (x.scroll.top - x.pad[0]) % x.line; return Math.min(Math.abs(v), Math.abs(x.line - Math.abs(v))); };
 
@@ -172,13 +178,13 @@ async function run(t) {
       const by = after.scroll.top - before;
       presses.push({ by, over, into: intoLine(after) });
       at = after;
-      if (at.scroll.top + at.scroll.client < at.scroll.height - 1) {
-        if (!check(by <= over - at.line + 0.5 && by > over - 2 * at.line - 0.5 && intoLine(at) <= 0.5,
+      if (!atEnd(at)) {
+        if (!check(by <= over - at.line + tol(0.5) && by > over - 2 * at.line - tol(0.5) && intoLine(at) <= tol(0.5),
           `the button scrolls by what shows over the row less a line, to the start of a line (press ${steps})`, { by, over, line: at.line, into: intoLine(at) })) break;
       }
     }
     const end = at;
-    check(!!end.row && !end.row.below && end.scroll.top + end.scroll.client >= end.scroll.height - 1, `the box reaches its end in ${steps} presses`, { scroll: end.scroll, presses });
+    check(!!end.row && !end.row.below && atEnd(end), `the box reaches its end in ${steps} presses`, { scroll: end.scroll, presses });
     check(end.row.words === 'More' && end.row.label === 'Show more above' && /codicon-arrow-up/.test(end.row.arrow),
       'at its end the button says "More" with an arrow up, for the lines above', { words: end.row.words, label: end.row.label, arrow: end.row.arrow });
     await shot('claude-command-cap-02-end', { features: ['claude-command-cap'], part: EDITOR,
@@ -188,7 +194,7 @@ async function run(t) {
     check(!!top && top.row.label === 'Show more below', 'from the end the button goes back to the top of the box', top && { scroll: top.scroll, label: top.row.label });
     await f.evaluate(press, 'ArrowDown');
     const down = await until(async () => { const y = await f.evaluate(readCap); return y && y.scroll.top > 0 ? y : null; }, 5000, 100);
-    check(!!down && down.scroll.top <= down.line + 0.5, 'Down on the button scrolls the box by a line at most', down && { top: down.scroll.top, line: down.line });
+    check(!!down && down.scroll.top <= down.line + tol(0.5), 'Down on the button scrolls the box by a line at most', down && { top: down.scroll.top, line: down.line });
     /* Back at the top with the focus off the button, as a card first shows. */
     await f.evaluate(() => { const b = document.querySelector('.permission:not(.settled) .perm-what.mono'); b.scrollTop = 0; if (document.activeElement) document.activeElement.blur(); });
     await until(async () => { const y = await f.evaluate(readCap); return y && y.scroll.top === 0 && y.row.label === 'Show more below' ? y : null; }, 5000, 100);
