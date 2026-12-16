@@ -45,9 +45,100 @@ const entrySessions = (plans, pid) => {
   return null;
 };
 
-/* t: { page, call, ext, check, shot, until, sleep, reload, own(), plans } where own() opens a window of its own on a
-   home of its own, and resolves { page, call, ext, quit(), open() }: quit() quits it with VS Code's Quit command, open()
-   opens it again on the same folders; `plans` is the window's OpenCode plans folder. */
+/* The command line call with which a window that took another window's request brings itself to the front
+   (src/window-open.js bringToFront), noted in this window's extension host instead of run: each test window has a user
+   data folder of its own, so VS Code's command line, which knows only the default one, would start another VS Code. */
+const HOLD_FRONT = `const cp = require("child_process"), p = require("path");
+  const g = globalThis.__agentTowerChatFrontTest = globalThis.__agentTowerChatFrontTest || {};
+  g.calls = [];
+  if (!g.orig) {
+    g.orig = cp.execFile;
+    cp.execFile = function (file, ...rest) {
+      const base = p.basename(String(file));
+      if (base !== "code" && base !== "code.cmd") return g.orig.call(this, file, ...rest);
+      g.calls.push({ file: String(file), args: Array.isArray(rest[0]) ? rest[0] : [] });
+      const done = rest.find((x) => typeof x === "function");
+      if (done) setImmediate(() => done(null, "", ""));
+      return null;
+    };
+  }
+  return true;`;
+const FRONT_CALLS = 'const g = globalThis.__agentTowerChatFrontTest; return g ? g.calls : [];';
+const LET_FRONT = 'const g = globalThis.__agentTowerChatFrontTest; if (g && g.orig) { require("child_process").execFile = g.orig; g.orig = null; } return true;';
+/* How long a window that asks the others waits before it opens a conversation itself (src/window-open.js WAIT_MS). */
+const ASK_WAIT_MS = 5000;
+
+/*
+ * R1b: after a reload this window has the tab of `behind` restored behind that of `ahead`, with no page. A second
+ * window on the same home and folder (t.second) lists `behind` as open in another VS Code window, from this window's
+ * entry; a click on its row there brings the tab forward here, with its page and `word`'s reply, and opens no tab of its
+ * own, also after the wait in which it would have opened one when no window answered. At the end `ahead` is in front
+ * again, as the steps after this one expect.
+ */
+async function otherWindow(t, { behind, ahead, word }) {
+  const { page, call, ext, check, shot, until, sleep, reload } = t;
+  await reload();
+  await until(() => ext('return !!(api && api.test);'), 60000);
+  const unshown = await until(async () => {
+    const all = (await chatTabs(call)) || [];
+    const y = all.find((z) => z.id === behind);
+    return y && !y.active && all.some((z) => z.id === ahead && z.active) && !((await ext('return api.test.chatPages();')) || []).includes(behind) ? y : null;
+  }, 30000);
+  check(!!unshown, 'after a reload with the other tab in front, the tab behind is back with no page', { tabs: await chatTabs(call), behind, ahead });
+  if (!unshown) return;
+  let two = null;
+  try {
+    two = await t.second({ 'agentTower.chat.runInBackground': false }, 'reveal-other');
+    const h = sessionList.create({ page: two.page, call: two.call, until, sleep });
+    const listed = await h.show() ? await h.wait((rs) => { const r = h.find(rs, behind, 'ungrouped'); return !!r && r.stripe === 'elsewhere'; }, 30000) : null;
+    const row = listed ? h.find(listed, behind, 'ungrouped') : h.sl ? h.find(await h.rows().catch(() => []), behind) : null;
+    check(!!row && row.stripe === 'elsewhere' && row.dim,
+      "a second window's session list has the tab restored behind as open in another VS Code window: an outlined stripe and its title dimmed", row || { listed: !!h.sl });
+    if (!row) return;
+    await h.row(behind, 'ungrouped').hover().catch(() => {});
+    const tip = await until(async () => { const x = await h.hover().catch(() => ''); return /the VS Code window/.test(x) ? x : null; }, 8000);
+    check(!!tip && tip.includes(behind), "its row's hover says the VS Code window it is open in, with its session id", tip || await h.hover().catch(() => ''));
+    await h.away();
+    await shot('restored-reveal-00b-other-window', { on: two.page, part: '#workbench\\.parts\\.sidebar', features: ['restored tab in another window'],
+      expect: `A second window's side bar with Agent Tower's session list. The row of "${ASK(word)}" (or a title made from it) has an outlined stripe at its start, its title and logo greyed, and a small icon of two windows just before its time: it is open in another VS Code window, the first one, where its tab was restored behind another and not clicked yet. No error and no notice.` });
+    await call(HOLD_FRONT);
+    const here = Date.now();
+    await h.row(behind, 'ungrouped').click();
+    const front = await until(async () => { const y = ((await chatTabs(call)) || []).find((z) => z.id === behind); return y && y.active ? y : null; }, 15000, 200);
+    const paged = front ? await until(() => ext('return api.test.chatPages().includes(arg);', behind), 10000) : false;
+    let drawn = false;
+    if (paged) {
+      drawn = !!await until(async () => {
+        for (const f of page.frames()) {
+          try { if (await f.evaluate((w) => document.body.dataset.conversation === w.id && [...document.querySelectorAll('#log .msg.reply')].some((m) => m.innerText.includes(w.word)), { id: behind, word })) return true; } catch (_) { /* not that frame */ }
+        }
+        return null;
+      }, 15000);
+    }
+    const asked = (await call(FRONT_CALLS)) || [];
+    check(!!front && !!paged && drawn && asked.length >= 1,
+      'a click on that row there brings the tab forward in this window, with its page and the conversation so far, and this window asks VS Code to bring itself to the front',
+      { front, paged: !!paged, drawn, asked, ms: Date.now() - here });
+    /* Past the wait after which a window that got no answer would open the conversation itself. */
+    await sleep(Math.max(0, here + ASK_WAIT_MS + 2500 - Date.now()));
+    const theirs = ((await chatTabs(two.call)) || []).filter((z) => z.id === behind);
+    const pages2 = (await two.ext('return api.test.chatPages();').catch(() => null)) || [];
+    check(!theirs.length && !pages2.includes(behind), 'and the second window opens no tab of that conversation of its own', { theirs, pages: pages2 });
+  } finally {
+    await call(LET_FRONT).catch(() => {});
+    if (two) await two.close().catch(() => {});
+    /* The steps after this one take the tab of `ahead` to be in front. */
+    await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false });
+      return !!t;`, ahead).catch(() => false);
+    await until(async () => { const y = ((await chatTabs(call)) || []).find((z) => z.id === ahead); return y && y.active ? true : null; }, 10000);
+  }
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, reload, own(), second(), plans } where own() opens a window of its own
+   on a home of its own, and resolves { page, call, ext, quit(), open() }: quit() quits it with VS Code's Quit command,
+   open() opens it again on the same folders; second(settings, name) opens another window on this window's home and
+   folder (run.js); `plans` is the window's OpenCode plans folder. */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, reload } = t;
   const made = [];
@@ -125,6 +216,11 @@ async function run(t) {
       "clicking the session list's row of the tab behind brings that tab to the front, and its page shows the conversation so far", row);
     await shot('restored-reveal-01-row', { features: ['restored tab from the session list'], part: '#workbench\\.parts\\.editor',
       expect: `The chat tab in front is named after "${ASK('alpha')}" or a title made from it, and shows that message with the reply "alpha" under it. Beside it is a tab named after "${ASK('bravo')}" or a title made from it; a tab an earlier step left may be there too.` });
+
+    // R1b. Another window on the same home, opened after a reload left the second tab behind with no page: its session
+    // list has that conversation open in this window, and a click on its row has this window bring the tab forward
+    // rather than open the conversation a second time there.
+    if (typeof t.second === 'function') await otherWindow(t, { behind: ahead, ahead: behind, word: 'bravo' });
 
     // R2. Go to a Conversation brings such a tab forward at once.
     await reload();
