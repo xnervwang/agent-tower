@@ -307,7 +307,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 
-/* Load earlier messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
+/* The top of a long conversation's log: after a failure Show older messages, a quiet button like a call's "show more",
+   centred, with a line under it that says what became of its older messages. */
+.earlier[hidden] {
+  display: none;
+}
 .earlier {
   display: flex;
   flex-direction: column;
@@ -338,6 +342,11 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
 .earlier-note {
   font-size: var(--small);
   color: var(--vscode-errorForeground);
+}
+/* Reading them, or finding none, is no error: a quiet line, as Claude Code's panel says it. */
+.earlier-note.earlier-quiet {
+  color: var(--muted);
+  font-style: italic;
 }
 /* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
 #log.holding {
@@ -3952,6 +3961,51 @@ body.vscode-high-contrast .att-banner {
 }
 .att-banner-close > .codicon {
   font-size: 16px;
+}
+/* The notices over the box that take turns (notice-queue.js), as Claude Code's panel draws its queue: those waiting are
+   not drawn, and the one shown has "N of M" with a caret in the quiet ink before its ×, its words running under both. */
+.notice-waits {
+  display: none !important;
+}
+.next-notice {
+  flex: none;
+  position: sticky;
+  top: 0;
+  width: 4.5em;
+  margin-inline-end: -7px;
+}
+.next-notice-btn {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  margin: calc(0.5lh - 12px) 0 calc(0.5lh - 12px) auto;
+  padding: 0 2px 0 6px;
+  border: none;
+  border-radius: 4px;
+  color: var(--at-ink-quiet);
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.next-notice-btn:hover {
+  color: var(--at-fg);
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+.next-notice-btn > .codicon {
+  font-size: 12px;
+}
+.att-banner:has(> .next-notice) > .att-banner-text {
+  margin-inline-end: calc(-30px - 4.5em);
+}
+.att-banner:has(> .next-notice) > .att-banner-text::before {
+  width: calc(24px + 4.5em);
 }
 
 #composer {

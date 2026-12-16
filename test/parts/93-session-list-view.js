@@ -114,14 +114,40 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         eq(Object.keys(row).filter((k) => JSON.stringify(row[k]) !== JSON.stringify(own[k])), [],
           'each drawing a row uses is the session list page\'s drawing of that name');
       }
-      const host = { all: 4, open: 1, running: 2, needs: 2, pinned: 1 };
-      const listed = [{ key: 'a', s: 'codex', here: true, runs: true, needs: true }, { key: 'b', s: 'opencode-plus', runs: true, needs: true, pinned: true },
-        { key: 'c', s: 'codex' }, { key: 'd', s: 'opencode-plus' }, { key: 'a', s: 'codex', here: true, runs: true, needs: true }];
-      const asIs = (x) => JSON.parse(JSON.stringify(x));
-      eq([asIs(page.chipCounts(listed, () => true, false, host)), asIs(page.chipCounts(listed, (r) => r.s !== 'opencode-plus', true, host)),
-        asIs(page.chipCounts(listed, (r) => r.key === 'b', true, host)), asIs(page.chipCounts([], () => true, false, undefined))],
-      [host, { all: 2, open: 1, running: 1, needs: 1, pinned: 0 }, { all: 1, open: 0, running: 1, needs: 1, pinned: 1 }, { all: 0, open: 0, running: 0, needs: 0, pinned: 0 }],
-      'the chips show the host\'s counts, as the badge does, until an agent is hidden or a search is on; then a chip counts the conversations still listed that it would keep, one in two sections once');
+      {
+        /* The filter menu, Claude Code's Sessions view's: a status for each row, Active, the tabs, Pinned, and any of them
+           at once. */
+        const asIs = (x) => JSON.parse(JSON.stringify(x));
+        const listed = [
+          { key: 'w', s: 'codex', needs: true, runs: true }, { key: 'r', s: 'claude', runs: true, here: true },
+          { key: 'u', s: 'opencode-plus', unread: true }, { key: 'c', s: 'codex', pinned: true },
+          { key: 'a', s: 'codex', archived: true, needs: true }, { key: 'r', s: 'claude', runs: true, here: true }];
+        eq(listed.map((r) => page.statusOf(r)), ['needs', 'working', 'completed', 'completed', 'needs', 'working'],
+          'a conversation waiting on the user is Needs input even while it runs, one running is Working, and every other one Completed');
+        eq([asIs(page.filterCounts(listed, () => true)), asIs(page.filterCounts(listed, (r) => r.s !== 'opencode-plus')), asIs(page.filterCounts([], () => true))],
+          [{ active: 3, needs: 1, working: 1, completed: 2, open: 1, closed: 3, pinned: 1 }, { active: 2, needs: 1, working: 1, completed: 1, open: 1, closed: 2, pinned: 1 },
+            { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0 }],
+          'the menu counts each conversation once, leaves archived ones out, and counts only the agents shown; Active is Needs input, Working and unread together');
+        const kept = (f, front = '') => listed.slice(0, 5).filter((r) => page.keeps(r, page.filterOf(f), r.key === front)).map((r) => r.key).join('');
+        eq([kept(null), kept({ active: true }), kept({ active: true }, 'c'), kept({ statuses: ['completed'] }), kept({ statuses: ['needs', 'working'] }),
+          kept({ tabs: ['closed'] }), kept({ statuses: ['completed'], tabs: ['closed'] }), kept({ active: true, tabs: ['open'] }), kept({ pinned: true }),
+          kept({ statuses: ['working'], pinned: true }), kept({ tabs: ['open', 'closed'] })],
+        ['wruca', 'wru', 'wruc', 'uc', 'wr', 'wuc', 'uc', 'wru', 'c', '', 'wruc'],
+        'with nothing chosen every row stays; Active keeps the active ones and the one in front whatever else is chosen; the statuses, the tabs and Pinned each keep a row with one of their choices, and must all agree; an archived row stays only with nothing chosen');
+        eq(['all', 'open', 'running', 'needs', 'pinned', 'bogus', undefined, { active: 'yes', statuses: ['working', 'bogus', 'needs', 'working'], tabs: 'open', pinned: 1 }]
+          .map((f) => asIs(page.filterOf(f))),
+        [{ active: false, statuses: [], tabs: [], pinned: false }, { active: false, statuses: [], tabs: ['open'], pinned: false },
+          { active: false, statuses: ['working'], tabs: [], pinned: false }, { active: false, statuses: ['needs'], tabs: [], pinned: false },
+          { active: false, statuses: [], tabs: [], pinned: true }, { active: false, statuses: [], tabs: [], pinned: false },
+          { active: false, statuses: [], tabs: [], pinned: false }, { active: false, statuses: ['needs', 'working'], tabs: [], pinned: false }],
+        'a saved filter is read back checked, in the menu\'s order; one saved as a single name is the same choice in the menu');
+        eq([page.chosenOf(page.filterOf(null)), page.chosenOf(page.filterOf({ active: true, statuses: ['needs', 'completed'], tabs: ['open'], pinned: true }))], [0, 5],
+          'the button counts the choices that are on');
+        eq([page.unmatchedWords(page.filterOf({ active: true }), false), page.unmatchedWords(page.filterOf({ active: true }), true),
+          page.unmatchedWords(page.filterOf({ active: true, tabs: ['open'] }), false), page.unmatchedWords(page.filterOf({ statuses: ['working'] }), false)],
+        ['No active conversations', 'No conversations match the filter', 'No conversations match the filter', 'No conversations match the filter'],
+        'when the filter leaves nothing, the list says No active conversations for Active alone with no search, and No conversations match the filter otherwise');
+      }
       const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
       const dimmed = (fg, bg, least) => {
         const p = page.dimShare(hex(fg), hex(bg), least);

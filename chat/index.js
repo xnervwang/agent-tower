@@ -1387,6 +1387,17 @@ function start(context, log, gate, channel, core) {
   }
   /* The chat pages here that show conversation `id`. */
   const pagesOf = (id) => [...chats].filter((c) => !c.disposed && c.conversation && c.conversation.id === id);
+  /* The chat page a command of the page's right-click menu acts on. `ctx` is the page's data-vscode-context (chat.js
+     menuContext), which names the conversation, with `webview`, the view type VS Code adds of the webview the menu was
+     opened in: of the pages here that show the conversation, a tab's or the sidebar's as that names, and then the one
+     in front. */
+  const menuPage = (ctx) => {
+    const id = ctx && typeof ctx.agentTowerChatSession === 'string' ? ctx.agentTowerChatSession : '';
+    const pages = id ? pagesOf(id) : [];
+    const tab = ctx && typeof ctx.webview === 'string' && ctx.webview ? ctx.webview === ap.VIEW_TYPE : null;
+    const rank = (c) => (tab !== null && (c.panel && c.panel.inSidebar === true) !== tab ? 2 : 0) + (c.panel && c.panel.active === true ? 1 : 0);
+    return pages.reduce((best, c) => (!best || rank(c) > rank(best) ? c : best), null);
+  };
 
   async function branchThrough(id, conv, turnId) {
     const f = await conv.forkThrough(turnId);
@@ -2666,20 +2677,20 @@ function start(context, log, gate, channel, core) {
       return vscode.env.openExternal(vscode.Uri.parse(link));
     }),
     vscode.commands.registerCommand(`${brand.prefix}.revealLink`, async (ctx) => {
-      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
-      if (!panel || typeof ctx.path !== 'string' || !ctx.path) return false;
-      try { await panel.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
+      const page = menuPage(ctx);
+      if (!page || typeof ctx.path !== 'string' || !ctx.path) return false;
+      try { await page.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
     }),
     vscode.commands.registerCommand(`${brand.prefix}.quoteSelection`, (ctx) => {
-      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
-      if (!panel || typeof ctx.text !== 'string') return false;
-      panel.quote(ctx.text);
+      const page = menuPage(ctx);
+      if (!page || typeof ctx.text !== 'string') return false;
+      page.quote(ctx.text);
       return true;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.askAboutSelection`, (ctx) => {
-      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
-      if (!panel || typeof ctx.text !== 'string') return false;
-      panel.askAbout(ctx.text);
+      const page = menuPage(ctx);
+      if (!page || typeof ctx.text !== 'string') return false;
+      page.askAbout(ctx.text);
       return true;
     }),
     /* Add to Group from the page's own menu or the Command Palette: the conversation goes into a group of the

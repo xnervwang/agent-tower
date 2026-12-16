@@ -118,13 +118,14 @@
  * proposed, as Implement this plan? in Codex's panel; 'savePlan' { text } saves a proposed plan as PLAN.md where the
  * user picks, beside the conversation's folder to start with.
  *
- * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then offers Load
- * earlier messages ('loadEarlier'), when the conversation has history(). The panel keeps the events its view was
- * built from while that is so (this.events), reads the turns before the earliest one with history({ before }), and
- * builds the view again from those followed by the events it had (src/host/history.js withEarlier): every item keeps
- * the place its id gives it, and the page gets the view whole, its reset carrying `shift`, how many items came in
- * above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }. onEarlier(older, before),
- * optional, gets the turns read, so that the host can keep them for a tab opened again.
+ * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then asks for the
+ * older messages ('loadEarlier') as the reader nears the top, when the conversation has history(). The panel keeps
+ * the events its view was built from while that is so (this.events), reads the turns before the earliest one with
+ * history({ before }), and builds the view again from those followed by the events it had (src/host/history.js
+ * withEarlier): every item keeps the place its id gives it, and the page gets the view whole, its reset carrying
+ * `shift`, how many items came in above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }, and none read as 'earlier'
+ * { ok: false, none: true }. onEarlier(older, before), optional, gets the turns read, so that the host can keep them
+ * for a tab opened again.
  *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
@@ -1009,6 +1010,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('agent-map-detail.js')}"></script>
+<script src="${media('notice-queue.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('focus-view.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
@@ -1321,7 +1323,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       .then((got) => {
         if (this.disposed) return;
         const older = historyFor(got).events;
-        if (!older.length) throw new Error('No earlier messages could be read.');
+        /* None read: the page says so as Claude Code's panel does, and no longer offers them. */
+        if (!older.length) { if (this.ready && !this.disposed) this.post({ type: 'earlier', ok: false, none: true }); return; }
         if (!this.state.earlier || this.state.earlier.before !== before || !this.events) return;
         const events = withEarlier(older, this.events);
         if (!events) return;
