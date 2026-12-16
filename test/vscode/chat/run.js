@@ -4453,6 +4453,10 @@ async function main() {
        "11 more removed lines" and 6 on one 566 pixels wide, the row's button showing them all, in a dark, a light and a
        high contrast theme, on the stand-in claude program (lib/claude-removed-fold.js). */
     if (!real && step('claude-removed-fold')) await require('./lib/claude-removed-fold').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The folder a Claude Code Write's request card names when the path has two separators or a "." name between two
+       of its names, written with one separator as the Claude Code panel writes it, its hover the path as asked, in a
+       dark and a light theme, on the stand-in claude program (lib/claude-card-folder-runs.js). */
+    if (!real && step('claude-card-folder-runs')) await require('./lib/claude-card-folder-runs').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
