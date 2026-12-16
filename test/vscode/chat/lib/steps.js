@@ -79,6 +79,7 @@ const NEEDS = {
   'opencode-find': [],
   'kept-state': [],
   'cx-winsandbox': [],
+  'cx-safety': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
