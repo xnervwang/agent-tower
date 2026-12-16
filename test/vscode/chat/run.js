@@ -4142,6 +4142,11 @@ async function main() {
        right edge 6px before the counts; none while the row's change is folded away; in a dark, a light and a high
        contrast theme, on the stand-in claude program (lib/claude-open-diff.js). */
     if (!real && step('claude-open-diff')) await require('./lib/claude-open-diff').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colour of the page's thin lines, the line under the header and the message box's edge, from the panel's text
+       colour as the Claude Code panel's new look works its own out, in a dark theme as it is, in a dark and a light one
+       whose text colour is a middling grey and in two high contrast themes, on the stand-in claude program
+       (lib/claude-hairline.js). */
+    if (!real && step('claude-hairline')) await require('./lib/claude-hairline').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

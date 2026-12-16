@@ -32,6 +32,9 @@
    --cc-theme-accent   the page's accent with no see-through left in it, the ring round an answer with the focus
    --cc-success-mark   Claude's green for what went well: lighter in a dark theme, darker in a light one, darker still
                   in a light high contrast one
+   --at-hairline, --at-hairline-strong   the page's thin lines (chat.css), worked out again from the panel's text
+                  colour rather than the theme's: 11% and 19% of it, the contrast border in a high contrast theme; and
+                  a quiet button's edge, the strong one, again from them
    --cc-icon      the size of a mark drawn in lines: the words' size and 3px, down to an even number, from 16 to 20px */
 body:not([data-agent="Codex"]) {
   --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
@@ -57,6 +60,9 @@ body:not([data-agent="Codex"]) {
   --cc-card-well: #0000003d;
   --cc-card-edge: var(--cc-edge, color-mix(in srgb, var(--cc-primary) 34%, var(--at-raised)));
   --cc-main-button-border: var(--vscode-button-border, var(--at-main-button-fill));
+  --at-hairline: color-mix(in srgb, var(--cc-primary) 11%, transparent);
+  --at-hairline-strong: color-mix(in srgb, var(--cc-primary) 19%, transparent);
+  --at-quiet-button-border: var(--at-hairline-strong);
 }
 :root[data-place="tab"] body.vscode-dark:not([data-agent="Codex"]) {
   --cc-well: #ffffff0b;
@@ -98,6 +104,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-main-fill: oklab(from var(--cc-primary) max(l, .9) a b / 1);
   --cc-main-text: oklab(from var(--at-bg) min(l, .2) a b / 1);
   --cc-main-hover: color-mix(in srgb, var(--cc-main-text) 14%, var(--cc-main-fill));
+  --at-hairline: var(--vscode-contrastBorder);
+  --at-hairline-strong: var(--vscode-contrastBorder);
 }
 body.vscode-high-contrast-light:not([data-agent="Codex"]) {
   --cc-main-hover: color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background));
