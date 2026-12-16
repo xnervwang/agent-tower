@@ -5134,8 +5134,9 @@
     if (row && entry.achieved.parentElement !== row) row.appendChild(entry.achieved);
   }
 
-  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
-     reply is listed with your messages; the page's saved state keeps the bookmarks. */
+  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies; the page's
+     saved state keeps the bookmarks. A page in a tab lists them in its Bookmarks panel, which Bookmarks at the right end
+     of its header opens; a page in the sidebar has no header, so it lists them with your messages. */
   let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
   /* A reply's bookmark put on or taken off, by its Bookmark or the Bookmarks panel's Remove bookmark. */
   function toggleMark(entry) {
@@ -5151,6 +5152,8 @@
     marks: () => marked, now: hostNow, jump: (id) => jumpTo(nodes.get(id)),
     shown: (id) => { const e = nodes.get(id); return !!e && !!e.el && e.el.isConnected && !e.el.hidden; },
     unmark: (id) => { const e = nodes.get(id); if (e && e.item && marked.has(id)) toggleMark(e); } }) : null;
+  /* The hover of a Bookmark not pressed: where the page lists the bookmarks. */
+  const MARK_TIP = MP ? 'Bookmark the reply; your bookmarks are in Bookmarks at the top right' : 'Bookmark the reply; your bookmarks are listed with your messages';
   function actButton(cls, name, label) {
     const b = el('button', `reply-act ${cls}`);
     b.type = 'button';
@@ -5287,7 +5290,7 @@
     const on = marked.has(host.item.id);
     host.markBtn.classList.toggle('on', on);
     host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    host.markBtn.title = on ? 'Remove the bookmark' : 'Bookmark the reply; your bookmarks are listed with your messages';
+    host.markBtn.title = on ? 'Remove the bookmark' : MARK_TIP;
   }
   /* A message a supervisor passed on for the user is drawn as the user's own, with small words under it naming the
      supervisor (P.relayWords), whose name opens the supervisor's conversation. */
@@ -6854,8 +6857,9 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* A Codex conversation lists its compactions as rules, timed to the minute; its bookmarks are listed as the others'. */
-    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked,
+    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute, as Claude Code Plus lists
+       them. A page with no Bookmarks panel, one in the sidebar, lists its bookmarked replies here too. */
+    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), MP ? null : marked,
       AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
     const users = rows.filter((r) => r.kind === 'user').length;
     rail.hidden = !users;
