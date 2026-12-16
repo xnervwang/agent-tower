@@ -228,20 +228,25 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
  * window's own folder or workspace file focuses the window that has it open. In a remote window the command line is
  * the one the remote server provides, which asks the local VS Code to do the same.
  */
-function bringToFront(vscode, log = () => {}) {
+function bringToFront(vscode, log = () => {}, platform = process.platform) {
   const cp = require('child_process');
   const ws = vscode.workspace.workspaceFile;
   const folder = (vscode.workspace.workspaceFolders || [])[0];
   const target = ws && ws.scheme !== 'untitled' ? ws : (!ws && folder ? folder.uri : null);
   if (!target || target.scheme !== 'file') return false;
-  const name = process.platform === 'win32' ? 'code.cmd' : 'code';
+  const name = platform === 'win32' ? 'code.cmd' : 'code';
   const root = vscode.env.appRoot || '';
-  /* A remote server keeps it in its root, the macOS app under appRoot, and the Linux and Windows desktop builds two
-     levels up, beside resources/app. */
-  const cli = [path.join(root, 'bin', 'remote-cli', name), path.join(root, 'bin', name), path.join(root, '..', '..', 'bin', name)]
+  /* A remote server keeps it in its root, the macOS app under appRoot, and the Linux desktop build two levels up,
+     beside resources/app. The Windows desktop build keeps resources/app in a folder named for its commit, beside
+     Code.exe and bin, so there it is three levels up. */
+  const cli = [path.join(root, 'bin', 'remote-cli', name), path.join(root, 'bin', name), path.join(root, '..', '..', 'bin', name),
+    ...(platform === 'win32' ? [path.join(root, '..', '..', '..', 'bin', name)] : [])]
     .find((p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } });
   if (!cli) { log('open: no command line found to bring this window to the front'); return false; }
-  cp.execFile(cli, [target.fsPath], { timeout: 15000, shell: process.platform === 'win32', windowsHide: true },
+  /* On Windows a .cmd runs only through the shell, which takes the command as one line: each path is quoted, so that a
+     space in it, as in the folder Microsoft VS Code is installed in, does not split it. */
+  const quoted = (p) => (platform === 'win32' ? `"${p}"` : p);
+  cp.execFile(quoted(cli), [quoted(target.fsPath)], { timeout: 15000, shell: platform === 'win32', windowsHide: true },
     (e) => { if (e) log('open: bringing this window to the front: ' + e.message); });
   return true;
 }

@@ -152,7 +152,7 @@ async function run(t) {
     check(canAccept, "its diff opens by itself and its first change has Accept this change", { listTab, canAccept });
     if (canAccept) {
       await viaUi('agentTower.chat.acceptChange', () => accept.click());
-      const one = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && (a.borders.length || a.icons.length) ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);
+      const one = await until(async () => { const a = await page.evaluate(C.readAccepted, C.MODIFIED); return a && a.borders.length && a.icons.length ? a : null; }, 10000, 300) || await page.evaluate(C.readAccepted, C.MODIFIED);
       const lineOf = (top) => ((one && one.lines) || []).find((x) => Math.abs(x.top - top) <= 3) || null;
       const marked = one ? one.borders.map((b) => (lineOf(b) || {}).text) : [];
       check(JSON.stringify(marked) === JSON.stringify(['TWO']), 'once the first change is accepted, its line on the right has a green border 2px wide down its left', one && { marked, borders: one.borders });

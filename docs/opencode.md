@@ -1,26 +1,26 @@
 # OpenCode
 
-You can chat in Agent Tower with models from the providers you connect to OpenCode. Agent Tower runs `opencode acp`, OpenCode's mode for editors, and opens your conversations on the same [chat page](chat.md) as Claude Code and Codex conversations.
+You can chat with models from any provider you connect to OpenCode. Agent Tower runs `opencode acp`, OpenCode's mode for editors, and shows your conversations on the same [chat page](chat.md) that Claude Code and Codex use.
 
 ![An OpenCode conversation in an editor tab, with the plan bar above the message box](../images/shots/chat-tab.png)
 
 ## Start an OpenCode conversation
 
-Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab. You can also use the **New** bar in the **Conversations** sidebar: [Start a conversation](conversations.md#start-a-conversation). If `agentTower.chat.model` is empty, the conversation asks you to choose a model when you send your first message.
+Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab. You can also use the **New** bar in the [**Conversations** sidebar](conversations.md#start-a-conversation). If `agentTower.chat.model` is empty, the chat page asks you to choose a model when you send your first message.
 
 ## Install OpenCode
 
-To install OpenCode 2, run `npm install -g @opencode/cli`, or run **Download OpenCode 2.4.1** to download that version from GitHub. You can also chat with OpenCode 1. Install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+To install OpenCode 2, run `npm install -g @opencode/cli`, or get it from GitHub with **Download OpenCode 2.4.1**. You can also chat with OpenCode 1. Install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 
 1. Each folder on `PATH`.
 2. `~/.opencode/bin`, `~/.local/bin`, `~/.bun/bin`, `~/.npm-global/bin`, `~/.volta/bin` and `~/.local/share/pnpm`.
 3. On Windows, `%APPDATA%\npm` and `%LOCALAPPDATA%\opencode\bin`. On Linux and macOS, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`.
-4. The copy from **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`, or in `opencode/2.4.1/` under the folder named by `AGENT_TOWER_CHAT_HOME`.
-5. The copy downloaded by OpenCode Agent Plus, in `~/.opencode-agent-plus/opencode/2.4.1/`, or in `opencode/2.4.1/` under the folder named by `OPENCODE_AGENT_PLUS_HOME`.
+4. The copy from **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`, or `$AGENT_TOWER_CHAT_HOME/opencode/2.4.1/`.
+5. The copy downloaded by OpenCode Agent Plus, in `~/.opencode-agent-plus/opencode/2.4.1/`, or `$OPENCODE_AGENT_PLUS_HOME/opencode/2.4.1/`.
 
-Agent Tower skips copies older than 1.19.6 and uses an older copy only if it finds nothing else ([why](#opencode-next-to-opencode-agent-plus)). A copy you install yourself takes precedence over the downloaded copies if it is new enough.
+Agent Tower skips copies older than 1.19.6 and uses an older copy only if it finds nothing else ([why](#opencode-next-to-opencode-agent-plus)).
 
 If you install OpenCode somewhere else, set `agentTower.chat.opencode.path` to the program's path in your User settings. In a Remote-SSH window, use the remote machine's settings. Agent Tower uses the copy you name even if it is older than 1.19.6.
 
@@ -30,22 +30,22 @@ If Agent Tower finds a copy older than 1.19.6, the **Conversations** sidebar sho
 
 ### A copy downloaded with OpenCode Agent Plus
 
-In the OpenCode Agent Plus folder, Agent Tower looks only for version 2.4.1, the version you get with **Download OpenCode 2.4.1**. If it finds no suitable copy earlier in the search, it uses that version without asking you to download it again.
+In the OpenCode Agent Plus folder, Agent Tower looks only for version 2.4.1. It uses that version without asking you to download it again.
 
-The first time Agent Tower starts after you uninstall the old extensions, it makes [one last copy of their data](migrate.md#after-the-old-extensions-are-gone). It copies each version folder from the OpenCode Agent Plus `opencode/` folder to `~/.agent-tower-chat/opencode/` unless Agent Tower already has that version. The original folders stay in place. Agent Tower then runs the copy in its own folder rather than OpenCode Agent Plus's, because it looks there first.
+After you uninstall the old extensions, Agent Tower makes [one last copy of their data](migrate.md#after-the-old-extensions-are-gone) the next time it starts. It copies each version folder from the OpenCode Agent Plus `opencode/` folder to `~/.agent-tower-chat/opencode/` unless Agent Tower already has that version. Agent Tower then runs the copy in its own folder.
 
 ## Connect OpenCode to a model provider
 
-Choose **Connect a provider…** from a chat tab's model list, or run **Connect a Model Provider**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider and enter its credentials there. In a Remote-SSH window, the terminal runs on the remote machine and OpenCode saves the credentials there.
+Choose **Connect a provider…** from a chat tab's model list, or run **Connect a Model Provider**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider and enter its credentials there. In a Remote-SSH window, the terminal runs on the remote machine, and OpenCode saves the credentials on it.
 
-When you close the terminal, OpenCode restarts and each chat tab reloads its model list. If any OpenCode turns are running, you see `OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.` A notification then tells you whether sign-in connected a provider, saved new credentials for a provider you already connected, or saved nothing.
+When you close the terminal, OpenCode restarts and each chat tab reloads its model list. If any OpenCode turns are running, you see `OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.` A notification then says whether you connected a new provider, saved new credentials for one you already had, or saved nothing.
 
 
 ### Amazon Bedrock
 
 OpenCode connects to Amazon Bedrock through the AWS credential chain. Its Bedrock models appear under the `amazon-bedrock` provider.
 
-To set up Bedrock through Agent Tower, set your profile and Region in your User settings. In a Remote-SSH window, use Remote settings. Agent Tower passes only the values you set to OpenCode.
+To set up Bedrock through Agent Tower, set your profile and Region in your User settings, or in Remote settings in a Remote-SSH window. Agent Tower passes only the values you set to OpenCode.
 
 ![The settings Agent Tower passes to OpenCode for Amazon Bedrock, with a made-up AWS profile name and an AWS Region](../images/shots/opencode-provider.png)
 
@@ -55,7 +55,7 @@ To set up Bedrock through Agent Tower, set your profile and Region in your User 
 | `agentTower.chat.bedrock.region` | `AWS_REGION` |
 | **Set Amazon Bedrock API Key** | `AWS_BEARER_TOKEN_BEDROCK` |
 
-Agent Tower stores your Bedrock API key in VS Code's secret storage on your computer. In a Remote-SSH window, Agent Tower reads the key from your computer and passes it to OpenCode on the remote machine. To remove the key, run **Clear Amazon Bedrock API Key**. When you change the profile, Region or key, Agent Tower restarts OpenCode once no OpenCode conversation is running a turn.
+Agent Tower stores your Bedrock API key in VS Code's secret storage on your computer. Over Remote-SSH, Agent Tower reads the key from your computer and passes it to OpenCode on the remote machine. To remove the key, run **Clear Amazon Bedrock API Key**. When you change the profile, Region or key, Agent Tower restarts OpenCode after any running OpenCode turns end.
 
 You can also configure Bedrock in `~/.config/opencode/opencode.json`. Use the example for your OpenCode version and replace `<profile>` with your profile and `us-east-1` with your Region.
 
@@ -96,23 +96,23 @@ OpenCode reads its environment only when it starts. With `agentTower.chat.runInB
 
 Each time a window opens or reloads and connects to the background process, Agent Tower compares the window's environment with the environment OpenCode started with. It checks variables whose names start with `AWS_` or end in `_API_KEY`, plus `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` and `OPENCODE_CONFIG_CONTENT`. Values you set with `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the Bedrock API key command take precedence over the matching variables.
 
-If a value differs, for example because you restarted VS Code with another `AWS_PROFILE`, Agent Tower waits for running OpenCode turns to finish and then stops OpenCode. Your next message in an OpenCode conversation starts OpenCode with that window's environment. To stop the background process and all its conversations at once, run **Stop Background Conversations**. Reopen the conversation to start OpenCode with the new environment.
+If a value differs, for example because you restarted VS Code with another `AWS_PROFILE`, Agent Tower waits for running OpenCode turns to finish and then stops OpenCode. Your next message in an OpenCode conversation starts it again with that window's environment. To stop the background process and all its conversations at once, run **Stop Background Conversations**. Reopen the conversation to start OpenCode with the new environment.
 
 ### Other providers
 
 Run **Connect a Model Provider**, or run `opencode auth login` on the machine where OpenCode runs. Agent Tower's profile, Region and key settings apply only to Amazon Bedrock.
 
-To pass environment variables to OpenCode, set `agentTower.chat.opencode.environment` in User or Remote settings, for example `{ "OPENAI_BASE_URL": "https://…" }`. You cannot set it in Workspace settings. The Bedrock profile, Region and stored key take precedence over `AWS_PROFILE`, `AWS_REGION` and `AWS_BEARER_TOKEN_BEDROCK` set there. Permission rules you put in `OPENCODE_CONFIG_CONTENT` there replace Agent Tower's permission rules.
+To pass environment variables to OpenCode, set `agentTower.chat.opencode.environment` in User or Remote settings, for example `{ "OPENAI_BASE_URL": "https://…" }`. You cannot set it in Workspace settings. The Bedrock profile, Region and stored key take precedence over `AWS_PROFILE`, `AWS_REGION` and `AWS_BEARER_TOKEN_BEDROCK` set there. If you set `OPENCODE_CONFIG_CONTENT` there, its permission rules replace Agent Tower's.
 
 ### Check the connection
 
 Run **Test OpenCode Connection** to count the models OpenCode lists. For example, you might see `OpenCode 2.4.1 is connected: 120 models, 40 of them on Amazon Bedrock.` Before you open a conversation, you see `OpenCode <version> is installed. Its models show up once you open a conversation.`
 
-If OpenCode lists no Bedrock models, you see `OpenCode <version> lists N models, none on Amazon Bedrock.` If Bedrock refuses your credentials, you see `Amazon Bedrock refused the credentials: <error>.` Both messages have a **How to fix** button that lists the ways to set up Bedrock credentials.
+The test can also report `OpenCode <version> lists N models, none on Amazon Bedrock.` or `Amazon Bedrock refused the credentials: <error>.` Both messages have a **How to fix** button that lists the ways to set up Bedrock credentials.
 
 ## Coming from OpenCode Agent Plus
 
-In Agent Tower, OpenCode and Claude Code conversations share a chat page. The controls and rows are in the same places as in Claude Code's own panel, so some controls are in different places than in OpenCode Agent Plus.
+In Agent Tower, OpenCode and Claude Code conversations share a chat page. The controls and rows are laid out as in Claude Code's own panel, so some have moved from where OpenCode Agent Plus put them.
 
 | In OpenCode Agent Plus | In Agent Tower |
 | --- | --- |
@@ -136,7 +136,7 @@ In Agent Tower, OpenCode and Claude Code conversations share a chat page. The co
 
 ### Your OpenCode Agent Plus settings
 
-Agent Tower copies each `opencodeAgentPlus.*` setting you changed to the setting with the same name under `agentTower.chat`, with two exceptions. For example, it copies `opencodeAgentPlus.bedrock.profile` to `agentTower.chat.bedrock.profile`. It copies each setting once and only if you haven't set the Agent Tower setting yourself. If Claude Code Plus or Codex Plus also set a chat setting, their value takes precedence: [Your settings](migrate.md#your-settings).
+Agent Tower copies each `opencodeAgentPlus.*` setting you changed to the setting with the same name under `agentTower.chat`, with two exceptions. For example, `opencodeAgentPlus.bedrock.profile` becomes `agentTower.chat.bedrock.profile`. Each setting is copied once, and only if you haven't set the Agent Tower setting yourself. If Claude Code Plus or Codex Plus also set a chat setting, [their value takes precedence](migrate.md#your-settings).
 
 | Setting | In Agent Tower |
 | --- | --- |
@@ -147,7 +147,7 @@ With `agentTower.chat.engine` set to `auto` and an OpenCode model in `agentTower
 
 ### OpenCode next to OpenCode Agent Plus
 
-Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn. Messages you send while it waits go to the running OpenCode. OpenCode Agent Plus restarts OpenCode at once, so a running turn ends with an error.
+Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn; messages you send meanwhile go to the old OpenCode process. OpenCode Agent Plus restarts OpenCode at once, so a running turn ends with an error.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower skips copies older than 1.19.6 on `PATH` or in an installer's folder and keeps looking, including for the copy installed by **Download OpenCode 2.4.1**. It uses an old copy only if it finds nothing else. OpenCode Agent Plus uses the first copy it finds and reports when it is too old, so an old copy on `PATH` can block the conversation list and keep you from starting conversations even if you have a working copy installed. When you set `agentTower.chat.opencode.path`, both extensions use that copy even if it is too old.
 
@@ -180,16 +180,16 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 
 ### OpenCode versions
 
-- With OpenCode 2, choose **Stop agent** in a subagent's details in the [Agent map](chat.md#agent-map) to stop that subagent. Stopping the turn leaves its subagents running. With OpenCode 1, a subagent stops only when you stop its turn.
-- OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md) or [skill search](skill-search.md). You cannot rename a conversation, fork it from a message or rewind it to take the conversation and the files it changed back to before one of your messages. A notice appears once per workspace and OpenCode version to say that work plans need OpenCode 2. The **Work plan** view shows a `Work plans need OpenCode 2` row.
+- With OpenCode 2, **Stop agent** in a subagent's details in the [Agent map](chat.md#agent-map) stops that subagent. Stopping the turn leaves its subagents running. With OpenCode 1, a subagent stops only when you stop its turn.
+- OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md) or [skill search](skill-search.md). You cannot rename a conversation, fork it from a message or rewind it and the files it changed to before one of your messages. The **Work plan** view shows a `Work plans need OpenCode 2` row, and a notice says the same once per workspace and OpenCode version.
 - Work plans also require Python 3.7 or later on the machine where OpenCode runs.
-- Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms. Update OpenCode if your version is too old for a feature you need.
-- **Download OpenCode 2.4.1** downloads only version 2.4.1 and is available only for macOS, Linux and Windows on x64 or arm64.
+- Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms.
+- **Download OpenCode 2.4.1** is available only for macOS, Linux and Windows on x64 or arm64.
 - OpenCode marks its rewind interface as experimental, so rewinding may stop working after an OpenCode update. The confirmation says `Rewinding is experimental in OpenCode.`
 
 ### Windows
 
-- On Windows, start OpenCode's terminal interface with the project's full folder path on the command line. Without it, a chat tab opens the conversation even while the terminal interface has it open.
+- Start OpenCode's terminal interface with the project's full folder path on the command line. Without it, a chat tab opens the conversation even while the terminal interface has it open.
 - On Windows, conversations you start with `opencode run` appear in the **Conversations** sidebar even with `agentTower.sessions.hideBackground` on. On Linux and macOS, that setting hides them with the other [background runs](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
 
 ### Amazon Bedrock and Remote-SSH
@@ -198,12 +198,12 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 
 ### Reopening an OpenCode conversation
 
-When you reopen a conversation after **Stop Background Conversations**, Agent Tower reads it back from OpenCode. It also reads it back if the background process closed the conversation because no window had shown it for 30 minutes. With `agentTower.chat.runInBackground` off, this happens each time you reopen the conversation or reload the window ([Conversations in the background](background.md)). In these cases, the chat page shows fewer details:
+When you reopen a conversation after **Stop Background Conversations**, or after the background process closed it because no window had shown it for 30 minutes, Agent Tower reads it back from OpenCode. With `agentTower.chat.runInBackground` off, this happens each time you reopen the conversation or reload the window ([Conversations in the background](background.md)). In these cases, the chat page shows fewer details:
 
 - Permission requests you already answered no longer appear.
 - Each subagent call shows its prompt and result. The subagent's status line and steps no longer appear.
 - A turn OpenCode started on its own appears as part of the preceding turn, with no notice. The two turns share one figures line.
-- A turn's figures include its effort only if OpenCode's export names one.
+- A turn's figures show its effort only when OpenCode's export includes it.
 
 If OpenCode's conversation export fails or does not return within 5 seconds, each message shows the time you reopened the conversation. Reply figures then omit context and cost. While the background process still has the conversation open, you can close and reopen its tab and see all the details, including the separate turns.
 

@@ -12915,6 +12915,15 @@
      custom property on the body or the log is inherited by every row, and each change to it, a status line showing or
      the message box growing by a line, would have the browser lay all of a long conversation out again. */
   const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);
+  /* The top part of the message box's panel: the box, or on a Codex page Work locally and the goal bar over it while
+     they show, which make one panel with it (codex-chrome.css .cx-where, goal-bar.js). */
+  function boxPanelTop(box) {
+    let top = box;
+    for (let n = box.previousElementSibling; n && n.classList && (n.classList.contains('cx-where') || n.classList.contains('goal-bar')); n = n.previousElementSibling) {
+      if (n.getClientRects().length) top = n;
+    }
+    return top;
+  }
   const floatH = () => {
     const h = `${bottom.offsetHeight}px`;
     /* From the top of the message box to the bottom of the page: what the empty page's words are centred above, which a
@@ -12929,6 +12938,15 @@
       putVar(e, '--float-h', h);
       if (b.height && f.height) putVar(e, '--box-h', `${Math.round(b.bottom - f.top)}px`);
       if (midTop) putVar(e, '--mid-top', midTop);
+    }
+    /* The / and @ lists and the model menu stand over the box's panel, out of the bar's flow (chat.css #menu,
+       #modelMenu): their bottom is as high over the dock's foot as the panel's top. */
+    if (f.height) putVar(dock, '--over-box', `${dock.getBoundingClientRect().bottom - boxPanelTop(form).getBoundingClientRect().top}px`);
+    /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
+       the empty page's words keep their place on the page clear of (chat.css #welcome::before). */
+    if (welcomeEl && mid) {
+      const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);
+      putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);
     }
   };
   floatH();

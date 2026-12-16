@@ -110,6 +110,7 @@ const NEEDS = {
   'part-broken': [],
   'opencode-find': [],
   'claude-look-sizes': [],
+  'narrow-menus': [],
   'claude-signin-look': [],
   walkthrough: [],
   'old-settings': [],
@@ -147,9 +148,12 @@ const NEEDS = {
   'narrow-log-lines': [],
   'cx-find': [],
   'host-held': [],
+  'host-held-list': [],
   'tool-file-row': [],
   'claude-styleset': [],
   'claude-row-diff': [],
+  'page-font': [],
+  'composer-look': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -8,7 +8,8 @@
  * each in a conversation of its own:
  *   - a new conversation's header has no heading before it has a title, and its buttons keep to the right; the send
  *     button is named and hovered Send message;
- *   - "/" alone and Enter sends nothing and leaves the list open;
+ *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
+ *     bar as high as before, its foot 7px over the box and its left end on the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
  *     why; within it (Fake Large) it becomes a Pasted text card, which opens its words in an editor named Attachment
  *     and goes with the message, whose card opens them too (the fake backend gives a Pasted text its words, as an
@@ -28,6 +29,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { pathToFileURL } = require('url');
 const { pickModel, helpers } = require('./window');
+const { readFloat, checkFloat } = require('./menu-float');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* A paste longer than the 50,000 characters past which Claude Code's panel makes a Pasted text of it. */
@@ -156,8 +158,10 @@ async function run(t) {
     await f.fill('#input', '');
 
     // PT2. "/" alone and Enter: nothing is sent and the list stays open.
+    const shut = await f.evaluate(readFloat, 'menu');
     await f.fill('#input', '/');
     const listed = await until(() => f.evaluate(() => { const m = document.getElementById('menu'); return m && !m.hidden && m.querySelectorAll('.menu-item').length ? true : null; }), 10000);
+    if (listed) checkFloat(check, shut, await f.evaluate(readFloat, 'menu'), { name: 'the / list', gap: 7, left: true });
     const before = await users(f);
     await f.press('#input', 'Enter');
     await sleep(800);

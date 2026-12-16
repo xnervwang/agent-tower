@@ -14,11 +14,16 @@
  * and while it opens the sidebar. Every one of them draws the agents' official logos packed with Agent Tower
  * (chat/src/host/logo.js logoFiles); the title bar's Codex button draws Codex's logo in one colour and the Agent Tower
  * button Agent Tower's own icon. Last, each agent's empty page at the width the Claude Code panel's was measured at, in
- * a dark, a light and a high contrast theme: the wordmark's name and Recent sessions in the inks, sizes and box the
- * panel's new look gives its own, worked out here from the theme's colours as the panel works them out.
+ * the eight themes it was measured in: the wordmark's name and Recent sessions in the inks, sizes and box the panel's
+ * new look gives its own, worked out here from the theme's colours and the colour shown under the page as the panel
+ * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
+ * a taller message box does not change; then the same page with its first message answered, in a dark, a light and
+ * a high contrast theme: its rows, its header's title and its message box 16px from the page's sides, as the panel
+ * keeps its chat at that width.
  */
 const fs = require('fs');
 const path = require('path');
+const url = require('url');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CHAT_ROOT = path.join(ROOT, 'chat');
@@ -37,6 +42,19 @@ const THEMES = { light: 'Default Light Modern', dark: 'Default Dark Modern', hc:
 /* The class the workbench and a page's body have in each theme. */
 const WORKBENCH = { light: 'vs', dark: 'vs-dark', hc: 'hc-black' };
 const BODY = { light: 'vscode-light', dark: 'vscode-dark', hc: 'vscode-high-contrast' };
+/* The themes the Claude Code panel's empty page was measured in: each one's name in the settings, which of the
+   panel's ways of working out its inks it takes (a dark, a light or a high contrast theme's), the class a page's body
+   has in it, and the class the workbench has once it is in effect (its extension's and file's, as VS Code names it). */
+const LOOK_THEMES = [
+  { name: 'Dark 2026', kind: 'dark', body: 'vscode-dark', cls: 'vscode-theme-defaults-themes-2026-dark-json' },
+  { name: 'Light 2026', kind: 'light', body: 'vscode-light', cls: 'vscode-theme-defaults-themes-2026-light-json' },
+  { name: 'Default High Contrast', kind: 'hc', body: 'vscode-high-contrast', cls: 'vscode-theme-defaults-themes-hc_black-json' },
+  { name: 'Default High Contrast Light', kind: 'hc', body: 'vscode-high-contrast-light', cls: 'vscode-theme-defaults-themes-hc_light-json' },
+  { name: 'Monokai', kind: 'dark', body: 'vscode-dark', cls: 'vscode-theme-monokai-themes-monokai-color-theme-json' },
+  { name: 'Solarized Light', kind: 'light', body: 'vscode-light', cls: 'vscode-theme-solarized-light-themes-solarized-light-color-theme-json' },
+  { name: 'Dark Modern', kind: 'dark', body: 'vscode-dark', cls: 'vscode-theme-defaults-themes-dark_modern-json' },
+  { name: 'Solarized Dark', kind: 'dark', body: 'vscode-dark', cls: 'vscode-theme-solarized-dark-themes-solarized-dark-color-theme-json' },
+];
 /* The width of the Claude Code panel's page its empty page was measured at, and how far off this one's may land. */
 const LOOK_WIDTH = 393;
 const LOOK_SLACK = 4;
@@ -99,6 +117,8 @@ function readLook() {
   const root = getComputedStyle(document.documentElement);
   const welcome = document.getElementById('welcome'), recent = document.getElementById('recent');
   const name = document.querySelector('#welcome .wordmark-name'), head = document.querySelector('#recent .recent-head');
+  const mark = document.querySelector('#welcome .wordmark'), pageHead = document.getElementById('pageHead'), form = document.getElementById('composer');
+  const px = (e, k) => (e ? parseFloat(getComputedStyle(e).getPropertyValue(k)) || 0 : 0);
   const rows = [...document.querySelectorAll('#recent .recent-row')];
   const row = rows[0];
   const title = row && row.querySelector('.recent-title'), meta = row && row.querySelector('.recent-meta');
@@ -106,12 +126,26 @@ function readLook() {
   return { agent: document.body.dataset.agent || '', body: document.body.className, vw: document.documentElement.clientWidth,
     fg: paint(root.getPropertyValue('--vscode-foreground').trim()), desc: paint(root.getPropertyValue('--vscode-descriptionForeground').trim()),
     bg: under(welcome), chatFs: parseFloat(root.getPropertyValue('--vscode-chat-font-size')) || 13,
+    vh: window.innerHeight, headBottom: pageHead ? r1(pageHead.getBoundingClientRect().bottom) : 0, wordmark: mark ? box(mark) : null,
+    above: px(welcome, '--above-start'), late: px(welcome, '--late-offer'), formTop: form ? r1(form.getBoundingClientRect().top) : 0,
     welcome: welcome ? box(welcome) : null, listFs: recent ? parseFloat(cs(recent).fontSize) : 0, list: recent && !recent.hidden ? box(recent) : null,
     name: name ? paint(cs(name).color) : null,
     head: head ? { color: paint(cs(head).color), fs: parseFloat(cs(head).fontSize), x: textX(head), box: box(head) } : null,
     rows: rows.map(box), titles: rows.map((r) => (r.querySelector('.recent-title') || {}).textContent || ''),
     row: row ? { pad: cs(row).padding, radius: cs(row).borderRadius, fs: parseFloat(cs(row).fontSize), title: title ? paint(cs(title).color) : null,
+      mark: !!row.querySelector('.recent-mark'),
       titleX: title ? textX(title) : 0, meta: meta ? { color: paint(cs(meta).color), fs: parseFloat(cs(meta).fontSize) } : null } : null };
+}
+
+/* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the left edge of your
+   message's row and of the reply's, the header's left padding, and the message box's two edges. */
+function readSides() {
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r1(b.left), right: r1(b.right) }; };
+  const log = document.getElementById('log'), head = document.getElementById('pageHead');
+  return { body: document.body.className, vw: document.documentElement.clientWidth, logPad: log ? getComputedStyle(log).paddingLeft : '',
+    user: box(document.querySelector('#log .msg.user')), reply: box(document.querySelector('#log .msg.reply')),
+    headPad: head && head.getClientRects().length ? getComputedStyle(head).paddingLeft : null, composer: box(document.getElementById('composer')) };
 }
 
 /* 8-bit sRGB to Oklab and back (Bjorn Ottosson's matrices). */
@@ -152,6 +186,19 @@ function panelInks({ fg, bg, desc }, which) {
   }
   return { strong: srgb([strong, P[1], P[2]]), read: srgb([read, P[1], P[2]]), quiet };
 }
+/* Where the Claude Code panel's new look puts the top of its empty page's wordmark in a page `vh` high under a header
+   ending at `headBottom`: 8px into its column, after room of 45% of the page's height less 7.5 times the text size, at
+   least 1.5 times it, less what sits between the header and the column and an offer that came in late. */
+const panelWordmarkTop = ({ vh, headBottom, chatFs, above, late }) => headBottom + above + 8 + Math.max(1.5 * chatFs, 0.45 * vh - 7.5 * chatFs - above - late);
+/* How a look's place on the page differs from the Claude Code panel's, as lines; none when it does not. */
+function placeOff(v) {
+  if (!v || !v.wordmark || !v.welcome) return ['no wordmark'];
+  const off = [];
+  const want = panelWordmarkTop(v);
+  if (Math.abs(v.wordmark.y - want) > 0.6) off.push(`the wordmark's top at ${v.wordmark.y}, the panel's ${Math.round(want * 100) / 100}`);
+  if (Math.abs(v.welcome.y - v.headBottom - v.above) > 0.6) off.push(`${v.above}px between the header and the log, but the log at ${v.welcome.y} under a header ending at ${v.headBottom}`);
+  return off;
+}
 /* How a look's colours, sizes and boxes differ from the Claude Code panel's, as lines; none when they do not. */
 function lookOff(v, which) {
   if (!v || !v.name || !v.head || !v.row || !v.row.title || !v.row.meta || !v.list || !v.welcome || v.rows.length < 2) return ['no wordmark, or no Recent sessions with two rows'];
@@ -175,7 +222,8 @@ function lookOff(v, which) {
   size('a row\'s height', v.rows[0].h, 1.6 * v.row.fs + 8);
   size('the second row\'s top', v.rows[1].y, v.rows[0].y + v.rows[0].h);
   size('the heading\'s letters\' left', v.head.x, v.list.x + 8, 1);
-  size('a title\'s left, the mark\'s 14px and 8px after the row\'s 8px', v.row.titleX, v.list.x + 8 + 14 + 8, 1);
+  if (v.row.mark) size('a title\'s left, the mark\'s 14px and 8px after the row\'s 8px', v.row.titleX, v.list.x + 8 + 14 + 8, 1);
+  else size('a title\'s left, the row\'s 8px in', v.row.titleX, v.list.x + 8, 1);
   return off;
 }
 
@@ -298,11 +346,12 @@ async function run(t) {
       const i = r.querySelector('.custom-view-tree-node-item-icon');
       return { label: ((r.querySelector('.label-name') || {}).textContent || '').trim(), image: i ? getComputedStyle(i).backgroundImage : '' };
     }));
-    /* The file a tree icon's background-image names, read: its drawing. */
+    /* The file a tree icon's background-image names, read: its drawing. The URL's path is a file URL's, which on
+       Windows starts with a slash before the drive ("/c:/Users/..."), so it is read back as a path of this system. */
     const drawingOf = (image) => {
       const m = /url\("?vscode-file:\/\/vscode-app([^")]+)"?\)/.exec(image || '') || /url\("?file:\/\/([^")]+)"?\)/.exec(image || '');
       if (!m) return '';
-      try { return fs.readFileSync(decodeURIComponent(m[1].split('?')[0]), 'utf8'); } catch (_) { return ''; }
+      try { return fs.readFileSync(url.fileURLToPath(`file://${m[1].split('?')[0]}`), 'utf8'); } catch (_) { return ''; }
     };
     for (const which of ['light', 'dark']) {
       await theme(which);
@@ -408,7 +457,7 @@ async function run(t) {
     }, label);
     const bars = [
       ['tab', 'Agent Tower: Open', 'New Codex Conversation in a Tab', 'editor-title'],
-      ['sidebar', 'Open the Chat Sidebar', 'Open Codex Sidebar', 'editor-title'],
+      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex in Side Bar', 'editor-title'],
     ];
     for (const [where, ours, codex] of bars) {
       await setting('agentTower.chat.tabBarButton', where === 'tab' ? undefined : where);
@@ -433,12 +482,27 @@ async function run(t) {
 
     // AL7. Each agent's empty page at the width the Claude Code panel's was measured at, beside an empty editor group: the
     // wordmark's name in the strong ink, and Recent sessions at most 26em wide and centred, its heading and times at 12/13
-    // of the chat's text in the quiet ink, its titles in the reading ink, its rows of 4px 8px with 6px corners one under
-    // another at a line height of 1.6, in a dark, a light and a high contrast theme.
+    // of the chat's text in the quiet ink worked out from the colour shown under the page, its titles in the reading ink,
+    // its rows of 4px 8px with 6px corners one under another at a line height of 1.6, in the eight themes the panel was
+    // measured in, each ink the same on the three agents' pages; the wordmark's top where the panel puts its own, and
+    // still there once the message box is taller.
     /* The text file of AL6 has unsaved words: put back and closed, so that closing the editors asks nothing. */
     await call(`for (const d of vscode.workspace.textDocuments.filter((x) => x.isUntitled && x.isDirty)) {
         await vscode.window.showTextDocument(d, { preview: false }); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }
       await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;`).catch(() => {});
+    /* A second OpenCode conversation with its first message answered, so that each empty page below has two rows under
+       Recent sessions whichever of AL1's other conversations the folder's list still holds once their tabs are closed:
+       a stand-in lists only the conversations its own program started while it runs, the fake backend keeps OpenCode's. */
+    {
+      const known = ((await tabs()) || []).map((x) => x.id);
+      await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
+      const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+      const f = id ? await pageOf(id) : null;
+      if (f) { made.push(id); await f.fill('#input', ASKS.opencode); await f.press('#input', 'Enter'); }
+      const answered = f ? await until(async () => { const v = await snapshot(id); return v && v.activity === 'stopped' && Number(v.lastReplyAt) > 0 ? v : null; }, 60000, 500) : null;
+      check(!!answered, 'empty look: a second OpenCode conversation\'s first message is answered, for two rows under each empty page\'s Recent sessions', { id, snapshot: id ? await snapshot(id) : null });
+      if (id) { await ext('return api.test.rename(arg.id, arg.title);', { id, title: 'Second OpenCode chat' }).catch(() => false); await closeTab(id); }
+    }
     const share = (px) => page.evaluate((w) => { const e = document.querySelector('#workbench\\.parts\\.editor'); const all = e ? e.getBoundingClientRect().width : 0;
       return all > 0 ? Math.min(0.8, Math.max(0.1, w / all)) : 0.25; }, px);
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
@@ -450,15 +514,25 @@ async function run(t) {
       if (left) left.setAttribute('data-test-look', '');
       return !!left;
     });
-    /* The pictures: each agent's page in a dark theme, and Claude Code's in a light and a high contrast one. */
-    const PICTURED = ['claude dark', 'codex dark', 'opencode dark', 'claude light', 'claude hc'];
+    /* The pictures: each agent's page in Dark 2026, Claude Code's in Light 2026 and Default High Contrast, and Codex's
+       in Monokai, whose side bar's colour is not its editor's. */
+    const PICTURED = ['claude Dark 2026', 'codex Dark 2026', 'opencode Dark 2026', 'claude Light 2026', 'claude Default High Contrast', 'codex Monokai'];
     const picture = (key, opts) => {
-      if (key === 'claude dark') return shot('agent-logos-17-empty-look-claude-dark', opts);
-      if (key === 'codex dark') return shot('agent-logos-18-empty-look-codex-dark', opts);
-      if (key === 'opencode dark') return shot('agent-logos-19-empty-look-opencode-dark', opts);
-      if (key === 'claude light') return shot('agent-logos-20-empty-look-claude-light', opts);
-      return shot('agent-logos-21-empty-look-claude-hc', opts);
+      if (key === 'claude Dark 2026') return shot('agent-logos-17-empty-look-claude-dark', opts);
+      if (key === 'codex Dark 2026') return shot('agent-logos-18-empty-look-codex-dark', opts);
+      if (key === 'opencode Dark 2026') return shot('agent-logos-19-empty-look-opencode-dark', opts);
+      if (key === 'claude Light 2026') return shot('agent-logos-20-empty-look-claude-light', opts);
+      if (key === 'claude Default High Contrast') return shot('agent-logos-21-empty-look-claude-hc', opts);
+      return shot('agent-logos-22-empty-look-codex-monokai', opts);
     };
+    /* A theme of LOOK_THEMES, once the workbench has it. */
+    const lookTheme = async (th) => {
+      await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', th.name);
+      await until(() => page.evaluate((c) => { const wb = document.querySelector('.monaco-workbench'); return !!wb && wb.classList.contains(c); }, th.cls), 10000);
+      await sleep(600);
+    };
+    /* Each theme's inks on each agent's page, to hold the three pages' against each other. */
+    const inksOf = {};
     /* One editor group, so that the new conversation opens in the one the layout below puts at the left. */
     const oneGroup = () => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{}] }); return true;').catch(() => {});
     for (const [agent, command] of [['claude', 'newClaudeConversation'], ['codex', 'newCodexConversation'], ['opencode', 'newOpenCodeConversation']]) {
@@ -478,31 +552,99 @@ async function run(t) {
         left = Math.min(0.8, Math.max(0.1, left * LOOK_WIDTH / vw));
       }
       if (!check(!!f && Math.abs(vw - LOOK_WIDTH) <= LOOK_SLACK, `empty look: the new ${NAMES[agent]} conversation's page is about ${LOOK_WIDTH} pixels wide`, { vw })) { await closeTab(id); continue; }
-      for (const which of ['dark', 'light', 'hc']) {
-        await theme(which);
+      for (const th of LOOK_THEMES) {
+        const which = th.kind;
+        await lookTheme(th);
         const ready = await until(async () => {
           const v = await f.evaluate(readLook).catch(() => null);
-          return v && v.body.split(' ').includes(BODY[which]) && !lookOff(v, which).length ? v : null;
+          return v && v.body.split(' ').includes(th.body) && !lookOff(v, which).length && !placeOff(v).length ? v : null;
         }, 15000);
         const seen = ready || await f.evaluate(readLook).catch(() => null);
         const off = lookOff(seen, which);
         if (seen && seen.head && seen.row && seen.row.meta && seen.list) {
-          console.log(`  note  empty look, ${agent} ${which}, ${seen.vw}px: name rgb(${seen.name}); heading ${seen.head.fs}px rgb(${seen.head.color}) at ${seen.head.x}; `
+          console.log(`  note  empty look, ${agent} ${th.name}, ${seen.vw}x${seen.vh}px: name rgb(${seen.name}); heading ${seen.head.fs}px rgb(${seen.head.color}) at ${seen.head.x}; `
             + `list at ${seen.list.x}, ${seen.list.w} wide; rows ${seen.rows.map((r) => `${r.y}+${r.h}`).join(' ')}, padding ${seen.row.pad}, corners ${seen.row.radius}; `
-            + `title rgb(${seen.row.title}) at ${seen.row.titleX}; time ${seen.row.meta.fs}px rgb(${seen.row.meta.color}); theme fg rgb(${seen.fg}) page rgb(${seen.bg}) description rgb(${seen.desc})`);
+            + `title rgb(${seen.row.title}) at ${seen.row.titleX}; time ${seen.row.meta.fs}px rgb(${seen.row.meta.color}); theme fg rgb(${seen.fg}) page rgb(${seen.bg}) description rgb(${seen.desc}); `
+            + `wordmark at ${seen.wordmark && seen.wordmark.y} under a header ending at ${seen.headBottom}, the panel's ${Math.round(panelWordmarkTop(seen) * 100) / 100}`);
+          (inksOf[th.name] = inksOf[th.name] || {})[agent] = { name: seen.name, head: seen.head.color, title: seen.row.title, time: seen.row.meta.color };
         }
-        check(!off.length, `empty look, ${which === 'hc' ? 'high contrast' : which} theme, a ${NAMES[agent]} page ${seen ? seen.vw : '?'} pixels wide: the wordmark's name in the Claude Code panel's strong ink and Recent sessions in its list's inks, sizes and box`,
+        check(!off.length, `empty look, ${th.name}, a ${NAMES[agent]} page ${seen ? seen.vw : '?'} pixels wide: the wordmark's name in the Claude Code panel's strong ink and Recent sessions in its list's inks, sizes and box, on the colour shown under the page`,
           { off, seen: seen && { fg: seen.fg, bg: seen.bg, desc: seen.desc, name: seen.name, head: seen.head, row: seen.row, list: seen.list, rows: seen.rows } });
-        if (!PICTURED.includes(`${agent} ${which}`)) continue;
+        const place = placeOff(seen);
+        check(!place.length, `empty look, ${th.name}, a ${NAMES[agent]} page ${seen ? seen.vh : '?'} pixels high: the wordmark's top where the Claude Code panel puts its own`,
+          { place, seen: seen && { vh: seen.vh, headBottom: seen.headBottom, above: seen.above, late: seen.late, welcome: seen.welcome, wordmark: seen.wordmark, chatFs: seen.chatFs } });
+        if (!PICTURED.includes(`${agent} ${th.name}`)) continue;
         await page.mouse.move(5, 5);
         await clear();
         await markGroup();
         const ink = which === 'light' ? 'a near black a little darker than the titles' : which === 'hc' ? 'white, as the titles are' : 'a near white a little brighter than the titles';
         const logo = agent === 'claude' ? 'Claude Code\'s orange starburst' : agent === 'codex' ? `Codex's knot of six interlaced loops in ${which === 'light' ? 'black' : 'white'}` : 'OpenCode\'s upright frame';
-        await picture(`${agent} ${which}`, { on: page, part: '[data-test-look]', features: ['empty page look'],
-          expect: `A new ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, empty. In the middle the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, each starting with an agent's small logo, then its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' logos, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
+        await picture(`${agent} ${th.name}`, { on: page, part: '[data-test-look]', features: ['empty page look'],
+          expect: `A new ${NAMES[agent]} conversation's chat tab in the ${th.name} theme, a little under 400 pixels wide, empty. Centred across the page and a little above its middle, the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, ${seen && seen.row && !seen.row.mark ? 'each' : 'each starting with an agent\'s small logo, then'} its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' ${seen && seen.row && !seen.row.mark ? 'titles' : 'logos'}, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
       }
+      /* A message box four lines high: the wordmark stays where it was. */
+      const before = await f.evaluate(readLook).catch(() => null);
+      await f.fill('#input', 'One\nTwo\nThree\nFour').catch(() => {});
+      const grown = await until(async () => { const v = await f.evaluate(readLook).catch(() => null); return v && before && v.formTop < before.formTop - 20 ? v : null; }, 5000);
+      const tall = grown || await f.evaluate(readLook).catch(() => null);
+      check(!!grown && !!before && !!before.wordmark && !!tall.wordmark && Math.abs(tall.wordmark.y - before.wordmark.y) <= 0.5,
+        `empty look: a ${NAMES[agent]} page's wordmark stays where it is while the message box grows by three lines`,
+        { box: before && tall && [before.formTop, tall.formTop], wordmark: before && tall && [before.wordmark, tall.wordmark] });
+      await f.fill('#input', '').catch(() => {});
+
+      // AL8. The same page with its first message answered: the log's rows, the header's title and the message box
+      // 16px from the page's sides, as the Claude Code panel's new look keeps its chat (16px, or the column centred in a
+      // page wider than it), in a dark, a light and a high contrast theme. A new Codex conversation takes the id of the
+      // thread Codex starts for it, so the tab in front is read again.
+      await theme('dark');
+      await f.fill('#input', ASKS[agent]).catch(() => {});
+      await f.press('#input', 'Enter').catch(() => {});
+      const answered = await until(async () => {
+        const x = ((await tabs()) || []).find((y) => y.active);
+        const s = x ? await snapshot(x.id) : null;
+        return s && s.activity === 'stopped' && Number(s.lastReplyAt) > 0 ? x.id : null;
+      }, 60000, 500);
+      if (answered && answered !== id) made.push(answered);
+      const g = answered ? (await pageOf(answered)) || f : f;
+      if (check(!!answered, `page sides: the ${NAMES[agent]} conversation's first message is answered`, { tabs: await tabs() })) {
+        for (const which of ['dark', 'light', 'hc']) {
+          await theme(which);
+          const sides = await until(async () => {
+            const v = await g.evaluate(readSides).catch(() => null);
+            return v && v.body.split(' ').includes(BODY[which]) && v.user && v.composer ? v : null;
+          }, 15000);
+          const v = sides || await g.evaluate(readSides).catch(() => null);
+          const side = v ? Math.max(16, (v.vw - 1280) / 2) : 16;
+          const at = (x, want) => typeof x === 'number' && Math.abs(x - want) <= 0.5;
+          if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; header padding ${v.headPad}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
+          check(!!v && !!v.user && !!v.composer && v.logPad === `${side}px` && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || v.headPad === `${side}px`)
+            && at(v.composer.left, side) && at(v.vw - v.composer.right, side),
+          `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
+          await page.mouse.move(5, 5);
+          await clear();
+          await markGroup();
+          const opts = { on: page, part: '[data-test-look]', features: ['page sides'],
+            expect: `${agent === 'opencode' ? 'An' : 'A'} ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; to the right of the rows is the space the page keeps for its scrollbar. Nothing in the log is cut at the left.` };
+          if (agent === 'claude' && which === 'dark') await shot('agent-logos-22-sides-claude-dark', opts);
+          else if (agent === 'claude' && which === 'light') await shot('agent-logos-23-sides-claude-light', opts);
+          else if (agent === 'claude') await shot('agent-logos-24-sides-claude-hc', opts);
+          else if (agent === 'codex' && which === 'dark') await shot('agent-logos-25-sides-codex-dark', opts);
+          else if (agent === 'codex' && which === 'light') await shot('agent-logos-26-sides-codex-light', opts);
+          else if (agent === 'codex') await shot('agent-logos-27-sides-codex-hc', opts);
+          else if (which === 'dark') await shot('agent-logos-28-sides-opencode-dark', opts);
+          else if (which === 'light') await shot('agent-logos-29-sides-opencode-light', opts);
+          else await shot('agent-logos-30-sides-opencode-hc', opts);
+        }
+      }
+      if (answered && answered !== id) await closeTab(answered);
       await closeTab(id);
+    }
+    /* Each ink the same on the three agents' pages in each theme, as each is worked out from the same colours. */
+    const near = (a, b) => !!a && !!b && a.every((c, i) => Math.abs(c - b[i]) <= 1);
+    for (const th of LOOK_THEMES) {
+      const by = inksOf[th.name] || {};
+      const differ = ['codex', 'opencode'].flatMap((a) => ['name', 'head', 'title', 'time'].filter((k) => !by[a] || !by.claude || !near(by[a][k], by.claude[k])).map((k) => `${a} ${k}`));
+      check(!differ.length, `empty look, ${th.name}: the wordmark's name, Recent sessions' heading, titles and times are in the same inks on the Claude Code, Codex and OpenCode pages`, { differ, inks: by });
     }
     await oneGroup();
   } finally {

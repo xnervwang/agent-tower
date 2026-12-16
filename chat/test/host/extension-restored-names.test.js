@@ -8,7 +8,8 @@
  * their resources until they are shown, are named by their conversations' titles from the start, as the record of the
  * window's chat tabs kept them (src/host/tab-record.js): each in its own place, none brought to the front, no page
  * made. One whose title is not known keeps its name. src/host/restored-names.js: a new tab VS Code puts in the wrong
- * place is closed and the old one kept, one it puts in front takes the old one's place, and no other tab is renamed.
+ * place is closed and the old one kept, one it puts in front takes the old one's place, and no other tab is renamed;
+ * an old one shown while its new one is placed stays in front, and the new one is closed.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -102,6 +103,11 @@ test('restored-names: a tab put elsewhere or in front is taken back, and no othe
     commands: { executeCommand: async (cmd, uri, viewType, [column, opts]) => {
       const t = { input: { uri }, isActive: misplace === 'front', group };
       group.tabs.splice(misplace === 'elsewhere' ? group.tabs.length : opts.index, 0, t);
+      /* The user shows the old tab while the new one is placed. */
+      if (misplace === 'shown') {
+        for (const x of group.tabs) x.isActive = x.input.uri.path === `/${uri.path.split('/')[1]}/New conversation`;
+        group.activeTab = group.tabs.find((x) => x.isActive);
+      }
     } },
   };
   const deps = { vscode: fakeCode, isChatTab: (t) => t.input.uri.path.split('/')[1] !== 'f', sessionOf: (u) => u.path.split('/')[1], nameOf: (u) => u.path.split('/').slice(2).join('/'),
@@ -130,4 +136,14 @@ test('restored-names: a tab put elsewhere or in front is taken back, and no othe
   const odd = createRestoredNames({ ...deps, nameOf: () => 'not what it reads' }, { settleMs: 0 });
   assert.strictEqual(await odd.run(), 1);
   assert.deepStrictEqual([await odd.run(), odd.pending(), group.tabs.length], [0, false, 2], 'the second look renames nothing');
+
+  misplace = 'shown';
+  closed.length = 0;
+  group.tabs = [tabOf('f', 'file', true), tabOf('a', 'New conversation')];
+  group.activeTab = group.tabs[0];
+  const names4 = createRestoredNames(deps, { settleMs: 0 });
+  assert.strictEqual(await names4.run(), 0);
+  assert.deepStrictEqual([group.tabs.map((t) => t.input.uri.path), group.activeTab && group.activeTab.input.uri.path, closed.map((t) => t.input.uri.path)],
+    [['/f/file', '/a/New conversation'], '/a/New conversation', ['/a/Title a']],
+    'shown while its new tab was placed, the old tab stays in front, its page to name it, and the new one is closed');
 });

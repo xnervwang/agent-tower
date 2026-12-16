@@ -246,7 +246,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: calc(var(--vscode-font-size, 13px) + 3px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 3px);
   font-weight: 600;
 }
 .cl-icon-btn {
@@ -861,7 +861,7 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-subtitle {
   margin: 0 0 8px;
-  font-size: calc(var(--vscode-font-size, 13px) + 1px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
   font-weight: 600;
 }
 .cl-submessage, .cl-detail {
@@ -1358,7 +1358,7 @@ button.cl-skill-state:hover:not(:disabled) {
 .cl-step-title {
   margin: 0;
   overflow: hidden;
-  font-size: calc(var(--vscode-font-size, 13px) + 3px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 3px);
   font-weight: 600;
   color: var(--at-ink-strong);
   text-overflow: ellipsis;

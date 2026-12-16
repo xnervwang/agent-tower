@@ -331,6 +331,16 @@ function leftOf(v) {
   return leftTotal(out) > 0 ? out : null;
 }
 
+/* The place an engine gives for Agent Tower's own background process (the conversation host) holding a conversation
+   that no window using it shows: Claude Code's (src/engines/claude/sessions.js TOWER_HOST_PLACE) and Codex's
+   (src/engines/codex/holders.js placeOf, 'agentTowerBackground'). Such a place is marked `background` for the session
+   list, which opens the row here as one not open elsewhere: its chat page asks that process to let go of the
+   conversation first (src/host/host-let-go.js). */
+const BACKGROUND_PLACE = /^(?:the )?Agent Tower background process$/;
+/* How often an open from the session list looks for the conversation's chat tab (openThere()). */
+const OPEN_TAB_EVERY_MS = 250;
+const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROUND_PLACE.test(String(e.label || ''));
+
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
    Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
    `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt, quietAt }, hostRuns()), or null;
@@ -376,7 +386,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     out.elsewhere = row.elsewhere.slice(0, 8).filter((e) => e && typeof e === 'object').map((e) => ({ kind: String(e.kind || 'other'),
       label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true,
       ...(e.official === 'claude' || e.official === 'codex' ? { official: e.official } : {}), ...(e.thisWindow === true ? { thisWindow: true } : {}),
-      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}) }));
+      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}), ...(backgroundPlace(e) ? { background: true } : {}) }));
   }
   /* The official tab of this window holding it, as this window finds it (`official`): the engine's place for it marked
      as that tab, or a place of its own when the engine names none, as Codex does for its page here. */
@@ -867,6 +877,21 @@ function createEngineSource(agent, deps) {
     return { sessionId: id, outcome, reason: String(r.reason || '').slice(0, 300), ...(children.length ? { children } : {}) };
   }
 
+  /* Opens `id` through the window (deps.open), true once it has opened, or for a tab once a chat tab of it is in this
+     window: deps.open() resolves when the conversation has opened in its tab, which takes about a minute for one whose
+     program elsewhere still holds it as it lets go, as Codex keeps its lock after the Agent Tower background process
+     or another window let go of it. The tab says what becomes of it from then on. */
+  function openThere(id, where) {
+    const opening = Promise.resolve().then(() => deps.open(id, where));
+    if (where === 'sidebar') return opening.then((r) => r === true);
+    return new Promise((resolve, reject) => {
+      let over = false;
+      const timer = setInterval(() => { if (inTab(id)) end(resolve, true); }, OPEN_TAB_EVERY_MS);
+      function end(fn, v) { if (over) return; over = true; clearInterval(timer); fn(v); }
+      opening.then((r) => end(resolve, r === true), (e) => { if (over) log(`opening ${id}: ${(e && e.message) || e}`); else end(reject, e); });
+    });
+  }
+
   async function runOne(action, id, args) {
     try {
       if (action === FORK_OWN.id) {
@@ -881,7 +906,7 @@ function createEngineSource(agent, deps) {
       if (action === 'open') {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
         const where = placeOf(args);
-        if ((await deps.open(id, where)) === true) return { sessionId: id, outcome: 'done', reason: '' };
+        if ((await openThere(id, where)) === true) return { sessionId: id, outcome: 'done', reason: '' };
         return { sessionId: id, outcome: 'failed', reason: `${agent.label} could not open that conversation ${where === 'sidebar' ? 'in the sidebar' : 'in a tab'}` };
       }
       if (action === 'rename') {
