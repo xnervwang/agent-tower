@@ -7,8 +7,8 @@
  * The Claude Code engine's background work, on what the agent map, the notices and the window show of it:
  *   - a background command's or monitor's name in full and its command (background.js wholeName());
  *   - the `claude -p` workers off Linux, found by the session ids the conversation's Bash commands gave
- *     (background.js workerIdsIn(), left-running.js named() and namedSnapshot()), and stopped on macOS but not on
- *     Windows (stop.js);
+ *     (background.js workerIdsIn(), left-running.js named() and namedSnapshot()), and stopped on macOS, and on Windows
+ *     once its creation time tells it from a later process (stop.js; 96zzz-engine-claude-win-worker.js);
  *   - the background work that stopped with a process another window let go, told to the window that took the
  *     conversation up (background.js stopped(), notices.js recordStopped() and takeStopped());
  *   - the Detached sessions row of Account & usage (notices.js rows());
@@ -147,8 +147,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.mkdirSync(path.join(home, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(home, 'sessions', '601.json'), JSON.stringify({ pid: 601, sessionId: W1, entrypoint: 'sdk-cli', procStart: '1765706400' }));
     const w = { kind: 'worker', pid: 601, start: '1765706400', sessionId: W1, procStart: '1765706400', home };
-    eq(await ST.stopProcess(w, { platform: 'win32' }), { ok: false, said: 'On Windows its process cannot be told from a later one with the same pid, so it is not stopped from here; it ends when its work does.' },
-      'Windows: a worker is not signalled, and the reason is said');
+    eq(await ST.stopProcess(w, { platform: 'win32', win: { alive: () => true } }), { ok: false, said: 'Its process cannot be told from a later one with the same pid, so it is not stopped.' },
+      'Windows: a worker whose record gives no startedAt is not signalled, and the reason is said (the rest in 96zzz-engine-claude-win-worker.js)');
     eq((await ST.stopProcess({ kind: 'detached', pid: 601 }, { platform: 'darwin' })).said, 'This cannot be stopped from here.', 'a detached command is still not stopped off Linux');
     let alive = true;
     const kills = [];

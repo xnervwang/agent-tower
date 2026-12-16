@@ -43,8 +43,10 @@
  * process group are never signalled. It counts as stopped once the process is gone, read again for up to STOP_WAIT_MS.
  *
  * Off Linux only workers are listed (left-running.js namedSnapshot()). On macOS one is stopped the same way, its start
- * time, parent and process group read with ps (stopWorkerByPs()); on Windows nothing tells its process from a later one
- * given the same pid before the signal is sent, so, as in Claude Code Plus, it is not stopped from here.
+ * time, parent and process group read with ps (stopWorkerByPs()). On Windows its session record, read again, must still
+ * be this machine's and give the worker's session id, and a PowerShell run made just before must find its pid with a
+ * process created no later than the record's startedAt and, when the listing read one, with the creation time the
+ * listing read; that process is ended with the processes under it (win-stop.js, stopWorkerOnWindows()).
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -53,6 +55,7 @@ const { cleanEnv, extensionPrograms } = require('./launch');
 const { startOf, sameStart, parentOf } = require('./processes');
 const { statNow, startsMatch } = require('./left-running');
 const { claudeRecordElsewhere } = require('./machine');
+const { stopOnWindows } = require('./win-stop');
 
 const STOP_WAIT_MS = 5000;
 const POLL_MS = 100;
@@ -234,7 +237,6 @@ async function stopSession({ jobId, home, env = process.env, programs = extensio
 const GRACE_MS = 3000;
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOT_TOLD = 'Its process cannot be told from a later one with the same pid, so it is not stopped.';
-const WINDOWS_WORKER = 'On Windows its process cannot be told from a later one with the same pid, so it is not stopped from here; it ends when its work does.';
 
 /* The process group of `pid` from ps, or 0. */
 function groupOf(pid, { exec } = {}) {
@@ -277,6 +279,25 @@ async function stopWorkerByPs(w, { kill, self, platform, start = (pid) => startO
   return alive(pid) ? { ok: false, said: 'It was sent SIGTERM and still runs.' } : { ok: true, said: '' };
 }
 
+/*
+ * Stops a `claude -p` worker on Windows: its session record, read again, must still be this machine's and give the
+ * worker's session id while its pid runs; win-stop.js stopOnWindows() then tells its process from a later one by the
+ * record's startedAt and the creation time the listing read (`w.start`), and ends it with the processes under it.
+ * `win` replaces stopOnWindows()'s readings and taskkill for the checks.
+ */
+async function stopWorkerOnWindows(w, { self, alive = pidAlive, waitMs = STOP_WAIT_MS, pollMs = POLL_MS, wait = sleep, log, win = {} } = {}) {
+  const pid = Number(w.pid) || 0;
+  if (!(pid > 1)) return { ok: false, said: 'This is not a process that can be stopped.' };
+  let rec = null;
+  try { rec = JSON.parse(fs.readFileSync(path.join(String(w.home || ''), 'sessions', `${pid}.json`), 'utf8')); } catch (_) { rec = null; }
+  if (rec && claudeRecordElsewhere(rec.pidDomain, { platform: 'win32' })) {
+    return { ok: false, said: 'Its session record now names a process of another machine that shares this home folder, so it is not stopped.' };
+  }
+  const isAlive = win.alive || alive;
+  if (!rec || !SESSION.test(String(rec.sessionId || '')) || String(rec.sessionId).toLowerCase() !== String(w.sessionId || '').toLowerCase() || !isAlive(pid)) return { ok: false, said: ENDED };
+  return stopOnWindows({ pid, startedAt: rec.startedAt, seen: w.start, self, waitMs, pollMs, wait, ...(log ? { log } : {}), ...win, alive: isAlive });
+}
+
 /* The pids under `pid` in `proc`, at most MAX_UNDER of them. */
 const MAX_UNDER = 2000;
 function under(pid, proc) {
@@ -296,15 +317,15 @@ function under(pid, proc) {
 
 /*
  * Stops `what`, a detached command or a worker as background.js stoppable() gives it ({ kind: 'detached', pid, start,
- * group } or { kind: 'worker', pid, start, sessionId, home }). `kill`, `proc`, `self`, `platform` and the waits are for
- * the checks. Promise of { ok, said }.
+ * group } or { kind: 'worker', pid, start, sessionId, home }). `kill`, `proc`, `self`, `platform`, the waits, `ps`
+ * (macOS) and `win` (Windows) are for the checks; `log` hears what happened on Windows. Promise of { ok, said }.
  */
 async function stopProcess(what, { proc = '/proc', kill = (pid, sig) => process.kill(pid, sig), self = process.pid, platform = process.platform,
-  waitMs = STOP_WAIT_MS, graceMs = GRACE_MS, pollMs = POLL_MS, wait = sleep, ps = {} } = {}) {
+  waitMs = STOP_WAIT_MS, graceMs = GRACE_MS, pollMs = POLL_MS, wait = sleep, ps = {}, win = {}, log } = {}) {
   const w = what && typeof what === 'object' ? what : {};
   const pid = Number(w.pid) || 0;
   if (platform !== 'linux') {
-    if (w.kind === 'worker' && platform === 'win32') return { ok: false, said: WINDOWS_WORKER };
+    if (w.kind === 'worker' && platform === 'win32') return stopWorkerOnWindows(w, { self, waitMs, pollMs, wait, log, win });
     if (w.kind === 'worker') return stopWorkerByPs(w, { kill, self, platform, waitMs, graceMs, pollMs, wait, ...ps });
     return { ok: false, said: 'This cannot be stopped from here.' };
   }
@@ -374,5 +395,5 @@ async function stopWork(id, deps = {}) {
   return { ok: false, said: 'This cannot be stopped from here.' };
 }
 
-module.exports = { stopWork, stopTask, stopSession, stopProcess, stopWorkerByPs, sessionProgram, jobOnOtherMachine, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS,
+module.exports = { stopWork, stopTask, stopSession, stopProcess, stopWorkerByPs, stopWorkerOnWindows, sessionProgram, jobOnOtherMachine, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS,
   GRACE_MS };
