@@ -445,6 +445,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-ke
   opacity: .8;
   color: var(--at-ink-read);
 }
+/* With the focus in the box its number is hidden and keeps its room, so the words do not move, as the panel's new look
+   hides the number it draws before the box. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within .perm-key {
+  visibility: hidden;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny {
   padding: 0;
   line-height: inherit;
@@ -460,6 +465,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-de
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny:placeholder-shown,
 body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-other-row .q-other:placeholder-shown {
   text-overflow: ellipsis;
+}
+/* With the focus on Other, its last answer, or in Other's box, none of the question's answers shows its number, each
+   number keeping its room, as the panel hides them while its last answer has the focus. */
+body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-field:has(> .q-other-row:focus-within) > .q-option > .q-num {
+  visibility: hidden;
 }
 
 /* ---------- the menu of places ---------- */
