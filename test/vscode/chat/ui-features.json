@@ -652,4 +652,7 @@
 ,{ "id": "claude-default-label", "what": "The model button under a Claude Code page's message box names the program's Default as the Claude Code panel's button does, by the model it resolves to: \"Opus 5.5 Medium\" with no model picked, and again once Default is picked from the model list after another model, never \"Default Medium\"; the model list still names that row Default and checks it, in a dark and a light theme",
   "steps": ["claude-default-label"], "looks": ["claude-default-label-01-dark", "claude-default-label-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-opencode-change-marks", "what": "An OpenCode page's call rows count their lines as the Claude Code panel's new look does: an edit's \"+1 −1\" with a minus sign, a large one's \"+1,204 −31\" with its thousands grouped, a new file's \"+3\" rather than its line count, in the page's green and red at 12/13 of the chat's text; a removed line of a row is marked with the minus sign, never a hyphen, in a dark and a light theme",
+  "steps": ["claude-opencode-change-marks"], "looks": ["opencode-change-marks-01-dark", "opencode-change-marks-02-light"], "settings": [],
+  "commands": ["agentTower.chat.newConversation"], "views": [] }
 ]
