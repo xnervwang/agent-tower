@@ -61,7 +61,8 @@ test("a remark has a grey dot at its time and its words where a call's are, on t
   assert.match(dot, /display: block;/);
   assert.match(dot, /top: 21px;/, 'in the middle of its first line');
   assert.match(rule('body .msg.reply.tl.remark[data-steps]::after'), /display: block;/);
-  assert.match(rule('body .msg.reply.tl.remark[data-steps="first"]::after'), /top: 25px;/, 'from its dot');
+  assert.match(rule('body .msg.reply.tl.remark[data-steps]::after'), /--dot-mid: 24\.5px;/, "its dot's middle, for the line");
+  assert.match(rule('body .msg.reply.tl.remark[data-steps="first"]::after'), /top: calc\(var\(--dot-mid\) \+ 7px\);/, 'from 7px under its dot');
   assert.match(rule('body .msg.reply.tl::before,\nbody .msg.reply.tl::after'), /display: none;/, 'any other reply stays at the edge without one');
 });
 

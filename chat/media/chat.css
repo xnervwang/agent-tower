@@ -7953,7 +7953,9 @@ body .msg.user[data-next="row"] {
   margin: 16px 0 8px;
 }
 /* The steps of a reply (calls, requests, questions) each a row with a dot at its left; a line joins the dots of the
-   steps that follow one another (chat.js markLines puts each one's place in data-steps), so a step alone has none. */
+   steps that follow one another (chat.js markLines puts each one's place in data-steps), so a step alone has none.
+   As the new look's rail, the line leaves the 7px on either side of each dot's middle (--dot-mid, from the row's top):
+   it runs between the dots without going through them, and nothing of it shows inside a hollow ring. */
 body .tl {
   padding: 5px 0 5px 20px;
 }
@@ -7969,12 +7971,13 @@ body .interrupted-row::before {
   border: 1.5px solid var(--muted);
 }
 body .tl::after {
+  --dot-mid: 14.5px;
   display: none;
   left: 6px;
 }
 body .tl[data-steps="first"]::after {
   display: block;
-  top: 15px;
+  top: calc(var(--dot-mid) + 7px);
   bottom: 0;
   height: auto;
 }
@@ -7983,12 +7986,13 @@ body .tl[data-steps="mid"]::after {
   top: 0;
   bottom: 0;
   height: auto;
+  background: linear-gradient(var(--line) calc(var(--dot-mid) - 7px), transparent 0 calc(var(--dot-mid) + 7px), var(--line) 0);
 }
 body .tl[data-steps="last"]::after {
   display: block;
   top: 0;
   bottom: auto;
-  height: 15px;
+  height: calc(var(--dot-mid) - 7px);
 }
 /* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
    come first on its first line of words, as Claude Code Plus writes them, one line high so that the second line of
@@ -8011,10 +8015,11 @@ body .msg.reply.tl.remark::before {
   top: 21px;
 }
 body .msg.reply.tl.remark[data-steps]::after {
+  --dot-mid: 24.5px;
   display: block;
 }
 body .msg.reply.tl.remark[data-steps="first"]::after {
-  top: 25px;
+  top: calc(var(--dot-mid) + 7px);
 }
 body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;
@@ -9261,11 +9266,14 @@ body .turn-broken.part-broken-step::before {
   top: 19px;
   background: var(--fail);
 }
+body .turn-broken.part-broken-step[data-steps]::after {
+  --dot-mid: 22.5px;
+}
 body .turn-broken.part-broken-step[data-steps="first"]::after {
-  top: 23px;
+  top: calc(var(--dot-mid) + 7px);
 }
 body .turn-broken.part-broken-step[data-steps="last"]::after {
-  height: 23px;
+  height: calc(var(--dot-mid) - 7px);
 }
 .part-broken {
   display: grid;
