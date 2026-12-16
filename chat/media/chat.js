@@ -3917,14 +3917,14 @@
     if (link && link.to === 'file') { s.classList.add('file-link'); s.dataset.path = link.path; }
     if (link) s.title = link.tip;
   }
-  /* `paint`, where given, fills the text of row `i` of the change (drawChange's painter). */
-  function diffCell(r, side, numbered, paint, i) {
+  /* `paint`, where given, fills the text of row `i` of the change (drawChange's painter); `signOf` as drawChange's. */
+  function diffCell(r, side, numbered, paint, i, signOf = null) {
     const c = el('div', `diff-row diff-cell ${!r ? 'd-none' : r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
     if (!r) return c;
     if (numbered) c.append(el('span', 'diff-n', String((side === 'left' ? r.o : r.n) || '')));
     const text = el('span', 'diff-text', r.t);
     if (paint) paint(i, text);
-    c.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), text);
+    c.append(el('span', 'diff-sign', signOf ? signOf(r.k) : r.k === ' ' ? '' : r.k), text);
     return c;
   }
   /* The row naming a file of a change of several files ("Update <path>"), its path written as the Claude Code panel
@@ -3936,10 +3936,10 @@
     if (row.textContent !== text) row.title = text;
     return row;
   }
-  /* `paint` as diffCell's, by the index of each row in the change. */
-  function splitRows(change, numbered, paint = null) {
+  /* `paint` and `signOf` as diffCell's, by the index of each row in the change. */
+  function splitRows(change, numbered, paint = null, signOf = null) {
     const out = [];
-    const cell = (r, side, i) => diffCell(r, side, numbered, r ? paint : null, i);
+    const cell = (r, side, i) => diffCell(r, side, numbered, r ? paint : null, i, signOf);
     const pair = (left, li, right, ri) => { const row = el('div', 'diff-split'); row.append(cell(left, 'left', li), cell(right, 'right', ri)); out.push(row); };
     const rows = change.rows;
     for (let i = 0; i < rows.length;) {
@@ -3967,7 +3967,7 @@
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
-    if (split) rows.push(...splitRows(change, numbered, paint));
+    if (split) rows.push(...splitRows(change, numbered, paint, signOf));
     else for (const [i, r] of change.rows.entries()) {
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
       if (r.k === 'f') { rows.push(fileHead(r)); continue; }
@@ -6496,9 +6496,10 @@
            pointed at; the problems' box has no OUT, as the Claude Code panel's new look draws them. */
         entry.el.classList.toggle('diag-row', !!problems && AGENT !== 'Codex');
         entry.el.classList.toggle('tool-card', AGENT !== 'Codex' && ((!!problems && problems.rows.length > 0) || (!!review && !!review.view)));
-        /* Its lines in the colours of their code, the characters a changed line changed marked, as the request card draws
-           them; none of it for a call that ended in an error (claude-card-diff.js). */
-        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, !!change && change.rows.some((r) => r.k === '-'), null, rowPainter(change)); }
+        /* Its lines in the colours of their code, the characters a changed line changed marked, a line removed marked
+           with a minus sign, as the request card draws them; none of it for a call that ended in an error
+           (claude-card-diff.js). */
+        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, !!change && change.rows.some((r) => r.k === '-'), RC ? RC.signOf : null, rowPainter(change)); }
         entry.diffBox.classList.toggle('cc-row', !!CD);
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
         entry.diffBox.hidden = !change;

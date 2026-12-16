@@ -123,11 +123,12 @@ async function run(t) {
     const w5 = add ? add.words : [];
     check(w4.length === 1 && w4[0].tag === 'del' && w4[0].text === '4' && w4[0].start && w4[0].end && w5.length === 1 && w5[0].tag === 'ins' && w5[0].text === '5',
       'only the digit that changed is marked: 4 on the left, 5 on the right', { removed: w4, added: w5 });
+    check(!!del && !!add && del.sign === '\u2212' && add.sign === '+', 'the removed line is marked with a minus sign, as on the request card, the added one with a plus', { removed: del && del.sign, added: add && add.sign });
     check(w4.length === 1 && w5.length === 1 && ![w4[0].bg, w5[0].bg].includes(CLEAR) && w4[0].bg !== del.bg && w5[0].bg !== add.bg && w5[0].bg !== w4[0].bg && w5[0].color === r1.ink,
       "each mark on a fill of its own, stronger than its line's, in the strong ink", { marks: [w4[0], w5[0]], lines: [del && del.bg, add && add.bg], ink: r1 && r1.ink });
     await f.evaluate(bringIn, EDIT.new);
     await shot('row-diff-01-split', { features: ['claude-row-diff'], part: C.EDITOR,
-      expect: 'In the conversation, the Edit row of pyproject.toml, open: its change in two columns, the left column with "[project]", "name = "expense-tracker"", "version = "0.4.0"" on a red line and "requires-python = ">=3.9"", the right column the same with "version = "0.5.0"" on a green line. version is blue and the strings orange-brown on every line, = in the plain text colour; only the 4 on the left sits on a stronger red patch, only the 5 on the right on a stronger green patch, both brighter than the rest of the string. Not: a line in one colour, the whole string marked, or anything marked on version, =, or the unchanged lines.' });
+      expect: 'In the conversation, the Edit row of pyproject.toml, open: its change in two columns, the left column with "[project]", "name = "expense-tracker"", "version = "0.4.0"" on a red line marked with a minus sign and "requires-python = ">=3.9"", the right column the same with "version = "0.5.0"" on a green line. version is blue and the strings orange-brown on every line, = in the plain text colour; only the 4 on the left sits on a stronger red patch, only the 5 on the right on a stronger green patch, both brighter than the rest of the string. Not: a line in one colour, the whole string marked, or anything marked on version, =, or the unchanged lines.' });
 
     // RD2. The Write's row, in one column: its keywords in the colours of their kinds, nothing marked.
     const r2 = await rowOf('function total(items) {');
@@ -151,7 +152,7 @@ async function run(t) {
       'no line on red or green, no piece in a colour other than its line\'s text, no mark filled', shown.map((r) => ({ t: r.t, bg: r.bg, color: r.color, code: r.code, words: r.words })));
     await f.evaluate(bringIn, DENIED.new);
     await shot('row-diff-03-declined', { features: ['claude-row-diff'], part: C.EDITOR,
-      expect: 'The second Edit row of total.js, marked Declined: its change "const LIMIT = 10;" and "const LIMIT = 12;" side by side in the plain text colour on the box\'s own background, the - and + signs grey. Not: a red or green line, blue const, green numbers, or a stronger patch on 10 or 12.' });
+      expect: 'The second Edit row of total.js, marked Declined: its change "const LIMIT = 10;" and "const LIMIT = 12;" side by side in the plain text colour on the box\'s own background, the \u2212 and + signs grey. Not: a red or green line, blue const, green numbers, or a stronger patch on 10 or 12.' });
 
     // RD4. The reply's code block: the same kinds and colours as the rows, none of highlight.js's own classes.
     const b1 = await until(async () => { const b = await f.evaluate(readBlock, 'js'); return b && b.code.length ? b : null; }, 15000, 300) || await f.evaluate(readBlock, 'js');

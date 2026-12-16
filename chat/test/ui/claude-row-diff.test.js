@@ -65,14 +65,20 @@ const EDIT = Object.freeze({
   ],
 });
 
+/* The request card's signs (claude-request-card.js signOf): a minus sign for a line removed. */
+const signOf = (k) => (k === '-' ? '\u2212' : k === '+' ? '+' : '');
+const signsIn = (pair) => pair.children.map((c) => (c.children.find((x) => x.className === 'diff-sign') || { textContent: null }).textContent);
+
 test("an edit's row draws its lines as the request card does, side by side: each cell coloured, a changed line's changed characters marked", { skip: NO_HL }, () => {
   const box = el('div', 'tool-diff');
-  drawChange(box, EDIT, true, null, CD.changePainter(hl, EDIT, doc()));
+  drawChange(box, EDIT, true, signOf, CD.changePainter(hl, EDIT, doc()));
   const pairs = findAll(box, /\bdiff-split\b/);
   assert.equal(pairs.length, 4, 'a pair of cells for each unchanged line and each removed line with the line that replaced it');
   const [ctx, ret, end, limit] = pairs.map((p) => p.children.map((c) => ({ cls: c.className, text: c.children.find((x) => x.className === 'diff-text') })));
   assert.deepEqual(kindsIn(ctx[0].text), kindsIn(ctx[1].text), 'an unchanged line is coloured alike on both sides');
   assert.ok(kindsIn(ctx[0].text).some(([k, t]) => k === 'declaration' && t === 'function'), 'function in the colour of a declaration');
+  assert.deepEqual(signsIn(pairs[1]), ['\u2212', '+'], 'each side marked with its sign, a line removed with a minus sign');
+  assert.deepEqual(signsIn(pairs[0]), ['', ''], 'an unchanged line with none');
   assert.match(ret[0].cls, /\bd-del\b/);
   assert.match(ret[1].cls, /\bd-add\b/);
   assert.deepEqual(marksIn(ret[0].text), ['del:1'], 'the removed line marks only the number that changed');
@@ -167,14 +173,15 @@ test('a code block stays plain past the bounds the Claude Code panel colours wit
 });
 
 test("the page draws an edit's row with the painter on a Claude Code or OpenCode page, and a Claude Code reply's code blocks in its kinds", () => {
-  assert.match(PAGE, /drawChange\(entry\.diffBox, change, !!change && change\.rows\.some\(\(r\) => r\.k === '-'\), null, rowPainter\(change\)\);/);
+  assert.match(PAGE, /drawChange\(entry\.diffBox, change, !!change && change\.rows\.some\(\(r\) => r\.k === '-'\), RC \? RC\.signOf : null, rowPainter\(change\)\);/,
+    'a Claude Code row marks a line removed with the minus sign its request card does');
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('not-applied', !!CD && !!change && CD\.rowNotApplied\(item\)\);/);
   assert.match(PAGE, /function rowPainter\(change\) \{\n\s*if \(!CD \|\| !change\) return null;\n\s*themeColors\(\);\n\s*return CD\.changePainter\(HL, change, document\);/);
   assert.match(PAGE, /if \(CD && AGENT === 'Claude Code'\) blockKinds = \(str, lang\) => \{ themeColors\(\); return CD\.blockHtml\(HL, str, lang\); \};/,
     "only a Claude Code page's code blocks take the kinds");
   assert.match(PAGE, /html = blockKinds \? blockKinds\(str, lang\) : P\.highlightCode\(HL, str, lang\);/);
-  assert.match(PAGE, /if \(split\) rows\.push\(\.\.\.splitRows\(change, numbered, paint\)\);/, 'side by side drawn with the painter too');
+  assert.match(PAGE, /if \(split\) rows\.push\(\.\.\.splitRows\(change, numbered, paint, signOf\)\);/, 'side by side drawn with the painter and the signs too');
   /* The other two changes the page draws are Codex's (a turn's diff and its change card), left as Codex draws them. */
   assert.match(PAGE, /if \(entry\.change !== change\) \{ entry\.change = change; drawChange\(entry\.diffBox, change\); \}\n\s*entry\.diffBox\.hidden = !change;/);
   assert.match(PAGE, /if \(entry\.change !== change\) \{ entry\.change = change; drawChange\(entry\.diffBox, change\); \}\n\s*if \(CX\) CX\.undoFill\(entry, item\);/);
