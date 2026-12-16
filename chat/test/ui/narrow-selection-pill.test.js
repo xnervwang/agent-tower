@@ -17,9 +17,10 @@ const path = require('path');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
 const CSS = read('media', 'chat.css');
-/* The rules of the narrow box, @container composer (max-width: 400px). */
+/* The rules of the narrow box, @container composer (max-width: 400px), which answer to --composer-rows too: composer-fit.js
+   sets it on a wider box whose row does not fit on its line even squeezed. */
 const narrow = (() => {
-  const at = CSS.indexOf('@container composer (max-width: 400px) {');
+  const at = CSS.indexOf('@container composer (max-width: 400px) or style(--composer-rows: 2) {');
   return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
 })();
 

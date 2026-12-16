@@ -3,8 +3,9 @@
    All rights reserved. */
 
 /* The row of buttons under the message box of a Claude Code or OpenCode page, drawn as the Claude Code panel's new look
-   draws its footer: the context ring and the pill for the editor's selection or file. After chat.css, whose rules for
-   them these replace; a Codex page keeps chat.css's, as Codex Plus draws its meter. */
+   draws its footer: the context ring, the pill for the editor's selection or file, and the row squeezed onto its line
+   in a box wider than the narrow box's (composer-fit.js). After chat.css, whose rules for them these replace; a Codex
+   page keeps chat.css's, as Codex Plus draws its meter. */
 
 /* The context ring: a circle 6/16 of a mark's size across (6px at the words' common size) in strokes of 1.75px, its
    track the text colour at 16%, the share in use from the top round in the panel's working mark, at least 6 hundredths
@@ -143,4 +144,61 @@ body:not([data-agent="Codex"]) #ctxPill .ctx-drop:focus-visible {
 body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -4px;
+}
+
+/* A row wider than the narrow box that does not fit on its line as it is (#tools data-fit="1", composer-fit.js), squeezed
+   as the panel squeezes its footer at fit stage 1: no gaps between its parts, which keep their widths but for the pill;
+   the pill against its neighbours and 6px in at each end, without its mark and its last word ("3 lines" for "3 lines selected"), its words taking
+   6em and growing to their own width, and cut short down to its 52px; its × 18px wide 5px past its end, which, where
+   the pill is cut short, goes onto a line of its own out of sight until the pointer or the focus is on the pill and
+   then shows over the words' end on their fill. While the prompt cache is warm, its watch loses its mark
+   (data-squeeze~="clock"), then its minutes too ("countdown"), where the row needs that room. */
+body:not([data-agent="Codex"]) #tools[data-fit="1"] {
+  column-gap: 0;
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"] > :not(#ctxPill, .spacer) {
+  flex-shrink: 0;
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill {
+  flex: 0 1 auto;
+  justify-content: center;
+  min-width: 52px;
+  margin: 0;
+  padding: 0 6px;
+}
+@media (hover: hover) {
+  body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill {
+    flex-wrap: wrap;
+    overflow: hidden;
+  }
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill #addSelection {
+  flex: 1 1 6em;
+  max-width: max-content;
+  padding-right: 0;
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill #addSelection::before,
+body:not([data-agent="Codex"]) #tools[data-fit="1"] #addSelection .sel-word {
+  display: none;
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill .ctx-drop {
+  position: sticky;
+  bottom: var(--x-place, auto);
+  width: 18px;
+  margin-inline-start: auto;
+  margin-inline-end: -5px;
+  padding-inline: 0;
+  background-image: linear-gradient(var(--at-fill-control) 0 0), linear-gradient(var(--box-raised) 0 0);
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill .ctx-drop::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -9px;
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill:is(:hover, :focus-within) {
+  --x-place: 1px;
+}
+body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="clock"] .cl-cache[data-cache-window="warm"] > .codicon,
+body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .cl-cache[data-cache-window="warm"] {
+  display: none;
 }

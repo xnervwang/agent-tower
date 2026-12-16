@@ -85,7 +85,9 @@ test("narrower still, the sub-agent filter's words are cut short, and only there
 test('the least width of the row, with plan mode, IDE context and the sub-agent filter, fits the narrowest message box that keeps one row', (t) => {
   /* The narrowest message box that keeps the row on one line: one wider than where the model's name takes a line of
      its own on every page. */
-  assert.ok(atRule(CSS, '@container composer (max-width: 400px)'), "the box where the model's name takes a line of its own");
+  /* The narrow box's rules answer to --composer-rows too, which composer-fit.js sets on a wider box whose row does not fit
+     on its line even squeezed. */
+  assert.ok(atRule(CSS, '@container composer (max-width: 400px) or style(--composer-rows: 2)'), "the box where the model's name takes a line of its own");
   const tools = rule(CSS, '#tools');
   const room = 401 - 2 * px(value(tools, 'padding'), 1);
   const gap = px(value(tools, 'gap'));
