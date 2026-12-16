@@ -3925,6 +3925,10 @@ async function main() {
     /* "1 of 2 answered" in the question card's main button, its size, its colour held and lit, its place and where it
        does not fit, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-ask-count.js). */
     if (!real && step('claude-ask-count')) await require('./lib/claude-ask-count').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long command held in its box on Claude Code's command card with a row under it, scrolled by the row's button,
+       and one given more room to show whole, as the Claude Code panel holds them, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-command-cap.js). */
+    if (!real && step('claude-command-cap')) await require('./lib/claude-command-cap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

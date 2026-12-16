@@ -78,6 +78,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-row-context.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
+  /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for
+     the card and the box it adds to. */
+  ['media', 'claude-command-cap.css'],
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
      levels it replaces. */
   ['media', 'effort-slider.css'],
@@ -136,6 +139,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-row-context.js'],
+  ['media', 'claude-command-cap.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

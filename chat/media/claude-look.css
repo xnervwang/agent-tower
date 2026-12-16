@@ -224,12 +224,16 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Code
   --cc-removed-text: var(--cc-error-text);
 }
 /* A command in the card's dark well 2px under the title, at .99 of the card's words on lines 1.5 high, in the strong
-   ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. Its words also stop 8px short
-   of the box's right side: the panel sets no right padding there but keeps a stable 8px gutter for the box's own
-   scrollbar, so a long command wraps at the same place. This box never scrolls, so the 8px is padding instead. */
+   ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. The box scrolls once the
+   command is taller than the card lets it be (claude-command-cap.css), and keeps a stable gutter at its right for its
+   8px scrollbar with no padding there, so a long command's words stop 8px short of its right side whether or not the
+   bar shows. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
+  box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   margin: 2px 0 6px;
-  padding: 5px 8px;
+  padding: 5px 0 5px 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: var(--cc-card-well);
