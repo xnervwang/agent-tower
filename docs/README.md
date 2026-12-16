@@ -1,35 +1,41 @@
 # Agent Tower handbook
 
-What Agent Tower does, one chapter for each feature.
-
 ## Start here
 
-- [Getting started](getting-started.md): what you need, how to install, what you see afterwards, and how to check that it works
+- [Getting started](getting-started.md): from installing to your first conversation
+- [Coming from another extension](migrate.md): moving over from Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
+
+## The three agents
+
+- [Chat pages](chat.md): starting and opening conversations, and the parts of the page all three agents share
+- [Claude Code](claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
+- [Codex](codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
+- [OpenCode](opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
+- [Conversations in the background](background.md): why a turn keeps going when you close its tab
 
 ## Features
 
-- [Conversations sidebar](conversations.md): this workspace's conversations from every agent, and how to start, find and open them
-- [Chat pages](chat.md): Agent Tower's own chat tabs, and how to start and open conversations in them
-- [Organize conversations](organize-conversations.md): pins, titles and their colours, read marks, groups, and the row menu
-- [Archive and delete conversations](archive-and-delete.md): archiving and restoring, what the list archives and deletes on its own, and deleting by hand
+- [Conversations sidebar](conversations.md): one list of this workspace's conversations, and how to find and open them
+- [Organize conversations](organize-conversations.md): pins, title colours, read marks and groups
+- [Archive and delete conversations](archive-and-delete.md): archiving, restoring, and the automatic clean-up
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them
-- [Work plan](work-plan.md): the plan of the conversation in front, its rows and states, and how you or the agent change them
-- [Plan bar](plan-bar.md): the summary of the plan above an agent's message box
-- [Conversations panel](conversations-panel.md): the questions your plans ask, the Answer view where you answer them, and each conversation's brief
-- [Notifications and the status bar](notifications.md): the count of conversations that need you, and when and in which window a notification appears
-- [Messages between conversations](messages.md): how one conversation messages another, and the limit on messages in a row
-- [Supervisor panel](supervisor.md): a conversation that looks after others for you, the panel where you choose them, and what it is told
-- [Skill search](skill-search.md): a command the agent runs to find the skills its own list leaves out or cuts short
-- [VS Code's request limit](request-limit.md): raising the limit that can leave a webview tab blank
+- [Work plan](work-plan.md): the Work plan view, plan rows and their states
+- [Plan bar](plan-bar.md): the bar above the message box
+- [Conversations panel](conversations-panel.md): questions from your plans, the Answer view, and briefs
+- [Notifications and the status bar](notifications.md): when Agent Tower tells you a conversation needs you
+- [Messages between conversations](messages.md): conversations messaging each other, and the limit on messages in a row
+- [Supervisor panel](supervisor.md): letting one conversation look after others
+- [Skill search](skill-search.md): finding skills that the agent's own list leaves out
+- [VS Code's request limit](request-limit.md): why a webview tab can stay blank, and the fix
 
 ## Reference
 
 - [Settings and commands](settings.md): every setting and command, with the chapter that explains it
-- [Token costs](token-costs.md): the token mode, which picks the features that may add to the agent's context, and what each one adds
-- [Known limits](known-limits.md): limits across features, such as what only windows of one machine share, and Restricted Mode
-- [Uninstall](uninstall.md): putting VS Code's request limit back if Agent Tower raised it, and what stays on disk
-- [FAQ](faq.md): questions such as why a conversation is missing from the list or a tab stays blank
+- [Token costs](token-costs.md): the token mode and what each feature adds to the agent's context
+- [Known limits](known-limits.md): Restricted Mode, display languages, and other limits that cut across features
+- [Uninstall](uninstall.md): the steps before you uninstall and the folders Agent Tower leaves behind
+- [FAQ](faq.md): why a conversation is missing, why a tab stays blank, and other common questions
 
 ## For extension authors
 
-- [The protocol](protocol.md): how an extension shows its agent's conversations in Agent Tower
+- [The protocol](protocol.md): listing another extension's conversations in Agent Tower
