@@ -65,7 +65,8 @@
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
  * and Agent calls (lib/claude-bash.js). Agent Tower: Open Walkthrough opens the walkthrough on its step that introduces
- * the agents (lib/walkthrough.js).
+ * the agents (lib/walkthrough.js), and a window that starts with the replaced extensions' settings has them carried over
+ * to Agent Tower's (lib/old-settings.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3634,6 +3635,27 @@ async function main() {
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
+    if (!real && step('old-settings')) {
+      /* A window of its own for lib/old-settings.js, on a home, a chat home and a Codex home of its own, that starts with
+         the replaced extensions' settings in its user settings, so that Agent Tower carries them over as it first starts. */
+      const q = { exts: path.join(root, 'exts-old-settings'), user: path.join(root, 'user-old-settings'), folder: p.folder, control: path.join(root, 'ctl-old-settings') };
+      const homes = cleanEnv(path.join(root, 'home-old-settings'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-old-settings'), CODEX_HOME: path.join(root, 'codex-home-old-settings'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const oldSettings = require('./lib/old-settings');
+      const own = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...oldSettings.OLD });
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-old-settings.log') });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await oldSettings.run({ check, shot, until, sleep, frameWith, own });
+    }
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
