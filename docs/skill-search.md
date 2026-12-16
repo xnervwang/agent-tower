@@ -12,9 +12,9 @@ While search is on, the model gets a note with the full search command. The comm
 
 The command searches the skill list Agent Tower keeps for your conversation. For each skill Claude Code shows the model, Agent Tower checks for a `SKILL.md`. Skills with that file appear in the list with the full description from the file. Claude Code's built-in skills and old-style commands in `.claude/commands/` have no `SKILL.md`, so search doesn't find them.
 
-In Codex, the model can search every skill that's on for your conversation's folder and has a `SKILL.md` on disk. This includes skills that Codex leaves out of its own list for the model or whose descriptions it cuts short. Skills you turn off with `agentTower.chat.codex.disabledSkills` don't appear in search.
+In Codex, the model can search every skill that's on for your conversation's folder and has a `SKILL.md` on disk. Skills you turn off with `agentTower.chat.codex.disabledSkills` don't appear in search.
 
-OpenCode conversations search every skill OpenCode lists that has a `SKILL.md` on disk. For Claude Code and Codex conversations, Agent Tower writes the list only while the work plan is on. See [Token costs](token-costs.md#choose-a-token-mode).
+OpenCode conversations search every skill in OpenCode's list that has a `SKILL.md` on disk. For Claude Code and Codex conversations, Agent Tower writes the list only while the work plan is on. See [Token costs](token-costs.md#choose-a-token-mode).
 
 ### What a search returns
 
@@ -22,7 +22,7 @@ The command ranks the skills against the model's keywords and returns up to five
 
 A search with no matches returns `No skill matched <keywords> among the <N> skills this conversation can use. Carry on without one, or search once more with other words.`
 
-A conversation with no skill list returns `This conversation has no skill list yet (<file>), so there is nothing to search. Carry on without one.`
+If the conversation has no skill list yet, the search returns `This conversation has no skill list yet (<file>), so there is nothing to search. Carry on without one.`
 
 ### How matches are ranked
 
@@ -32,9 +32,9 @@ A keyword containing a Chinese, Japanese, or Korean character matches anywhere i
 
 ## The default setting, `auto`
 
-You can leave `agentTower.skillSearch` at its default, `auto`. Search turns on only when the list the agent gives the model leaves out skills or cuts descriptions short. Until Agent Tower has a skill list for your conversation, search stays off.
+With `agentTower.skillSearch` at its default, `auto`, search turns on only when the list the agent gives the model leaves out skills or cuts descriptions short. Agent Tower needs a skill list for your conversation before it can turn search on.
 
-In Claude Code, Agent Tower reads the list Claude Code gave the model from your conversation's transcript on each of your messages and at the end of each turn.
+In Claude Code, Agent Tower reads that list from your conversation's transcript on each of your messages and at the end of each turn.
 
 | Conversation | Behavior with `auto` |
 | --- | --- |
@@ -46,9 +46,9 @@ For Codex's own skill list settings, see [Chat pages](chat.md#settings).
 
 ## What skill search adds to your conversation
 
-When search is on at the start of your conversation, the model gets the note with your first message. The note comes with your next message if you turn search on later or if `auto` turns it on.
+When search is on at the start of your conversation, the model gets the note with your first message. If you turn search on later, or `auto` turns it on, the note comes with your next message.
 
-Turning search off leaves the note in the conversation's context. You can turn search back on before the next compaction without the model getting the note twice. Each compaction replaces the conversation with a summary that leaves out the note, so the model gets it again afterward if search is on.
+Turning search off leaves the note in the conversation's context. You can turn search back on before the next compaction without the model getting the note twice. Each compaction replaces the conversation with a summary that leaves out the note. If search is still on, the model gets the note again after that.
 
 | What the model sees | When it appears | Approximate size |
 | --- | --- | --- |
@@ -59,9 +59,9 @@ Turning search off leaves the note in the conversation's context. You can turn s
 
 ## Where search data is stored
 
-`skillfind` caches the skill files it reads and keeps a log of the last 1,000 searches. Each entry records the time, the keywords, and the names and scores of the results. To stop logging searches, set `SKILLFIND_NO_LOG=1` in the agent's environment.
+`skillfind` caches the skill files it reads and keeps a log of the last 1,000 searches. Each entry has the time, the keywords, and each result's name and score. To stop logging searches, set `SKILLFIND_NO_LOG=1` in the agent's environment.
 
-When `skillfind` can't write to the cache folder, it uses a private folder in the system's temporary folder. If it can't write to either location, as in a read-only sandbox, it searches without a cache and keeps no log.
+When `skillfind` can't write to the cache folder, it uses a private folder under the system's temporary directory. In a read-only sandbox, where it can write to neither, it searches without a cache and keeps no log.
 
 | System | Cache and log directory |
 | --- | --- |
@@ -73,7 +73,7 @@ When `skillfind` can't write to the cache folder, it uses a private folder in th
 
 You set `agentTower.skillSearch` once for your Claude Code, Codex, and OpenCode conversations. It's a user setting, so you can't set it for a single workspace.
 
-Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns skill search off regardless of `agentTower.skillSearch`. In every other token mode, `agentTower.skillSearch` controls search. The other per-feature settings apply only in **Custom**; see [Token costs](token-costs.md#custom-each-features-own-setting).
+Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns skill search off regardless of `agentTower.skillSearch`; in every other token mode the setting applies. The other per-feature settings apply only in **Custom**; see [Token costs](token-costs.md#custom-each-features-own-setting).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -81,9 +81,9 @@ Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns ski
 
 ## Limits
 
-OpenCode doesn't filter its list by the conversation's permissions, so a result can name a skill OpenCode refuses to load in that conversation.
+OpenCode doesn't filter its list by the conversation's permissions, so a result can name a skill it then refuses to load.
 
-You need Python 3 for skill search, just as you do for the work plan. On OpenCode 1, the work plan plugin does nothing, so skill search isn't available.
+You need Python 3 for skill search, just as you do for the work plan. Skill search isn't available on OpenCode 1, where the work plan plugin does nothing.
 
 ## See also
 
