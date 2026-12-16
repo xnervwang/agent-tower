@@ -188,8 +188,11 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     /* C's program started again with no window showing it, once the terminal's claude has ended (the engine starts none
        while a terminal has the conversation open), and then a terminal's claude opens C again: a program no window
        showed names none, and is not stopped. */
+    /* Ended once Node has reaped it: until then it is a zombie, which the engine's kill(pid, 0) still counts as alive, so
+       the start below would find the conversation open in a terminal. */
+    const ends = kids.filter((x) => x.pid === termC).map((k) => (k.exitCode === null && k.signalCode === null ? new Promise((r) => k.once('exit', r)) : null));
     for (const k of kids.filter((x) => x.pid === termC)) k.kill('SIGKILL');
-    await until(() => !alive(termC));
+    await Promise.all(ends);
     await rec.conv.start();
     const again = await until(() => (rec.conv.running() ? rec.conv.pid() : 0), 10000);
     const termC2 = terminal(C);
