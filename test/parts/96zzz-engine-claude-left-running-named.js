@@ -7,9 +7,9 @@
  * Which processes outside Claude Code a conversation's commands name (src/engines/claude/left-running.js): a program a
  * tool the conversation runs starts on its own, which carries the conversation's id and leads a session of its own, is
  * not the conversation's work when only notes the conversation writes mention it; a script the conversation writes, a
- * here-document a program reads and a here-string still name what they start; a process whose command line reads as
- * empty is not counted, and is read again on the next scan; a Bash tool shell left outside its claude process counts as
- * named, so its end is told. A made-up /proc and transcript, made-up ids.
+ * here-document a program reads or that is piped into a shell, and a here-string still name what they start; a process
+ * whose command line reads as empty is not counted, and is read again on the next scan; a Bash tool shell left outside
+ * its claude process counts as named, so its end is told. A made-up /proc and transcript, made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -108,9 +108,12 @@ module.exports = async ({ eq, tmp, root }) => {
     'notes the conversation writes name no program, a script it writes and a here-document a program reads do; an empty command line is named by nothing, and a Bash tool shell runs one of the conversation\'s commands');
     eq([L.withoutDocuments("cat > /w/a.md <<'EOF'\nx\nEOF\nls"), L.withoutDocuments("cat > /w/a.sh <<'EOF'\nx\nEOF"),
       L.withoutDocuments("python3 - > o.json <<'EOF'\nx\nEOF"), L.withoutDocuments('cat > /w/b.txt <<-EOF\n\tx\n\tEOF\nls'),
-      L.withoutDocuments('cat >> /w/log.txt <<< finished\nsetsid nohup python3 train.py &')],
+      L.withoutDocuments('cat >> /w/log.txt <<< finished\nsetsid nohup python3 train.py &'),
+      L.withoutDocuments("cat <<'EOF' | bash > /w/run.log\nsetsid nohup ./train3.sh &\nEOF"), L.withoutDocuments('cat > /w/c.md <<EOF || true\nx\nEOF')],
     ["cat > /w/a.md <<'EOF'\nls", "cat > /w/a.sh <<'EOF'\nx\nEOF", "python3 - > o.json <<'EOF'\nx\nEOF", 'cat > /w/b.txt <<-EOF\nls',
-      'cat >> /w/log.txt <<< finished\nsetsid nohup python3 train.py &'],
-    'a here-document cat or tee writes to a document file is left out of the command; one written to a script, one a program reads and a here-string are kept');
+      'cat >> /w/log.txt <<< finished\nsetsid nohup python3 train.py &', "cat <<'EOF' | bash > /w/run.log\nsetsid nohup ./train3.sh &\nEOF",
+      'cat > /w/c.md <<EOF || true'],
+    'a here-document cat or tee writes to a document file is left out of the command, with || after it too; one written to a script, one a program reads, '
+    + 'one piped into a shell and a here-string are kept');
   }
 };
