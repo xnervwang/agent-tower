@@ -435,7 +435,9 @@ function createSessionSource(deps) {
     const sent = Math.max(here ? here.lastUserAt || 0 : 0, away ? away.lastUserAt || 0 : 0);
     if (sent || r.lastTurnAt) row.lastUserAt = sent || r.lastTurnAt;
     if (r.parentId) row.parentId = r.parentId;
-    if (r.viewedAt) row.viewedAt = r.viewedAt;
+    /* OpenCode's record of showing it, or this window's chat page shown in front later (session-manager.js viewed()). */
+    const viewed = Math.max(Number(r.viewedAt) || 0, here ? Number(here.viewedAt) || 0 : 0);
+    if (viewed) row.viewedAt = viewed;
     if (quietAt) row.quietAt = quietAt;
     const branch = branches.get(r.cwd);
     if (branch) row.branch = branch.slice(0, 200);

@@ -353,6 +353,10 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   if (row.worktree) out.worktree = String(row.worktree).slice(0, 100);
   /* The agent's own unread mark, which only the agent clears (noteSeen). */
   if (row.unseen === true) out.unseen = true;
+  /* When this window's chat page of it last came to the front of a focused window (session-manager.js viewed()), which
+     the session list counts as seen. */
+  const viewed = Math.max(Number(row.viewedAt) || 0, (here && Number(here.viewedAt)) || 0);
+  if (viewed) out.viewedAt = viewed;
   /* Its engine still runs it, as the conversation host does after its tab closed (src/engines/contract.js listSessions):
      the list does not count it closed. */
   if (row.live === true) out.live = true;

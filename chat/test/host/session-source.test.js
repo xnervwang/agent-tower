@@ -376,6 +376,16 @@ test('what runs elsewhere is read every 30 seconds (a minute on macOS and Window
   assert.equal(scans(), 3, 'once');
 });
 
+test('a row open here takes the time its page was last shown in front of a focused window as when it was viewed, when that is later than OpenCode\'s', async () => {
+  const records = [rec('ses_a', { viewedAt: 300 }), rec('ses_b', { viewedAt: 300 }), rec('ses_c', { viewedAt: 300 })];
+  const here = { ses_a: { sessionId: 'ses_a', title: 'A', activity: 'stopped', lastReplyAt: 300, viewedAt: 900 },
+    ses_b: { sessionId: 'ses_b', title: 'B', activity: 'stopped', lastReplyAt: 300, viewedAt: 200 },
+    ses_c: { sessionId: 'ses_c', title: 'C', activity: 'stopped', lastReplyAt: 300 } };
+  const { source } = setup({ records, here });
+  const { sessions } = await source.listSessions({ folders: ['/w/p'] });
+  assert.deepEqual(['ses_a', 'ses_b', 'ses_c'].map((id) => sessions.find((s) => s.sessionId === id).viewedAt), [900, 300, 300]);
+});
+
 test('processesChanged(), as a page sees the run that wrote its conversation end, reads what runs elsewhere again at once, also within 10 seconds of the last reading', async () => {
   const clock = { at: Date.UTC(2026, 10, 26, 8, 30) };
   const activeRef = { ids: ['ses_a'] };
