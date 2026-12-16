@@ -126,6 +126,7 @@ function readLook() {
     head: head ? { color: paint(cs(head).color), fs: parseFloat(cs(head).fontSize), x: textX(head), box: box(head) } : null,
     rows: rows.map(box), titles: rows.map((r) => (r.querySelector('.recent-title') || {}).textContent || ''),
     row: row ? { pad: cs(row).padding, radius: cs(row).borderRadius, fs: parseFloat(cs(row).fontSize), title: title ? paint(cs(title).color) : null,
+      mark: !!row.querySelector('.recent-mark'),
       titleX: title ? textX(title) : 0, meta: meta ? { color: paint(cs(meta).color), fs: parseFloat(cs(meta).fontSize) } : null } : null };
 }
 
@@ -203,7 +204,8 @@ function lookOff(v, which) {
   size('a row\'s height', v.rows[0].h, 1.6 * v.row.fs + 8);
   size('the second row\'s top', v.rows[1].y, v.rows[0].y + v.rows[0].h);
   size('the heading\'s letters\' left', v.head.x, v.list.x + 8, 1);
-  size('a title\'s left, the mark\'s 14px and 8px after the row\'s 8px', v.row.titleX, v.list.x + 8 + 14 + 8, 1);
+  if (v.row.mark) size('a title\'s left, the mark\'s 14px and 8px after the row\'s 8px', v.row.titleX, v.list.x + 8 + 14 + 8, 1);
+  else size('a title\'s left, the row\'s 8px in', v.row.titleX, v.list.x + 8, 1);
   return off;
 }
 
@@ -469,6 +471,19 @@ async function run(t) {
     await call(`for (const d of vscode.workspace.textDocuments.filter((x) => x.isUntitled && x.isDirty)) {
         await vscode.window.showTextDocument(d, { preview: false }); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }
       await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;`).catch(() => {});
+    /* A second OpenCode conversation with its first message answered, so that each empty page below has two rows under
+       Recent sessions whichever of AL1's other conversations the folder's list still holds once their tabs are closed:
+       a stand-in lists only the conversations its own program started while it runs, the fake backend keeps OpenCode's. */
+    {
+      const known = ((await tabs()) || []).map((x) => x.id);
+      await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
+      const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+      const f = id ? await pageOf(id) : null;
+      if (f) { made.push(id); await f.fill('#input', ASKS.opencode); await f.press('#input', 'Enter'); }
+      const answered = f ? await until(async () => { const v = await snapshot(id); return v && v.activity === 'stopped' && Number(v.lastReplyAt) > 0 ? v : null; }, 60000, 500) : null;
+      check(!!answered, 'empty look: a second OpenCode conversation\'s first message is answered, for two rows under each empty page\'s Recent sessions', { id, snapshot: id ? await snapshot(id) : null });
+      if (id) { await ext('return api.test.rename(arg.id, arg.title);', { id, title: 'Second OpenCode chat' }).catch(() => false); await closeTab(id); }
+    }
     const share = (px) => page.evaluate((w) => { const e = document.querySelector('#workbench\\.parts\\.editor'); const all = e ? e.getBoundingClientRect().width : 0;
       return all > 0 ? Math.min(0.8, Math.max(0.1, w / all)) : 0.25; }, px);
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
@@ -546,7 +561,7 @@ async function run(t) {
         const ink = which === 'light' ? 'a near black a little darker than the titles' : which === 'hc' ? 'white, as the titles are' : 'a near white a little brighter than the titles';
         const logo = agent === 'claude' ? 'Claude Code\'s orange starburst' : agent === 'codex' ? `Codex's knot of six interlaced loops in ${which === 'light' ? 'black' : 'white'}` : 'OpenCode\'s upright frame';
         await picture(`${agent} ${th.name}`, { on: page, part: '[data-test-look]', features: ['empty page look'],
-          expect: `A new ${NAMES[agent]} conversation's chat tab in the ${th.name} theme, a little under 400 pixels wide, empty. Centred across the page and a little above its middle, the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, each starting with an agent's small logo, then its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' logos, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
+          expect: `A new ${NAMES[agent]} conversation's chat tab in the ${th.name} theme, a little under 400 pixels wide, empty. Centred across the page and a little above its middle, the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, ${seen && seen.row && !seen.row.mark ? 'each' : 'each starting with an agent\'s small logo, then'} its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' ${seen && seen.row && !seen.row.mark ? 'titles' : 'logos'}, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
       }
       /* A message box four lines high: the wordmark stays where it was. */
       const before = await f.evaluate(readLook).catch(() => null);
