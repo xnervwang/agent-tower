@@ -20,10 +20,11 @@ const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
-test('Ctrl+F runs Find in Conversation only in a Codex tab whose page has its own find bar', () => {
+test('Ctrl+F runs Find in Conversation in a Codex tab only once its page has its own find bar', () => {
+  /* Its other half, a Claude Code or OpenCode tab with the keyboard outside its page, is find-bar-key.test.js's. */
   const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.findInConversation');
   assert.deepEqual(keys, [{ command: 'agentTower.chat.findInConversation', key: 'ctrl+f', mac: 'cmd+f',
-    when: "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && agentTower.chat.codexTabInFront && agentTower.chat.codexOwnFind" }]);
+    when: "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && (agentTower.chat.codexTabInFront && agentTower.chat.codexOwnFind || agentTower.chat.findBarTabInFront && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus)" }]);
   assert.equal(PKG.contributes.menus.commandPalette.find((m) => m.command === 'agentTower.chat.findInConversation').when, 'false', 'not in the Command Palette');
   assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.findInConversation`, \(arg\) => \{ const c = pageMeant\(arg\); if \(c\) c\.pageKey\(\{ type: 'find' \}\); return !!c; \}\)/);
 });
