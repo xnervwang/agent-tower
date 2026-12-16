@@ -195,7 +195,7 @@ async function run(t) {
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
     await closeTextTabs().catch(() => {});
-    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg)); return true;', path.join(folder, PLAN.file)).catch(() => {});
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg).fsPath)); return true;', path.join(folder, PLAN.file)).catch(() => {});
     await away().catch(() => {});
     await conv.close();
   }

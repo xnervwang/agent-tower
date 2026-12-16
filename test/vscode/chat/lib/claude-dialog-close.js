@@ -93,7 +93,7 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).includes(MESSAGE), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w === MESSAGE)), 'the message goes to the stand-in program', sentIn(log));
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.getElementById('ring') && document.getElementById('ring').getClientRects().length > 0)) || null, 30000, 300);
     if (!check(!!idle, 'the stand-in answers the message, the turn ends and the context ring is shown', await f.evaluate(() => document.body.innerText.slice(-300)))) return;
 

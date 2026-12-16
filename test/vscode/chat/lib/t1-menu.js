@@ -169,6 +169,11 @@ function kit(t) {
         return null;
       }, ms, 1000);
     },
+    /* The messages the stand-in writing to `log` has read, once one of them is a message `ok` takes (a test of its
+       words), or null when none is within `ms`. send() resolves once the page draws the message, which the engine
+       gives the page as it writes the message to the program, before the program has read it: a check of what the
+       program read waits for the read here. */
+    readIn: async (log, ok, ms = 15000) => (await until(() => (sentIn(log).some(ok) ? sentIn(log) : null), ms, 100)) || null,
     /* The menu of page `f` scrolled so that section `title` is at its top. */
     scrollTo: (f, title) => f.evaluate((s) => {
       const menu = document.getElementById('menu');

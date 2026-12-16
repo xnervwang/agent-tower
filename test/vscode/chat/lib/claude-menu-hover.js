@@ -102,7 +102,7 @@ async function run(t) {
     const named = await until(async () => /Medium/.test(await f.evaluate(() => (document.querySelector('#model .model-effort') || {}).textContent || '')) || null, 30000, 300);
     check(!!named, 'the model button names the effort the program applies, Medium', await f.evaluate(() => (document.querySelector('#model') || {}).textContent));
     const went = await k.send(f, log, 'Say hello.');
-    check(went && sentIn(log).includes('Say hello.'), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w === 'Say hello.')), 'the message goes to the stand-in program', sentIn(log));
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!idle, 'the turn ends', await f.evaluate(() => document.body.dataset.status));
 

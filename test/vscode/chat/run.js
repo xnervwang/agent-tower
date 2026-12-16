@@ -4394,6 +4394,11 @@ async function main() {
        row; cut on a page 346 pixels wide with "… N more characters" after it, Show more and Open diff under the lines, in
        a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-long-lines.js). */
     if (!real && step('claude-long-lines')) await require('./lib/claude-long-lines').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* What one step can leave to the next: a message the page shows before the program has read it, which a check of
+       what the program read waits for, and a file left open beside the chat, which goes with the next message unless
+       its tabs are closed, found by a path whose drive letter can differ in case from the tab's, on the stand-in claude
+       program (lib/claude-step-leftovers.js). */
+    if (!real && step('claude-step-leftovers')) await require('./lib/claude-step-leftovers').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

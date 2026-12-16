@@ -94,7 +94,7 @@ async function run(t) {
     };
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-write-name-link]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-write-name-link]'))), 'the message goes to the stand-in program', sentIn(log));
 
     // WN1. A Write of a file not there, while it waits: its name a link in the colour of links, in each theme.
     const w = await nameOf('Write', madeName, (x) => x.waiting);
@@ -161,6 +161,9 @@ async function run(t) {
     check(!!idle, 'the turn ends once the three calls are answered', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    /* The editor WN3's click opened: left open, its file would go with the next step's messages. */
+    await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && arg.some((p) => x.input.uri.fsPath === vscode.Uri.file(p).fsPath));
+      await vscode.window.tabGroups.close(tabs); return true;`, [made, declined]).catch(() => {});
     await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

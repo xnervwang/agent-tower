@@ -282,7 +282,7 @@ async function run(t) {
         await f.evaluate(showMode, false).catch(() => '');
       }
       await closeTab(id);
-      await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg);
+      await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg).fsPath);
         await vscode.window.tabGroups.close(tabs); return true;`, file).catch(() => {});
     }
   } finally {
