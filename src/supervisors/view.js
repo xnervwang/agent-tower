@@ -277,9 +277,9 @@ function body(m) {
   const sw = (which, on, label, why) => `<label class="every" title="${esc(locked ? lockWhy : why)}"><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${crown}</b>`
     + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
-    + sw('all', m.all, 'All, including new ones', ALL_WHY) + sw('new', m.newer, 'New conversations', NEW_WHY)
+    + `<span class="ctl">${sw('all', m.all, 'All, including new ones', ALL_WHY)}${sw('new', m.newer, 'New conversations', NEW_WHY)}`
     + `<span class="acts"${locked ? ` title="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
-    + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span></div>`);
+    + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span></span></div>`);
   if (m.stale) {
     lines.push('<p class="stale">This window runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so ticks made here cannot be saved '
       + `and the boxes are greyed out${m.all ? '; new conversations are not added to this supervisor either' : ''}. <button data-act="reload">Reload Window</button></p>`);
@@ -305,14 +305,17 @@ function body(m) {
    panel loads no font. */
 const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z';
 const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z';
+/* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
+   after them go together, beside the words where the line has room for all four and on the next line where it has not,
+   where they wrap among themselves; so the title is cut only where the panel is narrower than its words. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
-.who{display:flex;align-items:baseline;flex:1 1 14em;min-width:0;white-space:nowrap;opacity:.85}.who>span:first-child,.who .crown{white-space:pre}
+.who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child,.who .crown{white-space:pre}
 .who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto}
-.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:0 1 auto;min-width:0;max-width:100%}.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
 .every{display:flex;align-items:center;gap:4px;white-space:nowrap}.every:has(input:disabled){opacity:.6}input:disabled{pointer-events:none}

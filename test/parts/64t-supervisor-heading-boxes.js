@@ -4,10 +4,12 @@
 
 'use strict';
 /*
- * Two looks of the Supervisor panel (src/supervisors/view.js) that follow VS Code's own. The heading's title, where its
- * line has no room for it, is cut to the letters that fit and an ellipsis by the panel's script, so that the colon and
- * count come right after the ellipsis, with the whole title as its hover; the style's own cut would keep the room of the
- * letters it hides, a gap before the colon. Its boxes are drawn as VS Code draws the checkbox of its Settings editor:
+ * Two looks of the Supervisor panel (src/supervisors/view.js) that follow VS Code's own. The heading keeps its title
+ * whole while the panel is as wide as the title's words: the switches and buttons beside them go to the next line
+ * together first.
+ * Where even the title's words have no room, the title is cut to the letters that fit and an ellipsis by the panel's
+ * script, so that the colon and count come right after the ellipsis, with the whole title as its hover; the style's own
+ * cut would keep the room of the letters it hides, a gap before the colon. Its boxes are drawn as VS Code draws the checkbox of its Settings editor:
  * 18px, the theme's checkbox colours and border, the check or the dash of 16px in the checkbox's foreground, and an
  * unticked row's box at full strength while the rest of the row is fainter.
  */
@@ -60,6 +62,15 @@ module.exports = async ({ eq, root }) => {
   }
   eq(/\.who \.t\{overflow:hidden;text-overflow:ellipsis;min-width:0\}\.who \.t\.cut\{text-overflow:clip\}/.test(style), true,
     'a title the script has cut is clipped rather than cut again by the style, which would put a second ellipsis in place of its last letters');
+  const who = (/\.who\{([^}]*)\}/.exec(style) || ['', ''])[1];
+  eq([['flex:1 1 auto', 'min-width:0', 'max-width:100%'].filter((d) => !who.includes(d)), /flex:[^;]*em/.test(who)], [[], false],
+    'the heading\'s words go on their line at their whole width, at most the panel\'s, so that the switches and buttons go to the next line before the title is cut');
+  const ctl = (/\.ctl\{([^}]*)\}/.exec(style) || ['', ''])[1];
+  const head = view.body({ why: '', front: { key: 'codex:S', title: 'Release supervisor', agent: 'Codex', manageable: true }, choose: null, ledBy: null,
+    all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [], envelope: '' });
+  eq([['display:flex', 'flex-wrap:wrap', 'flex:0 1 auto', 'min-width:0', 'max-width:100%'].filter((d) => !ctl.includes(d)),
+    /<\/span><\/span><span class="ctl"><label class="every"[^]*data-switch="all"[^]*data-switch="new"[^]*<span class="acts"><button data-act="selectAll">Select all<\/button><button data-act="clear">Clear<\/button><\/span><\/span><\/div>/.test(head)],
+  [[], true], 'the two switches and the two buttons go together after the heading\'s words, on its line or the next, and wrap among themselves where the panel is narrower than all four');
 
   /* ── The boxes, as the Settings editor's checkbox ── */
   const rule = (sel) => { const at = style.indexOf(`${sel}{`); return at < 0 ? '' : style.slice(at + sel.length + 1, style.indexOf('}', at)); };
