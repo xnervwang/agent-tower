@@ -1010,6 +1010,7 @@
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
       entry.el.classList.add('cx-call');
       marksBack(entry.el);
+      galleryBack(entry);
       const shell = isShell(item.name);
       const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
       /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
@@ -2516,6 +2517,20 @@
       first.el.classList.toggle('cx-gallery-open', open);
       if (first.head) first.head.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
+    /* A row's place in its gallery as the log last drew it (entry.cxGalleryPlace, paintTimeline): the gallery's row, open
+       or folded, or another image's, put away. chat.js draws a row again over its own classes whenever its item
+       changes, as a look's does once the usage of the call that made it comes, with nothing new in the log for the
+       galleries to be drawn again: the row takes its place back as it is drawn (paintTool). */
+    function galleryBack(entry) {
+      const place = entry.cxGalleryPlace;
+      if (!place) return;
+      entry.el.classList.toggle('cx-gallery', place === 'first');
+      entry.el.classList.toggle('cx-gallery-more', place === 'more');
+      if (place !== 'first') return;
+      const open = galleryOpen.has(entry.cxGallery) ? galleryOpen.get(entry.cxGallery) : true;
+      entry.el.classList.toggle('cx-gallery-open', open);
+      entry.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
     /* Marks `box`, an image in `first`'s gallery, ready once it shows and its picture has loaded (cx-ready), which
        gives it its room and the gallery its own once it is the first (codex-timeline.css), and starts it coming in
        where the gallery reveals its images (cx-reveal), the gallery's line with the first; true when it starts waiting
@@ -2583,6 +2598,7 @@
         if (!shown.length) continue;
         let at = null;
         shown.forEach((e, n) => {
+          e.cxGalleryPlace = n === 0 ? 'first' : 'more';
           e.el.classList.toggle('cx-gallery-more', n > 0);
           e.el.classList.toggle('cx-gallery', n === 0);
           if (at && at.nextElementSibling !== e.el) at.after(e.el);
@@ -2598,7 +2614,9 @@
         counts.set(shown[0].item.id, shown.length);
       }
       for (const e of entries) {
-        if (inGallery.has(e) || !e.madeBox) continue;
+        if (inGallery.has(e)) continue;
+        e.cxGalleryPlace = null;
+        if (!e.madeBox) continue;
         e.el.classList.remove('cx-gallery', 'cx-gallery-more');
         if (e.madeBox.parentNode !== e.el && e.head) e.head.after(e.madeBox);
         if (e.cxDisc) e.cxDisc.hidden = true;

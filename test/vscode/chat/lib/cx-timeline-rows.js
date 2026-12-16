@@ -26,6 +26,9 @@
  *                    MCP tool's approval with its parameters in a grey box, its call's row waiting with the blue ringed
  *                    dot; an MCP server's link, as the Claude Code panel asks it, with no row once answered
  *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
+ *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
+ *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
+ *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,6 +37,8 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+/* The turn cx-tl-gallery-live sends LOOK_ASK for: looks at an image from one script, as Codex reports one. */
+const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js'));
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -54,6 +59,7 @@ function handle(method, params, fake) {
     return true;
   }
   if (method !== 'turn/start') return false;
+  if (galleryRun.handle(method, params, fake)) return true;
   const text = ((params.input || []).find((c) => c && c.type === 'text') || {}).text || '';
   if (text !== THINK) return false;
   const threadId = params.threadId;
@@ -75,9 +81,10 @@ function handle(method, params, fake) {
   return true;
 }
 
-/* Codex's conversations start the stand-in from now on: its node, its script, this file for the answers above. */
-async function useStandIn(call) {
-  const channels = [{ name: 'Codex', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: __filename } }];
+/* Codex's conversations start the stand-in from now on: its node, its script, this file for the answers above, and
+   `env` for the stand-in besides. */
+async function useStandIn(call, env = {}) {
+  const channels = [{ name: 'Codex', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: __filename, ...env } }];
   return call(`await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global);
     return vscode.workspace.getConfiguration("agentTower.chat").get("codex.channels");`, channels);
 }
@@ -85,10 +92,10 @@ async function useStandIn(call) {
 /* Codex's conversations start the program they started before the step: the setting goes back to its default. */
 const dropStandIn = (call) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => false);
 
-/* Opens a new Codex conversation in a tab and returns its page, or null. */
-async function codexPage(t) {
+/* Opens a new Codex conversation in a tab and returns its page, or null; `env` goes to the stand-in. */
+async function codexPage(t, env) {
   const { page, call, frameWith, sleep } = t;
-  await useStandIn(call);
+  await useStandIn(call, env);
   const before = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
   await sleep(1000);
@@ -664,4 +671,67 @@ async function thinking(t) {
   await dropStandIn(call);
 }
 
-module.exports = { plan, cards, commands, requests, thinking, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, THINK };
+/* ---------- cx-tl-gallery-live ---------- */
+
+/* The rows the looks of the last turn are drawn in (each with the photo icon a look's row has): its words, whether it is
+   the gallery's row (cx-gallery), open (cx-gallery-open), put away (cx-gallery-more) and shown, the images in its
+   gallery, the figures over it and whether its head says it is open; and whether the reply has come. */
+function readLooks(reply) {
+  const rows = [...document.querySelectorAll('#log .tool.tl')].filter((r) => r.querySelector('.tool-head > .cx-photos'));
+  return {
+    rows: rows.map((r) => ({
+      words: ((r.querySelector('.tool-name') || {}).textContent || '').trim(),
+      gallery: r.classList.contains('cx-gallery'), open: r.classList.contains('cx-gallery-open'), away: r.classList.contains('cx-gallery-more'),
+      shown: !r.hidden && getComputedStyle(r).display !== 'none',
+      images: r.querySelectorAll('.cx-gallery-strip .tool-image').length,
+      figures: ((r.querySelector('.call-figures') || {}).textContent || '').trim(),
+      expanded: (r.querySelector('.tool-head') || { getAttribute: () => null }).getAttribute('aria-expanded'),
+    })),
+    replied: [...document.querySelectorAll('#log .msg.reply')].some((m) => m.textContent.includes(reply)),
+  };
+}
+const oneGallery = (r, n) => {
+  const shown = r.rows.filter((x) => x.shown);
+  return shown.length === 1 && shown[0].words === `Viewed ${n} images` && shown[0].gallery && shown[0].open && shown[0].expanded === 'true' && shown[0].images === n
+    && r.rows.filter((x) => !x.shown).every((x) => x.away);
+};
+
+async function galleryLive(t) {
+  const { page, call, check, shot, until, frameWith, folder } = t;
+  const image = path.join(folder, 'cx-tl-gallery.png');
+  fs.writeFileSync(image, pngOf(96, 64));
+  /* The stand-in sends the usage of the call that ran the script once `<go>.ran` is there, and the reply once
+     `<go>.answer` is (test/fake-codex/gallery-run.js). */
+  const go = path.join(folder, 'cx-tl-gallery-go');
+  const opened = await codexPage(t, { GALLERY_GO: go, GALLERY_IMAGE: image, LOOKS: '2' });
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for a turn that looks at images from a script')) return;
+  await opened.chat.fill('#input', galleryRun.LOOK_ASK);
+  await opened.chat.press('#input', 'Enter');
+  /* The first message starts the conversation in place of the one that waited for it: its page may be another. */
+  const looked = await until(async () => {
+    const f = await frameWith(page, 'body[data-agent="Codex"] #log .tool.cx-gallery', 2000).catch(() => null);
+    if (!f) return null;
+    const r = await f.evaluate(readLooks, galleryRun.REPLY);
+    return oneGallery(r, 2) ? { f, r } : null;
+  }, 40000);
+  if (!check(!!looked, 'the two looks of the stand-in\'s script are one row, Viewed 2 images, its images under it', looked ? looked.r : null)) return;
+  const chat = looked.f;
+  /* The script ends: the usage of the call that ran it comes, and the looks take its figures; the reply has not come. */
+  fs.writeFileSync(`${go}.ran`, '');
+  const ran = await until(async () => { const r = await chat.evaluate(readLooks, galleryRun.REPLY); return r.rows.length === 2 && r.rows.every((x) => x.figures) ? r : null; }, 15000);
+  if (!check(!!ran && !ran.replied, 'the usage of the call that ran the script gives the looks their figures, and the reply has not come', ran)) return;
+  check(oneGallery(ran, 2) && !ran.rows.some((x) => x.shown && x.words === 'Viewed an image'),
+    'as the script ends, still one row, Viewed 2 images, open with its chevron and both images under it, the other look put away: no row of an image\'s own', ran);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-gallery-live', { features: ['codex-gallery-live'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation whose turn still runs: the message "${galleryRun.LOOK_ASK}", the line "I'll open the image 2 times in order.", then one row with a small icon of a photo over a tilted card, "Viewed 2 images" and a chevron after it, and under it, along a thin line down its left, two small dark blue pictures with a light band across the middle side by side. No row says "Viewed an image", and no other row stands under the gallery's. The reply "${galleryRun.REPLY}" is not there yet.` });
+  /* The reply. */
+  fs.writeFileSync(`${go}.answer`, '');
+  const replied = await until(async () => { const r = await chat.evaluate(readLooks, galleryRun.REPLY); return r.replied ? r : null; }, 15000);
+  check(!!replied && oneGallery(replied, 2), 'and once the reply has come, still the one row', replied);
+  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await dropStandIn(call);
+}
+
+module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, THINK };
