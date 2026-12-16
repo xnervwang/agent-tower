@@ -122,7 +122,7 @@ function createHeldPage(deps) {
       retry: held.retry,
       ...(surface.asOpen === true ? { asOpen: true } : {}),
     });
-    /* The page's box is put in use, or out of it, as the program there comes to take messages, or no longer does. */
+    /* The page's box goes in use once the program there takes messages from the page, and out of use when it stops. */
     const relive = () => {
       const next = shown(banner);
       const now = !!(next && next.live);
