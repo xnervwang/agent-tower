@@ -5403,6 +5403,11 @@ button.map-card {
 .map-sub-fold {
   align-self: stretch;
 }
+/* What the details say in place of the steps of a subagent whose transcript was not read. */
+.map-sub-none {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
 .map-tools {
   margin: 4px 0 0;
   padding-left: 1.6em;

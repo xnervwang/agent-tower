@@ -8206,6 +8206,13 @@
       }
       out.push(subFold(`${e.key}:tools`, `Tool calls (${tools.length})`, [list], true));
     }
+    /* One that ended whose call is in the log with none of its steps, its transcript not read (gone, or never written),
+       says so where its steps would be, in the words of the Claude Code panel's details. */
+    if (AGENT !== 'Codex' && row && e.ended && !(child && ((child.entries || []).length || child.dropped))) {
+      const none = el('div', 'map-sub-none', 'This agent’s transcript isn’t available.');
+      none.setAttribute('role', 'status');
+      out.push(none);
+    }
     const acts = el('div', 'map-acts');
     /* The Claude Code panel's details have no way to the call; without this one the map would have none. */
     if (row) {
