@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A Codex conversation's tab, while Codex's official extension is not installed, carries Agent Tower's mark for Codex
- * with the state dot Codex Plus draws on its tabs: green while a turn runs, a green ring while only its background work
- * runs, red while it waits for the user, a question in its plan after the user's last message included once the turn is
- * over, and none once it has stopped (src/host/logo.js tabIcons, src/host/plan-asks.js dotOf, index.js iconFor by the
- * conversation's engine). With the official extension installed it carries Codex's own logo (official-tab-icons.test.js).
+ * A Codex conversation's tab carries Codex's official logo packed with Agent Tower, with the state dot Codex Plus draws
+ * on its tabs: green while a turn runs, a green ring while only its background work runs, red while it waits for the
+ * user, a question in its plan after the user's last message included once the turn is over, and none once it has
+ * stopped (src/host/logo.js tabIcons, src/host/plan-asks.js dotOf, index.js iconFor by the conversation's engine;
+ * official-tab-icons.test.js for the drawing itself).
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -20,20 +20,20 @@ const { dotOf } = require('../../src/host/plan-asks');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-test("a Codex tab's icons are Codex's mark with the dot of each state", () => {
+test("a Codex tab's icons are Codex's packed logo with the dot of each state", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-codex-tab-'));
   try {
     const files = tabIcons(ROOT, dir, 'codex');
-    const mark = fs.readFileSync(path.join(ROOT, 'images', 'marks', 'codex.svg'), 'utf8');
-    const drawn = /<svg\b[^>]*>([\s\S]*?)<\/svg>/.exec(mark)[1].trim().split('\n')[0].replace(/currentColor/g, '#c5c5c5').trim();
+    const logo = fs.readFileSync(path.join(ROOT, 'images', 'logos', 'codex.svg'), 'utf8');
+    const drawn = /<path[\s\S]*?\/>/.exec(logo)[0].replace(/fill="black"/g, 'fill="white"');
     const read = (f) => fs.readFileSync(f, 'utf8');
     for (const state of ['stopped', 'working', 'waiting', 'background']) {
       assert.match(path.basename(files[state].dark), new RegExp(`^codex-tab-${state}-dark-[0-9a-f]{10}\\.svg$`));
-      assert.ok(read(files[state].dark).includes(drawn), `${state}: Codex's mark`);
+      assert.ok(read(files[state].dark).includes(drawn), `${state}: Codex's logo`);
     }
     assert.match(read(files.waiting.dark), new RegExp(`fill="${DOTS.waiting}"`), 'red while it waits for the user');
     assert.match(read(files.working.dark), new RegExp(`fill="${DOTS.working}"`));
-    assert.doesNotMatch(read(files.stopped.dark), /circle cx="19"/);
+    assert.doesNotMatch(read(files.stopped.dark), /<circle/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   assert.deepStrictEqual([dotOf('stopped', true), dotOf('background', true), dotOf('working', true), dotOf('stopped', false)], ['waiting', 'waiting', 'working', 'stopped'],
     "a question in the plan turns the dot red once no turn runs, as Codex Plus's planAsks does");

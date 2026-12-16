@@ -49,8 +49,8 @@
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
  * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
- * Codex's with Agent Tower's marks while their official extensions are not installed, then with their logos once
- * stand-ins of those extensions are (lib/tab-icons.js). On the fake backend too, one of the
+ * Codex's with their official logos packed with Agent Tower, the same icons in a window with stand-ins of their
+ * official extensions installed as in one without (lib/tab-icons.js). On the fake backend too, one of the
  * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
@@ -3585,8 +3585,7 @@ async function main() {
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, dir: path.join(root, 'stand-ins-icons'),
-        official: process.env.AGENT_TOWER_CHAT_OFFICIAL_LOGOS || '' });
+      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, dir: path.join(root, 'stand-ins-icons') });
     }
     if (!real && step('restored-reveal')) {
       /* A window of its own for lib/restored-reveal.js, which quits it and opens it again on the same folders: a home,

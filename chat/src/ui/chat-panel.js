@@ -225,10 +225,20 @@ const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
 /* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
+/* OpenCode's official logo packed with Agent Tower (images/logos/), the light theme's file and the dark one's, each in
+   the 24-unit box of the marks and shown in its own theme (chat.css .oc-light, .oc-dark); on one line, as the page's
+   empty view is. */
+const OPENCODE_LOGO = ['light', 'dark'].map((theme) => {
+  let svg = '';
+  try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'logos', `opencode-${theme}.svg`), 'utf8'); } catch (_) { return ''; }
+  const open = /<svg\b[^>]*>/.exec(svg), vb = open && /viewBox="([^"]+)"/.exec(open[0]);
+  return vb ? `<svg class="oc-${theme}" width="24" height="24" viewBox="${vb[1]}" fill="none">${svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim()}</svg>` : '';
+}).join('');
 /* Each agent's mark in the wordmark of the empty page, beside the agent's name, as Agent Tower draws it beside the
-   agent's conversations (images/sidebar.svg and images/marks/); its colour is the page's (chat.css #welcome .wordmark). */
+   agent's conversations (images/logos/ and images/marks/); a mark drawn in currentColor takes the page's colour (chat.css
+   #welcome .wordmark). */
 const AGENT_MARKS = Object.freeze({
-  opencode: '<path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/>',
+  opencode: OPENCODE_LOGO,
   claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
   codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
 });
