@@ -3980,6 +3980,10 @@ async function main() {
     /* How the menu of places of a Claude Code request closes as the Claude Code panel closes it: a turn of the wheel or a
        right click beside it, the focus moving elsewhere in the page or out of its window (lib/claude-place-menu-close.js). */
     if (!real && step('claude-place-menu-close')) await require('./lib/claude-place-menu-close').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A long value in Claude Code's Status dialog breaking after the slashes inside its words, as the Claude Code panel's
+       new look breaks it, and written whole with VS Code's screen reader mode on, in a dark and a light theme, on the
+       stand-in claude program (lib/claude-status-breaks.js). */
+    if (!real && step('claude-status-breaks')) await require('./lib/claude-status-breaks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
