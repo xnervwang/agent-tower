@@ -90,6 +90,12 @@ body.vscode-light[data-ground]:not([data-agent="Codex"]) {
 :root:not([data-place="tab"]) body:is([data-ground="editor"], [data-ground="side-bar"]):not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
   background: var(--at-well);
 }
+/* In a dark theme's side bar, neither background on the other side of the theme's kind, a command's box and a code
+   block are the page's well (--cc-well, media/claude-look.css), darker than the side bar's background, as the panel's
+   new look draws them there. */
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .md pre) {
+  background: var(--cc-well);
+}
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
    tool's arguments and a choice's description; the effort and how a subagent ended are a step lighter. */
 body.vscode-light {
