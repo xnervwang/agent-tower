@@ -169,6 +169,11 @@ const LONG_MARK = /\[1m\]$/i;
    windowFor() goes by. A model and its [1m] version can have windows of their own (200,000 and a million), so one is
    not taken for the other's. */
 const windowKey = (model) => { const base = baseModel(model); return base && LONG_MARK.test(String(model || '')) ? `${base}[1m]` : base; };
+/* How many programs an earlier host left running adopt() takes on at once. Each sends this host its output again from
+   its start, up to the 64 MB its runner keeps, a chunk at a time; while one waits for its runner the host reads
+   another's. The host reads them all on its one thread, so past a few at once none is taken on sooner, and each one
+   more keeps its runner and its pieces of output going meanwhile. */
+const ADOPT_AT_ONCE = 4;
 const ALIASES = Object.freeze([
   { value: 'default', displayName: 'Default', description: 'The model the program picks', supportsEffort: true },
   { value: 'opus', displayName: 'Opus', supportsEffort: true },
@@ -1381,22 +1386,21 @@ function createEngine(ctx = {}) {
     },
     /* The runners an earlier host left (suspend()): one it left as it runs comes back with its conversation, opened here
        and taking the program on (conversation.js takeOver()), which start() lets go on (goOn()); one it kept finishing
-       runs to its end, read from the end of its output so that its exit comes; any other is stopped. */
+       runs to its end, read from the end of its output so that its exit comes; any other is stopped. The conversations
+       are opened one by one in the order given, and their programs taken on ADOPT_AT_ONCE at a time (ctx.adoptAtOnce
+       for checks), since each reads its program's output again from its start, which the host waits for; the
+       conversations come back in the order given, and one that fails to take its program on, or throws, stops that
+       program alone. */
     adopt: async (children) => {
       let n = 0;
-      const out = [];
+      const taking = [];
       for (const child of Array.isArray(children) ? children : []) {
         const k = child && child.kept;
         const live = !!k && k.engine === PROVIDER && k.live === LIVE_FORMAT && SESSION_ID.test(String(k.sessionId || '')) && typeof child.follow === 'function';
         if (live && !open.has(k.sessionId)) {
           let c = null;
           try { c = await conversationOf(k.sessionId, typeof k.cwd === 'string' && k.cwd ? k.cwd : undefined); } catch (e) { log(`opening ${k.sessionId} to take its program on: ${(e && e.message) || e}`); }
-          if (c && typeof c.takeOver === 'function' && await c.takeOver(child, k)) {
-            log(`claude (pid ${child.pid}), which an earlier host left running ${k.sessionId}, goes on here with its conversation`);
-            out.push({ conv: c, replaysTurn: '' });
-            continue;
-          }
-          if (child.exitCode === null && !child.signalCode && typeof child.stop === 'function') child.stop(3000);
+          taking.push({ child, k, c, ok: false });
         } else if (k && k.engine === PROVIDER && k.finishing === true && typeof child.follow === 'function') {
           n += 1;
           log(`claude (pid ${child.pid}), which an earlier host left finishing ${k.sessionId || 'a conversation'}, goes on until it exits`);
@@ -1404,6 +1408,19 @@ function createEngine(ctx = {}) {
           child.follow(Number.MAX_SAFE_INTEGER);
         } else if (child && typeof child.stop === 'function') child.stop(3000);
       }
+      const takeOn = async (t) => {
+        const { child, k, c } = t;
+        if (c && typeof c.takeOver === 'function') {
+          try { t.ok = (await c.takeOver(child, k)) === true; } catch (e) { log(`taking on claude (pid ${child.pid}) for ${k.sessionId}: ${(e && e.message) || e}`); }
+        }
+        if (t.ok) log(`claude (pid ${child.pid}), which an earlier host left running ${k.sessionId}, goes on here with its conversation`);
+        else if (child.exitCode === null && !child.signalCode && typeof child.stop === 'function') child.stop(3000);
+      };
+      const atOnce = Number.isInteger(ctx.adoptAtOnce) && ctx.adoptAtOnce > 0 ? ctx.adoptAtOnce : ADOPT_AT_ONCE;
+      let next = 0;
+      const lane = async () => { while (next < taking.length) await takeOn(taking[next++]); };
+      await Promise.all(Array.from({ length: Math.min(atOnce, taking.length) }, lane));
+      const out = taking.filter((t) => t.ok).map((t) => ({ conv: t.c, replaysTurn: '' }));
       if (n) log(`took on ${n} program(s) an earlier host left finishing a turn`);
       if (out.length) log(`took on ${out.length} program(s) an earlier host left running, with their conversations`);
       return { conversations: out, start: () => { for (const x of out) { try { x.conv.goOn(); } catch (e) { log(`going on with ${x.conv.id}: ${(e && e.message) || e}`); } } } };
