@@ -59,6 +59,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-row-look.css'],
   /* Open diff on an edit's or a write's row, after claude-row-look.css, whose placing of it it adds to. */
   ['media', 'claude-open-diff.css'],
+  /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
+     wraps every line. */
+  ['media', 'claude-out-lines.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -173,6 +176,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],
   ['media', 'claude-diff-name.js'],
+  /* A command's output line by line, which chat.js draws its box with. */
+  ['media', 'claude-out-lines.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
