@@ -303,5 +303,7 @@
   "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [],
   "notInWindow": "No window step runs a Codex conversation, which needs Codex's program. chat/test/host/codex-own-find.test.js covers the key's condition, the command, the message the page gets and the context key the page's word sets." },
 { "id": "outside-run", "what": "A conversation that an opencode run from a terminal continues with --session: its open tab is held under the banner of a page another program has open, its message box out of use, until the run ends, and then shows the turn the run added; its session list row runs there with the green dot and no detached command, and a click on the row says where it runs and opens nothing; a turn a run added while no tab was open shows once the row opens the conversation again",
-  "steps": ["outside-run"], "looks": ["or1-held-tab", "or2-row-runs-there", "or3-after-run", "or4-row-click-refused"], "settings": [], "commands": [], "views": [] }
+  "steps": ["outside-run"], "looks": ["or1-held-tab", "or2-row-runs-there", "or3-after-run", "or4-row-click-refused"], "settings": [], "commands": [], "views": [] },
+{ "id": "codex-windows-sandbox", "what": "On Windows, while Codex's sandbox is not set up (windowsSandbox/readiness notConfigured), a Codex conversation's page shows Codex's banner over its message box, Finish Windows setup to continue with Windows's logo and Continue, and keeps every message back in its dialog (Set up Agent sandbox to continue) unless the conversation is read only; on other systems there is no such banner",
+  "steps": ["cx-winsandbox"], "looks": ["cxw1-winsandbox-banner", "cxw2-winsandbox-kept-back"], "settings": [], "commands": [], "views": [] }
 ]
