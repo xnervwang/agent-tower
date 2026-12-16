@@ -3922,6 +3922,9 @@ async function main() {
     /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
        resolves to, on the stand-in claude program (lib/claude-default-label.js). */
     if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's Sandbox dialog scrolling inside as the Status dialog does, 600px wide, and the keys that scroll both,
+       in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-sandbox-scroll.js). */
+    if (!real && step('claude-sandbox-scroll')) await require('./lib/claude-sandbox-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
