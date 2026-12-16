@@ -7,8 +7,9 @@
    where a long command's box and the row under it meet on the command card (lib/claude-command-end.js). The model asks
    to run, with Bash, one after another and each once the one before is answered, the commands the message's words name:
    `long`, `echo` and a long run of letters, then a grep whose hyphenated words end the command (END.long); `notes`, 30
-   make lines and three comments (END.notes); `steps=<n> pad=<k>`, a chain of n steps of 20 characters each and k short
-   lines under it (END.steps). An allowed command gives no output, a denied one the refusal; then the turn ends. */
+   make lines and three comments (END.notes); `steps=<n> pad=<k> wide=<w>`, a chain of n steps of 20 + w characters each
+   and k short lines under it (END.steps). An allowed command gives no output, a denied one the refusal; then the turn
+   ends. */
 const END = Object.freeze({
   letters: 'abcdefghij',
   file: 'notes/end-check.txt',
@@ -17,10 +18,14 @@ const END = Object.freeze({
 });
 const LONG = `echo ${END.letters.repeat(110)} && grep --line-number --ignore-case alpha-beta-gamma file-one.txt file-two.txt > ${END.file}`;
 const NOTES = [...Array.from({ length: END.makes }, (_, i) => `make part-${i}`), '# first note', '# second note', '# last note'].join('\n');
-/* A chain of `n` steps of 20 characters each, one line, and `pad` short lines under it. */
+/* A chain of `n` steps of 20 + `wide` characters each, one line, each name `wide` letters longer, and `pad` short lines
+   under it. */
 const two = (i) => String(i).padStart(2, '0');
-const steps = (n, pad) => [['mkdir -p notes/q/a00', ...Array.from({ length: n - 1 }, (_, i) => `&& touch notes/q/a${two(i + 1)}`)].join(' '),
-  ...Array.from({ length: pad }, (_, i) => `touch notes/q/b${two(i)}`)].join('\n');
+const steps = (n, pad, wide = 0) => {
+  const name = (i) => `notes/q/a${two(i)}${'x'.repeat(wide)}`;
+  return [[`mkdir -p ${name(0)}`, ...Array.from({ length: n - 1 }, (_, i) => `&& touch ${name(i + 1)}`)].join(' '),
+    ...Array.from({ length: pad }, (_, i) => `touch notes/q/b${two(i)}`)].join('\n');
+};
 /* The number the words give `key` (`key=<n>`), at most 99; null when they do not name it. */
 const count = (words, key) => {
   const m = new RegExp(`\\b${key}=(\\d+)`).exec(String(words || ''));
@@ -32,7 +37,7 @@ function asked(words) {
   const out = [];
   if (/\blong\b/.test(w)) out.push([LONG, 'Write a long run of letters, then grep']);
   if (/\bnotes\b/.test(w)) out.push([NOTES, 'Make the parts']);
-  if (count(w, 'steps') !== null) out.push([steps(Math.max(2, count(w, 'steps')), count(w, 'pad') || 0), 'Make a folder and touch files in it']);
+  if (count(w, 'steps') !== null) out.push([steps(Math.max(2, count(w, 'steps')), count(w, 'pad') || 0, count(w, 'wide') || 0), 'Make a folder and touch files in it']);
   return out;
 }
 
