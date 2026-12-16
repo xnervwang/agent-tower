@@ -15,12 +15,13 @@
  *                   nothing let through whatever that colour's own alpha; the focus colour itself in a high contrast
  *                   theme; 1px wide, 2px in a high contrast theme
  *   a button        a request card's fold button and the / button under the message box: the ring 1px outside it
- *   the answers     a request card's lit answer ringed 2px outside it, the next answer 1px outside it
+ *   the answers     a request card's answer with the keys on it ringed 1px inside it, where the lit answer's own ring
+ *                   is (2px outside it in a high contrast theme)
  *   a link          a link in a reply ringed 1px outside it, its corners 4px
  *   a menu's row    the mode menu's row the arrow keys moved to: the ring 2px inside it, on the menu's fill (the text
  *                   colour 8% over nothing, 6% in a light theme, the list's hover fill in a high contrast theme); a row
  *                   under the pointer on that fill too
- *   under the pointer  a request card's other answer and a question's answer on the hover fill: the text colour 14%
+ *   under the pointer  a request card's last answer and a question's answer on the hover fill: the text colour 14%
  *                   over nothing (11% in a light theme), nothing in Default High Contrast, the list's hover fill in
  *                   Default High Contrast Light
  *   an OpenCode page   its / button ringed as on a Claude Code page
@@ -53,8 +54,9 @@ function readPart({ what, focus, link }) {
   const shown = (e) => !!e && e.getClientRects().length > 0 && !e.disabled;
   const find = {
     fold: () => document.querySelector('.permission:not(.settled) .perm-fold'),
-    lit: () => document.querySelector('.permission:not(.settled) .perm-actions > button.primary[data-decision]'),
-    other: () => document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision]:not(.primary)'),
+    lit: () => document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision]'),
+    other: () => document.querySelectorAll('.permission:not(.settled) .perm-actions > button[data-decision]')[1],
+    last: () => [...document.querySelectorAll('.permission:not(.settled) .perm-actions > button[data-decision]')].pop(),
     link: () => [...document.querySelectorAll('#log a')].find((a) => a.textContent.trim() === link),
     slash: () => document.getElementById('slashBtn'),
     row: () => document.activeElement && document.activeElement.closest('.mode-menu .mode-row'),
@@ -118,10 +120,12 @@ async function run(t) {
       const want = await inTheme(name, tag);
       const wide = tag.startsWith('high-contrast') ? 2 : 1;
       const ring = `a ring of ${tag.startsWith('high-contrast') ? 'the focus colour' : "the theme's accent with nothing let through"}, ${wide}px wide`;
-      for (const [what, out, words] of [['fold', 1, "the request card's fold button"], ['slash', 1, 'the / button under the message box'],
-        ['lit', 2, "the request card's lit answer"], ['other', 1, "the request card's next answer"], ['link', 1, 'the link in the reply']]) {
+      for (let [what, out, words] of [['fold', 1, "the request card's fold button"], ['slash', 1, 'the / button under the message box'],
+        ['lit', 0, "the request card's first answer"], ['other', 0, "the request card's second answer"], ['link', 1, 'the link in the reply']]) {
+        /* An answer with the keys on it: 1px inside it, 1px outside it in a high contrast theme. */
+        if (!out) out = tag.startsWith('high-contrast') ? 1 : -1;
         const p = await keyed(c.f, what);
-        check(ringed(p, want, tag, out), `${name}: with the keys on it, ${words} has ${ring}, ${out}px outside it`, { part: p, want: want.ring });
+        check(ringed(p, want, tag, out), `${name}: with the keys on it, ${words} has ${ring}, ${Math.abs(out)}px ${out < 0 ? 'inside' : 'outside'} it`, { part: p, want: want.ring });
         if (what === 'link') check(!!p && p.radius === '4px', `${name}: the link's ring has corners of 4px`, p && p.radius);
       }
       /* The keys moved to a row of the mode menu, then the pointer on another row. */
@@ -141,12 +145,12 @@ async function run(t) {
       await page.keyboard.press('Escape');
       await until(() => c.f.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
 
-      /* Under the pointer: the next answer. */
-      await c.f.locator(`${CARD} .perm-actions > button[data-decision]:not(.primary)`).first().hover();
-      const over = (await c.f.evaluate(readPart, { what: 'other', focus: false })).part;
-      check(!!over && over.hover && same(over.bg, want.hover), `${name}: under the pointer the request card's next answer is on the panel's hover fill`, { over, want: want.hover });
+      /* Under the pointer: the last answer, which is not the lit one. */
+      await c.f.locator(`${CARD} .perm-actions > button[data-decision]`).last().hover();
+      const over = (await c.f.evaluate(readPart, { what: 'last', focus: false })).part;
+      check(!!over && over.hover && same(over.bg, want.hover), `${name}: under the pointer the request card's last answer is on the panel's hover fill`, { over, want: want.hover });
       const look = { features: ['claude-focus-ring'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on the second answer, which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
+        expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on "3 No", which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
       if (name === 'Default Dark Modern') await shot('claude-focus-ring-02-hover-dark', look);
       else if (tag === 'high-contrast-light') await shot('claude-focus-ring-03-hover-high-contrast-light', look);
       await away();
