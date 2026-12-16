@@ -15,6 +15,7 @@
  * - A change whose lines were too many to compare in full (`rough`): "Up to " before its numbers, which are the most it
  *   may add and remove.
  * - Any other: its numbers alone.
+ * A screen reader hears the same words before the numbers (spokenOf).
  */
 (function (root, factory) {
   const api = factory();
@@ -36,5 +37,17 @@
     return { lead: most, parts: typeof countParts === 'function' ? countParts(c) : [] };
   }
 
-  return { labelOf };
+  /* What a screen reader says for `change`'s count, as the panel's new look names it: a whole text's "3 lines, 1 line
+     added, 2 removed"; a rough change's "Up to 8,000 lines added, up to 8,000 removed"; any other as `countLabel` (the
+     request card's) says it. */
+  function spokenOf(change, countLabel) {
+    const c = change && typeof change === 'object' ? change : {};
+    const whole = c.whole === true && Number.isInteger(c.lines) && c.lines > 0;
+    if (!whole && c.rough !== true) return typeof countLabel === 'function' ? countLabel(c) : '';
+    const most = c.rough === true ? 'up to ' : '';
+    const said = `${most}${linesOf(c.added)} added, ${most}${grouped(c.removed)} removed`;
+    return whole ? `${linesOf(c.lines)}, ${said}` : `${said[0].toUpperCase()}${said.slice(1)}`;
+  }
+
+  return { labelOf, spokenOf };
 }));

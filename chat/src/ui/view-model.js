@@ -2258,6 +2258,9 @@ function reduce(s, ev, now) {
       /* Claude Code's card shows an Edit as the change of its own strings, as the Claude Code panel's does: the call's
          change before the whole file's takes its place on the call's row. */
       const editChange = s.engine === 'claude' && req.tool === 'Edit' && whole && call && call.change && call.change.kind === 'edit' ? call.change : null;
+      /* A Claude Code Write's row keeps the text it writes, as the Claude Code panel's row draws a Write's text until the
+         call's result gives the lines it changed. */
+      const ownText = s.engine === 'claude' && req.tool === 'Write' && !!whole && !!call && !!call.change && call.change.kind === 'write';
       /* What the call says it does: the request's own description, or else that of the call it asks for. */
       const described = typeof req.description === 'string' && req.description.trim() ? req.description.trim() : (call && call.description) || '';
       /* The subagent that asks: as the engine names it, else the running one whose own call the request is for. */
@@ -2276,9 +2279,11 @@ function reduce(s, ev, now) {
       if (diff && typeof diff === 'object') {
         s = rememberDiff(s, ev.requestId, diff);
         /* The call's row shows the whole file's change, with line numbers, in place of what its input alone tells; a
-           Claude Code Edit's row keeps the change of its own strings, as the Claude Code panel's row does until the
-           call's result numbers it (changeOfPatch), and after a declined or failed call that gives none. */
-        if (callId && whole && !editChange) s = replace(s, callId, { change: whole });
+           Claude Code Edit's row keeps the change of its own strings and a Claude Code Write's the text it writes, as
+           the Claude Code panel's row does until the call's result numbers it (changeOfPatch), and after a declined or
+           failed call that gives none. Such a Write keeps the whole file's change as `requestChange`, which says what
+           the file was for Open diff (src/host/tool-diff.js). */
+        if (callId && whole && !editChange) s = replace(s, callId, ownText ? { requestChange: whole } : { change: whole });
       }
       return settle(s);
     }

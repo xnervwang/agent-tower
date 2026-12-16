@@ -80,7 +80,7 @@ test('hunks far apart, lines removed at the end, and a file with no line end at 
 test('asked first: the request\'s whole texts say what the file was, before the Write has run and once it has', () => {
   const request = { kind: 'write', tool: 'Write', title: 'Allow Write?', path: FILE, diff: { path: FILE, before: BEFORE, after: AFTER } };
   const { item: asked } = written({ file_path: FILE, content: AFTER }, null, { request });
-  assert.equal(asked.change.kind, 'edit', 'the request\'s texts give the row the change against the file');
+  assert.equal(asked.requestChange.kind, 'edit', 'the request\'s texts give the call the change against the file');
   assert.deepEqual(toolDiffSides(asked, BEFORE), { before: BEFORE, after: AFTER, whole: true });
   const { item: done } = written({ file_path: FILE, content: AFTER }, { type: 'update', filePath: FILE, content: AFTER, originalFile: BEFORE, structuredPatch: ONE_HUNK }, { request });
   assert.deepEqual(toolDiffSides(done, AFTER), { before: BEFORE, after: AFTER, whole: true });

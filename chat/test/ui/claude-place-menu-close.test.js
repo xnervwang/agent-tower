@@ -132,7 +132,8 @@ test('the page gives the second answer the focus again once the menu closes, unl
   const openPlaces = new Function('RC', 'P', 'el', 'document', 'turnPlace', `${PAGE.slice(from, to)}\nreturn openPlaces;`)(
     { openPlaceMenu: (o) => { onClose = o.onClose; return {}; } }, { PLACE_TIPS: {} }, () => null, { hasFocus: () => has }, () => {});
   let focused = 0;
-  const entry = { item: {}, sent: false, places: PLACES, place: 'localSettings', decide: [{}, { hidden: false, focus: () => { focused++; } }, {}], el: {} };
+  /* The second answer with a height and a style, which opening the menu holds it at (claude-place-hold.test.js). */
+  const entry = { item: {}, sent: false, places: PLACES, place: 'localSettings', decide: [{}, { hidden: false, offsetHeight: 28, style: {}, focus: () => { focused++; } }, {}], el: {} };
   const after = (left, pageHasFocus) => {
     has = pageHasFocus;
     focused = 0;

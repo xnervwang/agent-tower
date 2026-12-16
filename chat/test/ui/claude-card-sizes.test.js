@@ -274,10 +274,10 @@ test('an answer is 48px high with its description and 32px without, its name med
   assert.ok(Math.abs(withHint - 48) <= 0.5, `an answer with its description is 48px high: ${withHint}`);
   assert.ok(Math.abs(without - 32) <= 0.5, `Other, with none, is 32px high: ${without}`);
   assert.equal(hint.color, 'var(--at-ink-quiet, var(--muted))');
-  const name = declOf(`${OPTION} > input:not(.q-other) + span`);
+  const name = declOf(`${OPTION} > input:where([type]):not(.q-other) + span`);
   assert.equal(name['font-weight'], '500');
   assert.equal(name.color, 'var(--at-ink-read, var(--vscode-foreground))', 'the name in the read ink, brighter than the text');
-  assert.equal(declOf(`${OPTION} > input:checked + span`).color, 'var(--at-ink-strong, var(--vscode-foreground))');
+  assert.equal(declOf(`${OPTION} > input:where([type]):checked + span`).color, 'var(--at-ink-strong, var(--vscode-foreground))');
   assert.equal(o['border-radius'], '6px');
 });
 

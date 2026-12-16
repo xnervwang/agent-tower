@@ -18,7 +18,8 @@
  * the real backend gives it (src/opencode/index.js documentBlocks), and a Pasted text with its words, as an engine that
  * gives them does (src/engines/contract.js Attachment `text`). Prompts that a window test would send to a real model get scripted answers like
  * a model's (PROMPTS below): a turn may write files in the folder, start a subagent, move a
- * command to the background, ask a question, or start a turn of its own when its background work ends. A command
+ * command to the background, ask a question, wait a while before it asks to run a command, or start a turn of its own
+ * when its background work ends. A command
  * started "in the background for <n> seconds" ends on its own between turns, and the turn for its end begins a moment
  * later, as Claude Code's does; the conversation host's program then holds that session for a few seconds after the
  * host lets go of it, as a Claude Code program does until it exits (runningElsewhere() in a window says so).
@@ -550,6 +551,18 @@ const PROMPTS = [
       { type: 'permission', requestId: ask, toolId: call, request: { kind: 'execute', tool: 'bash', summary: m[1], command: m[1] } },
       (got) => (allowed(got[ask])
         ? [{ type: 'toolResult', id: call, content: m[1].replace(/^echo\s+/, ''), isError: false }, ...streamText(m[2], 12)]
+        : [{ type: 'toolResult', id: call, content: 'The user denied the command.', isError: true }, ...streamText('The command was not run.', 12)]),
+    ];
+  }],
+  /* A turn that runs a while before it asks to run a command, as one still running when the window reloads. */
+  [/^Wait (\d{1,2}) seconds, then run the command `([^`]+)` with the shell tool, then reply with only the word (\w+)\.$/, (m, t) => {
+    const call = t.id('bash'), ask = t.id('bash');
+    return [
+      { wait: Number(m[1]) * 1000 },
+      { type: 'toolCall', id: call, name: 'bash', input: { command: m[2], description: 'Run the command' } },
+      { type: 'permission', requestId: ask, toolId: call, request: { kind: 'execute', tool: 'bash', summary: m[2], command: m[2] } },
+      (got) => (allowed(got[ask])
+        ? [{ type: 'toolResult', id: call, content: m[2].replace(/^echo\s+/, ''), isError: false }, ...streamText(m[3], 12)]
         : [{ type: 'toolResult', id: call, content: 'The user denied the command.', isError: true }, ...streamText('The command was not run.', 12)]),
     ];
   }],

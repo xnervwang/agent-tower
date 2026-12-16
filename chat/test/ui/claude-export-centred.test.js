@@ -33,7 +33,7 @@ function fakePage() {
     remove() { if (this.parent) this.parent.kids = this.parent.kids.filter((k) => k !== this); }
     focus() {}
   }
-  const doc = { body: new Node('body'), addEventListener() {}, removeEventListener() {} };
+  const doc = { body: new Node('body'), addEventListener() {}, removeEventListener() {}, createElementNS: (ns, tag) => new Node(tag) };
   const el = (tag, cls, text) => { const n = new Node(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   return { doc, el, icon: (name) => el('i', `codicon codicon-${name}`) };
 }

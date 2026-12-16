@@ -266,6 +266,7 @@ class Doc {
     this.defaultView = null;
   }
   createElement(tag) { return new El(this, tag); }
+  createElementNS(ns, tag) { return new El(this, tag); }
   createTextNode(t) { return new Text(this, t); }
   getElementById(id) { return this.documentElement.querySelector(`#${id}`); }
   querySelector(sel) { return this.documentElement.querySelector(sel); }

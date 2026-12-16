@@ -20,13 +20,15 @@
  *               claudeChromeOpDone { seq, op, ok, data, error }.
  * Messages out: claudeChromeReady, claudeChromeDialog { seq }, claudeChromeOp { seq, op, on?, deviceId? },
  *               claudeChromeLink { url }.
- * The page loads it as window.ClaudeChrome; chat.js creates it for a Claude Code page only.
+ * The page loads it as window.ClaudeChrome, after claude-signs.js, whose cross the dialog's close button draws; chat.js
+ * creates it for a Claude Code page only.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns);
+  if (node) module.exports = api;
   else root.ClaudeChrome = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (Signs) => {
   const DOCS = 'https://code.claude.com/docs/en/chrome';
   const TYPES = Object.freeze(['claudeChrome', 'claudeChromeOpen', 'claudeChromeDialog', 'claudeChromeOpDone']);
   const WORDS = Object.freeze({
@@ -198,7 +200,7 @@
       const x = button('cl-icon-btn', null, closeDialog);
       x.title = 'Close';
       x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
+      x.append(Signs.sign('close'));
       head.append(el('h2', 'cl-dialog-title', WORDS.title), x);
       const content = el('div', 'cl-dialog-content');
       content.append(el('p', 'cl-dialog-message', WORDS.loading));

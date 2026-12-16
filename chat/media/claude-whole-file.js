@@ -12,8 +12,10 @@
  * A write's change is a whole file's text when it is of kind 'write' and all its lines are added: the lines of the
  * call's input, or of its request's texts when there was no file before it (src/ui/view-model.js changeOf,
  * changeOfTexts). They are the file's from its first line, and the numbers the request's texts give them are those.
+ * A Claude Code Write's row shows that text until the call's result gives the lines it changed, over a file that was
+ * there too, as the panel's row draws a Write's text before its result.
  * So is a change with `whole` set and all its lines unchanged: the text a Claude Code Write wrote over a file that may
- * hold secrets, shown in place of the lines it changed (src/engines/claude/edit-patch.js).
+ * hold secrets, shown in place of the lines it changed once its result comes (src/engines/claude/edit-patch.js).
  */
 (function (root, factory) {
   const api = factory();
@@ -34,5 +36,13 @@
     return { change: { ...change, rows: numbered }, digits: Math.max(MIN_DIGITS, String(widest).length) };
   }
 
-  return { wholeFile, MIN_DIGITS };
+  /* What the row of a write whose change is a whole file's text says at its right while its call has no result, as the
+     panel's row of a Write's text counts its lines: "1 line", "1,234 lines". '' for any other change. */
+  function linesWord(change) {
+    if (!wholeFile(change)) return '';
+    const n = Number.isInteger(change.added) && change.added > 0 ? change.added : change.rows.length;
+    return `${n.toLocaleString('en-US')} line${n === 1 ? '' : 's'}`;
+  }
+
+  return { wholeFile, linesWord, MIN_DIGITS };
 }));

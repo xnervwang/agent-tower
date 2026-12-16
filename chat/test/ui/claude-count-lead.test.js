@@ -50,7 +50,8 @@ const account = (file, over = {}) => ({ type: 'update', filePath: file, content:
 const reversed = (n) => ({ before: Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n'), after: Array.from({ length: n }, (_, i) => `line ${n - i}`).join('\n') });
 const different = (n) => ({ before: Array.from({ length: n }, (_, i) => `old ${i + 1}`).join('\n'), after: Array.from({ length: n }, (_, i) => `new ${i + 1}`).join('\n') });
 
-/* chat.js's changeLabel on a page of `agent`, with the request card's helpers and this file's as the page sets them. */
+/* chat.js's changeLabel, with the countRole it calls, on a page of `agent`, with the request card's helpers and this
+   file's as the page sets them: the row's state's text, its parts, and the role and name a screen reader is given. */
 const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
 function pageLine(start) {
   const line = PAGE.split('\n').find((l) => l.startsWith(start));
@@ -59,7 +60,7 @@ function pageLine(start) {
 }
 function labelOf(agent, change) {
   const from = PAGE.indexOf('  function changeLabel(');
-  const to = PAGE.indexOf('\n  }\n', from) + 4;
+  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function countRole(', from)) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const window = { ClaudeRequestCard: RC, ClaudeCountLead: CL };
   const MARKS = new Function('AGENT', 'window', `${pageLine('  const MARKS = ')}\nreturn MARKS;`)(agent, window);
@@ -67,7 +68,8 @@ function labelOf(agent, change) {
   const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', 'CLEAD', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, MARKS, LEAD);
   const target = el('span', 'tool-state');
   changeLabel(target, change);
-  return { text: target.textContent, parts: target.children.filter((c) => c.tagName !== '#TEXT').map((c) => [c.className, c.textContent]) };
+  return { text: target.textContent, parts: target.children.filter((c) => c.tagName !== '#TEXT').map((c) => [c.className, c.textContent]),
+    role: target.getAttribute('role'), name: target.getAttribute('aria-label') };
 }
 
 /* The page's state once the Claude engine has given a Write of `file` and its result, `meta` its tool_use_result and
@@ -252,4 +254,19 @@ test('the page loads the count words before chat.js, its sheet after the colours
   assert.ok(at('claude-count-lead.css') > at('claude-diff-colors.css'));
   assert.equal(pageLine('  const CLEAD = '), "  const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;");
   assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-state > \.n-lead \{\n  color: var\(--cc-quiet, var\(--muted\)\);\n  font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n  font-variant-numeric: tabular-nums;\n\}/);
+});
+
+test('a screen reader hears the words before the numbers, as the panel names its count', () => {
+  assert.equal(CL.spokenOf({ added: 1, removed: 2, whole: true, lines: 3 }, RC.countLabel), '3 lines, 1 line added, 2 removed');
+  assert.equal(CL.spokenOf({ added: 8000, removed: 8000, rough: true }, RC.countLabel), 'Up to 8,000 lines added, up to 8,000 removed');
+  assert.equal(CL.spokenOf({ added: 3, removed: 1, rough: true, whole: true, lines: 12 }, RC.countLabel), '12 lines, up to 3 lines added, up to 1 removed');
+  assert.equal(CL.spokenOf({ kind: 'edit', added: 1, removed: 1 }, RC.countLabel), RC.countLabel({ kind: 'edit', added: 1, removed: 1 }), 'any other as the card says it');
+  const env = live('/w/proj/.env', account('/w/proj/.env')).change;
+  assert.deepEqual([labelOf('Claude Code', env).role, labelOf('Claude Code', env).name], ['img', '3 lines, 1 line added, 2 removed']);
+  const r = reversed(8000);
+  const rough = vm.changeOf('Edit', { file_path: '/w/big.txt', old_string: r.before, new_string: r.after });
+  assert.deepEqual([labelOf('OpenCode', rough).role, labelOf('OpenCode', rough).name], ['img', 'Up to 8,000 lines added, up to 8,000 removed']);
+  const crlf = live('/w/proj/.env', account('/w/proj/.env', { content: AFTER.replace(/\n/g, '\r\n') })).change;
+  assert.deepEqual([labelOf('Claude Code', crlf).role, labelOf('Claude Code', crlf).name], [null, null], '"3 lines" alone is read as its words');
+  assert.equal(labelOf('Claude Code', { kind: 'edit', added: 1, removed: 1, rows: [] }).name, '1 line added, 1 removed');
 });

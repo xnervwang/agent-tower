@@ -65,7 +65,7 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\nbody \.md table \{\n\s*margin: 0\.85em 0 4px;\n\s*border: 1px solid oklab\(from var\(--at-bg\) 0\.32 a b \/ clamp\(0, \(0\.2 - l\) \* 99, 1\)\);\n\s*border-radius: 8px;\n\s*background: var\(--at-well\);\n\}/);
   assert.match(CSS, /\n\.md :is\(th, td\) \{\n\s*padding: 4px 7px;\n\s*border: none;/);
   assert.match(CSS, /\n\.md td \{\n\s*min-width: 2em;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
-  assert.match(CSS, /\n\.md thead \+ tbody > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/);
+  assert.match(CSS, /\n\.md tbody:not\(:first-child\) > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/, 'under a head (sibling-rules.test.js)');
   assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
