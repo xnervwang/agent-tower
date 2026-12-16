@@ -2337,7 +2337,7 @@
           "**/ClaudeCode/managed-settings.json",
           "**/claude-code/managed-settings.json"
         ],
-        "url": "https://www.schemastore.org/claude-code-settings.json"
+        "url": "./schemas/claude-code-settings.json"
       }
     ],
     "languages": [
@@ -2387,6 +2387,7 @@
   },
   "dependencies": {
     "@highlightjs/cdn-assets": "11.12.0",
+    "@mermaid-js/tiny": "12.4.1",
     "@vscode/codicons": "0.0.45",
     "markdown-it": "15.0.3"
   }

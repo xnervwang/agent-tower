@@ -203,6 +203,9 @@ const MARKDOWN_IT = ['..', 'node_modules', 'markdown-it', 'dist', 'browser'];
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
 /* highlight.js's browser build, with its common languages. Code blocks in replies stay plain without it. */
 const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
+/* Mermaid's tiny browser build, which media/mermaid-view.js loads once a reply has a Mermaid block; without it those
+   blocks stay code. */
+const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
 /* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
@@ -780,6 +783,7 @@ class ChatPanel {
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
     const iconDir = vscode.Uri.joinPath(this.extensionUri, ...CODICONS);
     const hlDir = vscode.Uri.joinPath(this.extensionUri, ...HIGHLIGHT);
+    this.mermaidDir = vscode.Uri.joinPath(this.extensionUri, ...MERMAID);
     /* The plan's tab draws the plan with the same markdown-it, highlight.js and icons. */
     this.previewDirs = { mdDir, hlDir, iconDir };
     /* The history list draws its rows with the session list's row (src/page/session-row.js), beside the chat pages. */
@@ -793,7 +797,7 @@ class ChatPanel {
     if (!adopt) {
       webview.options = {
         enableScripts: true,
-        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir],
+        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir, this.mermaidDir],
       };
     }
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
@@ -865,6 +869,11 @@ class ChatPanel {
     const icons = iconDir && iconDir.fsPath && fs.existsSync(path.join(iconDir.fsPath, 'codicon.css'))
       ? `<link rel="stylesheet" href="${webview.asWebviewUri(this.vscode.Uri.joinPath(iconDir, 'codicon.css'))}">\n`
       : '';
+    /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
+    const mm = this.mermaidDir;
+    const mermaid = mm && mm.fsPath && fs.existsSync(path.join(mm.fsPath, 'mermaid.tiny.js'))
+      ? ` data-library="${webview.asWebviewUri(this.vscode.Uri.joinPath(mm, 'mermaid.tiny.js'))}"`
+      : '';
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
     const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
@@ -920,8 +929,11 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
+<link rel="stylesheet" href="${media('claude-tool-notes.css')}">
+<link rel="stylesheet" href="${media('claude-cloud.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
+<link rel="stylesheet" href="${media('mermaid-view.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -986,6 +998,8 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
+<script src="${media('claude-tool-notes.js')}"></script>
+<script src="${media('claude-cloud.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
@@ -994,6 +1008,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('notice-queue.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
+<script src="${media('mermaid-view.js')}"${mermaid}></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -2817,7 +2832,8 @@ ${hl}<script src="${media('kit.js')}"></script>
           if (input) this.showReviewed(requestId);
           /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
           const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
-          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}) };
+          /* An allow the page gives after the user read a request's message to its end says so (readToEnd). */
+          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}), ...(msg.readToEnd === true ? { readToEnd: true } : {}) };
           Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
@@ -2935,6 +2951,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         else if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
         break;
       }
+      /* A reply's diagram, from its Open diagram in editor (media/mermaid-view.js): in a tab of its own, in the
+         conversation's group when it is in a tab. */
+      case 'openDiagram':
+        try { require('../host/diagram-tab').open(this.vscode, msg, this.panel && this.panel.viewColumn); } catch (err) { this.logLine(`the diagram's tab did not open: ${err && err.message}`); }
+        break;
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);

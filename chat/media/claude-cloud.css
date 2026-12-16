@@ -1,0 +1,29 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The message a SendToProject request posts (claude-cloud.js), as the Claude Code panel shows it under its question: a
+   quote with a rule at its left, its lines kept, at most 40% of the window high and scrolled inside past that. */
+.cc-project {
+  margin-top: 4px;
+}
+.cc-project[hidden],
+.cc-project-note[hidden],
+.cc-project-origin[hidden] {
+  display: none;
+}
+.cc-project-message {
+  margin: 4px 0 8px;
+  padding: 4px 10px;
+  border-left: 2px solid var(--vscode-input-border, var(--rule));
+  color: var(--vscode-foreground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  min-height: 0;
+  max-height: 40vh;
+}
+.cc-project-message:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
