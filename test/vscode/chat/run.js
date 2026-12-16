@@ -3908,6 +3908,10 @@ async function main() {
     /* How big an edit's or a write's lines are by the width of the row's box, wide and narrow, a declined one smaller
        when wide, on the stand-in claude program (lib/claude-diff-size.js). */
     if (!real && step('claude-diff-size')) await require('./lib/claude-diff-size').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The fills of a change's lines, its marks and a call row's counts in the panel's green and red, on a request card, in a
+       row and not applied, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-diff-colors.js). */
+    if (!real && step('claude-diff-colors')) await require('./lib/claude-diff-colors').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

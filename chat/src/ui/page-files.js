@@ -69,6 +69,9 @@ const STYLES = Object.freeze([
   ['media', 'agent-map-detail.css'],
   ['media', 'context-usage.css'],
   ['media', 'claude-card-diff.css'],
+  /* The colours of a change's marks and of a call's counts on a Claude Code or OpenCode page, after chat.css and
+     claude-card-diff.css, whose rules for them it replaces. */
+  ['media', 'claude-diff-colors.css'],
   /* A whole file's lines, after the rules of a change's lines that it replaces (chat.css, claude-card-diff.css). */
   ['media', 'claude-whole-file.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */

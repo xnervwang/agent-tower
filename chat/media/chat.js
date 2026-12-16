@@ -4106,9 +4106,11 @@
   function changeLabel(target, change) {
     /* A new file's lines, in Claude Code's panel as the lines added. */
     if (change.kind === 'write' && AGENT !== 'Claude Code') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
-    const parts = [];
-    if (change.added || !change.removed) parts.push(el('span', 'n-add', `+${change.added}`));
-    if (change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
+    /* On a Claude Code page as the request card counts them, which is how the panel's new look counts a row's lines:
+       "+N" and a minus sign before N, the thousands grouped, each only when it is not nought (RC.countParts). */
+    const parts = RC ? RC.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
+    if (!RC && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
+    if (!RC && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
   }
 
