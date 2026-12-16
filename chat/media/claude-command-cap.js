@@ -9,7 +9,8 @@
  * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
  *
  * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
- *   lets a card rise into, at most the page's, less the bar under the log. The card is at most its room (`--room`); the
+ *   lets a card rise into, at most the page's, less the blocks shown in the bar under the log (underOf), as the panel
+ *   takes away its message box's stack and not the room around it. The card is at most its room (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall is first given more room (takes): the card's room grows to the view
@@ -43,6 +44,19 @@
      bar under the log. */
   function viewOf(logHeight, pageHeight, under) {
     return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
+  }
+  /* How much of the page the bar `bar` under the log takes from a card, as the panel reckons the blocks of its message
+     box's stack: the height of each block of the bar that is shown and in its flow, inside its edges; not the bar's own
+     room around them (the fade over the log, the space under the message box), nor what floats over it. */
+  function underOf(bar, win) {
+    if (!bar || !bar.children) return 0;
+    let sum = 0;
+    for (const e of Array.from(bar.children)) {
+      const c = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(e) : {};
+      if (e.hidden || c.display === 'none' || c.position === 'absolute' || c.position === 'fixed') continue;
+      sum += e.clientHeight || 0;
+    }
+    return sum;
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
@@ -215,7 +229,7 @@
     const log = s.doc.getElementById('log');
     const bar = s.doc.getElementById('bottom');
     const win = s.doc.defaultView;
-    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, bar ? bar.offsetHeight : 0);
+    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(bar, win));
   }
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
@@ -426,6 +440,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, viewOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, viewOf, underOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
     rowState, rowWords, pageStep, lineStep, linesOf, paint };
 }));
