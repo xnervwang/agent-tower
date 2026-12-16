@@ -314,5 +314,11 @@
 { "id": "claude-find", "what": "Ctrl+F (Cmd+F on macOS) in a Claude Code chat tab opens the page's own Find in session bar, as on the Claude Code panel, and not VS Code's find box: with the keyboard in the page, and with it on the tab's title through Find in Conversation; the words typed count their matches and Esc closes the bar",
   "steps": ["claude-find"], "looks": ["claude-find-01-bar"], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [] },
 { "id": "opencode-find", "what": "Ctrl+F (Cmd+F on macOS) in an OpenCode chat tab opens the page's own Find in session bar, as in a Claude Code tab, and not VS Code's find box: with the keyboard in the page, and with it on the tab's title through Find in Conversation; the words typed count and light their matches and Esc closes the bar",
-  "steps": ["opencode-find"], "looks": ["opencode-find-01-bar"], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [] }
+  "steps": ["opencode-find"], "looks": ["opencode-find-01-bar"], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [] },
+{ "id": "narrow-side-bar-message-box", "what": "In a side bar 289 pixels wide, and 240, the row under a Claude Code or OpenCode page's message box takes two lines, as in the Claude Code panel's side bar: the model's name, the context ring and the selection's pill \"3 lines\" (never cut short with an ellipsis) on the first, the buttons with the mode and the send button at their end on the second, and no prompt cache minutes, which stay in the model's tooltip",
+  "steps": ["narrow-sidebar"], "looks": ["ns1-claude-side-dark", "ns2-claude-side-selection-dark", "ns3-claude-side-selection-light", "ns4-claude-side-light", "ns5-claude-narrower-dark", "ns6-opencode-side-selection-dark"], "settings": [], "commands": [], "views": [] },
+{ "id": "history-list-words", "what": "The history list in the Claude Code panel's words: its field says Search sessions…, no heading is over its rows, and words that match none say No sessions found",
+  "steps": ["narrow-sidebar"], "looks": ["ns7-history-open", "ns7-history-none-found"], "settings": [], "commands": [], "views": [] },
+{ "id": "outside-run-hover", "what": "The hover of a session list row an opencode run goes on with names the run's folder once and the run's start on the line of its process, the same with the conversation's tab open and closed",
+  "steps": ["outside-run"], "looks": ["or5-row-hover-tab-open"], "settings": [], "commands": [], "views": [] }
 ]
