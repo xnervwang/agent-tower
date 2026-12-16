@@ -261,3 +261,19 @@ test("a press is read as the panel's slider reads it: the level nearest the poin
   assert.deepEqual([9, 23.5, 38, 52.5, 67].map((x) => ES.levelAt(500 + x, 500, 76, 5)), [0, 1, 2, 3, 4]);
   assert.deepEqual([ES.levelAt(509.4, 500, 76, 5), ES.levelAt(509.6, 500, 76, 5)], [0, 1], 'the track read from end to end, as the panel reads it: the second level from 9.5px of 76 on');
 });
+
+test('a slider is known by the effort it was drawn for, so that the model list keeps one drawn for the same effort and its knob goes on sliding', () => {
+  const doc = pageDoc();
+  const box = slider(effort('high'), doc);
+  assert.equal(ES.drawnFor(box, effort('high')), true);
+  assert.equal(ES.drawnFor(box, { ...effort('high') }), true, 'an equal effort told again');
+  assert.deepEqual([ES.drawnFor(box, effort('max')), ES.drawnFor(box, { ...effort('high'), fixed: 'Set by CLAUDE_CODE_EFFORT_LEVEL' }),
+    ES.drawnFor(box, { ...effort('high'), values: LEVELS.slice(0, 3) }), ES.drawnFor(box, null), ES.drawnFor(null, effort('high')), ES.drawnFor(part('div'), effort('high'))],
+  [false, false, false, false, false, false], 'another level, what fixes it, other levels, none; no slider, or a box never made one');
+  /* The model list's renderEffort: with the slider drawn for the effort it shows, it stops before drawing anything. */
+  const PAGE_SRC = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const a = PAGE_SRC.indexOf('  function renderEffort() {');
+  const keep = PAGE_SRC.indexOf("if (ES && ES.drawnFor(effortBox.querySelector('[role=\"slider\"]'), e)) return;", a);
+  const label = PAGE_SRC.indexOf("const label = el('button', 'model-effort-label');", a);
+  assert.ok(a >= 0 && keep > a && label > keep, 'renderEffort keeps it before it draws the label and the levels again');
+});

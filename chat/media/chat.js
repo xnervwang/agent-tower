@@ -10448,6 +10448,8 @@
     const e = effortShown();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
+    /* A slider drawn already for this effort is kept, so that its knob goes on sliding to the level (effort-slider.js). */
+    if (ES && ES.drawnFor(effortBox.querySelector('[role="slider"]'), e)) return;
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';

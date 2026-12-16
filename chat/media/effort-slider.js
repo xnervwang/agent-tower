@@ -20,6 +20,7 @@
  *                             left end and the last at its right
  * shareOf(i, n)               where the `i`th of n levels is along the knob's travel: 0 to 1
  * attach(box, e, how)         makes `box` the slider of the effort `e` ({ values, value, name, fixed })
+ * drawnFor(box, e)            whether `box` is a slider drawn for the effort `e`, which the page then keeps
  */
 (function (root, factory) {
   const api = factory();
@@ -93,6 +94,12 @@
   /* The slider last drawn for each `pick`, which a slider drawn for the same pick while that one is still shown takes the
      place of: the model list's, and the command menu's Effort row's. */
   const lastFor = new Map();
+  /* What each slider was drawn for, so that the page can keep one drawn for the effort it would draw it for again, and
+     its knob go on sliding: the levels by their values and names, the level in use, its name and what fixes it. */
+  const drawn = new WeakMap();
+  const keyOf = (e) => JSON.stringify([(Array.isArray(e && e.values) ? e.values : []).map((v) => [v.value, v.name]), e && e.value, e && e.name, e && e.fixed]);
+  /* Whether `box` is a slider drawn for the effort `e`. */
+  const drawnFor = (box, e) => !!box && !!e && drawn.get(box) === keyOf(e);
   const onPage = (box) => !!box && box.isConnected && typeof box.getClientRects === 'function' && box.getClientRects().length > 0;
 
   /*
@@ -113,6 +120,7 @@
       lastFor.set(how.pick, box);
     }
     if (doc && typeof doc.createElement === 'function') draw(box, at, values.length, doc, from);
+    drawn.set(box, keyOf(e));
     box.setAttribute('role', 'slider');
     box.setAttribute('aria-label', 'Effort');
     box.setAttribute('aria-valuemin', '1');
@@ -158,5 +166,5 @@
     return box;
   }
 
-  return { TITLE, keyLevel, levelAt, shareOf, nameAt, attach };
+  return { TITLE, keyLevel, levelAt, shareOf, nameAt, attach, drawnFor };
 }));
