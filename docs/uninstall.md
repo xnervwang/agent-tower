@@ -6,7 +6,7 @@ If another extension depends on Agent Tower, uninstall that extension first.
 
 If you let Agent Tower raise [VS Code's request limit](request-limit.md), put it back.
 
-Run [**Agent Tower: Put Back VS Code's Request Limit**](request-limit.md#put-the-limit-back) from the **Command Palette**.
+Run [**Agent Tower: Put Back VS Code's Request Limit**](request-limit.md#put-the-limit-back) from the **Command Palette** before you uninstall Agent Tower.
 
 Agent Tower's uninstall script cannot do this. In a remote window, the script runs on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, the extension has already lost its connection to the window.
 
