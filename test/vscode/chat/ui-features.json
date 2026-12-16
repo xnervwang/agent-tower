@@ -664,4 +664,6 @@
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ,{ "id": "claude-command-desc", "what": "The line under a command on Claude Code's command card that says what the command does, its page about 393 pixels wide, in Dark Modern, Light Modern and Default High Contrast: at the chat's size on lines 1.45 of it high, and at least 1.5em high as the Claude Code panel keeps it, so that one line of it is 19.5px high at the usual 13px, 6px under the command's box with the first answer 12px under it, in the quiet ink; words longer than a line as high as their lines and no higher",
   "steps": ["claude-command-desc"], "looks": ["claude-command-desc-01-dark", "claude-command-desc-02-light"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-error-ink", "what": "The word Error of a problem in a getDiagnostics call's box on a Claude Code page, in the error ink Claude Code's panel works out from the theme's error colour in its new look, in the Dark 2026, Light 2026, Dark Modern, Light Modern and both high contrast themes; the problem's place, message and source keep their own colours",
+  "steps": ["claude-error-ink"], "looks": ["claude-error-ink-01-dark", "claude-error-ink-02-light", "claude-error-ink-03-hc"], "settings": [], "commands": [], "views": [] }
 ]
