@@ -348,8 +348,8 @@ test('the quick fix is offered for errors and warnings in files while the settin
   assert.equal(a.diagnostics.length, 2, 'an information is not offered a fix');
   assert.equal(a.command.command, fixes.COMMAND);
   assert.deepEqual(a.command.arguments[1], [
-    { severity: 0, message: 'Expected comma', line: 2, endLine: 2, source: 'json', code: '514' },
-    { severity: 1, message: 'Trailing comma', line: 3, endLine: 3, source: 'json', code: '514' }]);
+    { severity: 0, message: 'Expected comma', line: 2, col: 1, endLine: 2, source: 'json', code: '514', related: [] },
+    { severity: 1, message: 'Trailing comma', line: 3, col: 1, endLine: 3, source: 'json', code: '514', related: [] }]);
   assert.deepEqual(p.provideCodeActions(doc, null, { diagnostics: [d(3, 1, 'hint')] }), []);
   assert.deepEqual(p.provideCodeActions({ uri: { scheme: 'untitled' } }, null, { diagnostics: [d(0, 1, 'x')] }), [], 'files only');
   on = false;

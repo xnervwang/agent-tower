@@ -1039,7 +1039,11 @@
  * text file is written, decoded to UTF-8, to a folder of the conversation's own and named by its path in the message's
  * list of files, after the files the message names and before its words, as Codex's panel sends a file attached; the
  * message's images go as their own items after its text, as ever (src/engines/codex/documents.js).
- * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string }} DocumentAttachment
+ * `context` 'editor' marks a text an editor command attached (a notebook cell, the problems at a place, a failed
+ * test), named as its card shows it rather than by a file; a Claude Code message sends it with the context Claude
+ * Code's panel gives such a text (src/engines/claude/attachments.js EDITOR_CONTEXT), and the other engines as any text
+ * file.
+ * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string, context?: 'editor' }} DocumentAttachment
  */
 
 /**

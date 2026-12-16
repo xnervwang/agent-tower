@@ -10001,7 +10001,8 @@
       chip.title = img.name;
       chips.push(chip);
     }
-    /* A PDF or a text file is a card of its name, as Claude Code's panel draws one. */
+    /* A PDF or a text file is a card of its name, as Claude Code's panel draws one; a text an editor command attached
+       opens in an editor on a click, as there. */
     for (const doc of documents) {
       const chip = el('span', 'att-chip att-document');
       const x = el('button', 'att-remove', '×');
@@ -10010,6 +10011,7 @@
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
       chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      if (doc.editor) chip.dataset.open = String(doc.id);
       chips.push(chip);
     }
     for (const sel of selections) {
@@ -10141,6 +10143,10 @@
 
   attachEl.addEventListener('click', (e) => {
     const x = e.target.closest('button[data-remove]');
+    /* A text an editor command attached opens in an editor, as Claude Code's panel opens its card. */
+    const opens = !x && e.target.closest('.att-document[data-open]');
+    const shown = opens ? documents.find((d) => String(d.id) === opens.dataset.open) : null;
+    if (shown) { api.postMessage({ type: 'openAttachment', text: shown.text }); return; }
     /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
     const pic = !x && AGENT === 'Codex' && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
     if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
@@ -10212,6 +10218,24 @@
     }
     renderAttachments();
     showLeftOut(C.attachRefusal(refused, takes()));
+  }
+  /* What an editor command attached ('attachText' { attachments: [{ name, text }] }: a notebook cell, the problems at
+     a place, a failed test): each a card of a text file above the box, as on Claude Code's panel, which a screen reader
+     is told of; one whose text the message has already is not added again. */
+  function addEditorTexts(list) {
+    const refused = { tooMany: [], tooLarge: [], overTotal: [] };
+    let added = 0;
+    for (const a of Array.isArray(list) ? list.slice(0, 8) : []) {
+      const doc = caps.text ? C.editorDocument(a, documents) : null;
+      if (!doc) continue;
+      const over = C.documentFits(doc.size, heldDocuments());
+      if (over) { refused[over].push(doc.name); continue; }
+      documents.push({ id: ++attSeq, ...doc });
+      sayToReader(`Attached ${doc.name}`);
+      added++;
+    }
+    if (added) renderAttachments();
+    if (refused.tooMany.length || refused.tooLarge.length || refused.overTotal.length) showLeftOut(C.attachRefusal(refused, takes()));
   }
   attachFile.addEventListener('change', () => {
     addFiles([...(attachFile.files || [])]);
@@ -10944,7 +10968,7 @@
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
-    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data }));
+    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data, ...(d.editor ? { context: 'editor' } : {}) }));
     if (images.length && !CM) keepSentPictures(msg.text, images.map((i) => i.url));
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;
@@ -11817,6 +11841,8 @@
       paintSend();
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
+    } else if (m.type === 'attachText') {
+      addEditorTexts(m.attachments);
     } else if (m.type === 'ask') {
       showAsk(m);
     } else if (m.type === 'planNotes') {
