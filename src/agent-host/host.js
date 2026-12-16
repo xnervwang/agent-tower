@@ -932,7 +932,9 @@ function createHost(deps) {
       const input = p.input && typeof p.input === 'object' && !Array.isArray(p.input) ? p.input : null;
       const words = typeof p.message === 'string' ? p.message : undefined;
       const destination = typeof p.destination === 'string' && p.destination ? p.destination.slice(0, 40) : '';
-      const more = input || destination ? [{ ...(words !== undefined ? { message: words } : {}), ...(input ? { input } : {}), ...(destination ? { destination } : {}) }]
+      const read = p.readToEnd === true;
+      const more = input || destination || read ? [{ ...(words !== undefined ? { message: words } : {}), ...(input ? { input } : {}), ...(destination ? { destination } : {}),
+        ...(read ? { readToEnd: true } : {}) }]
         : words !== undefined ? [words] : [];
       return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...more) === true : false;
     },
