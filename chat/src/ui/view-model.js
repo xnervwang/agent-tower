@@ -2541,7 +2541,9 @@ function reduce(s, ev, now) {
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */
       const forIt = s.contextDetail && s.contextDetail.modelId && unmarked(s.contextDetail.modelId) === unmarked(m.id);
       const moved = s.model && unmarked(s.model.id) !== unmarked(m.id) && !forIt;
-      return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
+      /* A model picked in the tab (`picked`), the same one too, leaves the newest reply's model out of its name, as the
+         Claude Code panel's pick does, until the next reply. */
+      return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}), ...(ev.picked === true ? { served: null } : {}) };
     }
 
     case 'queue': {

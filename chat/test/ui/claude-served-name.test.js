@@ -124,6 +124,17 @@ test("the view keeps the model the newest reply came from, with the model the co
   s = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: 1500, modelId: 'claude/us.anthropic.claude-sonnet-5-5' },
     { type: 'usage', input: 1, output: 1, contextUsed: 10, model: 'claude-sonnet-4-6' }], s, 1600);
   assert.deepEqual(vm.head(s).served, { model: 'claude-sonnet-4-6', on: 'claude/us.anthropic.claude-sonnet-5-5' }, 'the next reply takes its place');
+  s = vm.reduce(s, { type: 'ui.model', model: { id: 'claude/us.anthropic.claude-sonnet-5-5', name: 'Sonnet' }, picked: true }, 1700);
+  assert.equal(vm.head(s).served, undefined, 'a pick in the tab, of the same model too, leaves it out until the next reply');
+  s = vm.reduceAll([{ type: 'turnStart', turnId: 't3', at: 1800, modelId: 'claude/us.anthropic.claude-sonnet-5-5' },
+    { type: 'usage', input: 1, output: 1, contextUsed: 10, model: 'claude-sonnet-4-6' }], s, 1900);
+  assert.deepEqual(vm.head(s).served, { model: 'claude-sonnet-4-6', on: 'claude/us.anthropic.claude-sonnet-5-5' });
+});
+
+test("the chat panel marks the model it sets for a pick in the tab as picked, as the view's ui.model takes it", () => {
+  const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  const pick = panel.slice(panel.indexOf("case 'setModel': {"), panel.indexOf("case 'setModel': {") + 800);
+  assert.match(pick, /this\.settingModel--; this\.dispatch\(\{ type: 'ui\.model', model, picked: true \}\);/);
 });
 
 test("a Claude Code page names its model button by the newest reply's model before the row's own name, and paints it again when that changes", () => {

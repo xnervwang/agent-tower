@@ -15,6 +15,7 @@
  *   a reply from claude-sonnet-5-5         "Sonnet 5.5 Medium": a model of another family
  *   Sonnet picked                          "Sonnet 5.5 Medium" at once: a reply from before the pick no longer counts
  *   a reply from claude-sonnet-4-6         "Sonnet 4.6 Medium": another Sonnet than the one Sonnet resolves to
+ *   Sonnet picked again                    "Sonnet 5.5 Medium" at once: a pick of the same row leaves the reply out too
  * with the name in the theme's text colour and the effort in its quiet one, as before any reply, in a dark theme and
  * then a light one. The channel setting, the theme and the tab are put back as they were.
  */
@@ -156,8 +157,11 @@ async function run(t) {
     const sonnetRow = listed && listed.rows.find((r) => r.id === SONNET);
     check(!!sonnetRow && sonnetRow.current && listed.rows.filter((r) => r.current).length === 1,
       'the model list still checks the row picked, Sonnet, and no other', listed || await read());
-    await c.f.press('#modelMenu', 'Escape').catch(() => {});
-    await when((r) => !r.open, 5000);
+
+    // SL6. Sonnet picked again: a pick of the same row leaves the reply before it out too.
+    const again = await pick(SONNET, 'Sonnet 5.5');
+    check(!!again && again.words.trim() === 'Sonnet 5.5 Medium',
+      'Sonnet picked again from the list: the button reads "Sonnet 5.5 Medium" at once, the reply from claude-sonnet-4-6 left out', again || await read());
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
