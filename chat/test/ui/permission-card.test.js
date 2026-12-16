@@ -367,7 +367,8 @@ test("a Claude Code request's second answer keeps its grant where the user picks
   assert.equal(P.allowLabel(req, 'Claude Code', 'cliArg').text, 'Yes, allow Bash(npm test:*) for this project (just you)', 'a place not offered changes nothing');
   assert.equal(P.allowLabel({ ...req, allowSession: { ...g, places: undefined } }, 'Claude Code', 'userSettings').text,
     'Yes, allow Bash(npm test:*) for this project (just you)', 'nor a request that offers no choice');
-  assert.match(PAGE, /if \(p\.k === 'u' && places\.length > 1\) \{\n\s*s\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openPlaces\(entry, s\); \}\);/, 'a click on the place opens the menu of places');
+  assert.match(PAGE, /if \(p\.k === 'u' && places\.length > 1\) \{\n\s*const at = el\('span', 'perm-place-at'\);\n\s*at\.append\(s\);\n\s*s\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openPlaces\(entry, at\); \}\);/,
+    'a click on the place opens the menu of places, under the span of its words');
   assert.match(PAGE, /if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\) \{\n\s*e\.preventDefault\(\);\n\s*if \(!e\.repeat\) turnPlace\(at, e\.key === 'ArrowRight' \? 1 : -1\);/, 'so do Left and Right on the answer');
   assert.match(PAGE, /try \{ window\.localStorage\.setItem\(PLACE_KEY, entry\.place\); \}/, 'and the choice is kept for the next request');
   assert.match(PAGE, /const PLACE_KEY = 'agent-tower-claude-permission-destination';/, "with the rules box's, as on Claude Code's panel");
