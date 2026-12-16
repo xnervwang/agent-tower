@@ -14,6 +14,10 @@
     "steps": [], "looks": [], "settings": ["agentTower.chat.claude.initialPermissionMode", "agentTower.chat.claude.allowDangerouslySkipPermissions"], "commands": [], "views": [],
     "notInWindow": "The window test has no claude program, so no Claude Code conversation starts. chat/test/host/claude-settings.test.js covers what the settings and the choices kept give the engine, chat/test/ui/claude-switches.test.js the switches in the model popup, and test/parts/96r-engine-claude-fork.js what the engine does with them."
   },
+  { "id": "claude-wrapper-and-sign-in-card", "what": "Starting Claude Code through a process wrapper (agentTower.chat.claude.processWrapper, else Claude Code's own claudeCode.claudeProcessWrapper) and keeping the sign-in card away (agentTower.chat.claude.disableLoginPrompt, else claudeCode.disableLoginPrompt), with or without Claude Code's extension installed",
+    "steps": [], "looks": [], "settings": ["agentTower.chat.claude.processWrapper", "agentTower.chat.claude.disableLoginPrompt"], "commands": [], "views": [],
+    "notInWindow": "The window test has no claude program, so no Claude Code conversation starts. chat/test/host/claude-settings-only-tower.test.js covers which setting gives the engine its wrapper and turns the card off, and test/parts/96zzn-engine-claude-wrapper.js how the engine starts the wrapper."
+  },
   { "id": "diff-one-change", "what": "A Claude Code request's diff reviewed one change at a time, as in Claude Code: a bar under each change with Accept this change and Reject this change, Accept and Reject Change at Cursor in the editor's context menu; a rejected change shows the file's lines again and an allow then makes only what is left",
     "steps": [], "looks": [], "settings": [],
     "commands": ["agentTower.chat.acceptChangeAtCursor", "agentTower.chat.rejectChangeAtCursor", "agentTower.chat.acceptChange", "agentTower.chat.rejectChange"], "views": [],

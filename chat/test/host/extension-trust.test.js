@@ -27,7 +27,8 @@ const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'u
 /* package.json also holds Agent Tower's own commands. */
 const COMMANDS = PKG.contributes.commands.map((c) => c.command).filter((c) => c.startsWith('agentTower.chat.'));
 const KEYS = ['agentTower.chat.opencode.path', 'agentTower.chat.opencode.askPermissions', 'agentTower.chat.bedrock.profile', 'agentTower.chat.bedrock.region',
-  'agentTower.chat.opencode.environment', 'agentTower.chat.claude.channels', 'agentTower.chat.claude.initialPermissionMode', 'agentTower.chat.claude.allowDangerouslySkipPermissions', 'agentTower.chat.codex.channels'];
+  'agentTower.chat.opencode.environment', 'agentTower.chat.claude.channels', 'agentTower.chat.claude.initialPermissionMode', 'agentTower.chat.claude.allowDangerouslySkipPermissions',
+  'agentTower.chat.claude.processWrapper', 'agentTower.chat.codex.channels'];
 const SESSION = 'ses_00000000000000restricted';
 const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part));
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));

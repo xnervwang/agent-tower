@@ -5,12 +5,19 @@
 'use strict';
 /*
  * A tool call's input or output opened in an editor, as the Claude Code panel opens one: a read-only document named
- * after the call, with a few letters that tell two apart, its text as the page has it. One of a single line, or a
- * command, opens with its lines wrapped, as the panel's claude-wrapped-text does: the editor's word wrap is turned on
- * for it when the setting has it off. A language with configurationDefaults of its own would do the same for every
- * such editor, but VS Code then registers none of this extension's settings.
+ * after the call, with a few letters that tell two apart, its text as the page has it.
+ *
+ * The two languages are the panel's own, contributed under the same ids in package.json with the same
+ * configurationDefaults, so that either extension alone gives them and both together give one of each (VS Code merges
+ * the languages of one id from every extension, and their language defaults):
+ *   - WRAPPED_TEXT, "Plain Text (wrapped)": plain text whose lines wrap. A text that would open as plain text opens in it
+ *     when it is of one line, or when the part asks for it (partWraps);
+ *   - CHANGED_PARTS: the two sides of a diff of the changed parts alone, without line numbers, which would be those of
+ *     the pieces rather than of the file.
  */
 const SCHEME = 'agent-tower-content';
+const WRAPPED_TEXT = 'claude-wrapped-text';
+const CHANGED_PARTS = 'claude-changed-parts';
 /* The documents kept to open again, the latest first out. */
 const KEPT = 200;
 const MAX = 2000000;
@@ -18,12 +25,87 @@ const MAX = 2000000;
 const texts = new Map();
 let provider = null;
 
-/* Whether `text` opens as WRAPPED_TEXT: a command, or text of one line. */
-const wraps = (text, command) => command === true || !String(text || '').trimEnd().includes('\n');
+/* Tools are matched by name without case, underscores or dashes, which covers the names of Claude Code, Codex and
+   OpenCode. Calls whose output a shell printed: a command's (chat/media/chat.js isShell), or a background command's
+   read back. */
+const PRINTED = new Set(['bash', 'shell', 'execcommand', 'localshell', 'runterminalcmd', 'terminal', 'command', 'exec', 'taskoutput', 'bashoutput']);
+/* Tools whose output is prose or a summary, whatever it looks like: a subagent's report, a skill, a fetched page, a
+   search, a plan entered, a wakeup or a scheduled job, a monitor. */
+const PROSE_TOOLS = new Set(['agent', 'task', 'skill', 'webfetch', 'websearch', 'enterplanmode', 'schedulewakeup', 'croncreate', 'monitor']);
+const toolKey = (name) => String(name || '').toLowerCase().replace(/[_-]/g, '');
+/* How much of a text is read to tell prose from code, and the most that is parsed as JSON. */
+const SCAN = 20000;
+const JSON_MAX = 500000;
+/* Of the words on its long lines, the share that are words of a language for a text to read as prose. */
+const WORDS_SHARE = 0.75;
+const LONG_LINE = 40;
 
-/* Opens `text` titled `title`; false when there is nothing to open or the editor cannot. `subscriptions`, when given,
-   takes the provider of the documents. */
-async function openContent(vscode, { title, text, command = false, subscriptions } = {}) {
+/* Whether `line` is laid out by spaces or drawn: a tab, an arrow or a box-drawing character, a table's rule or its
+   cells, an arrow drawn with dashes, a line of carets under code, a shell prompt, words lined up in columns, or an
+   indent of two spaces or more that is not a list item's. */
+function laidOut(line) {
+  if (/[\t\u2191\u2193]/.test(line)) return true;
+  for (const ch of line) { const c = ch.codePointAt(0); if (c >= 0x2500 && c <= 0x25ff) return true; }
+  if (line.includes('|--') || line.includes('+--') || /-->\s*\S/.test(line)) return true;
+  if (line.indexOf('|') !== line.lastIndexOf('|')) return true;
+  if (/^ *[\^~|v]+ *$/.test(line) || line.startsWith('$ ')) return true;
+  for (const run of line.matchAll(/ {2,}/g)) {
+    const before = line[run.index - 1];
+    const after = line[run.index + run[0].length];
+    if (before === undefined || after === undefined) continue;
+    if (run[0].length >= 3 || !/[.:!?]/.test(before)) return true;
+  }
+  const indent = /^ {2,}(\S.*)$/.exec(line);
+  return !!indent && !/^(?:[-*+]|\d+[.)]) /.test(indent[1]);
+}
+
+/* Whether `word` is one of a language: a letter first, then letters, marks, digits, apostrophes and hyphens, with the
+   quotes, brackets and punctuation that prose puts before and after a word. */
+function isWord(word) {
+  const core = word.replace(/^[("'\u201c\u2018\u00ab*_`[]+/, '').replace(/[.,;:!?)"\u201d\u00bb*_`\]]+$/, '');
+  return /^\p{L}[\p{L}\p{M}\p{N}'\u2019\u3001\u3002\uff0c\uff01\uff1f\uff1a\u300c\u300d\uff08\uff09-]*$/u.test(core);
+}
+
+/* Whether `text` reads as prose: none of its lines laid out, and three in four of the words on its lines of 40
+   characters or more, after any quote marks, list marker or heading marks, words of a language. */
+function readsAsProse(text) {
+  const words = [];
+  for (const line of String(text || '').slice(0, SCAN).split(/\r?\n/)) {
+    if (laidOut(line)) return false;
+    const body = line.replace(/^[ >]*(?:(?:[-*+]|#+|\d+[.)]) +)?/, '');
+    if (body.length >= LONG_LINE) words.push(...body.split(/\s+/).filter(Boolean));
+  }
+  return words.length > 0 && words.filter(isWord).length >= words.length * WORDS_SHARE;
+}
+
+/* Whether `text` is a JSON object or array. */
+function isJsonValue(text) {
+  if (typeof text !== 'string' || text.length > JSON_MAX) return false;
+  try { const v = JSON.parse(text); return v !== null && typeof v === 'object'; } catch (_) { return false; }
+}
+
+/* Whether a call's part opens wrapped, as the Claude Code panel's new look asks: its input always; its output unless
+   a shell printed it, when the tool's output is prose (PROSE_TOOLS), or the text reads as prose or is JSON. */
+function partWraps({ tool, part, text } = {}) {
+  if (part !== 'output') return true;
+  const key = toolKey(tool);
+  if (PRINTED.has(key)) return false;
+  return PROSE_TOOLS.has(key) || readsAsProse(text) || isJsonValue(text);
+}
+
+/* Whether `text` opens in WRAPPED_TEXT when it would open as plain text: asked for, or text of one line. */
+const wraps = (text, asked) => asked === true || !String(text || '').trimEnd().includes('\n');
+
+/* `doc` in `language`, or `doc` as it is when the editor cannot set it. */
+async function inLanguage(vscode, doc, language) {
+  const langs = vscode && vscode.languages;
+  if (!doc || !langs || typeof langs.setTextDocumentLanguage !== 'function' || doc.languageId === language) return doc;
+  try { return (await langs.setTextDocumentLanguage(doc, language)) || doc; } catch (_) { return doc; }
+}
+
+/* Opens `text` titled `title`, wrapped where `wraps` says; false when there is nothing to open or the editor cannot.
+   `subscriptions`, when given, takes the provider of the documents. */
+async function openContent(vscode, { title, text, wraps: asked = false, subscriptions } = {}) {
   const ws = vscode && vscode.workspace;
   const w = vscode && vscode.window;
   const body = typeof text === 'string' ? text.slice(0, MAX) : '';
@@ -36,13 +118,21 @@ async function openContent(vscode, { title, text, command = false, subscriptions
   texts.set(id, body);
   while (texts.size > KEPT) texts.delete(texts.keys().next().value);
   const name = `${String(title || 'Agent Tower').replace(/[\\/]/g, ' ').slice(0, 80)} (${id})`;
-  const doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: `/${name}`, query: id }));
+  let doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: `/${name}`, query: id }));
+  if (doc && doc.languageId === 'plaintext' && wraps(body, asked)) doc = await inLanguage(vscode, doc, WRAPPED_TEXT);
   await w.showTextDocument(doc, { preview: true });
-  if (wraps(body, command) && typeof ws.getConfiguration === 'function' && vscode.commands && typeof vscode.commands.executeCommand === 'function') {
-    const wrap = ws.getConfiguration('editor', doc.uri).get('wordWrap', 'off');
-    if (wrap === 'off') await Promise.resolve(vscode.commands.executeCommand('editor.action.toggleWordWrap')).catch(() => {});
-  }
   return true;
 }
 
-module.exports = { openContent, wraps, SCHEME };
+/* Opens the documents at `uris`, the two sides of a diff of the changed parts alone, in CHANGED_PARTS, before the diff
+   shows them. One the editor cannot open or set is left as it is. */
+async function asChangedParts(vscode, uris) {
+  const ws = vscode && vscode.workspace;
+  if (!ws || typeof ws.openTextDocument !== 'function') return;
+  await Promise.all((uris || []).map((uri) => Promise.resolve()
+    .then(() => ws.openTextDocument(uri))
+    .then((doc) => inLanguage(vscode, doc, CHANGED_PARTS))
+    .catch(() => {})));
+}
+
+module.exports = { openContent, asChangedParts, partWraps, readsAsProse, wraps, SCHEME, WRAPPED_TEXT, CHANGED_PARTS };

@@ -18,10 +18,13 @@
  *
  * attach(c, { ask, ready, configHome }) adds to conversation `c`:
  *
- *   feedback()             a field: null until the program has answered initialize, then { offered, savesLocally,
- *                          title, placeholder, hint, button, learnMoreUrl? }: `offered` false while the program would
- *                          refuse a report; the words are those of Claude Code's dialog for the mode in use, and
- *                          learnMoreUrl (the data usage article, for a report that is sent) is absent for one saved here
+ *   feedback()             a field: null until the program has answered initialize, then { offered, turnedOff?,
+ *                          offNotice?, savesLocally, title, placeholder, hint, button, learnMoreUrl? }: `offered` false
+ *                          while the program would refuse a report; `turnedOff` true, with the panel's words for it
+ *                          (offNotice), where the program or the organization said it refuses them, which the panel
+ *                          says when /feedback is picked; the words are those of Claude Code's dialog for the mode in
+ *                          use, and learnMoreUrl (the data usage article, for a report that is sent) is absent for one
+ *                          saved here
  *   submitFeedback(text)   Promise of { feedbackId, notice, bundlePath? } once the program took the report, bundlePath
  *                          when it was saved on this machine rather than sent, `notice` the panel's words for it; or
  *                          { error } in the panel's words. The program is started first when it does not run
@@ -48,6 +51,8 @@ const WORDS = Object.freeze({
   sentHint: 'Submitting this report will send the entire current conversation to Anthropic for future improvements to our products and models.',
   saveButton: 'Save report',
   sendButton: 'Send feedback',
+  /* What the panel says when /feedback or /bug is picked while reports are turned off. */
+  turnedOff: "Feedback is turned off by your organization's policy or this environment's settings.",
 });
 const DATA_USE_TEAM = 'https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training';
 const DATA_USE_PERSONAL = 'https://privacy.claude.com/en/articles/10023580-is-my-data-used-for-model-training';
@@ -94,8 +99,11 @@ function feedbackOf(info, productDisabled = false) {
   if (!plain(info)) return null;
   const mode = modeOf(info);
   const savesLocally = mode === 'bundle';
+  /* Turned off: the program refuses reports for the session, or the organization does. */
+  const off = mode === 'disabled' || productDisabled === true;
   const out = {
-    offered: (mode === 'post' || mode === 'bundle' || mode === 'share') && productDisabled !== true,
+    offered: (mode === 'post' || mode === 'bundle' || mode === 'share') && !off,
+    ...(off ? { turnedOff: true, offNotice: WORDS.turnedOff } : {}),
     savesLocally,
     title: WORDS.title,
     placeholder: WORDS.placeholder,

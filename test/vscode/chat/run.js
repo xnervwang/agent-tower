@@ -2657,21 +2657,32 @@ async function main() {
             }), 20000);
             check(!!back, 'and turned on again the reply shows the image again', await lastReply());
 
-            // 3r. A background shell command: the pill counts it while it runs, and its card in the agent map has a
-            // Stop button.
+            // 3r. A background shell command: the pill counts it while it runs, and its row in the agent map opens its
+            // details, which have a Stop button.
             await turn('Use the shell tool to start the command "sleep 25; echo bg-done" in the background, without waiting for it to finish. Then reply with only the word started and end your response at once.', '19');
             const bgLine = await until(() => chat.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden ? b.querySelector('summary').textContent : null; }), 20000);
             if (bgLine) await chat.click('#background summary');
             const bgRows = bgLine && await chat.evaluate(() => [...document.querySelectorAll('#background .map-work .map-item')].map((r) => {
-              const stop = r.querySelector('.map-stop');
-              return { text: r.querySelector('.map-card').textContent.replace(/\u00a0/g, ' '), stop: stop ? (stop.getAttribute('aria-disabled') === 'true' ? 'off' : 'on') : 'none' };
+              const card = r.querySelector('.map-card');
+              return { key: r.dataset.key, text: card.textContent.replace(/\u00a0/g, ' '), row: card.classList.contains('map-row'), stop: !!r.querySelector('.map-stop') };
             }));
-            check(/^1 command$/.test(bgLine || '') && !!bgRows && bgRows.some((r) => /sleep 25/.test(r.text) && /background command · pid \d+ · started /.test(r.text)),
-              'a command moved to the background shows on the background pill under the input box, and in its agent map with what it runs, its pid and when it started', { bgLine, bgRows });
-            check(!!bgRows && bgRows.length > 0 && bgRows.every((r) => r.stop === (process.platform === 'linux' ? 'on' : 'off')),
-              'the card has a Stop button under it, usable where /proc tells this conversation\'s processes apart (Linux) and greyed out elsewhere', bgRows);
+            const bgMine = (bgRows || []).find((r) => /sleep 25/.test(r.text));
+            check(/^1 command$/.test(bgLine || '') && !!bgMine && /background command/.test(bgMine.text) && bgMine.row && !bgMine.stop,
+              'a command moved to the background shows on the background pill under the input box, and in its agent map as a row with what it runs and its kind, without a Stop of its own', { bgLine, bgRows });
+            if (bgMine) await chat.click(`#background .map-item[data-key="${bgMine.key}"] .map-card`);
+            const bgDetail = bgMine && await until(() => chat.evaluate(() => {
+              const d = document.querySelector('#background .map-task-detail');
+              if (!d) return null;
+              const stop = d.querySelector('.map-stop');
+              const cmd = d.querySelector('.map-cmdline');
+              return { text: d.textContent.replace(/\u00a0/g, ' '), cmd: cmd ? cmd.textContent : '', stop: stop ? (stop.getAttribute('aria-disabled') === 'true' ? 'off' : 'on') : 'none' };
+            }), 5000);
+            check(!!bgDetail && /^Running · background command/.test(bgDetail.text) && bgDetail.cmd === '$ sleep 25; echo bg-done',
+              'a click on the row shows its details: Running, its kind, and the command it runs after "$ "', bgDetail);
+            check(!!bgDetail && bgDetail.stop === (process.platform === 'linux' ? 'on' : 'off'),
+              'its details have a Stop button, usable where /proc tells this conversation\'s processes apart (Linux) and greyed out elsewhere', bgDetail);
             await shot('19-background', { features: ['background pill', 'agent map'],
-              expect: 'A dialog titled "Agent map" over the darkened page, with a × at its top right. Under the heading THIS CONVERSATION, a card with the conversation\'s title. Under a thin line, the heading WORK LEFT RUNNING with a badge "1", then a framed card with a green dot and "sleep 25; echo bg-done", and below that title a grey line "background command · pid <n> · started <time>, just now" (or "<n>m ago"), which, if it does not fit the card, wraps between its parts with no "·" at either end of a line; under the card a small framed "Stop" button. Under the message box, behind the dark cover, the pill reads "1 command".',
+              expect: 'A dialog over the darkened page with, at its top, a back arrow, a green dot, the title "sleep 25; echo bg-done" and a × at the right. Under it a line starting with a bold "Running", then "· background command · <n>s"; under that a framed box in a code font with "$ sleep 25; echo bg-done"; then a small framed "Stop" button. Under the message box, behind the dark cover, the pill reads "1 command".',
               part: '#workbench\\.parts\\.editor' });
             /* The dialog covers the permission buttons clicked below. */
             if (bgLine) await chat.click('#background .map-close');

@@ -288,7 +288,7 @@ const { toolDiffSides } = require('../host/tool-diff');
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
-const { openContent } = require('../host/open-content');
+const { openContent, asChangedParts, partWraps } = require('../host/open-content');
 const brand = require('../brand');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
@@ -931,9 +931,11 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
 <link rel="stylesheet" href="${media('claude-tool-notes.css')}">
 <link rel="stylesheet" href="${media('claude-cloud.css')}">
+<link rel="stylesheet" href="${media('claude-chrome.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 <link rel="stylesheet" href="${media('mermaid-view.css')}">
+<link rel="stylesheet" href="${media('agent-map-detail.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -1000,13 +1002,17 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('claude-tool-notes.js')}"></script>
 <script src="${media('claude-cloud.js')}"></script>
+<script src="${media('claude-slash-dialog.js')}"></script>
+<script src="${media('claude-chrome.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
+<script src="${media('agent-map-detail.js')}"></script>
 <script src="${media('notice-queue.js')}"></script>
 <script src="${media('view-state.js')}"></script>
+<script src="${media('focus-view.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
 <script src="${media('mermaid-view.js')}"${mermaid}></script>
 ${md}
@@ -2603,13 +2609,14 @@ ${hl}<script src="${media('kit.js')}"></script>
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
-        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, command: part === 'input' && /^\s*\{\s*"command"/.test(text) }).catch((err) => this.showError(err));
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
         break;
       }
-      /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */
+      /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
+         editor of its own, as the Claude Code panel opens a fetch's output. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
-        if (item) codexTimeline.openPlan(this.vscode, fetchedText(item)).catch((err) => this.showError(err));
+        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} OUT`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
         break;
       }
       /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
@@ -3188,6 +3195,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${itemId}/edit-after/${name}` });
     putDiffDoc(left, sides.before);
     putDiffDoc(right, sides.after);
+    /* The changed parts alone show without line numbers, which would be those of the pieces rather than of the file. */
+    if (!sides.whole) await asChangedParts(this.vscode, [left, right]);
+    if (this.disposed) return;
     const who = this.state.engine === 'claude' ? 'Claude' : AGENT_NAMES[this.state.engine] || 'Agent';
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,

@@ -6,15 +6,23 @@
 /*
  * A Claude Code conversation's slash menu laid out as the command menu of Claude Code's panel in its new look: the
  * page's commands that are actions of that panel by their names without a slash, under its sections (Context, Session,
- * Model, Customize, Settings, Support), searched with the slash commands, and a line that says when nothing matches.
+ * Model, Customize, Settings, Support), searched with the slash commands, and a line that says when nothing matches;
+ * Ultracode under Model and Slash commands and Output styles under Customize, as there; the Slash commands dialog that
+ * /help and Customize's Slash commands open (media/claude-slash-dialog.js), /workflows opening the agent map, and
+ * /feedback and /bug listed while reports are turned off, saying so when picked (src/host/claude-extras.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const SD = require('../../media/claude-slash-dialog.js');
+const HX = require('../../src/host/claude-extras');
+const { createFakeVscode } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
 
 const PAGE_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PANEL_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const how = { agentName: 'Claude Code' };
 const AGENT = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context' },
   { name: 'config', description: 'Set a setting by key' }, { name: 'update-config', description: 'Change settings: hooks, permissions' },
@@ -81,4 +89,361 @@ test("Mention file from this project comes under Context after Attach file, as o
   assert.deepEqual(listed, [['Attach file', 'attach-file'], ['Mention file from this project', 'mention-file']]);
   assert.deepEqual(C.slashItems(AGENT, page, 'mention', how).map((c) => c.label), ['Mention file from this project'], 'found by its name');
   assert.match(PAGE_JS, /if \(AGENT === 'Claude Code' && caps\.files\) \{\n\s*list\.push\(\{ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',\n\s*run: \(\) => \{ input\.value = `@\$\{input\.value\}`; input\.setSelectionRange\(1, 1\); input\.focus\(\); updateMenu\(\); \} \}\);/);
+});
+
+/* ---------- Ultracode, Slash commands and Output styles in the panel's sections ---------- */
+
+const ULTRACODE = { name: 'ultracode', label: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)', toggle: false, section: 'Model', run() {} };
+
+test("Ultracode is a switch of the Model section after Switch model, with Run workflows beside it, and no slash command", () => {
+  const page = PAGE.concat([ULTRACODE]);
+  const all = C.slashItems(AGENT, page, '', how);
+  const model = all.filter((c) => c.section === 'Model');
+  assert.deepEqual(model.map((c) => c.label), ['Switch model', 'Ultracode', 'Thinking'], "in the place of Claude Code's panel: after the model and its efforts, before Thinking");
+  assert.deepEqual([model[1].action, model[1].note, model[1].toggle, model[1].name], ['ultracode', 'Run workflows', false, 'ultracode'], 'a switch, with the words beside it, that runs the page command');
+  assert.equal(all.some((c) => c.section === 'Slash Commands' && c.name === 'ultracode'), false, 'not a row of its own at the end of the slash commands');
+  assert.deepEqual(C.slashItems(AGENT, page, 'ultra', how).map((c) => [c.section, c.label]), [['Model', 'Ultracode']], 'found by its name');
+  assert.match(PAGE_JS, /row\.append\(matchName\('', it\.label \|\| it\.name, q\), \.\.\.\(it\.note \? \[matchDesc\(it\.label \|\| it\.name, it\.note, q\)\] : \[\]\), track\);/,
+    "a switch's row has the words beside it between its name and its switch");
+});
+
+test("Customize has Slash commands after Plugins and Output styles, with Response format beside it, after Memory, as Claude Code's panel has them", () => {
+  const page = PAGE.concat([{ name: 'plugin', description: 'List installed plugins and marketplaces', over: true }, { name: 'memory', description: 'View and manage what Claude remembers', over: true },
+    { name: 'permissions', description: 'View and edit permission rules', over: true }, { name: 'output-style', description: 'Change response formatting style', over: true, bare: true },
+    { name: 'browse-slash-commands', description: 'Browse slash commands' }]);
+  const agent = AGENT.concat([{ name: 'output-style', description: "The program's own" }]);
+  const all = C.slashItems(agent, page, '', how);
+  assert.deepEqual(all.filter((c) => c.section === 'Customize').map((c) => [c.label, c.note || '']), [['Plugins', ''], ['Slash commands', ''], ['Hooks', ''],
+    ['Memory', 'What Claude remembers'], ['Output styles', 'Response format'], ['Permissions', '']]);
+  assert.equal(all.some((c) => c.section === 'Slash Commands' && c.name === 'output-style'), false, "/output-style is Customize's Output styles, in place of the program's");
+  const styles = C.slashItems(agent, page, 'output-style', how)[0];
+  assert.deepEqual([styles.section, styles.label, styles.name, styles.page], ['Customize', 'Output styles', 'output-style', true], 'found by its command and opening the dialog the page opens for it');
+  assert.equal(C.slashItems(agent, page, 'slash', how)[0].label, 'Slash commands', 'found by its name');
+});
+
+/* ---------- the Slash commands dialog ---------- */
+
+const SKILLS = [
+  { name: 'agent-work-plan:maintain', displayName: 'agent-work-plan:maintain', description: 'Keep the plan up to date', source: 'plugin', tokens: 196, state: 'on', lockedBy: 'plugin', advertised: true },
+  { name: 'review', displayName: 'review', description: 'Review the diff', source: 'project', tokens: 812, state: 'name-only', advertised: true },
+  { name: 'notes', displayName: 'notes', description: 'Write notes', source: 'user', tokens: 12, state: 'off', advertised: false },
+  { name: 'draft-writer', displayName: 'draft', description: 'Draft a text', source: 'user', tokens: 40, state: 'on', advertised: true },
+];
+const COMMANDS = [{ name: 'review', description: 'Review the current diff' }, { name: 'compact', description: 'Free up context by summarizing the conversation' },
+  { name: 'agent-work-plan:maintain', description: '(agent-work-plan) Keep the plan up to date' }, { name: 'draft', description: 'Draft a text' }];
+
+test('a command stands for the skill of its plugin-prefixed name, else of its name, else the one shown by its name, as the panel pairs them', () => {
+  assert.equal(SD.skillOf({ name: 'review' }, SKILLS).name, 'review');
+  assert.equal(SD.skillOf({ name: 'maintain', aliases: ['agent-work-plan:maintain'] }, SKILLS).name, 'agent-work-plan:maintain', 'by a name with its plugin');
+  assert.equal(SD.skillOf({ name: 'draft' }, SKILLS).name, 'draft-writer', 'by the name it is shown by');
+  assert.equal(SD.skillOf({ name: 'notes' }, SKILLS), null, 'only a skill listed for Claude');
+  const twins = [{ name: 'a', displayName: 'same', advertised: true }, { name: 'b', displayName: 'same', advertised: true }];
+  assert.equal(SD.skillOf({ name: 'same' }, twins), null, 'none where two answer');
+  assert.equal(SD.skillOf({ name: 'compact' }, SKILLS), null);
+});
+
+test('the rows go by name: the commands with their skills, and the skills no command stands for; the words typed narrow them', () => {
+  const rows = SD.dialogRows(COMMANDS, SKILLS, '');
+  assert.deepEqual(rows.map((r) => [r.kind, r.kind === 'command' ? r.command.name : r.name, r.skill ? r.skill.name : null]), [
+    ['command', 'agent-work-plan:maintain', 'agent-work-plan:maintain'], ['command', 'compact', null], ['command', 'draft', 'draft-writer'],
+    ['skill', '/notes', 'notes'], ['command', 'review', 'review']]);
+  const names = (q, skills = SKILLS) => SD.dialogRows(COMMANDS, skills, q).map((r) => (r.kind === 'command' ? `/${r.command.name}` : r.name));
+  assert.deepEqual(names('REV'), ['/review'], 'case aside');
+  assert.deepEqual(names('/rev'), ['/review'], 'a slash typed first is left out');
+  assert.deepEqual(names('summarizing'), ['/compact'], 'by the description');
+  assert.deepEqual(names('user'), ['/notes'], "a skill of its own by its source; a command's skill does not make the command found by it");
+  assert.deepEqual(names('zzz'), []);
+  assert.deepEqual(names('', null), ['/agent-work-plan:maintain', '/compact', '/draft', '/review'], 'the commands alone while the skills are not read');
+  const twins = [{ name: 'x:same', displayName: 'same', advertised: false }, { name: 'y:same', displayName: 'same', advertised: false }];
+  assert.deepEqual(SD.dialogRows([], twins, '').map((r) => r.name), ['/x:same', '/y:same'], 'two shown by one name, each by its own');
+  assert.deepEqual(SD.stateChoices(), [{ state: 'on', label: 'On', note: 'Listed for Claude, and yours to invoke' },
+    { state: 'name-only', label: 'Name only', note: 'Listed for Claude by name only, without its description' },
+    { state: 'user-invocable-only', label: 'User only', note: 'Yours to invoke; Claude does not see it' },
+    { state: 'off', label: 'Off', note: 'Hidden from Claude and from the command list' }], "the Skills dialog's states and words");
+});
+
+/* A document just large enough for the dialog, as claude-dialogs-fx.test.js makes one. */
+function makeDocument() {
+  const docListeners = { capture: {}, bubble: {} };
+  class Node {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.childNodes = [];
+      this.parentNode = null;
+      this.attrs = {};
+      this.listeners = {};
+      this.className = '';
+      this.title = '';
+      this.disabled = false;
+      this.value = '';
+      this.style = {};
+      this.scrollTop = 0;
+      this._text = '';
+      const self = this;
+      this.classList = {
+        contains: (c) => self.className.split(/\s+/).includes(c),
+        add: (c) => { if (!self.classList.contains(c)) self.className = `${self.className} ${c}`.trim(); },
+      };
+    }
+    get textContent() { return this.tagName === '#TEXT' ? this._text : this._text + this.childNodes.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.childNodes = []; this._text = String(v); }
+    append(...nodes) { for (const n of nodes) { const c = typeof n === 'string' ? doc.createTextNode(n) : n; if (c.parentNode) c.remove(); c.parentNode = this; this.childNodes.push(c); } }
+    remove() { if (!this.parentNode) return; const p = this.parentNode; p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; }
+    replaceChildren(...nodes) { for (const c of this.childNodes) c.parentNode = null; this.childNodes = []; this._text = ''; this.append(...nodes); }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    addEventListener(k, fn) { (this.listeners[k] = this.listeners[k] || []).push(fn); }
+    focus() { doc.activeElement = this; }
+    contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+    closest(sel) { for (let x = this; x; x = x.parentNode) if (x.classList && x.classList.contains(sel.slice(1))) return x; return null; }
+    all(test, out = []) { for (const c of this.childNodes) { if (test(c)) out.push(c); c.all(test, out); } return out; }
+    querySelectorAll(sel) { return this.all((n) => n.classList && n.classList.contains(sel.slice(1))); }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    fire(type, extra = {}) {
+      const ev = Object.assign({ type, target: this, stopped: false, defaultPrevented: false, stopPropagation() { this.stopped = true; }, preventDefault() { this.defaultPrevented = true; } }, extra);
+      for (const fn of docListeners.capture[type] || []) fn(ev);
+      for (let n = this; n && !ev.stopped; n = n.parentNode) for (const fn of n.listeners[type] || []) fn(ev);
+      if (!ev.stopped) for (const fn of docListeners.bubble[type] || []) fn(ev);
+      return ev;
+    }
+  }
+  const doc = {
+    createElement: (t) => new Node(t),
+    createTextNode: (t) => { const n = new Node('#text'); n._text = String(t); return n; },
+    addEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; (m[k] = m[k] || []).push(fn); },
+    removeEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; m[k] = (m[k] || []).filter((x) => x !== fn); },
+    activeElement: null,
+  };
+  doc.body = new Node('body');
+  return doc;
+}
+function dialog() {
+  const doc = makeDocument();
+  global.document = doc;
+  const heard = [];
+  global.window = { addEventListener: (k, fn) => { if (k === 'message') heard.push(fn); }, innerWidth: 800, innerHeight: 600 };
+  const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const icon = (name) => el('i', `codicon codicon-${name}`);
+  const posted = [];
+  const picked = [];
+  const calls = [];
+  const typedAsked = [];
+  const d = SD.create({ el, icon, post: (m) => posted.push(m), commands: (typed) => { typedAsked.push(typed); return COMMANDS; }, pick: (c) => picked.push(c.name),
+    before: () => calls.push('before'), after: () => calls.push('after') });
+  const say = (m) => { for (const fn of heard) fn({ data: m }); };
+  const box = () => doc.body.querySelector('.cl-dialog-box');
+  const texts = (cls) => (box() ? box().querySelectorAll(`.${cls}`).map((n) => n.textContent) : []);
+  return { doc, d, posted, picked, calls, typedAsked, say, box, texts };
+}
+
+test('the dialog lists the commands while it reads the skills, then each skill command with its source, size and state', () => {
+  const t = dialog();
+  t.d.open();
+  assert.deepEqual(t.calls, ['before'], "the page's other boxes close first");
+  assert.equal(t.box().getAttribute('aria-label'), 'Slash commands');
+  assert.equal(t.box().querySelector('.cl-dialog-title').textContent, 'Slash commands');
+  const filter = t.box().querySelector('.cl-search');
+  assert.deepEqual([filter.placeholder, t.doc.activeElement === filter], ['Filter commands…', true]);
+  const ask = t.posted.find((m) => m.type === 'claudeDialog');
+  assert.deepEqual([ask.kind, ask.seq >= SD.SEQ_FROM], ['skills', true], "the skills, under a seq of the dialog's own");
+  assert.deepEqual(t.texts('cl-skill-name'), ['/agent-work-plan:maintain', '/compact', '/draft', '/review'], 'the commands at once');
+  assert.deepEqual(t.texts('cl-help'), ['Loading skills…']);
+  t.say({ type: 'claudeDialog', kind: 'skills', seq: 1, state: 'ready', data: { skills: [] } });
+  assert.deepEqual(t.texts('cl-help'), ['Loading skills…'], "an answer to the Skills dialog's own seq is not this dialog's");
+  t.say({ type: 'claudeDialog', kind: 'skills', seq: ask.seq, state: 'ready', data: { skills: SKILLS } });
+  assert.deepEqual(t.texts('cl-help'), []);
+  assert.deepEqual(t.texts('cl-skill-name'), ['/agent-work-plan:maintain', '/compact', '/draft', '/notes', '/review']);
+  assert.deepEqual(t.texts('cl-skill-source'), ['plugin · ~200 tokens', 'user · ~40 tokens', 'user · < 20 tokens', 'project · ~810 tokens']);
+  assert.deepEqual(t.texts('cl-skill-state'), ['On · locked', 'On', 'Off', 'Name only'], 'a skill its plugin manages is locked, as Claude Code words it');
+  const locked = t.box().querySelector('.cl-skill-state');
+  assert.equal(locked.title, 'On, locked. Managed with its plugin', 'and why');
+});
+
+test("a skill's state is changed from its menu, as in the Skills dialog, and what the host reads back is shown", () => {
+  const t = dialog();
+  t.d.open();
+  const seq = t.posted[0].seq;
+  t.say({ type: 'claudeDialog', kind: 'skills', seq, state: 'ready', data: { skills: SKILLS } });
+  const row = (name) => t.box().querySelectorAll('.cl-skill').find((n) => n.querySelector('.cl-skill-name').textContent === name);
+  row('/review').querySelector('.cl-skill-state').fire('click');
+  const items = t.box().querySelectorAll('.cl-menu-item');
+  assert.deepEqual(items.map((n) => n.querySelector('.cl-menu-label').textContent), ['On', 'Name only', 'User only', 'Off']);
+  assert.deepEqual(items.map((n) => n.getAttribute('aria-checked')), ['false', 'true', 'false', 'false']);
+  items[0].fire('click');
+  const op = t.posted.find((m) => m.type === 'claudeOp');
+  assert.deepEqual([op.kind, op.name, op.state, op.seq > seq], ['skill', 'review', 'on', true]);
+  assert.ok(t.texts('cl-skill-state').includes('Saving…'));
+  t.say({ type: 'claudeOpDone', seq: 3, kind: 'skill', ok: true, data: { skills: [] } });
+  assert.ok(t.texts('cl-skill-state').includes('Saving…'), "another part's answer leaves it saving");
+  t.say({ type: 'claudeOpDone', seq: op.seq, kind: 'skill', ok: true, data: { skills: SKILLS.map((s) => (s.name === 'review' ? { ...s, state: 'on' } : s)) } });
+  assert.deepEqual(t.texts('cl-skill-state'), ['On · locked', 'On', 'Off', 'On']);
+  assert.deepEqual(t.texts('cl-done'), ['/review: On']);
+  row('/review').querySelector('.cl-skill-state').fire('click');
+  t.box().querySelectorAll('.cl-menu-item')[3].fire('click');
+  const again = t.posted.filter((m) => m.type === 'claudeOp').pop();
+  t.say({ type: 'claudeOpDone', seq: again.seq, kind: 'skill', ok: false, error: { message: 'Claude Code refused the edit\nmore' } });
+  assert.deepEqual(t.texts('cl-done'), ['The change may not be saved: Claude Code refused the edit'], 'a change that failed says why');
+  assert.deepEqual(t.posted.pop(), { type: 'claudeDialog', kind: 'skills', seq, again: true }, 'and the skills are read again');
+});
+
+test('the words typed narrow the list, and say when nothing matches; a failed read says why, and no skills here lists the commands alone', () => {
+  const t = dialog();
+  t.d.open();
+  const seq = t.posted[0].seq;
+  const filter = t.box().querySelector('.cl-search');
+  filter.value = 'comp';
+  filter.fire('input');
+  assert.deepEqual(t.texts('cl-skill-name'), ['/compact']);
+  assert.equal(t.typedAsked.pop(), true, 'with words typed the page gives the commands shown only for words too');
+  filter.value = 'nothing like it';
+  filter.fire('input');
+  assert.deepEqual(t.texts('cl-dialog-message'), ['No matching commands']);
+  t.say({ type: 'claudeDialog', kind: 'skills', seq, state: 'ready', data: { error: 'Claude Code is not running.' }, error: 'Claude Code is not running.' });
+  const failed = t.box().querySelector('.cl-done');
+  assert.deepEqual([failed.textContent, failed.getAttribute('role')], ['Claude Code is not running.', 'alert']);
+  const u = dialog();
+  u.d.open();
+  u.say({ type: 'claudeDialog', kind: 'skills', seq: u.posted[0].seq, state: 'ready', data: null, error: 'Claude Code does not give this here.' });
+  assert.deepEqual([u.texts('cl-done'), u.texts('cl-help'), u.texts('cl-skill-name').length], [[], [], 4], 'where the program gives no skills, the commands show alone, with no error');
+});
+
+test('picking a command closes the dialog and takes it as the menu does; Esc and a click beside the box close it', () => {
+  const t = dialog();
+  t.d.open();
+  t.box().querySelectorAll('.cl-skill-words').find((n) => n.textContent.startsWith('/compact')).fire('click');
+  assert.deepEqual([t.picked, t.calls, t.d.isOpen(), t.box()], [['compact'], ['before', 'after'], false, null]);
+  t.d.open();
+  const esc = t.box().fire('keydown', { key: 'Escape' });
+  assert.deepEqual([esc.defaultPrevented, esc.stopped, t.d.isOpen()], [true, true, false], 'Esc closes it before the page would stop the turn with it');
+  t.d.open();
+  const cover = t.doc.body.querySelector('.cl-cover');
+  cover.fire('mousedown');
+  assert.equal(t.d.isOpen(), false);
+  assert.equal(t.picked.length, 1, 'only the pick picks');
+});
+
+test("/help and Customize's Slash commands open the dialog, which lists the Slash Commands section; a command picked is taken as the menu takes it", () => {
+  assert.match(PAGE_JS, /const SD = AGENT === 'Claude Code' && window\.ClaudeSlashDialog \? window\.ClaudeSlashDialog\.create\(\{ el, icon, post: \(m\) => api\.postMessage\(m\),\n\s*commands: \(typed\) => slashSection\(typed\), pick: \(it\) => setTimeout\(\(\) => pickSlash\(it\), 0\), after: \(\) => input\.focus\(\),\n\s*before: \(\) => \{ closeMenu\(\); if \(CL && CL\.dialogOpen\(\)\) CL\.closeDialog\(\); \} \}\) : null;/);
+  assert.match(PAGE_JS, /list\.push\(\{ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,\n\s*run: \(\) => \{ if \(SD\) \{ SD\.open\(\); return; \} input\.value = '\/';/);
+  assert.match(PAGE_JS, /if \(SD\) list\.push\(\{ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: \(\) => SD\.open\(\) \}\);/);
+  assert.match(PAGE_JS, /const slashSection = \(typed\) => C\.slashItems\(commands, pageCommands\(\)\.map\(\(c\) => \(typed && c\.filterOnly \? \{ \.\.\.c, filterOnly: false \} : c\)\), '', \{ agentName: AGENT \}\)\n\s*\.filter\(\(c\) => c\.section === 'Slash Commands' && !\(c\.page && c\.name === 'help'\)\);/);
+  assert.match(PAGE_JS, /function pickSlash\(it\) \{\n\s*if \(!it \|\| typeof it\.name !== 'string'\) return;\n\s*if \(it\.page && typeof it\.run === 'function' && \(typeof it\.toggle === 'boolean' \|\| !X\.takesWords\(it\.name, hostCommands\)\)\) \{ it\.run\(\); return; \}\n\s*const lead = `\/\$\{it\.name\} `;/);
+  const at = (f) => PANEL_JS.indexOf(`media('${f}')`);
+  assert.ok(at('claude-extras.js') > 0 && at('claude-slash-dialog.js') > at('claude-extras.js') && at('chat.js') > at('claude-slash-dialog.js'),
+    'the page loads the dialog after the words it borrows (claude-extras.js) and before chat.js');
+  /* What slashSection gives, from the menu's own layout. */
+  const page = [{ name: 'help', description: 'Browse slash commands', filterOnly: true, over: true }, { name: 'workflows', description: 'View running workflows', filterOnly: true, over: true },
+    { name: 'fork', description: 'Continue this session in a copy of it' }, ULTRACODE, { name: 'browse-slash-commands', description: 'Browse slash commands' }];
+  const section = (typed) => C.slashItems(AGENT, page.map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', how)
+    .filter((c) => c.section === 'Slash Commands' && !(c.page && c.name === 'help')).map((c) => c.name);
+  assert.deepEqual(section(false), ['compact', 'config', 'fork', 'hooks', 'status', 'update-config']);
+  assert.deepEqual(section(true), ['compact', 'config', 'fork', 'hooks', 'status', 'update-config', 'workflows'], '/workflows once words are typed, never /help, nor the switches and actions');
+});
+
+test('/workflows opens the agent map as /tasks does, in place of the program\'s, and says so when nothing runs', () => {
+  assert.match(PAGE_JS, /list\.push\(\{ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,\n\s*run: \(\) => openAfterPick\(\(\) => \{ if \(bgEl\.hidden\) showNote\(NO_TASKS\); else bgEl\.open = true; \}\) \}\);/);
+  assert.match(PAGE_JS, /openTasks: \(\) => \{ if \(bgEl\.hidden\) showNote\(NO_TASKS\); else bgEl\.open = true; \},/, 'the same as /tasks');
+  const page = [{ name: 'workflows', description: 'View running workflows', filterOnly: true, over: true, run() {} }];
+  const shown = C.slashItems([{ name: 'workflows', description: "The program's" }], page, 'workflows', how);
+  assert.deepEqual(shown.map((c) => [c.name, c.page]), [['workflows', true]], "the page's, not sent to the program");
+  assert.deepEqual(C.slashEnter({ items: shown, index: -1, query: 'workflows', moved: false }), { pick: 0 }, '/workflows and Enter runs it here');
+});
+
+test("Bookmarks under Session, MCP servers under Customize and the Account section's Account and usage, in their places and words, as on Claude Code's panel", () => {
+  const page = PAGE.concat([{ name: 'rewind', description: 'Go back to before one of your messages', over: true }, { name: 'bookmarks', description: 'Show your bookmarked responses beside the session', over: true },
+    { name: 'mcp', description: 'Configure Model Context Protocol servers', over: true }, { name: 'plugin', description: 'List installed plugins and marketplaces', over: true },
+    { name: 'usage', description: 'View account info and usage', over: true, bare: true }]);
+  const agent = AGENT.concat([{ name: 'mcp', description: "The program's" }, { name: 'usage', description: "The program's" }]);
+  const all = C.slashItems(agent, page, '', how);
+  const of = (section) => all.filter((c) => c.section === section).map((c) => [c.label, c.note || '']);
+  assert.deepEqual(of('Session'), [['Rewind', 'Code and conversation'], ['Bookmarks', 'Saved responses'], ['Export session', 'Copy or save as text']]);
+  assert.deepEqual(of('Customize').slice(0, 2), [['MCP servers', 'Connected tools'], ['Plugins', '']]);
+  assert.deepEqual(of('Account'), [['Account and usage', '']]);
+  assert.deepEqual(all.map((c) => c.section).filter((s, i, a) => a.indexOf(s) === i), ['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support'],
+    'Account between Settings and the slash commands');
+  assert.equal(all.some((c) => c.section === 'Slash Commands' && ['mcp', 'usage', 'bookmarks'].includes(c.name)), false, "in place of the program's /mcp and /usage");
+  assert.match(PAGE_JS, /own\(\{ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,\n\s*run: \(\) => openAfterPick\(\(\) => \{ if \(!outlineOpen\) toggleOutline\(\); \}\) \}\);/,
+    'Bookmarks opens the list of your messages and bookmarks, as the header\'s Bookmarks does');
+  assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*own\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'status' \}\) \}\);/,
+    'MCP servers opens the Status dialog, with its MCP servers and their switches, while the host offers it');
+  const oc = C.slashItems([], [{ name: 'mcp', description: "List OpenCode's MCP servers" }], 'mcp', { agentName: 'OpenCode' });
+  assert.deepEqual(oc.map((c) => [c.section, c.name, !!c.action]), [['Slash Commands', 'mcp', false]], "an OpenCode page's /mcp stays its own slash command");
+});
+
+test('/resume and /continue find Resume session and open it when typed in full, as on Claude Code\'s panel; so do the other names of the page\'s commands', () => {
+  const resume = { name: 'history', description: 'Open another conversation of this folder', aliases: ['resume', 'continue'], run() {} };
+  const rewind = { name: 'rewind', description: 'Go back to before one of your messages', aliases: ['checkpoint', 'undo'], over: true, run() {} };
+  const page = PAGE.filter((c) => c.name !== 'history').concat([resume, rewind]);
+  for (const q of ['resume', 'continue', 'CONTINUE']) {
+    const items = C.slashItems(AGENT, page, q, how);
+    const at = items.findIndex((c) => c.label === 'Resume session');
+    assert.ok(at >= 0, `/${q} lists Resume session`);
+    assert.deepEqual(C.slashEnter({ items, index: -1, query: q, moved: false }), { pick: at }, `/${q} and Enter opens it`);
+  }
+  const undo = C.slashItems(AGENT, page, 'undo', how);
+  assert.deepEqual(C.slashEnter({ items: undo, index: -1, query: 'undo', moved: false }), { pick: undo.findIndex((c) => c.name === 'rewind') }, '/undo opens Rewind');
+  assert.deepEqual(C.slashEnter({ items: C.slashItems(AGENT, page, 'contin', how), index: -1, query: 'contin', moved: false }), { send: true }, 'part of a name runs nothing');
+  assert.deepEqual(C.slashEnter({ items: C.filterCommands([{ name: 'compact', aliases: ['squash'] }], 'squash'), index: 0, query: 'squash', moved: false }), { send: true },
+    "an agent's command goes as typed");
+  assert.match(PAGE_JS, /const resume = list\.find\(\(c\) => c\.name === 'history'\);\n\s*if \(resume && !resume\.aliases\) resume\.aliases = \['resume', 'continue'\];/, "a Claude Code page's Resume session has them");
+});
+
+test("Open Claude in Terminal is Customize's last row, found by /terminal, once the host offers the page's terminal command; none before", () => {
+  const sandbox = { name: 'sandbox', description: "Show the sandbox's mode", over: true };
+  const terminal = { name: 'terminal', description: 'Open a new Claude instance in the Terminal', over: true };
+  const custom = (page) => C.slashItems(AGENT, PAGE.concat(page), '', how).filter((c) => c.section === 'Customize').map((c) => c.label);
+  assert.deepEqual(custom([sandbox]), ['Hooks', 'Sandbox'], 'no row while nothing runs it');
+  assert.deepEqual(custom([sandbox, terminal]), ['Hooks', 'Sandbox', 'Open Claude in Terminal']);
+  assert.deepEqual(C.slashItems(AGENT, PAGE.concat([terminal]), 'terminal', how).map((c) => [c.section, c.label, c.name]), [['Customize', 'Open Claude in Terminal', 'terminal']]);
+});
+
+test('a box that closes on a click elsewhere opens after the click that ends a pick with the mouse, and at once for the keyboard', () => {
+  assert.match(PAGE_JS, /pickByMouse = true;\n\s*try \{ accept\(Number\(row\.dataset\.index\)\); \} finally \{ pickByMouse = false; \}/);
+  const body = PAGE_JS.match(/function openAfterPick\(open\) \{\n([\s\S]*?)\n {2}\}/)[1];
+  const run = (byMouse) => {
+    const listeners = [];
+    const timers = [];
+    const opened = [];
+    const fake = { addEventListener: (type, fn, o) => listeners.push({ type, fn, o }) };
+    // eslint-disable-next-line no-new-func
+    const openAfterPick = new Function('pickByMouse', 'document', 'setTimeout', `return function (open) {\n${body}\n};`)(byMouse, fake, (fn, ms) => timers.push({ fn, ms }));
+    openAfterPick(() => opened.push('open'));
+    return { listeners, timers, opened };
+  };
+  assert.deepEqual(run(false).opened, ['open'], 'the keyboard opens it at once');
+  const m = run(true);
+  assert.deepEqual([m.opened, m.listeners.map((l) => [l.type, l.o])], [[], [['click', { capture: true, once: true }]]], 'the mouse waits for the click');
+  m.listeners[0].fn();
+  const after = m.timers.find((t) => t.ms === 0);
+  after.fn();
+  m.timers.find((t) => t.ms === 1000).fn();
+  assert.deepEqual(m.opened, ['open'], 'once, after the click has gone through the page; at the latest a second on, when no click comes');
+});
+
+/* ---------- /feedback and /bug while reports are turned off ---------- */
+
+function extras(conv) {
+  const vscode = createFakeVscode();
+  const c = createFakeConversation();
+  Object.assign(c, { engine: 'claude', id: 'conv-1', cwd: '/w', readSessionChanges: async () => ({ files: [] }), options: () => [{ id: 'mode', value: 'default' }] }, conv);
+  const posted = [];
+  const x = HX.createClaudeExtras({ vscode, conversation: c, engine: () => null, post: (m) => posted.push(m), passesWords: true });
+  return { vscode, x, of: (type) => posted.filter((m) => m.type === type) };
+}
+
+test("/feedback and /bug are listed while reports are turned off too, and say so in a notification, as Claude Code's panel does", async () => {
+  const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
+  const off = extras({ feedback: () => ({ offered: false, turnedOff: true, offNotice: OFF, savesLocally: true }), submitFeedback: async () => ({}) });
+  assert.deepEqual(off.x.pageCommands().find((c) => c.name === 'feedback'),
+    { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, aliases: ['bug'], args: true });
+  assert.equal(off.x.runs('bug'), true);
+  assert.equal(off.x.run('bug', 'the diff is empty'), true);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual([off.vscode.rec.infos, off.of('claudeOpenDialog')], [[OFF], []], 'the notice, and no feedback box');
+  const box = { offered: true, savesLocally: true, title: 'Feedback', button: 'Save report' };
+  const on = extras({ feedback: () => box, submitFeedback: async () => ({}) });
+  on.x.run('feedback', '');
+  assert.deepEqual([on.of('claudeOpenDialog').pop(), on.vscode.rec.infos], [{ type: 'claudeOpenDialog', kind: 'feedback', report: '', feedback: box }, []], 'while reports are taken the box opens as before');
+  assert.equal(extras({ feedback: () => ({ offered: false }), submitFeedback: async () => ({}) }).x.runs('feedback'), false,
+    'a program that says nothing of reports (one older than feedback_mode) keeps /feedback its own');
 });

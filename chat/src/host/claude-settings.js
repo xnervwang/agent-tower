@@ -27,13 +27,19 @@
  *                        engine starts the program inside it first (src/engines/claude/launch.js givenExtension), which
  *                        is in none of the home folder's extension folders when VS Code was started with
  *                        --extensions-dir or is a portable one
- *   processWrapper       Claude Code's own claudeCode.claudeProcessWrapper, '' for none: the engine starts a channel
- *                        that names no program through it, with the program inside the extension as its first argument,
- *                        as Claude Code's panel does (launch.js withProcessWrapper). Only the user's and the remote
- *                        machine's value count, as for the machine setting it is in Claude Code's extension: a
- *                        workspace's settings do not choose a program to run. None without that extension
- *   disableLoginPrompt   Claude Code's own claudeCode.disableLoginPrompt: true has no card ask to sign in, for those
- *                        signed in another way, such as through a cloud provider
+ *   processWrapper       agentTower.chat.claude.processWrapper, else Claude Code's own claudeCode.claudeProcessWrapper,
+ *                        '' for none (processWrapper()): the engine starts a channel that names no program through it,
+ *                        with the program inside the extension as its first argument, as Claude Code's panel does
+ *                        (launch.js withProcessWrapper)
+ *   processWrapperSetting  the setting processWrapper comes from, '' for none, for what names it
+ *   disableLoginPrompt   agentTower.chat.claude.disableLoginPrompt, else Claude Code's own claudeCode.disableLoginPrompt
+ *                        (loginPromptOff()): true has no card ask to sign in, for those signed in another way, such as
+ *                        through a cloud provider
+ *
+ * Agent Tower declares the two settings of its own rather than Claude Code's names: VS Code keeps only the first
+ * extension's declaration of a setting and drops any other's, so whichever of the two extensions registered first would
+ * decide the setting's scope and its entry in the Settings editor. Claude Code's settings are still read, so that a user
+ * who set them there, and may have removed that extension since, needs to set nothing again.
  *
  * The choices are kept in `memo` (the extension's globalState), as Claude Code keeps them in its own; without one they
  * are left out. onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: a setting, the token mode,
@@ -49,6 +55,8 @@ const KEYS = Object.freeze({
   initialPermissionMode: `${brand.prefix}.claude.initialPermissionMode`,
   allowDangerouslySkipPermissions: `${brand.prefix}.claude.allowDangerouslySkipPermissions`,
   promptSuggestions: `${brand.prefix}.promptSuggestions`,
+  processWrapper: `${brand.prefix}.claude.processWrapper`,
+  disableLoginPrompt: `${brand.prefix}.claude.disableLoginPrompt`,
 });
 /* Claude Code's own settings that change how its program is started and signed in, read as its extension reads them. */
 const OFFICIAL = Object.freeze({ section: 'claudeCode', wrapper: 'claudeProcessWrapper', noLoginPrompt: 'disableLoginPrompt' });
@@ -67,32 +75,67 @@ function extensionPath(vscode) {
   } catch (_) { return ''; }
 }
 
-/*
- * claudeCode.claudeProcessWrapper from the user's or the remote machine's settings, '' for none, and none while Claude
- * Code's extension is not in this window: the setting is that extension's, and only while it declares the setting is
- * the setting machine-scoped, so that a remote window leaves out a value from the local machine's user settings.
- */
-function processWrapper(vscode) {
-  if (!extensionPath(vscode)) return '';
+/* Whether the window is a remote one (Remote - SSH, WSL, a dev container); true when it cannot say. */
+function remoteWindow(vscode) {
+  try { return !!(vscode.env && vscode.env.remoteName); } catch (_) { return true; }
+}
+
+/* The trimmed text setting `name` of `section` holds in the user's or the remote machine's settings, or ''. */
+function userText(vscode, section, name) {
   try {
-    const i = vscode.workspace.getConfiguration(OFFICIAL.section).inspect(OFFICIAL.wrapper);
+    const i = vscode.workspace.getConfiguration(section).inspect(name);
     const v = i ? i.globalValue : undefined;
     return typeof v === 'string' ? v.trim() : '';
   } catch (_) { return ''; }
 }
 
 /*
- * Whether configuration change `e` may change how the program of a conversation starts and so signs in: Claude Code's
- * process wrapper or the channels. A turn that ended for want of a sign-in says nothing of a program started after it.
+ * The process wrapper and the setting it comes from, as { value, setting }, both '' for none: agentTower.chat.claude.
+ * processWrapper when it is set, else claudeCode.claudeProcessWrapper. Only the user's and the remote machine's values
+ * count, as for a machine setting: a workspace's settings do not choose a program to run. Claude Code's setting is read
+ * only where its value is sure to be this machine's: while Claude Code's extension is in this window, whose declaration
+ * makes it a machine setting, or in a window that is not remote. A remote window keeps a value from the local machine's
+ * user settings of any setting not declared machine-scoped, so there it would name a program of the other machine.
+ */
+function processWrapperFrom(vscode) {
+  const own = userText(vscode, brand.prefix, 'claude.processWrapper');
+  if (own) return { value: own, setting: KEYS.processWrapper };
+  if (!extensionPath(vscode) && remoteWindow(vscode)) return { value: '', setting: '' };
+  const theirs = userText(vscode, OFFICIAL.section, OFFICIAL.wrapper);
+  return theirs ? { value: theirs, setting: `${OFFICIAL.section}.${OFFICIAL.wrapper}` } : { value: '', setting: '' };
+}
+
+/* processWrapperFrom()'s value: the program a channel that names none starts instead, or ''. */
+const processWrapper = (vscode) => processWrapperFrom(vscode).value;
+
+/*
+ * Whether configuration change `e` may change how the program of a conversation starts and so signs in: the process
+ * wrapper, either setting of it, or the channels. A turn that ended for want of a sign-in says nothing of a program
+ * started after it.
  */
 function launchAffected(e) {
   if (!e || typeof e.affectsConfiguration !== 'function') return false;
-  return e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.wrapper}`) || e.affectsConfiguration(`${brand.prefix}.claude.channels`);
+  return e.affectsConfiguration(KEYS.processWrapper) || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.wrapper}`)
+    || e.affectsConfiguration(`${brand.prefix}.claude.channels`);
 }
 
-/* Whether claudeCode.disableLoginPrompt is on. */
+/*
+ * Whether no card asks to sign in: agentTower.chat.claude.disableLoginPrompt where the user, the workspace or a folder
+ * set it, else claudeCode.disableLoginPrompt, which is read whether or not Claude Code's extension is in this window.
+ */
 function loginPromptOff(vscode) {
+  try {
+    const own = vscode.workspace.getConfiguration(brand.prefix);
+    const i = typeof own.inspect === 'function' ? own.inspect('claude.disableLoginPrompt') : undefined;
+    if (i && [i.globalValue, i.workspaceValue, i.workspaceFolderValue].some((v) => v !== undefined)) return own.get('claude.disableLoginPrompt', false) === true;
+  } catch (_) { /* Claude Code's setting then */ }
   try { return vscode.workspace.getConfiguration(OFFICIAL.section).get(OFFICIAL.noLoginPrompt, false) === true; } catch (_) { return false; }
+}
+
+/* Whether configuration change `e` may change loginPromptOff(). */
+function loginPromptAffected(e) {
+  if (!e || typeof e.affectsConfiguration !== 'function') return false;
+  return e.affectsConfiguration(KEYS.disableLoginPrompt) || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.noLoginPrompt}`);
 }
 
 function claudeSettings(vscode, memo) {
@@ -102,6 +145,7 @@ function claudeSettings(vscode, memo) {
   const last = memo && typeof memo.get === 'function' ? String(memo.get(MEMO.lastMode) || '') : '';
   const initial = INITIAL_MODES.includes(asked) && asked ? asked : KEPT_MODES.includes(last) ? last : '';
   const off = memo && typeof memo.get === 'function' && memo.get(MEMO.thinkingLevel) === 'off';
+  const wrapper = processWrapperFrom(vscode);
   return {
     detachedEndNotices: trusted && tokenMode.effective(vscode, KEYS.detachedEndNotices) !== false,
     initialPermissionMode: initial,
@@ -110,7 +154,8 @@ function claudeSettings(vscode, memo) {
     windowName: String(vscode.workspace.name || ''),
     promptSuggestions: config.get('promptSuggestions', true) !== false,
     extensionPath: extensionPath(vscode),
-    processWrapper: processWrapper(vscode),
+    processWrapper: wrapper.value,
+    processWrapperSetting: wrapper.setting,
     disableLoginPrompt: loginPromptOff(vscode),
   };
 }
@@ -149,4 +194,5 @@ async function noteChoice(memo, id, value) {
   return true;
 }
 
-module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, processWrapper, loginPromptOff, launchAffected, KEYS, OFFICIAL, MEMO, INITIAL_MODES, KEPT_MODES };
+module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, processWrapper, processWrapperFrom, loginPromptOff, launchAffected,
+  loginPromptAffected, KEYS, OFFICIAL, MEMO, INITIAL_MODES, KEPT_MODES };

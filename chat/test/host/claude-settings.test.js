@@ -142,13 +142,14 @@ test('the two settings are Claude Code\'s own, machine-wide, and a change of eit
 
 test('Claude Code\'s own claudeProcessWrapper and disableLoginPrompt reach the engine: the wrapper from the user\'s or the machine\'s settings only', () => {
   const { processWrapper, loginPromptOff, OFFICIAL } = require('../../src/host/claude-settings');
-  const vs = ({ global, workspace, prompt, installed = true } = {}) => ({ extensions: { getExtension: (id) => (installed && id === 'anthropic.claude-code' ? { extensionPath: '/x/anthropic.claude-code-2' } : undefined) },
+  const vs = ({ global, workspace, prompt, installed = true, remote } = {}) => ({ extensions: { getExtension: (id) => (installed && id === 'anthropic.claude-code' ? { extensionPath: '/x/anthropic.claude-code-2' } : undefined) },
+    env: { remoteName: remote },
     workspace: { isTrusted: true, getConfiguration: (section) => ({
     get: (k, d) => (section === OFFICIAL.section && k === OFFICIAL.noLoginPrompt && prompt !== undefined ? prompt : d),
     inspect: (k) => (section === OFFICIAL.section && k === OFFICIAL.wrapper ? { globalValue: global, workspaceValue: workspace } : undefined) }) } });
   assert.deepEqual([processWrapper(vs({ global: ' /opt/wrap ' })), processWrapper(vs({ workspace: '/repo/wrap' })), processWrapper(vs({ global: 3 })), processWrapper(vs())],
     ['/opt/wrap', '', '', ''], 'a folder\'s settings do not choose a program to run, as in Claude Code\'s extension');
-  assert.equal(processWrapper(vs({ global: '/Users/me/wrap', installed: false })), '', 'without Claude Code\'s extension the setting is not its machine setting, and is not read');
+  assert.equal(processWrapper(vs({ global: '/Users/me/wrap', installed: false, remote: 'ssh-remote' })), '', 'in a remote window without Claude Code\'s extension the setting is not its machine setting, and is not read');
   assert.deepEqual([loginPromptOff(vs({ prompt: true })), loginPromptOff(vs({ prompt: 'yes' })), loginPromptOff(vs())], [true, false, false]);
   const s = claudeSettings(vs({ global: '/opt/wrap', prompt: true }));
   assert.deepEqual([s.processWrapper, s.disableLoginPrompt], ['/opt/wrap', true]);

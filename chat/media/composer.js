@@ -141,20 +141,29 @@
     attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
     mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Add a file from this project to your message', section: 'Context', place: 1 },
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
+    bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
     history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
     model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
+    ultracode: { id: 'ultracode', label: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)', note: 'Run workflows', section: 'Model', place: 3 },
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged', description: '', section: 'Model', place: 6 },
+    /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], description: 'Install, enable, or disable plugins', section: 'Customize', place: 1 },
+    'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
     hooks: { id: 'hooks-config', label: 'Hooks', description: 'View and edit hooks', section: 'Customize', place: 3 },
     instructions: { id: 'instructions', label: 'Instructions', description: 'Edit CLAUDE.md files', note: 'CLAUDE.md files', section: 'Customize', place: 4 },
     memory: { id: 'memory', label: 'Memory', description: 'View and manage what Claude remembers about this project', note: 'What Claude remembers', section: 'Customize', place: 5 },
+    'output-style': { id: 'output-style', label: 'Output styles', description: 'Change response formatting style', note: 'Response format', section: 'Customize', place: 6 },
     permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
+    /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
+    terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
+    usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
   });
@@ -232,7 +241,8 @@
     const words = String(query || '').trim();
     const bySection = new Map(CLAUDE_SECTIONS.map((name) => [name, []]));
     for (const c of own) {
-      const a = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      const found = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      const a = found && (!found.only || found.only === agentName) ? found : null;
       if (a && a.filterOnly && !words) continue;
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
@@ -257,14 +267,16 @@
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
-     moved the highlight to it (`moved`) or typed the whole name of one of the page's own commands (`page`), which run
-     here; else `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu
-     only matches by part, or by its description, does not run another command. */
+     moved the highlight to it (`moved`) or typed the whole name, or one of the other names (`aliases`: /undo for
+     /rewind, /continue for Resume session), of one of the page's own commands (`page`), which run here; else
+     `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu only
+     matches by part, or by its description, does not run another command. */
   function slashEnter({ items, index, query, moved }) {
     const list = Array.isArray(items) ? items : [];
     if (moved && list[index]) return { pick: index };
     const q = String(query || '').toLowerCase();
-    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && c.name.toLowerCase() === q) : -1;
+    const named = (c) => c.name.toLowerCase() === q || (Array.isArray(c.aliases) && c.aliases.some((a) => typeof a === 'string' && a.toLowerCase() === q));
+    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && named(c)) : -1;
     return exact >= 0 ? { pick: exact } : { send: true };
   }
 
@@ -631,12 +643,13 @@
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
      image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
      one is, and
-     Mention file, which starts an @ in the box, where the agent reads files. Browse the web is left out: it needs Claude
-     in Chrome, which Agent Tower does not connect. */
-  function addMenu({ images = false, files = false, pdf = false, text = false } = {}) {
+     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
+     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js). */
+  function addMenu({ images = false, files = false, pdf = false, text = false, browser = false } = {}) {
     const out = [];
     if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
     if (files) out.push({ id: 'files', name: 'Mention file', hint: 'From this project', title: 'Add files or folders to your message', icon: 'mention' });
+    if (files && browser) out.push({ id: 'browser', name: 'Browse the web', hint: 'With Claude in Chrome', title: 'Let Claude use your browser for this message', icon: 'globe' });
     return out;
   }
 

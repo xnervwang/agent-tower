@@ -44,6 +44,7 @@
         "agentTower.chat.claude.channels",
         "agentTower.chat.claude.initialPermissionMode",
         "agentTower.chat.claude.allowDangerouslySkipPermissions",
+        "agentTower.chat.claude.processWrapper",
         "agentTower.chat.codex.channels"
       ]
     }
@@ -1781,6 +1782,17 @@
           "scope": "machine",
           "description": "Allow the Bypass permissions mode in Claude Code conversations, in which Claude can run dangerous commands without asking. Use it only in a sandbox with no internet access."
         },
+        "agentTower.chat.claude.processWrapper": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Start Claude Code through the program at this path, for example to run it in a container or to sign it in your own way. A channel of `#agentTower.chat.claude.channels#` that names no program starts this one instead, with the path of the claude program it would have started as the first argument, if one was found. When this is empty, Claude Code's own `claudeCode.claudeProcessWrapper` setting is used, except in a remote window without Claude Code's extension."
+        },
+        "agentTower.chat.claude.disableLoginPrompt": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Never show the card that asks you to sign in to Claude Code. Use this when Claude Code signs in another way, such as through a cloud provider. When you have not set this, Claude Code's own `claudeCode.disableLoginPrompt` setting is used."
+        },
         "agentTower.chat.codex.channels": {
           "type": "array",
           "items": {
@@ -2364,8 +2376,26 @@
         "aliases": ["Codex Rules"],
         "extensions": [".rules"],
         "configuration": "./chat/syntaxes/codex-rules.configuration.json"
+      },
+      {
+        "id": "claude-wrapped-text",
+        "aliases": ["Plain Text (wrapped)"]
+      },
+      {
+        "id": "claude-changed-parts",
+        "aliases": []
       }
     ],
+    "configurationDefaults": {
+      "[claude-wrapped-text]": {
+        "editor.wordWrap": "on",
+        "editor.unicodeHighlight.ambiguousCharacters": false,
+        "editor.unicodeHighlight.invisibleCharacters": false
+      },
+      "[claude-changed-parts]": {
+        "editor.lineNumbers": "off"
+      }
+    },
     "walkthroughs": [
       {
         "id": "agentTower.chatWalkthrough",

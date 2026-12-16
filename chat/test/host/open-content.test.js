@@ -5,14 +5,14 @@
 'use strict';
 /*
  * Tests for a tool call's IN or OUT opened in an editor, as the Claude Code panel opens one: a read-only document named
- * after the call, a line of text or a command with its lines wrapped, and the page's box that opens it only while it
- * shows part of its text.
+ * after the call, in the panel's Plain Text (wrapped) when it is a line of text or asks to wrap, and the page's box that
+ * opens it only while it shows part of its text.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { openContent, wraps, SCHEME } = require('../../src/host/open-content');
+const { openContent, wraps, SCHEME, WRAPPED_TEXT } = require('../../src/host/open-content');
 const P = require('../../media/chat.js');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -21,49 +21,55 @@ const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'ut
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 
-function fakeVscode(wordWrap = 'off') {
-  const seen = { providers: [], opened: [], shown: [], ran: [] };
+function fakeVscode(guessed = 'plaintext') {
+  const seen = { providers: [], opened: [], shown: [], set: [] };
   let provide = null;
   const vscode = {
     Uri: { from: (o) => ({ ...o, toString: () => `${o.scheme}:${o.path}?${o.query}` }) },
     workspace: {
       registerTextDocumentContentProvider: (scheme, p) => { seen.providers.push(scheme); provide = p; return { dispose() {} }; },
-      openTextDocument: async (uri) => { seen.opened.push(uri); return { uri, languageId: 'plaintext', text: provide ? provide.provideTextDocumentContent(uri) : '' }; },
-      getConfiguration: (section) => ({ get: (k, d) => (section === 'editor' && k === 'wordWrap' ? wordWrap : d) }),
+      openTextDocument: async (uri) => { seen.opened.push(uri); return { uri, languageId: guessed, text: provide ? provide.provideTextDocumentContent(uri) : '' }; },
     },
-    commands: { executeCommand: async (id) => { seen.ran.push([id, seen.shown.length]); } },
-    window: { showTextDocument: async (doc, opts) => { seen.shown.push([doc.text, opts]); } },
+    languages: { setTextDocumentLanguage: async (doc, id) => { seen.set.push([doc.text, id]); return { ...doc, languageId: id }; } },
+    window: { showTextDocument: async (doc, opts) => { seen.shown.push([doc.text, doc.languageId, opts]); } },
   };
   return { vscode, seen };
 }
 
-test('a line of text or a command wraps; text of several lines does not', () => {
+test('a line of text, or a text asked to wrap, wraps; text of several lines does not', () => {
   assert.equal(wraps('ls -la /tmp'), true);
   assert.equal(wraps('one\ntwo'), false);
-  assert.equal(wraps('one\ntwo', true), true, 'a command wraps whatever its lines');
+  assert.equal(wraps('one\ntwo', true), true, 'asked to wrap, it wraps whatever its lines');
   assert.equal(wraps('one\n\n'), true, 'blank lines at its end do not count');
 });
 
-test('it opens a read-only document named after the call, its editor wrapping lines when it wraps', async () => {
+test('it opens a read-only document named after the call, in Plain Text (wrapped) when it wraps', async () => {
   const { vscode, seen } = fakeVscode();
   const subs = [];
   assert.equal(await openContent(vscode, { title: 'Bash IN', text: '{"command":"ls"}', subscriptions: subs }), true);
   assert.equal(await openContent(vscode, { title: 'Read OUT', text: 'a\nb\nc' }), true);
+  assert.equal(await openContent(vscode, { title: 'Agent OUT', text: 'a\nb', wraps: true }), true);
   assert.deepEqual(seen.providers, [SCHEME], 'one provider, for every document');
   assert.equal(subs.length, 1);
   assert.match(seen.opened[0].path, /^\/Bash IN \([a-z0-9]{1,6}\)$/);
-  assert.deepEqual(seen.shown.map((s) => [s[0], s[1].preview]), [['{"command":"ls"}', true], ['a\nb\nc', true]]);
-  assert.deepEqual(seen.ran, [['editor.action.toggleWordWrap', 1]], 'word wrap turned on in the editor of the one line, once it shows');
-  const on = fakeVscode('on');
-  await openContent(on.vscode, { title: 'x', text: 'one line' });
-  assert.deepEqual(on.seen.ran, [], 'already on: left as it is');
+  assert.deepEqual(seen.shown.map((s) => [s[0], s[1], s[2].preview]),
+    [['{"command":"ls"}', WRAPPED_TEXT, true], ['a\nb\nc', 'plaintext', true], ['a\nb', WRAPPED_TEXT, true]],
+    'the one line and the text asked to wrap in the wrapped language before they show; the lines as plain text');
+  const guessed = fakeVscode('python');
+  await openContent(guessed.vscode, { title: 'x', text: '#!/usr/bin/env python', wraps: true });
+  assert.deepEqual(guessed.seen.set, [], 'a text the editor took for another language keeps it');
   assert.equal(await openContent(vscode, { title: 'x', text: '' }), false, 'nothing to open');
   assert.equal(await openContent(vscode, { title: 'a/b', text: 'z' }), true);
-  assert.match(seen.opened[2].path, /^\/a b \(/, 'a slash in the title is no folder');
+  assert.match(seen.opened[3].path, /^\/a b \(/, 'a slash in the title is no folder');
 });
 
-test('the extension contributes no configuration defaults, with which VS Code registers none of its settings', () => {
-  assert.equal(PKG.contributes.configurationDefaults, undefined);
+test('the extension contributes the Claude Code panel\'s two languages and their defaults, under the panel\'s ids', () => {
+  assert.deepEqual(PKG.contributes.languages.filter((l) => l.id.startsWith('claude-')),
+    [{ id: 'claude-wrapped-text', aliases: ['Plain Text (wrapped)'] }, { id: 'claude-changed-parts', aliases: [] }]);
+  assert.deepEqual(PKG.contributes.configurationDefaults, {
+    '[claude-wrapped-text]': { 'editor.wordWrap': 'on', 'editor.unicodeHighlight.ambiguousCharacters': false, 'editor.unicodeHighlight.invisibleCharacters': false },
+    '[claude-changed-parts]': { 'editor.lineNumbers': 'off' },
+  });
 });
 
 test('the page opens a box that shows part of its text, and the panel opens the call\'s input or output', () => {
