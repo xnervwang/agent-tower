@@ -51,7 +51,8 @@ test('Cmd+Shift+Esc opens a new conversation tab from anywhere, the terminal too
     "isWorkspaceTrusted && (activeCustomEditorId == 'agentTower.chat.chat' || !agentTower.chat.otherChatLast)",
     'isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus && !isMac',
   ]);
-  assert.deepEqual(fresh[1].args.commands, [{ command: 'agentTower.chat.newConversationFromPage', args: { where: 'tab' } }]);
+  /* As the Claude Code panel's Open in New Tab key, it sets agentTower.chat.preferredLocation to panel. */
+  assert.deepEqual(fresh[1].args.commands, [{ command: 'agentTower.chat.newConversationFromPage', args: { where: 'tab', setsPreferredLocation: true } }]);
 });
 
 test("from an editor with lines selected, Cmd+Esc puts them in the message box as an @ reference before it focuses the box", () => {
