@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * A Codex conversation's tab carries Agent Tower's mark for Codex with the state dot Codex Plus draws on its tabs: green
- * while a turn runs, a green ring while only its background work runs, red while it waits for the user, a question in
- * its plan after the user's last message included once the turn is over, and none once it has stopped
- * (src/host/logo.js tabIcons, src/host/plan-asks.js dotOf, index.js iconFor by the conversation's engine).
+ * A Codex conversation's tab, while Codex's official extension is not installed, carries Agent Tower's mark for Codex
+ * with the state dot Codex Plus draws on its tabs: green while a turn runs, a green ring while only its background work
+ * runs, red while it waits for the user, a question in its plan after the user's last message included once the turn is
+ * over, and none once it has stopped (src/host/logo.js tabIcons, src/host/plan-asks.js dotOf, index.js iconFor by the
+ * conversation's engine). With the official extension installed it carries Codex's own logo (official-tab-icons.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -40,6 +41,6 @@ test("a Codex tab's icons are Codex's mark with the dot of each state", () => {
 
 test('the tab icon is chosen by the conversation\'s own engine, so a Codex tab gets the Codex set', () => {
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(INDEX, /const engine = \(s && backend\.engineOf\(s\.sessionId\)\) \|\| 'opencode';\n\s*if \(!iconSets\.has\(engine\)\) \{\n\s*const files = tabIcons\(context\.extensionPath, context\.globalStorageUri\.fsPath, engine\);/);
-  assert.match(INDEX, /return set\[dotOf\(activity, planAsks\.asks\(s\)\)\];/);
+  assert.match(INDEX, /const set = iconSetOf\(\(s && backend\.engineOf\(s\.sessionId\)\) \|\| 'opencode'\);/);
+  assert.match(INDEX, /return set \? set\[dotOf\(activity, planAsks\.asks\(s\)\)\] : undefined;/);
 });
