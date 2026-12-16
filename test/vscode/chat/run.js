@@ -3639,6 +3639,10 @@ async function main() {
     if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t7-bg-map')) await require('./lib/t7-bg-map').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-mcp')) await require('./lib/t1-menu-mcp').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
