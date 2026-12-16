@@ -21,6 +21,10 @@
  * Held notice's tab opens by itself with the reply of the turn the agent began for the end: the host did not let go
  * of it before that turn began. Held long's does too, with its work having run on for more than 90 seconds after the
  * reload, without Retry being pressed.
+ *
+ * While the host runs them after the reload, the session list's row and the tab's icon of each have the dot of what it
+ * does there, as before the reload: Held busy's turn the green dot, Held long's background work the green ring, each
+ * looked at once its tab has shown it. Once all four have opened here and are idle, rows and icons have no dot.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,6 +38,10 @@ const RUNS_WORK = 'Running work in the background in the Agent Tower background 
 const NOTICE_TEXT = 'Use the shell tool to start the command "sleep 40" in the background for 40 seconds, and once it has ended reply on your own with only the word heldnoticed.';
 const LONG_TEXT = 'Use the shell tool to start the command "sleep 150" in the background for 150 seconds, and once it has ended reply on your own with only the word heldlong.';
 const OTHER_WINDOW = /another VS Code window/;
+/* The session list row's dot (src/session-rules.js dotOf) and the tab icon's file (chat/src/host/logo.js tabIcons) for
+   what the host says a conversation does. */
+const LIST_DOT = { working: 'green', background: 'greenRing', waiting: 'red', stopped: 'none' };
+const TAB_ICON = { working: /\/tab-working-/, background: /\/tab-background-/, waiting: /\/tab-waiting-/, stopped: /\/tab-stopped-/ };
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, front } */
 async function run(t) {
@@ -61,6 +69,35 @@ async function run(t) {
   };
   const toasts = () => page.evaluate(() => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent)).catch(() => []);
   const pageOf = async (id) => { await front(`${SCHEME}${id}`); return frameWith(page, '#input', 30000, id); };
+  /* The image the tab row draws for the tab of conversation `id`, as test/vscode/chat/lib/tab-icons.js reads it. */
+  const iconOf = async (id) => {
+    const label = await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); return t ? t.label : "";', id).catch(() => '');
+    if (!label) return 'no tab';
+    return page.evaluate((l) => {
+      for (const el of document.querySelectorAll('.tabs-container .tab')) {
+        const n = el.querySelector('.label-name');
+        if (!n || !n.textContent.startsWith(l)) continue;
+        const icon = el.querySelector('.monaco-icon-label-iconpath');
+        return icon ? icon.style.backgroundImage : 'no icon element';
+      }
+      return `no tab labelled ${l}`;
+    }, label).catch((e) => e.message);
+  };
+  const list = require('./session-list').create({ page, call, until, sleep: t.sleep });
+  /* For each of `convs`: what the host says it does ('stopped' once it has let go of it), its session list row's dot and
+     its tab's icon. */
+  const dotsOf = async (convs) => {
+    if (!list.sl) await list.show();
+    const rows = (await list.rows().catch(() => null)) || [];
+    const out = [];
+    for (const c of convs) {
+      const h = await held(c.id);
+      const r = rows.find((x) => x.id === c.id && x.section !== 'closed');
+      out.push({ host: h.length ? h[0].state : 'stopped', dot: r ? r.dot : 'no row', icon: await iconOf(c.id) });
+    }
+    return out;
+  };
+  const agree = (d) => d.every((x) => Object.prototype.hasOwnProperty.call(LIST_DOT, x.host) && x.dot === LIST_DOT[x.host] && TAB_ICON[x.host].test(x.icon));
   /* The page of `id` once `test` holds for what it shows ({ f, s }), found again each time: a tab whose conversation
      opens here once the host has let go of it gets a page of its own in place of the one that showed its history. */
   const settled = (id, test, ms) => until(async () => {
@@ -119,7 +156,11 @@ async function run(t) {
       "Held busy's restored tab shows its history under a banner saying it runs in the Agent Tower background process, its message box out of use, and the host goes on with its turn",
       { page: waiting || (f && await look(f)), host: hostNow });
     check(!!waiting && !OTHER_WINDOW.test(waiting.text) && !/could not be opened/.test(waiting.text), 'the tab does not say it is open in another VS Code window, nor that it could not be opened', waiting && waiting.text.slice(0, 600));
+    const busyDot = waiting ? await until(async () => { const d = await dotsOf([busy]); return d[0].host === 'working' && agree(d) ? d : null; }, 15000) : null;
+    check(!!busyDot, "while its turn runs in the host, Held busy's session list row and tab icon have the green dot of a turn, as before the reload", busyDot || await dotsOf([busy]));
     await page.mouse.move(2, 450);
+    await shot('hh5-held-dots', { features: ['background conversations', 'runs in the background process', 'session list', 'tab icons'],
+      expect: `The Conversations list in the side bar beside the chat tab "Held busy" in front, after the window reloaded with agentTower.chat.runInBackground off. In the list, the rows "Held idle", "Held busy", "Held notice" and "Held long" each have the blue stripe of a conversation open here. The logo at the start of "Held busy" has a solid green dot at its top right, as does the logo on its tab; "Held long"'s row logo has a green ring (a hollow green circle) there, and "Held notice"'s has one while its 40-second command still runs. "Held idle" has no dot.` });
     await shot('hh1-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
       expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and takes no input. Nothing says "another VS Code window" or "could not be opened".` });
 
@@ -133,6 +174,8 @@ async function run(t) {
         `${c === notice ? 'Held notice' : 'Held long'}'s restored tab shows its history under a banner saying it runs work in the background in the Agent Tower background process, and the host goes on with it`,
         { page: s || (g && await look(g)), host: h });
     }
+    const longDot = await until(async () => { const d = await dotsOf([long]); return d[0].host === 'background' && agree(d) ? d : null; }, 15000);
+    check(!!longDot, "while its command runs in the host, Held long's session list row and tab icon have the green ring of background work, as before the reload", longDot || await dotsOf([long]));
 
     // HH5. Held idle's tab opens at once, the host having let go of it, and a message there is answered.
     await front(`${SCHEME}${idle.id}`);
@@ -190,6 +233,10 @@ async function run(t) {
       expect: `The chat tab "Held long" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${LONG_TEXT}", a row for the command "sleep 150" and the reply "started", the line "OpenCode started this turn on its own, for a background subagent or command." in italics and under it the reply "heldlong", then "Reply with only the word heldlonger." and the reply "heldlonger". The message box is in use (not dimmed).` });
     const toldLater = (await toasts()).filter((x) => OTHER_WINDOW.test(x));
     check(!toldLater.length, 'nor does one after Held notice and Held long opened', toldLater);
+
+    // HH9. Opened here and idle, each one's row and tab icon have no dot, as this window gives it.
+    const idleDots = await until(async () => { const d = await dotsOf([idle, busy, notice, long]); return d.every((x) => x.host === 'stopped') && agree(d) ? d : null; }, 20000);
+    check(!!idleDots, "once all four have opened here and are idle, their rows and tab icons have no dot", idleDots || await dotsOf([idle, busy, notice, long]));
   } finally {
     for (const id of ids.filter(Boolean)) {
       await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', id).catch(() => {});
