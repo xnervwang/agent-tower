@@ -603,7 +603,8 @@ function createEngine(ctx = {}) {
    * Whether process `p` (an openProcesses() entry of conversation `id`, in the Claude Code folder of `env`) is idle, as
    * Claude Code Plus tells one (its src/duplicates.js): its record has said `idle` for PROC_IDLE_MS, and the transcript
    * it writes, the copy in its own folder, has not changed for as long. One of another machine is not. For the
-   * supervisors' stop of an idle process whose window is gone (src/supervisors/window.js).
+   * supervisors' stop of an idle process whose window is gone (src/supervisors/process-stop.js autoStop, which a window
+   * and the conversation host both run).
    */
   const idleProcess = (id, p, env) => {
     if (!p || p.machine || p.status !== 'idle' || !(clock() - (Number(p.statusUpdatedAt) || 0) > PROC_IDLE_MS)) return false;
