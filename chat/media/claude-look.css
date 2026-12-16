@@ -688,6 +688,10 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-status-box:not(.cl-
 body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box {
   padding-right: 16px;
 }
+/* Sandbox as wide as the panel's new look sizes that dialog: 600px, or the view less 32px where that is narrower. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box {
+  width: min(600px, calc(100vw - 32px));
+}
 body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-head,
 body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-sandbox-box > .cl-dialog-head {
   margin-right: -4px;
