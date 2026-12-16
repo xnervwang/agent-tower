@@ -258,6 +258,7 @@ body.cx-tl #log .cx-num .cx-place {
     animation: cx-sweep 3s steps(48, end) infinite;
   }
   body:not(.vscode-reduce-motion) .cx-line-label.cx-shimmer,
+  body:not(.vscode-reduce-motion) .cx-recourse-label.cx-shimmer,
   body:not(.vscode-reduce-motion) .cx-shimmer .tool-name,
   body:not(.vscode-reduce-motion) .cx-shimmer .tool-summary {
     color: transparent !important;
@@ -1676,4 +1677,96 @@ body.cx-tl #log .tool.tl.cx-autodeclined > .tool-head > .tool-summary {
 }
 .cx-why-text {
   color: color-mix(in srgb, var(--vscode-foreground) 60%, transparent);
+}
+
+/* Codex's safer suggestions after a request it refused, as Codex's page draws them in the turn: the row is no row of
+   the timeline, its head and body put away; while they are made, a grey status line with its sign; then the explanation,
+   Codex's words before the choices in the reply's own colour, and the choices one under another, each an arrow and its
+   label underlined with dots, which takes the link's colour under the pointer. */
+body.cx-tl #log .tool.other.cx-recourse > .tool-head,
+body.cx-tl #log .tool.other.cx-recourse > .tool-body,
+body.cx-tl #log .tool.other.cx-recourse > .meta {
+  display: none;
+}
+body.cx-tl #log .tool.tl.other.cx-recourse {
+  padding-left: 0;
+}
+body.cx-tl #log .tool.tl.other.cx-recourse::before,
+body.cx-tl #log .tool.tl.other.cx-recourse::after {
+  display: none;
+}
+.cx-recourse-box {
+  color: var(--vscode-foreground);
+  line-height: 1.5;
+}
+.cx-recourse-box[hidden] {
+  display: none;
+}
+.cx-recourse-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--muted);
+}
+.cx-recourse-loading .codicon {
+  font-size: 14px;
+  flex: none;
+}
+.cx-recourse-text {
+  margin: 0;
+}
+.cx-recourse-text a.cx-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cx-recourse-more {
+  padding-top: 12px;
+}
+.cx-recourse-intro {
+  font-weight: 500;
+}
+.cx-recourse-list {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.cx-recourse-choice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--muted);
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 2px;
+}
+.cx-recourse-choice:hover,
+.cx-recourse-choice:focus-visible {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+}
+.cx-recourse-choice:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+.cx-recourse-choice[aria-disabled="true"] {
+  cursor: default;
+}
+.cx-recourse-choice[aria-disabled="true"]:hover {
+  color: inherit;
+}
+.cx-recourse-arrow {
+  display: inline-flex;
+  align-self: center;
+  width: 1.5rem;
+}
+.cx-recourse-arrow .codicon {
+  font-size: 13px;
+}
+.cx-recourse-choice:not([aria-disabled="true"]):hover .cx-recourse-arrow .codicon {
+  transform: translateX(2px);
 }

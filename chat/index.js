@@ -968,6 +968,8 @@ function start(context, log, gate, channel, core) {
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
     /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
     if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
+    /* A new chat from a safer suggestion after a request Codex refused (src/host/codex-timeline.js recoursePage). */
+    if (cxComposer) require('./src/host/codex-timeline').recoursePage(cxComposer, { vscode, post: (m) => chat.post(m), recourse: recourseFrom(entry.id), log });
     /* The answers to the model's questions in a reply, sent at once (src/host/codex-ask.js). */
     if (cxComposer) require('./src/host/codex-ask').answerPage(cxComposer, { conversation: conv, post: (m) => chat.post(m), log });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
@@ -1439,6 +1441,19 @@ function start(context, log, gate, channel, core) {
     if (f.cwd) folders.set(f.id, f.cwd);
     log(`branched ${id} through turn ${turnId} as ${f.id}`);
     return openSession(f.id);
+  }
+
+  /* What a Codex page's safer suggestions go on with in a new chat (src/host/codex-timeline.js recourseFollow): a copy
+     of conversation `id` from before a turn, opened in a tab of its own, sent a message once it is open. */
+  function recourseFrom(id) {
+    return {
+      fork: (turnId) => backend.forkBefore(id, turnId),
+      made: (f) => { titleRecords.noteCreated(f.id); if (f.cwd) folders.set(f.id, f.cwd); log(`forked ${id} from before a refused turn as ${f.id}`); },
+      open: (copyId) => openSession(copyId),
+      ready: (copyId) => manager.has(copyId),
+      onChange: (fn) => manager.onDidChange(fn),
+      send: (copyId, text, extra) => deliverHere(copyId, text, extra),
+    };
   }
 
   /* The folder of conversation `id` as this window knows it, for the paths a confirmation lists. */

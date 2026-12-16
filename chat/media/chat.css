@@ -7786,6 +7786,28 @@ body details.reasoning .elapsed:has(+ .call-figures) {
 body details.reasoning > summary > .call-figures {
   margin-right: 8px;
 }
+/* A thinking row where the new look puts one: its dot 29.25px below your message's box, 24px below an open call's box
+   (past a request answered on that call) and 30.25px below a reply's words. The row is 30px high, so the next call's
+   dot is 30px below its dot and a remark's 40px; a reply's words, which start 10px into their row, 30.25px. A Codex
+   page keeps Codex's room. */
+body:not([data-agent="Codex"]) details.reasoning.tl {
+  padding-bottom: 5.5px;
+}
+body:not([data-agent="Codex"]) details.reasoning.tl[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
+  padding-bottom: 10.25px;
+}
+body:not([data-agent="Codex"]) .msg.user + details.reasoning.tl {
+  margin-top: 6.75px;
+}
+body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] + details.reasoning.tl,
+body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] + [hidden] + details.reasoning.tl {
+  margin-top: -2.4px;
+}
+body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
+  margin-top: 7.8px;
+}
 /* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
 body .tool.tl:not(.msg.reply) > .meta {
   display: block;

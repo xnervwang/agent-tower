@@ -56,6 +56,27 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   {
+    /* The runner itself cannot be started (its Node is not there): the host's log says so, naming the program. */
+    const said = [];
+    const broken = createRunners({ d: dirs(tmp('runner-start-error-node')), node: path.join(base, 'no-node'), log: (l) => said.push(l) });
+    await events(broken.spawn(process.execPath, ['-e', '0'], { cwd: base, env: process.env }));
+    eq(said.some((l) => /^node \(runner [0-9a-f]+\) did not start after \d+ ms: spawn .*no-node ENOENT$/.test(l)), true,
+      "a runner that cannot be started is in the host's log, with its program, the runner and how long it was waited for");
+  }
+
+  {
+    /* Its start fails once: the host does not go on looking for it as started and fail it again when the wait is over. */
+    const quick = createRunners({ d: dirs(tmp('runner-start-error-once')), node: path.join(base, 'no-node'), log: () => {}, startMs: 300 });
+    const child = quick.spawn(process.execPath, ['-e', '0'], { cwd: base, env: process.env });
+    const got = [];
+    child.on('error', () => got.push('error'));
+    child.on('exit', () => got.push('exit'));
+    child.on('close', () => got.push('close'));
+    await new Promise((r) => setTimeout(r, 1500));
+    eq(got, ['error', 'exit', 'close'], 'a runner that cannot be started fails its program once: one error, one exit and one close, none again once the wait for it is over');
+  }
+
+  {
     const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
     const engine = createEngine({ channels: () => [{ name: 'Bad', program: noInterp, args: [], env: {} }], env: { PATH: path.join(base, 'empty-path') },
       home: tmp('runner-start-error-home'), storageDir: tmp('runner-start-error-store'), spawn: runners.spawn, log: () => {} });
