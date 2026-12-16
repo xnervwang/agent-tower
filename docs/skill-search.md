@@ -54,7 +54,7 @@ Turning search off leaves the note in the conversation's context. You can turn s
 | --- | --- | --- |
 | Command note | With your first message after search turns on, and again after each compaction while search is on | About 270 characters plus the command, about 420 characters in total; on Windows, 58 more for a sentence on PowerShell |
 | `skill-search` name and one-line description in the agent's skill list | In Claude Code and Codex, every conversation that loads the work plan plugin, because the skill comes with the plugin; Codex lists the description only when its `omit_skill_descriptions` feature is off, and by default it is on. In OpenCode, only while `agentTower.skillSearch` is `on`. | About 235 characters for the description |
-| Search results | Each time the model runs a search | 1,000 to 2,000 characters for five matches |
+| Search results | Each time the model runs a search | Up to five matches, each with its name, its file's path and up to 300 characters of its description |
 | Full `skill-search` text | Only when the model loads the `skill-search` skill itself | About 2,500 to 2,600 characters, not counting the header with the skill's name and description |
 
 ## Where search data is stored
