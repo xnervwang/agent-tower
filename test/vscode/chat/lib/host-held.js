@@ -14,6 +14,7 @@
  * message typed there is answered. No page and no notice says it is open in another VS Code window. The setting stays
  * off, as the run has it.
  */
+const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -23,9 +24,9 @@ const BUSY_TEXT = 'Wait 45 seconds, then reply with only the word heldlate.';
 const RUNS_THERE = 'Running in the Agent Tower background process';
 const OTHER_WINDOW = /another VS Code window/;
 
-/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front } */
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, front } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, frameWith, reload, home, chatUris, front } = t;
+  const { page, call, ext, check, shot, until, frameWith, reload, home, chatHome, chatUris, front } = t;
   const { setting } = require('./window').helpers(call);
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
@@ -40,6 +41,13 @@ async function run(t) {
     return { banner: b && b.offsetParent ? b.textContent : '', inert: document.getElementById('composer').inert === true, log: document.getElementById('log').textContent,
       status: document.body.dataset.status || '', text: document.body.innerText };
   }).catch((e) => ({ error: e.message }));
+  /* How many events the fake backend's record of `id` holds (chat/test/vscode/fake-backend.js): for a failure, whether
+     the conversation's turns are in the record its engine here reads. */
+  const recorded = (id) => {
+    let r = null;
+    try { r = (JSON.parse(fs.readFileSync(path.join(chatHome || '', 'fake-backend.json'), 'utf8')).sessions || {})[id] || null; } catch (e) { return `unread: ${e.message}`; }
+    return r && Array.isArray(r.events) ? r.events.length : null;
+  };
   const toasts = () => page.evaluate(() => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent)).catch(() => []);
   const pageOf = async (id) => { await front(`${SCHEME}${id}`); return frameWith(page, '#input', 30000, id); };
   /* The page of `id` once `test` holds for what it shows ({ f, s }), found again each time: a tab whose conversation
@@ -97,7 +105,7 @@ async function run(t) {
     const open = opened && opened.s;
     f = opened && opened.f;
     const idleHeld = await held(idle.id);
-    check(!!open && idleHeld.length === 0, "Held idle's restored tab opens it here at once: no banner, its message box in use, and the host has let go of it", { page: open || await lookAt(idle.id), host: idleHeld });
+    check(!!open && idleHeld.length === 0, "Held idle's restored tab opens it here at once: no banner, its message box in use, and the host has let go of it", { page: open || await lookAt(idle.id), host: idleHeld, recorded: recorded(idle.id) });
     const idleSaid = open ? await (async () => { await say(f, 'Reply with only the word heldagain.'); return answered(f, 'heldagain'); })() : null;
     check(!!idleSaid, 'a message typed there is answered');
 
@@ -108,7 +116,7 @@ async function run(t) {
     f = done && done.f;
     const busyHeld = await held(busy.id);
     check(!!after && busyHeld.length === 0, "once its turn has run to its end there, Held busy's tab opens it here by itself with the turn's reply, and the host has let go of it",
-      { page: after || await lookAt(busy.id), host: busyHeld });
+      { page: after || await lookAt(busy.id), host: busyHeld, recorded: recorded(busy.id) });
     const busySaid = after ? await (async () => { await say(f, 'Reply with only the word heldnext.'); return answered(f, 'heldnext'); })() : null;
     check(!!busySaid, 'and a message typed there is answered');
     const told = (await toasts()).filter((x) => OTHER_WINDOW.test(x));
