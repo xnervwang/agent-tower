@@ -1553,6 +1553,11 @@ body.vscode-high-contrast .exit-code {
 .perm-title .tool-name {
   font-weight: 700;
 }
+/* The file Claude Code's request names, in the editor's font at the title's size (chat.js, the permission's heading). */
+.perm-title .perm-file {
+  font-family: var(--mono);
+  font-size: inherit;
+}
 .perm-title .perm-summary {
   font-weight: 400;
 }
@@ -8413,8 +8418,11 @@ body .permission:not(.settled) .perm-actions button[data-decision]:hover {
   border-color: transparent;
   background: var(--at-fill-hover);
 }
+/* Claude Code's card lights the answer marked primary, which follows the focus (chat.js paintLit), the pointer over
+   it too; any other card its first. */
 body .permission:not(.settled) .perm-actions button.primary,
-body .permission:not(.settled) .perm-actions > button[data-decision]:first-child {
+body .permission:not(.settled) .perm-actions:not([data-lit]) > button[data-decision]:first-child,
+body .permission:not(.settled) .perm-actions[data-lit] > button.primary[data-decision] {
   border-color: var(--at-main-button-fill);
   background: var(--at-main-button-fill);
   color: var(--at-main-button-text);
@@ -8521,6 +8529,23 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 .perm-diff.not-applied .diff-sign {
   color: var(--muted);
+}
+/* An unchanged line of that card's change stays on one row, cut with an ellipsis, while a line added or removed
+   wraps; a run of unchanged lines left out is said in quiet words (chat.js, the permission's cardDiff). */
+.perm-diff.cc-card .diff-row.d-ctx {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.perm-diff.cc-card .diff-row.d-ctx .diff-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.perm-diff.cc-card .diff-row.d-gap {
+  font-family: var(--vscode-font-family);
+  font-style: normal;
+}
+.perm-diff.cc-card .diff-row.d-gap::before {
+  content: none;
 }
 /* The menu of the places the second answer keeps its grant in, over the page under the underlined place, the place
    chosen checked at its right (claude-request-card.js openPlaceMenu). */

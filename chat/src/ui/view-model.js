@@ -2231,6 +2231,9 @@ function reduce(s, ev, now) {
         && sameRows(changeOf('edit', { oldString: typeof diff.before === 'string' ? diff.before : '', newString: diff.after }), call.change);
       const whole = texts && !ownStrings ? changeOfTexts(diff.path || req.path, diff.before, diff.after) : null;
       const change = whole || (call && call.change) || null;
+      /* Claude Code's card shows an Edit as the change of its own strings, as the Claude Code panel's does: the call's
+         change before the whole file's takes its place on the call's row. */
+      const editChange = s.engine === 'claude' && req.tool === 'Edit' && whole && call && call.change && call.change.kind === 'edit' ? call.change : null;
       /* What the call says it does: the request's own description, or else that of the call it asks for. */
       const described = typeof req.description === 'string' && req.description.trim() ? req.description.trim() : (call && call.description) || '';
       /* The subagent that asks: as the engine names it, else the running one whose own call the request is for. */
@@ -2239,6 +2242,7 @@ function reduce(s, ev, now) {
         kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
         request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
+        ...(editChange ? { editChange } : {}),
         ...(asking ? { toolItem: asking } : {}),
         ...(from ? { subagent: from } : {}),
         ...(!from && !named && typeof ev.toolId === 'string' && ev.toolId ? { forCall: ev.toolId } : {}),

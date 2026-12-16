@@ -10,9 +10,11 @@
  *
  * - A request to edit or write a file (fileCard). Its change keeps one unchanged line with text beside each change:
  *   the unchanged lines before the first change and after the last are left out, and a longer run between two changes
- *   is one row, "N unchanged lines" (cardRows). Under the question go the file's folder and, for a write, what it does
- *   to the file: it creates the file, overwrites it or empties it, or, when the file could not be read, one of two
- *   (fileEffect); then the lines it adds and removes, unless the change is a whole new file.
+ *   is one row, "N unchanged lines" (cardRows). An edit shows the change of its own old and new strings, without line
+ *   numbers; a write the change it makes to the file, numbered. A line removed is marked with a minus sign (signOf).
+ *   Under the question go the file's folder and, for a write, what it does to the file: it creates the file,
+ *   overwrites it or empties it, or, when the file could not be read, one of two (fileEffect); then the lines it adds
+ *   and removes, unless the change is a whole new file.
  * - Changes of it rejected one at a time in its diff tab: the host says how many of Claude's changes there are
  *   (`total`) and how many were rejected, with the change that is left (a 'diffReview' message, reviewOf). The card
  *   then says so (reviewNote) and shows what is left, its own lines counted; Show Claude's version shows the change
@@ -21,7 +23,8 @@
  * - Where the second answer keeps its grant: a menu of the places the request offers, in the panel's order and words,
  *   the place chosen checked (menuPlaces, openPlaceMenu).
  * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
- *   answer (entersAnswer, highlighted).
+ *   answer (entersAnswer, highlighted). The answer highlighted is the one the focus was last on, as the panel lights
+ *   the answer it has the focus on and keeps it lit after the focus leaves (litAnswer).
  */
 (function (root, factory) {
   const api = factory();
@@ -100,15 +103,21 @@
     return dir(shown) || dir(p);
   }
 
+  /* A row of a change without its line numbers. */
+  const unnumbered = (r) => {
+    const { o, n, ...rest } = r;
+    return rest;
+  };
   /*
    * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
    * has them; `counts` { added, removed } or null; `note` what it says of a review (`review`, reviewOf's), with
    * `version` the words of its button ('' for none). After a review, Claude's change is not what Yes makes
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
-   * the button asks for it. `claudes` says the button has asked for Claude's change.
+   * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
+   * of its own old and new strings, which the card shows as Claude's change; an Edit's rows have no line numbers.
    */
-  function fileCard(req, change, review, claudes, inFolder) {
+  function fileCard(req, change, review, claudes, inFolder, own) {
     const r = req && typeof req === 'object' ? req : {};
     const tool = String(r.tool || '');
     if (!FILE_TOOLS.has(tool) || !r.path) return null;
@@ -116,8 +125,11 @@
     const all = !!note && review.rejected >= review.total;
     const rest = !!note && !all && !!review.change ? review.change : null;
     const theirs = !rest || !!claudes;
-    const base = theirs ? change : rest;
-    const shown = base ? { ...base, rows: cardRows(base.rows) } : null;
+    const edit = tool === 'Edit';
+    const asked = edit && own && Array.isArray(own.rows) && own.rows.length ? own : change;
+    const base = theirs ? asked : rest;
+    const rows = base ? cardRows(base.rows) : [];
+    const shown = base ? { ...base, rows: edit ? rows.map(unnumbered) : rows } : null;
     const whole = !base || (tool === 'Write' && base.kind === 'write');
     const counts = !whole && (!note || !theirs) && (base.added || base.removed) ? { added: base.added || 0, removed: base.removed || 0 } : null;
     return {
@@ -144,6 +156,12 @@
     const list = (Array.isArray(buttons) ? buttons : []).filter((b) => b && b.dataset && !b.hidden && !b.disabled);
     if (noYes && /^[123]$/.test(String(key))) return list.find((b) => b.dataset.decision === 'deny') || null;
     return list.find((b) => b.dataset.key === String(key)) || null;
+  }
+
+  /* The mark of a row of kind `k` in the card's change: a minus sign (U+2212) for a line removed, a plus for one
+     added, none for one unchanged. */
+  function signOf(k) {
+    return k === '-' ? '−' : k === '+' ? '+' : '';
   }
 
   /* The pieces of `counts` as the card writes them: "+2" and "−2", each only when it is not nought. */
@@ -264,11 +282,22 @@
     if (!active || active === body) return true;
     return !!box && active === box && !String(box.value == null ? '' : box.value).trim();
   }
-  /* The highlighted answer of a request's `buttons`: the first one shown that can be pressed, or null. */
+  const pressable = (b) => !!b && !!b.dataset && !!b.dataset.decision && !b.hidden && !b.disabled;
+  const lit = (b) => !!b.classList && typeof b.classList.contains === 'function' && b.classList.contains('primary');
+  /* The highlighted answer of a request's `buttons`: the one shown lit (class primary) that can be pressed, else the
+     first one shown that can be pressed, or null. */
   function highlighted(buttons) {
-    return (Array.isArray(buttons) ? buttons : []).find((b) => b && b.dataset && b.dataset.decision && !b.hidden && !b.disabled) || null;
+    const list = (Array.isArray(buttons) ? buttons : []).filter(pressable);
+    return list.find(lit) || list[0] || null;
+  }
+  /* The answer among `buttons` the card lights: the one whose decision is `focused`, the one the focus was last on,
+     while it is shown; else No once all of the change was rejected (`noYes`); else the first one shown; null for none.
+     One just pressed, and so disabled until the request is settled, stays lit. */
+  function litAnswer(buttons, focused, noYes) {
+    const list = (Array.isArray(buttons) ? buttons : []).filter((b) => !!b && !!b.dataset && !!b.dataset.decision && !b.hidden);
+    return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, fileCard, rejectsAll, keyedButton, countParts, plainGrant, menuPlaces, menuSpot,
-    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, MENU_ORDER, MENU_WORDS };
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS };
 }));
