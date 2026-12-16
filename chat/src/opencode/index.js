@@ -1538,7 +1538,9 @@ function createOpenCode(opts = {}) {
         q.resolve(action === 'accept' ? { action, content } : { action });
         const k = h.turnAsks.get(q.rpcId);
         if (k) { k.action = action; if (action === 'accept') k.content = content; }
-        emit([{ type: 'questionSettled', requestId, action }]);
+        /* The answer goes with it: a page drawn again from the events the conversation host keeps shows the form as
+           it was filled in. */
+        emit([{ type: 'questionSettled', requestId, action, ...(action === 'accept' ? { answer: { ...content } } : {}) }]);
         settleStatus();
         ownArm();
         saveAfter();
@@ -1649,7 +1651,8 @@ function createOpenCode(opts = {}) {
         if (k.kind === 'question') {
           const ev = { type: 'question', requestId: k.requestId, message: String(params.message || ''), schema: params.requestedSchema };
           if (typeof params.toolCallId === 'string' && params.toolCallId) ev.toolId = params.toolCallId;
-          emit(k.action ? [ev, { type: 'questionSettled', requestId: k.requestId, action: k.action }] : [ev]);
+          const given = k.action === 'accept' && k.content && typeof k.content === 'object' && !Array.isArray(k.content) ? { answer: { ...k.content } } : {};
+          emit(k.action ? [ev, { type: 'questionSettled', requestId: k.requestId, action: k.action, ...given }] : [ev]);
         } else {
           const r = m.permission(k.requestId, params.toolCall);
           const from = subagentOf(params.toolCall && params.toolCall.toolCallId);
@@ -1818,8 +1821,8 @@ function createOpenCode(opts = {}) {
   /* What session/list returned at the last listing, by the folder asked for ('' for all), for a listing that starts no
      OpenCode (listSessions). */
   const listed = new Map();
-  /* When the user last wrote in a listed conversation, from OpenCode's database, which a conversation not opened here
-     has no other way to say; one opened here keeps the later of the two. */
+  /* When the user last wrote in a listed conversation, when its last turn ended with a reply, and when it started,
+     from OpenCode's database, which session/list does not say; one opened here keeps the later of the first two. */
   const userTimes = createUserTimes({ log, open: opts.openDatabase });
   /* OpenCode 2's database, found once for each OpenCode in use: { key, file }, '' when there is none. */
   let dbOf = { key: null, file: '' };
@@ -1838,8 +1841,16 @@ function createOpenCode(opts = {}) {
     const file = await databaseFile();
     if (!file) return rows;
     const updated = new Map(sessions.map((x) => [x.sessionId, String(x.updatedAt || '')]));
-    const at = userTimes.read(file, rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' })));
-    for (const r of rows) if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
+    const keyed = rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' }));
+    const at = userTimes.read(file, keyed);
+    const replied = userTimes.replies(file, keyed);
+    /* When it started, which a supervisor's New conversations goes by; a row whose start is not known has none. */
+    const made = userTimes.created(file, rows.map((r) => r.id));
+    for (const r of rows) {
+      if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
+      if (replied.get(r.id) > r.lastReplyAt) r.lastReplyAt = replied.get(r.id);
+      if (made.get(r.id) > 0) r.createdAt = made.get(r.id);
+    }
     return rows;
   }
   /* The rows of `sessions` (session/list's) and of the conversations open here in folder `cwd` (any when ''). */

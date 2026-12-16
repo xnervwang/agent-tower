@@ -1409,7 +1409,7 @@ function createConversation(opts) {
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
-    if (missing && ch.wrapper) throw Object.assign(new Error(wrapperMissing(l.command)), { code: 'notFound' });
+    if (missing && ch.wrapper) throw Object.assign(new Error(wrapperMissing(l.command, ch.wrapperSetting)), { code: 'notFound' });
     if (missing) {
       throw Object.assign(new Error(ch.program ? `Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.`
         : `Claude Code could not be started: ${l.command} ${missing}. ${NOT_FOUND}`), { code: 'notFound' });

@@ -517,14 +517,23 @@ function contextDetailOf(ev) {
   const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents, ...(model ? { model } : {}) };
   return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
-/* What still holds of the agent's account once the context changed under it: the point where it compacts. */
+/* What still holds of the agent's account once the context changed under it: the window it counts in and the point
+   where it compacts. */
 function keptDetail(d) {
-  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
+  return d && (d.autoCompactAt || d.window) ? { used: 0, window: d.window || 0, autoCompactAt: d.autoCompactAt || 0, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
 }
+
+/* A model's id without the mark of the window it is offered with: Claude Code names the model of a reply
+   "claude-opus-5-5[1m]" where the one picked is "claude-opus-5-5". */
+const unmarked = (id) => String(id || '').replace(/\[[^\]]*\]$/, '');
 
 function contextPct(used, window) {
   return window > 0 && typeof used === 'number' ? Math.round((used / window) * 100) : null;
 }
+
+/* The window a reply's share of the context is of: the one the agent's own account names, where it gives one (Claude
+   Code counts in a window that may be less than the model's, as its ring does), else the turn's. */
+const shareWindow = (s, turn) => (s.contextDetail && s.contextDetail.window > 0 ? s.contextDetail.window : turn.contextWindow);
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -564,7 +573,7 @@ function callFigures(s) {
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
-    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
     model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
@@ -585,7 +594,7 @@ function callShares(s) {
   if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
   for (const it of s.items) {
     if (!it || it.kind !== 'tool' || it.turn !== turn.id || !it.callFacts) continue;
-    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, turn.contextWindow) }, s.engine), callFacts: null });
+    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine), callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
@@ -952,21 +961,25 @@ function takeLoose(s, loose) {
 const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
-   `phase`. A text item that holds a quiet reply carries `quiet: true`, and the page hides it. */
+   `phase`, unless the two name different replies of the model (replyId). A text item that holds a quiet reply carries
+   `quiet: true`, and the page hides it. */
 /* A thinking block without words shows as a row from this long on, as the Claude Code panel's new look draws one. */
 const THOUGHT_SHOWN_MS = 10000;
 
-function addDelta(s, kind, delta, at, phase = '') {
+function addDelta(s, kind, delta, at, phase = '', replyId = '') {
   if (!delta) return s;
   s = ensureTurn(s, at);
   const last = s.items[s.items.length - 1];
   const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
-  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
+  const sameReply = !replyId || !last || !last.replyId || last.replyId === replyId;
+  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
   /* A reply after one a hook closed (wentOn) starts without the blank line the agent put between its two messages. */
   const text = last && last.closed && last.turn === s.turn.id ? delta.replace(/^\n+/, '') : delta;
   if (!text) return s;
-  return append(s, { kind, turn: s.turn.id, at, text, ...quiet(text, null), ...(phase ? { phase } : {}) }).s;
+  return append(s, { kind, turn: s.turn.id, at, text, ...quiet(text, null), ...(phase ? { phase } : {}), ...(replyId ? { replyId } : {}) }).s;
 }
+/* The model's reply an event names (src/engines/contract.js replyId), '' for none. */
+const replyIdOf = (ev) => (typeof ev.replyId === 'string' && ev.replyId ? ev.replyId.slice(0, 200) : '');
 /* A Stop hook sent the agent on after its reply (a synthetic userMessage with `hook: true` and origin 'stop-hook'):
    what it says next is another reply, as Claude Code Plus draws it, and the hook's words are not drawn. */
 function hookWentOn(s, at) {
@@ -1072,8 +1085,8 @@ function endTurn(s, ev, at) {
     /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
     durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
     contextUsed: used || 0,
-    contextWindow: turn.contextWindow,
-    contextPct: contextPct(used, turn.contextWindow),
+    contextWindow: shareWindow(s, turn),
+    contextPct: contextPct(used, shareWindow(s, turn)),
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
@@ -2057,14 +2070,12 @@ function reduce(s, ev, now) {
     }
 
     case 'text': {
-      s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
-      /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after each
-         answer's first row: none when it follows the turn's thinking row, the first row of the same answer. */
+      s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev), replyIdOf(ev)), retry: null };
+      /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after the
+         delay of each row of the Claude Code panel, a row of words right after the thinking row of the same answer
+         included. */
       const last = s.items[s.items.length - 1];
-      if (last && last.kind === 'text' && last.rowModel == null) {
-        const prev = s.items[s.items.length - 2];
-        s = replace(s, last.id, { rowModel: prev && prev.kind === 'reasoning' && prev.turn === last.turn ? '' : rowModel(s) });
-      }
+      if (last && last.kind === 'text' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
       return s;
     }
 
@@ -2083,9 +2094,10 @@ function reduce(s, ev, now) {
         if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
         s = ensureTurn(s, at);
-        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s) }).s;
+        const reply = replyIdOf(ev);
+        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s), ...(reply ? { replyId: reply } : {}) }).s;
       }
-      s = { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
+      s = { ...addDelta(s, 'reasoning', ev.delta, at, '', replyIdOf(ev)), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
@@ -2121,6 +2133,7 @@ function reduce(s, ev, now) {
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
+        ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };
@@ -2236,7 +2249,7 @@ function reduce(s, ev, now) {
       const r = append(s, {
         kind: 'question', turn: s.turn.id, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
         fields: formFields(ev.schema), decision: settled, ...(settled ? { action: ev.settled } : {}), ...answer, ...questionWait(ev),
-        ...(call ? { toolId: call.toolId, summary: call.summary || '' } : {}),
+        ...(call ? { toolId: call.toolId, summary: call.summary || '', ...(call.replyId ? { replyId: call.replyId } : {}) } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         ...(suggestionOf(ev.suggestion) ? { suggestion: suggestionOf(ev.suggestion) } : {}),
       });
@@ -2321,8 +2334,13 @@ function reduce(s, ev, now) {
       return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
     }
 
-    case 'context':
-      return { ...s, contextDetail: contextDetailOf(ev) };
+    /* The account counts the context as it is when it answers, as a call's usage does when it comes: the head takes
+       whichever came last. After a compaction, which leaves the count of the call before it, the account's count
+       stands until a call counts again. */
+    case 'context': {
+      const d = contextDetailOf(ev);
+      return { ...s, contextDetail: d, ...(d && d.used > 0 ? { contextUsed: d.used } : {}) };
+    }
 
     case 'subagent':
       return onSubagent(s, ev, at);
@@ -2473,7 +2491,9 @@ function reduce(s, ev, now) {
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
-      const moved = s.model && s.model.id !== m.id;
+      /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
+         conversation names it with the mark while a turn runs and without it between turns. */
+      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id);
       return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 

@@ -143,6 +143,8 @@
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
     bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
+    /* Listed once the host offers a 'clear' command of the page's, which starts a new session in the page's place. */
+    clear: { id: 'clear-conversation', label: 'Clear session', description: 'Start a new session', note: 'Start a new session', section: 'Session', place: 3, only: CLAUDE },
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
     history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
     model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
@@ -163,6 +165,9 @@
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     'extension-settings': { id: 'general-config', label: 'General config', aliases: ['Extension settings'], description: 'Open extension settings', note: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
+    /* Listed while the host offers its 'chrome' command, which it does while the program offers Claude in Chrome to the
+       account (src/host/claude-chrome.js); it opens the Claude in Chrome dialog. */
+    chrome: { id: 'chrome-settings', label: 'Claude in Chrome', description: 'Open Claude in Chrome settings', section: 'Settings', place: 3 },
     usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
@@ -870,6 +875,15 @@
       background: [], detached: [], runs: [], subagents: [] };
   }
 
+  /* The map /workflows and /tasks open while the conversation has nothing in the background, as Claude Code's panel
+     opens its agent map then: this conversation's card alone, its dot as the conversation is (the page's `head`):
+     waiting for you, running, or idle. */
+  function soloMap(head = null) {
+    const h = head && typeof head === 'object' ? head : {};
+    const dot = h.status === 'waiting' ? 'waiting' : h.status && h.status !== 'idle' ? 'working' : 'stopped';
+    return { type: 'agentMap', shown: true, me: { title: typeof h.title === 'string' ? h.title : '', dot }, background: [], detached: [], runs: [], subagents: [] };
+  }
+
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
      any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
      wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
@@ -1016,7 +1030,8 @@
     if (!map || map.shown !== true) return '';
     const click = 'Click to open the agent map';
     if (failures > 0) return `An agent failed · ${click}`;
-    const working = listOf(map, 'subagents').filter(runsNow).length;
+    /* A subagent that handed back and waits on a command of its own (`parked`) is not at work. */
+    const working = listOf(map, 'subagents').filter((x) => runsNow(x) && x.parked !== true).length;
     if (working) return `${map.me && map.me.dot === 'waiting' ? 'An agent is waiting for your permission' : 'Agents are working'} · ${click}`;
     const tasks = listOf(map, 'background').filter(runsNow).length;
     return tasks ? `${tasks === 1 ? 'A background task is' : 'Background tasks are'} running · ${click}` : '';
@@ -1193,13 +1208,10 @@
        agents         the custom agents the agent describes to the model, largest first, at most MEMORY_ROWS:
                       { name, tokens }
        kinds          the lines by kind of token (head.contextBreakdown), when there is no breakdown by category
-       cost           "Cost so far: …", or ''
-       compact        null when the agent offers no compact command (`compact` false), else { disabled, title }:
-                      compacting waits for the turn to end
      `kfmt` and `pct` format a count and a share, as Agent Tower's kit (media/kit.js) does. */
   const MEMORY_ROWS = 5;
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
-  function contextBox(h, { compact = false, kfmt, pct } = {}) {
+  function contextBox(h, { kfmt, pct } = {}) {
     const k = typeof kfmt === 'function' ? kfmt : (n) => String(n);
     const share = typeof pct === 'function' ? pct : () => '';
     const head = h && typeof h === 'object' ? h : {};
@@ -1232,11 +1244,8 @@
       .map((p) => ({ label: p.label, since: typeof p.since === 'string' ? p.since : '', line: num(p.count) ? `Injected ${p.count} time${p.count === 1 ? '' : 's'}` : '',
         tokens: k(p.tokens), pct: window ? share(p.tokens, window) : '' }));
     const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
-    const busy = !!head.status && head.status !== 'idle';
     return {
       remaining, model: typeof d.model === 'string' && d.model ? d.model : head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, parts, memory, agents, kinds,
-      cost: head.costText ? `Cost so far: ${head.costText}` : '',
-      compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
     };
   }
 
@@ -1345,5 +1354,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, pasteAttaches, pasteTooLarge, PASTE_NAME };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
 }));

@@ -1,0 +1,76 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for src/host/claude-clear.js, Clear session on a Claude Code page: the new conversation that takes the page's
+ * place, in the sidebar's view or a tab of the same group, its folder and channel, the old tab closed, the question
+ * while a turn runs or waits for an answer, and the page command the extension gives a Claude Code page alone.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { createClaudeClear, ANSWER } = require('../../src/host/claude-clear');
+
+const ROOT = path.join(__dirname, '..', '..');
+const conversation = (over = {}) => ({ id: 'conv-41', cwd: '/w/project', options: () => [{ id: 'mode', value: 'default' }, { id: 'channel', value: 'Work' }], ...over });
+const tab = () => { const p = { viewColumn: 2, disposed: 0, dispose() { p.disposed++; } }; return p; };
+
+function setup({ state = null, answer = ANSWER, host = false, made = 'conv-42' } = {}) {
+  const asked = [];
+  const created = [];
+  const vscode = { window: { showWarningMessage: async (m, o, ...b) => { asked.push([m, o, b]); return answer; } } };
+  const c = createClaudeClear({ vscode, snapshot: () => state, asking: (s) => s.activity === 'waiting' && !(s.waitingFor && s.waitingFor.afterTurn),
+    goesOn: () => host, create: async (o) => { created.push(o); return made; } });
+  return { c, asked, created };
+}
+
+test('in a tab a new Claude Code conversation opens in the same group, folder and channel, and the old tab closes; nothing is asked while idle', async () => {
+  const s = setup({ state: { activity: 'stopped' } });
+  const p = tab();
+  assert.equal(await s.c.clear(conversation(), p), true);
+  assert.deepEqual(s.created, [{ engine: 'claude', where: 'tab', folder: '/w/project', waits: true, channel: 'Work', viewColumn: 2 }]);
+  assert.equal(p.disposed, 1);
+  assert.deepEqual(s.asked, []);
+});
+
+test('in the sidebar the new one takes the view, and the view is not closed', async () => {
+  const s = setup();
+  const p = { inSidebar: true, viewColumn: undefined, disposed: 0, dispose() { this.disposed++; } };
+  assert.equal(await s.c.clear(conversation({ options: () => [] }), p), true);
+  assert.deepEqual(s.created, [{ engine: 'claude', where: 'sidebar', folder: '/w/project', waits: true }]);
+  assert.equal(p.disposed, 0);
+});
+
+test('while the turn runs or waits for an answer it asks first; declined, nothing changes', async () => {
+  let s = setup({ state: { activity: 'working' }, answer: null });
+  let p = tab();
+  assert.equal(await s.c.clear(conversation(), p), false);
+  assert.deepEqual(s.asked, [['Start a new session?', { modal: true, detail: 'Claude is still working in this session. Starting a new session here stops it.' }, [ANSWER]]]);
+  assert.deepEqual([s.created, p.disposed], [[], 0]);
+
+  s = setup({ state: { activity: 'waiting', waitingFor: { kind: 'permission' } }, host: true });
+  p = tab();
+  assert.equal(await s.c.clear(conversation(), p), true);
+  assert.equal(s.asked[0][1].detail, 'This session is waiting for your answer. It goes on in the background, and Resume session opens it again.');
+  assert.equal(p.disposed, 1);
+
+  s = setup({ state: { activity: 'waiting', waitingFor: { kind: 'question', afterTurn: true } } });
+  assert.equal(await s.c.clear(conversation(), tab()), true);
+  assert.deepEqual(s.asked, [], 'a question left after the turn holds no turn');
+});
+
+test('a new conversation that did not open leaves the tab as it is', async () => {
+  const s = setup({ made: '' });
+  const p = tab();
+  assert.equal(await s.c.clear(conversation(), p), false);
+  assert.equal(p.disposed, 0);
+});
+
+test('the extension gives a Claude Code page alone its /clear, standing in for the program\'s', () => {
+  const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(index, /if \(engine === 'claude'\) list\.push\(\{ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true \}\);/);
+  assert.match(index, /if \(name === 'clear' && conv\.engine === 'claude'\) return claudeClear\.clear\(conv, panel\);/);
+});

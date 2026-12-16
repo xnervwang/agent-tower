@@ -285,7 +285,7 @@ test("a skill's state is changed from its menu, as in the Skills dialog, and wha
   const again = t.posted.filter((m) => m.type === 'claudeOp').pop();
   t.say({ type: 'claudeOpDone', seq: again.seq, kind: 'skill', ok: false, error: { message: 'Claude Code refused the edit\nmore' } });
   assert.deepEqual(t.texts('cl-done'), ['The change may not be saved: Claude Code refused the edit'], 'a change that failed says why');
-  assert.deepEqual(t.posted.pop(), { type: 'claudeDialog', kind: 'skills', seq, again: true }, 'and the skills are read again');
+  assert.deepEqual(t.posted.pop(), { type: 'claudeDialog', kind: 'skills', seq, again: true, start: false }, 'and the skills are read again, from a program that runs');
 });
 
 test('the words typed narrow the list, and say when nothing matches; a failed read says why, and no skills here lists the commands alone', () => {
@@ -342,9 +342,9 @@ test("/help and Customize's Slash commands open the dialog, which lists the Slas
   assert.deepEqual(section(true), ['compact', 'config', 'fork', 'hooks', 'status', 'update-config', 'workflows'], '/workflows once words are typed, never /help, nor the switches and actions');
 });
 
-test('/workflows opens the agent map as /tasks does, in place of the program\'s, and says so when nothing runs', () => {
-  assert.match(PAGE_JS, /list\.push\(\{ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,\n\s*run: \(\) => openAfterPick\(\(\) => \{ if \(bgEl\.hidden\) showNote\(NO_TASKS\); else bgEl\.open = true; \}\) \}\);/);
-  assert.match(PAGE_JS, /openTasks: \(\) => \{ if \(bgEl\.hidden\) showNote\(NO_TASKS\); else bgEl\.open = true; \},/, 'the same as /tasks');
+test('/workflows opens the agent map as /tasks does, in place of the program\'s, also when nothing runs', () => {
+  assert.match(PAGE_JS, /list\.push\(\{ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,\n\s*run: \(\) => openAfterPick\(openMap\) \}\);/);
+  assert.match(PAGE_JS, /openTasks: \(\) => openAfterPick\(openMap\),/, 'the same as /tasks');
   const page = [{ name: 'workflows', description: 'View running workflows', filterOnly: true, over: true, run() {} }];
   const shown = C.slashItems([{ name: 'workflows', description: "The program's" }], page, 'workflows', how);
   assert.deepEqual(shown.map((c) => [c.name, c.page]), [['workflows', true]], "the page's, not sent to the program");
@@ -366,8 +366,8 @@ test("Bookmarks under Session, MCP servers under Customize and the Account secti
   assert.equal(all.some((c) => c.section === 'Slash Commands' && ['mcp', 'usage', 'bookmarks'].includes(c.name)), false, "in place of the program's /mcp and /usage");
   assert.match(PAGE_JS, /own\(\{ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,\n\s*run: \(\) => openAfterPick\(\(\) => \{ if \(!outlineOpen\) toggleOutline\(\); \}\) \}\);/,
     'Bookmarks opens the list of your messages and bookmarks, as the header\'s Bookmarks does');
-  assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*own\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'status' \}\) \}\);/,
-    'MCP servers opens the Status dialog, with its MCP servers and their switches, while the host offers it');
+  assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*own\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => \{ if \(CL\) CL\.openMcp\(\); \} \}\);/,
+    'MCP servers opens the MCP servers dialog, a page of the Status dialog, while the host offers it');
   const oc = C.slashItems([], [{ name: 'mcp', description: "List OpenCode's MCP servers" }], 'mcp', { agentName: 'OpenCode' });
   assert.deepEqual(oc.map((c) => [c.section, c.name, !!c.action]), [['Slash Commands', 'mcp', false]], "an OpenCode page's /mcp stays its own slash command");
 });
@@ -400,16 +400,17 @@ test("Open Claude in Terminal is Customize's last row, found by /terminal, once 
 });
 
 test('a box that closes on a click elsewhere opens after the click that ends a pick with the mouse, and at once for the keyboard', () => {
-  assert.match(PAGE_JS, /pickByMouse = true;\n\s*try \{ accept\(Number\(row\.dataset\.index\)\); \} finally \{ pickByMouse = false; \}/);
-  const body = PAGE_JS.match(/function openAfterPick\(open\) \{\n([\s\S]*?)\n {2}\}/)[1];
+  assert.match(PAGE_JS, /e\.preventDefault\(\);\n\s*awaitClick\(\);\n\s*accept\(Number\(row\.dataset\.index\)\);/);
+  const src = PAGE_JS.match(/\n {2}(let clickToCome = null;\n[\s\S]*?function openAfterPick\(open\) \{\n[\s\S]*?\n {2}\})/)[1];
   const run = (byMouse) => {
     const listeners = [];
     const timers = [];
     const opened = [];
     const fake = { addEventListener: (type, fn, o) => listeners.push({ type, fn, o }) };
     // eslint-disable-next-line no-new-func
-    const openAfterPick = new Function('pickByMouse', 'document', 'setTimeout', `return function (open) {\n${body}\n};`)(byMouse, fake, (fn, ms) => timers.push({ fn, ms }));
-    openAfterPick(() => opened.push('open'));
+    const f = new Function('document', 'setTimeout', `${src}\nreturn { awaitClick, openAfterPick };`)(fake, (fn, ms) => timers.push({ fn, ms }));
+    if (byMouse) f.awaitClick();
+    f.openAfterPick(() => opened.push('open'));
     return { listeners, timers, opened };
   };
   assert.deepEqual(run(false).opened, ['open'], 'the keyboard opens it at once');

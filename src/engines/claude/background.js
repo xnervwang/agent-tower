@@ -50,7 +50,9 @@
  * parent_task_id), and once the command ends the program starts it again under the same task id (the list names it
  * again, then a task_started) until a second task_notification, the one with its report. So the end of a subagent that
  * still has work of its own running in the background waits for that second notice, and a subagent started again after
- * it ended runs again (a `subagent` event, under its title) until it ends again.
+ * it ended runs again (a `subagent` event, under its title) until it ends again. While it waits so, having handed back,
+ * its `subagent` events say `parked: true` (parked()): Claude Code's panel counts it as waiting on that work, not as
+ * working.
  *
  * Detached commands and `claude -p` workers (left-running.js). Once the program has started (scheduled(), whose
  * list durableJobs() gives with the conversation's id and folder) the work follows what the conversation started that
@@ -60,7 +62,9 @@
  * PendingItem.
  *
  * A background command's or monitor's `background` event has the name of the call that started it in full
- * (wholeName()) and its `command`.
+ * (wholeName()) and its `command`, and `output`, the file the program writes its output to (the result's
+ * backgroundOutputPath), once that is known: a page shows the end of that file in the task's details. A result that
+ * names the file after the task was said to run says it runs again, with the file.
  *
  * The `claude --bg` sessions a conversation started in an earlier process are found again in its transcript as it
  * starts: a Bash call whose command ran `--bg` and whose result has the program's launch line or hints.
@@ -579,7 +583,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   const taskOf = (id) => {
     let t = tasks.get(id);
     if (!t) {
-      t = { taskId: id, toolId: '', tool: '', output: '', type: '', title: '', command: '', parent: '', listed: false, background: false, started: false, ended: false,
+      t = { taskId: id, toolId: '', tool: '', output: '', file: '', type: '', title: '', command: '', parent: '', listed: false, background: false, started: false, ended: false,
         status: '', held: null, order: ++order };
       tasks.set(id, t);
     }
@@ -593,11 +597,19 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     if (whole) t.title = clip(whole);
     if (typeof call.input.command === 'string' && call.input.command.trim()) t.command = call.input.command;
   };
-  /* The `background` event of task `t`, with its command when its call gave one. */
+  /* The `background` event of task `t`, with its command when its call gave one and the file of its output once known.
+     The file is kept apart from `output`, which is read for launches and workers only. */
   const taskEvent = (t, status) => {
     const ev = { type: 'background', id: t.toolId || t.taskId, kind: kindOf(t), title: t.title, status, at: now(), taskId: t.taskId };
     if (t.command) ev.command = t.command;
+    if (t.file) ev.output = t.file;
     return ev;
+  };
+  /* Task `t` learns the file its call's output goes to; a task already said to run says so again with it. */
+  const learnFile = (t, call, out) => {
+    if (t.file || !call || !call.file) return;
+    t.file = call.file;
+    if (t.started && !t.ended && kindOf(t) !== 'agent') out.push(taskEvent(t, 'running'));
   };
   const byTool = (toolId) => [...tasks.values()].find((t) => t.toolId === toolId) || null;
   /* Whether background subagent `t` still has a command of its own running in the background. */
@@ -624,7 +636,9 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     const outcome = status === 'killed' ? 'stopped' : status || 'completed';
     /* A subagent that hands back while its own background command runs is started again once that command ends. */
     if (kindOf(t) === 'agent' && !force && outcome === 'completed' && waitsOnOwn(t)) {
+      const was = !!t.held;
       if (!t.held || summary) t.held = { status, summary, freeAt: 0 };
+      if (!was && t.toolId) out.push({ type: 'subagent', childId: t.toolId, title: t.title || 'Subagent', status: 'running', toolId: t.toolId, parked: true });
       return;
     }
     t.ended = true;
@@ -730,6 +744,8 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       if (!call || isError) return out;
       const r = meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
       const input = call.input;
+      /* The file a command or a monitor in the background writes its output to. */
+      if ((call.name === 'Bash' || call.name === 'Monitor') && typeof r.backgroundOutputPath === 'string' && r.backgroundOutputPath.trim()) call.file = r.backgroundOutputPath.trim().slice(0, 1000);
       const named = call.name === 'CronCreate' && typeof r.id !== 'string' ? SCHEDULED.exec(String(text || '')) : null;
       if (call.name === 'CronCreate' && (typeof r.id === 'string' || named)) {
         /* Without the program's account of the call, its text names the job and says whether it recurs. */
@@ -760,6 +776,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         t.tool = t.tool || call.name;
         if (!t.output && call.output) { t.output = call.output; t.worker = call.worker === true; }
         fill(t);
+        learnFile(t, call, out);
       }
       return out;
     },
@@ -775,10 +792,16 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         reopen(t, out);
         t.toolId = str(msg.tool_use_id) || t.toolId;
         const call = calls.get(t.toolId);
-        if (call) { t.tool = t.tool || call.name; if (!t.output && call.output) { t.output = call.output; t.worker = call.worker === true; } }
+        if (call) { t.tool = t.tool || call.name; if (!t.output && call.output) { t.output = call.output; t.worker = call.worker === true; } if (!t.file && call.file) t.file = call.file; }
         t.type = str(msg.task_type) || t.type;
         t.title = clip(msg.description) || t.title;
         fill(t);
+        /* A subagent that handed back while its own command ran, started again once that command ended, works again:
+           it waits on nothing, and its next notice ends it. */
+        if (t.held && !t.ended && kindOf(t) === 'agent') {
+          t.held = null;
+          if (t.toolId) out.push({ type: 'subagent', childId: t.toolId, title: t.title || 'Subagent', status: 'running', toolId: t.toolId });
+        }
         if (msg.is_backgrounded === true) t.background = true;
         if (t.background || t.listed) start(t, out);
       } else if (s === 'task_updated' && typeof msg.task_id === 'string') {
@@ -816,6 +839,10 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     /* How the task of tool call `toolId` ended: { outcome, summary }, `outcome` 'completed', 'failed' or 'stopped';
        null while it runs or when there is none. */
     endOf(toolId) { const t = byTool(String(toolId || '')); return t && t.ended ? { outcome: t.outcome || 'completed', summary: t.summary || '' } : null; },
+
+    /* Whether the background subagent of tool call `toolId` has handed back its report and waits for a command of its
+       own to end before it ends. */
+    parked(toolId) { const t = byTool(String(toolId || '')); return !!t && !t.ended && !!t.held; },
 
     /* Whether tool call `toolId` runs as a background task. */
     isBackground(toolId) { const t = byTool(String(toolId || '')); return !!t && (t.background || t.listed) && !t.ended; },

@@ -1138,6 +1138,9 @@
     hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory', usage: 'Account and usage', feedback: 'Feedback',
     tags: 'Choose a tag for this session',
     outputStyle: 'Output styles' });
+  /* The MCP servers dialog's, which is the Status dialog's page of its MCP servers. */
+  const MCP_LOADING = 'Loading MCP servers…';
+  const MCP_FAILED = 'Couldn’t load servers:';
   const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…',
     hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…', usage: 'Loading usage data\u2026',
     tags: 'Loading tags…',
@@ -1267,6 +1270,69 @@
     if (status === 'needs-auth') return [disable];
     if (status === 'disabled') return [{ action: 'enable', label: 'Enable', busyLabel: 'Enabling…', primary: true }];
     return [];
+  }
+
+  /* ---------- the MCP servers dialog's Add server ---------- */
+
+  const MCP_DOCS = 'https://code.claude.com/docs/en/mcp';
+  /* The form's choices, in the words of Claude Code's panel. */
+  const MCP_TRANSPORTS = Object.freeze([
+    { value: 'stdio', label: 'Local command (stdio)', description: 'Runs a command on your machine' },
+    { value: 'http', label: 'HTTP (remote)', description: 'Connects to a server by URL' },
+    { value: 'sse', label: 'SSE (remote, legacy)', description: 'Older remote protocol; prefer HTTP' },
+  ]);
+  const MCP_SCOPES = Object.freeze([
+    { value: 'local', label: 'Local', description: 'Private to you in this project' },
+    { value: 'user', label: 'User', description: 'Available in all your projects' },
+    { value: 'project', label: 'Project', description: 'Shared via .mcp.json in this project' },
+  ]);
+  const MCP_PROJECT_NOTE = 'Saved to .mcp.json in this conversation\u2019s folder and shared with everyone who opens it.';
+  /* A command line's words, a pair of quotes keeping the spaces of one. */
+  function commandWords(text) {
+    const out = [];
+    const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+    for (let m = re.exec(String(text || '')); m; m = re.exec(String(text || ''))) out.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]);
+    return out;
+  }
+  /*
+   * What the Add server form `f` adds, checked as the panel's form checks it: { server: { name, scope, config } }, or
+   * { problem, error } for the first field that is not right, `problem` that field's key. The command's first word is
+   * the command, the others go before the arguments, which are one per line; the environment variables are KEY=value
+   * lines and the headers "Header-Name: value" lines.
+   */
+  function mcpAddOf(f) {
+    const v = f && typeof f === 'object' ? f : {};
+    const s = (x) => (typeof x === 'string' ? x : '');
+    const name = s(v.name).trim();
+    if (!name) return { problem: 'mcp-name', error: 'Server name is required.' };
+    if (/[^a-zA-Z0-9_-]/.test(name)) return { problem: 'mcp-name', error: `Invalid name ${name}. Names can only contain letters, numbers, hyphens, and underscores.` };
+    const scope = MCP_SCOPES.some((x) => x.value === v.scope) ? v.scope : 'local';
+    const transport = MCP_TRANSPORTS.some((x) => x.value === v.transport) ? v.transport : 'stdio';
+    const rows = (text) => s(text).split('\n').map((l) => l.trim());
+    if (transport === 'stdio') {
+      const [command, ...rest] = commandWords(v.command);
+      if (!command) return { problem: 'mcp-command', error: 'Command is required.' };
+      const env = [];
+      const lines = rows(v.env);
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i]) continue;
+        const at = lines[i].indexOf('=');
+        const key = at >= 0 ? lines[i].slice(0, at).trim() : '';
+        if (!key) return { problem: 'mcp-env', error: `Environment variables must be KEY=value (line ${i + 1}).` };
+        env.push(`${key}=${lines[i].slice(at + 1).trim()}`);
+      }
+      return { server: { name, scope, config: { transport, command, args: [...rest, ...rows(v.args).filter(Boolean)], env } } };
+    }
+    const url = s(v.url).trim();
+    if (!url) return { problem: 'mcp-url', error: 'URL is required.' };
+    const headers = [];
+    const lines = rows(v.headers);
+    for (let i = 0; i < lines.length; i++) {
+      if (!lines[i]) continue;
+      if (lines[i].indexOf(':') <= 0) return { problem: 'mcp-headers', error: `Headers must be "Header-Name: value" (line ${i + 1}).` };
+      headers.push(lines[i]);
+    }
+    return { server: { name, scope, config: { transport, url, headers } } };
   }
 
   /* ---------- Account and usage, in the words and figures of Claude Code's panel ---------- */
@@ -1954,6 +2020,7 @@
       if (st && st.view === 'build' && st.state !== 'saving') { st.problem = false; st.state = 'idle'; if (st.step > 0) st.step -= 1; else st.view = 'list'; return true; }
       const po = dialog.plugins && dialog.plugins.options;
       if (po && !po.saving) { dialog.plugins.options = null; return true; }
+      if (dialog.mcpForm && !dialog.mcpForm.busy) { dialog.mcpForm = null; return true; }
       return false;
     }
     function closeDialog() {
@@ -1972,7 +2039,7 @@
       const cover = el('div', 'cl-cover');
       const box = el('div', `cl-dialog-box${kind === 'hooks' ? ' cl-hooks-box' : kind === 'permissions' || kind === 'memory' ? ' cl-settings-box' : kind === 'plugins' ? ' cl-plugins-box' : ''}`);
       /* The Memory dialog opened at its Instructions page is the panel's Instructions dialog. */
-      const title = kind === 'memory' && page === 'instructions' ? 'Instructions' : TITLES[kind];
+      const title = kind === 'memory' && page === 'instructions' ? 'Instructions' : kind === 'status' && page === 'mcp' ? 'MCP servers' : TITLES[kind];
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-label', title);
@@ -1991,13 +2058,15 @@
       const slot = el('span', 'cl-dialog-head-slot');
       head.append(step, titleEl, slot, x);
       const content = el('div', 'cl-dialog-content');
-      content.append(el('p', 'cl-dialog-message', LOADING[kind]));
+      content.append(el('p', 'cl-dialog-message', kind === 'status' && page === 'mcp' ? MCP_LOADING : LOADING[kind]));
       box.append(head, content);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
       document.addEventListener('keydown', onKey, true);
       document.body.append(cover);
-      dialog = { kind, seq: ++seq, cover, box, content, slot, step, titleEl, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}) };
+      dialog = { kind, seq: ++seq, cover, box, content, slot, step, titleEl, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}),
+        /* The Status dialog's MCP servers page is the panel's MCP servers dialog (/mcp). */
+        ...(kind === 'status' && page === 'mcp' ? { mcp: true } : {}) };
       box.focus();
       if (kind === 'rewind') { box.classList.add('cl-rewind-box'); drawRewind(); return; }
       if (kind === 'feedback') {
@@ -2245,6 +2314,7 @@
     };
 
     function drawStatus(d) {
+      if (dialog && dialog.mcp) return drawMcp(d);
       const out = [];
       if (dialog && dialog.mcpResult) out.push(statusLine(dialog.mcpResult.text, `cl-done${dialog.mcpResult.warn ? ' warn' : ''}`));
       for (const s of statusSections(d)) {
@@ -2284,6 +2354,79 @@
       const ask = action === 'reconnect' ? change('mcpReconnect', { name }) : change('mcpToggle', { name, enabled: action === 'enable' });
       ask.then((data) => done({ data: data && Array.isArray(data.mcpServers) ? { ...dialog.data, mcpServers: data.mcpServers } : dialog.data }),
         (err) => done({ mcpResult: { text: `Couldn’t ${action === 'reconnect' ? 'reconnect' : action} ${name}: ${String(err.message || 'failed').split('\n')[0]}`, warn: true } }));
+    }
+    /* The MCP servers dialog, as Claude Code's panel draws it (/mcp, Customize's MCP servers): the servers with what can
+       be done to each, or No MCP servers configured; Add server where the host adds one, in the title bar beside a list;
+       Learn more about MCP. */
+    function drawMcp(d) {
+      if (dialog.mcpForm) return drawMcpAdd(dialog.mcpForm);
+      const out = [];
+      if (dialog.mcpResult) out.push(statusLine(dialog.mcpResult.text, `cl-done${dialog.mcpResult.warn ? ' warn' : ''}`));
+      const servers = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
+      const sec = section('');
+      if (servers.length) sec.append(d.mcpActions === true ? mcpRows(d) : rowsOf(statusSections({ mcpServers: servers }).flatMap((x) => x.rows)));
+      else sec.append(el('p', 'cl-dialog-message', 'No MCP servers configured'));
+      out.push(sec);
+      if (d.mcpAdd === true) {
+        const add = () => {
+          dialog.mcpForm = { name: '', transport: 'stdio', command: '', args: '', env: '', url: '', headers: '', scope: 'local', busy: false, problem: '', error: '' };
+          dialog.mcpResult = null;
+          paintDialog();
+        };
+        const b = button(servers.length && dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
+        b.append(icon('add'), document.createTextNode('Add server'));
+        if (servers.length && dialog.slot) dialog.slot.append(b); else out.push(b);
+      }
+      const foot = el('div', 'cl-hook-foot');
+      foot.append(webLink(el('a', 'cl-link', 'Learn more about MCP'), MCP_DOCS));
+      out.push(foot);
+      return out;
+    }
+    /* Add MCP server, the panel's form: the name, the transport, the command with its arguments and environment or the
+       URL with its headers, and the scope; a field that is not right says why under it. */
+    function drawMcpAdd(f) {
+      const out = [stepHead('Add MCP server', () => { if (!f.busy) { dialog.mcpForm = null; paintDialog(); } }, f.busy)];
+      const text = (key, prop, label, kind = 'text', placeholder = '') => hookField(f, { key, label, kind, ...(placeholder ? { placeholder, required: true } : {}) }, f[prop],
+        (v) => { f[prop] = v; if (f.problem === key) { f.problem = ''; f.error = ''; } });
+      out.push(text('mcp-name', 'name', 'Name', 'text', 'example-tools'));
+      out.push(hookChoice(f, 'Transport', MCP_TRANSPORTS, f.transport, (v) => { f.transport = v; f.problem = ''; f.error = ''; paintDialog(); }, 'cl-mcp-transport'));
+      if (f.transport === 'stdio') {
+        out.push(text('mcp-command', 'command', 'Command', 'text', 'npx'),
+          text('mcp-args', 'args', 'Arguments (one per line)', 'lines'),
+          text('mcp-env', 'env', 'Environment variables (KEY=value, one per line)', 'lines'));
+      } else {
+        out.push(text('mcp-url', 'url', 'URL', 'text', 'https://example.com/mcp'),
+          text('mcp-headers', 'headers', 'Headers (Header-Name: value, one per line)', 'headerLines'));
+      }
+      const scope = hookChoice(f, 'Scope', MCP_SCOPES, f.scope, (v) => { f.scope = v; paintDialog(); }, 'cl-mcp-scope');
+      if (f.scope === 'project') scope.append(el('div', 'cl-rule-banner', MCP_PROJECT_NOTE));
+      out.push(scope);
+      if (f.error && !f.problem) { const e = el('div', 'cl-dialog-message warn', bidiSafe(f.error)); e.setAttribute('role', 'alert'); out.push(e); }
+      const acts = el('div', 'cl-memory-actions cl-hook-actions');
+      const go = button('cl-action primary', f.busy ? 'Adding…' : 'Add server', () => mcpSubmit(f));
+      go.disabled = f.busy;
+      acts.append(go);
+      out.push(acts);
+      return out;
+    }
+    /* Adds the form's server ('claudeOp' mcpAdd): then back on the list with the panel's line that says so. */
+    function mcpSubmit(f) {
+      if (!dialog || dialog.mcpForm !== f || f.busy) return;
+      const r = mcpAddOf(f);
+      if (!r.server) { f.problem = r.problem; f.error = r.error; paintDialog(); return; }
+      Object.assign(f, { busy: true, problem: '', error: '' });
+      paintDialog();
+      change('mcpAdd', r.server).then((data) => {
+        if (!dialog || dialog.mcpForm !== f) return;
+        dialog.mcpForm = null;
+        dialog.mcpResult = { text: `Added ${r.server.name} to ${(data && typeof data.scope === 'string' && data.scope) || r.server.scope} config. It will be available in new sessions.` };
+        paintDialog();
+      }, (err) => {
+        if (!dialog || dialog.mcpForm !== f) return;
+        f.busy = false;
+        f.error = String((err && err.message) || 'Couldn’t add the server');
+        paintDialog();
+      });
     }
 
     /* ---------- Sandbox ---------- */
@@ -4129,8 +4272,8 @@
         const f = el('div', 'cl-dialog-message warn cl-tags-failed');
         f.append(el('span', null, FAILED.tags), button('cl-text-btn', 'Try again', readAgain));
         parts = [f];
-      } else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
-      else if (!data) parts = [el('p', 'cl-dialog-message', LOADING[kind])];
+      } else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [dialog.mcp ? MCP_FAILED : FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
+      else if (!data) parts = [el('p', 'cl-dialog-message', dialog.mcp ? MCP_LOADING : LOADING[kind])];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
       else if (kind === 'skills') parts = drawSkills(data);
@@ -4248,13 +4391,15 @@
       closeDialog,
       /* The list /rewind opens (Rewind to before…). */
       openRewind: () => openDialog('rewind'),
+      /* The MCP servers dialog /mcp and Customize's MCP servers open. */
+      openMcp: () => openDialog('status', 'mcp'),
     };
   }
 
   return { bypassSwitchChoices, BYPASS_SWITCH_TEXT, cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
-    heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions,
+    heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
     durationText, costText, countText, tokensLine, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, SIGN_IN_TEXT, create };

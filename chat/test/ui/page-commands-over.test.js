@@ -45,11 +45,11 @@ test("the host's page commands keep `over` and `args` in the menu, so the page's
 test('on a Claude Code page /model, /effort and /context are the page\'s, each shown only where it can open', () => {
   assert.match(PAGE, /const cc = AGENT === 'Claude Code';\n\s*button\('model', 'Choose the model', 'sparkle', modelSel, cc\);/);
   assert.match(PAGE, /if \(cc && !modelSel\.hidden && !modelSel\.disabled && effortNow\(\)\) own\(\{ name: 'effort', description: 'Choose the effort', icon: 'dashboard', section: 'Model', over: true, run: \(\) => \{ if \(modelMenu\.hidden\) openModels\(\); \} \}\);/);
-  assert.match(PAGE, /if \(cc\) own\(\{ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: \(\) => \{ ctxKeepUntil = performance\.now\(\) \+ 500; openCtxBox\(true\); \} \}\);/);
+  assert.match(PAGE, /if \(cc\) own\(\{ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: \(\) => openUsage\(null\) \}\);/);
   assert.match(PAGE, /const own = \(c\) => \{ const i = list\.findIndex\(\(x\) => x\.name === c\.name\); if \(i >= 0\) list\.splice\(i, 1\); list\.push\(c\); \};/,
     "the page's own replaces a host command of its name");
-  assert.match(PAGE, /if \(!ctxBox\.hidden && performance\.now\(\) > ctxKeepUntil && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/,
-    'the click that picked /context from the menu does not close the box it opened');
+  assert.match(PAGE, /if \(!ctxBox\.hidden && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/,
+    '/context opens the Context usage dialog, which the click that picked it from the menu leaves open');
 });
 
 test('a command that stands in for the program\'s, typed bare and sent, runs on the page; with words after it, it goes to the program', () => {

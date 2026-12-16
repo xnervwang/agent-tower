@@ -47,7 +47,10 @@
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
  * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
- * again, comes to the front from its session list row (lib/restored-reveal.js). On the fake backend too, one of the
+ * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
+ * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
+ * Codex's with Agent Tower's marks while their official extensions are not installed, then with their logos once
+ * stand-ins of those extensions are (lib/tab-icons.js). On the fake backend too, one of the
  * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
@@ -500,15 +503,17 @@ async function main() {
   let previous = null;
   const logSince = stepLog({ page, call, logs: path.join(p.user, 'logs'), id: ID });
   /* A screenshot of the window and of one part of it, recorded in look.json with what was logged and shown since the
-     one before. `settle` is the wait before it, for a state that lasts only a moment. */
-  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600 } = {}) => {
+     one before. `settle` is the wait before it, for a state that lasts only a moment; `on`, the page of another window
+     a step opened, to shoot that one. */
+  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null } = {}) => {
+    const pg = on || page;
     await sleep(settle);
-    await clearAgentHostNotice().catch(() => {});
+    if (!on) await clearAgentHostNotice().catch(() => {});
     const full = path.join(shots, `${name}-full.png`);
-    await page.screenshot({ path: full });
+    await pg.screenshot({ path: full });
     let image = full;
     if (part) {
-      const el = await page.$(part);
+      const el = await pg.$(part);
       if (el) { image = path.join(shots, `${name}.png`); await el.screenshot({ path: image }); }
     }
     /* The size of `image`, from its PNG header. */
@@ -890,10 +895,13 @@ async function main() {
               timeLine: shown(timeLine) ? { float: getComputedStyle(timeLine).float, fromWords: Math.round(at(timeLine).top - at(words).top), time: timeLine.querySelector('.time').textContent,
                 beside: Math.round(at(words.firstElementChild).left - at(timeLine).right) } : null } : null;
         });
-        check(!!spacing && Math.abs(spacing.userToThink - 22.5) <= 1.5 && Math.abs(spacing.thinkToWords - 10) <= 2 && Math.abs(spacing.wordsToTool - 22.5) <= 3
-          && spacing.replyDot === 'none' && !!spacing.timeLine && spacing.timeLine.float === 'left' && Math.abs(spacing.timeLine.fromWords) <= 1
+        /* The reply's one line before its first call is a remark, a step with a dot as in the Claude Code panel's new look
+           (chat.js remarkRows), whose panel draws its words 15px below the thinking row and the call's dot 30.25px below
+           them. */
+        check(!!spacing && Math.abs(spacing.userToThink - 22.5) <= 1.5 && Math.abs(spacing.thinkToWords - 15) <= 2 && Math.abs(spacing.wordsToTool - 30.25) <= 3
+          && spacing.replyDot === 'block' && !!spacing.timeLine && spacing.timeLine.float === 'left' && Math.abs(spacing.timeLine.fromWords) <= 1
           && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
-          "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's words, without a dot, 10px below the thinking row, and the next call's dot about 22.5px below the words; the reply's time starts its first line", spacing);
+          "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's one-line remark before its call has a dot and its words 15px below the thinking row, and the call's dot about 30px below the words; the reply's time starts its first line", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
            your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
            Plus writes them. */
@@ -922,7 +930,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with nothing at its right, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with nothing at its right, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -989,8 +997,8 @@ async function main() {
         const stopIcon = await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return /tab-stopped-dark-/.test(i) ? i : null; }, 10000);
         check(!!stopIcon, "once the turn is over, the chat tab's icon is the plain logo", stopIcon);
         /* The rows of the first reply, from the row after your message to the last row before anything else. */
-        /* The steps of the first reply that follow one another (calls, requests), which share a line in the Claude Code
-           panel's new look; its words have no dot and no line. */
+        /* The steps of the first reply that follow one another (its thinking, its remark before a call, calls, requests),
+           which share a line in the Claude Code panel's new look; its other words have no dot and no line. */
         const replyLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const rows = [];
@@ -1003,13 +1011,13 @@ async function main() {
           const a = getComputedStyle(first, '::after'), z = getComputedStyle(last, '::after');
           return { rows: rows.length, firstStart: px(a.top), firstDot: dotMiddle(first), lastEnd: px(z.top) + px(z.height), lastDot: dotMiddle(last),
             lastHeight: Math.round(last.getBoundingClientRect().height),
-            replyLines: rows.filter((r) => r.matches('.msg.reply')).map((r) => getComputedStyle(r, '::after').display) };
+            replyLines: rows.filter((r) => r.matches('.msg.reply')).map((r) => ({ remark: r.classList.contains('remark'), line: getComputedStyle(r, '::after').display })) };
         });
         check(!!replyLine && Math.abs(replyLine.firstStart - replyLine.firstDot) <= 1 && Math.abs(replyLine.lastEnd - replyLine.lastDot) <= 1 && replyLine.lastHeight > replyLine.lastEnd + 10
-          && replyLine.replyLines.every((d) => d === 'none'),
-          "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and its words have none, as in the Claude Code panel's new look", replyLine);
+          && replyLine.replyLines.some((d) => d.remark) && replyLine.replyLines.every((d) => d.line === (d.remark ? 'block' : 'none')),
+          "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and of its words only the remark before a call is on it, as in the Claude Code panel's new look", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought" (the page was reloaded while the request waited, and the reloaded page has no number of seconds for it), the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
+          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought" (the page was reloaded while the request waited, and the reloaded page has no number of seconds for it), the reply "I\'ll look at the test first." with a grey dot of its own and its time, delay and the model in small grey type before its words, then the read_file and edit_file rows, each with a dot, the four dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -1050,7 +1058,7 @@ async function main() {
         await chat.hover('#ring');
         const ringBox = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? b.innerText : null; }), 5000);
         await shot('04y3-ring-box', { features: ['context ring box'],
-          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, a "Compact now" button (the conversation offers /compact), then a bold line ending in "28.8k / 32.0k tokens (90%)"; no rows of categories under it. The box may lie over the message box\'s text.',
+          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, under it "Click to see usage or compact." in grey, then a bold line ending in "28.8k / 32.0k tokens (90%)"; no button, and no rows of categories under it. The box may lie over the message box\'s text.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#ring', 'Escape');
         const ringBoxClosed = await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
@@ -1562,10 +1570,11 @@ async function main() {
               const runs = [];
               let run = [];
               const bad = [];
-              /* As in the Claude Code panel's new look, steps that follow one another share a line; a reply has none. */
+              /* As in the Claude Code panel's new look, steps that follow one another share a line, a reply's remark before
+                 a call among them; any other reply has none. */
               for (const n of document.getElementById('log').children) {
                 if (!n.getClientRects().length) continue;
-                if (n.classList.contains('tl') && !n.matches('.msg.reply')) run.push(n);
+                if (n.classList.contains('tl') && (!n.matches('.msg.reply') || n.classList.contains('remark'))) run.push(n);
                 else {
                   if (run.length) runs.push(run);
                   run = [];
@@ -1582,7 +1591,7 @@ async function main() {
               }
               return { runs: runs.length, bad };
             });
-            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each run of steps still has its line from its first shown dot to its last, and a reply none", hiddenLines);
+            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each run of steps still has its line from its first shown dot to its last, a remark before a call among them, and any other reply none", hiddenLines);
             /* With the subagents hidden, a folded call's row ends with its box. */
             const foldGaps = await chat.evaluate(() => [...document.querySelectorAll('#log .tool.sub-fold')].filter((t) => t.getClientRects().length).map((t) => {
               let n = t.nextElementSibling;
@@ -3526,6 +3535,34 @@ async function main() {
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
     if (!real && step('first-turn')) await require('./lib/first-turn').run({ page, call, ext, check, shot, until, sleep, reload: w.reload });
+    if (!real && step('tab-icons')) {
+      /* Windows of their own for lib/tab-icons.js, one after the other, on a home, a chat home and a Codex home of their
+         own, so that its conversations stay out of this window's. */
+      const homes = { home: path.join(root, 'home-icons'), chat: path.join(root, 'agent-home-icons'), codex: path.join(root, 'codex-home-icons') };
+      const own = cleanEnv(homes.home, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: homes.chat, CODEX_HOME: homes.codex,
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in own && k in env).map((k) => [k, own[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      /* A window named `name` with Agent Tower and the .vsix files `more` installed in a profile of its own. */
+      const openOwn = async (name, more = []) => {
+        const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        for (const x of [vsix, ...more]) {
+          const r = code(['--install-extension', x, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${x} for window ${name} failed: ${r.out}`);
+        }
+        /* With the Marketplace in reach, VS Code puts Claude Code's own release in the place of its stand-in a few seconds
+           after the start, with its updates turned off as well: the window gets a proxy that answers nothing. */
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+          'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'] });
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-icons-${name}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, dir: path.join(root, 'stand-ins-icons'),
+        official: process.env.AGENT_TOWER_CHAT_OFFICIAL_LOGOS || '' });
+    }
     if (!real && step('restored-reveal')) {
       /* A window of its own for lib/restored-reveal.js, which quits it and opens it again on the same folders: a home,
          a chat home and a Codex home of its own as well, so that its conversations stay out of this window's. */

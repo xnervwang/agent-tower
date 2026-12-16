@@ -11,8 +11,9 @@
  * changed, with why; and the skills no command stands for, which are not picked. The rows go by name. Picking a command
  * closes the dialog and takes the command as the command menu would.
  *
- * The skills are those of the Skills dialog: the host's 'claudeDialog' { kind: 'skills', seq } (Claude Code's
- * get_skills_dialog), a state changed with 'claudeOp' { seq, kind: 'skill', name, state } (chat/src/host/claude-extras.js),
+ * The skills are those of the Skills dialog: the host's 'claudeDialog' { kind: 'skills', seq, start: false } (Claude
+ * Code's get_skills_dialog, from a program that runs: none is started for it, as the panel opens this dialog from
+ * /help), a state changed with 'claudeOp' { seq, kind: 'skill', name, state } (chat/src/host/claude-extras.js),
  * both under seqs of this dialog's own, which the Skills dialog's part (claude-extras.js) leaves alone. While they are
  * read the dialog lists the commands and says it is loading the skills; where the program gives none it lists the
  * commands alone, and where the read failed it says why.
@@ -184,7 +185,8 @@
       d = { cover, box, filter, content, query: '', seq: ++seq, skills: null, error: '', loading: true, menu: '', saving: '', result: null };
       paint();
       filter.focus();
-      post({ type: 'claudeDialog', kind: 'skills', seq: d.seq });
+      /* As the panel's dialog asks for them: from a program that runs, starting none. */
+      post({ type: 'claudeDialog', kind: 'skills', seq: d.seq, start: false });
     }
 
     function paint() {
@@ -298,7 +300,7 @@
           d.result = data && data.pending ? { text: String(data.notice || ''), warn: true } : { text: `${name}: ${c.label}`, quiet: true };
         } else {
           d.result = { text: `The change may not be saved: ${String((m.error && m.error.message) || 'failed').split('\n')[0]}`, warn: true };
-          post({ type: 'claudeDialog', kind: 'skills', seq: d.seq, again: true });
+          post({ type: 'claudeDialog', kind: 'skills', seq: d.seq, again: true, start: false });
         }
         paint();
       });

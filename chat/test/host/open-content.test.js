@@ -46,12 +46,12 @@ test('a line of text, or a text asked to wrap, wraps; text of several lines does
 test('it opens a read-only document named after the call, in Plain Text (wrapped) when it wraps', async () => {
   const { vscode, seen } = fakeVscode();
   const subs = [];
-  assert.equal(await openContent(vscode, { title: 'Bash IN', text: '{"command":"ls"}', subscriptions: subs }), true);
-  assert.equal(await openContent(vscode, { title: 'Read OUT', text: 'a\nb\nc' }), true);
-  assert.equal(await openContent(vscode, { title: 'Agent OUT', text: 'a\nb', wraps: true }), true);
+  assert.equal(await openContent(vscode, { title: 'Bash input', text: '{"command":"ls"}', subscriptions: subs }), true);
+  assert.equal(await openContent(vscode, { title: 'Read output', text: 'a\nb\nc' }), true);
+  assert.equal(await openContent(vscode, { title: 'Agent output', text: 'a\nb', wraps: true }), true);
   assert.deepEqual(seen.providers, [SCHEME], 'one provider, for every document');
   assert.equal(subs.length, 1);
-  assert.match(seen.opened[0].path, /^\/Bash IN \([a-z0-9]{1,6}\)$/);
+  assert.match(seen.opened[0].path, /^\/Bash input \([a-z0-9]{1,6}\)$/);
   assert.deepEqual(seen.shown.map((s) => [s[0], s[1], s[2].preview]),
     [['{"command":"ls"}', WRAPPED_TEXT, true], ['a\nb\nc', 'plaintext', true], ['a\nb', WRAPPED_TEXT, true]],
     'the one line and the text asked to wrap in the wrapped language before they show; the lines as plain text');
@@ -83,5 +83,5 @@ test('the page opens a box that shows part of its text, and the panel opens the 
   assert.match(PAGE, /if \(sel && !sel\.isCollapsed && box\.contains\(sel\.anchorNode\)\) return;\n\s*if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/, 'nor one that ends a selection');
   assert.match(CSS, /\.tool-row\.opens pre \{\n\s*cursor: pointer;/);
   assert.match(PANEL, /case 'openToolPart': \{\n\s*const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'tool'\);/);
-  assert.match(PANEL, /if \(text\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} \$\{part === 'input' \? 'IN' : 'OUT'\}`, text,/);
+  assert.match(PANEL, /if \(text\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} \$\{part\}`, text,/);
 });
