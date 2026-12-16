@@ -262,11 +262,10 @@ test('the host answers the page\'s ready with every message the page waits for',
   } finally { chat.dispose(); }
 });
 
-test('chat.js makes its keeping after its own message listener, takes the inline script\'s press and tells it each message\'s type once the page has taken it', () => {
+test('chat.js makes its keeping after its own message listener, takes the inline script\'s press and tells it each message\'s type after that listener', () => {
   const main = PAGE.indexOf("window.addEventListener('message', (e) => gate.put(e.data || {}));");
   const made = PAGE.indexOf('window.EarlySend.create({ win: window, input, form, update: () => updateMenu(), keeper: window.ChatEarlyKeys })');
-  const told = PAGE.indexOf('function earlyHeard(type) { if (ES2) ES2.hear(type); }');
-  assert.ok(PAGE.includes('P.messageGate((m) => { try { takeMessage(m); } finally { earlyHeard(m.type); } }'), 'each message is told once it is taken');
+  const told = PAGE.indexOf("window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));");
   const ready = PAGE.lastIndexOf("api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });");
   assert.ok(main > 0 && made > main && told > made && ready > told, { main, made, told, ready });
   assert.ok(pageAt('early-send.js') > 0 && pageAt('early-send.js') < pageAt('chat.js'), 'loaded before the page script');

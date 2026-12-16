@@ -13153,7 +13153,7 @@
 
   /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
      then taken in their order, as they would have been after a reset drawn at once. */
-  const gate = P.messageGate((m) => { try { takeMessage(m); } finally { earlyHeard(m.type); } }, (err) => setTimeout(() => { throw err; }));
+  const gate = P.messageGate(takeMessage, (err) => setTimeout(() => { throw err; }));
   window.addEventListener('message', (e) => gate.put(e.data || {}));
   function takeMessage(m) {
     if (typeof m.now === 'number') skew = m.now - Date.now();
@@ -13575,10 +13575,10 @@
     }
   }
   /* An Enter or a click on the send button before the page has heard from the host, the one pressed before this script
-     ran included, is done once it has (media/early-send.js): told each message's type once the page has taken it,
-     which is later than its arrival while a reset's rows are made (the gate above). */
+     ran included, is done once it has (media/early-send.js): told each message's type as it comes, after the listener
+     above, so that a message typed while a long reset's rows are still made (the gate) goes then and not after them. */
   const ES2 = window.EarlySend ? window.EarlySend.create({ win: window, input, form, update: () => updateMenu(), keeper: window.ChatEarlyKeys }) : null;
-  function earlyHeard(type) { if (ES2) ES2.hear(type); }
+  if (ES2) window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));
 
   const saved = api.getState();
   /* The sidebar's pages share one saved state: a draft saved there for another conversation is not this one's, and the
