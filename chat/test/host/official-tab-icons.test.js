@@ -92,14 +92,19 @@ test("Codex's tabs carry its packed logo, black in a light theme and white in a 
   } finally { fs.rmSync(store, { recursive: true, force: true }); }
 });
 
-test("OpenCode's tabs carry its packed logo, the light theme's file in a light theme and the dark one's in a dark one: as it is once stopped, cut round a dot otherwise", () => {
+test("OpenCode's tabs carry its packed logo, the light theme's file in a light theme and the dark one's in a dark one: in the 24-unit box once stopped, cut round a dot otherwise", () => {
   const store = temp('opencode-tabs');
   try {
     const files = tabIcons(ROOT, store, 'opencode');
     const logo = { light: read(path.join(LOGOS, 'opencode-light.svg')), dark: read(path.join(LOGOS, 'opencode-dark.svg')) };
     assert.deepStrictEqual(Object.keys(files), TAB_STATES);
     for (const theme of ['light', 'dark']) {
-      assert.strictEqual(read(files.stopped[theme]), logo[theme], `stopped, ${theme} theme: the packed logo as it is`);
+      /* Taller than it is wide, the logo is set in the box in every state, so a stopped tab's icon is the size a dotted
+         one's is and the other agents' are. */
+      const placed = `<svg width="24" height="24" viewBox="0 0 240 300" fill="none">${inner(logo[theme])}</svg>`;
+      assert.strictEqual(read(files.stopped[theme]), `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${placed}</svg>`,
+        `stopped, ${theme} theme: the packed logo in the 24-unit box`);
+      for (const state of ['working', 'waiting', 'background']) assert.ok(read(files[state][theme]).includes(`<g mask="url(#cut)">${placed}</g>`), `${state}: placed as when stopped`);
       assert.strictEqual(new Set(TAB_STATES.map((s) => read(files[s][theme]))).size, 4, `${theme}: four pictures, one for each state`);
       for (const state of TAB_STATES) assert.match(path.basename(files[state][theme]), new RegExp(`^tab-${state}-${theme}-[0-9a-f]{10}\\.svg$`));
       assert.ok(read(files.working[theme]).includes(`<g mask="url(#cut)"><svg width="24" height="24" viewBox="0 0 240 300" fill="none">${inner(logo[theme])}</svg></g>`),
@@ -143,7 +148,7 @@ test("an agent's set is made the first time it is asked for and kept the same af
     assert.strictEqual(setOf('claude'), claude, 'the same objects, so a tab is not given a new icon for the same state');
     assert.match(path.basename(setOf('codex').waiting.light.fsPath), /^codex-tab-waiting-light-/);
     assert.match(path.basename(setOf().stopped.light.fsPath), /^tab-stopped-light-/, 'OpenCode by default');
-    assert.strictEqual(tabDrawings(ROOT, 'opencode').stopped.dark, read(path.join(LOGOS, 'opencode-dark.svg')), "OpenCode's dark theme logo");
+    assert.ok(tabDrawings(ROOT, 'opencode').stopped.dark.includes(inner(read(path.join(LOGOS, 'opencode-dark.svg')))), "OpenCode's dark theme logo");
     assert.strictEqual(tabIconSets({ extensionPath: '/no/such/extension', storageDir: store, uri: (f) => f })('claude'), null);
   } finally { fs.rmSync(store, { recursive: true, force: true }); }
 });

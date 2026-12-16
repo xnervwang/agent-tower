@@ -27,11 +27,13 @@ const DOTS = { working: '#22c55e', waiting: '#ef4444', background: { ring: '#22c
 const TAB_STATES = ['stopped', 'working', 'waiting', 'background'];
 /* The agents' official logos (files in images/logos/ by theme), with the line of the ring drawn on them for background
    work. Claude Code's logo is the same in both themes and OpenCode's has a file for each. Codex's is its light theme's,
-   in black; a dark theme gets it in white (`dark`), as Codex's own dark logo is. */
+   in black; a dark theme gets it in white (`dark`), as Codex's own dark logo is. OpenCode's is taller than it is wide,
+   so a stopped tab has it in the 24-unit box too (`box`), at the size it has with a dot; drawn as it is, VS Code shows
+   it taller than the tab's other icons. */
 const LOGOS = Object.freeze({
   claude: Object.freeze({ files: Object.freeze({ light: 'claude.svg', dark: 'claude.svg' }), ring: 2.2 }),
   codex: Object.freeze({ files: Object.freeze({ light: 'codex.svg', dark: 'codex.svg' }), ring: 2, dark: (svg) => svg.replace(/fill="black"/g, 'fill="white"') }),
-  opencode: Object.freeze({ files: Object.freeze({ light: 'opencode-light.svg', dark: 'opencode-dark.svg' }), ring: 2 }),
+  opencode: Object.freeze({ files: Object.freeze({ light: 'opencode-light.svg', dark: 'opencode-dark.svg' }), ring: 2, box: true }),
 });
 const logoFile = (extensionPath, engine, theme) => path.join(extensionPath, 'images', 'logos', LOGOS[engine].files[theme]);
 const BOX = 24;
@@ -47,23 +49,33 @@ function keep(file, body) {
   fs.renameSync(tmp, file);
 }
 
-/* An official logo inside the 24-unit box, with a circle masked out round a dot of `dot`'s style (DOTS) at its top right,
-   a ring's line `ring` wide; '' for an SVG that is not one element with a viewBox. */
-function dotted(svg, dot, ring) {
+/* An official logo's drawing inside the 24-unit box, centred and scaled to fit; '' for an SVG that is not one element
+   with a viewBox. */
+function inBox(svg) {
   const text = String(svg || '');
   const open = /<svg\b[^>]*>/i.exec(text);
   const close = text.lastIndexOf('</svg>');
-  if (!open || close < open.index || !dot) return '';
+  if (!open || close < open.index) return '';
   const vb = /viewBox\s*=\s*"([^"]+)"/i.exec(open[0]);
   if (!vb) return '';
-  const inner = text.slice(open.index + open[0].length, close);
+  return `<svg width="${BOX}" height="${BOX}" viewBox="${vb[1]}" fill="none">${text.slice(open.index + open[0].length, close)}</svg>`;
+}
+
+/* An official logo in the 24-unit box with no dot. */
+const boxed = (svg) => { const logo = inBox(svg); return logo && `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">${logo}</svg>`; };
+
+/* An official logo inside the 24-unit box, with a circle masked out round a dot of `dot`'s style (DOTS) at its top right,
+   a ring's line `ring` wide; '' for an SVG that is not one element with a viewBox. */
+function dotted(svg, dot, ring) {
+  const logo = inBox(svg);
+  if (!logo || !dot) return '';
   const { r, gap } = LOGO_DOT;
   const cx = BOX - r, cy = r;
   const mark = typeof dot === 'string' ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${dot}"/>`
     : `<circle cx="${cx}" cy="${cy}" r="${r - ring / 2}" fill="none" stroke="${dot.ring}" stroke-width="${ring}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">`
     + `<defs><mask id="cut"><rect width="${BOX}" height="${BOX}" fill="white"/><circle cx="${cx}" cy="${cy}" r="${r + gap}" fill="black"/></mask></defs>`
-    + `<g mask="url(#cut)"><svg width="${BOX}" height="${BOX}" viewBox="${vb[1]}" fill="none">${inner}</svg></g>`
+    + `<g mask="url(#cut)">${logo}</g>`
     + `${mark}</svg>`;
 }
 
@@ -98,7 +110,8 @@ function logoFiles(extensionPath, storageDir, engine = 'opencode') {
 }
 
 /* What the tab icons of `engine`'s conversations draw: { [state]: { light, dark } } of SVG text, or null when its
-   logo cannot be read: the agent's official logo as it is once stopped, dotted for the other states. */
+   logo cannot be read: the agent's official logo once stopped (as it is, or in the box for OpenCode's), dotted for the
+   other states. */
 function tabDrawings(extensionPath, engine = 'opencode') {
   const logo = LOGOS[engine];
   if (!logo) return null;
@@ -109,7 +122,8 @@ function tabDrawings(extensionPath, engine = 'opencode') {
     out[state] = {};
     for (const theme of Object.keys(COLORS)) {
       const themed = theme === 'dark' && logo.dark ? logo.dark(svg.dark) : svg[theme];
-      out[state][theme] = state === 'stopped' ? themed : dotted(themed, DOTS[state], logo.ring);
+      if (state !== 'stopped') out[state][theme] = dotted(themed, DOTS[state], logo.ring);
+      else out[state][theme] = logo.box ? boxed(themed) : themed;
     }
   }
   return TAB_STATES.every((s) => out[s].light && out[s].dark) ? out : null;

@@ -48,15 +48,18 @@ test('each agent\'s chat tabs have a language named nowhere, with the icon of th
     }
   }
   /* They are the official logos packed with Agent Tower, with no dot: Claude Code's in both themes, Codex's as it is in a
-     light theme and in white in a dark one, OpenCode's file of each theme. */
+     light theme and in white in a dark one, OpenCode's file of each theme set in the 24-unit box. */
   const logo = (engine) => read(`chat/images/logos/${engine}.svg`);
   const icon = (engine, theme) => read(langOf(engine).icon[theme]);
   assert.strictEqual(icon('claude', 'light'), logo('claude'));
   assert.strictEqual(icon('claude', 'dark'), logo('claude'));
   assert.strictEqual(icon('codex', 'light'), logo('codex'));
   assert.strictEqual(icon('codex', 'dark'), logo('codex').replace(/fill="black"/g, 'fill="white"'));
-  assert.strictEqual(icon('opencode', 'light'), logo('opencode-light'));
-  assert.strictEqual(icon('opencode', 'dark'), logo('opencode-dark'));
+  for (const theme of ['light', 'dark']) {
+    const file = logo(`opencode-${theme}`);
+    const inside = file.slice(file.indexOf('>') + 1, file.lastIndexOf('</svg>'));
+    assert.strictEqual(icon('opencode', theme), `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><svg width="24" height="24" viewBox="0 0 240 300" fill="none">${inside}</svg></svg>`);
+  }
 });
 
 test('the patterns take each agent\'s chat tab resources and nothing else', () => {
