@@ -20,7 +20,9 @@
  * goes back to the ways in when the host says the sign-in ended without one, and the page goes once one is found.
  * After a turn Claude Code refused for want of a sign-in the page says so over the question, as the panel does, with
  * its Troubleshooting link. Cancel, and Esc on the ways in, put the page away to show the conversation, where the
- * refused turn says why; it comes back after the next turn refused so. Esc while signing in is Back.
+ * refused turn says why; it comes back after the next turn refused so. Esc while signing in is Back. The heading has
+ * the focus on each step, and Esc works with the focus anywhere on the page or on nothing, as on the panel. The page's
+ * colours are media/claude-signin.css.
  *
  * The part hears claudeSignIn { needed, failed, forced } (chat/src/host/claude-extras.js) and claudeSignInState { state:
  * 'pending' | 'idle' }; it asks with claudeSignIn { method? } and claudeSignInClose.
@@ -100,10 +102,15 @@
       post({ type: 'claudeSignInClose' });
       paint();
     }
-    box.addEventListener('keydown', (e) => {
-      if (!e || e.key !== 'Escape') return;
+    /* Esc is heard on the body, as the panel hears it, so that it works with the focus on nothing, as after the terminal
+       of a sign-in took it and a click on an empty part of the page brought it back, as well as on the page; not with
+       the focus in a dialog over the page, and not with a modifier, a repeat or while composing. */
+    doc.body.addEventListener('keydown', (e) => {
+      if (!e || e.key !== 'Escape' || e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const v = viewOf(s);
       if (v === 'none') return;
+      const at = e.target;
+      if (at && at !== doc.body && at !== doc.documentElement && !(typeof box.contains === 'function' && box.contains(at))) return;
       if (e.preventDefault) e.preventDefault();
       if (e.stopPropagation) e.stopPropagation();
       if (v === 'pending') back(); else cancel();
@@ -122,6 +129,13 @@
       if (!s.forced) at.append(K.question(WORDS.question));
       at.append(list);
     }
+    /* The heading stays the same element while the page shows, as the panel's does, so a step drawn again leaves the
+       focus on it; only the part under it is drawn anew. */
+    const logo = K.logo(WORDS.title, WORDS.signInTo);
+    logo.tabIndex = -1;
+    const head = K.el('div', 'signin-head');
+    head.append(logo);
+    let drawn = null;
     function paint() {
       const view = viewOf(s);
       const was = shownView;
@@ -129,6 +143,7 @@
       box.hidden = view === 'none';
       if (box.hidden) {
         box.replaceChildren();
+        drawn = null;
         if (was !== 'none') { cover(false); if (input && typeof input.focus === 'function') input.focus(); }
         return;
       }
@@ -138,14 +153,13 @@
       const at = K.el('div', `signin-page ${view}`);
       if (view === 'start') paintStart(at);
       else at.append(K.signing(back, s.step === 'pending' ? WORDS.terminal : ''));
-      const logo = K.logo(WORDS.title, WORDS.signInTo);
-      logo.tabIndex = -1;
-      const head = K.el('div', 'signin-head');
-      head.append(logo);
-      box.replaceChildren(head, at);
-      /* The heading takes the focus on each step, as the panel's does, for the keys to reach the page, and keeps it when
-         the step is drawn again. */
-      if ((view !== was || hadFocus) && typeof logo.focus === 'function') logo.focus();
+      if (head.parentNode !== box) box.replaceChildren(head);
+      if (drawn) drawn.remove();
+      box.append(at);
+      drawn = at;
+      /* The heading takes the focus on each step, as the panel's does, for the keys to reach the page, and takes it back
+         when the step is drawn again with the focus on the page or on nothing. */
+      if ((view !== was || hadFocus) && typeof logo.focus === 'function' && doc.activeElement !== logo) logo.focus();
     }
 
     function onMessage(m) {

@@ -264,6 +264,74 @@
   color: var(--vscode-foreground);
   background: var(--pill);
 }
+/* On a Claude Code or OpenCode page a dialog near the top stands 43px under it in a view at least 600px high and 8px in
+   a lower one, its foot 8px over the page's, as the Claude Code panel's new look holds a dialog that scrolls inside;
+   one in the middle has 8px over and under it, so in a low view it stands 8px under the top too. A Codex page's
+   dialogs keep the 16px of .cl-dialog-box. */
+body:not([data-agent="Codex"]) .cl-cover {
+  --cl-top: 8px;
+}
+@media (min-height: 600px) {
+  body:not([data-agent="Codex"]) .cl-cover {
+    --cl-top: 43px;
+  }
+}
+body:not([data-agent="Codex"]) .cl-cover:is(.cl-export-cover, .cl-switch-cover) {
+  --cl-top: 8px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box {
+  max-height: calc(100vh - var(--cl-top) - 8px);
+  margin: var(--cl-top) 16px 8px;
+  /* 8px at the right and the 8px the panel's scroll bar keeps there: what is in the dialog ends 16px from its edge,
+     and × 8px from it. */
+  padding: 16px 8px 16px 16px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover) {
+  margin-right: 8px;
+}
+/* Its head as the panel's new look draws a dialog's: the title from the top, in 15px at the usual font size, its line
+   1.5 high and 12px from the top, in the strong ink; × 28px square with corners of 6px, 8px from the right edge. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > .cl-dialog-head {
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 24px;
+  margin: -4px 0 7px;
+}
+body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-dialog-title {
+  padding-top: max(0px, 12px - .5lh);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
+  line-height: 1.5;
+  color: var(--at-ink-strong);
+}
+body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn:last-child {
+  margin: -2px 0 -2px -3px;
+}
+/* The answers at a dialog's foot (Export session's, the bypass question's) as the panel's: at least 28px high, 5px over
+   and under the words, a line 1.35 high, corners of 6px, their edge drawn inside them so that it takes no room. */
+body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--at-quiet-button-border);
+  line-height: 1.35;
+}
+body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary {
+  box-shadow: inset 0 0 0 1px var(--at-main-button-fill);
+}
+/* Two side by side at least 7em wide each; the bypass question's, sentences, from the left with 10px at each end. */
+body:not([data-agent="Codex"]) .cl-cover .cl-export-actions > button {
+  min-width: 7em;
+}
+body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
+  padding-inline: 10px;
+}
 .cl-dialog-content {
   min-height: 0;
   overflow: auto;
@@ -283,15 +351,16 @@
     align-items: flex-start;
   }
 }
-/* "Switch to bypass permissions?": a narrow box, its answers one under another, the one in focus lit. */
+/* "Switch to bypass permissions?": a narrow box, 400px inside as the panel's, its answers one under another 16px under
+   its words, 8px apart, the one in focus lit. */
 .cl-dialog-box.cl-switch-box {
-  width: min(400px, calc(100vw - 32px));
+  width: min(426px, calc(100vw - 32px));
 }
 .cl-switch-choices {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 16px;
 }
 .cl-switch-choices button {
   justify-content: flex-start;

@@ -84,6 +84,9 @@
  * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
  * model, and the model list draws the model in use as the Claude Code panel does (lib/t4-context-switch.js); a turn
  * that answers only a dash or [[quiet]] leaves its session list row without the envelope (lib/t4-context-quiet.js).
+ * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
+ * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
+ * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3684,9 +3687,11 @@ async function main() {
     if (!real && step('t4-context-ring')) await require('./lib/t4-context-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t4-context-switch')) await require('./lib/t4-context-switch').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t4-context-quiet')) await require('./lib/t4-context-quiet').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('b44-earlysend')) await require('./lib/b44-earlysend').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-look-sizes')) await require('./lib/claude-look-sizes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-signin-look')) await require('./lib/t5-signin-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
     if (!real && step('old-settings')) {
       /* A window of its own for lib/old-settings.js, on a home, a chat home and a Codex home of its own, that starts with

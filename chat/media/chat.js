@@ -13409,6 +13409,10 @@
       noteAsks();
     }
   });
+  /* An Enter or a click on the send button before the page has heard from the host, the one pressed before this script
+     ran included, is done once it has (media/early-send.js): told each message's type after the listener above. */
+  const ES2 = window.EarlySend ? window.EarlySend.create({ win: window, input, form, update: () => updateMenu(), keeper: window.ChatEarlyKeys }) : null;
+  if (ES2) window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));
 
   const saved = api.getState();
   /* The sidebar's pages share one saved state: a draft saved there for another conversation is not this one's, and the
