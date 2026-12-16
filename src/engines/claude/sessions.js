@@ -1297,10 +1297,15 @@ function jobNameOf(root, jobId) {
   try { const d = JSON.parse(fs.readFileSync(path.join(root, 'jobs', jobId, 'state.json'), 'utf8')); return d && typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 60) : ''; } catch (_) { return ''; }
 }
 
+/* The words for a process the Agent Tower background process (the conversation host) runs with no window of it
+   showing the conversation, for placeOf(). */
+const TOWER_HOST_PLACE = 'the Agent Tower background process';
 /*
  * Where a process of openProcesses() has the conversation open, as a session list row's `elsewhere` entry: { kind,
- * label, detail, running }, `label` a few words that read after "open in". `kind` is 'vscode' for a process that
- * another window of this extension drives (`drivenElsewhere(pid)`), whose window the session list can bring forward;
+ * label, detail, running }, `label` a few words that read after "open in". A process the conversation host of this
+ * extension runs while no window that uses it shows the conversation (`background(pid)`) is 'other', TOWER_HOST_PLACE,
+ * since no window has it to bring forward. `kind` is 'vscode' for a process that another window of this extension
+ * drives (`drivenElsewhere(pid)`), whose window the session list can bring forward;
  * Claude Code's own panel is 'other', since that window's session list does not show it, with `official: 'claude'`; a
  * panel process under one of `hostPids` (the extension host of the window the list is for: its claude descends from it,
  * `descends(pid, hostPids)`, processes.js descendsFrom) is the panel of this window, and its entry also carries
@@ -1312,14 +1317,15 @@ function jobNameOf(root, jobId) {
  * `detail` holds the tmux pane, the terminal program, the device, the pid with how long the process has run (its
  * record's startedAt, against `now()`), and the folder.
  */
-function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now, hostPids = [],
-  descends = descendsFrom } = {}) {
+function placeOf(p, { drivenElsewhere = () => false, background = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now,
+  hostPids = [], descends = descendsFrom } = {}) {
   const e = String(p.entrypoint || ''), k = String(p.kind || '');
   const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
   const ran = Number.isFinite(p.startedAt) && p.startedAt > 0 ? `, running for ${lasted(now() - p.startedAt)}` : '';
   const at = (kind, label, before = [], after = []) => ({ kind, label, detail: [...before, `pid ${p.pid}${ran}`, ...(folder ? [`in ${folder}`] : []), ...after],
     running: p.status === 'busy' });
   if (p.machine) return at('other', 'another machine sharing this home folder');
+  if (background(p.pid)) return at('other', TOWER_HOST_PLACE);
   if (drivenElsewhere(p.pid)) return at('vscode', 'another VS Code window');
   if (e === 'claude-vscode') {
     const pids = Array.isArray(hostPids) ? hostPids.filter((x) => Number.isInteger(x) && x > 1) : [];
@@ -1399,6 +1405,6 @@ const isAlive = processAlive;
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
   summarize, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
-  openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
+  openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
   createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

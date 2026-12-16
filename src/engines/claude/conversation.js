@@ -13,7 +13,11 @@
  * ends with dispose(), when it fails, or once no window has shown the conversation for IDLE_STOP_MS while it had
  * nothing to do (setShown(), from the conversation host); the next message starts it again on the same session.
  * dispose() closes its input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not
- * killed meanwhile.
+ * killed meanwhile; the engine's processes file then names it as let go of (processes.js letGo()), so that a window
+ * that opens the conversation meanwhile follows it as it follows one an earlier window left (below), whether or not
+ * the extension host or the conversation host that started it still runs. leavesTurn() says whether a dispose() now
+ * would leave the program a turn and nothing else, as the conversation host asks before it lets go of the
+ * conversation for a window that runs its conversations itself.
  * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
  * Code's own panel is not started here, since two processes would write one transcript.
  *
@@ -99,7 +103,8 @@
  * program exits the rest is given with the turn's end and the status goes back to idle. abort() stops that program as
  * a session list's Stop the old process does (process-stop.js), and the turn ends as stopped. A message sent meanwhile
  * waits for the program to exit and then begins its turn in a program of this window; dispose() stops following, and
- * leaves the program to finish.
+ * leaves the program to finish. A program another window or the conversation host let go of with a turn running is
+ * followed the same way.
  *
  * The model and effort the program first says it applies (get_settings) go to `onApplied(applied)`, so that the engine
  * can keep the ones the conversation was shown with. A message that is only `/model <name>` is the program's own model
@@ -2547,6 +2552,22 @@ function createConversation(opts) {
   /* Whether the process runs a turn that goes on once its input closes: one begun and not stopped (abort()), or a
      message it was sent and has not started on, which it runs before it exits. */
   const turnGoesOn = () => !!proc && proc !== ending && (current ? current.sent && !current.aborting : [...inbox.values()].some((e) => !e.taken));
+  /* Notes in the engine's processes file that the program `child` is let go of, finishing its turn by itself (`on`), or
+     taken up again. */
+  const noteLetGo = (child, on) => {
+    if (!opts.processes || typeof opts.processes.letGo !== 'function' || !child || !Number.isInteger(child.pid)) return;
+    try { opts.processes.letGo(child.pid, on); } catch (_) { /* the entry stays as it was */ }
+  };
+  /*
+   * Whether dispose() now would leave the program a turn to finish by itself and nothing else of the conversation: a
+   * turn begun and not being stopped, every message written and taken up, no prompt, question or dialog waiting for
+   * the user, no side question asked, and nothing in the program's `pending` list (no command, monitor or subagent in
+   * the background, no timer). A window that opens the conversation then follows that turn to its end from the
+   * transcript and can stop the program (left-turn.js), which the processes file lets it find; so false without one.
+   */
+  conv.leavesTurn = () => !!opts.processes && typeof opts.processes.letGo === 'function' && !disposed && !starting && !!current && turnGoesOn()
+    && !unwritten.size && !queuedIds.size && [...inbox.values()].every((e) => e.taken) && !pendingAsks.size && !otherWaits.size
+    && !pendingList.length && !sideAsks;
   /*
    * A turn that runs and was not stopped is not killed: the program finishes it with its input closed and exits (a
    * permission prompt that waits it takes as failed), while the window letting it go may take longer than the exit wait
@@ -2567,8 +2588,7 @@ function createConversation(opts) {
     relaunch = false;
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
     if (proc && proc !== finishing && proc !== ending) {
-      if (turnGoesOn()) endInput(closedWhy, false);
-      else conv.stop(closedWhy);
+      if (turnGoesOn()) { const child = proc; endInput(closedWhy, false); noteLetGo(child, true); } else conv.stop(closedWhy);
     }
     /* A program an earlier window left goes on unfollowed; a page that opens the conversation again follows it anew. */
     if (leftTurn) {
@@ -2579,9 +2599,10 @@ function createConversation(opts) {
     }
     listeners.clear();
   };
-  /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. Until
-     the conversation host says otherwise, a window shows it. */
-  conv.reuse = () => { disposed = false; shown = true; };
+  /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again, and a
+     program it let go of finishing a turn is its own again in the processes file. Until the conversation host says
+     otherwise, a window shows it. */
+  conv.reuse = () => { disposed = false; shown = true; if (proc && proc === finishing) noteLetGo(proc, false); };
   /* The messages sent and never written to the program, oldest first, as send() was given them; `running` marks the one
      the turn in progress was begun for. A notice of the engine's own is not one. */
   conv.unsent = () => [...unwritten].filter((e) => !e.withdrawn && !e.notice && e.sent).map((e) => ({

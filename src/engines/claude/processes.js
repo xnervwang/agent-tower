@@ -10,10 +10,14 @@
  * closed. A window that opens the conversation meanwhile does not start a second process on it: settle() waits for that
  * one to finish, and the conversation goes on in a process of the new window after it.
  *
- * An entry is { pid, sessionId, host, start, domain, at }: `host` is the pid of the extension host that started it,
- * `start` the process's start time where the system gives one (Linux, macOS: startOf), to tell it from a later process
- * with the same pid. A process whose host still runs belongs to that window, which drives it. Only a process whose
- * command line names the conversation counts. Windows has no file with the command line: there it comes from a
+ * An entry is { pid, sessionId, host, start, domain, at, letGo? }: `host` is the pid of the extension host that started
+ * it, or of the conversation host (src/agent-host/host.js) when the engine runs there, `start` the process's start time
+ * where the system gives one (Linux, macOS: startOf), to tell it from a later process with the same pid. A process
+ * whose host still runs belongs to that window, which drives it, unless `letGo` is set: the conversation that started
+ * it let go of it with a turn running (conversation.js dispose(), letGo()), and it finishes that turn by itself, as one
+ * whose host is gone does. driverOf() names what drives a process, the conversation host among them (`background()`,
+ * the pids of this machine's, tower-host.js). Only a process whose command line names the conversation counts. Windows
+ * has no file with the command line: there it comes from a
  * PowerShell run (winprocs.js), started only when an entry is in question, so that left() gives what the last run said
  * and settle() waits for a run; when PowerShell does not answer, no process counts, and the conversation's own record of
  * an open process (sessions.js openElsewhere) decides as before.
@@ -195,14 +199,21 @@ function sameStart(now, kept, platform = process.platform) {
   return false;
 }
 
+/* How many parents up from a process its launcher's entry is looked for (descendsFrom's depth). */
+const LAUNCHER_DEPTH = 8;
+
 /*
  * dir: the engine's storage folder; without one nothing is kept. host: this extension host's pid. table: on Windows,
- * where the command lines come from (winprocs.js; null elsewhere). The rest are for the checks: `args` replaces the
- * reading of command lines on every system, `domain` the machine's pid domain, `now` the clock.
+ * where the command lines come from (winprocs.js; null elsewhere). background: the pids of this machine's conversation
+ * host, as a Set or a list (tower-host.js pids()); none by default. The rest are for the checks: `args` replaces the
+ * reading of command lines on every system, `domain` the machine's pid domain, `now` the clock, `parent` the reading of
+ * a process's parent.
  */
 function createProcesses({ dir = '', host = process.pid, log = () => {}, alive = isAlive, args, start = startOf,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)), settleMs = SETTLE_MS, pollMs = POLL_MS, platform = process.platform,
-  table = platform === 'win32' && !args ? windowsTable() : null, domain = pidDomain(), now = Date.now } = {}) {
+  table = platform === 'win32' && !args ? windowsTable() : null, domain = pidDomain(), now = Date.now, background = () => [],
+  parent = null } = {}) {
+  const parentNow = parent || ((pid) => parentOf(pid, { platform }));
   const file = dir ? path.join(dir, FILE) : '';
   /* The command line of a process, as far as it is known now. */
   const argsNow = args || (table ? (pid) => { const i = table.peek(pid); return i ? i.args : ''; } : (pid) => argsOf(pid, { platform }));
@@ -233,9 +244,12 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
   });
   /* Writes the file again when entries of it are gone. */
   const prune = () => { const l = read(), k = live(l); if (k.length !== l.length) write(k); };
+  /* Whether nothing drives the process of entry `e` any more: its host let go of it, or is gone. */
+  const free = (e) => e.letGo === true || !alive(e.host);
   /* Of `list`, live() entries: this machine's live processes of `sessionId` that no running window drives (their
-     extension host is gone), and those of them whose command line, as `argsOfPid` reads it, names the conversation. */
-  const candidatesIn = (list, sessionId) => list.filter((e) => local(e) && e.sessionId === sessionId && e.host !== host && !alive(e.host));
+     extension host is gone, or let go of them), and those of them whose command line, as `argsOfPid` reads it, names
+     the conversation. */
+  const candidatesIn = (list, sessionId) => list.filter((e) => local(e) && e.sessionId === sessionId && e.host !== host && free(e));
   const leftIn = (list, sessionId, argsOfPid = argsNow) => candidatesIn(list, sessionId).filter((e) => argsOfPid(e.pid).includes(sessionId));
   const candidates = (sessionId) => candidatesIn(live(read()), sessionId);
   const left = (sessionId) => leftIn(live(read()), sessionId);
@@ -246,14 +260,40 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
   const leftAllIn = (list, argsOfPid = argsNow) => {
     const out = new Map();
     for (const e of list) {
-      if (!local(e) || e.host === host || alive(e.host) || !argsOfPid(e.pid).includes(String(e.sessionId))) continue;
+      if (!local(e) || e.host === host || !free(e) || !argsOfPid(e.pid).includes(String(e.sessionId))) continue;
       const id = String(e.sessionId);
       if (!out.has(id)) out.set(id, []);
       out.get(id).push(e.pid);
     }
     return out;
   };
-  const drivenIn = (list) => new Set(list.filter((e) => local(e) && Number.isInteger(e.host) && e.host !== host && alive(e.host)).map((e) => e.pid));
+  /* The entries of `list` whose process another live host drives: an extension host other than this one, or the
+     conversation host, that has not let go of it. */
+  const drivenEntries = (list) => list.filter((e) => local(e) && Number.isInteger(e.host) && e.host !== host && e.letGo !== true && alive(e.host));
+  const drivenIn = (list) => new Set(drivenEntries(list).map((e) => e.pid));
+  const backgroundPids = () => {
+    let v = null;
+    try { v = background(); } catch (_) { v = null; }
+    return v instanceof Set ? v : new Set(Array.isArray(v) ? v : []);
+  };
+  /* What drives process `pid` from elsewhere, as `list` names it: { host, background }, `host` the pid of the host whose
+     entry is the process's own or that of a launcher it runs under for the same conversation `sessionId` (a wrapper
+     script's claude is the child of the process the engine started), looked for up to LAUNCHER_DEPTH parents up through
+     `parentOfPid`, and `background` true when that host is the conversation host (`hostsOf()`); null when nothing
+     does. A process an engine's program started for another conversation, such as a `claude -p` run its command
+     started, is not driven by that program's host. */
+  const driverIn = (list, pid, sessionId, parentOfPid = parentNow, hostsOf = backgroundPids) => {
+    const driven = drivenEntries(list);
+    if (!driven.length || !Number.isInteger(pid)) return null;
+    const same = (x) => !!sessionId && String(x.sessionId) === String(sessionId);
+    let p = pid;
+    for (let i = 0; i <= LAUNCHER_DEPTH && p > 1; i++) {
+      const e = driven.find((x) => x.pid === p && (p === pid || same(x)));
+      if (e) return { host: e.host, background: hostsOf().has(e.host) };
+      p = parentOfPid(p);
+    }
+    return null;
+  };
   const entryIn = (list, pid) => {
     const e = list.find((x) => local(x) && x.pid === pid);
     return e ? { host: Number.isInteger(e.host) ? e.host : 0, at: Number.isFinite(e.at) ? e.at : 0 } : null;
@@ -268,6 +308,18 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
       if (!file) return;
       const list = read();
       if (list.some((e) => local(e) && e.pid === pid)) write(live(list).filter((e) => !(local(e) && e.pid === pid)));
+    },
+    /* Notes that the conversation that started process `pid` let go of it with a turn running, which the process
+       finishes by itself (`on`, the default), or that it took the process up again (`on` false). */
+    letGo(pid, on = true) {
+      if (!file || !Number.isInteger(pid)) return;
+      const list = live(read());
+      const i = list.findIndex((e) => local(e) && e.pid === pid);
+      if (i < 0 || (list[i].letGo === true) === !!on) return;
+      const e = { ...list[i] };
+      if (on) e.letGo = true; else delete e.letGo;
+      list[i] = e;
+      write(list);
     },
     /* The pids of the processes an earlier window left finishing a turn of `sessionId`. On Windows, as far as the last
        PowerShell run tells; a process it has told nothing about yet is asked about for the next call. */
@@ -307,26 +359,33 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
       return pids;
     },
     /*
-     * The pids of this machine's processes that another window drives: their extension host, not this one, still runs.
-     * For the session list, which names such a process "another VS Code window".
+     * The pids of this machine's processes that another window drives: their extension host, not this one, still runs
+     * and has not let go of them. For the session list, which names such a process "another VS Code window".
      */
     drivenElsewhere: () => drivenIn(live(read())),
+    /* What drives this machine's process `pid` from elsewhere, the process itself or a launcher it runs under for
+       conversation `sessionId`: { host, background }, `background` true for the conversation host; null when nothing
+       does. */
+    driverOf: (pid, sessionId) => driverIn(live(read()), pid, sessionId),
     /* What the file says of this machine's live process `pid`: { host, at }, the extension host that started it and when
        its entry was written, which is when it started; null for a process it does not name. */
     entryOf: (pid) => entryIn(live(read()), pid),
     /*
-     * The answers of left(), leftAll(), drivenElsewhere() and entryOf() for one pass that asks many of them, as a list
-     * does, from one reading of the file and one look at each process it names (processSnapshot()), which the pass's
-     * other questions about processes share: startOf(), parentOf(), argsOf() and descendsFrom() as processes.js has
-     * them, each pid read once. Another call of the methods above, or a later snapshot, reads everything again. On
-     * Windows its left() asks PowerShell about the processes it knows nothing of, as left() does.
+     * The answers of left(), leftAll(), drivenElsewhere(), driverOf() and entryOf() for one pass that asks many of
+     * them, as a list does, from one reading of the file and one look at each process it names (processSnapshot()),
+     * which the pass's other questions about processes share: startOf(), parentOf(), argsOf() and descendsFrom() as
+     * processes.js has them, each pid read once. Another call of the methods above, or a later snapshot, reads
+     * everything again. On Windows its left() asks PowerShell about the processes it knows nothing of, as left() does.
      */
     snapshot() {
       const sys = processSnapshot({ alive });
       const startOfPid = start === startOf ? sys.startOf : readOnce(start);
       const argsOfPid = readOnce(argsNow);
+      const parentOfPid = parent ? readOnce(parent) : sys.parentOf;
       let kept = null;
       const entries = () => kept || (kept = live(read(), startOfPid));
+      let hosts = null;
+      const hostsOnce = () => hosts || (hosts = backgroundPids());
       return {
         left: (sessionId) => {
           if (!file || !sessionId) return [];
@@ -335,6 +394,7 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
         },
         leftAll: () => (file ? leftAllIn(entries(), argsOfPid) : new Map()),
         drivenElsewhere: () => drivenIn(entries()),
+        driverOf: (pid, sessionId) => driverIn(entries(), pid, sessionId, parentOfPid, hostsOnce),
         entryOf: (pid) => entryIn(entries(), pid),
         startOf: sys.startOf,
         parentOf: sys.parentOf,
