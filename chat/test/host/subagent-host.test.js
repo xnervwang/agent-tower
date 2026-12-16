@@ -22,8 +22,8 @@ const ap = require('../../src/host/agenttower-source');
 const { withModelChoice } = require('../../src/host/model-choice');
 const server = require('../../src/opencode/server');
 
-const A = 'ses_df344a772ffeuYwN4u7YoTQnyv';
-const CHILD = 'ses_df3449ad2fferB4flZgQI8hkdG';
+const A = 'ses_df3440001ffeFakeSession024';
+const CHILD = 'ses_df3440000ffeFakeSession023';
 
 function conv() {
   const listeners = new Set();

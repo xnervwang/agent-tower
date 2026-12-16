@@ -51,7 +51,7 @@ EXTRA_DEFAULTS = {}
 # another length. Nothing else the hooks keep in the plans folder starts with "ses_".
 SESSION_ID = r"ses_[0-9A-Za-z]{8,64}"
 # The hooks' self-tests name their conversations with ids made from this one.
-EXAMPLE_SESSION_ID = "ses_df3c28ab2ffe0TYFbXAnoBpqy6"
+EXAMPLE_SESSION_ID = "ses_df3c20000ffeFakeSession016"
 
 # The field of a hook's input that names the turn: the id of the user message that began it.
 TURN_FIELD = "turn_id"

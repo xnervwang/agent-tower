@@ -26,7 +26,7 @@ const PROFILE = 'C:\\Users\\Ann Lee';
 const APPDATA = `${PROFILE}\\AppData\\Roaming`;
 const LOCAL = `${PROFILE}\\AppData\\Local`;
 const PKG = 'node_modules\\@anthropic-ai\\claude-code';
-const SID = '0c8e5f3a-2b7d-4e91-a6c4-9d3f1e2b7a58';
+const SID = 'fa4efa4e-0000-4000-8000-000000000003';
 
 /* A folder standing for drive C: and the reading of it through Windows paths. */
 function drive(root) {

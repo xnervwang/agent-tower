@@ -14,7 +14,7 @@ const path = require('path');
 const CX = '01a20000-0000-7000-8000-00000000c0d1';
 const CX_OTHER = '01a20000-0000-7000-8000-00000000c0d2';
 const CC = 'c1a0d000-1111-4222-8333-444455556666';
-const OC = 'ses_5f2c8a1b9dQ';
+const OC = 'ses_5f2cFake00Q';
 
 module.exports = async ({ eq, ok, bad, root, tmp }) => {
   const { registerAll, createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));

@@ -20,7 +20,7 @@ const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation, streamText } = require('./fake-conversation');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SUP = '5b1f0c2e-7d3a-4e8b-9c41-2a6d8e0f1b73';
+const SUP = 'fa4efa4e-0000-4000-8000-000000000014';
 const LINE = `Sent by the supervisor "Fleet lead" (${SUP}) for the user:`;
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 

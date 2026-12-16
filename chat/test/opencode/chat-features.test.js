@@ -25,11 +25,11 @@ const abs = (p) => path.resolve(p);
 const fileUrl = (p) => pathToFileURL(abs(p)).href;
 const GROK = 'amazon-bedrock/us.xai.grok-4.7';
 const HAIKU = 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0';
-const CMDS = 'ses_df2f99704ffebYXxf2fpaBiDAi';
-const ATTACH = 'ses_df2f99495ffeMgMULrpGSOSnTK';
-const ASKING = 'ses_df2f994b2ffe2fbLxhoOXHlJIc';
-const PARENT = 'ses_df2f996ffffeLwA1ybtBSrRv0s';
-const CHILD = 'ses_df2f98d80ffe7j34s9Psh2tGdb';
+const CMDS = 'ses_df2f90004ffeFakeSession022';
+const ATTACH = 'ses_df2f90001ffeFakeSession019';
+const ASKING = 'ses_df2f90002ffeFakeSession020';
+const PARENT = 'ses_df2f90003ffeFakeSession021';
+const CHILD = 'ses_df2f90000ffeFakeSession018';
 
 function setup(t, script) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-feat-'));

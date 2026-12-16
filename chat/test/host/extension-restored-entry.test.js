@@ -53,7 +53,7 @@ test.after(() => close());
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 50)); } };
 
 const OC = 'ses_restoredentry00000001';
-const CL = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+const CL = 'fa4efa4e-0000-4000-8000-000000000009';
 const CX = '019b2c4e-0000-7000-8000-00000000e229';
 const own = () => require('../../src/shared/window-entries').fileName(process.pid, require('../../src/claude-workplan/pythons').ownDomain());
 const entryFile = (agent) => (agent === 'opencode' ? path.join(HOME, 'plans', 'windows', own())

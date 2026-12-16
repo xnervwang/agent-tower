@@ -124,7 +124,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   fs.mkdirSync(hooks, { recursive: true });
   for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
   fs.copyFileSync(path.join(shared, 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
-  const OSID = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
+  const OSID = 'ses_df3c20000ffeFakeSession016';
   const rows = () => [{ title: 'Ship it', state: 'doing' }, { title: 'Later', state: 'todo' }];
   let turns = 0;
   const grows = (name, steward) => {

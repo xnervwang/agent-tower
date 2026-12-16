@@ -18,7 +18,7 @@ const workplan = require('../../src/workplan');
 const { PYTHONS } = require('../../src/shared/python-runtime');
 
 const HOOKS = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks');
-const SID = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
+const SID = 'ses_df3c20000ffeFakeSession016';
 const python = PYTHONS.find(([cmd, ...pre]) => {
   const r = cp.spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8', windowsHide: true });
   return r.status === 0 && String(r.stdout).trim() === '3';

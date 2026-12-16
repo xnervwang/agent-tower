@@ -20,7 +20,7 @@ const { PYTHONS } = require('../../src/shared/python-runtime');
 const plugin = require('../../opencode-plugin/agent-work-plan/index.js');
 
 const HOOKS = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks');
-const SID = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
+const SID = 'ses_df3c20000ffeFakeSession016';
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 const OC2 = 'ses_0000000000BBBBBBBBBBBBBB';

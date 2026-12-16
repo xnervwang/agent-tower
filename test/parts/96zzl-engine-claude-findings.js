@@ -102,7 +102,7 @@ async function hostPart({ eq, root }) {
 async function listPart({ eq, tmp, root }) {
   const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
   const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
-  const id = '3c1f7a2e-5b4d-4e6f-8a9b-0c1d2e3f4a5b';
+  const id = 'fa4efa4e-0000-4000-8000-000000000007';
   const config = tmp('findings-list-config');
   const cwd = fs.realpathSync(tmp('findings-list-cwd'));
   const pdir = path.join(config, 'projects', S.projectName(cwd));

@@ -19,9 +19,9 @@ const messageLine = require(path.join(CHAT, 'src', 'shared', 'message-line.js'))
 const supervisorLine = require(path.join(CHAT, 'src', 'shared', 'supervisor-line.js'));
 
 const EDITOR = '#workbench\\.parts\\.editor';
-const LEAD = '7a1d0c2e-2222-4a8b-9c41-2a6d8e0f1b02';
+const LEAD = 'fa4efa4e-2222-4000-8000-000000000002';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
-const CC = '7a1d0c2e-1111-4a8b-9c41-2a6d8e0f1b01';
+const CC = 'fa4efa4e-1111-4000-8000-000000000001';
 const relay = (text) => `${supervisorLine.firstLine({ title: 'Fleet lead', key: LEAD })}\n${text}`;
 const fromDocs = (text) => messageLine.compose({ title: 'Docs pass', sourceId: 'codex', sessionId: CX, text });
 const SUP_NOTICE = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'

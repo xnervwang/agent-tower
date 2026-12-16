@@ -19,9 +19,9 @@ const supervisorLine = require('../../src/shared/supervisor-line');
 const claudeNotices = require('../../../src/engines/claude/notices');
 const { splitEnd } = require('../../src/notices');
 
-const LEAD = '7a1d0c2e-2222-4a8b-9c41-2a6d8e0f1b02';
+const LEAD = 'fa4efa4e-2222-4000-8000-000000000002';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
-const PEER_CC = '7a1d0c2e-1111-4a8b-9c41-2a6d8e0f1b01';
+const PEER_CC = 'fa4efa4e-1111-4000-8000-000000000001';
 const relay = (text) => `${supervisorLine.firstLine({ title: 'Fleet lead', key: LEAD })}\n${text}`;
 const fromDocs = (text) => messageLine.compose({ title: 'Docs pass', sourceId: 'codex', sessionId: CX, text });
 const SUP_NOTICE = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'
@@ -166,7 +166,7 @@ test('the page names each sender, says what it is to the conversation and what a
 
 test('a message a claude --bg session sends with SendMessage is named by the session, once the agent map has its session id', () => {
   const { mapOf } = require('../../src/host/agent-map');
-  const SES = '5a0b1c2d-3333-4a8b-9c41-2a6d8e0f1b03';
+  const SES = 'fa4efa4e-0000-4000-8000-000000000013';
   const m = mapOf({ sessionId: 'ses_a', title: 'T', activity: 'background', detached: 0, background: [
     { kind: 'session', id: 'c00adc6b', title: 'Nightly soak', pid: 0, since: 1, state: 'working', sessionId: SES },
     { kind: 'session', id: 'aa11bb22', title: 'Older', pid: 0, since: 1, state: 'working' },

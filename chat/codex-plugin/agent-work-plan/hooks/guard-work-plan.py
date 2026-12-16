@@ -73,7 +73,7 @@ def main():
 
 
 def selftest():
-    plan = "/home/u/.codex/plugins/data/%s/01a1b8e8-f7e2-7251-95a9-a95b65992849.json" % PLUGIN_DIR_NAME
+    plan = "/home/u/.codex/plugins/data/%s/01a2fa4e-0000-7000-8000-000000000003.json" % PLUGIN_DIR_NAME
     cases = [
         ("apply_patch", "*** Begin Patch\n*** Update File: %s\n" % plan, True),
         ("Bash", {"command": "cat %s" % plan}, False),

@@ -21,8 +21,8 @@ const V1 = { major: 1, minor: 19, patch: 6, text: '1.19.6' };
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const CWD = '/work/project';
 const GROK = 'amazon-bedrock/us.xai.grok-4.7';
-const PARENT = 'ses_df344a772ffeuYwN4u7YoTQnyv';
-const CHILD = 'ses_df3449ad2fferB4flZgQI8hkdG';
+const PARENT = 'ses_df3440001ffeFakeSession024';
+const CHILD = 'ses_df3440000ffeFakeSession023';
 
 function setup(t, script, version, more = {}) {
   const root = more.root || fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-sub-'));
@@ -134,8 +134,8 @@ test('2.x: Stop ends such a turn', async (t) => {
 });
 
 test('2.x: sessions nobody here has seen are looked up once with `opencode api --standalone session.list`', async (t) => {
-  const A = 'ses_df3c3e455ffe3KZVShQ00LZ15D';
-  const B = 'ses_df3c4ce95ffeUPMXgrnL6AjyQW';
+  const A = 'ses_df3c30000ffeFakeSession031';
+  const B = 'ses_df3c40000ffeFakeSession032';
   const calls = [];
   const execFile = (file, args, opts, cb) => {
     if (args[0] === 'debug' && args[1] === 'paths') { cb(new Error('not here')); return; }
@@ -158,7 +158,7 @@ test('2.x: sessions nobody here has seen are looked up once with `opencode api -
 test('a subagent session another window recorded stays out of the list; 1.x is never looked up; after a failed lookup the rest all show', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-sub-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(root, 'opencode-sessions.json'), JSON.stringify({ format: 1, parents: { ses_df3c4ce95ffeUPMXgrnL6AjyQW: 'ses_df3c3e455ffe3KZVShQ00LZ15D' } }));
+  fs.writeFileSync(path.join(root, 'opencode-sessions.json'), JSON.stringify({ format: 1, parents: { ses_df3c40000ffeFakeSession032: 'ses_df3c30000ffeFakeSession031' } }));
   const v2 = setup(t, 'v2-load.jsonl', V2, { root, execFile: (f, a, o, cb) => { if (!(a[0] === 'debug' && a[1] === 'paths')) v2calls.push(a); cb(new Error('boom')); } });
   const v2calls = [];
   const list = await v2.oc.listSessions();
@@ -187,7 +187,7 @@ test('the list of subagent sessions is read again only after another window has 
   await oc.listSessions();
   assert.equal(kindsReads(), n, 'unchanged since this window wrote it: not read again');
   const child = first[0].id;
-  fs.writeFileSync(file, JSON.stringify({ format: 1, parents: { [child]: 'ses_df3c3e455ffe3KZVShQ00LZ15D' } }));
+  fs.writeFileSync(file, JSON.stringify({ format: 1, parents: { [child]: 'ses_df3c30000ffeFakeSession031' } }));
   const later = new Date(Date.now() + 60000);
   fs.utimesSync(file, later, later);
   const after = await oc.listSessions();

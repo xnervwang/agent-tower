@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { readPlanAt } = require('../../src/workplan');
 
-const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', opencode: 'ses_df3c28ab2ffe0TYFbXAnoBpqy6' };
+const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', opencode: 'ses_df3c20000ffeFakeSession016' };
 const SOURCE = { claude: 'claude-code', codex: 'codex', opencode: 'opencode-plus' };
 const OTHER = { claude: '11111111-2222-3333-4444-555555555555', codex: '11111111-2222-3333-4444-555555555555', opencode: 'ses_aaaabbbbccccddddeeeeffff00' };
 const CC = '99999999-8888-7777-6666-555555555555';

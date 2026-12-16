@@ -27,7 +27,7 @@ const { tabDrawings } = require('../../src/host/logo');
 const { uriOf } = require('../../src/host/agenttower-source');
 
 const ENGINES = ['opencode', 'claude', 'codex'];
-const IDS = { opencode: 'ses_d834d0000ffeFakeSession002', claude: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b', codex: '01a2fa4e-0000-7000-8000-000000000002' };
+const IDS = { opencode: 'ses_d834d0000ffeFakeSession002', claude: 'fa4efa4e-0000-4000-8000-000000000009', codex: '01a2fa4e-0000-7000-8000-000000000002' };
 const langOf = (engine) => (pkg.contributes.languages || []).find((l) => l.id === `agentTower.chatTab.${engine}`);
 /* A VS Code glob of `?`, `*` and plain characters, matched as VS Code matches a language's file name pattern that has a
    slash in it: against the whole path, lower-cased, neither wildcard crossing a slash. */

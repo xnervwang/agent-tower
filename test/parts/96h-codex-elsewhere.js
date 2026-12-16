@@ -468,14 +468,14 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       /* The long pastes the chat page kept for it: in its own folder under any working folder's name; a folder that
          holds something else is not one. */
       const paste = (work, uuid, more) => { const d = path.join(home, 'scratch', work, P, 'attachments', uuid); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'Pasted text.txt'), 'rows'); if (more) fs.writeFileSync(path.join(d, more), 'x'); };
-      paste('-w', '1ef25744-03f7-4ca3-a72d-58d0949fd8f9');
-      paste('-elsewhere', '2ef25744-03f7-4ca3-a72d-58d0949fd8f9');
-      paste('-w', '3ef25744-03f7-4ca3-a72d-58d0949fd8f9', 'notes.txt');
+      paste('-w', 'fa4efa4e-0000-4000-8000-000000000004');
+      paste('-elsewhere', 'fa4efa4e-0000-4000-8000-000000000005');
+      paste('-w', 'fa4efa4e-0000-4000-8000-000000000006', 'notes.txt');
       const pasted = await e.describeDeletion([P], { planDir });
       eq(pasted.map((x) => x.what), ['the rollout and 1 sub-agent conversation, the work plan, the wake-up, 2 pasted texts (1.5\u00a0KB)'],
         'and the long pastes it was sent, which go with it');
       fs.rmSync(path.join(home, 'scratch'), { recursive: true, force: true });
-      paste('-w', '1ef25744-03f7-4ca3-a72d-58d0949fd8f9');
+      paste('-w', 'fa4efa4e-0000-4000-8000-000000000004');
       eq((await e.describeDeletion([P])).map((x) => x.what), ['the rollout and 1 sub-agent conversation, the pasted text (1.5\u00a0KB)'], 'one of them is the pasted text');
       fs.rmSync(path.join(home, 'scratch'), { recursive: true, force: true });
       locks(lockLine(1, FP(4801), C));

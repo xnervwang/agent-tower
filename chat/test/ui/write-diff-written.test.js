@@ -26,7 +26,7 @@ const M = require(path.join(ROOT, 'src', 'engines', 'claude', 'mapper.js'));
 const H = require(path.join(ROOT, 'src', 'engines', 'claude', 'history.js'));
 const P = require(path.join(ROOT, 'src', 'engines', 'claude', 'edit-patch.js'));
 const T = 1700000000000;
-const SID = '5c1d9e7a-2b3f-4c8d-9e0a-6f7b8c9d0e1f';
+const SID = 'fa4efa4e-0000-4000-8000-000000000017';
 const turnOver = () => new Promise((r) => setImmediate(r));
 const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await turnOver(); };
 

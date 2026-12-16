@@ -268,7 +268,7 @@ test('an OpenCode too old to start fails with the error that names its version a
 
 test('1.x: plugin text in the history is marked synthetic, not drawn as the user\'s words', async (t) => {
   const { oc } = setup(t, 'v1-synthetic.jsonl', V1);
-  const s = await oc.openSession('ses_df3b0117dffebyB1zyNbkfzFv5', { cwd: CWD });
+  const s = await oc.openSession('ses_df3b00000ffeFakeSession029', { cwd: CWD });
   const users = (await s.history()).filter((e) => e.type === 'userMessage').map((e) => [e.text, !!e.synthetic]);
   assert.deepEqual(users, [
     ['Reply with the single word OK.', false],
@@ -318,7 +318,7 @@ test('session/new that gets no answer fails as unavailable, and the next try sta
 
 test('2.x: a conversation whose plugin left a turn-end reminder replays without it (recorded on 2.4.1)', async (t) => {
   const { oc } = setup(t, 'v2-plan-load.jsonl', V2);
-  const s = await oc.openSession('ses_df36f00bdffeGuBy2khAO50yCY', { cwd: CWD });
+  const s = await oc.openSession('ses_df36f0000ffeFakeSession028', { cwd: CWD });
   const evs = await s.history();
   assert.deepEqual(evs.filter((e) => e.type === 'userMessage').map((e) => [e.text, !!e.synthetic]), [
     ["Call the add_row tool once, with state doing and title 'list the files'. Do nothing else, then reply with only ok.", false],

@@ -28,7 +28,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([of({ session: C }, 'waiting', 'other'), of({ row: '2' }, 'waiting', 'session'), of({ row: '2' }, 'doing', 'other'),
     of({ row: '2' }, 'discussing', 'other'), of({ session: C, row: '2' }, 'waiting', 'session')],
   [null, null, null, null, null], 'a form whose waitingOn does not go with it, or a row in another state, waits for nothing');
-  eq([of({ session: 'ses_df3c28ab2ffe0TYFbXAnoBpqy6' }, 'waiting', 'session'), of({ session: `claude-code:${C}` }, 'waiting', 'session'),
+  eq([of({ session: 'ses_df3c20000ffeFakeSession016' }, 'waiting', 'session'), of({ session: `claude-code:${C}` }, 'waiting', 'session'),
     of({ session: C.toUpperCase() }, 'waiting', 'session'), of({ session: 'Codex:abc' }, 'waiting', 'session'),
     of({ row: '0' }, 'waiting', 'other'), of({ row: '1.0' }, 'waiting', 'other'), of({ row: '1.2.3.4.5.6.7.8.9' }, 'waiting', 'other'),
     of({ row: 3 }, 'waiting', 'other'), of('3', 'waiting', 'other'), of(['3'], 'waiting', 'other')],

@@ -11,8 +11,8 @@ const path = require('path');
 const workplan = require('../../src/workplan');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-wpfiles-'));
-const SID = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
-const OTHER = 'ses_df3c28ab2ffe0TYFbXAnoBpqy7';
+const SID = 'ses_df3c20000ffeFakeSession016';
+const OTHER = 'ses_df3c20000ffeFakeSession017';
 
 test("removePlan deletes a conversation's plan, its side files and closed rows, and leaves other conversations' files alone", () => {
   const dir = tmp();

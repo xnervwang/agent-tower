@@ -18,7 +18,7 @@ const AGENTS = ['claude', 'codex', 'opencode'];
 const ONLY = {};
 /* A session id in each agent's format. */
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-  opencode: 'ses_df3c28ab2ffe0TYFbXAnoBpqy6' };
+  opencode: 'ses_df3c20000ffeFakeSession016' };
 
 module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
@@ -333,7 +333,7 @@ ids = json.loads(sys.argv[2])
 print(json.dumps([bool(C.SESSION_NAME.match(i)) for i in ids] + [bool(C.PLAN_NAME.match('client-time-zone.json'))]
                  + [C.plan_file({'session_id': ids[0]}, '/d') is not None]))
 `;
-    const UUID = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61', SES = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
+    const UUID = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61', SES = 'ses_df3c20000ffeFakeSession016';
     for (const agent of AGENTS) {
       const [own, other] = agent === 'opencode' ? [SES, UUID] : [UUID, SES];
       const r = run(['-c', probe, hooksOf[agent], JSON.stringify([own, other, 'client-time-zone'])]);

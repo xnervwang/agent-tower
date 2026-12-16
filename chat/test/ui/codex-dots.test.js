@@ -62,8 +62,8 @@ const svgOf = (seed, size = 14) => { const e = D.dotEl(fakeDoc(), seed, size); r
 test('a sub-agent\'s mark is the entry Codex\'s hash of its thread id picks, the same id always the same', () => {
   assert.equal(D.ENTRIES.length, 28);
   assert.equal(Object.keys(D.FAMILIES).length, 10);
-  for (const id of ['01a271b7-9cbe-7291-93ed-a1e40a41be2c', '01a27403-6e0c-7e30-8b62-de5d6c511706', 'x', '']) assert.equal(D.dotIndex(id), codexIndex(id), id);
-  const d = D.dotOf('01a271b7-9cbe-7291-93ed-a1e40a41be2c');
+  for (const id of ['01a2fa4e-0000-7000-8000-000000000038', '01a2fa4e-0000-7000-8000-000000000039', 'x', '']) assert.equal(D.dotIndex(id), codexIndex(id), id);
+  const d = D.dotOf('01a2fa4e-0000-7000-8000-000000000038');
   assert.deepEqual(d, { index: 1, family: 'bloom', kind: 'four-circles', from: '#F886B7', to: '#EE569F', ring: '#A92F66' }, 'the sub-agent Codex draws in bloom');
   assert.deepEqual(D.ENTRIES, CODEX.map(([family]) => family), 'each entry in the colours of Codex\'s picture, the sprout wheel in seafoam\'s and the sunbeam halo in apricot\'s among them');
 });
@@ -94,7 +94,7 @@ test('every part\'s gradient runs on the page the way a part of Codex\'s picture
 });
 
 test('the mark is a span holding a 16-unit drawing at the dot\'s size, filled with its family\'s two tones', () => {
-  const { e, svg } = svgOf('01a271b7-9cbe-7291-93ed-a1e40a41be2c', 14);
+  const { e, svg } = svgOf('01a2fa4e-0000-7000-8000-000000000038', 14);
   assert.equal(e.className, 'cx-dot');
   assert.equal(e.attrs['aria-hidden'], 'true');
   assert.deepEqual(e.dataset, { dot: '1', family: 'bloom', shape: 'four-circles' });
@@ -108,7 +108,7 @@ test('the mark is a span holding a 16-unit drawing at the dot\'s size, filled wi
   assert.deepEqual(svg.kids.slice(1).map((k) => k.tag), ['circle', 'circle', 'circle', 'circle']);
   /* Two marks on one page do not share a gradient's id. */
   const ids = (s) => s.kids[0].kids.map((g) => g.attrs.id);
-  const other = svgOf('01a271b7-9cbe-7291-93ed-a1e40a41be2c').svg;
+  const other = svgOf('01a2fa4e-0000-7000-8000-000000000038').svg;
   assert.equal(ids(svg).filter((id) => ids(other).includes(id)).length, 0);
 });
 

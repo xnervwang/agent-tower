@@ -88,9 +88,9 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         [['Read them.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }, doc('notes.md'), doc('wide.txt'), doc('big.txt'), doc('old.txt'), { kind: 'image', name: 'shot.png' }]]],
         'the userMessage gives the words alone, and each text file as a document with its name, type and size, after the files it names');
       await conv.send('', { documents: [{ kind: 'text', name: 'a: b.txt', mediaType: 'text/plain', data: b64('one') }, { kind: 'text', name: '', mediaType: 'text/plain', data: b64('two') },
-        { kind: 'text', name: 'dir/x.txt', mediaType: 'text/plain', data: b64('three') }], files: [{ path: '/w/documents/0b5e1e8c-7d36-4a1b-9c1e-2f1a9e2b3c4d/y.txt', name: 'y.txt' }] });
+        { kind: 'text', name: 'dir/x.txt', mediaType: 'text/plain', data: b64('three') }], files: [{ path: '/w/documents/fa4efa4e-0000-4000-8000-000000000002/y.txt', name: 'y.txt' }] });
       const last = users(evs).pop();
-      eq(last && [last.text, last.attachments], ['', [{ kind: 'file', name: 'y.txt', path: '/w/documents/0b5e1e8c-7d36-4a1b-9c1e-2f1a9e2b3c4d/y.txt' },
+      eq(last && [last.text, last.attachments], ['', [{ kind: 'file', name: 'y.txt', path: '/w/documents/fa4efa4e-0000-4000-8000-000000000002/y.txt' },
         { kind: 'document', name: 'a: b.txt', mediaType: 'text/plain', size: 3 }, { kind: 'document', name: 'Document', mediaType: 'text/plain', size: 3 },
         { kind: 'document', name: 'x.txt', mediaType: 'text/plain', size: 5 }]],
       'a name with ": " in it keeps it, one with none is "Document", one with a folder its last part, and a file the user names outside CODEX_HOME\'s scratch/ is a file');
@@ -107,7 +107,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const strip = (list) => (list || []).map((a) => (a.kind === 'image' ? { kind: a.kind } : a));
       eq(evs.map((e) => [e.text, strip(e.attachments)]), [
         ['Read them.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }, doc('notes.md'), doc('wide.txt'), doc('big.txt'), doc('old.txt'), { kind: 'image' }]],
-        ['', [{ kind: 'file', name: 'y.txt', path: '/w/documents/0b5e1e8c-7d36-4a1b-9c1e-2f1a9e2b3c4d/y.txt' }, { kind: 'document', name: 'a: b.txt', mediaType: 'text/plain', size: 3 },
+        ['', [{ kind: 'file', name: 'y.txt', path: '/w/documents/fa4efa4e-0000-4000-8000-000000000002/y.txt' }, { kind: 'document', name: 'a: b.txt', mediaType: 'text/plain', size: 3 },
           { kind: 'document', name: 'Document', mediaType: 'text/plain', size: 3 }, { kind: 'document', name: 'x.txt', mediaType: 'text/plain', size: 5 }]]],
       'a replay gives the words alone and the same documents, read again from the files the messages name under the conversation\'s documents/ folder');
       eq(evs.slice(0, 1).map((e) => strip(e.attachments)), (live || []).map((e) => strip(e.attachments)).filter((l) => l.some((a) => a.kind === 'document')),

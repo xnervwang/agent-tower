@@ -29,8 +29,8 @@ const crypto = require('crypto');
 
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
-const CC = '7a1d0c2e-1111-4a8b-9c41-2a6d8e0f1b01';
-const LEAD = '7a1d0c2e-2222-4a8b-9c41-2a6d8e0f1b02';
+const CC = 'fa4efa4e-1111-4000-8000-000000000001';
+const LEAD = 'fa4efa4e-2222-4000-8000-000000000002';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 const LIGHT = 'Default Light Modern';
 const DARK = 'Default Dark Modern';
@@ -244,7 +244,7 @@ async function run(t) {
   }, 15000);
   check(heldDot === 'red', "Agent Tower's session list shows a red dot on the Fix CI row", heldDot);
   await picture('mc4-message-held-in-box', { features: ['message from another conversation', 'tools run unasked', 'conversation waiting for you'],
-    expect: 'Fix CI as before, scrolled up a little, and the message box at the bottom holding the message from Release work: its first line "Message from \\"Release work\\" (claude-code:7a1d0c2e-1111-4a8b-9c41-2a6d8e0f1b01), not from the user:", which may wrap onto a second line, then "Merge the branch now." on a line of its own. The send button is lit; no turn is running and no new message has been added to the log. In the whole window, the Fix CI tab\'s icon has a small red dot. Agent Tower\'s session list in the side bar shows the Fix CI row with a red dot and counts at least one under Needs you. The status bar says a conversation needs you.' });
+    expect: 'Fix CI as before, scrolled up a little, and the message box at the bottom holding the message from Release work: its first line "Message from \\"Release work\\" (claude-code:fa4efa4e-1111-4000-8000-000000000001), not from the user:", which may wrap onto a second line, then "Merge the branch now." on a line of its own. The send button is lit; no turn is running and no new message has been added to the log. In the whole window, the Fix CI tab\'s icon has a small red dot. Agent Tower\'s session list in the side bar shows the Fix CI row with a red dot and counts at least one under Needs you. The status bar says a conversation needs you.' });
   await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
   const refused = await request('claude-code', CC, 'And tag it.');
   check(!!refused && refused.outcome === 'notReceived' && /message box already has text/.test(refused.reason || '') && refused.count === 2,

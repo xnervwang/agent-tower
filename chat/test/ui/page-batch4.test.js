@@ -80,10 +80,10 @@ const SELF = { sourceId: 'opencode', sessionId: 'ses_selfselfselfselfselfself' }
 const opencodeRow = (sessionId, title = '', lastActiveAt = 1) => ({ sourceId: 'opencode', label: 'Agent Tower', sessionId, title, lastActiveAt });
 
 test("Agent Tower's kit finds an OpenCode session id in a reply whole and as written, not inside a path or a file name", () => {
-  const ix = kit.mentionIndex([opencodeRow('ses_df2751c45ffeo343ehNzaBtgRH'), opencodeRow('ses_other00000000000000000')], SELF);
-  const t = 'See ses_df2751c45ffeo343ehNzaBtgRH. Also `ses_other00000000000000000`, not /x/ses_df2751c45ffeo343ehNzaBtgRH or ses_df2751c45ffeo343ehNzaBtgRH.json or ses_df2751c45ffeo343ehNzaBtgRHx or ses_df2751c45ffeo343ehnzabtgrh.';
+  const ix = kit.mentionIndex([opencodeRow('ses_df2750000ffeFakeSession015'), opencodeRow('ses_other00000000000000000')], SELF);
+  const t = 'See ses_df2750000ffeFakeSession015. Also `ses_other00000000000000000`, not /x/ses_df2750000ffeFakeSession015 or ses_df2750000ffeFakeSession015.json or ses_df2750000ffeFakeSession015x or ses_df2750000ffefakesession015.';
   assert.deepEqual(kit.mentions(t, ix).map((r) => [r.kind, r.sessionId, t.slice(r.start, r.end)]), [
-    ['id', 'ses_df2751c45ffeo343ehNzaBtgRH', 'ses_df2751c45ffeo343ehNzaBtgRH'],
+    ['id', 'ses_df2750000ffeFakeSession015', 'ses_df2750000ffeFakeSession015'],
     ['id', 'ses_other00000000000000000', 'ses_other00000000000000000'],
   ]);
   assert.deepEqual(kit.mentions(t, kit.mentionIndex([], SELF)), []);
@@ -107,7 +107,7 @@ test("Agent Tower's kit finds OpenCode conversations by title and by id, and nev
 
 test("Agent Tower's kit links an OpenCode session id in a reply's text and inline code, not in a code block or a link", () => {
   /* The page walks its DOM with linkMentions; the HAST walk follows the same rules and needs no DOM here. */
-  const ID = 'ses_df2751c45ffeo343ehNzaBtgRH';
+  const ID = 'ses_df2750000ffeFakeSession015';
   const ix = kit.mentionIndex([opencodeRow(ID)], SELF);
   const txt = (value) => ({ type: 'text', value });
   const node = (tagName, children, properties = {}) => ({ type: 'element', tagName, properties, children });
