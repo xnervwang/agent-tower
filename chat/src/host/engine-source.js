@@ -331,6 +331,14 @@ function leftOf(v) {
   return leftTotal(out) > 0 ? out : null;
 }
 
+/* The place an engine gives for Agent Tower's own background process (the conversation host) holding a conversation
+   that no window using it shows: Claude Code's (src/engines/claude/sessions.js TOWER_HOST_PLACE) and Codex's
+   (src/engines/codex/holders.js placeOf, 'agentTowerBackground'). Such a place is marked `background` for the session
+   list, which opens the row here as one not open elsewhere: its chat page asks that process to let go of the
+   conversation first (src/host/host-let-go.js). */
+const BACKGROUND_PLACE = /^(?:the )?Agent Tower background process$/;
+const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROUND_PLACE.test(String(e.label || ''));
+
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
    Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
    `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt, quietAt }, hostRuns()), or null;
@@ -376,7 +384,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     out.elsewhere = row.elsewhere.slice(0, 8).filter((e) => e && typeof e === 'object').map((e) => ({ kind: String(e.kind || 'other'),
       label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true,
       ...(e.official === 'claude' || e.official === 'codex' ? { official: e.official } : {}), ...(e.thisWindow === true ? { thisWindow: true } : {}),
-      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}) }));
+      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}), ...(backgroundPlace(e) ? { background: true } : {}) }));
   }
   /* The official tab of this window holding it, as this window finds it (`official`): the engine's place for it marked
      as that tab, or a place of its own when the engine names none, as Codex does for its page here. */
