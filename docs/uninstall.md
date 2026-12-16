@@ -8,7 +8,7 @@ If you let Agent Tower raise [VS Code's request limit](request-limit.md), run **
 
 If you changed `agentTower.chat.codex.skillsListBudget` or `agentTower.chat.codex.disabledSkills`, put them back to their defaults while a Codex conversation is open in Agent Tower, so that it takes their entries out of Codex's `config.toml`.
 
-Run **Clear Amazon Bedrock API Key** if you stored a Bedrock API key with **Set Amazon Bedrock API Key**. Uninstalling removes the command but leaves the key in VS Code's secret storage on your computer, where a reinstalled Agent Tower finds it again.
+Run **Clear Amazon Bedrock API Key** if you stored a Bedrock API key with **Set Amazon Bedrock API Key**. Uninstalling removes both commands but leaves the key in VS Code's secret storage on your computer, where a reinstalled Agent Tower finds it again.
 
 With `agentTower.chat.runInBackground` on (the default), your conversations run in a background process that uses its own copy of Agent Tower and keeps running after you uninstall. Run **Stop Background Conversations** to stop both the background process and the OpenCode process it runs. Otherwise, the background process exits only after 10 minutes with no window connected and nothing running in it.
 

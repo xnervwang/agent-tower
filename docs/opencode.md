@@ -102,7 +102,7 @@ If a value differs, for example because you restarted VS Code with another `AWS_
 
 Run **Connect a Model Provider**, or run `opencode auth login` on the machine where OpenCode runs. Agent Tower's profile, Region and key settings apply only to Amazon Bedrock.
 
-To pass environment variables to OpenCode, set `agentTower.chat.opencode.environment` in User or Remote settings, for example `{ "OPENAI_BASE_URL": "https://…" }`. You cannot set it in Workspace settings. The Bedrock profile, Region and stored key take precedence over `AWS_PROFILE`, `AWS_REGION` and `AWS_BEARER_TOKEN_BEDROCK` set there. If you set `OPENCODE_CONFIG_CONTENT` there, its permission rules replace Agent Tower's.
+To pass environment variables to OpenCode, set `agentTower.chat.opencode.environment` in User or Remote settings, for example `{ "OPENAI_BASE_URL": "https://…" }`. You cannot set it in Workspace settings. The Bedrock profile, Region and stored key take precedence over `AWS_PROFILE`, `AWS_REGION` and `AWS_BEARER_TOKEN_BEDROCK` set there. If you set `OPENCODE_CONFIG_CONTENT` in `agentTower.chat.opencode.environment`, its permission rules replace Agent Tower's.
 
 ### Check the connection
 

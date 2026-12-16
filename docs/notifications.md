@@ -133,7 +133,7 @@ The `agentTower.notifications.finished` setting controls whether you're notified
 
 ## Limits
 
-Your VS Code windows share counts and notifications through the `~/.agent-work-plan` folder on the machine where the extension runs. In a Remote-SSH window, the extension runs on the remote machine, so the window shares them only with other windows connected there. See [Known limits](known-limits.md#windows-of-one-machine).
+Your VS Code windows share counts and notifications through the `~/.agent-work-plan` folder on the machine where the extension runs. In a Remote-SSH window, the extension runs on the remote machine, so the window shares them only with other windows connected there. See [Known limits](known-limits.md#vs-code-windows-on-one-machine).
 
 When you select **Open**, Agent Tower brings another window to the front with VS Code's `code` command. It opens that window's saved workspace file or its first folder. It can't bring a window with no folder open or an untitled workspace to the front this way. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
 

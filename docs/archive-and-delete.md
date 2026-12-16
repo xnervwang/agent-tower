@@ -41,6 +41,8 @@ In a trusted workspace, the list checks the project at most once an hour, and on
 
 You don't get a notification when the list archives or deletes conversations. The **Agent Tower** channel of the **Output** panel lists what it archived and deleted, in lines such as `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
 
+A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
+
 If you used Codex Plus, Agent Tower reads `codexPlus.deleteArchivedAfterDays`, or the older `codexExtras.deleteArchivedAfterDays`, from your user settings at startup and doesn't change an Agent Tower setting you've already set there. A value of 0 turns off `agentTower.sessions.deleteArchived`; a value over 90 becomes `agentTower.sessions.deleteAfterDays`, up to its maximum of 3650. Agent Tower leaves its settings alone if the Codex Plus setting is missing or set to 1 through 90: it doesn't copy a shorter period because its two settings cover archived conversations from every agent, while the Codex Plus setting covered only Codex.
 
 ### See when a conversation is deleted
@@ -95,11 +97,9 @@ If any selected conversation is open somewhere, or is still running or waiting f
 - **Another VS Code window or program**: `It’s open in <place>. Close it there first.`
 - **Running or waiting for you**: `It’s still running. Delete it once it stops.`
 
-Choose **Delete** to confirm in either dialog. Each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
+Choose **Delete** to confirm in either of the first two dialogs. Each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
 
 For one conversation that wasn't deleted, you'll see `Couldn’t delete “<title>”: <reason>`. For two or more, a single error says `Couldn’t delete <N> conversations. The Agent Tower output channel lists them with the reasons.` In either case, the **Agent Tower** channel of the **Output** panel has a line for each one: `session list: couldn’t delete “<title>”: <reason>`.
-
-A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
 
 ## Settings
 

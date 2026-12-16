@@ -1,6 +1,6 @@
 # Known limits
 
-## Windows of one machine
+## VS Code windows on one machine
 
 Your VS Code windows use files in `~/.agent-work-plan` to keep each other up to date on each conversation's state, notifications, and the status bar count. The folder is in your home folder on the machine where Agent Tower runs.
 
@@ -20,7 +20,7 @@ If a Remote-SSH window reloads before it reconnects, Agent Tower reopens any cha
 
 ## Restricted Mode
 
-You can still view existing conversations in an untrusted workspace. In the [**Conversations** sidebar](conversations.md#restricted-mode), you can open, search, and filter conversations and mark them read or unread. Rows in the **Work plan** view have no pen, and you cannot send answers from the [**Answer** view](conversations-panel.md#restricted-mode).
+You can still view existing conversations in an untrusted workspace. In the [**Conversations** sidebar](conversations.md#restricted-mode), you can open, search, and filter conversations and mark them read or unread. Rows in the **Work plan** view have no [pen](work-plan.md#write-about-a-row-in-its-conversation), and you cannot send answers from the [**Answer** view](conversations-panel.md#restricted-mode).
 
 Agent Tower does not send or accept answers or messages. It leaves VS Code's [request limit](request-limit.md) unchanged and does not archive or delete conversations on its own. Its [chat pages](chat.md) start only after you trust the workspace.
 
@@ -40,8 +40,8 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the features below. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
-- In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, temporary conversations, renaming and deleting conversations, account and usage information, and the agent's own menu items.
-- In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the brief, and a supervisor's suggested answers.
+- In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
+- In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), and a supervisor's suggested answers.
 - Messages between conversations.
 
 ## Terminal
