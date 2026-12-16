@@ -131,8 +131,12 @@ body.vscode-high-contrast {
   --at-diff-del-bg: transparent;
   --at-well: transparent;
 }
-/* A light high contrast theme fills what is under the pointer with the list's hover fill, as the Claude Code panel does;
-   a Codex page keeps its own (codex-*.css). */
+/* A high contrast theme gives a quiet button no fill under the pointer, as the Claude Code panel does (the theme has no
+   hover colour of its own for one there); a light one fills what else is under the pointer with the list's hover
+   fill. A Codex page keeps its own (codex-*.css). */
+body.vscode-high-contrast:not([data-agent="Codex"]) {
+  --at-quiet-button-hover: transparent;
+}
 body.vscode-high-contrast-light:not([data-agent="Codex"]) {
   --at-fill-hover: var(--vscode-list-hoverBackground);
 }

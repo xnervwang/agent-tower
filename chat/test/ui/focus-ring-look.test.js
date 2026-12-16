@@ -59,6 +59,17 @@ test("a Codex page's accent keeps the alpha of the theme's focus colour, as Code
   assert.equal(CHAT.filter(([, d]) => /--at-accent-alpha\s*:/.test(d)).length, 2, 'set at the root and for a Codex page only');
 });
 
+test("in a high contrast theme a quiet button takes no fill under the pointer, and a request's answer the hover fill framed in the focus colour", () => {
+  assert.equal(value(ROOT, '--at-quiet-button-hover'), 'var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover))');
+  assert.equal(value(declsOf('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-quiet-button-hover'), 'transparent',
+    'the theme has no hover colour for a quiet button there, and the panel gives it none');
+  const over = only('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:hover:enabled', LOOK);
+  assert.deepEqual([value(over, 'background'), value(over, 'box-shadow')], ['var(--at-fill-hover)', 'inset 0 0 0 1px var(--at-accent)']);
+  const at = (s) => LOOK.findIndex(([x]) => x === s);
+  assert.ok(at('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:hover:enabled')
+    > at('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision]'), 'after the answers\' frames there');
+});
+
 test("in a light high contrast theme the hover fill is the list's hover fill, on a Claude Code or OpenCode page", () => {
   assert.equal(value(declsOf('body.vscode-high-contrast'), '--at-fill-hover'), 'transparent', 'nothing in the dark one, as the panel');
   assert.equal(value(only('body.vscode-high-contrast-light:not([data-agent="Codex"])'), '--at-fill-hover'), 'var(--vscode-list-hoverBackground)');
@@ -66,7 +77,7 @@ test("in a light high contrast theme the hover fill is the list's hover fill, on
 
 test("the focus ring is 1px of the accent, 2px in a high contrast theme, on a Claude Code or OpenCode page only", () => {
   assert.equal(value(declsOf(TOKENS), '--at-focus-outline'), '1px solid var(--at-accent)');
-  assert.equal(value(only('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-focus-outline'), '2px solid var(--at-accent)');
+  assert.equal(value(declsOf('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-focus-outline'), '2px solid var(--at-accent)');
   const setters = CHAT.filter(([, d]) => /--at-focus-outline\s*:/.test(d)).map(([s]) => s);
   assert.deepEqual(setters, [TOKENS, 'body.vscode-high-contrast:not([data-agent="Codex"])'], 'a Codex page leaves it unset and keeps the theme\'s focus colour');
 });
