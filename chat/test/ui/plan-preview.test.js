@@ -307,7 +307,7 @@ test("a plan kept with comments lists them on its call's row, as the new look re
   assert.match(CHAT, /else if \(feedback\) showPlanFeedback\(entry, feedback\);/);
   assert.match(CHAT, /list\.append\(el\('div', 'plan-notes-title', `Comments \(\$\{parts\.comments\.length\}\)`\)/);
   assert.match(CHAT, /`“\$\{quote\.length > 80 \? `\$\{quote\.slice\(0, 80\)\.join\(''\)\.trimEnd\(\)\}…` : c\.quote\}”`/, 'each quote in curly quotes, cut to 80 characters');
-  assert.match(CSS, /\.tool-out \.plan-reason, \.tool-out \.plan-feedback \{\n\s*font-family: var\(--vscode-font-family\);/);
+  assert.match(CSS, /\.tool-out \.plan-reason, \.tool-out \.plan-feedback \{\n\s*font-family: var\(--at-page-font\);/);
 });
 
 test("a link in the plan's tab opens on a plain click and with Ctrl (Cmd on a Mac), and its words take no selection, as on the Claude Code panel's preview", () => {

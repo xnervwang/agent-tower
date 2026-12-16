@@ -162,11 +162,60 @@ test("Recent sessions has the sizes, inks and box of the Claude Code panel's lis
   assert.equal(mark['margin-right'], '-4px', "a row's mark stays 8px from its title");
   const dark = declsOf('#welcome'), light = declsOf('body.vscode-light #welcome'), hc = declsOf(HC_WELCOME);
   assert.equal(dark['--welcome-ink-read'], 'oklab(from var(--welcome-ink) max(l, min(l + .07, .9)) a b / 1)', 'the reading ink .07 lighter, up to .9');
-  assert.equal(dark['--welcome-faded'], 'color-mix(in oklab, var(--welcome-ink) 80%, var(--at-bg))');
-  assert.equal(dark['--welcome-lift'], 'oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))');
+  assert.equal(dark['--welcome-faded'], 'color-mix(in oklab, var(--welcome-ink) 80%, var(--page-bg))');
+  assert.equal(dark['--welcome-lift'], 'oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))');
   assert.equal(dark['--welcome-quiet'], 'rgb(from color-mix(in srgb, oklab(from var(--welcome-faded) min(l, .72) a b / 1) 67%, var(--welcome-lift)) r g b / 1)',
     'the quiet ink: the primary ink a fifth of the way into the page, at most .72, a third of the way into the light over a middling dark page');
   assert.equal(light['--welcome-ink-read'], 'oklab(from var(--welcome-ink) min(l, max(l - .04, .24)) a b / 1)', '.04 darker in a light theme, down to .24');
   assert.equal(light['--welcome-quiet'], 'oklab(from var(--welcome-faded) clamp(.49, l, .51) a b / 1)', 'and the quiet ink near .5');
   assert.deepEqual([hc['--welcome-ink-read'], hc['--welcome-quiet']], ['var(--welcome-ink)', 'var(--vscode-descriptionForeground)'], 'a high contrast theme keeps its own colours');
+});
+
+/* The declarations of the rules of codex-chrome.css whose selector is `sel` exactly, a later rule's over an earlier
+   one's. */
+const CODEX_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+function codexDeclsOf(sel) {
+  const open = `\n${sel} {\n`;
+  const out = {};
+  for (let at = CODEX_CSS.indexOf(open); at >= 0; at = CODEX_CSS.indexOf(open, at + 1)) {
+    for (const part of CODEX_CSS.slice(at + open.length, CODEX_CSS.indexOf('\n}', at)).replace(/\/\*[\s\S]*?\*\//g, '').split(';')) {
+      const m = /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(part);
+      if (m) out[m[1]] = m[2].replace(/\s+/g, ' ');
+    }
+  }
+  return out;
+}
+
+test("the quiet ink of Recent sessions is worked out from the colour shown under the empty page, on a Codex page as on the others", () => {
+  /* A Codex page in a tab shows the editor's background through its body and says so on its body; the root's --at-bg is
+     the root's --page-bg, the side bar's there. */
+  assert.equal(declsOf(':root')['--at-bg'], 'var(--page-bg)', 'the root works --at-bg out from its own --page-bg');
+  assert.equal(codexDeclsOf('body[data-agent="Codex"]').background, 'transparent', 'a Codex page shows what is under it');
+  assert.equal(codexDeclsOf('body[data-agent="Codex"][data-cx-place="tab"]')['--page-bg'], 'var(--vscode-editor-background, var(--vscode-sideBar-background))',
+    'and says on its body that in a tab that is the editor\'s background');
+  const inks = [declsOf('#welcome'), declsOf('body.vscode-light #welcome'), declsOf(HC_WELCOME)];
+  for (const d of inks) for (const [k, v] of Object.entries(d)) assert.doesNotMatch(v, /var\(--at-bg\)/, `${k} reads the page as the empty page has it, not the root's`);
+  assert.match(declsOf('#welcome')['--welcome-faded'], /, var\(--page-bg\)\)$/, 'the primary ink a fifth of the way into that page');
+  assert.match(declsOf('#welcome')['--welcome-lift'], /^oklch\(from var\(--page-bg\) /, 'and the light over that page');
+});
+
+test("the empty page's words stay where the Claude Code panel's new look puts its own, whatever the message box's height", () => {
+  const box = declsOf('#welcome');
+  assert.deepEqual([box.position, box.inset, box['justify-content'], box.padding, box.gap],
+    ['absolute', 'var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)))'.replace(/^/, '0 0 '), 'flex-start', '8px 0', '12px'],
+    'from the top of the log over the box, 8px under it, as the panel\'s column with its padding');
+  const room = declsOf('#welcome::before');
+  const fs13 = 'var(--vscode-chat-font-size, 13px)';
+  assert.deepEqual([room.content, room.flex, room['margin-bottom']], ['""',
+    `0 1000000000000 max(calc(${fs13} * 1.5), calc(45vh - ${fs13} * 7.5 - var(--above-start, 0px) - var(--late-offer, 0px)))`, '-12px'],
+    'room of 45% of the page\'s height less 7.5 times the chat\'s text size, at least 1.5 times it, the first to give way, the gap after it taken back');
+  assert.equal(declsOf('#welcome:has(> #learn:not([hidden]))::before')['flex-basis'],
+    `max(calc(${fs13} * 1.5), calc(45vh - ${fs13} * 18 - var(--above-start, 0px) - var(--late-offer, 0px)))`, 'Learn Claude Code 18 times the text size off, as the panel\'s checklist');
+  assert.ok(PAGE.includes("const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);")
+    && PAGE.includes("putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);"), 'what sits between the header and the log comes off the room');
+  /* Where the wordmark's top is in a page `page` px high under a header of `head` and bars of `bars`: it does not take
+     the message box's height. */
+  const wordmarkTop = (page, head, bars = 0) => head + bars + 8 + Math.max(13 * 1.5, 0.45 * page - 13 * 7.5 - bars);
+  assert.equal(Math.round(wordmarkTop(799, 35) * 10) / 10, 305.1, 'a page 799px high: 305.05, where the panel\'s is (305.0)');
+  assert.equal(wordmarkTop(799, 35, 28), wordmarkTop(799, 35), 'a bar over the log moves it not');
 });

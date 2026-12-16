@@ -21,7 +21,8 @@
  *
  * CLAUDE_STAND_IN_TRANSCRIPT=1 has it write the conversation's transcript where Claude Code writes it (projects/ under
  * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
- * of the model whole and each call's result, a record each, with the time it was written.
+ * of the model whole and each call's result, a record each, with the time it was written; and for a rename
+ * (rename_session) a custom-title record, as Claude Code's rename writes one.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -109,6 +110,12 @@ function main() {
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
+  };
+  /* A rename, with CLAUDE_STAND_IN_TRANSCRIPT=1: its custom-title record, a line of its own. */
+  const retitle = (title) => {
+    const t = String(title || '').trim();
+    if (!transcript || !t) return;
+    try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify({ type: 'custom-title', customTitle: t, sessionId })}\n`); } catch (_) { /* no transcript */ }
   };
 
   /* One answer of the model, `blocks` its text and tool_use blocks in order, each streamed and then sent whole, as the
@@ -232,7 +239,8 @@ function main() {
     }
     if (req.subtype === 'get_settings') return { effective: {}, sources: [], applied: { model: MODEL } };
     if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; return {}; }
-    if (req.subtype === 'apply_flag_settings' || req.subtype === 'rename_session' || req.subtype === 'set_prompt_suggestions_paused') return {};
+    if (req.subtype === 'rename_session') { retitle(req.title); return {}; }
+    if (req.subtype === 'apply_flag_settings' || req.subtype === 'set_prompt_suggestions_paused') return {};
     if (req.subtype === 'interrupt') return { still_queued: [] };
     return undefined;
   };

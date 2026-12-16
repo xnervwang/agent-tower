@@ -97,7 +97,10 @@
  *                                         turn, waits for an answer or runs work in the background (`state`,
  *                                         stateOf()), and is closed once that is over, stopping nothing it does,
  *                                         unless a window attaches to it first; 'shown' when a window shows it;
- *                                         'notOpen'
+ *                                         'notOpen'. Background work of it that ended keeps it LET_GO_SETTLE_MS longer
+ *                                         (from the end of the turn that ran then, if one did), for the turn its program
+ *                                         may begin for that end, which is let go of as any turn is; one asked about
+ *                                         meanwhile is 'later' as one whose work goes on ('background')
  *   peek { id }                           { events, state } of a conversation open here, its events as attach gives
  *                                         them whole, for the window that waits for it to be let go; null otherwise
  *   yield { build, loadedAt, installed, version } or { now }
@@ -181,6 +184,12 @@ const RUNNERS_STOP_MS = 3000;
 const OWN_SESSIONS = new Set(['session', 'worker']);
 /* Why the host closes a conversation a window asked it to let go of (letGo). */
 const LET_GO = 'a window that runs its conversations itself opens it';
+/* How long a conversation a window waits to have let go of (letGo) is kept once background work of it ended: its
+   program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
+   subagent ended, or that a timer fired, in a turn it begins a few milliseconds later (src/engines/claude/mapper.js
+   noteEnd), and letting go before that turn began would stop the program with nothing running, cutting it off. Work
+   that ended while a turn ran counts from that turn's end, since the program begins its turn for it then. */
+const LET_GO_SETTLE_MS = 5000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
@@ -231,7 +240,7 @@ function pendingItems(ev) {
  *   build                  the build this host runs (handoff.js), '' when not run from a copy
  *   installed              when VS Code installed that build, 0 when it did not (build-order.js)
  *   capabilities           what the hello answer names (test seam; by default ['yield'])
- *   idleConversationMs, idleHostMs, ringBytes
+ *   idleConversationMs, idleHostMs, ringBytes, letGoSettleMs (LET_GO_SETTLE_MS)
  *   onExit()               called once, after the host has closed
  */
 function createHost(deps) {
@@ -240,6 +249,7 @@ function createHost(deps) {
   const d = deps.d;
   const idleConversationMs = deps.idleConversationMs > 0 ? deps.idleConversationMs : IDLE_CONVERSATION_MS;
   const idleHostMs = deps.idleHostMs > 0 ? deps.idleHostMs : IDLE_HOST_MS;
+  const letGoSettleMs = deps.letGoSettleMs > 0 ? deps.letGoSettleMs : LET_GO_SETTLE_MS;
   const ringBytes = deps.ringBytes > 0 ? deps.ringBytes : undefined;
   const instanceId = crypto.randomBytes(8).toString('hex');
   const inst = instanceDirs(d, instanceId);
@@ -451,8 +461,11 @@ function createHost(deps) {
     return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
   }
   /* Whether `rec` can be let go of now (letGo): no window shows it, it has taken every message handed to it, and it
-     does nothing, or only runs a turn it leaves to its program (leavesTurn()). */
-  const letGoNow = (rec) => !rec.clients.size && !rec.receipts.size && (stateOf(rec) === 'stopped' || leavesTurn(rec));
+     does nothing, with no work of it ended in the last letGoSettleMs (settling()), or only runs a turn it leaves to its
+     program (leavesTurn()). */
+  const letGoNow = (rec) => !rec.clients.size && !rec.receipts.size && ((stateOf(rec) === 'stopped' && !settling(rec)) || leavesTurn(rec));
+  /* How long `rec` is still kept for a turn its program may begin for work of it that ended (LET_GO_SETTLE_MS), or 0. */
+  const settling = (rec) => Math.max(0, (rec.workEndedAt || 0) + letGoSettleMs - now());
   /* It runs a turn and nothing else (no background work or timer), and its engine's conversation leaves that turn to
      its program when it is closed (leavesTurn()), the program finishing it with nothing here, and a window that opens
      the conversation following it there and able to stop it (Claude Code's: src/engines/claude/left-turn.js). */
@@ -463,11 +476,22 @@ function createHost(deps) {
   function reviewLetGo(rec) {
     if (!rec.letGo) return;
     if (rec.clients.size) { rec.letGo = false; return; }
-    if (rec.letGoSoon || !letGoNow(rec)) return;
+    if (rec.letGoSoon) return;
+    if (!letGoNow(rec)) {
+      /* Doing nothing but kept for a turn its program may begin: looked at again once that time is over. */
+      const left = stateOf(rec) === 'stopped' ? settling(rec) : 0;
+      if (left > 0 && !rec.settleTimer) {
+        rec.settleTimer = setTimeout(() => { rec.settleTimer = null; if (records.get(rec.key) === rec) reviewLetGo(rec); }, left + 1);
+        if (typeof rec.settleTimer.unref === 'function') rec.settleTimer.unref();
+      }
+      return;
+    }
     rec.letGoSoon = true;
     setImmediate(() => {
       rec.letGoSoon = false;
-      if (records.get(rec.key) !== rec || !rec.letGo || !letGoNow(rec)) return;
+      if (records.get(rec.key) !== rec || !rec.letGo) return;
+      /* Work that ended meanwhile keeps it a while longer (reviewLetGo() looks at it again then). */
+      if (!letGoNow(rec)) { reviewLetGo(rec); return; }
       log(`closing ${rec.key}: ${LET_GO}`);
       closeRecord(rec, { why: LET_GO });
     });
@@ -526,6 +550,15 @@ function createHost(deps) {
   }
   /* Whether a kept event is the end of a piece of work, which track() keeps. */
   const endedWork = (ev) => !!ev && (ev.type === 'background' || ev.type === 'subagent') && ev.status !== 'running';
+  /* Whether event `ev` ends a piece of `rec`'s work, before track() takes it in: a background command or a subagent
+     that ended, or an item gone from its pending list (a command or a subagent that ended, a timer that fired). */
+  function endsWork(rec, ev) {
+    if (ev.type === 'background') return ev.status !== 'running';
+    if (ev.type === 'subagent') return ev.status !== 'running' && ev.sent !== true;
+    if (ev.type !== 'pending' || !Array.isArray(rec.pending)) return false;
+    const still = new Set(pendingItems(ev).map((x) => JSON.stringify(x)));
+    return rec.pending.some((x) => !still.has(JSON.stringify(x)));
+  }
   /* Keeps ended event `ev` under `k` as the newest, dropping the oldest ended ones past MAX_ENDED_WORK. */
   function keepEnded(rec, k, ev) {
     rec.work.delete(k);
@@ -554,7 +587,12 @@ function createHost(deps) {
       else { rec.quietAt = 0; rec.shownAt = Math.max(Number(rec.conv.lastReplyAt) || 0, Number(ev.at) || now()); }
     }
     rec.lastActiveAt = now();
+    const ended = endsWork(rec, ev);
     track(rec, ev);
+    /* Work that ended: the program may begin a turn of its own for it (LET_GO_SETTLE_MS), at once, or once the turn
+       that runs now has ended. */
+    if (ended) { rec.workEndedAt = now(); rec.workEndedInTurn = !turnOver(rec.conv); }
+    if (ev.type === 'turnEnd' && rec.workEndedInTurn) { rec.workEndedInTurn = false; rec.workEndedAt = now(); }
     const snap = freshSnap(rec);
     const params = { key: rec.key, epoch: rec.epoch, seq, ev };
     if (snap) params.snap = snap;
@@ -1144,11 +1182,13 @@ function createHost(deps) {
       if (recs.some((r) => r.clients.size)) return { outcome: 'shown' };
       const later = [];
       for (const rec of recs) {
-        if (letGoNow(rec)) { log(`closing ${rec.key}: ${LET_GO}`); closeRecord(rec, { why: LET_GO }); } else { rec.letGo = true; later.push(rec); }
+        if (letGoNow(rec)) { log(`closing ${rec.key}: ${LET_GO}`); closeRecord(rec, { why: LET_GO }); } else { rec.letGo = true; later.push(rec); reviewLetGo(rec); }
       }
       if (!later.length) return { outcome: 'released' };
       log(`${later.map((r) => r.key).join(', ')}: a window waits for this host to let go of it, once it is idle`);
-      return { outcome: 'later', state: stateOf(later[0]) };
+      /* One that does nothing is kept only for a turn its program may begin for work that ended: its work goes on. */
+      const st = stateOf(later[0]);
+      return { outcome: 'later', state: st === 'stopped' ? 'background' : st };
     },
     peek(p) {
       const rec = [...records.values()].find((r) => r.id === String((p && p.id) || ''));

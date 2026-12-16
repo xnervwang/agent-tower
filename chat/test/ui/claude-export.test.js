@@ -131,7 +131,7 @@ function makeDocument() {
     append(...nodes) { for (const n of nodes) { const c = typeof n === 'string' ? doc.createTextNode(n) : n; if (c.parentNode) c.remove(); c.parentNode = this; this.childNodes.push(c); } }
     remove() { if (!this.parentNode) return; const p = this.parentNode; p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; }
     replaceChildren(...nodes) { for (const c of this.childNodes) c.parentNode = null; this.childNodes = []; this._text = ''; this.append(...nodes); }
-    setAttribute(k, v) { this.attrs[k] = String(v); }
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'class') this.className = String(v); }
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
     addEventListener(k, fn) { (this.listeners[k] = this.listeners[k] || []).push(fn); }
     focus() { doc.activeElement = this; }
@@ -147,6 +147,7 @@ function makeDocument() {
   }
   const doc = {
     createElement: (t) => new Node(t),
+    createElementNS: (ns, t) => Object.assign(new Node(t), { namespaceURI: ns }),
     createTextNode: (t) => { const n = new Node('#text'); n._text = String(t); return n; },
     addEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; (m[k] = m[k] || []).push(fn); },
     removeEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; m[k] = (m[k] || []).filter((x) => x !== fn); },
@@ -196,7 +197,7 @@ test('Copy to clipboard asks the host and says Copied to clipboard in place of t
   p.ex.onMessage({ type: 'claudeExportDone', seq: ask.seq, op: 'copy', ok: true });
   assert.equal(byClass(cover, 'cl-export-status').textContent, 'Copied to clipboard');
   assert.equal(byClass(cover, 'cl-export-size').hidden, true);
-  assert.ok(byClass(cover, 'cl-export-status').querySelector('.codicon-check'));
+  assert.ok(byClass(cover, 'cl-export-status').querySelector('.cl-sign-check'));
   byClass(cover, 'cl-export-actions').childNodes[0].fire('click');
   p.ex.onMessage({ type: 'claudeExportDone', seq: p.posted.pop().seq, op: 'copy', ok: false });
   assert.equal(byClass(cover, 'cl-export-status').textContent, 'Couldn’t copy to clipboard');

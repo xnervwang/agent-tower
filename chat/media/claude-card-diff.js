@@ -20,7 +20,9 @@
  *   the removed ones, are coloured by highlight.js in the language the file's name gives (languageOf), as one text so
  *   that what runs over a line end is coloured on both; each piece takes the kind of code it is (kindOf), drawn in that
  *   kind's colour (media/claude-card-diff.css). A side over SIDE_LINES lines or SIDE_CHARS characters is coloured
- *   that far, one with a line over LINE_CHARS characters not at all. Notes and plain text stay plain.
+ *   that far, one with a line over LINE_CHARS characters not at all. Notes and plain text stay plain. A stretch of a
+ *   call's row that begins after lines left out, inside a string running over several lines, is coloured from the
+ *   quotes that open it, told from its first line and the line above that (openingOf).
  * - The theme's colours for those kinds (followThemeColors): asked of the extension for the theme the page is drawn in
  *   (src/host/claude-code-colors.js), again whenever the theme changes, and set on the page, each first taken to one
  *   that stands out enough from the page's ground (fitted).
@@ -307,23 +309,70 @@
     try { return hl.getLanguage(end) ? end : ''; } catch (_) { return ''; }
   }
 
+  /* ---------- a stretch that begins inside a string ---------- */
+
+  /* The quotes that open and close a string running over several lines, by what a file's name ends with (languageOf's
+     name): three double or three single quotes in Python, three double quotes in Java, Kotlin, Scala and Swift, a
+     backquote in JavaScript, TypeScript and Go. */
+  const LONG_QUOTES = [
+    [/\bpy[iw]?$/i, ['"""', "'''"]],
+    [/\b(?:java|kts?|scala|swift)$/i, ['"""']],
+    [/\b(?:[cm]?[jt]sx?|go)$/i, ['`']],
+  ];
+  /* What, at the end of the text before such quotes (the line above and their line up to them), makes them open a
+     string: an assignment, an opening bracket, a comma, a colon, an operator, an arrow, a word a value follows, or a
+     comment line; followed by up to three letters of the string's prefix and spaces. */
+  const OPENERS = ['[=([{,:+\\\\&|]', '[-=]>', '\\b(?:return|yield|else|or|and|in)', '[\\n:][ \\t]*(?:#|//).*'];
+  const OPENS = new RegExp(`(?:${OPENERS.join('|')})\\s*[a-z]{0,3}$`, 'i');
+  /* What may follow quotes that close a string on their line: nothing, a comma, a semicolon, a closing bracket, or a
+     member of the string taken. */
+  const CLOSED = /^(?:[,;)\]}]|\.\w|$)/;
+  /* Characters on the quotes' line, before them or after, that leave unclear which the quotes do. */
+  const UNCLEAR = /['"`#\\/]|\$\{/;
+
+  /* The quotes that open the string text `text`, of a side of a stretch of a change in language `language`, is in at
+     its start, as the Claude Code panel's new look tells it from the stretch's first line and the line above that,
+     `above`, which the stretch leaves out: its first line holds the language's quotes, the only ones in the side, and
+     they close the string, nothing that opens one before them and what may end one after them. '' for none. */
+  function openingOf(text, language, above) {
+    const kinds = LONG_QUOTES.find(([re]) => re.test(String(language || '')));
+    if (!kinds || typeof above !== 'string') return '';
+    const s = String(text == null ? '' : text);
+    const first = s.split('\n', 1)[0];
+    const hits = kinds[1].map((q) => [q, first.indexOf(q)]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1]);
+    if (!hits.length) return '';
+    const [quotes, at] = hits[0];
+    if (s.split(quotes).length > 2) return '';
+    const before = first.slice(0, at);
+    const after = first.slice(at + quotes.length).trim();
+    /* A word right before a backquote that ends its line is the tag of a template it opens. */
+    if (quotes === '`' && after === '' && /\S[ \t]*$/.test(before)) return '';
+    if (UNCLEAR.test(before + after) || !CLOSED.test(after) || OPENS.test(`\n${above}\n${before}`)) return '';
+    return quotes;
+  }
+
   /* The coloured pieces of each row of `rows` ({ k, t }) with text, by index, in language `language` (languageOf's),
-     coloured by highlight.js `hl`: a removed row from the old side, any other from the new one. */
+     coloured by highlight.js `hl`: a removed row from the old side, any other from the new one. When the first row
+     carries the line above it (`above`, as a call's row keeps it, claude-row-context.js), a side that begins inside a
+     string running over several lines is coloured from the quotes that open it (openingOf). */
   function codeOf(hl, rows, language) {
     const list = Array.isArray(rows) ? rows : [];
     const out = new Map();
     if (!hl || !language || typeof hl.highlight !== 'function') return out;
     let name = '';
     try { const l = hl.getLanguage(language); name = (l && l.name) || ''; } catch (_) { return out; }
+    const first = list.find((r) => r && (r.k === ' ' || r.k === '-' || r.k === '+'));
+    const above = first && typeof first.above === 'string' ? first.above : null;
     for (const side of ['-', '+']) {
       const at = [];
       list.forEach((r, i) => { if (r && (r.k === ' ' || r.k === side)) at.push(i); });
       const shown = at.slice(0, SIDE_LINES);
       const text = shown.map((i) => textOf(list[i]).replaceAll('\r', ' ')).join('\n').slice(0, SIDE_CHARS);
       if (!text.trim() || text.split('\n').some((l) => l.length > LINE_CHARS)) continue;
+      const open = above == null ? '' : openingOf(text, language, above);
       let html;
-      try { html = hl.highlight(text, { language, ignoreIllegals: true }).value; } catch (_) { continue; }
-      const lines = linesOf(treeOf(html), name);
+      try { html = hl.highlight(open ? `${open}\n${text}` : text, { language, ignoreIllegals: true }).value; } catch (_) { continue; }
+      const lines = linesOf(treeOf(html), name).slice(open ? 1 : 0);
       shown.forEach((i, n) => {
         if (!lines[n] || !lines[n].some((x) => x.kind)) return;
         if (list[i].k === side || (side === '+' && list[i].k === ' ')) out.set(i, lines[n]);
@@ -644,7 +693,7 @@
     return { ask: () => ask, stop: () => { if (watch) watch.disconnect(); } };
   }
 
-  return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, codeOf, pieces, paintText,
+  return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, openingOf, codeOf, pieces, paintText,
     painter, changePainter, whenSeen, rowNotApplied, blockHtml, channelsOf, contrastOf, fitted, groundOf, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS,
     DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES, READABLE, VISIBLE };
 }));

@@ -19,7 +19,15 @@ const fs = require('fs');
 const path = require('path');
 
 const FIRST = 'Say: before the run';
-const BANNER = /^Open in opencode run in .+\. This tab opens it here once it is closed there\.$/;
+/* The run's folder is in its place's label where another program's folder can be read: on Linux and macOS, not on
+   Windows, where the run is named alone (chat/src/opencode/elsewhere.js windowsProcesses). */
+const NAMED = process.platform !== 'win32';
+const PLACE = NAMED ? 'opencode run in <a folder>' : 'opencode run';
+const BANNER = NAMED ? /^Open in opencode run in .+\. This tab opens it here once it is closed there\.$/
+  : /^Open in opencode run\. This tab opens it here once it is closed there\.$/;
+const RUNS_IN = NAMED ? /^Runs in opencode run in / : /^Runs in opencode run$/;
+const REFUSED = NAMED ? /is open in opencode run in .+\. Close it there first, so that two programs do not write the same conversation\./
+  : /is open in opencode run\. Close it there first, so that two programs do not write the same conversation\./;
 
 /* The fake backend's record of the last turn of `id` in `file` once more, as the run would have added it: the user's
    words `said`, the reply `reply`, ending at `at`. */
@@ -60,14 +68,20 @@ async function run(t) {
   const { setting } = require('./window').helpers(call);
   const db = path.join(chatHome, 'fake-backend.json');
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
-  /* node, under the name opencode, runs the script named run in its folder: `opencode run --session <id> go on`. */
+  /* node, under the name opencode, runs the script named run in its folder: `opencode run --session <id> go on`. On
+     Windows a program is started by its .exe, and a process is named by the file it was started from, so there node
+     is linked as opencode.exe rather than through a symbolic link, which would name the process node.exe. */
   const bin = path.join(root, 'outside-run-bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'run'), 'setTimeout(() => {}, 600000);\n');
-  if (!fs.existsSync(path.join(bin, 'opencode'))) fs.symlinkSync(process.execPath, path.join(bin, 'opencode'));
+  const program = path.join(bin, process.platform === 'win32' ? 'opencode.exe' : 'opencode');
+  if (!fs.existsSync(program)) {
+    if (process.platform !== 'win32') fs.symlinkSync(process.execPath, program);
+    else { try { fs.linkSync(process.execPath, program); } catch (_) { fs.copyFileSync(process.execPath, program); } }
+  }
   const runs = [];
   const startRun = (id) => {
-    const p = cp.spawn(path.join(bin, 'opencode'), ['run', '--session', id, 'go on'], { cwd: bin, stdio: 'ignore' });
+    const p = cp.spawn(program, ['run', '--session', id, 'go on'], { cwd: bin, stdio: 'ignore' });
     runs.push(p);
     begin(db, id);
     return p;
@@ -79,10 +93,10 @@ async function run(t) {
      not on a line of its own that reads as the conversation's. */
   const placeSaid = (tip) => {
     const lines = tip.split('\n').map((l) => l.trim());
-    const at = lines.findIndex((l) => /^Runs in opencode run in /.test(l));
-    const dir = at >= 0 ? lines[at].replace(/^Runs in opencode run in /, '') : '';
+    const at = lines.findIndex((l) => RUNS_IN.test(l));
+    const dir = at >= 0 ? lines[at].replace(RUNS_IN, '') : '';
     return at >= 0 && /^Process \d+(?: on \S+)?, started \d{4}-\d\d-\d\d \d\d:\d\d$/.test(lines[at + 1] || '')
-      && !lines.some((l) => /^Folder: /.test(l)) && lines.filter((l) => /^Started /.test(l)).length <= 1 && tip.split(dir).length === 2;
+      && !lines.some((l) => /^Folder: /.test(l)) && lines.filter((l) => /^Started /.test(l)).length <= 1 && (!NAMED || tip.split(dir).length === 2);
   };
   const pageOf = (f) => f.evaluate(() => {
     const b = document.querySelector('#heldBar .held-text');
@@ -111,7 +125,7 @@ async function run(t) {
     check(!!held && BANNER.test(held.banner) && held.inert, 'the open tab shows the history under a banner that says where the conversation runs, and its message box is out of use', held && { banner: held.banner, inert: held.inert });
     await page.mouse.move(2, 450);
     await shot('or1-held-tab', { part: '#workbench\\.parts\\.editor', features: ['outside-run'],
-      expect: `The chat tab of "${FIRST.slice(5)}" in front: above the log a yellow-edged banner with a lock, "Open in opencode run in <a folder>. This tab opens it here once it is closed there." and a Retry button; the log shows the message "${FIRST}" and its reply; the message box below is dimmed and takes no input.` });
+      expect: `The chat tab of "${FIRST.slice(5)}" in front: above the log a yellow-edged banner with a lock, "Open in ${PLACE}. This tab opens it here once it is closed there." and a Retry button; the log shows the message "${FIRST}" and its reply; the message box below is dimmed and takes no input.` });
 
     // R4. Its row runs: the green dot of a turn, not the green ring of a detached command. Shown in this window, it has
     // the solid stripe of a row open here, which the list draws in place of the one of a row open elsewhere.
@@ -119,10 +133,11 @@ async function run(t) {
     const rows = await list.wait((r) => { const x = list.find(r, id); return x && x.dot === 'green'; }, 40000);
     check(!!rows, 'its row in the session list has the green dot of a turn running, not the ring of a detached command', list.find(rows || await list.rows(), id));
     await list.row(id).hover();
-    const openTip = await until(async () => { const x = await list.hover(); return /Runs in opencode run in/.test(x) ? x : null; }, 10000);
-    check(!!openTip && placeSaid(openTip), 'its hover, the tab open, names the run\'s folder once, in "Runs in opencode run in …", and the run\'s start on the line of its process', openTip || await list.hover());
+    const openTip = await until(async () => { const x = await list.hover(); return /Runs in opencode run/.test(x) ? x : null; }, 10000);
+    check(!!openTip && placeSaid(openTip), NAMED ? 'its hover, the tab open, names the run\'s folder once, in "Runs in opencode run in …", and the run\'s start on the line of its process'
+      : 'its hover, the tab open, says it runs in "opencode run", and the run\'s start on the line of its process', openTip || await list.hover());
     await shot('or5-row-hover-tab-open', { part: '#workbench\\.parts\\.sidebar', features: ['outside-run'],
-      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" and its hover box open under it: "Open in this window", then "Runs in opencode run in <a folder>" and under it one indented line "Process <number>, started <date and time>"; no line "Folder:" and no second line beginning "Started" after it.` });
+      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" and its hover box open under it: "Open in this window", then "Runs in ${PLACE}" and under it one indented line "Process <number>, started <date and time>"; no line "Folder:" and no second line beginning "Started" after it.` });
     await list.away();
 
     // R5. The run ends: the banner goes, the message box is in use again, and the tab shows the turn the run added.
@@ -153,17 +168,17 @@ async function run(t) {
     const there = await list.wait((r) => { const x = list.find(r, id); return x && x.dot === 'green' && x.dim; }, 40000);
     check(!!there, 'with its tab closed and the run going again, its row runs there: the green dot, dimmed as one open in another program', list.find(there || await list.rows(), id));
     await list.row(id).hover();
-    const tip = await until(async () => { const x = await list.hover(); return /Runs in opencode run in/.test(x) ? x : null; }, 10000);
+    const tip = await until(async () => { const x = await list.hover(); return /Runs in opencode run/.test(x) ? x : null; }, 10000);
     check(!!tip && !/detached/i.test(tip) && placeSaid(tip), 'its hover says it runs in that opencode run, in the same words as with the tab open, and names no detached command', tip || await list.hover());
     await shot('or2-row-runs-there', { part: '#workbench\\.parts\\.sidebar', features: ['outside-run'],
-      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" dimmed, a green dot before its title and, as the pointer rests on it, the row's buttons (a pin, a pencil, an archive box) at its end in place of its marks, and its hover box open under it: "Runs in opencode run in <a folder>" and under it one indented line "Process <number>, started <date and time>"; no line "Folder:", no second "Started" line after it, and no line about detached commands.` });
+      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" dimmed, a green dot before its title and, as the pointer rests on it, the row's buttons (a pin, a pencil, an archive box) at its end in place of its marks, and its hover box open under it: "Runs in ${PLACE}" and under it one indented line "Process <number>, started <date and time>"; no line "Folder:", no second "Started" line after it, and no line about detached commands.` });
     await list.away();
     await list.row(id).click();
-    const told = await until(() => toast(/is open in opencode run in .+\. Close it there first, so that two programs do not write the same conversation\./), 10000);
+    const told = await until(() => toast(REFUSED), 10000);
     await sleep(500);
     check(!!told && !((await chatUris()) || []).includes(uri), 'a click on the row says where it runs and opens no tab', { told, tabs: await chatUris() });
     await shot('or4-row-click-refused', { features: ['outside-run'],
-      expect: `The session list in the side bar with the dimmed row of "${FIRST.slice(5)}" and its green dot; no chat tab of it is open (the editor area may show another conversation's tab, such as an empty "New conversation"), and a notification at the bottom right reads ""${FIRST.slice(5)}" is open in opencode run in <a folder>. Close it there first, so that two programs do not write the same conversation."` });
+      expect: `The session list in the side bar with the dimmed row of "${FIRST.slice(5)}" and its green dot; no chat tab of it is open (the editor area may show another conversation's tab, such as an empty "New conversation"), and a notification at the bottom right reads ""${FIRST.slice(5)}" is open in ${PLACE}. Close it there first, so that two programs do not write the same conversation."` });
 
     // R7. That run ends too: the row opens the conversation, which shows the turn it added while no tab was open.
     /* Its end is later than what the page last showed by more than the slack between the two clocks (outside.js). */

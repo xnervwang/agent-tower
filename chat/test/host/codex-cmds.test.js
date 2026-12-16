@@ -217,6 +217,13 @@ test('New Chat in ChatGPT Sidebar, Open Codex by the tab bar setting, and Open C
   await st.commands['agentTower.chat.openCodexSidebar']();
   assert.equal(made.length, 0, 'it holds one: no new one');
   assert.deepEqual(shown, ['ses-cx'], 'the sidebar is shown with it');
+  /* The title bar's Codex button does as Open Codex Sidebar. */
+  sidebar.set('ses-oc');
+  await st.commands['agentTower.chat.tabBarOpenCodexSidebar']();
+  assert.deepEqual([made.pop(), inSidebar.pop()], [waiting, 'new-5'], 'the button, with no Codex conversation in the sidebar: one that waits is shown there');
+  sidebar.set('ses-cx');
+  await st.commands['agentTower.chat.tabBarOpenCodexSidebar']();
+  assert.deepEqual([made.length, shown], [0, ['ses-cx', 'ses-cx']], 'and with one there, the sidebar with it');
   c.dispose();
 });
 
@@ -505,9 +512,15 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.match(tabMenu.when, /resourceScheme == file/);
   const title = c.menus['editor/title'];
   const codexTab = title.find((m) => m.command === 'agentTower.chat.newCodexConversation');
-  const codexSide = title.find((m) => m.command === 'agentTower.chat.openCodexSidebar');
+  const codexSide = title.find((m) => m.command === 'agentTower.chat.tabBarOpenCodexSidebar');
   assert.match(codexTab.when, /config\.agentTower\.chat\.tabBarButton != 'sidebar'/, 'the tab button is not shown with sidebar');
   assert.match(codexSide.when, /agentTower\.chat\.codexFound && config\.agentTower\.chat\.tabBarButton == 'sidebar'/);
+  /* With sidebar the Codex button runs a command of its own, named as Claude Code names its title bar buttons: Codex's
+     extension always has a button named Open Codex Sidebar on that bar. The Command Palette keeps Open Codex Sidebar. */
+  assert.equal(command('agentTower.chat.tabBarOpenCodexSidebar').title, 'Agent Tower: Open Codex in Side Bar');
+  assert.equal(palette('agentTower.chat.tabBarOpenCodexSidebar').when, 'false', 'the button\'s command is not in the Command Palette');
+  assert.deepEqual(title.map((m) => command(m.command)).filter((x) => x && x.title === 'Open Codex Sidebar'), [],
+    'no button on the title bar has the name of the Codex extension\'s own');
 
   const keys = c.keybindings;
   const ctrlN = keys.filter((k) => k.key === 'ctrl+n');

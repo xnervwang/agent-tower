@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Where the editor title bar puts the New Conversation button: right after the Claude Code and Codex buttons. VS Code
+ * Where the editor title bar puts the Agent Tower: Open button: right after the Claude Code and Codex buttons. VS Code
  * sorts an editor title bar's buttons by group, the navigation group first, then within a group by the order after
  * "@" (none counts as 0), then by command title (MenuService.compareMenuItems in the workbench). The Claude Code and
- * Codex buttons have no order and "Agent Tower: New Conversation" would sort before them by title, so this one has an
+ * Codex buttons have no order and "Agent Tower: Open" would sort before them by title, so this one has an
  * order between 0 and the 1 of the buttons of a proposed change.
  */
 const test = require('node:test');

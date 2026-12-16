@@ -412,11 +412,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       ["isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton != 'off' && config.agentTower.chat.tabBarButton != 'sidebar' && agentTower.chat.newEngine != 'codex'", true, true],
       'the editor title bar has a button for a new Codex conversation, with Codex\'s mark in each theme, where Codex\'s program was found, unless the setting '
       + 'turns the bar\'s buttons off, opens the sidebar, or the New Conversation button beside it starts Codex too');
-    const side = pkg.contributes.menus['editor/title'].find((m) => m.command === 'agentTower.chat.openCodexSidebar') || {};
-    const sideCmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.openCodexSidebar') || {};
-    eq([side.when, /^navigation@/.test(side.group || ''), ['light', 'dark'].every((t) => sideCmd.icon && fs.existsSync(path.join(root, sideCmd.icon[t])))],
-      ["isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton == 'sidebar'", true, true],
-      'with the setting on sidebar, the button with Codex\'s mark is Open Codex Sidebar, as Codex\'s own button is then');
+    const side = pkg.contributes.menus['editor/title'].find((m) => m.command === 'agentTower.chat.tabBarOpenCodexSidebar') || {};
+    const sideCmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.tabBarOpenCodexSidebar') || {};
+    eq([side.when, /^navigation@/.test(side.group || ''), sideCmd.title, ['light', 'dark'].every((t) => sideCmd.icon && fs.existsSync(path.join(root, sideCmd.icon[t])))],
+      ["isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton == 'sidebar'", true, 'Agent Tower: Open Codex in Side Bar', true],
+      'with the setting on sidebar, the button with Codex\'s mark is Agent Tower: Open Codex in Side Bar, named as Claude Code names its buttons, '
+      + 'not as the Codex extension\'s own button beside it');
   }
   const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentTower.chat.${a}Goal`) || {});
   eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],
