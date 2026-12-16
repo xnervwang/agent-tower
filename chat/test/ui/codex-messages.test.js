@@ -639,10 +639,9 @@ test('the review comments a Codex reply leaves are a card in their place, not th
   assert.match(PAGE, /P\.markdownHtml\(md, C\.driveSlashes\(CM \? CM\.takeComments\(text\) : text\), plainOpen\)/);
 });
 
-test('a Codex message that carries out the plan says Yes, implement this plan and offers no Edit message', () => {
-  for (const text of ['Please implement the plan.', 'PLEASE IMPLEMENT THIS PLAN:\n1. Add the test.']) {
-    assert.deepEqual(M.userItem({ kind: 'user', text }), { kind: 'user', text: 'Yes, implement this plan', implementPlan: true });
-  }
+test('a Codex message that carries out a changed plan says Yes, implement this plan and offers no Edit message; "Please implement the plan." is drawn as written', () => {
+  assert.deepEqual(M.userItem({ kind: 'user', text: 'PLEASE IMPLEMENT THIS PLAN:\n1. Add the test.' }), { kind: 'user', text: 'Yes, implement this plan', implementPlan: true });
+  assert.deepEqual(M.userItem({ kind: 'user', text: 'Please implement the plan.' }), { kind: 'user', text: 'Please implement the plan.' });
   assert.deepEqual(M.userItem({ kind: 'user', text: 'Please implement the plan now' }), { kind: 'user', text: 'Please implement the plan now' });
   const cm = M.create({ el, icon });
   const entry = { el: el('div', 'msg user'), box: el('div', 'user-box'), item: { kind: 'user', implementPlan: true } };
