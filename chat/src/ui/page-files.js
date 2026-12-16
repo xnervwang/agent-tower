@@ -123,6 +123,9 @@ const STYLES = Object.freeze([
   /* The rows of the list of files and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose rules for
      the rows it replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-file-rows.css'],
+  /* The details group of an open request's card on a Claude Code or OpenCode page, after chat.css, whose rule for a
+     folded card's parts it gives way to. */
+  ['media', 'claude-card-groups.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -184,6 +187,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-diff-name.js'],
   ['media', 'claude-row-waits.js'],
   ['media', 'claude-count-lead.js'],
+  ['media', 'claude-card-groups.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

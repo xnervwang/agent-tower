@@ -2684,6 +2684,9 @@
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
   /* What a screen reader calls a change's lines on a Claude Code or OpenCode page (claude-diff-name.js). */
   const DN = AGENT !== 'Codex' && window.ClaudeDiffName ? window.ClaudeDiffName : null;
+  /* What a screen reader calls an open request's card and its details on a Claude Code or OpenCode page
+     (claude-card-groups.js). */
+  const CG = AGENT !== 'Codex' && window.ClaudeCardGroups ? window.ClaudeCardGroups : null;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
      lays them out (claude-diff-columns.js, drawChange). */
   const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
@@ -7061,6 +7064,9 @@
         entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
         /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
         if (AGENT !== 'Codex' && window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
+        /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
+           Claude Code panel's card; last, once every part is in place. */
+        if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document });
         break;
       }
       case 'question': {
@@ -7095,6 +7101,7 @@
         paintSelfAnswer(entry, item);
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `question${decided ? ` settled tl decision-${item.decision}` : ''}${decided && entry.allOptions ? ' q-all' : ''}`;
+        if (CG) CG.paintQuestion(entry, { pending: !decided });
         if (entry.ccAsk) {
           const many = (item.fields || []).length > 1;
           put(entry.askTitle, many ? item.summary || 'Questions' : askedWords((item.fields || [])[0] || {}).question || item.message || 'Question');
