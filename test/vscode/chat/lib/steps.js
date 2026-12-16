@@ -255,6 +255,8 @@ const NEEDS = {
   'claude-slash-filter': [],
   'claude-menu-hover': [],
   'claude-bypass-ring': [],
+  'claude-switch-on': [],
+  'claude-file-row-long-path': [],
   'claude-served-label': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

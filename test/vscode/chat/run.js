@@ -4262,6 +4262,14 @@ async function main() {
        its words rather than in the part that scrolls, in a dark, a light and two high contrast themes and in a window
        too low for the dialog, on the stand-in claude program (lib/claude-bypass-ring.js). */
     if (!real && step('claude-bypass-ring')) await require('./lib/claude-bypass-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The track of a switch that is on as the Claude Code panel fills it, the effort slider's fill, and Ultracode's in
+       its purple in the model menu and the command menu, in a dark, a light and two high contrast themes, on the
+       stand-in claude program (lib/claude-switch-on.js). */
+    if (!real && step('claude-switch-on')) await require('./lib/claude-switch-on').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The rows of a Read and an Edit of files whose paths are longer than 200 characters, in the workspace and outside
+       it, with the system's own separators: the file's name and then its folder, as the Claude Code panel takes them
+       from the call's path, on the stand-in claude program (lib/claude-file-row-long-path.js). */
+    if (!real && step('claude-file-row-long-path')) await require('./lib/claude-file-row-long-path').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The model button's name once a reply came from another model than the one picked: that model, until another is
        picked, on the stand-in claude program (lib/claude-served-label.js). */
     if (!real && step('claude-served-label')) await require('./lib/claude-served-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
