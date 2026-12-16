@@ -147,6 +147,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       `${name}: a supervisor's model change to a conversation whose agent goes on in the host with no window goes to this window's source at once, asking no other window`);
     h.close();
   }
+  /* ── The same right after this window opened it without a page for a message and let go of it, its own entry still
+     listing it: no reason to ask the other windows; another window that shows it is ── */
+  {
+    const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+    const h = withHost(row('opencode', OC, 'stopped'), {}, { viewOptions: { ...viewOptions, openWaitMs: 300, modelWaitMs: 300 } });
+    const planDir = tmp('alive-model-entries');
+    const entry = (pid, sessions) => windowEntries.publisher(planDir, () => ({ name: 'w', sessions }), { pid, domain: ownDomain() })();
+    const asked = [];
+    const requests = () => { try { return fs.readdirSync(path.join(h.b.home, 'open')); } catch (_) { return []; } };
+    const change = () => h.b.api.setModel({ sourceId: 'opencode', sessionId: OC, model: 'new-model', by: { key: 'codex:lead', title: 'Lead' } });
+    entry(process.pid, [OC]);
+    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['setModel'], planDir: () => planDir, listConversations: async () => [],
+      setModel: async (x, a) => { asked.push([x, a.model, a.shown]); return { outcome: 'set', reason: '', model: a.model, effort: '', label: a.model, from: { model: 'old', effort: '' } }; } });
+    await wait(60);
+    const at = Date.now();
+    const r = await change();
+    eq([r.outcome, asked, requests(), Date.now() - at < 250], ['set', [[OC, 'new-model', false]], [], true],
+      "a model change while this window's own entry still lists the conversation the host runs goes to this window's source at once, asking no other window");
+    entry(process.ppid, [OC]);
+    asked.length = 0;
+    const r2 = await change();
+    eq([r2.outcome, requests().length > 0], ['set', true], 'one another window shows is asked of that window first');
+    h.close();
+  }
   {
     /* Not in the host: the other windows are asked first, then it opens here, or, when it cannot, that is said. */
     const h = withHost({}, {}, { viewOptions: { ...viewOptions, openWaitMs: 300 } });
