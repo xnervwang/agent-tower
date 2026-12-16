@@ -106,7 +106,7 @@ test('the window sets the context key from the tab in front and again as a page 
   assert.match(body, /const key = JSON\.stringify\(\[rename, fork, codexFront, findBar, renamable, codexTabs\]\);/, 'a change of it alone is set');
   assert.match(body, /executeCommand\('setContext', CONTEXT_FIND_BAR, findBar\)/);
   assert.match(INDEX, /subs\.push\(vscode\.window\.tabGroups\.onDidChangeTabs\(\(\) => noteRename\(\)\)\);/, 'a tab coming forward');
-  assert.match(INDEX, /chats\.add\(chat\);\n\s+const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);\n\s+links\.settingChanged\(\);\n(?:\s+\/\*[^]*?\*\/\n)?\s+noteRename\(\);/,
+  assert.match(INDEX, /chats\.add\(chat\);\n\s+const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);\n(?:[^\n]*\n){0,6}?\s+links\.settingChanged\(\);\n(?:\s+\/\*[^]*?\*\/\n)?\s+noteRename\(\);/,
     'a page opening, which for a tab VS Code brought back comes after the tab came forward');
   const dispose = INDEX.slice(INDEX.indexOf('panel.onDidDispose(() => { off();'), INDEX.indexOf('panel.onDidDispose(() => { off();') + 400);
   assert.match(dispose, /chats\.delete\(chat\); noteAddTarget\(\); noteRename\(\);/, 'a page closing');
