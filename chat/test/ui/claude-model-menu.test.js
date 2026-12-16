@@ -31,7 +31,7 @@ test('the model a Claude Code menu checks: the listed one the conversation runs,
 test('a Claude Code or Codex page draws no filter box; a Claude Code one no In use group and no group names; an OpenCode page keeps them', () => {
   assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| AGENT === 'Codex'\) \{ modelFilter\.hidden = true; modelMenu\.tabIndex = -1; \}/, 'no filter box');
   assert.match(MENU, /const current = menuCurrent\(\);/);
-  assert.match(PAGE, /const menuCurrent = \(\) => \{\n\s*const given = modelSel\.dataset\.current \|\| '';\n\s*return \(AGENT === 'Claude Code' \? C\.claudeCurrent\(models\.list, given\) : C\.listedCurrent\(models\.list, given\)\) \|\| given;\n\s*\};/);
+  assert.match(PAGE, /const menuCurrent = \(\) => \{\n\s*const given = modelSel\.dataset\.current \|\| '';\n\s*return \(AGENT === 'Claude Code' \? C\.claudeCurrent\(models\.list, given, models\.selection\) : C\.listedCurrent\(models\.list, given\)\) \|\| given;\n\s*\};/);
   assert.match(MENU, /if \(AGENT !== 'Claude Code' && current && !query && !models\.list\.some\(\(x\) => x\.id === current\)\) \{\n\s*out\.push\(section\('In use'/, 'In use on another agent\'s page only');
   assert.match(MENU, /if \(AGENT !== 'Claude Code'\) g\.append\(el\('div', 'model-group-label', label\)\);\n\s*g\.append\(\.\.\.families\);/, 'group names on another agent\'s page only');
 });
@@ -39,5 +39,5 @@ test('a Claude Code or Codex page draws no filter box; a Claude Code one no In u
 test('the keys move through a Claude Code menu with no filter, and choosing the checked model changes nothing', () => {
   assert.match(PAGE, /\n {4}\(modelFilter\.hidden \? modelMenu : modelFilter\)\.focus\(\);\n {2}\}/, 'the menu itself takes the keys');
   assert.match(PAGE, /modelFilter\.addEventListener\('keydown', modelKeys\);\n\s*if \(modelFilter\.hidden\) modelMenu\.addEventListener\('keydown', modelKeys\);/);
-  assert.match(PAGE, /\n\s*if \(row\.dataset\.modelId !== menuCurrent\(\)\) api\.postMessage\(\{ type: 'setModel', id: row\.dataset\.modelId \}\);/, 'Default checked for the settings\' model is not sent as a pick');
+  assert.match(PAGE, /\} else if \(row\.dataset\.modelId && row\.dataset\.modelId !== menuCurrent\(\)\) \{/, 'Default checked for the settings\' model is not sent as a pick');
 });

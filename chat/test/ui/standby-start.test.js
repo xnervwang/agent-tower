@@ -6,9 +6,9 @@
 /*
  * The chat panel's side of the sidebar's empty view (src/host/chat-sidebar.js standby): while `waitToStart` says so, a
  * Claude Code conversation's program does not start once its page is up. It starts once the user has typed in the box
- * of a folder Claude Code trusts without asking; in a folder it would ask about, typing brings no box, and the first
- * message asks as any message does. A page whose conversation has had a message, or whose `waitToStart` no longer says
- * so, starts its program as every page does.
+ * of a folder that is trusted then; in a folder Claude Code would ask about, the page asks once it is up (more in
+ * claude-trust-ahead.test.js), and typing brings no box. A page whose conversation has had a message, or whose
+ * `waitToStart` no longer says so, starts its program as every page does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,7 +42,14 @@ function setup(conversation, { answers = [], waits = { on: true } } = {}) {
   const panel = createFakePanel();
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {},
     trustGate: createTrustGate({ vscode }), waitToStart: () => waits.on });
-  return { panel, chat, asked, waits };
+  return { panel, chat, asked, waits, vscode };
+}
+/* Resolves once obj[name] has been called with arguments `when` accepts, and what it returned has settled. */
+function calledOnce(obj, name, when = () => true) {
+  const was = obj[name];
+  return new Promise((done) => {
+    obj[name] = (...args) => { const r = was.apply(obj, args); if (when(...args)) Promise.resolve(r).then(() => done(), () => done()); return r; };
+  });
 }
 
 test('in a trusted folder the program waits until the user types, then starts', async () => {
@@ -63,16 +70,23 @@ test('in a trusted folder the program waits until the user types, then starts', 
   chat.dispose();
 });
 
-test('in a folder Claude Code would ask about, typing asks nothing and starts nothing; the first message asks and goes', async () => {
+test('in a folder Claude Code would ask about, the page asks once it is up; typing then asks nothing, and the message goes', async () => {
   const c = claudeConversation();
-  const { panel, chat, asked } = setup(c, { answers: ['Trust folder'] });
+  const { panel, chat, asked, vscode } = setup(c, { answers: ['Trust folder'] });
+  const boxed = calledOnce(vscode.window, 'showWarningMessage');
+  const answered = calledOnce(panel.webview, 'postMessage', (m) => m && m.type === 'folderTrust' && m.trusted === true);
   panel.fromPage({ type: 'ready' });
+  await boxed;
+  await answered;
+  assert.deepEqual([asked, c.started], [[DIALOG.title], 0], 'asked before any word is typed; the program still waits');
+  const started = calledOnce(c, 'startProgram');
   panel.fromPage({ type: 'draftKept', text: 'hello' });
-  await settle();
-  assert.deepEqual([c.started, asked.length], [0, 0], 'no box comes up under the user\'s keys');
+  await started;
+  assert.deepEqual([c.started, asked.length], [1, 1], 'typing starts it, and no box comes up under the user\'s keys');
+  const sent = calledOnce(c, 'send');
   panel.fromPage({ type: 'send', text: 'hello' });
-  await settle();
-  assert.deepEqual([asked, c.sent], [[DIALOG.title], ['hello']], 'the message asks about the folder, then goes');
+  await sent;
+  assert.deepEqual([asked.length, c.sent], [1, ['hello']], 'the message goes without another box');
   chat.dispose();
 });
 

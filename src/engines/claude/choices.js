@@ -9,10 +9,11 @@
  * the engine passes these when it starts the conversation again: after its tab is closed and opened, after a reload,
  * after the program stopped.
  *
- * An entry is { model, effort, mode, rewindAt, rewindBefore, at }; `model` is the program's name for it without the
- * engine's prefix, '' for the program's own choice, and so are `effort` and `mode`. `rewindAt` and `rewindBefore` are a
- * rewind to before a message that no message has followed yet (conversation.js rewindTo), '' for none. Only the newest MAX are kept. The windows of one VS Code
- * share the folder, so every change reads the file again and replaces it whole.
+ * An entry is { model, effort, mode, rewindAt, rewindBefore, channel, at }; `model` is the program's name for it without
+ * the engine's prefix, '' for the program's own choice, and so are `effort` and `mode`. `rewindAt` and `rewindBefore` are
+ * a rewind to before a message that no message has followed yet (conversation.js rewindTo), '' for none. `channel` is
+ * the name of the channel it last ran on (channel-pin.js), '' for none known. Only the newest MAX are kept. The windows
+ * of one VS Code share the folder, so every change reads the file again and replaces it whole.
  *
  * A conversation opened here with nothing chosen for it keeps the model and effort it was first shown with (keepShown):
  * a later change of the program's own default does not change a conversation the user has seen. A field set before, ''
@@ -35,7 +36,7 @@ const { EFFORTS, SESSION_ID } = require('./launch');
 
 const FILE = 'claude-choices.json';
 const MAX = 2000;
-const FIELDS = Object.freeze(['model', 'effort', 'mode', 'rewindAt', 'rewindBefore']);
+const FIELDS = Object.freeze(['model', 'effort', 'mode', 'rewindAt', 'rewindBefore', 'channel']);
 
 /*
  * Claude Code Plus 1.34's own files of each conversation's model and effort (its src/model-memory.js and
@@ -123,11 +124,11 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
       write(all);
       return true;
     },
-    /* { model, effort, mode, rewindAt, rewindBefore } kept for `id`, each '' when none was; a model or effort never kept
-       here is Claude Code Plus's. */
+    /* { model, effort, mode, rewindAt, rewindBefore, channel } kept for `id`, each '' when none was; a model or effort
+       never kept here is Claude Code Plus's. */
     get(id) {
       const e = read()[id];
-      const out = { model: '', effort: '', mode: '', rewindAt: '', rewindBefore: '' };
+      const out = { model: '', effort: '', mode: '', rewindAt: '', rewindBefore: '', channel: '' };
       const has = (k) => !!(e && typeof e === 'object' && typeof e[k] === 'string');
       for (const k of FIELDS) if (has(k)) out[k] = e[k];
       const wanted = ['model', 'effort'].filter((k) => !has(k) && takePlus(k));
@@ -152,20 +153,46 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
   };
 }
 
+/* How many links userSetting() follows from the settings file to the file it writes. */
+const LINK_HOPS = 40;
+
+/* The file that a link `file` ends in, followed one link at a time so that the end may not exist yet; `file` itself when
+   it is not a link. */
+function linkEnd(file) {
+  let p = file;
+  for (let i = 0; i < LINK_HOPS; i++) {
+    let to;
+    try { to = fs.readlinkSync(p); } catch (_) { return p; }
+    p = path.resolve(path.dirname(p), to);
+  }
+  return p;
+}
+
 /*
  * Sets `key` of Claude Code's user settings in the folder `config` to `value`, or takes it out for undefined, keeping the
  * file's other keys; nothing is written when the file is there and is not a JSON object. Returns whether it wrote.
+ * As Claude Code's panel saves the file: a byte order mark before the JSON is read past; a settings file that is a link
+ * stays one, its target is written; and outside Windows the file keeps its permission bits.
  */
 function userSetting(config, key, value) {
   if (!config || !key) return false;
   const file = path.join(config, 'settings.json');
   let d = {};
-  try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (!e || e.code !== 'ENOENT') return false; d = {}; }
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    d = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  } catch (e) { if (!e || e.code !== 'ENOENT') return false; d = {}; }
   if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
   if (value === undefined ? !(key in d) : d[key] === value) return false;
   if (value === undefined) delete d[key]; else d[key] = value;
   fs.mkdirSync(config, { recursive: true });
-  writeAtomic(file, JSON.stringify(d, null, 2) + '\n');
+  const target = linkEnd(file);
+  /* Windows has a read-only flag in place of permission bits: there the replacement is written without one. */
+  let mode;
+  if (process.platform !== 'win32') { try { mode = fs.statSync(target).mode & 0o7777; } catch (_) { mode = undefined; } }
+  writeAtomic(target, JSON.stringify(d, null, 2) + '\n', mode);
+  /* The replacement is made with the process's umask taken off its mode. */
+  if (mode !== undefined) { try { if ((fs.statSync(target).mode & 0o7777) !== mode) fs.chmodSync(target, mode); } catch (_) { /* written all the same */ } }
   return true;
 }
 

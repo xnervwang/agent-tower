@@ -33,15 +33,19 @@
 }
 
 /* The prompt cache's clock, with its words on hover: while the cache is warm in the buttons' colour with the minutes
-   left after it, once it has gone cold alone in the error colour. */
+   left after it, once it has gone cold alone in the error colour. Sized as the Claude Code panel's new look sizes its
+   clock: the icon alone in a box 20px wide, so that in a narrow message box it has room after the context ring; with
+   the minutes as wide as they need, 2px before the icon and 4px after them. */
 .cl-cache {
   position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
+  box-sizing: border-box;
+  width: 20px;
   height: 26px;
+  padding: 0;
   cursor: default;
 }
 .cl-cache.cold {
@@ -49,7 +53,8 @@
 }
 .cl-cache:has(> .cl-cache-left:not([hidden])) {
   gap: 2px;
-  padding-right: 8px;
+  width: auto;
+  padding: 0 4px 0 2px;
 }
 .cl-cache-left {
   font-size: var(--small);
@@ -246,7 +251,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: calc(var(--vscode-font-size, 13px) + 3px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 3px);
   font-weight: 600;
 }
 .cl-icon-btn {
@@ -861,7 +866,7 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-subtitle {
   margin: 0 0 8px;
-  font-size: calc(var(--vscode-font-size, 13px) + 1px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
   font-weight: 600;
 }
 .cl-submessage, .cl-detail {
@@ -1358,7 +1363,7 @@ button.cl-skill-state:hover:not(:disabled) {
 .cl-step-title {
   margin: 0;
   overflow: hidden;
-  font-size: calc(var(--vscode-font-size, 13px) + 3px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 3px);
   font-weight: 600;
   color: var(--at-ink-strong);
   text-overflow: ellipsis;

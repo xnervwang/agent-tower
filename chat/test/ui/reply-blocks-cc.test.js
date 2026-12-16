@@ -65,7 +65,7 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\nbody \.md table \{\n\s*margin: 0\.85em 0 4px;\n\s*border: 1px solid oklab\(from var\(--at-bg\) 0\.32 a b \/ clamp\(0, \(0\.2 - l\) \* 99, 1\)\);\n\s*border-radius: 8px;\n\s*background: var\(--at-well\);\n\}/);
   assert.match(CSS, /\n\.md :is\(th, td\) \{\n\s*padding: 4px 7px;\n\s*border: none;/);
   assert.match(CSS, /\n\.md td \{\n\s*min-width: 2em;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
-  assert.match(CSS, /\n\.md thead \+ tbody > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/);
+  assert.match(CSS, /\n\.md tbody:not\(:first-child\) > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/, 'under a head (sibling-rules.test.js)');
   assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
@@ -86,8 +86,8 @@ test("a thinking row on every agent's page shows its arrow without the pointer o
 
 test("a narrow message box on every agent's page puts the model over its buttons and keeps them all, the mode with its words", () => {
   assert.match(CSS, /\nbody\[data-agent\] #composer \{\n\s*container: composer \/ inline-size;\n\}/);
-  const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) {'));
-  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
+  const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {'));
+  assert.match(narrow, /^@container composer \(max-width: 400px\) or style\(--fit-lines: 1\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
   assert.doesNotMatch(CSS, /#tools \.mode-pick select \{\n\s*max-width: 0;/);
   assert.doesNotMatch(read('media', 'codex-chrome.css'), /\.cx-mode-words \{\n\s*display: none;/, 'Codex\'s approval mode keeps its words too');
 });
@@ -96,7 +96,8 @@ test("a Claude Code page's send and stop buttons and its focused message box are
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-clay: #c6613f;\n\s*--cc-ivory: #faf9f5;/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--cc-clay\);\n\s*color: var\(--cc-ivory\);\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
-  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #composer:focus-within \{\n\s*border-color: var\(--cc-edge\);/);
+  assert.match(CSS, /\n#composer \{\n(\s*--[\w-]+: [^\n]+;\n)*\s*--box-mode: var\(--cc-edge, var\(--at-accent\)\);/, 'the focused box\'s edge is the page\'s Claude edge, else the theme\'s accent');
+  assert.match(CSS, /\n#composer:focus-within \{\n\s*border-color: var\(--box-mode\);\n\}/);
   assert.doesNotMatch(CSS, /body\[data-agent="OpenCode"\][^{]*\.send-btn \{/, 'an OpenCode page keeps the theme\'s button');
 });
 

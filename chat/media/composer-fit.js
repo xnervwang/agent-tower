@@ -7,19 +7,27 @@
  * The row under the message box where the box is narrow, on every agent's page. There the model's name and the
  * selection's pill take a line over the buttons (chat.css, @container composer). Where the buttons still do not fit on
  * their line, as in a side bar, this takes parts of it up to the model's line one at a time, as the Claude Code panel's
- * new look fits its footer, until the mode and the send button fit at the end of the buttons' line:
+ * new look fits its footer:
  *
  *   countdown  the prompt cache's minutes, while it is warm, are left out; the model's tooltip still has them
  *   readings   the context ring, and the cache's watch, go after the model's name
- *   word       the selection's pill says "3 lines" for "3 lines selected", where the pill would be cut short
- *   menu       the / button goes up too
+ *   word       the selection's pill says "3 lines" for "3 lines selected"
+ *   menu       the / button goes up too, the information, history, Focus view, sound and sub-agent buttons with it
  *
- * Each goes as soon as the send button leaves the line or the mode's words are cut at all, so that the mode is cut short
- * only as a last resort. Where the send button is on its line and only the mode is cut, the ring and the / button go up
- * only where the model's name keeps its words there, unless the mode would lose more than half of its own. A step that
- * would put the model's line on two lines is not taken.
+ * After each step the row is read again and the next step is picked from what it reads then, as the panel does: while
+ * the send button is off its line or the mode's words are cut, the cache's minutes go first; then the ring and the
+ * watch where the model's line has room for them, or the pill's last word where leaving it out would make that room;
+ * the ring and the watch go up even so where the mode would lose too much of its words. Where none of that applies,
+ * the / button and its neighbours go up while the send button is off its line or the mode is cut by more than it
+ * shows, and else the pill's last word goes where the pill is cut. What has no room on the model's line goes on a line
+ * over it (chat.css draws the lines from the bottom). It stops at the first pick already taken.
  * #tools's data-lowered lists the steps taken, which chat.css draws; they are worked out again from none whenever the
  * box's width or the row's parts change. In a wide box there are none.
+ *
+ * A box wider than the narrow one whose row still runs past its edge on one line, its parts cut short as far as they
+ * go (a long mode with the selection's pill, say), is marked to take the narrow box's lines too (#composer
+ * data-fit="lines", chat.css), as the panel puts its model's name on a line of its own wherever its footer has no room
+ * for one row; it is read with the mark off each time. A Codex page keeps Codex's footer and is never marked.
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -30,44 +38,47 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu']);
 
-  /* Whether `step` is wanted in the row `m` as look() reads it: { off, modeCut, modeShown, pillCut, modelCut, upWrapped,
-     has }. */
-  function wants(step, m) {
-    if (!m.has[step]) return false;
-    if (step === 'word') return m.pillCut;
-    return m.off || m.modeCut > 0;
-  }
-  /* Whether taking `step`, which turned the row `m` into `after`, costs more than it gives. */
-  function refuses(step, m, after) {
-    if (after.upWrapped && !m.upWrapped) return true;
-    const raises = step === 'readings' || step === 'menu';
-    const needed = m.off || (step === 'menu' && m.modeCut > m.modeShown);
-    return raises && !needed && after.modelCut && !m.modelCut;
+  /*
+   * The step to take next in the row `m`, as look() reads it, with `taken` taken; null where there is none, or where
+   * the one picked is taken already. `m`: { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut }:
+   * `off` while the send button is not on the buttons' line; `modeCut` and `modeShown` the pixels of the mode's words
+   * cut and still shown, `font` the mode's font size; `warm` while the cache's watch shows its minutes; `readings` the
+   * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width
+   * over 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's
+   * words are cut short.
+   */
+  function next(m, taken) {
+    const has = (s) => taken.includes(s);
+    const cut = m.off ? Infinity : m.modeCut;
+    const fits = (w) => w > 0 && w <= m.room;
+    /* The mode loses too much of its words to stay as it is: (cut + font size) x 3 > shown - font size. */
+    const losesMuch = () => m.off || (m.modeCut > 0 && (m.modeCut + m.font) * 3 > m.modeShown - m.font);
+    let pick = null;
+    if (cut > 0) {
+      const readings = has('readings') ? 0 : m.readings;
+      if (!has('countdown') && m.warm) pick = 'countdown';
+      else if (readings > 0) {
+        if (fits(readings)) pick = 'readings';
+        else if (readings >= cut && !has('word') && fits(Math.max(1, readings + m.room - m.roomNoWord))) pick = 'word';
+        else if (losesMuch()) pick = 'readings';
+      }
+    }
+    if (!pick) pick = (m.off || m.modeCut > m.modeShown) && !has('menu') ? 'menu' : m.wordCut && !has('word') ? 'word' : null;
+    return pick && !has(pick) ? pick : null;
   }
 
-  /*
-   * The steps to take. `look(steps)` lays the row out with `steps` taken and reads it: `off` while the send button is
-   * not on the buttons' line, `modeCut` and `modeShown` the pixels of the mode's words cut and still shown, `pillCut`
-   * while the selection's pill is cut short, `modelCut` while the model's name is, `upWrapped` while the model's line
-   * has become two, and `has` the steps that would change something in it. Each time the first step of STEPS not yet
-   * taken that the row wants is taken, until it wants none; one that refuses() is passed over.
-   */
+  /* The steps to take. `look(steps)` lays the row out with `steps` taken and reads it (next()). */
   function lower(look) {
     const taken = [];
-    const refused = new Set();
-    let m = look([]);
-    for (let i = 0; i < STEPS.length; i++) {
-      const next = STEPS.find((s) => !taken.includes(s) && !refused.has(s) && wants(s, m));
-      if (!next) break;
-      const after = look(taken.concat(next));
-      if (refuses(next, m, after)) { refused.add(next); continue; }
-      taken.push(next);
-      m = after;
+    for (let i = 0; i <= STEPS.length; i++) {
+      const step = next(look(taken), taken);
+      if (!step) break;
+      taken.push(step);
     }
     return taken;
   }
 
-  return { STEPS, wants, refuses, lower };
+  return { STEPS, next, lower };
 }));
 
 (function () {
@@ -81,7 +92,8 @@
     const v = steps.join(' ');
     if (v) { if (tools.dataset.lowered !== v) tools.dataset.lowered = v; } else if (tools.dataset.lowered !== undefined) delete tools.dataset.lowered;
   };
-  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  const px = (v) => parseFloat(v) || 0;
   /* The width of the words `text` in the font of `e`. */
   let ctx = null;
   const wordsWidth = (e, text) => {
@@ -92,39 +104,78 @@
       return ctx.measureText(text).width;
     } catch (_) { return 0; }
   };
+  /* The pixels of `e`'s words cut short. */
+  const overflow = (e) => { const d = e ? e.scrollWidth - e.clientWidth : 0; return d > 1 ? d : 0; };
   /* The narrow box's rules are on: they put a break before the buttons' line. */
   const narrow = () => getComputedStyle(tools, '::before').content !== 'none';
 
   function look(steps) {
     set(steps);
-    const send = tools.querySelector('.send-group');
-    /* The buttons' line: the parts after the break (order 0 and on), the first of them where it starts. */
-    const first = [...tools.children].find((e) => shown(e) && !e.classList.contains('spacer') && Number(getComputedStyle(e).order) >= 0 && e !== send);
-    const off = shown(send) && !!first && send.getBoundingClientRect().top >= first.getBoundingClientRect().bottom - 1;
+    const s = getComputedStyle(tools);
+    const gap = px(s.columnGap);
+    const group = tools.querySelector('.send-group');
+    /* The buttons' line: the parts in the row's own order, the first of them where it starts. */
+    const first = [...tools.children].find((e) => shown(e) && !e.classList.contains('spacer') && Number(getComputedStyle(e).order) === 0 && e !== group);
+    let off = false;
+    if (shown(group) && first) {
+      const g = group.getBoundingClientRect(), f = first.getBoundingClientRect();
+      off = g.top >= f.bottom - 1 || g.bottom <= f.top + 1;
+    }
     const select = tools.querySelector('.send-group .mode-pick select');
-    let modeCut = 0, modeShown = 0;
+    let modeCut = 0, modeShown = 0, font = 0;
     if (shown(select) && select.selectedIndex >= 0) {
       const need = wordsWidth(select, select.options[select.selectedIndex].text);
       modeShown = select.clientWidth;
       modeCut = Math.max(0, need - modeShown - 1);
+      font = px(getComputedStyle(select).fontSize);
     }
-    const pill = document.getElementById('addSelection');
     const clock = tools.querySelector('.cl-cache');
     const warm = shown(clock) && clock.dataset.cacheWindow === 'warm';
-    /* The model's line: the parts before the break (order -2 and less). */
-    const mids = [...tools.children].filter((e) => shown(e) && Number(getComputedStyle(e).order) < -1)
-      .map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; });
-    const upWrapped = mids.length > 1 && Math.max(...mids) - Math.min(...mids) > 8;
-    const model = document.getElementById('model');
-    return { off, modeCut, modeShown, pillCut: shown(pill) && pill.scrollWidth > pill.clientWidth + 1, modelCut: shown(model) && model.scrollWidth > model.clientWidth + 1, upWrapped,
-      has: { countdown: warm, readings: shown(document.getElementById('ring')) || shown(clock), word: shown(pill) && !!pill.querySelector('.sel-word'),
-        menu: shown(document.getElementById('slashBtn')) } };
+    /* What a part takes on its line: its width, its margins and the gap after it. */
+    const takes = (e) => { if (!shown(e)) return 0; const c = getComputedStyle(e); return e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + gap; };
+    const readings = takes(document.getElementById('ring')) + takes(clock);
+    /* The model's line: from the last part on it to the row's inner edge, and the pill on it giving way to 7em. */
+    const pill = document.getElementById('ctxPill');
+    const label = document.getElementById('addSelection');
+    const word = label && label.querySelector('.sel-word');
+    const model = tools.querySelector('.model-pill');
+    let room = 0, roomNoWord = 0;
+    if (shown(model)) {
+      const mb = model.getBoundingClientRect();
+      const t = tools.getBoundingClientRect();
+      let end = mb.right, give = 0, giveNoWord = 0;
+      for (const e of tools.children) {
+        if (!shown(e)) continue;
+        const b = e.getBoundingClientRect();
+        if (!(b.top < mb.bottom && b.bottom > mb.top)) continue;
+        end = Math.max(end, b.right);
+        if (e === pill) {
+          give = Math.max(0, b.width - 7 * px(getComputedStyle(pill).fontSize));
+          giveNoWord = Math.max(give, shown(word) ? word.getBoundingClientRect().width - overflow(label) - 1 : 0);
+        }
+      }
+      const edge = t.right - px(s.paddingRight) - px(s.borderRightWidth);
+      room = edge - end + give;
+      roomNoWord = edge - end + giveNoWord;
+    }
+    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut: shown(word) && overflow(label) > 0 };
   }
+
+  /* Whether the row of a box wider than the narrow one runs past its edge on one line: read with no steps taken and
+     the mark off, which it leaves off. */
+  const codex = document.body && document.body.dataset.agent === 'Codex';
+  const crowded = () => {
+    set([]);
+    if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
+    if (codex || narrow()) return false;
+    return tools.scrollWidth > tools.clientWidth + 1;
+  };
 
   let queued = false;
   function fit() {
     queued = false;
-    if (!narrow()) { set([]); return; }
+    if (crowded()) composer.dataset.fit = 'lines';
+    if (!narrow()) return;
     set(F.lower(look));
   }
   const later = () => {

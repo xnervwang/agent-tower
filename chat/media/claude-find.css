@@ -3,14 +3,14 @@
    All rights reserved. */
 
 /* Find in session on every agent's page (media/claude-find.js), laid out as the Claude Code panel lays out its own: a
-   row over the conversation with a box at its right, its right edge where the rows end; the field without a frame of
-   its own and the box's edge lit while the field has the focus; the icon, the field's words and the count quiet, the
-   arrows dimmed while nothing matches. The matches are lit in the theme's colour for a find match, the current one as
-   a button. */
+   row over the conversation from the page's side, where the log's column starts, with a box at its right, its right
+   edge where the rows end; the field without a frame of its own and the box's edge lit while the field has the focus;
+   the icon, the field's words and the count quiet, the arrows dimmed while nothing matches. The matches are lit in the
+   theme's colour for a find match, the current one as a button. */
 #claudeFind {
   flex: none;
   box-sizing: border-box;
-  padding: 8px calc(35px + var(--sb, 0px)) 8px max(20px, calc((100% - var(--dock)) / 2));
+  padding: 8px calc(35px + var(--sb, 0px)) 8px max(var(--chat-edge, var(--page-side)), calc((100% - var(--dock)) / 2));
 }
 #claudeFind .cf-box {
   position: relative;
@@ -20,7 +20,7 @@
   gap: 2px;
   box-sizing: border-box;
   max-width: 320px;
-  min-height: max(36px, calc(var(--vscode-font-size, 13px) + 23px));
+  min-height: max(36px, calc(var(--vscode-chat-font-size, 13px) + 23px));
   margin-left: auto;
   padding: 0 4px 0 10px;
   border: 1px solid var(--at-float-border);

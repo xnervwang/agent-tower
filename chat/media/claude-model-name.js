@@ -15,9 +15,9 @@
  *   servedName(model, list, served, current)
  *                          the button's name for row `model` of `list` (null for a model the list has no row of)
  *                          once a reply came from another model, as the Claude Code panel's button names it then:
- *                          `served` is { model, on }, the model the newest
- *                          reply came from (its message's model) and the one the conversation was on then (view-model
- *                          head().served), `current` the one it is on now; '' where the reply leaves the name
+ *                          `served` is { model, on, n }, the model the newest reply came from (its message's model),
+ *                          the one the conversation was on then and the reply's count (view-model head().served),
+ *                          `current` the one it is on now; '' where the reply leaves the name
  *                          pillName() gives, and once the conversation is on another model than `on`
  *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed and which reply a
  *                          pick left out: a pick, of the row in use too, leaves the reply before it out of the name
@@ -26,6 +26,12 @@
  *                          and " (1M)" for one with the [1m] mark; `fallback` for an id that names no such model
  *   defaultFor(list, id)   the list's Default, when it resolves to the model of id `id` the conversation runs: the
  *                          row the button names that model by
+ *   switchName(model, id, said)
+ *                          the name the log's line on a switch of model gives the Default, as the Claude Code panel's
+ *                          line gives it: the model the program's line on the switch (`said`, "Set model to
+ *                          claude-opus-5-5") says it set, else the one the list resolves it to. `model` is the row
+ *                          switched to, `id` the model the switch named ('default' while no row of the list names it);
+ *                          '' for any other model, which keeps its row's name
  *
  * A reply's message names its model the way the provider answered it ("claude-opus-5-5" for a Default that resolves
  * to "us.anthropic.claude-opus-5-5"): a reply from the model the row resolves to keeps the row's name, one from another
@@ -226,5 +232,14 @@
   /* `served` of servedName() as one string, to tell when it changed: another reply (its count `n`) changes it. */
   const servedKey = (served) => (served && typeof served.model === 'string' && served.model ? `${served.model}\n${served.on || ''}\n${served.n || 0}` : '');
 
-  return { pillName, servedName, servedKey, fromId, defaultFor };
+  /* The model the program's line on a /model names, with or without its code marks: "Set model to `claude-opus-5-5`". */
+  const SET_TO = /^Set model to `?([^\s`]+)/;
+  function switchName(model, id, said) {
+    const to = model ? valueOf(model) : String(id || '').replace(/^claude\//, '');
+    if (to !== 'default') return '';
+    const set = SET_TO.exec(String(said || '').trim());
+    return (set && fromId(set[1], '')) || pillName(model);
+  }
+
+  return { pillName, servedName, servedKey, fromId, defaultFor, switchName };
 }));
