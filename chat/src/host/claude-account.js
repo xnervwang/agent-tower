@@ -9,9 +9,13 @@
  *
  *   agentTower.chat.openClaudeAccountUsage   View details: the Account and usage dialog of a conversation's chat page,
  *                                            brought to the front ({ sessionId })
- *   agentTower.chat.logOutOfClaude           Log out: after "Log out?", `claude auth logout` with a channel's program,
- *                                            as Claude Code's Sign out runs it ({ channel?, stillSet? }), then says how
- *                                            it went in Claude Code's words and has Account & usage read again
+ *   agentTower.chat.logOutOfClaude           Log out: `claude auth logout` with a channel's program, as Claude Code's
+ *                                            Logout runs it, without asking first and with "Signing out of Claude…"
+ *                                            while it runs ({ channel?, stillSet? }); then it says how it went in Claude
+ *                                            Code's words and has Account & usage read again. When the program would
+ *                                            still sign in otherwise (a provider's switch such as
+ *                                            CLAUDE_CODE_USE_BEDROCK, a key or token variable, an apiKeyHelper), it
+ *                                            says that instead of "Signed out of Claude"
  *
  * deps:
  *   vscode, log(line)
@@ -23,20 +27,27 @@
  *   accountChanged()     optional: makes Account & usage read its parts again
  *   showLogs()           optional: shows the extension's log
  *   run(command, args, opts)   optional, for checks: Promise of { code, stdout, stderr }
+ *   env, home, managed   optional, for checks: the environment, home folder and managed settings file the program
+ *                        is read with for what it would still sign in with (this process's by default)
  */
 const cp = require('child_process');
+const os = require('os');
 const brand = require('../brand');
 const noticeTime = require('../shared/notice-time');
 const { launchOf } = require('../../../src/engines/channels');
+/* The engine's reading of what a channel's program signs in with, loaded when a log out first needs it. */
+const engineAccount = () => require('../../../src/engines/claude/account');
 
 const COMMANDS = Object.freeze({ usage: `${brand.prefix}.openClaudeAccountUsage`, logOut: `${brand.prefix}.logOutOfClaude` });
-const LOG_OUT = 'Log out';
 const SHOW_LOGS = 'Show logs';
 const OPEN_PAGE = 'Open page';
 /* How long the program may take to log out, as Claude Code's panel waits for it. */
 const LOGOUT_MS = 60000;
+const SIGNING_OUT = 'Signing out of Claude…';
 const SIGNED_OUT = 'Signed out of Claude';
 const NOT_FINISHED = 'Couldn’t finish signing out, so some credentials may remain on this computer. Try again.';
+/* After a program started through a wrapper logged out, which may have run elsewhere. */
+const THROUGH_WRAPPER = 'Signed out, but credentials may remain on this computer. If your process wrapper uses another machine or a container, run “claude auth logout” in a terminal on this computer.';
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
 
 /* The last line of `text` that is a JSON object, or null. */
@@ -66,12 +77,14 @@ function logoutResult({ code, stdout }) {
   return { ok: true };
 }
 
-/* What the notification says of `r` (logoutResult()), with `stillSet` the engine's word on a variable the program
-   would still sign in with: { level: 'info' | 'warning' | 'error', text, buttons, url }. */
-function logoutNotice(r, stillSet) {
+/* What the notification says of `r` (logoutResult()), with `stillSet` the engine's word on what the program would
+   still sign in with (account.js stillSet) and `throughWrapper` true when the channel starts the program through a
+   wrapper: { level: 'info' | 'warning' | 'error', text, buttons, url }. What the program still signs in with is said
+   before the wrapper's words, as it says that the conversations go on working. */
+function logoutNotice(r, stillSet, throughWrapper = false) {
   if (r.ok && !r.unconfirmed) {
     const note = stillSet && typeof stillSet.note === 'string' && stillSet.note ? stillSet.note : '';
-    return { level: 'info', text: note || SIGNED_OUT, buttons: [], url: '' };
+    return { level: 'info', text: note || (throughWrapper ? THROUGH_WRAPPER : SIGNED_OUT), buttons: [], url: '' };
   }
   if (r.ok) return { level: 'warning', text: r.unconfirmed.message, buttons: [OPEN_PAGE], url: r.unconfirmed.url };
   const said = r.remains || NOT_FINISHED;
@@ -95,7 +108,9 @@ function runOnce(command, args, { env, cwd, timeout }) {
   });
 }
 
-function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front = () => '', accountChanged = () => {}, showLogs = () => {}, run = runOnce }) {
+function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front = () => '', accountChanged = () => {}, showLogs = () => {}, run = runOnce,
+  env = process.env, home = os.homedir(), managed }) {
+  const where = { env, home, ...(managed === undefined ? {} : { managed }) };
   const claude = () => (engines() || []).find((x) => x && x.id === 'claude') || null;
   const channelNames = (e) => { try { return (e.channels() || []).map((c) => c.name); } catch (_) { return []; } };
 
@@ -109,30 +124,48 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
     return typeof pick === 'string' ? pick : null;
   }
 
-  async function logOut(arg) {
+  /* `claude auth logout` with the program of `channel`: logoutResult()'s answer. */
+  async function runLogout(e, channel, cwd) {
+    const l = channel ? launchOf(channel, { program: await e.program(), args: ['auth', 'logout', '--json'], baseEnv: process.env }) : null;
+    if (!l) {
+      log('Claude Code log out: the program was not found');
+      return { ok: false };
+    }
+    const out = await run(l.command, l.args, { env: l.env, cwd, timeout: LOGOUT_MS });
+    if (out.code !== 0) log(`claude auth logout didn't finish (exit ${out.code}): ${String(out.stderr || '').trim().slice(0, 500) || 'it gave no reason'}`);
+    return logoutResult(out);
+  }
+
+  /* What the program of `channel` would still sign in with: the link's word on it when it gives one, else read now. */
+  function stillSetOf(arg, channel, cwd) {
+    if (arg && typeof arg === 'object' && arg.stillSet && typeof arg.stillSet === 'object') return arg.stillSet;
+    if (!channel) return null;
+    try { return engineAccount().stillSetFor({ ...where, channel, cwd: cwd || '' }); } catch (_) { return null; }
+  }
+
+  /* A log out asked for while one runs waits for that one, as Claude Code's Logout runs one at a time. */
+  let running = null;
+  function logOut(arg) {
+    if (!running) running = logOutOnce(arg).finally(() => { running = null; });
+    return running;
+  }
+
+  async function logOutOnce(arg) {
     const e = claude();
     if (!e) { Promise.resolve(noticeTime.warning(vscode, 'Claude Code is not available here.')).catch(() => {}); return false; }
     const name = await channelOf(e, arg);
     if (name === null) return false;
-    const many = channelNames(e).length > 1;
-    const detail = `You’ll need to sign in again to keep using Claude Code${many && name ? ` on the channel ${name}` : ''}.`;
-    const yes = await vscode.window.showWarningMessage('Log out?', { modal: true, detail }, LOG_OUT);
-    if (yes !== LOG_OUT) return false;
     const channel = (e.channels() || []).find((c) => c.name === name) || (e.channels() || [])[0];
-    const l = channel ? launchOf(channel, { program: await e.program(), args: ['auth', 'logout', '--json'], baseEnv: process.env }) : null;
-    let r;
-    if (!l) {
-      log('Claude Code log out: the program was not found');
-      r = { ok: false };
-    } else {
-      const folder = (vscode.workspace.workspaceFolders || []).find((f) => f.uri && f.uri.scheme === 'file');
-      const out = await run(l.command, l.args, { env: l.env, cwd: folder ? folder.uri.fsPath : undefined, timeout: LOGOUT_MS });
-      if (out.code !== 0) log(`claude auth logout didn't finish (exit ${out.code}): ${String(out.stderr || '').trim().slice(0, 500) || 'it gave no reason'}`);
-      r = logoutResult(out);
-    }
+    const folder = (vscode.workspace.workspaceFolders || []).find((f) => f.uri && f.uri.scheme === 'file');
+    const cwd = folder ? folder.uri.fsPath : undefined;
+    const go = () => runLogout(e, channel, cwd);
+    const r = typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation
+      ? await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: SIGNING_OUT }, go)
+      : await go();
     try { accountChanged(); } catch (_) { /* read again with the next change */ }
-    const stillSet = arg && typeof arg === 'object' && arg.stillSet && typeof arg.stillSet === 'object' ? arg.stillSet : null;
-    const n = logoutNotice(r, stillSet);
+    let wrapped = false;
+    try { wrapped = !!(channel && engineAccount().wrapperOf(channel)); } catch (_) { wrapped = false; }
+    const n = logoutNotice(r, stillSetOf(arg, channel, cwd), wrapped);
     const shown = n.level === 'info' ? noticeTime.info(vscode, n.text) : n.level === 'warning' ? noticeTime.warning(vscode, n.text, ...n.buttons) : noticeTime.error(vscode, n.text, ...n.buttons);
     Promise.resolve(shown).then((pick) => {
       if (pick === SHOW_LOGS) showLogs();
@@ -161,4 +194,4 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
   };
 }
 
-module.exports = { createClaudeAccount, logoutResult, logoutNotice, lastJson, COMMANDS, SIGNED_OUT, NOT_FINISHED, LOGOUT_MS };
+module.exports = { createClaudeAccount, logoutResult, logoutNotice, lastJson, COMMANDS, SIGNING_OUT, SIGNED_OUT, NOT_FINISHED, THROUGH_WRAPPER, LOGOUT_MS };

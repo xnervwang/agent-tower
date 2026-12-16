@@ -39,34 +39,80 @@ test('claude auth logout\'s answer is read as Claude Code\'s panel reads it', ()
   assert.equal(A.logoutNotice({ ok: false, remains: 'Left one', revokeUrl: 'https://claude.ai/r' }, null).text, 'Left one A Claude account sign-in may still work until you revoke it at https://claude.ai/r');
 });
 
+const HOME = fs.mkdtempSync(path.join(require('os').tmpdir(), 'claude-account-home-'));
+
 function account(over = {}) {
-  const vscode = createFakeVscode({ warning: over.answer === undefined ? 'Log out' : over.answer });
+  const vscode = createFakeVscode();
   vscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: '/w' } }];
+  const progress = [];
+  vscode.ProgressLocation = { Notification: 15 };
+  vscode.window.withProgress = async (o, fn) => { progress.push(o); return fn(); };
   const runs = [];
   const changed = [];
   const channels = over.channels || [{ name: 'Claude Code', program: '', args: [], env: { CLAUDE_CONFIG_DIR: '/cfg' } }];
   const engines = () => [{ id: 'claude', label: 'Claude Code', channels: () => channels, program: async () => '/bin/claude', loginArgs: ['auth', 'login'] }];
   const opened = [];
   const a = A.createClaudeAccount({ vscode, engines, openUsage: async (id) => { opened.push(id); return true; }, front: () => over.front || '',
-    accountChanged: () => changed.push(1), run: async (command, args, opts) => { runs.push({ command, args, opts }); return over.result || { code: 0, stdout: '{"message":"ok"}', stderr: '' }; } });
-  return { vscode, a, runs, changed, opened };
+    env: over.env || {}, home: HOME, managed: '',
+    accountChanged: () => changed.push(1), run: over.run || (async (command, args, opts) => { runs.push({ command, args, opts }); return over.result || { code: 0, stdout: '{"message":"ok"}', stderr: '' }; }) });
+  return { vscode, a, runs, changed, opened, progress };
 }
 
-test('Log out asks first, runs claude auth logout --json with the channel\'s program and environment, says so and has Account & usage read again', async () => {
+test('Log out runs claude auth logout --json with the channel\'s program and environment at once, as Claude Code\'s Logout does, says so and has Account & usage read again', async () => {
   const t = account();
   assert.equal(await t.a.logOut({ stillSet: { note: 'Signed out, but X is still set.' } }), true);
-  assert.equal(t.vscode.rec.warnings[0][0], 'Log out?');
-  assert.deepEqual(t.vscode.rec.warnings[0][1], { modal: true, detail: 'You’ll need to sign in again to keep using Claude Code.' });
+  assert.deepEqual(t.vscode.rec.warnings, [], 'no "Log out?" first: Claude Code\'s Logout does not ask');
+  assert.deepEqual(t.progress, [{ location: 15, title: 'Signing out of Claude…' }]);
   assert.deepEqual([t.runs[0].command, t.runs[0].args, t.runs[0].opts.env.CLAUDE_CONFIG_DIR, t.runs[0].opts.cwd, t.runs[0].opts.timeout],
     ['/bin/claude', ['auth', 'logout', '--json'], '/cfg', '/w', 60000]);
   await settle();
   assert.deepEqual(t.vscode.rec.infos, ['Signed out, but X is still set.']);
   assert.equal(t.changed.length, 1);
+  const plain = account();
+  await plain.a.logOut();
+  await settle();
+  assert.deepEqual(plain.vscode.rec.infos, ['Signed out of Claude'], 'from the palette, with nothing else to sign in with');
 });
 
-test('Log out does nothing when the question is not answered, and a failure says so with Show logs', async () => {
-  const no = account({ answer: undefined });
-  no.vscode.window.showWarningMessage = async (m, ...rest) => { no.vscode.rec.warnings.push([m, ...rest]); return undefined; };
+test('Log out from the palette says what the program still signs in with: Amazon Bedrock, a key variable; a wrapper\'s channel says credentials may remain', async () => {
+  const bedrock = account({ channels: [{ name: 'Claude Code', program: '', args: [], env: { CLAUDE_CODE_USE_BEDROCK: '1', AWS_REGION: 'us-west-2' } }] });
+  assert.equal(await bedrock.a.logOut(), true);
+  await settle();
+  assert.deepEqual(bedrock.vscode.rec.infos, ['Signed out of Claude, but CLAUDE_CODE_USE_BEDROCK is still set in the Claude Code channel, so Claude Code keeps using Amazon Bedrock.'],
+    'not "Signed out of Claude" while the conversations go on with Bedrock');
+  const key = account({ env: { ANTHROPIC_API_KEY: 'made-up' } });
+  await key.a.logOut();
+  await settle();
+  assert.deepEqual(key.vscode.rec.infos, ['Signed out, but ANTHROPIC_API_KEY is still set in the environment VS Code runs in. Claude Code may use it until it is unset.']);
+  const wrapped = account({ channels: [{ name: 'Claude Code', program: '/w/wrap', args: [], env: {}, wrapper: true }] });
+  await wrapped.a.logOut();
+  await settle();
+  assert.deepEqual(wrapped.vscode.rec.infos, [A.THROUGH_WRAPPER]);
+  assert.match(A.THROUGH_WRAPPER, /^Signed out, but credentials may remain on this computer\. If your process wrapper uses another machine or a container, run “claude auth logout” in a terminal on this computer\.$/);
+});
+
+test('a second Log out while one runs waits for it instead of running the program again', async () => {
+  let finish = null;
+  const runs = [];
+  const t = account({ run: (command, args) => { runs.push(args); return new Promise((r) => { finish = () => r({ code: 0, stdout: '', stderr: '' }); }); } });
+  const tick = () => new Promise((r) => setImmediate(r));
+  const first = t.a.logOut();
+  const second = t.a.logOut();
+  await tick();
+  assert.equal(runs.length, 1);
+  finish();
+  assert.deepEqual(await Promise.all([first, second]), [true, true]);
+  const third = t.a.logOut();
+  await tick();
+  assert.equal(runs.length, 2, 'once it ended, another runs');
+  finish();
+  assert.equal(await third, true);
+});
+
+test('Log out does nothing when no channel is picked, and a failure says so with Show logs', async () => {
+  const two = [{ name: 'Work', program: '', args: [], env: {} }, { name: 'Home', program: '', args: [], env: {} }];
+  const no = account({ channels: two });
+  no.vscode.window.showQuickPick = async () => undefined;
   assert.equal(await no.a.logOut({}), false);
   assert.deepEqual(no.runs, []);
   const bad = account({ result: { code: 1, stdout: '', stderr: 'boom' } });
@@ -74,7 +120,7 @@ test('Log out does nothing when the question is not answered, and a failure says
   bad.vscode.window.showErrorMessage = async (m, ...items) => { shownWith = [m, ...items]; return 'Show logs'; };
   let logs = 0;
   const a = A.createClaudeAccount({ vscode: bad.vscode, engines: () => [{ id: 'claude', label: 'Claude Code', channels: () => [{ name: 'C', program: '', args: [], env: {} }], program: async () => '/bin/claude' }],
-    openUsage: async () => true, showLogs: () => { logs++; }, run: async () => ({ code: 1, stdout: '', stderr: 'boom' }) });
+    openUsage: async () => true, showLogs: () => { logs++; }, run: async () => ({ code: 1, stdout: '', stderr: 'boom' }), env: {}, home: HOME, managed: '' });
   assert.equal(await a.logOut({}), false);
   await settle();
   assert.match(shownWith[0], /Couldn’t finish signing out, so some credentials may remain on this computer\. Try again\.$/);
@@ -87,7 +133,7 @@ test('with several channels Log out uses the one the link names, else asks which
   const named = account({ channels: two });
   await named.a.logOut({ channel: 'Work' });
   assert.deepEqual([named.runs[0].command, named.runs[0].args], ['/opt/work-claude', ['--x', 'auth', 'logout', '--json']]);
-  assert.equal(named.vscode.rec.warnings[0][1].detail, 'You’ll need to sign in again to keep using Claude Code on the channel Work.');
+  assert.deepEqual(named.vscode.rec.warnings, [], 'no question first, with several channels either');
   const asked = account({ channels: two });
   asked.vscode.window.showQuickPick = async (names) => names[1];
   await asked.a.logOut({});
