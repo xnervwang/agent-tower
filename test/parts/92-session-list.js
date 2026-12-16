@@ -157,6 +157,82 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
+  /* ── A conversation on the screen beside the one in front, as a sidebar's beside the tab in front (onScreen) ── */
+  {
+    const t = setup();
+    const codex = source('codex', [conv('a', { title: 'Alpha', lastReplyAt: now0 - 60e3 })]);
+    const claude = source('claude-code', [conv('s', { title: 'Side', lastReplyAt: now0 - 60e3 })],
+      { features: ['sessions', 'sessionImport', 'sessionSeen', 'shows', 'onScreen'] });
+    const screen = new fake.EventEmitter();
+    let onScreen = '';
+    claude.sidebar.add('s');
+    Object.assign(claude, { onScreen: (x) => x === onScreen, onDidChangeScreen: screen.event });
+    t.entries.push({ id: 'codex', source: codex }, { id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    t.control.setTabs([{ label: 'Alpha', input: { source: 'codex', sid: 'a' } }, { label: 'x', input: {} }], 0);
+    await list.refresh();
+    clock = now0 + 2000;
+    await list.refresh();
+    const row = (title) => list.model().sections.flatMap((x) => x.rows).find((r) => r.title === title);
+    eq([list.model().front, row('Alpha').unread, row('Side').unread, claude.seen], ['["codex","a"]', false, true, []],
+      'the conversation of a hidden sidebar is not seen, while the tab\'s in front is');
+    onScreen = 's';
+    await list.refresh();
+    eq([row('Side').unread, claude.seen], [true, []], 'nor at once when the sidebar comes on the screen');
+    clock = now0 + 4000;
+    await list.refresh();
+    eq([list.model().front, row('Side').unread, claude.seen], ['["codex","a"]', false, [[['s'], true]]],
+      'once it has stayed on the screen a moment beside the tab in front it is seen, its source is told, and the tab\'s conversation stays in front');
+    claude.sessions[0].lastReplyAt = now0 + 4500;
+    clock = now0 + 5000;
+    await list.refresh({ relist: true });
+    eq([row('Side').unread, claude.seen.length], [false, 2], 'a reply that lands while it is on the screen is seen at once');
+    onScreen = '';
+    await list.refresh();
+    claude.sessions[0].lastReplyAt = now0 + 6000;
+    clock = now0 + 7000;
+    await list.refresh({ relist: true });
+    clock = now0 + 10000;
+    await list.refresh();
+    eq([row('Side').unread, claude.seen.length], [true, 2], 'one that lands while the sidebar is hidden is unread');
+    onScreen = 's';
+    t.vscode.window.state = { focused: false };
+    await list.refresh();
+    clock = now0 + 15000;
+    await list.refresh();
+    eq(row('Side').unread, true, 'nor is it seen on the screen while the window does not have the focus');
+    t.vscode.window.state = { focused: true };
+    await list.refresh();
+    eq(row('Side').unread, true, 'nor at once when the window has the focus again');
+    clock = now0 + 17000;
+    await list.refresh();
+    eq([row('Side').unread, claude.seen.length], [false, 3], 'but once it has stayed on the screen a moment after that');
+    await list.act('markUnread', ['["claude-code","s"]']);
+    clock = now0 + 25000;
+    await list.refresh();
+    eq(row('Side').unread, true, 'one marked unread while on the screen stays unread there');
+    onScreen = '';
+    await list.refresh();
+    onScreen = 's';
+    await list.refresh();
+    clock = now0 + 27000;
+    await list.refresh();
+    eq(row('Side').unread, false, 'until it has left the screen and stayed on it again');
+    onScreen = '';
+    claude.sessions[0].lastReplyAt = now0 + 28000;
+    clock = now0 + 29000;
+    await list.refresh({ relist: true });
+    onScreen = 's';
+    screen.fire();
+    await wait(400);
+    clock = now0 + 31000;
+    screen.fire();
+    await wait(400);
+    eq(row('Side').unread, false, 'the source saying that what is on the screen changed is enough for the list to look again');
+    clock = now0;
+    list.dispose();
+  }
+
   /* ── Rows, the conversation in front, and what was closed here ── */
   {
     const t = setup();

@@ -100,6 +100,8 @@ test('a failed file search reaches the @ list as its error, and a Codex $ list w
   assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : 'No file matches'/);
   assert.match(PAGE, /if \(!got\.items\.length && !got\.loading && !got\.error && AGENT !== 'Codex'\) \{ closeMenu\(\); return; \}/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'skill'\) rows\.push\(el\('div', 'menu-empty', 'No skills or apps found'\)\);/);
+  assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'slash' && CH\) rows\.push\(el\('div', 'menu-empty', 'No commands'\)\);/,
+    'a Codex page\'s / menu with nothing matching says No commands, as Codex\'s composer says (composer.slashCommands.noResults), and does not close');
   assert.match(PANEL, /this\.post\(\{ type: 'files', seq, query, items: \[\], error: \(err && err\.message\) \|\| String\(err\) \}\)/, 'the panel sends the error');
 });
 

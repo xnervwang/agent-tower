@@ -96,7 +96,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
   const editor = control.state.editors['agentTower.chat.chat'];
   assert.ok(editor, 'the chat editor is registered');
   assert.strictEqual(editor.opts.supportsMultipleEditorsPerDocument, false);
-  assert.deepStrictEqual(editor.opts.webviewOptions, { retainContextWhenHidden: true, enableFindWidget: true }, 'VS Code\'s find box stays on for the chat tabs, for a page with no find bar of its own; a Claude Code page opens its own Find in session bar in its place');
+  assert.deepStrictEqual(editor.opts.webviewOptions, { retainContextWhenHidden: true, enableFindWidget: true }, 'VS Code\'s find box stays on for the chat tabs, for a page with no find bar of its own; every agent\'s page opens its own Find in session bar in its place');
   panel = control.panel();
   await editor.provider.resolveCustomEditor(editor.provider.openCustomDocument(chatUri(SESSION)), panel);
   assert.match(panel.webview.html, /Agent Tower's chat pages and their commands do nothing in Restricted Mode\. They start when you trust this workspace\./);

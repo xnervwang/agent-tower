@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for Ctrl+F (Cmd+F on macOS) in a Claude Code or OpenCode chat tab with the keyboard outside its page, as on
- * the tab's title: Find in Conversation opens the page's own Find in session bar in place of VS Code's find box. The
- * context key that says the tab in front is such a tab (src/host/find-bar-tab.js and index.js), and the key binding's
- * condition read for each kind of tab and each place the keyboard can be; a Codex tab keeps its own condition.
+ * Tests for Ctrl+F (Cmd+F on macOS) in a chat tab with the keyboard outside its page, as on the tab's title: Find in
+ * Conversation opens the page's own Find in session bar in place of VS Code's find box, in a Claude Code, an OpenCode
+ * and a Codex conversation's tab alike. The context key that says the tab in front is such a tab
+ * (src/host/find-bar-tab.js and index.js), and the key binding's condition read for each place the keyboard can be.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,13 +22,14 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 /* A page of the conversation `id` of `engine`, in a tab or in the sidebar. */
 const page = (id, engine, inSidebar = false) => ({ panel: { inSidebar }, conversation: engine === undefined ? { id } : { id, engine } });
 
-test('the tab in front has the find bar for a Claude Code or OpenCode conversation, not a Codex one', () => {
-  assert.deepEqual(ENGINES, ['claude', 'opencode']);
+test('the tab in front has the find bar for a Claude Code, an OpenCode or a Codex conversation', () => {
+  assert.deepEqual(ENGINES, ['claude', 'opencode', 'codex']);
   const chats = new Set([page('cc-1', 'claude'), page('oc-1', 'opencode'), page('oc-2'), page('cx-1', 'codex')]);
   assert.equal(findBarTab('cc-1', chats), true, 'Claude Code');
   assert.equal(findBarTab('oc-1', chats), true, 'OpenCode');
   assert.equal(findBarTab('oc-2', chats), true, 'a conversation that names no engine is OpenCode\'s');
-  assert.equal(findBarTab('cx-1', chats), false, 'Codex keeps its own key');
+  assert.equal(findBarTab('cx-1', chats), true, 'Codex, whose page has the same bar');
+  assert.equal(findBarTab('xx-1', new Set([page('xx-1', 'other')])), false, 'an engine whose page has no bar');
 });
 
 test('it is false with no chat tab in front, or one whose page is not open yet, or a page only in the sidebar', () => {
@@ -77,18 +78,18 @@ test('the reader of conditions reads && before || and the parentheses', () => {
   assert.equal(when("x != 'y'", { x: 'y' }), false);
 });
 
-test('Ctrl+F is Find in Conversation in a Claude Code or OpenCode tab with the keyboard outside its page, and in a Codex tab only with its own find bar', () => {
+test('Ctrl+F is Find in Conversation in a chat tab with the keyboard outside its page, whichever agent the tab is of', () => {
   const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.findInConversation');
   assert.equal(keys.length, 1, 'one binding');
   assert.equal(keys[0].key, 'ctrl+f');
   assert.equal(keys[0].mac, 'cmd+f');
   const base = { isWorkspaceTrusted: true, activeCustomEditorId: 'agentTower.chat.chat' };
   const runs = (ctx) => when(keys[0].when, { ...base, ...ctx });
-  assert.equal(runs({ 'agentTower.chat.findBarTabInFront': true }), true, 'a Claude Code or OpenCode tab, its title focused');
-  assert.equal(runs({}), false, 'a Codex tab whose page has no find bar of its own: VS Code has the key');
-  assert.equal(runs({ 'agentTower.chat.codexTabInFront': true }), false, 'the same');
-  assert.equal(runs({ 'agentTower.chat.codexTabInFront': true, 'agentTower.chat.codexOwnFind': true }), true, 'a Codex tab with its own find bar, as before');
-  assert.equal(runs({ 'agentTower.chat.codexTabInFront': true, 'agentTower.chat.codexOwnFind': true, panelFocus: true }), true, 'whose condition is as it was');
+  assert.equal(runs({ 'agentTower.chat.findBarTabInFront': true }), true, 'a chat tab, its title focused');
+  assert.equal(runs({ 'agentTower.chat.findBarTabInFront': true, 'agentTower.chat.codexTabInFront': true }), true, 'a Codex tab the same');
+  assert.equal(runs({}), false, 'no chat page in a tab in front: VS Code has the key');
+  assert.equal(runs({ 'agentTower.chat.codexTabInFront': true, panelFocus: true, 'agentTower.chat.findBarTabInFront': true }), false, 'a Codex tab with the keyboard in the panel keeps the panel\'s key');
+  assert.doesNotMatch(keys[0].when, /codexOwnFind|codexTabInFront/, 'one condition for every agent\'s tab');
   for (const where of ['panelFocus', 'sideBarFocus', 'auxiliaryBarFocus', 'editorTextFocus']) {
     assert.equal(runs({ 'agentTower.chat.findBarTabInFront': true, [where]: true }), false, `the keyboard in another part (${where}) keeps that part's own Ctrl+F, such as the terminal's`);
   }

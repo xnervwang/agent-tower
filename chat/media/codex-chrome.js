@@ -1570,8 +1570,8 @@
     const { api, el, icon } = deps;
     if (typeof document !== 'object' || !document || !document.body) return null;
     document.body.classList.add('cx-chrome');
-    /* Ctrl+F is VS Code's find box here, as on the other agents' pages: the page sends no 'ownFind', which would have
-       the host take the key for a find bar of the page's own. */
+    /* Ctrl+F opens the page's Find in session bar here, as on the other agents' pages (media/claude-find.js), and with
+       the keyboard on a Codex tab's title Find in Conversation's key does (src/host/find-bar-tab.js). */
     const $ = (id) => document.getElementById(id);
     const has = (name) => (deps.hostCommands() || []).some((c) => c && c.name === name);
 

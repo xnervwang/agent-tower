@@ -40,6 +40,7 @@ const NEEDS = {
   'tab-switch': ['split'],
   'show-logs': [],
   'gap-page': [],
+  'narrow-composer': [],
   retry: [],
   'gap-host': [],
   'model-groups': [],
@@ -102,6 +103,8 @@ const NEEDS = {
   't4-context-ring': [],
   't4-context-switch': [],
   't4-context-quiet': [],
+  'part-broken': [],
+  'opencode-find': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

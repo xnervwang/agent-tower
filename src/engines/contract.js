@@ -855,8 +855,13 @@
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
  *                    or 'failed' / 'cancelled'. Claude Code's 'completed' carries `trigger`, 'manual' for /compact or
  *                    'auto', and `preTokens` and `postTokens`, the context's tokens before and after it, when the
- *                    program says them.
- *   subagent         a subagent of this conversation: its session `childId`, its title and status, `toolId` the call
+ *                    program says them. Claude Code's carries `at`, live and replayed.
+ *   context          Claude Code's account, after a switch of model, of the window the program now counts the context
+ *                    in and where it compacts, before a turn on that model reports them: `window` in tokens,
+ *                    `autoCompactAt` the count at which the program compacts on its own (0 when it does not), `model`
+ *                    the model the program says it counts for, when it names one, and `modelId` the conversation's model,
+ *                    named as turnStart's. It counts nothing: the share in use comes with the next usage.
+ *   subagent        a subagent of this conversation: its session `childId`, its title and status, `toolId` the call
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
  *                    event of its own. `permission.subagent`, `question.subagent` and `toolCall.subagent` name the
  *                    subagent a request came from; Codex gives a subagent's approvals and questions to the open
@@ -997,7 +1002,8 @@
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
- *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
+ *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number, at?: number } |
+ *   { type: 'context', window: number, autoCompactAt: number, model?: string, modelId: string } |
  *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
  *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,

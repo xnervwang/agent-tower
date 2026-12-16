@@ -280,6 +280,12 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   height: calc(var(--wordmark) * 0.88);
   color: var(--cc-orange, currentColor);
 }
+/* OpenCode's official logo has a file for each theme; the mark holds both and shows the one of the theme
+   (chat-panel.js AGENT_MARKS). */
+body.vscode-dark .oc-light, body.vscode-high-contrast:not(.vscode-high-contrast-light) .oc-light,
+body:not(.vscode-dark):not(.vscode-high-contrast) .oc-dark, body.vscode-high-contrast-light .oc-dark {
+  display: none;
+}
 #welcome .wordmark-name {
   font-family: Georgia, "Times New Roman", Times, serif;
   font-size: var(--wordmark);
@@ -736,6 +742,19 @@ body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
 }
 body.vscode-high-contrast #log .tool.tl.bg-runs::before {
   border-width: 2px;
+}
+/* Once that command ended (chat.js backgroundEnd), the row of a call that ended well shows how the command did, as the
+   Claude Code panel's new look does: a failed one has the red dot of a failed call, a stopped one a grey hollow ring,
+   as the row of a turn you stopped; one that completed keeps the row's own dot. */
+body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before {
+  background: var(--fail);
+}
+body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  box-shadow: none;
+  animation: none;
 }
 /* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
    panel. */
@@ -8610,7 +8629,10 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
 }
 /* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
    Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
-   and sound buttons stay. */
+   and sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts
+   its chip there: whole where the line has room, cut short down to 52px where it has not. The mode and the send button
+   stay at the end of the buttons' line, as the panel keeps its mode there: the mode's words whole where the line has
+   room, cut short where it has not, down to its icon and the send button (54px). */
 body[data-agent] #composer {
   container: composer / inline-size;
 }
@@ -8626,6 +8648,15 @@ body[data-agent] #composer {
   }
   body[data-agent] #tools .model-pill {
     order: -2;
+  }
+  body[data-agent] #tools .ctx-pill {
+    order: -2;
+    flex: 1 1 52px;
+    min-width: 52px;
+  }
+  body[data-agent] #tools .send-group {
+    flex: 999999 1 54px;
+    min-width: 54px;
   }
 }
 @container tools (max-width: 290px) {
@@ -9185,33 +9216,82 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
 }
 
 /* A part of a conversation that could not be drawn, hidden, and in its place a card as the Claude Code panel's new look
-   draws one: a large error mark, the two lines, a rule, and the error in code. */
+   draws one in a message's row (chat.js hideTurn): a box in the well's fill with a thin edge, its error mark hidden,
+   Something went wrong in the error's text colour, Couldn't show this part., Show logs underlined, and the error in
+   quiet code. In place of a step of its turn's line the card is that step, indented as the steps are, with a red dot
+   on the box's first line. */
 .turn-hidden {
   display: none !important;
 }
-.turn-broken.part-broken {
-  display: block;
-  margin: 1em;
-  padding: 0;
-  border: none;
-  color: var(--vscode-foreground);
+.turn-broken {
+  margin: 13px 0;
+}
+body .turn-broken.part-broken-step {
+  margin: 0;
+}
+body .turn-broken.part-broken-step::before {
+  top: 19px;
+  background: var(--fail);
+}
+body .turn-broken.part-broken-step[data-steps="first"]::after {
+  top: 23px;
+}
+body .turn-broken.part-broken-step[data-steps="last"]::after {
+  height: 23px;
+}
+.part-broken {
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  gap: 2px 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--at-box-border);
+  border-radius: 8px;
+  background: var(--at-well);
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-size: calc(1em * 12 / 13);
+  line-height: 1.4;
 }
 .part-broken > .codicon {
-  font-size: 3em;
+  display: none;
+}
+.part-broken > :not(.codicon) {
+  grid-column: 2;
+  justify-self: start;
+  margin: 0;
+  font-weight: 400;
+}
+.part-broken > .part-broken-head {
+  color: oklch(from var(--vscode-errorForeground) clamp(0.76, l, 0.82) max(c, 0.12) h);
+  font-size: calc(1em * 13 / 12);
+  font-weight: 500;
+}
+body.vscode-dark .part-broken > .part-broken-head {
+  color: oklch(from var(--vscode-errorForeground) clamp(0.74, l, 0.78) min(c, 0.16) h);
+}
+body.vscode-light .part-broken > .part-broken-head {
+  color: oklab(from var(--vscode-errorForeground) min(l, 0.47) a b);
+}
+body.vscode-high-contrast .part-broken > .part-broken-head {
   color: var(--vscode-errorForeground);
 }
-.part-broken-head {
-  margin: 0.4em 0 0.3em;
-  font-weight: 600;
+.part-broken-logs {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
-.part-broken-rule {
-  margin: 0.8em 0;
-  border-top: 1px solid var(--rule);
+body.vscode-high-contrast .part-broken-logs {
+  text-decoration-color: currentColor;
 }
 .part-broken-why {
-  font-family: var(--vscode-editor-font-family);
-  font-size: var(--small);
-  color: var(--muted);
+  font-family: var(--mono);
+  font-size: calc(1em * 13 * 0.85 / 12);
+  color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)) 60%, var(--at-ink-strong, var(--vscode-foreground)));
+  background: none;
+  padding: 0;
   overflow-wrap: anywhere;
 }
 

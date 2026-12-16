@@ -225,10 +225,20 @@ const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
 /* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
+/* OpenCode's official logo packed with Agent Tower (images/logos/), the light theme's file and the dark one's, each in
+   the 24-unit box of the marks and shown in its own theme (chat.css .oc-light, .oc-dark); on one line, as the page's
+   empty view is. */
+const OPENCODE_LOGO = ['light', 'dark'].map((theme) => {
+  let svg = '';
+  try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'logos', `opencode-${theme}.svg`), 'utf8'); } catch (_) { return ''; }
+  const open = /<svg\b[^>]*>/.exec(svg), vb = open && /viewBox="([^"]+)"/.exec(open[0]);
+  return vb ? `<svg class="oc-${theme}" width="24" height="24" viewBox="${vb[1]}" fill="none">${svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim()}</svg>` : '';
+}).join('');
 /* Each agent's mark in the wordmark of the empty page, beside the agent's name, as Agent Tower draws it beside the
-   agent's conversations (images/sidebar.svg and images/marks/); its colour is the page's (chat.css #welcome .wordmark). */
+   agent's conversations (images/logos/ and images/marks/); a mark drawn in currentColor takes the page's colour (chat.css
+   #welcome .wordmark). */
 const AGENT_MARKS = Object.freeze({
-  opencode: '<path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/>',
+  opencode: OPENCODE_LOGO,
   claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
   codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
 });
@@ -750,8 +760,6 @@ class ChatPanel {
     this.selection = opts.selection || null;
     this.planBar = opts.planBar || null;
     this.onTimeZone = typeof opts.onTimeZone === 'function' ? opts.onTimeZone : null;
-    /* Told when the page says it has a find bar of its own, which Ctrl+F then opens in place of VS Code's. */
-    this.onOwnFind = typeof opts.onOwnFind === 'function' ? opts.onOwnFind : null;
     this.onPage = typeof opts.onPage === 'function' ? opts.onPage : null;
     this.rewind = typeof opts.rewind === 'function' ? opts.rewind : null;
     /* What a rewind of the conversation can take back, once its engine has said (setRewindModes). */
@@ -2526,6 +2534,17 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '');
         break;
+      /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
+         error and where in the page's script it was thrown, on one line of the log. */
+      case 'partBroke': {
+        const line = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+        const kind = /^[\w-]{1,40}$/.test(line(msg.kind, 40)) ? line(msg.kind, 40) : '';
+        const at = line(msg.at, 120);
+        const who = this.conversation && typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
+        const row = kind ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind} row` : 'a row';
+        this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
+        break;
+      }
       case 'ready':
         this.ready = true;
         this.pageMarks = pageMarksOf(msg.bookmarks);
@@ -2549,10 +2568,6 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* Retry on the Couldn't load messages bar. */
       case 'reloadHistory':
         this.reloadHistory();
-        break;
-      /* A page with a find bar of its own, as a Codex page has Codex's: Ctrl+F opens it ('find') in place of VS Code's. */
-      case 'ownFind':
-        if (this.onOwnFind) { try { this.onOwnFind(); } catch (_) { /* the caller's */ } }
         break;
       /* The Review trust of the page's line about a folder that is not trusted: asked again. */
       case 'reviewTrust':

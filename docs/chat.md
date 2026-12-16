@@ -74,7 +74,7 @@ The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation 
 
 - To start a conversation from the [Conversations sidebar](conversations.md), click `New in sidebar` on the New bar.
 - To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.
-- To switch to another conversation, click the history button in the Agent Tower Chat title bar or run **Session History**, and pick it from the list.
+- To switch to another conversation, click the history button in the Agent Tower Chat title bar or run **Session History**, and pick it from the list. While the list is open, the button is **Hide Session History** and closes it.
 - Run **New Conversation in the Sidebar** or click the `+` button in the Agent Tower Chat title bar. Both start a conversation with the same agent as **New Conversation** (see [Start a conversation](#start-a-conversation)).
 
 Opening a different conversation in the view closes the previous one just as closing its chat tab would. With `agentTower.chat.runInBackground` on (the default), a turn it was running goes on. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.

@@ -209,10 +209,18 @@ test("the empty page shows the conversation's own agent's mark", () => {
   const uri = (p) => ({ fsPath: p });
   const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
-  const mark = (html) => /<div id="welcome"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg>/.exec(html)[1];
+  const mark = (html) => /<div id="welcome"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
   assert.match(mark(page('claude')), /<rect x="2" y="3\.5" width="20" height="17" rx="3"\/>/);
   assert.match(mark(page('codex')), /<path d="M8 3\.5 C5\.8 3\.5 5\.5 4\.6 5\.5 6\.5 V9\.6/, 'a Codex page Codex\'s braces');
-  assert.match(mark(page('opencode')), /M20 22H4V2H20V22Z/);
+  /* OpenCode's official logo packed with Agent Tower, the light theme's file and the dark one's, each shown in its own
+     theme (chat.css .oc-light, .oc-dark). */
+  const oc = mark(page('opencode'));
+  for (const theme of ['light', 'dark']) {
+    const file = fs.readFileSync(path.join(ROOT, 'images', 'logos', `opencode-${theme}.svg`), 'utf8');
+    const inside = file.slice(file.indexOf('>') + 1, file.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim();
+    assert.ok(oc.includes(`<svg class="oc-${theme}" width="24" height="24" viewBox="0 0 240 300" fill="none">${inside}</svg>`), `${theme}: ${oc}`);
+  }
+  assert.match(CSS, /body\.vscode-dark \.oc-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) \.oc-light,\nbody:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) \.oc-dark, body\.vscode-high-contrast-light \.oc-dark \{\n\s*display: none;/);
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
 
@@ -232,7 +240,7 @@ test('every agent\'s empty page has its wordmark, its words and the latest conve
 
 test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as the Claude Code panel\'s, and keeps its words while it shows a check for two seconds; on Codex\'s its row shows whether or not the pointer is on the reply', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+\/\*[^\n]*\*\/\n\s+if \(AGENT === 'Claude Code'\) sayToReader\('Copied to clipboard'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/);
+  assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+\/\*[^\n]*\n[^\n]*\*\/\n\s+if \(AGENT !== 'OpenCode'\) sayToReader\('Copied to clipboard'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/);
   assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.reply > .reply-acts'), 'no rule that hides it until the pointer comes');
   assert.match(CSS, /\.reply-acts \{\n\s+display: flex;\n\s+gap: 4px;\n\s+margin-top: 8px;\n\}/);
 });

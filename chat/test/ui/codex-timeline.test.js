@@ -589,10 +589,9 @@ function fakeLog(itemsNow, { head = () => null, now = () => 0, clock = now } = {
   return { log, rows, entries, page, paint, line: (re) => log.children.find((c) => re.test(c.className)) };
 }
 
-test("a row of images looked at says how many, for one image and several alike, with no icon of Codex's own before it", () => {
+test("a row of images looked at says how many, for one image and several alike, after Codex's icon of a photo over a tilted card", () => {
   const start = { type: 'turnStart', turnId: 't', at: 1 };
   const view = (id, file, at) => [{ type: 'toolCall', id, name: 'read', input: { path: file }, at }, done(id, at + 1)];
-  assert.equal(CT.PHOTOS, undefined, 'no photos icon of its own');
   for (const n of [1, 3]) {
     const items = itemsOf([{ type: 'userMessage', text: 'Look.', at: 0 }, start, ...Array.from({ length: n }, (_, i) => view(`v${i}`, `p${i}.png`, 2 + i * 2)).flat(),
       { type: 'text', delta: 'Done.', at: 20 }, { type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 21 }]);
@@ -602,8 +601,15 @@ test("a row of images looked at says how many, for one image and several alike, 
     const head = [...f.rows.values()].find((r) => r.el.classList.contains('cx-gallery'));
     assert.equal(head.name.textContent, n === 1 ? 'Viewed an image' : `Viewed ${n} images`);
     assert.ok(!findIn(head.el, /\bcx-row-icon\b/), `${n} image(s): the row's own dot, as any row's`);
+    const photos = head.name.parentNode && head.name.parentNode.children.find((c) => /\bcx-photos\b/.test(c.className || ''));
+    assert.ok(photos, `${n} image(s): the photo icon in the row's head`);
+    const kids = head.name.parentNode.children;
+    assert.equal(kids.indexOf(photos) + 1, kids.indexOf(head.name), '  just before the words');
+    assert.equal(photos.getAttribute('aria-hidden'), 'true', '  and not read out');
+    f.paint();
+    assert.equal(head.name.parentNode.children.filter((c) => /\bcx-photos\b/.test(c.className || '')).length, 1, '  drawn again, still one');
   }
-  assert.ok(!CSS.includes('.cx-photos'));
+  assert.ok(/\.cx-photos \{[^}]*width: 14px;[^}]*height: 14px;/.test(CSS), 'drawn at 14px in its 16px frame, as the codicons beside it');
 });
 
 test("a gallery folds and unfolds in 0.2 s, and while its turn runs each image comes in from its top left over 0.58 s once loaded, as Codex's page has it", () => {

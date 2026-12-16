@@ -42,7 +42,7 @@ test('1.x: a conversation with an approved command, a denied one and a stop', as
   const changes = [];
   oc.onDidChangeSessions((e) => changes.push(e.sessionId));
   const s = await oc.createSession(CWD);
-  assert.equal(s.id, 'ses_df3c71e7dffeqHMoF0MwSdAou5');
+  assert.equal(s.id, 'ses_df3c70000ffeFakeSession009');
   assert.equal(s.cwd, CWD);
   const events = [];
   const decisions = ['allowOnce', 'deny'];
@@ -119,7 +119,7 @@ test('1.x: write and edit requests carry the file before and after', async (t) =
 
 test('1.x: opening a saved conversation replays its history as turns', async (t) => {
   const { oc, agents } = setup(t, 'v1-load.jsonl', V1);
-  const s = await oc.openSession('ses_df3c71e7dffeqHMoF0MwSdAou5');
+  const s = await oc.openSession('ses_df3c70000ffeFakeSession009');
   assert.equal(s.cwd, CWD, 'the folder came from session/list');
   const h = await s.history();
   const users = h.filter((e) => e.type === 'userMessage').map((e) => e.text);
@@ -135,7 +135,7 @@ test('1.x: opening a saved conversation replays its history as turns', async (t)
 
 test('opening a conversation OpenCode does not have fails with noConversation', async (t) => {
   const { oc } = setup(t, 'v1-load.jsonl', V1);
-  await assert.rejects(oc.openSession('ses_df3c71e7dffeqHMoF0MwSdAou9'),
+  await assert.rejects(oc.openSession('ses_df3c70000ffeFakeSession000'),
     (e) => e instanceof require('../../src/opencode/server').OpenCodeError && e.code === 'noConversation' && /has no conversation/.test(e.message));
 });
 

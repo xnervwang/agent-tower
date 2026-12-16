@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const { stopEntry, stopProcess, stopSession, ownedTree } = require('../../src/host/agent-stop');
 
-const SESSION = 'ses_dedf9bb86ffeQWHYoj0gKnGLyB';
+const SESSION = 'ses_dedf90000ffeFakeSession008';
 const BTIME = 1795590000;
 const startOf = (ticks) => Math.round((BTIME + ticks / 100) * 1000);
 

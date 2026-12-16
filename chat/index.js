@@ -84,7 +84,7 @@ const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
-const { logoFiles, tabIconSets, extensionFolder } = require('./src/host/logo');
+const { logoFiles, tabIconSets } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
 const envelope = require('./src/shared/envelope');
 const ap = require('./src/host/agenttower-source');
@@ -1085,12 +1085,6 @@ function start(context, log, gate, channel, core) {
       addFiles: (paths) => mentions.refsOfFiles(paths.map((p) => vscode.Uri.file(p).fsPath), { folders: folderPaths() }),
       selection,
       onPage: () => { pageHeardAt = Date.now(); },
-      /* A Codex page with Codex's own find bar: Ctrl+F in a Codex tab then opens it (findInConversation). */
-      onOwnFind: () => {
-        if (conv.engine !== 'codex' || codexOwnFind) return;
-        codexOwnFind = true;
-        Promise.resolve(vscode.commands.executeCommand('setContext', `${brand.prefix}.codexOwnFind`, true)).catch(() => {});
-      },
       onTimeZone: (zone) => {
         if (zone === timeZone) return;
         timeZone = zone;
@@ -1275,8 +1269,6 @@ function start(context, log, gate, channel, core) {
   }
   /* The chat page a key or the Command Palette means: the chat sidebar's when the key was pressed there (`where`
      'sidebar'), else the active chat tab's, else the chat tab used last. */
-  /* Whether a Codex page has said it has a find bar of its own, which the Ctrl+F of Codex tabs opens. */
-  let codexOwnFind = false;
   const pageMeant = (arg) => {
     const list = [...chats];
     const side = list.find((c) => sidebar.isSidebar(c.panel)) || null;
@@ -2262,10 +2254,8 @@ function start(context, log, gate, channel, core) {
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  /* Each agent's tab icons: Claude Code's and Codex's from their official extension's logo while it is installed, read
-     from the folder it is installed in now (src/host/logo.js). */
-  const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f),
-    official: (engine) => { const agent = engineAgents.AGENTS.find((a) => a.engine === engine); return agent ? extensionFolder(vscode, agent.logo.extension) : ''; } });
+  /* Each agent's tab icons: Claude Code's and Codex's from the official logos packed with Agent Tower (src/host/logo.js). */
+  const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
   const tabsDrawnAs = new Map();
@@ -2328,13 +2318,12 @@ function start(context, log, gate, channel, core) {
     },
     iconFor,
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
-       summary of it does, so the tab follows that too. An official extension installed or removed changes the icon. */
+       summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
-      const exts = vscode.extensions && typeof vscode.extensions.onDidChange === 'function' ? vscode.extensions.onDidChange(() => fn()) : { dispose() {} };
-      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); exts.dispose(); } };
+      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); } };
     },
     log,
   });
@@ -2879,9 +2868,8 @@ function start(context, log, gate, channel, core) {
        to your next or previous message, as its rail's arrows do. */
     vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
     vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
-    /* Ctrl+F in a Codex tab once its page has Codex's own find bar, and in a Claude Code or OpenCode tab with the
-       keyboard outside its page, as on the tab's title (package.json keybindings): the page's bar opens in place of
-       VS Code's find box, as on Codex's own page and the Claude Code panel. */
+    /* Ctrl+F in a chat tab with the keyboard outside its page, as on the tab's title (package.json keybindings): the
+       page's Find in session bar opens in place of VS Code's find box, as on the Claude Code panel. */
     vscode.commands.registerCommand(`${brand.prefix}.findInConversation`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'find' }); return !!c; }),
     /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
     vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {

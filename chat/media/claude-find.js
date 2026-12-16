@@ -4,19 +4,22 @@
 
 'use strict';
 /*
- * Find in session, on a Claude Code page as on the Claude Code panel. Ctrl+F (Cmd+F on a Mac) opens a bar over the
- * conversation in place of VS Code's find box, which the page never shows: the page takes the key before VS Code hears
- * of it. The words typed are looked for in the conversation, case aside; the matches are lit and counted ("3 of 12",
- * "No results"), Enter goes to the next and Shift+Enter to the one before, round from the last to the first, and Esc
- * closes the bar, giving the keyboard back where it was. Words selected on one line are looked for when the bar opens,
- * from where they are.
+ * Find in session, on every agent's page (Claude Code, OpenCode, Codex) as on the Claude Code panel. Ctrl+F (Cmd+F on
+ * a Mac) opens a bar over the conversation in place of VS Code's find box, which the page never shows: the page takes
+ * the key before VS Code hears of it. The words typed are looked for in the conversation, case aside; the matches are
+ * lit and counted ("3 of 12", "No results"), Enter goes to the next and Shift+Enter to the one before, round from the
+ * last to the first, and Esc closes the bar, giving the keyboard back where it was. Words selected on one line are
+ * looked for when the bar opens, from where they are.
  *
  * What the page folds is looked in too, as the panel looks in what it folds, and going to a match there opens it: the
  * calls Focus view folds under their turn's line, a call's box that is not open (its input and output, which the page
  * draws only once the box opens, are read from the call), the rest of a long output behind its button, a thinking row
- * or any other closed box, and a long message folded to its first lines. An MCP call's input that its row shows only
- * under Request is not looked in while Request is folded, open box or not, as the panel draws no input there then:
- * what the bar finds in a box is what opening the box shows.
+ * or any other closed box, a long message folded to its first lines, and a plan card folded to its title or cut short
+ * at its height. What the page never shows is not looked in: the box of a call drawn as a line with nothing to open
+ * (its head or the arrow on it put out of sight, as for a command in Codex's everyday detail mode), and a closed box
+ * that is out of sight itself. An MCP call's input that its row shows only under Request is not looked in while Request
+ * is folded, open box or not, as the panel draws no input there then: what the bar finds in a box is what opening the
+ * box shows.
  *
  * A page turns the bar on with create(); one that does not keeps VS Code's find box. The tests require the parts that
  * need no page.
@@ -38,6 +41,13 @@
   /* After Ctrl+K (Cmd+K on a Mac) for this long, the next key ends one of VS Code's chords, such as Ctrl+K Ctrl+F. */
   const CHORD_MS = 5000;
   const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'];
+
+  /* The page's keys, heard on its window in the capture phase by one listener added as this file loads. The page's
+     other scripts run after it and add their own later, some of which take Esc, Enter or the arrows wherever the
+     keyboard is (a question waiting for its answer, a Codex request): a bar made on that window hears them first. */
+  const FIRST = [];
+  const EARLY = typeof window === 'object' && window && typeof window.addEventListener === 'function' ? window : null;
+  if (EARLY) EARLY.addEventListener('keydown', (e) => { for (const fn of FIRST.slice()) fn(e); }, true);
   /* Elements whose text a match does not run out of. */
   const BLOCKS = /^(P|LI|PRE|TD|TH|H[1-6]|DIV|BUTTON|SUMMARY|BLOCKQUOTE|DETAILS)$/;
   /* A match brought into view stays this far above the message box, and lands a third of the way down the log. */
@@ -307,23 +317,41 @@
     let left = -1;
     let settle = 0;
 
-    /* Whether the text in `el` is the row's to search: drawn and not put out of sight, or out of sight only in a fold the
-       bar opens (Focus view's, a closed box). */
+    /* Whether the text in `el` is the row's to search: drawn and not put out of sight, or out of sight only in folds the
+       bar opens (Focus view's, a closed box that shows itself, a plan card folded to its title). */
     function shown(el, row) {
       const cs = win.getComputedStyle(el);
       if (cs.visibility === 'hidden' || /^inset\(50%/.test(String(cs.clipPath || ''))) return false;
       if (cs.display !== 'none' && (cs.display === 'contents' || typeof el.checkVisibility !== 'function' || el.checkVisibility({ opacityProperty: true }))) return true;
+      let folded = false;
       for (let a = el; a && a !== log; a = a.parentElement) {
         if (a === row && has(a, 'focus-out')) return true;
-        if (a !== el && a.tagName === 'DETAILS' && !a.open) return true;
+        if (a.hidden && a !== el && foldedPlan(a)) { folded = true; continue; }
         if (a.hidden || (a === el ? cs : win.getComputedStyle(a)).display === 'none') return false;
+        if (a !== el && a.tagName === 'DETAILS' && !a.open) folded = true;
       }
-      return false;
+      return folded;
+    }
+    /* The parts of a plan card (chat.js createPlan): its box, the text in it and the button over the rest of a long one. */
+    const planParts = (card) => {
+      const box = kid(card, (c) => has(c, 'plan-box'));
+      return { box, md: box && kid(box, (c) => has(c, 'plan-md')), more: box && kid(box, (c) => has(c, 'plan-more') && !c.hidden) };
+    };
+    /* Whether `a` is the text of a plan card folded to its title. */
+    const foldedPlan = (a) => has(a, 'plan-md') && has(a.parentElement, 'plan-box') && has(a.parentElement.parentElement, 'plan-card')
+      && has(a.parentElement.parentElement, 'plan-folded');
+    /* Whether a call's box that is not open would show once its head is clicked: its head, and the arrow on it, are not
+       put out of sight. A row with nothing to open hides them (a call drawn as one line, a line with nothing under it). */
+    function opens(tool) {
+      const head = kid(tool, (c) => has(c, 'tool-head'));
+      if (!head || head.hidden || win.getComputedStyle(head).display === 'none') return false;
+      const chev = kid(head, (c) => has(c, 'chev'));
+      return !chev || !(chev.hidden || win.getComputedStyle(chev).display === 'none');
     }
     function undrawn(el, k) {
       const tool = up(el, (a) => has(a, 'tool'), log);
       const it = tool && tool.dataset && tool.dataset.id ? item(tool.dataset.id) : null;
-      if (k === 'body') return bodyOf(it, inputText, !inputFolded(tool));
+      if (k === 'body') return tool && opens(tool) ? bodyOf(it, inputText, !inputFolded(tool)) : [];
       /* The output's first lines are what the box above the button shows. */
       const foot = el.parentElement;
       const pre = foot && foot.previousElementSibling;
@@ -454,6 +482,16 @@
         const head = tool && !has(tool, 'open') ? kid(tool, (c) => has(c, 'tool-head')) : null;
         if (head) { head.click(); return true; }
         return did;
+      }
+      /* A plan card folded to its title opens, and one cut short at its height shows the whole plan when the match is past
+         the cut. */
+      const card = up(el, (a) => has(a, 'plan-card'), log);
+      if (card) {
+        const { box, md, more } = planParts(card);
+        const fold = box && has(card, 'plan-folded') ? findIn(box, (c) => has(c, 'plan-fold')) : null;
+        if (fold) { fold.click(); return true; }
+        const r = md && more && !has(card, 'plan-whole') ? live(m) : null;
+        if (r && r.getBoundingClientRect().bottom > md.getBoundingClientRect().bottom + 1) { more.click(); did = true; }
       }
       /* A box that shows only its first lines opens when the match is past them. */
       const prompt = (a) => has(a, 'tool-in') && has(a.parentElement, 'tool-body') && has(a.parentElement.parentElement, 'has-prompt')
@@ -587,25 +625,29 @@
     }
 
     const chord = chords(mac);
-    /* Before the page's other keys and before VS Code's own, which would open its find box. */
-    win.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.keyCode === 229 || chord(e) || !isFindKey(e, mac)) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      show();
-    }, true);
-    bar.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+    /* The Find key, before the page's other keys and before VS Code's own, which would open its find box; and, while the
+       keyboard is in the bar, Esc, Enter and what is typed in the field, before the page's keys that would take them. */
+    const onKey = (e) => {
+      if (e.isComposing || e.keyCode === 229 || chord(e)) return;
+      if (isFindKey(e, mac)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        show();
+        return;
+      }
+      if (!open || !bar.contains(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape' && !e.shiftKey) hide();
       else if (e.key === 'Enter' && e.target === field) next(e.shiftKey ? -1 : 1);
       else {
         /* What is typed in the field is the field's: not a page key, such as the arrows that move between a question's answers. */
-        if (e.target === field) e.stopPropagation();
+        if (e.target === field) e.stopImmediatePropagation();
         return;
       }
       e.preventDefault();
-      e.stopPropagation();
-    });
+      e.stopImmediatePropagation();
+    };
+    if (win === EARLY) FIRST.push(onKey);
+    else win.addEventListener('keydown', onKey, true);
     /* Esc elsewhere on the page closes the bar before it stops the turn or answers a request, unless something open
        over the page took it first. */
     doc.body.addEventListener('keydown', (e) => {

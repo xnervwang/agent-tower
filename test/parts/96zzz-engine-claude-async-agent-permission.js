@@ -17,7 +17,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 
-const SID = '3c1f9a7e-52d4-4b8e-a6f0-9e2d7c4b1a85';
+const SID = 'fa4efa4e-0000-4000-8000-000000000001';
 
 /* A spawn that starts a stand-in program in this process: api.next(pred) resolves with the next line the conversation
    writes that `pred` accepts, api.out(msg) writes a line to it. Control requests are answered with success. started

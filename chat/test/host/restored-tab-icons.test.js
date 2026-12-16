@@ -8,8 +8,9 @@
  * icon it saved with the tab, or, for a tab saved without one (one never shown since it opened), with the file icon
  * theme's icon for the tab's resource, which goes by the language VS Code guesses from the resource's path. package.json
  * gives each agent's chat tab resources (agenttowerchat-session:/<session id>/<name>) a language of their own, named
- * nowhere, whose icon is that agent's logo as src/host/logo.js draws it (logoFiles): a pattern on the path that only the
- * session ids of that agent match, and no ordinary file's path.
+ * nowhere, whose icon is the icon src/host/logo.js draws for that agent's stopped tab (tabDrawings), so that a tab looks
+ * the same before its page is made as after: the agents' official logos packed with Agent Tower. Its file name pattern is one on the path that only the session ids of that agent match, and no
+ * ordinary file's path.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -22,29 +23,42 @@ fake.install(vscode);
 const ROOT = path.join(__dirname, '..', '..');
 const REPO = path.join(ROOT, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
-const { COLORS } = require('../../src/host/logo');
+const { tabDrawings } = require('../../src/host/logo');
 const { uriOf } = require('../../src/host/agenttower-source');
 
-const DRAWINGS = { opencode: 'images/sidebar.svg', claude: 'images/marks/claude.svg', codex: 'images/marks/codex.svg' };
-const IDS = { opencode: 'ses_d834d5360ffe3IYmUIyBQ6DRZm', claude: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b', codex: '01a27c92-c10f-7393-a6d9-ab770e434c5f' };
+const ENGINES = ['opencode', 'claude', 'codex'];
+const IDS = { opencode: 'ses_d834d0000ffeFakeSession002', claude: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b', codex: '01a2fa4e-0000-7000-8000-000000000002' };
 const langOf = (engine) => (pkg.contributes.languages || []).find((l) => l.id === `agentTower.chatTab.${engine}`);
 /* A VS Code glob of `?`, `*` and plain characters, matched as VS Code matches a language's file name pattern that has a
    slash in it: against the whole path, lower-cased, neither wildcard crossing a slash. */
 const globRe = (glob) => new RegExp(`^${glob.toLowerCase().split('').map((c) => (c === '*' ? '[^/]*' : c === '?' ? '[^/]' : c.replace(/[.+^${}()|[\]\\]/g, '\\$&'))).join('')}$`);
 const matches = (engine, p) => (langOf(engine).filenamePatterns || []).some((g) => globRe(g).test(p.toLowerCase()));
 
-test('each agent\'s chat tabs have a language named nowhere, with that agent\'s logo as its icon', () => {
-  for (const engine of Object.keys(DRAWINGS)) {
+test('each agent\'s chat tabs have a language named nowhere, with the icon of that agent\'s stopped tab as its icon', () => {
+  const read = (f) => fs.readFileSync(path.join(REPO, f), 'utf8');
+  for (const engine of ENGINES) {
     const lang = langOf(engine);
     assert.ok(lang, `${engine} has its language`);
     assert.deepStrictEqual(lang.aliases, [], 'with no name, so that it is not offered in Change Language Mode');
     assert.deepStrictEqual(lang.extensions, undefined, 'and no file extension');
-    const drawing = fs.readFileSync(path.join(ROOT, DRAWINGS[engine]), 'utf8');
+    const drawn = tabDrawings(ROOT, engine);
     for (const theme of ['light', 'dark']) {
-      const file = path.join(REPO, lang.icon[theme]);
-      assert.strictEqual(fs.readFileSync(file, 'utf8'), drawing.replace(/currentColor/g, COLORS[theme]),
-        `${lang.icon[theme]} is ${DRAWINGS[engine]} in logo.js's ${theme} colour; write it again from that drawing when the drawing changes`);
+      assert.strictEqual(read(lang.icon[theme]), drawn.stopped[theme],
+        `${lang.icon[theme]} is what logo.js draws for a stopped ${engine} tab in a ${theme} theme; write it again from that drawing when the drawing changes`);
     }
+  }
+  /* They are the official logos packed with Agent Tower, with no dot: Claude Code's in both themes, Codex's as it is in a
+     light theme and in white in a dark one, OpenCode's file of each theme set in the 24-unit box. */
+  const logo = (engine) => read(`chat/images/logos/${engine}.svg`);
+  const icon = (engine, theme) => read(langOf(engine).icon[theme]);
+  assert.strictEqual(icon('claude', 'light'), logo('claude'));
+  assert.strictEqual(icon('claude', 'dark'), logo('claude'));
+  assert.strictEqual(icon('codex', 'light'), logo('codex'));
+  assert.strictEqual(icon('codex', 'dark'), logo('codex').replace(/fill="black"/g, 'fill="white"'));
+  for (const theme of ['light', 'dark']) {
+    const file = logo(`opencode-${theme}`);
+    const inside = file.slice(file.indexOf('>') + 1, file.lastIndexOf('</svg>'));
+    assert.strictEqual(icon('opencode', theme), `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><svg width="24" height="24" viewBox="0 0 240 300" fill="none">${inside}</svg></svg>`);
   }
 });
 
