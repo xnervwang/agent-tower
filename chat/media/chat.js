@@ -9166,15 +9166,15 @@
        head line of its box say too. */
     const pct = AGENT !== 'Codex' && CU ? CU.ringShare(h) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
     /* A Codex conversation's dash, as Codex Plus draws its meter, has RING_CAPS off it, or the caps would close the gap
-       of a nearly full window. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of
-       the circle, flat at its ends, RING_LEAST of them at least. Even a dash of length 0 draws a cap as a dot, hence
-       the hidden fill while nothing is used. */
+       of a nearly full window; even a dash of length 0 draws a cap as a dot, hence its hidden fill while nothing is
+       used. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of the circle, flat at
+       its ends, RING_LEAST of them at least, so that a conversation with nothing used yet, as a new one, shows them too. */
     if (AGENT === 'Codex') ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     else {
       ringFill.setAttribute('pathLength', '100');
-      ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(pct, RING_LEAST) : 0} 100`);
+      ringFill.setAttribute('stroke-dasharray', `${Math.max(pct || 0, RING_LEAST)} 100`);
     }
-    ringFill.style.visibility = pct ? '' : 'hidden';
+    ringFill.style.visibility = pct || AGENT !== 'Codex' ? '' : 'hidden';
     /* The panel's new look draws a full window's ring in its error red; Codex Plus keeps a Codex conversation's ring in
        the text's colour however full it is. */
     ring.classList.toggle('full', AGENT !== 'Codex' && pct != null && Math.round(pct) >= 100);
