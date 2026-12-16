@@ -141,8 +141,8 @@ test('the page opens the menu from the arrow under the arrow, and from the place
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const opened = [];
   const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
-  const putGrant = new Function('el', 'document', 'RC', 'openPlaces', 'PLACE_KEYS', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(
-    el, doc, RC, (entry, anchor) => opened.push(anchor), PLACE_KEYS);
+  const putGrant = new Function('el', 'document', 'RC', 'openPlaces', 'PLACE_KEYS', 'NB', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(
+    el, doc, RC, (entry, anchor) => opened.push(anchor), PLACE_KEYS, null);
   const COMMAND = M.permissionOf({ tool_name: 'Bash', input: { command: 'touch t1.txt' }, permission_suggestions: [
     { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'touch t1.txt' }], behavior: 'allow', destination: 'localSettings' },
   ] });

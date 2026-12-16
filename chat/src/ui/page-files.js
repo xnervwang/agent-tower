@@ -74,8 +74,12 @@ const STYLES = Object.freeze([
   ['media', 'claude-diff-colors.css'],
   /* A whole file's lines, after the rules of a change's lines that it replaces (chat.css, claude-card-diff.css). */
   ['media', 'claude-whole-file.css'],
-  /* An edit's or a write's row's count of unchanged lines left out, after chat.css, whose rules for it it replaces. */
+  /* An edit's or a write's count of unchanged lines left out, in its row and on its request card, after chat.css, whose
+     rules for it it replaces. */
   ['media', 'claude-row-context.css'],
+  /* The count of a write's lines at its row's right before its result, after chat.css, whose colour for a running row's
+     words it replaces. */
+  ['media', 'claude-write-lines.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for
@@ -89,6 +93,8 @@ const STYLES = Object.freeze([
   ['media', 'effort-slider.css'],
   /* What opened the menu of places marked while it is open, after claude-look.css, whose arrow it lights. */
   ['media', 'claude-place-menu.css'],
+  /* A place's tip beside the menu of places, in claude-look.css's inks. */
+  ['media', 'claude-place-tip.css'],
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
@@ -97,6 +103,11 @@ const STYLES = Object.freeze([
   ['media', 'claude-composer-rows.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
+  /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
+     rules for a row's ends it replaces. */
+  ['media', 'claude-command-rows.css'],
+  /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
+  ['media', 'claude-trust-line.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -117,6 +128,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-permission-mode.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
+  ['media', 'claude-search-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
@@ -144,9 +156,11 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-model-name.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
+  ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-lines.js'],
+  ['media', 'claude-diff-name.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

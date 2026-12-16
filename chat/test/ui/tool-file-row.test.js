@@ -157,7 +157,8 @@ test('a file\'s row wraps; its name and file\'s name are one block that keeps it
   has(`${PAGE_BODY} .tool-head:has(> .tool-dir:not([hidden]):not([data-whole])) > .tool-lead`, 'flex-basis: calc-size(max-content, max(size, (size - 100% + 6em) * 999));');
   assert.match(SHEET, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {2}body:not\(\[data-agent="Codex"\]\) \.tool-head:has\(> \.tool-dir:not\(\[hidden\]\):not\(\[data-whole\]\)\) > \.tool-lead \{/,
     'only where the page can work out the size of its content');
-  has(`${FILE_HEAD} > .tool-lead > .tool-name`, 'margin-right: 6px;');
+  has(`${FILE_HEAD} > .tool-lead > .tool-name`, 'margin-right: 3px;');
+  has(`${FILE_HEAD} > .tool-lead > .tool-name::after`, 'content: " ";');
   has(`${FILE_HEAD} > .tool-lead > .tool-summary`, 'white-space: normal;');
 });
 
