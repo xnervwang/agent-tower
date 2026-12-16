@@ -155,12 +155,16 @@
   const TAKES = ['room', 'room top', ''];
   const overflows = (e) => e.scrollHeight - e.clientHeight > 1;
 
-  /* The command's lines in box `box`, each with getBoundingClientRect: its elements marked as lines when it has them;
-     else its text split at its line breaks, a line taking its break and a break at the very end starting none, each
-     reaching the half of its line height its letters leave over and under them, so that it spans its rows as a line's
-     element would. */
-  function linesOf(box, doc) {
+  /* The command's lines in box `box`, each with getBoundingClientRect: its elements marked as lines when it has them,
+     or the line elements command-lines.js draws it in; else its text split at its line breaks, a line taking its
+     break and a break at the very end starting none, each reaching the half of its line height its letters leave over
+     and under them, so that it spans its rows as a line's element would. */
+  const lineElements = (box) => {
     const marked = box.querySelectorAll('[data-line]');
+    return marked.length ? marked : box.querySelectorAll(':scope > .cmd-line');
+  };
+  function linesOf(box, doc) {
+    const marked = lineElements(box);
     if (marked.length) return Array.from(marked);
     const line = parseFloat(doc.defaultView.getComputedStyle(box).lineHeight) || 0;
     const nodes = [];
@@ -412,7 +416,9 @@
       s.watch = new doc.defaultView.ResizeObserver(() => soon(s));
       for (const e of [card, box, s.row, doc.getElementById('log'), doc.getElementById('bottom')]) if (e) s.watch.observe(e);
     }
-    const text = box.textContent;
+    /* The command with its line breaks: the line elements command-lines.js draws hold none between them. */
+    const drawn = box.querySelectorAll(':scope > .cmd-line');
+    const text = drawn.length ? Array.from(drawn, (r) => r.textContent).join('\n') : box.textContent;
     if (s.text !== text) {
       s.text = text;
       box.scrollTop = 0;
