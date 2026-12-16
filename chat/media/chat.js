@@ -2378,6 +2378,8 @@
          agent's page. */
       const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
+      /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
+      if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
     }
     if (AGENT === 'Codex') wrapTables(target, C.driveSlashes(text));
   }

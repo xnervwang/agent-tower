@@ -6,6 +6,6 @@
 # Build build/<publisher>.<name>-<version>.vsix from the paths below, less what .vscodeignore leaves out.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-# The chat pages' webview loads markdown-it's and highlight.js's browser builds and the codicon font from node_modules.
+# The chat pages' webview loads markdown-it's, highlight.js's and mermaid's browser builds and the codicon font from node_modules.
 # schemas/ holds the schema VS Code checks Claude Code's settings files against (package.json's jsonValidation).
-exec node "$root/shared/build/pack-vsix.js" "$root" package.json package.nls.json package.nls.zh-cn.json extension.js src chat images schemas README.md ThirdPartyNotices.txt node_modules/markdown-it/package.json node_modules/markdown-it/dist/browser/markdown-it.umd.min.js node_modules/@vscode/codicons/package.json node_modules/@vscode/codicons/dist/codicon.css node_modules/@vscode/codicons/dist/codicon.ttf node_modules/@highlightjs/cdn-assets/package.json node_modules/@highlightjs/cdn-assets/highlight.min.js
+exec node "$root/shared/build/pack-vsix.js" "$root" package.json package.nls.json package.nls.zh-cn.json extension.js src chat images schemas README.md ThirdPartyNotices.txt node_modules/markdown-it/package.json node_modules/markdown-it/dist/browser/markdown-it.umd.min.js node_modules/@vscode/codicons/package.json node_modules/@vscode/codicons/dist/codicon.css node_modules/@vscode/codicons/dist/codicon.ttf node_modules/@highlightjs/cdn-assets/package.json node_modules/@highlightjs/cdn-assets/highlight.min.js node_modules/@mermaid-js/tiny/package.json node_modules/@mermaid-js/tiny/dist/mermaid.tiny.js

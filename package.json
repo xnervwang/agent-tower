@@ -2373,6 +2373,7 @@
   },
   "dependencies": {
     "@highlightjs/cdn-assets": "11.12.0",
+    "@mermaid-js/tiny": "12.4.1",
     "@vscode/codicons": "0.0.45",
     "markdown-it": "15.0.3"
   }
