@@ -96,7 +96,7 @@ const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, synthet
 const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
-const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, answeredQuestion } = require('./question-answer');
 
@@ -179,14 +179,19 @@ function imagesOf(rec) {
   return imageAttachmentsOf(contentOf(rec));
 }
 
+/* A user record's content as its message is shown: a long paste in it as a Pasted text document, and each other paste
+   as its text alone (attachments.js pastesRestored()). */
+const shownContentOf = (rec) => pastesRestored(contentOf(rec));
+
 /* The PDFs and text files of a user record, as the message showed them while it ran (attachments.js
-   documentAttachmentsOf()): named by their titles, with their media types and sizes. */
+   documentAttachmentsOf()): named by their titles, with their media types and sizes; a Pasted text with its text
+   (shownContentOf()). */
 function documentsOf(rec) {
-  return documentAttachmentsOf(contentOf(rec));
+  return documentAttachmentsOf(shownContentOf(rec));
 }
 
 /* Whether a typed record starts a turn: it shows text, an image or a document. */
-const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0;
+const startsTurn = (rec) => !!shownText(userText(shownContentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0;
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
 /* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
 const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
@@ -205,12 +210,13 @@ function sentWhileRunning(rec, q) {
 
 /*
  * The userMessage of typed record `rec` at `at`, as the running conversation gives the message (conversation.js
- * shownMessage()): what it shows (shownText()), with the file open in the editor or the lines selected in it that it
- * carried (mapper.js ideContextOf), then its images and then its documents as its attachments, as they came while it
- * ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
+ * shownMessage()): what it shows (shownText(), without the pastes shownContentOf() makes documents of), with the file
+ * open in the editor or the lines selected in it that it carried (mapper.js ideContextOf), then its images and then
+ * its documents as its attachments, as they came while it ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one
+ * nobody typed.
  */
 function typedMessage(rec, at) {
-  const shown = shownText(userText(contentOf(rec)));
+  const shown = shownText(userText(shownContentOf(rec)));
   const ev = { type: 'userMessage', text: shown, at, messageId: rec.uuid || undefined };
   if (shown.startsWith(NOTICE_HEAD)) ev.synthetic = true;
   const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec)];
@@ -1113,6 +1119,7 @@ async function subagentEvents(file, priced, seen = () => {}) {
 /*
  * The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript, without
  * those of the branches a rewind left (activeBranch); `upTo`, `through` and the times kept in `figures` as historyOf()'s.
+ * `text` is what the message's userMessage shows (typedMessage()).
  */
 async function userMessagesOf(file, { upTo = '', through = '', figures = null } = {}) {
   const typed = [];
@@ -1129,7 +1136,7 @@ async function userMessagesOf(file, { upTo = '', through = '', figures = null } 
       typed.push({ r });
     });
   } catch (_) { /* gone */ }
-  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
+  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(shownContentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;

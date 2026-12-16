@@ -193,7 +193,7 @@ const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
 const { switchedWords } = require('./program-dialogs');
-const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, mentions, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
 const { questionForm } = require('./question-answer');
 
@@ -346,18 +346,20 @@ function readFromText(text, f, cwd) {
 
 /*
  * The content blocks of a message: its text, its images, its documents (extra.documents, a PDF or a text file each,
- * as a document block of Claude Code's panel: attachments.js documentBlockOf()), and for each file the text does not
- * name for the program to read (readFromText()) a line the program reads it from: its mention (mentionOf()), or its
- * path alone when no mention can name it; lines of a file go as their text. As in Claude Code's own panel, a file the
- * text names goes with the words alone. A file marked `opened` is the editor's, which went with the message without the
- * user adding it (the file open in the editor, or with `text` the lines selected there): as in Claude Code's own panel
- * it is a block of its own before the text, which says only where it is, and the program does not read it. The blocks
- * go in the panel's order: the editor's, then the images, then the documents in the order given, then the text.
+ * as a document block of Claude Code's panel: attachments.js documentBlockOf(); a paste's goes to the program as text
+ * when the message is written, attachments.js wireContentOf()), and for each file the text does not name for the
+ * program to read (readFromText()) a line the program reads it from: its mention (mentionOf()), or its path alone when
+ * no mention can name it; lines of a file go as their text. As in Claude Code's own panel, a file the text names goes
+ * with the words alone. A file marked `opened` is the editor's, which went with the message without the user adding it
+ * (the file open in the editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block
+ * of its own before the text, which says only where it is, and the program does not read it. The blocks go in the
+ * panel's order: the editor's, then the images, then the documents in the order given, then the text.
  *
  * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), a
- * document with its name, media type and size and none of the file, and a file, or lines of one with the lines they
- * are, unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
- * without the line of a file the text mentions (withoutNamedFiles()), as a replay shows them.
+ * document with its name, media type and size and none of the file, but a paste with its whole text, and a file, or
+ * lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the
+ * message's words as a page shows them, without the line of a file the text mentions (withoutNamedFiles()), as a
+ * replay shows them.
  */
 function contentOf(text, extra, { cwd = '' } = {}) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
@@ -1199,7 +1201,9 @@ function createConversation(opts) {
     wrote.delete(e.uuid);
     wrote.add(e.uuid);
     if (wrote.size > WROTE_KEPT) wrote.delete(wrote.values().next().value);
-    return proto.send({ type: 'user', message: { role: 'user', content: e.blocks }, parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+    /* A paste goes as text that the message lists in inline_pastes, as Claude Code's panel sends one. */
+    const { content, pastes } = wireContentOf(e.blocks);
+    return proto.send({ type: 'user', message: { role: 'user', content }, ...(pastes.length ? { inline_pastes: pastes } : {}), parent_tool_use_id: null, session_id: id, uuid: e.uuid });
   };
 
   const onExit = (code, signal) => {

@@ -107,7 +107,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
-const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { patchOf } = require('./edit-patch');
 const { createSubagentData, decorate } = require('./subagent-data');
 
@@ -1157,11 +1157,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         out.push(ev);
         return;
       }
-      const ev = { type: 'userMessage', text: withoutNamedFiles(text), at, messageId: msg.uuid || undefined };
+      /* Its pastes as a replay of the transcript gives them: a long one as a Pasted text document (history.js). */
+      const shown = pastesRestored(content);
+      const ev = { type: 'userMessage', text: withoutNamedFiles(userText(shown)), at, messageId: msg.uuid || undefined };
       if (msg.isSynthetic || text.startsWith(NOTICE_HEAD)) ev.synthetic = true;
       /* The editor's file, the images and the documents that went with the message, as a replay of the transcript
          gives them. */
-      const attached = [...ideContextOf(content), ...imageAttachmentsOf(content), ...documentAttachmentsOf(content)];
+      const attached = [...ideContextOf(content), ...imageAttachmentsOf(content), ...documentAttachmentsOf(shown)];
       if (attached.length) ev.attachments = attached;
       out.push(ev);
       return;
