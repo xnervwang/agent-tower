@@ -576,5 +576,7 @@
   "steps": ["cards-file"], "looks": ["cards-file-09-bidi-folder"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "host-autostop-reload", "what": "With the conversation host running a Claude Code conversation for a window and a terminal's claude --resume on the same conversation, both idle, a reload of the window that puts the conversation's tab back behind another, its page not built until it is clicked, does not have the host stop the window's process as an old one whose window is gone: past the idle time the process and the terminal's both run, the conversation's lead is told nothing, and the Supervisor panel still says two processes; clicking the tab builds its page, which attaches to the same program and answers there",
   "steps": ["host-autostop-reload"], "looks": ["har1-restored-tab-kept", "har2-clicked-tab"], "settings": ["agentTower.chat.runInBackground", "agentTower.chat.claude.channels"],
-  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] },
+{ "id": "codex-narrow-footer", "what": "On a Codex page about 460 pixels wide, with plan mode on and the sub-agent filter shown, the row under the message box stays in the box with the send button in sight and the page does not scroll sideways: the Plan and IDE context switches give up their words for their icons, as Codex's composer footer does where it is that narrow",
+  "steps": ["cx-tl-plan"], "looks": ["cx-tl-plan-narrow"], "settings": [], "commands": [], "views": [] }
 ]
