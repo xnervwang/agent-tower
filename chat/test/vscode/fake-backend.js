@@ -14,7 +14,9 @@
  * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
  * pick, three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
  * before a message. A message with images, files or selections gets a reply that describes them (an image by the colour
- * of its first pixel, a PDF by its size, a file by its text). Prompts that a window test would send to a real model get scripted answers like
+ * of its first pixel, a PDF by its size, a file by its text). The message shows each PDF and text file under the name
+ * the real backend gives it (src/opencode/index.js documentBlocks), and a Pasted text with its words, as an engine that
+ * gives them does (src/engines/contract.js Attachment `text`). Prompts that a window test would send to a real model get scripted answers like
  * a model's (PROMPTS below): a turn may write files in the folder, start a subagent, move a
  * command to the background, ask a question, or start a turn of its own when its background work ends.
  * A message a supervisor sent for the user, or one another conversation sent through Agent Tower, names its sender on
@@ -37,6 +39,8 @@ const zlib = require('zlib');
 const { createFakeConversation, demoTurns, streamText } = require(path.join(__dirname, '..', 'ui', 'fake-conversation.js'));
 const messageLine = require(path.join(__dirname, '..', '..', 'src', 'shared', 'message-line.js'));
 const mapper = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'mapper.js'));
+/* The real backend's way of naming the documents a message carries, which received() shows them under. */
+const documentBlocks = (...a) => require(path.join(__dirname, '..', '..', 'src', 'opencode', 'index.js')).documentBlocks(...a);
 
 const MODELS = [
   { id: 'fake/fake-small', invokeId: 'fake-small', providerId: 'fake', name: 'Fake Small', vendor: 'Test', contextWindow: 32000, maxOutputTokens: 4096, known: false },
@@ -157,7 +161,67 @@ const DEMOS = {
   'page-long': () => [
     ...streamText(Array.from({ length: 40 }, (_, i) => `Step ${i + 1} of the plan: read the next part of the exporter and note what it writes.`).join('\n\n'), 80),
   ],
+  /* Four commands moved to the background, as an engine that says how each ended reports them (src/engines/contract.js
+     background `outcome`): one still running, one that failed, one stopped and one that completed. page-bg-last ends
+     the one still running. */
+  'page-bg-ends': () => [
+    ...backgroundCall('pb-1', 'npm run watch', 'running'),
+    ...backgroundCall('pb-2', 'npm test', 'failed'),
+    ...backgroundCall('pb-3', 'sleep 900', 'stopped'),
+    ...backgroundCall('pb-4', 'make docs', 'completed'),
+    ...streamText('Four commands went to the background; npm run watch is still running.', 16),
+  ],
+  'page-bg-last': () => [
+    { type: 'background', id: 'pb-1', kind: 'shell', title: 'npm run watch', status: 'done', outcome: 'completed' },
+    ...streamText('npm run watch has ended.', 12),
+  ],
+  /* A turn of three replies of the model, each part naming the reply it belongs to (replyId), as OpenCode's engine names
+     them: a one-line text before a call in the same reply, then a one-line text that ends its own reply, followed by a
+     reply that starts with a call, then the last reply's text. */
+  'page-remarks': () => [
+    ...ofReply('msg_pr_a', streamText('Checking the test first.', 8)),
+    { type: 'toolCall', id: 'pr-1', name: 'read', input: { filePath: 'notes.txt' }, replyId: 'msg_pr_a' },
+    { type: 'toolResult', id: 'pr-1', content: '1\tSome notes.', isError: false },
+    ...ofReply('msg_pr_b', streamText('That is all this reply says.', 8)),
+    { type: 'toolCall', id: 'pr-2', name: 'bash', input: { command: 'ls src', description: 'List the source files' }, replyId: 'msg_pr_c' },
+    { type: 'toolResult', id: 'pr-2', content: 'sum.js', isError: false },
+    ...ofReply('msg_pr_d', streamText('Both are read: the notes and the source folder.', 12)),
+  ],
+  /* Thinking rows after a reply's text and after a call: words that end their reply, a thinking row and a call in the
+     next reply, then a thinking row and the last reply's words. */
+  'page-think-rows': () => [
+    ...ofReply('msg_pt_a', streamText('The folder holds README.md, notes.txt and src with sum.js in it.', 12)),
+    ...ofReply('msg_pt_b', streamText('Read the sum next, to see what it adds.', 16, 'reasoning')),
+    { type: 'toolCall', id: 'pt-r1', name: 'bash', input: { command: 'cat src/sum.js', description: 'Show the sum' }, replyId: 'msg_pt_b' },
+    { type: 'toolResult', id: 'pt-r1', content: 'module.exports = (a, b) => a + b;', isError: false },
+    ...ofReply('msg_pt_c', streamText('It adds its two numbers; nothing else to read.', 16, 'reasoning')),
+    ...ofReply('msg_pt_c', streamText('The sum adds its two numbers and returns the total.', 12)),
+  ],
+  /* A subagent that ends with a report and none of its steps: its own transcript was not read. */
+  'page-sub-empty': () => [
+    { type: 'toolCall', id: 'pse-1', name: 'task', input: { description: 'Count the notes', prompt: 'Count the lines of notes.txt.', subagent_type: 'general' } },
+    { type: 'subagent', childId: 'ses_demo_empty', title: 'Count the notes', status: 'running', toolId: 'pse-1' },
+    { type: 'toolResult', id: 'pse-1', content: 'Started the subagent ses_demo_empty in the background.', isError: false },
+    ...streamText('A helper is counting the notes.', 12),
+    { wait: 300 },
+    { type: 'subagent', childId: 'ses_demo_empty', title: 'Count the notes', status: 'done', summary: 'notes.txt has one line.' },
+  ],
 };
+
+/* A bash call whose command goes on in the background, the background event saying it runs, and for `outcome`
+   'failed', 'stopped' or 'completed' the event of its end with that outcome. */
+function backgroundCall(id, command, outcome) {
+  const bg = { type: 'background', id, kind: 'shell', title: command, pid: 0 };
+  return [
+    { type: 'toolCall', id, name: 'bash', input: { command, description: `Start ${command} in the background`, run_in_background: true } },
+    { type: 'toolResult', id, content: 'Started in the background.', isError: false },
+    { ...bg, status: 'running' },
+    ...(outcome === 'running' ? [] : [{ wait: 150 }, { ...bg, status: 'done', outcome }]),
+  ];
+}
+
+/* `steps` (text or reasoning deltas) as parts of the model's reply `replyId`. */
+const ofReply = (replyId, steps) => steps.map((s) => ({ ...s, replyId }));
 
 /* How long a backgrounded command runs before it ends and the agent starts a turn of its own. */
 const BACKGROUND_MS = 8000;
@@ -200,14 +264,18 @@ function received(extra) {
     const colour = pngColour(Buffer.from(String(img.data || ''), 'base64'));
     lines.push(`${name} (${img.mediaType}) is ${colour ? `a ${colour} image` : 'an image'}.`);
   }
-  /* A PDF is named with its size; a text file is read as its byte order mark says, UTF-8 without one. */
+  /* A PDF is named with its size; a text file is read as its byte order mark says, UTF-8 without one. Each is named as
+     the real backend names it on the message (documentBlocks); a Pasted text carries its words. */
   for (const d of (extra && Array.isArray(extra.documents) ? extra.documents : [])) {
-    const name = String(d.name || 'Document');
+    const shown = documentBlocks([d], true).shown[0];
+    const name = shown ? shown.name : String(d.name || 'Document');
     const bytes = Buffer.from(String(d.data || ''), 'base64');
-    attachments.push({ kind: 'document', name, mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', size: bytes.length });
-    if (d.kind === 'pdf') { lines.push(`${name} is a PDF of ${bytes.length} bytes.`); continue; }
     const code = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
-    lines.push(`${name} reads: ${new TextDecoder(code).decode(bytes).trim().slice(0, 500)}`);
+    const words = d.kind === 'pdf' ? '' : new TextDecoder(code).decode(bytes);
+    attachments.push({ kind: 'document', name, mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', size: bytes.length,
+      ...(d.kind === 'text' && d.pasted === true && words ? { text: words } : {}) });
+    if (d.kind === 'pdf') { lines.push(`${name} is a PDF of ${bytes.length} bytes.`); continue; }
+    lines.push(`${name} reads: ${words.trim().slice(0, 500)}`);
   }
   for (const f of (extra && Array.isArray(extra.files) ? extra.files : [])) {
     const name = String(f.name || path.basename(String(f.path)));

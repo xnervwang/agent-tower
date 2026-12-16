@@ -107,6 +107,8 @@ const NEEDS = {
   'opencode-find': [],
   walkthrough: [],
   'old-settings': [],
+  'shared-page': [],
+  'timeline-rows': [],
   'kept-state': [],
   'cx-winsandbox': [],
   'cx-safety': [],

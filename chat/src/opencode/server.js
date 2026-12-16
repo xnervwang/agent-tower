@@ -26,7 +26,8 @@ const childProcess = require('child_process');
 const brand = require('../brand');
 const download = require('./download');
 
-const INSTALL_HINT = 'Install OpenCode 2 with `npm install -g @opencode/cli`, then reload the window. OpenCode 1 also works for '
+/* Each use of OpenCode looks for it again (findOpenCode), so one installed meanwhile needs no reload. */
+const INSTALL_HINT = 'Install OpenCode 2 with `npm install -g @opencode/cli`, then try again. OpenCode 1 also works for '
   + 'chatting: `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai` installs it. If OpenCode is '
   + 'installed somewhere else, set its path in your user settings, or in the remote machine\'s settings over Remote-SSH.';
 
@@ -187,7 +188,9 @@ function asksQuestions(version) {
 /* An OpenCode before this version has no `api` subcommand: it prints its help instead of answering. OpenCode 2 starts
    at 2.0.0. */
 const OLDEST = Object.freeze({ major: 1, minor: 19, patch: 6, text: '1.19.6' });
-const UPDATE_HINT = 'Update it with npm install -g opencode-ai@latest and reload the window.';
+/* The version read is kept for the program's path, modification time and size (readVersion), so an update in place is
+   read anew. */
+const UPDATE_HINT = 'Update it with npm install -g opencode-ai@latest.';
 
 /* The -dev, -beta and -snapshot builds, old and new, are all numbered 0.0.0. */
 function tooOld(version) {
