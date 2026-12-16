@@ -9,12 +9,19 @@
  * (its entry lists it, chat/src/host/window-sessions.js): with the other conversation in front, the panel lists it
  * among the open conversations and a tick there makes the one in front its lead. Taken once with the conversations
  * running in this window and once with agentTower.chat.runInBackground on, where they run in the conversation host.
+ * Each time, the lead's tab title and its session list row get the crown within a second of the tick; how long the
+ * table, the chat's crown marks, the tab and the row each took is printed as a note.
  * At the end the supervisors' table is empty again and the two tabs are closed.
  */
 const fs = require('fs');
 const path = require('path');
 
+const sessionList = require('./session-list');
+
 const ASK = (word) => `Reply with only the word ${word}.`;
+const CROWN = '\u{1F451}';
+/* How soon after a tick the lead's tab and row have to show its crown. */
+const CROWN_MS = 1000;
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
 
 /* The chat tabs of the window: conversation and whether in front. */
@@ -58,6 +65,13 @@ async function run(t) {
     return null;
   };
   const OC = (await ext('return api.test.source ? api.test.source.id : "";')) || 'opencode';
+  const sl = sessionList.create({ page, call, until, sleep });
+  const tabLabel = (id) => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); return t ? t.label : "";', id);
+  /* Whether conversation `id`'s session list row has the crown; null without a row or a list. */
+  const rowCrown = (id) => (sl.sl ? sl.sl.evaluate((x) => {
+    const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, x])}']`)).find(Boolean);
+    return r ? !!r.querySelector('.sl-crown') : null;
+  }, id).catch(() => null) : Promise.resolve(null));
   const made = [];
   try {
     for (const host of [false, true]) {
@@ -82,6 +96,7 @@ async function run(t) {
         { tabs: await chatTabs(call), pages: await ext('return api.test.chatPages();') });
       if (!back) continue;
       // S3. With the lead in front, the Supervisor panel lists the tab behind, and a tick makes the lead its lead.
+      await sl.show().catch(() => null);
       await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
       const row = `input[data-key$=${JSON.stringify(`:${docs}`)}]`;
       const panel = await frameWith(page, row, 20000);
@@ -89,7 +104,29 @@ async function run(t) {
       check(!!panel, `${tag}: with the lead in front, the Supervisor panel lists the tab restored behind it, which has no page yet`,
         { listed: await panelKeys(), entry: plans ? entrySessions(plans, pid) : null, pages: await ext('return api.test.chatPages();'), docs, lead });
       if (panel) {
+        const before = { tab: await tabLabel(lead), row: await rowCrown(lead) };
+        const t0 = Date.now();
         await panel.click(row).catch(() => {});
+        /* Milliseconds from the click until each first shows the lead as a supervisor: the table (Agent Tower's
+           stewardsOf()), the chat's crown marks, the lead's tab title and its session list row. */
+        const since = { table: 0, marks: 0, tab: 0, row: 0 };
+        await until(async () => {
+          const [got, marks, label, crowned] = await Promise.all([
+            since.table ? null : call(`${CORE} return ap.stewardsOf(${JSON.stringify(OC)}, arg);`, docs).catch(() => null),
+            since.marks ? null : ext('return api.test.supervisors();').catch(() => null),
+            since.tab ? null : tabLabel(lead).catch(() => ''),
+            since.row ? null : rowCrown(lead)]);
+          const at = Math.max(1, Date.now() - t0);
+          if (!since.table && Array.isArray(got) && got.some((x) => x.sessionId === lead && x.lead === true)) since.table = at;
+          if (!since.marks && Array.isArray(marks) && marks.includes(lead)) since.marks = at;
+          if (!since.tab && typeof label === 'string' && label.includes(CROWN)) since.tab = at;
+          if (!since.row && crowned === true) since.row = at;
+          return since.table && since.marks && since.tab && since.row ? since : null;
+        }, 20000, 50);
+        console.log(`  note  ${tag}: after the tick the table took ${since.table || '-'} ms, the crown marks ${since.marks || '-'} ms, the tab title ${since.tab || '-'} ms, the session list row ${since.row || '-'} ms`);
+        check(!before.tab.includes(CROWN) && before.row === false, `${tag}: before the tick the lead's tab title and session list row have no crown`, before);
+        check(since.tab > 0 && since.tab <= CROWN_MS, `${tag}: the lead's tab title has the crown within a second of the tick`, since);
+        check(since.row > 0 && since.row <= CROWN_MS, `${tag}: and its session list row has it within a second too`, since);
         const ticked = await until(async () => {
           const got = await call(`${CORE} return ap.stewardsOf(${JSON.stringify(OC)}, arg);`, docs).catch(() => null);
           return Array.isArray(got) && got.some((x) => x.sessionId === lead && x.lead === true) ? got : null;
@@ -100,6 +137,10 @@ async function run(t) {
         const pagesAfter = (await ext('return api.test.chatPages();')) || [];
         check(!pagesAfter.includes(docs), `${tag}: the tab behind is still behind, with no page`, pagesAfter);
         await page.mouse.move(2, 300);
+        const leadTitle = host ? 'Hosted lead' : 'Restored lead', docsTitle = host ? 'Hosted behind' : 'Restored behind';
+        const crowns = { features: ['crown after a tick'],
+          expect: `The whole window just after the tick in the Supervisor panel. The chat tab "${leadTitle}" in front has a crown after its title (it may draw as an empty box), and in Agent Tower's session list in the side bar the "${leadTitle}" row has a small crown icon after its title; the "${docsTitle}" tab and row have no crown. The Supervisor panel at the bottom lists "${docsTitle}" ticked. Tabs and rows an earlier step left open may be there too. No error.` };
+        if (host) await shot('rs2b-tick-crown-hosted', crowns); else await shot('rs1b-tick-crown', crowns);
         const look = { part: '#workbench\\.parts\\.panel', features: ['restored tab in the Supervisor panel'],
           expect: `The Supervisor panel at the bottom of the window, about the conversation "${host ? 'Hosted lead' : 'Restored lead'}" in front: the line "Managed by ${host ? 'Hosted lead' : 'Restored lead'}" with a crown (it may draw as an empty box), then the switches "All, including new ones" and "New conversations", both unticked. Under them the OpenCode group lists the open conversations, among them "${host ? 'Hosted behind' : 'Restored behind'}", ticked, with "Lead" before its title. Conversations an earlier step left open may be listed too. No error.` };
         if (host) await shot('rs2-restored-tab-ticked-hosted', look); else await shot('rs1-restored-tab-ticked', look);

@@ -74,7 +74,7 @@ function create(deps) {
   const dir = path.join(shared, 'supervisors');
   const api = () => host.api || null;
   const subs = [];
-  let svc = null, timer = 0, stepTimer = 0, watcher = null, publish = null, view = null, listening = null, closed = false, typedLast = null;
+  let svc = null, timer = 0, stepTimer = 0, watcher = null, publish = null, view = null, listening = null, closed = false, typedLast = null, tableMoved = null;
   /* Whether the conversation host carries the requests out now (owner.js), read before each pass; and whether this
      window wants it to. */
   const ownerFile = owner.fileOf(shared);
@@ -158,6 +158,15 @@ function create(deps) {
     return [...out.values()];
   };
 
+  /* Tells this window's chat pages that the supervisors may have changed (src/host.js stewardsMoved) while the
+     conversation host keeps them and changes the table: each pass when who supervises which conversation moved, and
+     `anyway` after a change made from this window's panel, as the service tells them of each change it makes itself. */
+  const tellMoved = (anyway) => {
+    try {
+      const moved = !!tableMoved && tableMoved();
+      if ((moved || anyway) && typeof host.stewardsMoved === 'function') host.stewardsMoved();
+    } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+  };
   const target = (key) => { const p = parse(key); return p ? { sourceId: p.sourceId, sessionId: p.sessionId } : null; };
   const call = (name, arg, none) => {
     const a = api();
@@ -258,7 +267,7 @@ function create(deps) {
       sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say, domain: ownDomain() });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
-    const tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
+    tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
     /* As Claude Code Plus does, an idle process whose window is gone is stopped by itself (process-stop.js autoStop),
        here while this window carries the requests out, by the way a chat page offers; while the host does, the host
        stops it. */
@@ -269,7 +278,7 @@ function create(deps) {
       const was = hostKeeps;
       /* What this window took and had not started goes back for the host to take. */
       if (readHost() && !was) svc.release();
-      if (hostKeeps) { svc.refresh(); if (tableMoved() && typeof host.stewardsMoved === 'function') host.stewardsMoved(); }
+      if (hostKeeps) { svc.refresh(); tellMoved(false); }
       else { try { await svc.pass(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); } }
       try { await stopOld(); } catch (e) { say(`supervisors: stopping an old process: ${(e && e.message) || e}`); }
       try { publish(); } catch (_) { /* written next pass */ }
@@ -371,9 +380,12 @@ function create(deps) {
       return { outcome: t && t.ok ? 'done' : 'refused', ok: !!(t && t.ok), reason: (t && t.reason) || '' };
     },
   };
-  /* While the host keeps the supervisors, the panel's changes are requests to it. */
+  /* While the host keeps the supervisors, the panel's changes are requests to it. The chat pages are told as soon as it
+     has answered, as they are when this window keeps the supervisors, rather than at the next pass, which misses a
+     change of the switches alone. */
   const forward = (op) => (...args) => linkNow().module('supervisors.panel', { op, args })
-    .catch((e) => ({ outcome: 'failed', reason: `the conversation host did not take it: ${String((e && e.message) || e).slice(0, 200)}` }));
+    .catch((e) => ({ outcome: 'failed', reason: `the conversation host did not take it: ${String((e && e.message) || e).slice(0, 200)}` }))
+    .then((r) => { tellMoved(true); return r; });
   const hostPanel = Object.fromEntries(['tick', 'setSwitch', 'selectAll', 'clear', 'untickClosed', 'leadFromHere'].map((op) => [op, forward(op)]));
   const panelService = () => (svc && hostKeeps ? Object.assign({}, svc, { panel: hostPanel }) : svc);
 
