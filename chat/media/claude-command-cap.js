@@ -8,11 +8,11 @@
  * chat page (media/chat.js calls paint for each request card it fills; the look is media/claude-command-cap.css). The
  * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
  *
- * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
- *   lets a card rise into, at most the page's, less the blocks shown in the bar under the log (underOf), as the panel
- *   takes away its message box's stack and not the room around it, and less the button to the latest message inside
- *   its edge (jumpOf), which the panel lays out among those blocks even while it is hidden. The card is at most its room
- *   (`--room`); the
+ * - The card is given the height it may take (`--view` on it, viewFor, which media/claude-box-cap.js gives a card
+ *   without a command too): the log's, with the strip over the log the panel lets a card rise into, at most the
+ *   page's, less the blocks shown in the bar under the log (underOf), as the panel takes away its message box's stack
+ *   and not the room around it, and less the button to the latest message inside its edge (jumpOf), which the panel
+ *   lays out among those blocks even while it is hidden. The card is at most its room (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall, each line that chains commands counted as one row (fullOf), is first
@@ -79,6 +79,15 @@
      button. */
   function jumpOf(jump, win) {
     return jump && win && typeof win.getComputedStyle === 'function' ? innerOf(win.getComputedStyle(jump)) : 0;
+  }
+  /* The view of a request card on page `doc`, with a command or not, as the panel works it out for a card over its
+     message box: the log's height and the strip over it, at most the page's (its body's when that is more, as the panel
+     takes its root's), less the blocks of the bar under the log and the button to the latest message. */
+  function viewFor(doc) {
+    const win = doc.defaultView;
+    const log = doc.getElementById('log');
+    const page = Math.max(win.innerHeight, (doc.body && doc.body.offsetHeight) || 0);
+    return viewOf(log ? log.clientHeight : win.innerHeight, page, underOf(doc.getElementById('bottom'), win) + jumpOf(doc.getElementById('toBottom'), win));
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
@@ -263,14 +272,8 @@
       editable: s.box.isContentEditable === true, edited: s.box.hasAttribute('data-edited') };
   }
 
-  /* The card's view, from the page around it: the log, less the blocks of the bar under the log and the button to the
-     latest message. */
-  function viewNow(s) {
-    const log = s.doc.getElementById('log');
-    const bar = s.doc.getElementById('bottom');
-    const win = s.doc.defaultView;
-    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(bar, win) + jumpOf(s.doc.getElementById('toBottom'), win));
-  }
+  /* The card's view, from the page around it. */
+  const viewNow = (s) => viewFor(s.doc);
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
      over its room, a line of what follows the box under the box. */
@@ -506,6 +509,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, jumpOf, wantsRoom, endWidth, endPiece, endLines, endWords,
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, jumpOf, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
     firstAt, offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

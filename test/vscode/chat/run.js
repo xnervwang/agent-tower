@@ -4428,6 +4428,10 @@ async function main() {
        icon, 12px square, in the answer's colour, in a dark, a light and a high contrast theme, on the stand-in claude
        program (lib/claude-answer-arrow.js). */
     if (!real && step('claude-answer-arrow')) await require('./lib/claude-answer-arrow').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The view of every Claude Code request card, with a command or not, as the Claude Code panel works it out for a card
+       over its message box, and the boxes held to 40% of it, on two page heights and in a dark and a light theme, on the
+       stand-in claude program (lib/claude-request-view.js). */
+    if (!real && step('claude-request-view')) await require('./lib/claude-request-view').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
