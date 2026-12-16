@@ -2802,6 +2802,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slChoose();
     const menu = await slChoices();
     await slClose();
+    await slAway();
     check(!!menu && menu.needs.n === 3 && menu.working.n === 4 && menu.needs.n + menu.working.n + menu.completed.n === drawn.all
       && menu.open.n === 1 && menu.open.n + menu.closed.n === drawn.all && menu.pinned.n === 0 && menu.active.n === drawn.dots + drawn.quietUnread
       && Object.values(menu).every((x) => !x.on),
@@ -3508,7 +3509,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!pinnedOnly && pinLast && !!pinChoice && pinChoice.pinned.n === 3 && pinChoice.pinned.on && Object.entries(pinChoice).every(([k, c]) => c.on === (k === 'pinned')),
       'Pinned, the last choice of the filter menu, keeps only the pinned conversations and counts 3', { pinChoice, pinLast, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
     await slAway();
-    await look('sessions-pinned-filter', { expect: 'The filter menu open at the top right of the list, under the filter button: Active, a line, the heading Status over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned. Each choice has a square box at its start and its count at its end. Only Pinned is ticked: its box is filled in the button colour with a light tick, and its count reads 3. Beside and below the menu the list holds only these three, in any order: Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
+    await look('sessions-pinned-filter', { expect: 'The filter menu open at the top right of the list, under the filter button: Active, a line, the heading Status over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned. Each choice has a square box at its start and its count at its end. Only Pinned is ticked: its box is filled in the button colour with a light tick, and its count reads 3. Beside the menu, which covers their ends, the list holds only these three rows, in any order: Quiet for three weeks, Quiet for a month and Nothing going on.' }, sidebarBox());
     await slUnfilter();
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });
@@ -4118,7 +4119,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!unmatched && unmatched.words === 'No conversations match the filter' && unmatched.button === 'Clear filter' && unmatched.others === 0,
       'the list says No conversations match the filter, with a Clear filter button under it, and nothing else', unmatched);
     await slAway();
-    await look('sessions-filter-none', { expect: 'The list with a search box holding "Claude Code, stopped" and no rows: under the bands, the grey words No conversations match the filter, centred, and under them a small Clear filter button. The filter button above has a filled funnel on a tinted square, as a toggle that is on.' }, sidebarBox());
+    await look('sessions-filter-none', { expect: 'The list with a search box holding "Claude Code, stopped" and no rows and no section bands: under the search box, the grey words No conversations match the filter, centred, and under them a small Clear filter button. The filter button above has a filled funnel on a tinted square, as a toggle that is on.' }, sidebarBox());
     await sl.locator('[data-tool="clearFilter"]').click();
     const cleared = await slWait((r) => sameList(shownNow(r), [SLT.ccStop]));
     const afterClear = await sl.evaluate(() => ({ on: document.querySelector('.sl-tools .sl-tool').classList.contains('sl-on'), label: document.querySelector('.sl-tools .sl-tool').getAttribute('aria-label'),
