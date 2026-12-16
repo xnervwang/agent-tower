@@ -345,6 +345,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   scrollbar-color: auto;
   container-type: inline-size;
 }
+/* The log takes the focus of a click on its empty room and of Tab (chat.js), with no ring, as the panels' list of
+   messages does. */
+#log:focus {
+  outline: none;
+}
 #log::-webkit-scrollbar {
   width: 10px;
 }
