@@ -3628,6 +3628,9 @@ async function main() {
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
+    if (!real && step('cx-messages-chat')) await require('./lib/cx-messages').chatStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-edit')) await require('./lib/cx-messages').editStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-messages-review')) await require('./lib/cx-messages').reviewStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
