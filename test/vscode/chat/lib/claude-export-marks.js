@@ -32,6 +32,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:echo] Ready to export.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast'], ['light high contrast', 'Default High Contrast Light', 'vscode-high-contrast-light']]);
+/* The themes' names as their pictures say them. */
+const THEME_NAMES = Object.freeze({ dark: 'Dark Modern', light: 'Light Modern', 'high contrast': 'Default High Contrast', 'light high contrast': 'Default High Contrast Light' });
 const SUCCESS = Object.freeze({ 'vscode-dark': '#5fb983', 'vscode-light': '#2b9459', 'vscode-high-contrast': '#5fb983', 'vscode-high-contrast-light': '#1f7a47' });
 
 /* In the page: the colours and size the panel's formulas give for theme class `kind`, worked out from the theme's own
@@ -181,15 +183,11 @@ async function run(t) {
         check(near(cm.x, s.x - 1) && near(cm.y, s.y + down) && !!s.wordsAt && near(s.wordsAt.x, cm.right + 4),
           `the check stands 1px left of the line's start and ${down}px down from its top, the words 4px after it (${name})`, { line: { x: s.x, y: s.y, height: s.line }, check: { x: cm.x, y: cm.y, right: cm.right }, words: s.wordsAt });
       }
-      const looks = {
-        dark: ['claude-export-marks-01-dark', 'Dark Modern'],
-        light: ['claude-export-marks-02-light', 'Light Modern'],
-        'high contrast': ['claude-export-marks-03-high-contrast', 'Default High Contrast'],
-      };
-      if (looks[name]) {
-        await shot(looks[name][0], { features: ['claude-export-marks'], part: EDITOR,
-          expect: `A Claude Code chat tab in ${looks[name][1]}, the page dimmed under the dialog "Export session" with a thin cross in its top right corner, then the line "Copied to clipboard" with a ${name === 'light' ? 'darker' : 'light'} green check just before it, at the line's start, and under it the buttons "Copy to clipboard" and "Save to file". The pointer is on Copy to clipboard, which ${exp.hc ? (name === 'high contrast' ? 'is filled light grey with dark words, its edge and the ring round it orange' : 'is filled dark blue with white words, its edge and the ring round it blue') : 'is filled a slightly darker blue than at rest, its edge the same blue as its fill, with a thin blue ring a pixel outside it'}. The cross is drawn in even lines with round ends, as bright as the dialog's quiet words; it is not a font glyph and not thinner or dimmer than the check.${exp.hc ? ' The main button is not black: its words can be read.' : ''} No grey check, no square box round the check.` });
-      }
+      const look = { features: ['claude-export-marks'], part: EDITOR,
+          expect: `A Claude Code chat tab in ${THEME_NAMES[name]}, the page dimmed under the dialog "Export session" with a thin cross in its top right corner, then the line "Copied to clipboard" with a ${name === 'light' ? 'darker' : 'light'} green check just before it, at the line's start, and under it the buttons "Copy to clipboard" and "Save to file". The pointer is on Copy to clipboard, which ${exp.hc ? (name === 'high contrast' ? 'is filled light grey with dark words, its edge and the ring round it orange' : 'is filled dark blue with white words, its edge and the ring round it blue') : 'is filled a slightly darker blue than at rest, its edge the same blue as its fill, with a thin blue ring a pixel outside it'}. The cross is drawn in even lines with round ends, as bright as the dialog's quiet words; it is not a font glyph and not thinner or dimmer than the check.${exp.hc ? ' The main button is not black: its words can be read.' : ''} No grey check, no square box round the check.` };
+      if (name === 'dark') await shot('claude-export-marks-01-dark', look);
+      else if (name === 'light') await shot('claude-export-marks-02-light', look);
+      else if (name === 'high contrast') await shot('claude-export-marks-03-high-contrast', look);
       await page.mouse.move(2, 2);
       await page.keyboard.press('Escape');
       await until(async () => !(await f.evaluate(readMarks)).open || null, 5000, 100);
