@@ -4266,6 +4266,35 @@ async function main() {
        its purple in the model menu and the command menu, in a dark, a light and two high contrast themes, on the
        stand-in claude program (lib/claude-switch-on.js). */
     if (!real && step('claude-switch-on')) await require('./lib/claude-switch-on').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The rows of a Read and an Edit of files whose paths are longer than 200 characters, in the workspace and outside
+       it, with the system's own separators: the file's name and then its folder, as the Claude Code panel takes them
+       from the call's path, on the stand-in claude program (lib/claude-file-row-long-path.js). */
+    if (!real && step('claude-file-row-long-path')) await require('./lib/claude-file-row-long-path').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The number of a request card's answer level with the answer's first line when its words wrap, as the Claude Code
+       panel's new look places it, on a long command's card and an MCP tool's card 393 to 188 pixels wide in a dark and
+       a light theme on the stand-in claude program, and on the OpenCode page's card on the fake backend
+       (lib/claude-answer-number-top.js). */
+    if (!real && step('claude-answer-number-top')) await require('./lib/claude-answer-number-top').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The pointer and the keys taking turns over the menu of places of a Claude Code request, as the Claude Code panel's
+       new look has them: the row under the pointer lit, the keys moving on from it, Enter and Space picking it, in a
+       dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
+    if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The model button's name once a reply came from another model than the one picked: that model, until another is
+       picked, on the stand-in claude program (lib/claude-served-label.js). */
+    if (!real && step('claude-served-label')) await require('./lib/claude-served-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where the keys go in a Claude Code or OpenCode page's model menu, as in the Claude Code panel's: the model button
+       (or the filter box) keeps them, naming the lit row, Up and Down reach the Effort and Ultracode rows, Tab and
+       Shift+Tab go between the button and the slider and out of the menu, which closes, the lit row ringed, in a dark, a
+       light and a high contrast theme, on the stand-in claude program (lib/claude-model-menu-focus.js). */
+    if (!real && step('claude-model-menu-focus')) await require('./lib/claude-model-menu-focus').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Failed edits' and writes' rows: Failed in a pill at the head's right, the panel's sentence for why under it with
+       the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
+       and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
+    if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The corners of the rows of a Claude Code conversation's command menu, its sections' names and the lines between
+       them, and the version row at its foot, as Claude Code's panel draws them in its new look, in a dark, a light and
+       two high contrast themes, on the stand-in claude program (lib/claude-command-sections.js). */
+    if (!real && step('claude-command-sections')) await require('./lib/claude-command-sections').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A command the user changes on Claude Code's command card before allowing it: a text box ringed with the focus, a
        digit, Enter and Esc its own, the second answer gone while its rule does not cover the changed command, Yes running it as
        changed and the row saying so; the row under a long command putting the caret at its end; a command with a hidden

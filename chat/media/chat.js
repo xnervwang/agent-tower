@@ -2699,6 +2699,9 @@
   /* The unchanged lines an edit's or a write's row shows around its change on a Claude Code or OpenCode page, as the
      Claude Code panel's new look keeps them (claude-row-context.js). */
   const RX = AGENT !== 'Codex' && window.ClaudeRowContext ? window.ClaudeRowContext : null;
+  /* A failed edit's or write's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: Failed
+     at its right, its result's words above its change (claude-edit-failure.js). */
+  const EF = AGENT !== 'Codex' && window.ClaudeEditFailure ? window.ClaudeEditFailure : null;
   /* Where an MCP tool's question and what the second answer allows may wrap, as the panel's new look breaks a name
      (claude-name-breaks.js). */
   const NB = AGENT === 'Claude Code' && window.ClaudeNameBreaks ? window.ClaudeNameBreaks : null;
@@ -6777,9 +6780,13 @@
            or not, as the Claude Code panel's row of a Write's text does (WF.linesWord, claude-write-lines.css). */
         const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
         entry.state.classList.toggle('write-lines', !!lines);
+        /* A failed edit's or write's row says Failed at its right, as the Claude Code panel's new look does. */
+        const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
+        entry.state.classList.toggle('ef-word', !!failedWord);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
+        else if (failedWord) entry.state.textContent = failedWord;
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
@@ -6945,6 +6952,8 @@
         }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
+        /* A failed edit's or write's words go above its change (claude-edit-failure.js), before the line below may fold them. */
+        if (EF) EF.paint(entry, item, AGENT);
         /* A failed call whose words are for the model folds them under the Claude Code panel's line (claude-tool-notes.js). */
         if (AGENT === 'Claude Code' && window.ClaudeToolNotes) window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) });
         /* A command the user changed on its card ran in place of the call's own, which the row shows: a line says so over
@@ -9216,7 +9225,7 @@
       modelSel.dataset.current = h.model.id;
       paintModelBtn(false);
       if (!modelMenu.hidden) renderModelMenu();
-    }
+    } else if (MN && MN.servedKey(h.served) !== (modelSel.dataset.served || '')) paintModelBtn(!lastModels);
 
     paintQueued(h);
 
@@ -10837,9 +10846,24 @@
      itself, as the Claude Code panel's model menu passes over its list; with the Effort label passed over too (renderEffort),
      one Tab from the menu reaches the effort slider. */
   if (AGENT !== 'Codex') modelList.tabIndex = -1;
+  /* On a Claude Code or OpenCode page the keys stay where they are while the menu is open (media/model-menu-focus.js),
+     as the Claude Code panel's model button keeps them: on the model button, a combobox named as the panel's that names
+     the lit row of the list, or on an OpenCode page in the filter box; the menu is no dialog of its own. */
+  const MF = AGENT !== 'Codex' && window.ModelMenuFocus ? window.ModelMenuFocus : null;
+  const keyHolder = () => (modelFilter.hidden ? modelSel : modelFilter);
+  if (MF) {
+    modelMenu.removeAttribute('role');
+    modelMenu.removeAttribute('aria-label');
+    modelList.id = 'modelList';
+    keyHolder().setAttribute('role', 'combobox');
+    if (modelFilter.hidden) modelSel.setAttribute('aria-label', 'Switch model or effort');
+    else { modelFilter.setAttribute('aria-autocomplete', 'list'); modelFilter.setAttribute('aria-expanded', 'true'); }
+  }
   /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
   const modelTitle = el('div', 'model-menu-title', 'Model');
   const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
+  /* The list is named by it, as the panel's list by its header. */
+  if (MF) { modelTitle.id = 'modelTitle'; modelList.setAttribute('aria-labelledby', 'modelTitle'); }
   /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is, or
      when Default is the conversation's choice (composer.js claudeCurrent). */
   const menuCurrent = () => {
@@ -10868,7 +10892,12 @@
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
-    const named = MN ? MN.pillName(known || MN.defaultFor(models.list, current)) : '';
+    const row = MN ? known || MN.defaultFor(models.list, current) : null;
+    /* After a reply from another model, the model it came from, as the Claude Code panel's pill names it then, unless a
+       model was picked since (activateModelRow). */
+    if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
+    const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
+    const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
     const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
@@ -10884,8 +10913,12 @@
   /* The efforts under the model list, the current one lit (effortSteps). A Codex page's are the stops of Codex's slider
      by Codex's names, with Codex's Persistent after them (codex-chrome.js effortRow). */
   const effortBox = el('div', 'model-effort-box');
-  effortBox.setAttribute('role', 'group');
-  effortBox.setAttribute('aria-label', 'Effort');
+  /* A group on a Codex page; on another page's the Effort row is a row of the list and the slider, named Effort, stands
+     alone, as the panel's. */
+  if (!MF) {
+    effortBox.setAttribute('role', 'group');
+    effortBox.setAttribute('aria-label', 'Effort');
+  }
   modelMenu.appendChild(effortBox);
   const effortShown = () => { const e = effortNow(); return CH ? CH.effortRow(e) : e; };
   function renderEffort() {
@@ -10901,6 +10934,9 @@
     /* No stop of Tab beside the slider, as the panel's Effort row, a row of the menu and no button, is none. */
     if (ES) label.tabIndex = -1;
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
+    /* Where the levels are a slider (a Claude Code or OpenCode page), a row of the list to the keys and a screen reader,
+       as the panel's Effort row is (modelRows). */
+    if (ES) label.setAttribute('role', 'option');
     effortBox.title = e.fixed || '';
     /* A slider that had the focus has it again once drawn with the level its keys took. */
     const was = document.activeElement;
@@ -10962,8 +10998,11 @@
   const SLASH_SWITCHES = Object.freeze({ ultracode: { name: 'ultracode', icon: 'rocket' }, thinking: { name: 'thinking', icon: 'lightbulb' },
     switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
   const switchBox = el('div', 'model-switch-box');
-  switchBox.setAttribute('role', 'group');
-  switchBox.setAttribute('aria-label', 'Model switches');
+  /* A group on a Codex page; on another page's its rows are rows of the list (modelRows). */
+  if (!MF) {
+    switchBox.setAttribute('role', 'group');
+    switchBox.setAttribute('aria-label', 'Model switches');
+  }
   modelMenu.appendChild(switchBox);
   function switchesNow() {
     return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
@@ -10980,6 +11019,9 @@
       row.type = 'button';
       row.dataset.option = o.id;
       row.setAttribute('role', 'switch');
+      /* On a Claude Code or OpenCode page a row of the list, checked or not, that the keys light and no stop of Tab, as
+         the panel's Ultracode row (modelRows). */
+      if (MF) { row.setAttribute('role', 'option'); row.tabIndex = -1; }
       row.setAttribute('aria-checked', on ? 'true' : 'false');
       /* Only the name, as the Claude Code panel's model menu has it; what the switch does is its tooltip. */
       const words = el('span', 'model-switch-words');
@@ -10991,11 +11033,14 @@
       return row;
     }));
   }
-  switchBox.addEventListener('click', (e) => {
-    const row = e.target.closest('button.model-switch');
-    if (!row) return;
+  /* A switch's row clicked, or taken with Enter or Space while lit (activateModelRow), asks for the other value. */
+  function flipSwitch(row) {
     const o = switchesNow().find((x) => x.id === row.dataset.option);
     if (o) api.postMessage({ type: 'setOption', id: o.id, value: o.value === 'on' ? 'off' : 'on' });
+  }
+  switchBox.addEventListener('click', (e) => {
+    const row = e.target.closest('button.model-switch');
+    if (row) flipSwitch(row);
   });
 
   function applyModels(m) {
@@ -11097,13 +11142,20 @@
     markModel();
   }
 
-  const modelRows = () => [...modelMenu.querySelectorAll('.model-action, .model-row, .model-variant')].filter((r) => !r.closest('[hidden]'));
+  /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
+     go on to its Effort and Ultracode rows. */
+  const ROWS = MF ? '.model-action, .model-row, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-row, .model-variant';
+  const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
+  /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
+     lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */
+  const nameLit = (rows = modelRows()) => { if (MF) MF.mark({ rows, index: modelIndex, holder: keyHolder(), list: modelList, open: !modelMenu.hidden }); };
 
   /* Only the list scrolls to the highlighted row: scrollIntoView would move the page too. */
   function markModel() {
     const rows = modelRows();
     modelIndex = Math.max(0, Math.min(modelIndex, rows.length - 1));
     rows.forEach((r, i) => r.classList.toggle('active', i === modelIndex));
+    nameLit(rows);
     const a = rows[modelIndex];
     if (!a || !modelList.contains(a)) return;
     /* The first row lit shows the list from its top, with what heads it. */
@@ -11136,7 +11188,8 @@
     const i = modelRows().findIndex((r) => r.dataset.modelId === current || (r.dataset.action === 'default' && r.classList.contains('current')));
     modelIndex = i >= 0 ? i : 0;
     markModel();
-    (modelFilter.hidden ? modelMenu : modelFilter).focus();
+    /* A Claude Code page's model button keeps the keys, as the panel's. */
+    (MF ? keyHolder() : modelFilter.hidden ? modelMenu : modelFilter).focus();
   }
 
   function closeModels(refocus) {
@@ -11144,6 +11197,7 @@
     modelMenu.hidden = true;
     if (CH) CH.modelsClosed();
     modelSel.setAttribute('aria-expanded', 'false');
+    if (MF) markModel();
     if (refocus) input.focus();
   }
 
@@ -11157,8 +11211,19 @@
 
   function activateModelRow(row) {
     if (!row) return;
+    /* The Effort row takes the next level and a switch's row its other value, the menu staying open, as the panel's. */
+    if (row.classList.contains('model-effort-label')) {
+      const now = effortShown();
+      const next = now ? C.nextEffort(now) : '';
+      if (next) pickEffort(next);
+      return;
+    }
+    if (row.classList.contains('model-switch')) { flipSwitch(row); return; }
     if (row.dataset.family) { toggleFamily(row.dataset.family); return; }
     closeModels(true);
+    /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
+       the next reply, as the Claude Code panel's pick does (paintModelBtn). */
+    if (MN && row.dataset.modelId) { modelSel.dataset.servedOff = MN.servedKey(head && head.served); paintModelBtn(!lastModels); }
     if (row.dataset.action === 'reload') {
       paintModelBtn(true);
       api.postMessage({ type: 'reloadModels' });
@@ -11197,9 +11262,11 @@
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !modelFilter.value && row && row.dataset.family) {
       e.preventDefault();
       toggleFamily(row.dataset.family, e.key === 'ArrowRight');
-    } else if (ES && modelFilter.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden && (!row || row.classList.contains('current'))) {
-      /* In a list with no filter box (a Claude Code page's) Left and Right with the model in use lit move the effort, as
-         the panel passes them to its slider, and a screen reader is told the level; in the box they move the caret. */
+    } else if (ES && modelFilter.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !effortBox.hidden
+      && (!row || row.classList.contains('current') || row.classList.contains('model-effort-label'))) {
+      /* In a list with no filter box (a Claude Code page's) Left and Right with the model in use or the Effort row lit
+         move the effort, as the panel passes them to its slider, and a screen reader is told the level; in the box they
+         move the caret. */
       stepEffortByKey(e, pickEffort);
     }
   };
@@ -11215,7 +11282,28 @@
     sayToReader(`Effort ${ES.nameAt(now, now.values.findIndex((v) => v.value === to))}`);
   }
   modelFilter.addEventListener('keydown', modelKeys);
-  if (modelFilter.hidden) modelMenu.addEventListener('keydown', modelKeys);
+  /* A Codex page's menu takes the keys pressed in it. A Claude Code page's takes those pressed on the model button, which
+     keeps them, and of those pressed in the menu the ones its slider leaves to it, Escape, as the panel's
+     (media/model-menu-focus.js menuKey); Space there takes the lit row as Enter does. They are taken where they are
+     pressed, before the page's own Esc stops the turn. */
+  if (modelFilter.hidden && !MF) modelMenu.addEventListener('keydown', modelKeys);
+  else if (modelFilter.hidden) {
+    const menuKeys = (e) => {
+      if (modelMenu.hidden || e.isComposing || e.keyCode === 229) return;
+      if (e.key === ' ' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault();
+        if (!e.repeat) activateModelRow(modelRows()[modelIndex]);
+        return;
+      }
+      modelKeys(e);
+    };
+    modelSel.addEventListener('keydown', menuKeys);
+    modelMenu.addEventListener('keydown', (e) => { if (MF.menuKey(e, { menu: modelMenu, own: effortBox })) menuKeys(e); });
+    document.addEventListener('keydown', (e) => { if (e.target === document.body) menuKeys(e); }, true);
+  }
+  /* Tab from the model button to the menu's first stop and from its last on past the button, Shift+Tab from its first
+     back to the button; the menu shut once the focus goes anywhere but the menu, the button and the message box. */
+  if (MF) MF.wire({ doc: document, pill: modelSel, menu: modelMenu, area: dock, isOpen: () => !modelMenu.hidden, close: () => closeModels(false), keep: (to) => to === input });
   /* A click in the list keeps the focus in the filter, or in the menu with no filter, so the keys go on working. */
   modelMenu.addEventListener('mousedown', (e) => { if (e.target !== modelFilter) e.preventDefault(); });
   modelMenu.addEventListener('click', (e) => activateModelRow(e.target.closest('.menu-item')));
@@ -11227,7 +11315,7 @@
   if (AGENT !== 'Codex' && window.ClaudePointerLeads) {
     window.ClaudePointerLeads.leadLists(document, [
       { el: menuEl, rows: () => [...menuEl.querySelectorAll('.menu-item[data-index]')], pick: (row) => { if (menu) menu.index = Number(row.dataset.index); } },
-      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); } },
+      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); nameLit(); } },
     ]);
   }
 
@@ -12058,6 +12146,10 @@
      here (one typed with words after it still goes to the program). An entry of the page's own replaces the host's
      of its name. */
   let hostCommands = [];
+  /* The version of the agent's program the 'commands' message gives, which a Claude Code or OpenCode page writes at the
+     foot of its command menu (media/claude-version-row.js); '' until the program has said it. */
+  let programVersion = '';
+  const VR = AGENT !== 'Codex' && window.ClaudeVersionRow ? window.ClaudeVersionRow : null;
   /* The / list stays open for the options a switch flipped in it brings. */
   let keepSlashOpen = false;
   /* Claude Code's Slash commands dialog (claude-slash-dialog.js), which /help and the command menu's Customize > Slash
@@ -12297,6 +12389,9 @@
     /* Codex's composer says so in its own words. */
     if (!rows.length && menu.kind === 'slash' && CH) rows.push(el('div', 'menu-empty', 'No commands'));
     if (!rows.length && menu.kind === 'skill') rows.push(el('div', 'menu-empty', 'No skills or apps found'));
+    /* With nothing after the slash, the program's version at the foot of the list, as Claude Code's panel ends it. */
+    const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, agent: AGENT, version: programVersion }, el) : null;
+    if (foot) rows.push(foot);
     if (menu.kind === 'review') {
       /* Codex's page heads no branches with nothing under them: the heading shows over the branches, or over Loading
          branches… or Unable to load branches. */
@@ -13813,6 +13908,7 @@
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
+      programVersion = typeof m.version === 'string' ? m.version : '';
       if (!ctxBox.hidden) fillCtxBox();
       /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
       if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }

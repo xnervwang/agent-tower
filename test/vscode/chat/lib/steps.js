@@ -256,6 +256,13 @@ const NEEDS = {
   'claude-menu-hover': [],
   'claude-bypass-ring': [],
   'claude-switch-on': [],
+  'claude-file-row-long-path': [],
+  'claude-answer-number-top': [],
+  'claude-place-menu-rove': [],
+  'claude-served-label': [],
+  'claude-model-menu-focus': [],
+  'claude-edit-failure': [],
+  'claude-command-sections': [],
   'claude-command-edit': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

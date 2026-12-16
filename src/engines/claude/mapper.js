@@ -96,7 +96,8 @@
  * declined or stopped it, or accepted a plan or kept the model planning; a WebFetch call's says whether it got the page
  * (`fetched`, fetchedOf()); an Edit's gives the lines it changed, numbered as in the file (`display.patch`,
  * edit-patch.js); a failed call's says when its words are advice to the model or its input did not fit the tool
- * (`forClaude`, `invalidInput`, forClaudeOf()).
+ * (`forClaude`, `invalidInput`, forClaudeOf()), and why a file tool turned it down (`fileRefusal`, with `inputChanged`
+ * when the call ran with input other than its own, failureOf()).
  *
  * The blocks of the editor's own that Claude Code's panel puts before the user's words (the file open in the editor,
  * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
@@ -249,17 +250,19 @@ function resultMetaOf(list, id) {
 /*
  * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
  * makes it: the transcript keeps why the call did not run as toolDenialKind, how it ended as toolCallEnded, the remedy
- * as toolResultRemedy, the invalid input as toolInputInvalid, a plugin's rewrite as toolResultRewritten and changed
- * input as executedInput. null when the record says none of these.
+ * as toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
+ * rewrite as toolResultRewritten and changed input as executedInput. null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
   const rewritten = !!rec.toolResultRewritten;
   const remedy = !rewritten && rec.toolResultRemedy && typeof rec.toolResultRemedy === 'object' ? rec.toolResultRemedy : null;
+  const refusal = !rewritten && rec.toolResultFileRefusal && typeof rec.toolResultFileRefusal === 'object' ? rec.toolResultFileRefusal : null;
   const entry = {
     ...(typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { non_execution_kind: rec.toolDenialKind } : {}),
     ...(typeof rec.toolCallEnded === 'string' && rec.toolCallEnded ? { call_ended: rec.toolCallEnded } : {}),
     ...(remedy ? { remedy } : {}),
+    ...(refusal ? { file_refusal: refusal } : {}),
     ...(rec.toolInputInvalid === true && !rewritten ? { input_invalid: true } : {}),
     ...(rewritten ? { rewritten_by_plugin: true } : {}),
     ...(rec.executedInput !== undefined && rec.executedInput !== null ? { input_changed: true } : {}),
@@ -282,6 +285,36 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
   const advice = !!e.remedy && typeof e.remedy === 'object' && e.remedy.kind === 'advice_to_claude' && (invalid || !SHELL_TOOLS.has(tool));
   if (!advice && !invalid) return null;
   return { ...(advice ? { forClaude: true } : {}), ...(invalid ? { invalidInput: true } : {}) };
+}
+
+/* The reasons the program gives for a file tool turning a call down (file_refusal in tool_result_meta). */
+const FILE_REFUSALS = new Set(['changed_since_read', 'not_read', 'text_not_found', 'text_repeated', 'no_change', 'file_not_found',
+  'folder_not_found', 'path_not_found', 'too_large', 'part_too_large', 'is_folder', 'not_text']);
+
+/*
+ * Why a file tool turned the call down, by the program's entry for it in tool_result_meta (`entry`), for a page to say
+ * in a sentence as Claude Code's panel does: { reason }, with `matches` for a text found more than once, `bytes` for a
+ * file too large and `suggestion` where the program names a path it may have meant. null for a reason not known, or one
+ * without the figure it needs.
+ */
+function fileRefusalOf(entry) {
+  const f = entry && typeof entry === 'object' && entry.file_refusal && typeof entry.file_refusal === 'object' ? entry.file_refusal : null;
+  const reason = f && typeof f.reason === 'string' && FILE_REFUSALS.has(f.reason) ? f.reason : '';
+  if (!reason) return null;
+  if (reason === 'text_repeated') return Number.isSafeInteger(f.matches) && f.matches > 1 ? { reason, matches: f.matches } : null;
+  if (reason === 'too_large') return Number.isSafeInteger(f.bytes) && f.bytes >= 0 ? { reason, bytes: f.bytes } : null;
+  if (/_not_found$/.test(reason) && typeof f.suggestion === 'string') return { reason, suggestion: f.suggestion };
+  return { reason };
+}
+
+/* What a failed call's row says of why it failed, by the program's entry for it (`entry`): the file tool's refusal
+   (fileRefusalOf) as `fileRefusal`, and `inputChanged` when the call ran with input other than its own. null for a
+   result that did not fail, or an entry that says neither. */
+function failureOf(entry, isError) {
+  if (!isError || !entry || typeof entry !== 'object') return null;
+  const refusal = fileRefusalOf(entry);
+  const out = { ...(refusal ? { fileRefusal: refusal } : {}), ...(entry.input_changed === true ? { inputChanged: true } : {}) };
+  return Object.keys(out).length ? out : null;
 }
 
 /*
@@ -1199,7 +1232,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const entry = resultMetaOf(msg.tool_result_meta, id);
       const notes = forClaudeOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
       if (notes) Object.assign(ev, notes);
-      /* A call that ran with input other than its own, a command the user changed before allowing it. */
+      /* Why a file tool turned the call down (failureOf()), which its row says in a sentence. */
+      const why = failureOf(resultMetaOf(msg.tool_result_meta, id), ev.isError);
+      if (why) Object.assign(ev, why);
+      /* A call that ran with input other than its own, failed or not: a command the user changed before allowing it. */
       if (entry && entry.input_changed === true) ev.inputChanged = true;
       /* Whether a WebFetch call got the page (fetchedOf()), which its row says. */
       if (toolNames.get(id) === 'WebFetch' && !ev.isError) {
@@ -1528,4 +1564,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta };
+  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf };

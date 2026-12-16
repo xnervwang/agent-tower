@@ -354,8 +354,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
   color: var(--at-ink-read);
   box-shadow: inset 0 0 0 1px transparent;
 }
+/* The number stands at the top of the answer, level with its first line when the words wrap, as the panel places it
+   at the button's top padding; the words, Esc and the arrow keep to the middle. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]::before {
   flex: none;
+  align-self: flex-start;
   width: 16px;
   min-width: 16px;
   text-align: center;

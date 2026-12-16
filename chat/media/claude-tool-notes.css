@@ -3,13 +3,14 @@
    All rights reserved. */
 
 /* The line of claude-tool-notes.js over a failed call whose words are for the model, as the Claude Code panel's new
-   look draws it: under the call's name while the row is open, small, in the text's colour, an arrow in the description
-   colour after it that turns down once the words are shown. The words come first in the row's box, with no OUT label
-   in sight (a screen reader still reads it), and a rule between them and the call's input. A box with nothing in sight
-   while the words are folded is not drawn. */
+   look draws it: 2px under the call's name while the row is open, at 12/13 of the chat's text, in the panel's text
+   colour (claude-look.css --cc-primary), an arrow in its quiet colour after it that turns down once the words are shown.
+   Pointed at, the line keeps its colour. The words come first in the row's box, with no OUT label in sight (a screen
+   reader still reads it), and a rule between them and the call's input. A box with nothing in sight while the words
+   are folded is not drawn. */
 .tool > .cn-why {
-  margin-top: 8px;
-  font-size: var(--small);
+  margin-top: 2px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 .tool:not(.open) > .cn-why, .tool > .cn-why[hidden] {
   display: none;
@@ -25,13 +26,22 @@
   border: 0;
   padding: 0;
   font: inherit;
-  color: var(--vscode-foreground);
+  color: var(--cc-primary, var(--vscode-foreground));
   text-align: start;
   cursor: pointer;
   user-select: none;
 }
-.tool .cn-why-btn:hover {
-  color: var(--vscode-textLink-activeForeground, var(--vscode-foreground));
+/* Its words are underlined 2px below them while the line is pointed at; in a high contrast theme always, at three
+   quarters of their colour until then. */
+.tool .cn-why-words {
+  text-decoration: underline transparent;
+  text-underline-offset: 2px;
+}
+.tool .cn-why-btn:hover .cn-why-words {
+  text-decoration-color: currentColor;
+}
+body.vscode-high-contrast .tool .cn-why-btn:not(:hover) .cn-why-words {
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
 }
 .tool .cn-why-btn:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
@@ -44,7 +54,7 @@
   display: inline-block;
   vertical-align: -2px;
   margin: 0 -2px 0 3px;
-  color: var(--muted);
+  color: var(--cc-quiet, var(--muted));
 }
 .tool .cn-why-btn[aria-expanded="true"] .cn-why-chev::before {
   transform: rotate(90deg);

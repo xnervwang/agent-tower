@@ -119,11 +119,17 @@ const STYLES = Object.freeze([
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
+  /* The lit row of the model menu of a Claude Code or OpenCode page and the model button while it names it, after
+     chat.css, claude-look.css, effort-slider.css and claude-model-pill.css, whose rules for them it adds to. */
+  ['media', 'model-menu-focus.css'],
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
+  /* A failed edit's or write's row on a Claude Code or OpenCode page, after chat.css, claude-tool-notes.css and
+     claude-error-ink.css, whose rules for the row's boxes it adds to and whose error ink it takes. */
+  ['media', 'claude-edit-failure.css'],
   /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
      rules for a row's ends it replaces. */
   ['media', 'claude-command-rows.css'],
@@ -141,6 +147,9 @@ const STYLES = Object.freeze([
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
+  /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
+     rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
+  ['media', 'claude-command-sections.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -165,6 +174,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-signs.js'],
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
+  ['media', 'claude-edit-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
   ['media', 'claude-search-row.js'],
@@ -179,6 +189,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'side-question.js'],
   ['media', 'claude-find.js'],
   ['media', 'effort-slider.js'],
+  ['media', 'model-menu-focus.js'],
   ['media', 'bookmarks-panel.js'],
   ['media', 'learn.js'],
   ['media', 'subagent-unread.js'],
@@ -211,6 +222,8 @@ const SCRIPTS = Object.freeze([
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
   ['media', 'claude-pointer-leads.js'],
+  /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
+  ['media', 'claude-version-row.js'],
   ['media', 'claude-command-edit.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
