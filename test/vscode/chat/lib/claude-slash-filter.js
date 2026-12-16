@@ -11,7 +11,7 @@
  * with the theme's colours as the page resolves them, a channel off by one at most and lengths by half a pixel:
  *
  *   filter    no fill of its own, but black at .19 in a dark theme (the dialog's own well); 3px over and under its
- *             words on lines 1.4 high inside a 1px edge, 26.19px high at 13px
+ *             words on lines 1.4 high inside a 1px edge, 26.19px high at 13px, and not squeezed by the list under it
  *   box       white 40% over the editor's background in a light theme, in the side bar too (not over the side bar's);
  *             the page's background .05 lighter, at least .195, in a dark one; the page's background in high contrast
  *
@@ -66,7 +66,8 @@ function readSlash() {
   if (filter) {
     const f = getComputedStyle(filter), r = filter.getBoundingClientRect();
     out.filter = { bg: rgba(f.backgroundColor), bgText: f.backgroundColor, h: r.height, padTop: f.paddingTop, padBottom: f.paddingBottom,
-      edgeTop: f.borderTopWidth, edgeBottom: f.borderBottomWidth, size: parseFloat(f.fontSize), line: parseFloat(f.lineHeight), focused: document.activeElement === filter };
+      edgeTop: f.borderTopWidth, edgeBottom: f.borderBottomWidth, size: parseFloat(f.fontSize), line: parseFloat(f.lineHeight), shrink: f.flexShrink,
+      focused: document.activeElement === filter };
     out.box = { bg: rgba(getComputedStyle(box).backgroundColor), bgText: getComputedStyle(box).backgroundColor };
   }
   probe.remove();
@@ -136,9 +137,9 @@ async function run(t) {
       check(same(x.filter.bg, fill), `(${where}, ${name}) the filter is filled with ${name === 'dark' ? "black at .19, the dialog's own well" : 'nothing'}, as the panel's`,
         { got: x.filter.bgText, want: fill });
       const words = x.filter.line;
-      check(x.filter.padTop === '3px' && x.filter.padBottom === '3px' && x.filter.edgeTop === '1px' && x.filter.edgeBottom === '1px'
+      check(x.filter.padTop === '3px' && x.filter.padBottom === '3px' && x.filter.edgeTop === '1px' && x.filter.edgeBottom === '1px' && x.filter.shrink === '0'
         && Math.abs(words - x.filter.size * 1.4) <= 0.05 && Math.abs(x.filter.h - (words + 8)) <= 0.5 && (x.filter.size !== 13 || Math.abs(x.filter.h - 26.19) <= 0.5),
-      `(${where}, ${name}) the filter is ${words + 8}px high: 3px over and under its words on lines 1.4 high, inside a 1px edge (26.19px at 13px, as the panel's)`, x.filter);
+      `(${where}, ${name}) the filter is ${words + 8}px high: 3px over and under its words on lines 1.4 high, inside a 1px edge (26.19px at 13px, as the panel's), and the list under it does not squeeze it`, x.filter);
       const ground = name === 'light' ? x.want.overEditor : name === 'dark' ? x.want.lifted : x.want.ground;
       const says = name === 'light' ? "white 40% over the editor's background" : name === 'dark' ? "the page's background .05 lighter" : "the page's background";
       check(same(x.box.bg, ground) && (name !== 'light' || where === 'tab' || (!same(x.editor, x.side) && !same(x.box.bg, x.want.overSide))),

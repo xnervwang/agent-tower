@@ -8,7 +8,7 @@
  * panel's new look draws its dialog's search field (media/claude-look.css): the filter has no fill of its own in a
  * light or a high contrast theme and the dialog's own well in a dark one, the panel's scrim at .19, wherever the page
  * is, and not the page's well; it is 26px high at the usual text size, 3px over and under its words inside a 1px
- * edge; the dialog stands on the panel's raised surface, which a light theme works out from the editor's background,
+ * edge, however long the list under it; the dialog stands on the panel's raised surface, which a light theme works out from the editor's background,
  * in the side bar too. A Codex page keeps the filter of claude-extras.css.
  *
  * The cascade is worked out from the page's own sheets alone, in the order the page loads them, for the page's root,
@@ -237,11 +237,15 @@ function longhands(name, value) {
     }
     case 'border-width': { const [t, , b] = four(words); return { 'border-top-width': t, 'border-bottom-width': b }; }
     case 'border-style': return words.every((w) => w === 'none' || w === 'hidden') ? { 'border-top-width': '0px', 'border-bottom-width': '0px' } : {};
-    case 'min-height': case 'height': case 'line-height': case 'box-sizing': return { [name]: value };
+    case 'flex': {
+      const numbers = words.filter((w) => /^[\d.]+$/.test(w));
+      return { 'flex-shrink': value === 'none' ? '0' : ['auto', 'initial'].includes(value) ? '1' : numbers[1] ?? '1' };
+    }
+    case 'flex-shrink': case 'min-height': case 'height': case 'line-height': case 'box-sizing': return { [name]: value };
     default: return name.startsWith('--') ? { [name]: value } : {};
   }
 }
-const READ = ['background', 'padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width', 'min-height', 'height', 'line-height', 'box-sizing'];
+const READ = ['background', 'padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width', 'min-height', 'height', 'line-height', 'box-sizing', 'flex-shrink'];
 const CUSTOM = ['--at-raised', '--at-bg', '--page-bg', '--cc-scrim', '--cc-well'];
 
 /* The page's rules in the order it loads them, each with its selector read and the longhands its declarations set. */
@@ -370,12 +374,15 @@ test('the filter has no fill of its own in a light or high contrast theme, and t
   assert.equal(dark.value, 'rgb(from var(--cc-scrim) r g b / .19)', 'the dark one is the panel\'s scrim at .19, as the panel\'s dialog lays its well');
 });
 
-test('the filter is 26px high at the usual text size: 3px over and under its words on lines 1.4 high, inside a 1px edge', () => {
+test('the filter is 26px high at the usual text size: 3px over and under its words on lines 1.4 high, inside a 1px edge, however long the list under it', () => {
   every(({ agent, place, theme }, p) => {
     const at = (prop) => computed(p.filter, prop);
     const where = `${agent}, ${place}, ${theme}`;
     assert.deepEqual([at('padding-top'), at('padding-bottom'), at('border-top-width'), at('border-bottom-width'), at('line-height'), at('min-height'), at('box-sizing')],
       ['3px', '3px', '1px', '1px', '1.4', '26px', 'border-box'], where);
+    /* The box lays out what is in it in a column, and a list longer than the box has room for would squeeze the filter
+       down to its least height. */
+    assert.equal(at('flex-shrink'), '0', `${where}: the list under it does not squeeze it`);
     assert.equal(at('height'), null, `${where}: no rule sets its height`);
     const h = Math.max(parseFloat(at('min-height')), TEXT * parseFloat(at('line-height')) + 3 + 3 + 1 + 1);
     assert.ok(Math.abs(h - 26.19) <= 0.5, `${where}: ${h}px, as the panel's 26.19px`);

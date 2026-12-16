@@ -882,10 +882,10 @@ body:not(.vscode-high-contrast):not([data-agent="Codex"]) .cl-cover :is(.cl-expo
   box-shadow: inset 0 0 0 1px var(--at-main-button-hover);
 }
 /* Slash commands: 600px wide as the panel's, on its raised surface, which a light theme works out from the editor's
-   background in the side bar too; its filter 26px high, 3px over and under its words, filled with nothing but the
-   dialog's own well in a dark theme (the panel's scrim at .19) rather than the page's, an accent edge with the focus;
-   each command 4px over and under, its name in a medium weight in the read ink, its line at 12/13 of the words on
-   lines 1.4 high in the dialog's quiet ink. */
+   background in the side bar too; its filter 26px high, 3px over and under its words, however long the list under it,
+   filled with nothing but the dialog's own well in a dark theme (the panel's scrim at .19) rather than the page's, an
+   accent edge with the focus; each command 4px over and under, its name in a medium weight in the read ink, its line
+   at 12/13 of the words on lines 1.4 high in the dialog's quiet ink. */
 body:not([data-agent="Codex"]) .cl-dialog-box.cl-slash-box {
   width: min(600px, calc(100vw - 32px));
 }
@@ -893,6 +893,7 @@ body.vscode-light:not([data-agent="Codex"]) .cl-dialog-box.cl-slash-box {
   --at-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background));
 }
 body:not([data-agent="Codex"]) .cl-slash-box .cl-search {
+  flex-shrink: 0;
   min-height: 26px;
   padding-block: 3px;
   background: transparent;
