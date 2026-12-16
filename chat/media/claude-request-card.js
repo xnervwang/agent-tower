@@ -417,9 +417,9 @@
    * for a tip (room(true)), each place's label carries its tip (data-tip, data-tip-on-keys); without room none does and
    * no tip shows. A tip shows half a second after the pointer last moved on a label, or after Up or Down moved the focus
    * onto a row, at the side of the menu tipSide picks, as wide as its words up to the room there, level with the label
-   * (tipSpot). It goes with any key, a press of the pointer, the pointer leaving its label, the focus leaving the menu
-   * or the window, its label moving (moved()), and ten seconds after the keys showed it. `rows` are the menu's
-   * [{ button, label, tip }].
+   * (tipSpot). It goes with any key, a press of the pointer, the pointer leaving its label, the focus leaving a row,
+   * its label moving (moved()), and ten seconds after the keys showed it; openPlaceMenu puts it away (hide()) as the
+   * page's focus moves or its window loses the focus. `rows` are the menu's [{ button, label, tip }].
    */
   function placeTips({ doc, el, view, menu, host, rows }) {
     const box = el('div', 'cc-place-tip');
@@ -510,12 +510,7 @@
     host.addEventListener('pointerdown', hide);
     menu.addEventListener('keyup', keyup);
     menu.addEventListener('focusout', hide);
-    if (typeof view.addEventListener === 'function') view.addEventListener('blur', hide);
-    const stop = () => {
-      hide();
-      if (typeof view.removeEventListener === 'function') view.removeEventListener('blur', hide);
-    };
-    return { box, room, hide, moved, stop };
+    return { box, room, hide, moved, stop: hide };
   }
 
   let openMenu = null;
@@ -559,8 +554,9 @@
     const tip = placeTips({ doc, el, view, menu, host: cover, rows });
     let done = false;
     let watch = null;
-    const left = () => { if (!menu.contains(doc.activeElement)) close('', true); };
-    /* The focus moving in the page, and the window losing it, are watched while the menu is open. */
+    const left = () => { tip.hide(); if (!menu.contains(doc.activeElement)) close('', true); };
+    /* The focus moving in the page, and the window losing it, are watched while the menu is open; either puts a place's
+       tip away. */
     const watchFocus = (how) => {
       for (const [on, type] of [[doc, 'focusin'], [view, 'blur']]) if (typeof on[how] === 'function') on[how](type, left);
     };
