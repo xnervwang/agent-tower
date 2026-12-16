@@ -4,11 +4,9 @@
 
 'use strict';
 /*
- * The logo Agent Tower draws beside this extension's conversations (logoFiles): OpenCode's official logo, packed with
- * Agent Tower in a file for each theme (images/logos/). Claude Code's and Codex's conversations get the marks Agent
- * Tower draws for them (images/marks/<engine>.svg) as their logo while their official extension is not installed; read
- * as an SVG file, where currentColor has no theme to follow, a mark is copied into the extension's storage twice, once
- * in each default theme's icon colour, and rewritten only when it changes.
+ * The logo Agent Tower draws beside each agent's conversations (logoFiles): the agent's official logo, packed with
+ * Agent Tower (images/), a file for each theme, whether or not Claude Code's and Codex's official extensions are
+ * installed.
  *
  * A chat tab's icon (tabIcons) is its agent's official logo, packed with Agent Tower (images/logos/), with a dot for the
  * conversation's state, in the colours Claude Code Plus and Codex Plus use for their tabs: green while a turn runs, a
@@ -21,7 +19,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const COLORS = { light: '#424242', dark: '#c5c5c5' };
+const THEMES = Object.freeze(['light', 'dark']);
 /* A string is a filled dot; { ring } a ring of that colour, for the background state. */
 const DOTS = { working: '#22c55e', waiting: '#ef4444', background: { ring: '#22c55e' } };
 const TAB_STATES = ['stopped', 'working', 'waiting', 'background'];
@@ -36,6 +34,13 @@ const LOGOS = Object.freeze({
   opencode: Object.freeze({ files: Object.freeze({ light: 'opencode-light.svg', dark: 'opencode-dark.svg' }), ring: 2, box: true }),
 });
 const logoFile = (extensionPath, engine, theme) => path.join(extensionPath, 'images', 'logos', LOGOS[engine].files[theme]);
+/* The files beside an agent's conversations, by theme, under images/: its official logo; for Codex's in a dark theme
+   the white copy its restored tabs show (LOGOS.codex.dark). */
+const LOGO_FILES = Object.freeze({
+  claude: Object.freeze({ light: 'logos/claude.svg', dark: 'logos/claude.svg' }),
+  codex: Object.freeze({ light: 'logos/codex.svg', dark: 'tabs/codex-dark.svg' }),
+  opencode: Object.freeze({ light: 'logos/opencode-light.svg', dark: 'logos/opencode-dark.svg' }),
+});
 const BOX = 24;
 /* The dot on an official logo, at its top right: its radius and the gap cut round it, in the 24-unit box. */
 const LOGO_DOT = Object.freeze({ r: 5.5, gap: 1 });
@@ -81,32 +86,13 @@ function dotted(svg, dot, ring) {
 
 const prefixOf = (engine) => (!engine || engine === 'opencode' ? '' : `${engine}-`);
 
-/* { light, dark } file paths, or null when the logo cannot be read or the copies cannot be written: OpenCode's packed
-   files as they are, the mark of Claude Code or Codex in each theme's colour. */
-function logoFiles(extensionPath, storageDir, engine = 'opencode') {
-  if (!engine || engine === 'opencode') {
-    const files = { light: logoFile(extensionPath, 'opencode', 'light'), dark: logoFile(extensionPath, 'opencode', 'dark') };
-    return Object.values(files).every((f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }) ? files : null;
-  }
-  let svg;
-  try { svg = fs.readFileSync(path.join(extensionPath, 'images', 'marks', `${engine}.svg`), 'utf8'); } catch (_) { return null; }
-  const out = {};
-  try {
-    fs.mkdirSync(storageDir, { recursive: true });
-    for (const [theme, color] of Object.entries(COLORS)) {
-      const file = path.join(storageDir, `${prefixOf(engine)}logo-${theme}.svg`);
-      const body = svg.replace(/currentColor/g, color);
-      let old = null;
-      try { old = fs.readFileSync(file, 'utf8'); } catch (_) { /* not written yet */ }
-      if (old !== body) {
-        const tmp = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, body);
-        fs.renameSync(tmp, file);
-      }
-      out[theme] = file;
-    }
-  } catch (_) { return null; }
-  return out;
+/* { light, dark } paths of the packed files of `engine`'s logo (LOGO_FILES), or null for an engine with none or a file
+   that is not there. */
+function logoFiles(extensionPath, engine = 'opencode') {
+  const names = LOGO_FILES[engine || 'opencode'];
+  if (!names) return null;
+  const files = Object.fromEntries(THEMES.map((theme) => [theme, path.join(extensionPath, 'images', ...names[theme].split('/'))]));
+  return Object.values(files).every((f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }) ? files : null;
 }
 
 /* What the tab icons of `engine`'s conversations draw: { [state]: { light, dark } } of SVG text, or null when its
@@ -116,11 +102,11 @@ function tabDrawings(extensionPath, engine = 'opencode') {
   const logo = LOGOS[engine];
   if (!logo) return null;
   const svg = {};
-  try { for (const theme of Object.keys(COLORS)) svg[theme] = fs.readFileSync(logoFile(extensionPath, engine, theme), 'utf8'); } catch (_) { return null; }
+  try { for (const theme of THEMES) svg[theme] = fs.readFileSync(logoFile(extensionPath, engine, theme), 'utf8'); } catch (_) { return null; }
   const out = {};
   for (const state of TAB_STATES) {
     out[state] = {};
-    for (const theme of Object.keys(COLORS)) {
+    for (const theme of THEMES) {
       const themed = theme === 'dark' && logo.dark ? logo.dark(svg.dark) : svg[theme];
       if (state !== 'stopped') out[state][theme] = dotted(themed, DOTS[state], logo.ring);
       else out[state][theme] = logo.box ? boxed(themed) : themed;
@@ -129,7 +115,8 @@ function tabDrawings(extensionPath, engine = 'opencode') {
   return TAB_STATES.every((s) => out[s].light && out[s].dark) ? out : null;
 }
 
-/* { stopped, working, waiting, background }, each { light, dark } file paths; null on the same failures as logoFiles. */
+/* { stopped, working, waiting, background }, each { light, dark } file paths; null when the logo cannot be read or the
+   icons cannot be written. */
 function tabIcons(extensionPath, storageDir, engine = 'opencode') {
   const drawn = tabDrawings(extensionPath, engine);
   if (!drawn) return null;
@@ -138,7 +125,7 @@ function tabIcons(extensionPath, storageDir, engine = 'opencode') {
     fs.mkdirSync(storageDir, { recursive: true });
     for (const state of TAB_STATES) {
       out[state] = {};
-      for (const theme of Object.keys(COLORS)) {
+      for (const theme of THEMES) {
         const body = drawn[state][theme];
         const hash = crypto.createHash('sha256').update(body).digest('hex').slice(0, 10);
         const file = path.join(storageDir, `${prefixOf(engine)}tab-${state}-${theme}-${hash}.svg`);
@@ -165,4 +152,4 @@ function tabIconSets({ extensionPath, storageDir, uri }) {
   };
 }
 
-module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, dotted, COLORS, DOTS, TAB_STATES, LOGOS };
+module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, dotted, THEMES, DOTS, TAB_STATES, LOGOS };

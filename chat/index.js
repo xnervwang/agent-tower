@@ -3371,7 +3371,7 @@ function start(context, log, gate, channel, core) {
     planNotice: () => plan.planNotice(),
     logo: () => {
       if (logo === undefined) {
-        const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath);
+        const files = logoFiles(context.extensionPath);
         logo = files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
       }
       return logo;
@@ -3623,8 +3623,8 @@ function start(context, log, gate, channel, core) {
           const both = [codexUsedChanged.event(fn), codexCmds.onDidChangeWanted(fn)];
           return { dispose() { for (const d of both) d.dispose(); } };
         },
-        mark: (engine) => {
-          const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
+        logo: (engine) => {
+          const files = logoFiles(context.extensionPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
         },
         log });

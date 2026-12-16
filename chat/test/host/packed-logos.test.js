@@ -1,0 +1,123 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The agents' logos Agent Tower draws outside the chat tabs are their official logos packed with Agent Tower, as the
+ * tabs' are, whether or not Claude Code's and Codex's official extensions are installed: beside each conversation in
+ * the session list, its New bar and menus, the Conversations view and the chat pages' history list (src/host/logo.js
+ * logoFiles, the sources' logo), and in an empty page's wordmark and the rows of its latest conversations
+ * (src/ui/chat-panel.js AGENT_MARKS). The editor title bar's Codex buttons draw Codex's logo in one colour of each
+ * theme, as the title bar's icons are drawn, and its Agent Tower buttons Agent Tower's own icon. No drawing of Agent
+ * Tower's own for an agent is left in the package.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const REPO = path.join(ROOT, '..');
+const IMAGES = path.join(ROOT, 'images');
+const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
+const { logoFiles } = require('../../src/host/logo');
+const { createEngineSource, AGENTS } = require('../../src/host/engine-source');
+
+/* Codex's packed logo is black; a dark theme has it in white, as Codex's own dark logo is. */
+const CODEX = read(IMAGES, 'logos', 'codex.svg');
+const CODEX_WHITE = CODEX.replace(/fill="black"/g, 'fill="white"');
+const CODEX_PATH = /<path\s+d="([^"]+)"/.exec(CODEX)[1];
+const CLAUDE = read(IMAGES, 'logos', 'claude.svg');
+const CLAUDE_PATH = /<path d="([^"]+)"/.exec(CLAUDE)[1];
+const PACKED = {
+  claude: { light: path.join(IMAGES, 'logos', 'claude.svg'), dark: path.join(IMAGES, 'logos', 'claude.svg') },
+  codex: { light: path.join(IMAGES, 'logos', 'codex.svg'), dark: path.join(IMAGES, 'tabs', 'codex-dark.svg') },
+  opencode: { light: path.join(IMAGES, 'logos', 'opencode-light.svg'), dark: path.join(IMAGES, 'logos', 'opencode-dark.svg') },
+};
+
+/* Runs `fn` with every fs write recorded; gives [what fn gave, the paths written]. */
+function writes(fn) {
+  const seen = [];
+  const names = ['writeFileSync', 'renameSync', 'mkdirSync', 'copyFileSync'];
+  const was = Object.fromEntries(names.map((n) => [n, fs[n]]));
+  for (const n of names) fs[n] = (p, ...rest) => { seen.push(String(p)); return was[n].call(fs, p, ...rest); };
+  try { return [fn(), seen]; } finally { for (const n of names) fs[n] = was[n]; }
+}
+
+test("logoFiles gives each agent's official logo packed with Agent Tower, by theme, and writes nothing", () => {
+  const [got, written] = writes(() => ['claude', 'codex', 'opencode'].map((e) => logoFiles(ROOT, e)));
+  assert.deepEqual(got, [PACKED.claude, PACKED.codex, PACKED.opencode]);
+  assert.deepEqual(written, [], 'no copy in the extension\'s storage');
+  assert.deepEqual(logoFiles(ROOT), PACKED.opencode, 'OpenCode\'s when no agent is named');
+  assert.equal(read(PACKED.codex.dark), CODEX_WHITE, "Codex's in a dark theme is its packed logo in white, the file its restored tabs show");
+  assert.equal(logoFiles(ROOT, 'nobody'), null);
+  assert.equal(logoFiles(path.join(os.tmpdir(), 'no-such-extension-folder'), 'claude'), null);
+});
+
+/* A Claude Code or Codex source made with only what its logo needs; `installed` holds the official extensions VS Code
+   knows of, by id, each a folder with logos of its own. Gives { logo, asked }: the source's logo as file paths, and
+   the extension ids it asked VS Code for. */
+function sourceLogo(engine, installed) {
+  const asked = [];
+  const vscode = {
+    Uri: { file: (p) => ({ fsPath: p }) },
+    extensions: { getExtension: (id) => { asked.push(id); return installed[id] ? { id, extensionPath: installed[id] } : undefined; } },
+    workspace: { isTrusted: true },
+    window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } },
+  };
+  const s = createEngineSource(AGENTS.find((a) => a.engine === engine), {
+    vscode, log: () => {}, isChatTab: () => false, sessionOfUri: () => '', folders: () => [],
+    backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => '' },
+    manager: { has: () => false, snapshot: () => null, list: () => [], onDidChange: () => ({ dispose() {} }) },
+    logo: (e) => { const f = logoFiles(ROOT, e); return f ? { light: vscode.Uri.file(f.light), dark: vscode.Uri.file(f.dark) } : null; },
+  });
+  try {
+    const l = s.source.logo;
+    return { logo: l ? { light: l.light.fsPath, dark: l.dark.fsPath } : null, asked };
+  } finally { s.dispose(); }
+}
+
+test("Claude Code's and Codex's sources give their packed logos whether or not the official extensions are installed, and never look for them", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-official-'));
+  try {
+    for (const [id, files] of [['anthropic.claude-code', ['claude-logo.svg']], ['openai.chatgpt', ['blossom-black.svg', 'blossom-white.svg']]]) {
+      fs.mkdirSync(path.join(dir, id, 'resources'), { recursive: true });
+      for (const f of files) fs.writeFileSync(path.join(dir, id, 'resources', f), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#D946EF"/></svg>');
+    }
+    const installed = { 'anthropic.claude-code': path.join(dir, 'anthropic.claude-code'), 'openai.chatgpt': path.join(dir, 'openai.chatgpt') };
+    for (const engine of ['claude', 'codex']) {
+      const none = sourceLogo(engine, {});
+      const both = sourceLogo(engine, installed);
+      assert.deepEqual(none.logo, PACKED[engine], `${engine}: without the official extensions`);
+      assert.deepEqual(both.logo, PACKED[engine], `${engine}: with them installed`);
+      assert.deepEqual([...none.asked, ...both.asked], [], `${engine}: VS Code is asked for no extension`);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const SRC = read(ROOT, 'src', 'host', 'engine-source.js');
+  assert.doesNotMatch(SRC, /getExtension|anthropic\.claude-code|resources\/claude-logo|blossom/, 'engine-source.js looks for no official extension nor a file in one');
+  const INDEX = read(ROOT, 'index.js');
+  assert.match(INDEX, /\n {8}logo: \(engine\) => \{\n {10}const files = logoFiles\(context\.extensionPath, engine\);/, 'index.js gives the sources the packed logos');
+  assert.doesNotMatch(INDEX, /logoFiles\(context\.extensionPath, context\.globalStorageUri/, 'and keeps no copy of them in its storage');
+});
+
+test('the session list, the Conversations view and the history list draw the packed files', () => {
+  const { logoUri } = require('../../../src/session-list-view');
+  const { iconsFor } = require('../../../src/sourceicons');
+  for (const engine of ['claude', 'codex']) {
+    const files = logoFiles(ROOT, engine);
+    for (const theme of ['light', 'dark']) {
+      const uri = logoUri(files[theme]);
+      assert.equal(Buffer.from(uri.replace(/^data:image\/svg\+xml;base64,/, ''), 'base64').toString('utf8'), read(PACKED[engine][theme]), `${engine} ${theme}: a row's image in the session list and the history list`);
+    }
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-row-icons-'));
+  try {
+    const claude = iconsFor(logoFiles(ROOT, 'claude'), 'green', dir, null);
+    const codex = iconsFor(logoFiles(ROOT, 'codex'), 'red', dir, null);
+    assert.ok(read(claude.light).includes(CLAUDE_PATH) && read(claude.dark).includes(CLAUDE_PATH), "Claude Code's rows in the Conversations view");
+    assert.ok(read(codex.light).includes(`d="${CODEX_PATH}"`) && /fill="black"/.test(read(codex.light)) && /fill="white"/.test(read(codex.dark)),
+      "Codex's, black in a light theme and white in a dark one");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
