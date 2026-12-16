@@ -1254,6 +1254,7 @@ function start(context, log, gate, channel, core) {
     openItem.text = `$(comment-discussion) ${brand.displayName}`;
     openItem.tooltip = `Open ${brand.displayName} Chat`;
     openItem.command = `${brand.prefix}.openLastConversation`;
+    openItem.accessibilityInformation = { label: `${brand.displayName}, Open ${brand.displayName} Chat` };
     const paintOpenItem = () => { if (vscode.workspace.isTrusted !== false) openItem.show(); else openItem.hide(); };
     paintOpenItem();
     subs.push(openItem);

@@ -36,6 +36,8 @@ test('Open brings the chat tab used last back, else a restored tab, else starts 
 test('the status bar has Agent Tower at its right, which runs Open, shown once the workspace is trusted', () => {
   assert.match(INDEX, /const openItem = vscode\.window\.createStatusBarItem\(`\$\{brand\.prefix\}\.open`, vscode\.StatusBarAlignment \? vscode\.StatusBarAlignment\.Right : 2, 0\);/);
   assert.match(INDEX, /openItem\.text = `\$\(comment-discussion\) \$\{brand\.displayName\}`;\n\s*openItem\.tooltip = `Open \$\{brand\.displayName\} Chat`;\n\s*openItem\.command = `\$\{brand\.prefix\}\.openLastConversation`;/);
+  /* A screen reader says its name and what it does, as for ✻ Claude Code, rather than the icon's name before them. */
+  assert.match(INDEX, /openItem\.accessibilityInformation = \{ label: `\$\{brand\.displayName\}, Open \$\{brand\.displayName\} Chat` \};/);
   assert.match(INDEX, /const paintOpenItem = \(\) => \{ if \(vscode\.workspace\.isTrusted !== false\) openItem\.show\(\); else openItem\.hide\(\); \};/);
   assert.match(INDEX, /subs\.push\(vscode\.workspace\.onDidGrantWorkspaceTrust\(paintOpenItem\)\);/);
 });
