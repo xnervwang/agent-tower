@@ -771,10 +771,12 @@ function createEngine(ctx = {}) {
   };
   /*
    * Conversation `c` is in auto mode as the default (autoByDefault()): its autoMode() says so (fromDefaultFallback), as
-   * the program does in Claude Code's panel, while it is in auto mode. With `launched` false its program was started in
-   * its own mode, as it had listed no models yet: once it lists one that runs auto mode, while it is in manual mode, no
-   * message was sent and auto mode is not ruled out (autoMode().available), it is asked for auto mode, once; a refusal
-   * leaves it as it is.
+   * the program does in Claude Code's panel, while it is in auto mode. With `launched` false its program is started in
+   * its own mode, as it had listed no models yet: once its first start has answered initialize, while it is in manual
+   * mode, it lists a model that runs auto mode, no mode was picked in the conversation meanwhile and auto mode is not
+   * ruled out (autoMode().available), it is asked for auto mode, once; a refusal leaves it as it is. Its start settles
+   * only after that, so that a message sent before the program listed its models, which is written once the start has
+   * settled, goes out in the mode the conversation starts in, as it does in the panel.
    */
   const startInAuto = (c, launched) => {
     const own = c.autoMode;
@@ -785,15 +787,19 @@ function createEngine(ctx = {}) {
       };
     }
     if (launched) return;
-    let off = null;
-    off = c.on((ev) => {
-      if (!ev || ev.type !== 'options' || !c.permissionMode()) return;
-      if (off) off();
+    const decide = async () => {
+      if (c.permissionMode() !== 'default' || choices.get(c.id).mode || autoListed(c.channel()) !== true) return;
       const a = typeof own === 'function' ? own() : null;
-      if (firstSentAt.has(c) || c.permissionMode() !== 'default' || autoListed(c.channel()) !== true) return;
       if (a && (a.available === 'settings' || a.available === 'model')) return;
-      Promise.resolve().then(() => c.setOption('mode', 'auto')).catch((e) => log(`auto mode as the default was refused for ${c.id}: ${e.message}`));
-    });
+      try { await c.setOption('mode', 'auto'); } catch (e) { log(`auto mode as the default was refused for ${c.id}: ${e.message}`); }
+    };
+    const start = c.start;
+    let decided = null;
+    c.start = async () => {
+      await start();
+      if (!decided) decided = decide().finally(() => { c.start = start; });
+      await decided;
+    };
   };
   /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s (what an
      unsent conversation was made with). A model or effort kept for it is not taken while picks of it are not kept per
