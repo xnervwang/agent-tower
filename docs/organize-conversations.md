@@ -51,7 +51,7 @@ Right-click a selected row to act on the whole selection. Menu items include the
 
 Groups are sections you create to hold conversations from any agent. Use any of these commands to add one:
 
-- **Agent Tower: New Group** in the **Conversations** sidebar's `...` menu
+- `New Group`, the folder button in the **Conversations** sidebar's title bar, or **Agent Tower: New Group** in the Command Palette
 - `New Group` in a group header's menu
 - `New Group from Conversation` in a row's menu
 
@@ -65,10 +65,12 @@ The group header's menu also includes `Rename Group`, `Move Up` and `Move Down`.
 
 ## The row menu
 
-Right-click a row to open its menu. In [Restricted Mode](conversations.md#restricted-mode), the menu offers only `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`.
+Right-click a row to open its menu. In [Restricted Mode](conversations.md#restricted-mode), the menu offers only `Switch to Session`, `Resume Session`, `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`.
 
 | Item | When it is there |
 | --- | --- |
+| `Switch to Session` | One row is selected and it is open in this or another VS Code window; it comes to the front there |
+| `Resume Session` | One row is selected, it is not open in a VS Code window, and its agent can open it from the list; it opens as a click on the row opens it |
 | `Open in Tab`, `Open in Sidebar` | The conversation is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
 | `Open in Agent Tower Chat` | It is a Claude Code or Codex conversation that is not open in this window; it opens in a [chat page](chat.md) |
 | `Rename` | Its agent can rename conversations |
@@ -82,7 +84,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 | Its agent's own items | When its agent's extension adds them |
 | `Make Temporary...` | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | `Archive`, `Unarchive` | Whichever applies |
-| `Delete...` | It is archived and [may be deleted](archive-and-delete.md#delete-an-archived-conversation) |
+| `Delete...` | It is not pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |
 
 ## Show background runs, sub-agents and empty conversations
 

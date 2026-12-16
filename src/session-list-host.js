@@ -114,6 +114,16 @@ function startSessionList(host, opts = {}) {
       const r = await list.groupAct('newGroup');
       if (r && r.renameGroup) view.tell({ type: 'startRenameGroup', groupId: r.renameGroup });
     },
+    /* New Session in the title bar, as the Claude Code panel's Sessions view has it: what a click on the New bar's half
+       in the button colour does. The page starts it, so that the hourglass and a disabled half count; a view not drawn
+       yet starts one in the agent and place the bar would use. */
+    newSession: async () => {
+      if (view.visible && view.tell({ type: 'newSession' })) return 'asked';
+      await reveal();
+      await list.refresh();
+      const m = list.model();
+      return m.newSource ? list.create(m.newSource, m.newWhere, '') : 'nowhere';
+    },
     /* Find Conversation: the list's conversations of every agent, by title, branch, or four or more characters of the
        id (src/session-rules.js matches); picking one opens it. The box shows each conversation's id on its detail line,
        where VS Code highlights what was typed only while matchOnDetail is on. */

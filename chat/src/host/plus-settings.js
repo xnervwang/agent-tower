@@ -19,9 +19,9 @@
  * The Codex extension it replaces named its settings codexPlus.*, and before that codexExtras.* (CODEX_PREFIXES, the
  * first found winning), and those carried over are in CODEX_TAKEN, the same way; the older prefix also had the two of
  * OLD_ONLY, with the same effect as the Claude ones. A page setting both extensions had goes to the one setting the chat
- * pages share, and is carried from the Claude one when both were set. Not carried: codexPlus.contextMeter, which off
- * showed Codex's own meter where the chat pages' setting shows none; codexPlus.deleteArchivedAfterDays, whose 0 turned
- * deletion off and which counted only Codex's archived conversations; and the main switch, loadRestoredTabs and
+ * pages share, and is carried from the Claude one when both were set. codexPlus.deleteArchivedAfterDays is carried as
+ * codexDeleteDays() says. Not carried: codexPlus.contextMeter, which off showed Codex's own meter where the chat pages'
+ * setting shows none; and the main switch, loadRestoredTabs and
  * manageCodexUpdates, which Agent Tower has no setting for. Nor those of the older prefix that the newer one dropped:
  * the ones of its own session list (sessionList, sessionsInWorkspaceOnly, hideBackgroundSessions,
  * recentClosedSessions), which covered Codex's conversations alone where Agent Tower's list holds every agent's;
@@ -103,6 +103,24 @@ const CODEX_TAKEN = Object.freeze({
   infoButton: 'agentTower.chat.infoButton',
 });
 
+/*
+ * codexPlus.deleteArchivedAfterDays, the days after which that extension deleted Codex's archived conversations, 0 for
+ * never, as { to, value } for the setting it becomes, or { to, why } when it is not carried. Agent Tower's settings
+ * govern every agent's archived conversations, so it is carried only where it keeps them longer than they would be kept
+ * otherwise: 0 turns agentTower.sessions.deleteArchived off, and more days than agentTower.sessions.deleteAfterDays's
+ * default become that setting, at most its maximum. Fewer days are not carried, nor that extension's default of 30 days
+ * the user did not set.
+ */
+const CODEX_DELETE_DAYS = 'deleteArchivedAfterDays';
+function codexDeleteDays(v, props) {
+  const schema = props['agentTower.sessions.deleteAfterDays'] || {};
+  const def = Number(schema.default) || 90, max = Number(schema.maximum) || 3650;
+  if (v === 0) return { to: 'agentTower.sessions.deleteArchived', value: false };
+  if (!Number.isInteger(v) || v < 0) return { to: 'agentTower.sessions.deleteAfterDays', why: 'that is not a number of days' };
+  if (v <= def) return { to: 'agentTower.sessions.deleteAfterDays', why: `Agent Tower keeps archived conversations of every agent ${def} days` };
+  return { to: 'agentTower.sessions.deleteAfterDays', value: Math.min(v, max) };
+}
+
 /* Whether `v` fits the setting `schema` (a property of package.json): its type, its values, its range, and for a list
    or a map the type of each item or value. */
 function fits(v, schema) {
@@ -155,10 +173,25 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
         done.push([found.key, to, found.value]);
       } catch (e) { kept.delete(to); log(`carrying ${found.key} over to ${to} failed: ${(e && e.message) || e}`); }
     }
+    const days = CODEX_PREFIXES.map((p) => { const i = conf.inspect(p + CODEX_DELETE_DAYS); return { key: p + CODEX_DELETE_DAYS, value: i ? i.globalValue : undefined }; })
+      .find((o) => o.value !== undefined);
+    const mapped = days ? codexDeleteDays(days.value, props) : null;
+    if (mapped && !kept.has(mapped.to)) {
+      kept.add(mapped.to);
+      const now = conf.inspect(mapped.to);
+      if (now && now.globalValue !== undefined) { /* the user's own value stays */ }
+      else if (mapped.why) log(`not carried over: ${days.key} is ${JSON.stringify(days.value)}: ${mapped.why}`);
+      else {
+        try {
+          await conf.update(mapped.to, mapped.value, vscode.ConfigurationTarget.Global);
+          done.push([days.key, mapped.to, mapped.value]);
+        } catch (e) { kept.delete(mapped.to); log(`carrying ${days.key} over to ${mapped.to} failed: ${(e && e.message) || e}`); }
+      }
+    }
     if (kept.size !== before) await state.update(KEPT, [...kept].sort());
     if (done.length) log(`carried over from the extensions Agent Tower replaces: ${done.map(([from, to]) => `${from} -> ${to}`).join(', ')}`);
   } catch (e) { log(`carrying the replaced extensions' settings over failed: ${(e && e.message) || e}`); }
   return done;
 }
 
-module.exports = { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX, KEPT };
+module.exports = { takePlusSettings, fits, codexDeleteDays, TAKEN, OLD_ONLY, CODEX_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX, KEPT };
