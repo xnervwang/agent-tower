@@ -1095,9 +1095,11 @@ async function main() {
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
         /* The arc's round caps reach past each end of its dash. When the ring is nearly full, the dash is short enough
-           that the caps leave a gap; with nothing used there is no arc at all. */
+           that the caps leave a gap; with nothing used there is no arc at all. Each head carries the count and the window
+           with the share, as the page's head does: the ring is the count's share of the window (context-usage.js
+           ringShare). */
         const ringAt = async (pct, text) => {
-          await chat.evaluate((h) => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: h.pct, contextText: h.text, queued: [], background: [] } }, '*'), { pct, text });
+          await chat.evaluate((h) => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: h.pct, contextUsed: h.pct * 320, contextWindow: 32000, contextText: h.text, queued: [], background: [] } }, '*'), { pct, text });
           await sleep(300);
           return chat.evaluate(() => {
             const f = document.querySelector('#ring .fill'), s = getComputedStyle(f);
