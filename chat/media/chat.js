@@ -9732,10 +9732,12 @@
     const lineCount = item.kind === 'selection' && item.startLine > 0 ? item.endLine - item.startLine + 1 : 0;
     selBtn.textContent = NEW_LOOK && lineCount ? `${lineCount} line${lineCount === 1 ? '' : 's'} selected` : item.label;
     ctxDrop.hidden = !goes;
-    const what = item.kind === 'file' ? 'the file open in the editor' : 'the lines selected in the editor';
+    /* While it goes, the tooltip says what the agent is shown, as the Claude Code panel's new look words it
+       (C.contextTip), then what a click on the pill does. */
+    const tip = C.contextTip(item, AGENT === 'Claude Code' ? 'Claude' : AGENT);
     if (pinned) selBtn.title = `${item.label} is added to the message`;
-    else if (item.kind === 'selection') selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to keep it even after you select something else.` : `Add ${item.label} to the message`;
-    else selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to leave it out.` : `Send ${item.label} with the message`;
+    else if (item.kind === 'selection') selBtn.title = goes ? `${tip}. Click to keep it even after you select something else.` : `Add ${item.label} to the message`;
+    else selBtn.title = goes ? `${tip}. Click to leave it out.` : `Send ${item.label} with the message`;
   }
 
   /* An image's name on its chip in the box, as Claude Code's panel writes it, on every agent's page: a pasted one
