@@ -7465,7 +7465,8 @@
     entry.hitsBox.replaceChildren(...rows);
   }
 
-  /* Learn Claude Code on a Claude Code page's empty page (learn.js), made the first time it is asked for. */
+  /* Learn Claude Code on a Claude Code page's empty page (learn.js), made the first time it is asked for; shown only
+     for the sign-ins Claude Code's panel shows it for, which the host says (learn.js gate). */
   let learnt = null;
   const learnStart = Date.now();
   function learn() {
@@ -7473,7 +7474,8 @@
     let store = null;
     try { store = window.localStorage; } catch (_) { store = null; }
     if (!store) return null;
-    learnt = window.Learn.mount($('learn'), { el, icon, store, since: learnStart + skew, hidden: () => composerSet.hideOnboarding === true,
+    const offered = window.Learn.gate({ post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)) });
+    learnt = window.Learn.mount($('learn'), { el, icon, store, since: learnStart + skew, hidden: () => composerSet.hideOnboarding === true, offered,
       put: (text) => { input.value = text; input.dispatchEvent(new Event('input')); input.focus(); input.setSelectionRange(text.length, text.length); },
       open: (href) => api.postMessage({ type: 'openLink', href }) });
     return learnt;
