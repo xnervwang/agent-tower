@@ -2187,8 +2187,12 @@ function start(context, log, gate, channel, core) {
      from the folder it is installed in now (src/host/logo.js). */
   const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f),
     official: (engine) => { const agent = engineAgents.AGENTS.find((a) => a.engine === engine); return agent ? extensionFolder(vscode, agent.logo.extension) : ''; } });
+  /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
+     conversations are all OpenCode's. */
+  const tabsDrawnAs = new Map();
   const iconFor = (activity, s) => {
-    const set = iconSetOf((s && backend.engineOf(s.sessionId)) || 'opencode');
+    const id = s && s.sessionId;
+    const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
     return set ? set[dotOf(activity, planAsks.asks(s))] : undefined;
   };
   let link = null;
@@ -3522,6 +3526,8 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      /* Draws the tab of conversation `id` as `engine`'s ('claude' or 'codex'; '' for its own) from its next change of look. */
+      drawTabAs: (id, engine) => { if (engine === 'claude' || engine === 'codex') tabsDrawnAs.set(String(id), engine); else tabsDrawnAs.delete(String(id)); return true; },
       /* Gives the chat page of conversation `id` an event as its engine would send it, such as a plan request, which
          the fake backend does not make: whether a page took it. */
       dispatchTo: (id, ev) => {

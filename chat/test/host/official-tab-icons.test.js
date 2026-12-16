@@ -160,7 +160,10 @@ test("the official folder is the installed extension's, found by its id; Claude 
 test("index.js gives each tab its agent's set with the official folder found now, and redraws the tab when extensions change", () => {
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(INDEX, /const iconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\),\n\s*official: \(engine\) => \{ const agent = engineAgents\.AGENTS\.find\(\(a\) => a\.engine === engine\); return agent \? extensionFolder\(vscode, agent\.logo\.extension\) : ''; \} \}\);/);
-  assert.match(INDEX, /const set = iconSetOf\(\(s && backend\.engineOf\(s\.sessionId\)\) \|\| 'opencode'\);\n\s*return set \? set\[dotOf\(activity, planAsks\.asks\(s\)\)\] : undefined;/);
+  assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);\n\s*return set \? set\[dotOf\(activity, planAsks\.asks\(s\)\)\] : undefined;/);
+  /* The window tests' tab drawn as another agent's is filled only through the test handle, which only they get. */
+  assert.deepStrictEqual([...INDEX.matchAll(/tabsDrawnAs\.(set|delete)\(/g)].length, 2);
+  assert.match(INDEX, /drawTabAs: \(id, engine\) => \{ if \(engine === 'claude' \|\| engine === 'codex'\) tabsDrawnAs\.set/);
   assert.match(INDEX, /const exts = vscode\.extensions && typeof vscode\.extensions\.onDidChange === 'function' \? vscode\.extensions\.onDidChange\(\(\) => fn\(\)\) : \{ dispose\(\) \{\} \};/);
   assert.match(INDEX, /unread\.dispose\(\); exts\.dispose\(\); \} \};/);
 });

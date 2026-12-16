@@ -29,9 +29,6 @@
  * rewind is committed, in the mode commit names, and the conversation then gets the engine's codeRewind line. A file
  * written with `backupFailed` is neither listed nor put back, and counted as the engine's skippedForFailedBackup. It can
  * also fork from before a message, with the files or without.
- * A session a window test lists in <AGENT_TOWER_CHAT_HOME>/fake-engines.json ({ [session id]: 'claude' | 'codex' })
- * reports that engine (engineOf), for the window's look of that agent's conversations; the others report none, as a
- * session no engine has listed yet.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -508,21 +505,6 @@ function createOpenCode() {
   const listeners = new Set();
   const changed = (sessionId) => { for (const fn of [...listeners]) { try { fn({ sessionId }); } catch (_) { /* the others still run */ } } };
   const live = new Map();
-  /* fake-engines.json, read again whenever the file is replaced or changes. */
-  const enginesFile = path.join(path.dirname(file), 'fake-engines.json');
-  let engines = { key: '', map: {} };
-  const engineOf = (id) => {
-    let st = null;
-    try { st = fs.statSync(enginesFile, { throwIfNoEntry: false }) || null; } catch (_) { st = null; }
-    const key = st ? `${st.ino}:${st.mtimeMs}:${st.size}` : '';
-    if (key !== engines.key) {
-      let map = {};
-      try { map = st ? JSON.parse(fs.readFileSync(enginesFile, 'utf8')) || {} : {}; } catch (_) { map = {}; }
-      engines = { key, map };
-    }
-    const e = engines.map[id];
-    return e === 'claude' || e === 'codex' ? e : '';
-  };
 
   /* A file written by a turn of `sessionId` whose user message is `msg`, kept so that rewinding to before it can put
      the file back. */
@@ -815,7 +797,6 @@ function createOpenCode() {
     detect: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, line: 2 }),
     listSessions: async () => Object.values(read().sessions).filter((s) => !s.parent).map(row).sort((a, b) => b.lastActiveAt - a.lastActiveAt),
     isChild: (id) => !!(read().sessions[id] || {}).parent,
-    engineOf,
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     /* `temporary` and `engine` are kept in the record, for checks of what the window asked for. */
     async createSession(cwd, { model, temporary, engine } = {}) {

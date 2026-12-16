@@ -9,8 +9,9 @@
  * carry Agent Tower's marks for them, the next with stand-ins of Claude Code's and Codex's official extensions beside
  * it, where they carry the logo in that extension's folder (chat/src/host/logo.js). In each, one conversation of each
  * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
- * stopped, so that the row shows a green dot, a red dot and none, in a light and a dark theme. Each conversation is the
- * fake backend's, playing Claude Code or Codex through fake-engines.json in the chat home. The stand-ins' logos are
+ * stopped, so that the row shows a green dot, a red dot and none, in a light and a dark theme. The fake backend's
+ * conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs (api.test.drawTabAs); which
+ * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js). The stand-ins' logos are
  * drawn here, laid out and badged as the official extensions lay out and badge theirs; with
  * AGENT_TOWER_CHAT_OFFICIAL_LOGOS naming a folder that holds the official extensions' folders (anthropic.claude-code/,
  * openai.chatgpt/), the stand-ins carry those extensions' own logo files instead.
@@ -78,16 +79,13 @@ function writeJson(file, value) {
 }
 
 /*
- * t: { check, shot, until, sleep, own, homes, dir, official }: own(name, extra .vsix files) opens a window of its own on
- * `homes` ({ home, chat, codex }: the home, the chat home and the Codex home of the windows) and gives { page, call,
- * ext, close }; `dir` a folder for the stand-ins; `official` the folder of AGENT_TOWER_CHAT_OFFICIAL_LOGOS, or ''.
+ * t: { check, shot, until, sleep, own, dir, official }: own(name, extra .vsix files) opens a window of its own, each on
+ * the same home of their own, and gives { page, call, ext, close }; `dir` a folder for the stand-ins; `official` the
+ * folder of AGENT_TOWER_CHAT_OFFICIAL_LOGOS, or ''.
  */
 async function run(t) {
-  const { check, shot, until, sleep, own, homes, dir, official } = t;
-  const enginesFile = path.join(homes.chat, 'fake-engines.json');
-  const planOf = (id) => path.join(homes.codex, 'plugins', 'data', 'agent-work-plan-agent-tower', `${id}.json`);
+  const { check, shot, until, sleep, own, dir, official } = t;
   const ids = {};
-  const playing = (which) => writeJson(enginesFile, Object.fromEntries(which.filter((e) => ids[e]).map((e) => [ids[e], e])));
   const drawnBy = official ? "the official extensions' own logos" : 'logos drawn by the test';
 
   /* One window: `name` its name, `more` the stand-ins installed beside Agent Tower, `fresh` whether its conversations are
@@ -115,6 +113,7 @@ async function run(t) {
       };
       const theme = (which) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', THEMES[which]);
       const snapshot = (id) => ext('return api.test.snapshot(arg);', id).catch(() => null);
+      const drawAs = () => Promise.all(['claude', 'codex'].map((e) => ext('return api.test.drawTabAs(arg.id, arg.engine);', { id: ids[e], engine: e })));
       await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
 
       if (fresh) {
@@ -131,12 +130,10 @@ async function run(t) {
           await ext('return api.test.rename(arg.id, arg.title);', { id: ids[agent], title: TITLES[agent] });
         }
         /* Codex's conversation has a question for the user in its plan, asked after the user's last message. */
-        playing([]);
+        const plans = await ext('return api.test.plan().dir;');
         const asked = new Date(Date.now() + 1000).toISOString();
-        writeJson(planOf(ids.codex), { format: 1, nodes: [{ title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name should the export command take?', asked }] });
+        writeJson(path.join(plans, `${ids.codex}.json`), { format: 1, nodes: [{ title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name should the export command take?', asked }] });
       } else {
-        /* The pages are made before the conversations play their agents, as in the first window. */
-        playing([]);
         for (const agent of ['claude', 'codex', 'opencode']) {
           await call(`await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.from({ scheme: "${SCHEME}", path: "/" + arg.id + "/" + arg.title }), "${VIEW}", { preview: false }); return true;`,
             { id: ids[agent], title: TITLES[agent] });
@@ -146,7 +143,7 @@ async function run(t) {
       }
       const installed = await call('return ["anthropic.claude-code", "openai.chatgpt"].filter((id) => !!vscode.extensions.getExtension(id));');
       check(installed.length === more.length, `${name}: ${more.length ? 'Claude Code and Codex are installed' : 'neither Claude Code nor Codex is installed'}`, installed);
-      playing(['claude', 'codex']);
+      await drawAs();
 
       /* Each tab's icon once the theme is `which`: Claude Code's `claude` (stopped or working), Codex's waiting, OpenCode's stopped. */
       const icons = async (which, claude) => {
@@ -163,19 +160,17 @@ async function run(t) {
       await theme('light');
       await icons('light', 'stopped');
       await pics[0]({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
-        expect: `A row of three tabs in a light theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('stopped')} ${words.codex} ${words.opencode} Each icon is clear on the light tab background.` });
+        expect: `A row of three tabs in a light theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('stopped')} ${words.codex} ${words.opencode} Each icon is clear on the light tab background. The icons at the right end of the row are the editor's own buttons, not tabs.` });
 
-      /* Claude Code's conversation works on a reply that comes a word at a time; its message is sent as OpenCode's. */
-      playing(['codex']);
+      /* Claude Code's conversation works on a reply that comes a word at a time. */
       await ext('api.test.send(arg.id, arg.text); return true;', { id: ids.claude, text: SLOWLY });
       const working = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'working' ? s : null; }, 15000);
       check(!!working, `${name}: Claude Code's conversation runs a turn`, await snapshot(ids.claude));
-      playing(['claude', 'codex']);
       for (const [n, which] of [[1, 'dark'], [2, 'light']]) {
         await theme(which);
         await icons(which, 'working');
         await pics[n]({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
-          expect: `A row of three tabs in a ${which} theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('working')} ${words.codex} ${words.opencode} Each icon and dot is clear on the ${which} tab background.` });
+          expect: `A row of three tabs in a ${which} theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('working')} ${words.codex} ${words.opencode} Each icon and dot is clear on the ${which} tab background. The icons at the right end of the row are the editor's own buttons, not tabs.` });
       }
       const ended = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' ? s : null; }, 60000);
       check(!!ended, `${name}: Claude Code's turn ends`, await snapshot(ids.claude));

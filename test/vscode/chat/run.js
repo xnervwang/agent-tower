@@ -3509,7 +3509,7 @@ async function main() {
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, homes, dir: path.join(root, 'stand-ins-icons'),
+      await require('./lib/tab-icons').run({ check, shot, until, sleep, own: openOwn, dir: path.join(root, 'stand-ins-icons'),
         official: process.env.AGENT_TOWER_CHAT_OFFICIAL_LOGOS || '' });
     }
     if (!real && step('restored-reveal')) {
