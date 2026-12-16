@@ -69,7 +69,9 @@ function readCards() {
     const diff = c.querySelector('.perm-diff');
     const view = c.querySelector('button.diff');
     const tool = c.querySelector('.perm-title .tool-name');
-    const ts = tool ? getComputedStyle(tool) : null;
+    /* The file's name has a part of its own (the question mark after it is the title's), else the tool name is it. */
+    const named = c.querySelector('.perm-title .perm-file') || tool;
+    const ts = named ? getComputedStyle(named) : null;
     const place = c.querySelector('.perm-place');
     return {
       request: yes ? yes.dataset.request || '' : '',
