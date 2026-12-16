@@ -58,7 +58,7 @@ test('a page in a tab has a header over the conversation with its title, Bookmar
     assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"( hidden)?><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
       `${engine}: first on the page, before the bar of another working tree`);
     const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"[^>]*><i class="codicon codicon-([\w-]+)"/g)].map((m) => [m[1], m[2], m[3]]);
-    assert.deepEqual(buttons, [['headMarks', 'Bookmarks and your messages', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
+    assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
     chat.dispose();
   }
   for (const engine of ['claude', 'opencode', 'codex']) {
@@ -68,15 +68,16 @@ test('a page in a tab has a header over the conversation with its title, Bookmar
   }
 });
 
-test('the header shows the conversation\'s title, and its buttons open the list of your messages, the history list under it and /new', () => {
+test('the header shows the conversation\'s title, and its buttons open the Bookmarks panel, the history list under it and /new', () => {
   assert.match(PAGE, /document\.title = h\.title \|\| 'New conversation';\n {4}paintPageHead\(\);/, 'the title as the page learns it');
   assert.match(PAGE, /function paintPageHead\(\) \{\n {4}if \(!headTitle\) return;\n {4}const t = \(head && head\.title\) \|\| '';\n {4}if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}/,
     'none before the conversation has one, and whole in its hover');
   assert.match(PAGE, /function toggleOutline\(\) \{ outlineOpen = !outlineOpen; keep\(\{ outline: outlineOpen \}\); renderSide\(\); if \(outlineOpen\) outlineFilter\.focus\(\); \}\n {2}navBtn\.addEventListener\('click', toggleOutline\);/);
-  assert.match(PAGE, /headMarks\.addEventListener\('click', toggleOutline\);/, 'Bookmarks: the list the rail\'s handle opens');
-  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\) && !\(headMarks && headMarks\.contains\(e\.target\)\)\) closeOutline\(\);/,
-    'a click on it is not a click elsewhere that closes the list');
-  assert.match(PAGE, /headMarks\.disabled = !rows\.length;\n {6}headMarks\.setAttribute\('aria-pressed', outlineOpen && rows\.length \? 'true' : 'false'\);/, 'with nothing to list it does nothing');
+  assert.doesNotMatch(PAGE, /headMarks\.addEventListener\('click', toggleOutline\);/, 'Bookmarks does not open the rail\'s list');
+  assert.match(PAGE, /const MP = headMarks && window\.BookmarksPanel \? window\.BookmarksPanel\.create\(\{ api, el, icon, button: headMarks,/,
+    'Bookmarks opens the Bookmarks panel (bookmarks-panel.test.js)');
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/,
+    'a click on it is a click elsewhere that closes the list');
   assert.match(PAGE, /if \(!H\) \{ api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\); return; \}\n {6}if \(H\.isOpen\(\)\) \{ H\.close\(\); return; \}/, 'the history button opens and closes the list, or has the host open it');
   assert.match(PAGE, /H\.open\('top', \{ top: Math\.round\(pageHead\.getBoundingClientRect\(\)\.bottom \+ 4\), right: Math\.max\(8, Math\.round\(window\.innerWidth - acts\.right\)\) \}\);/, 'under the header, its right edge at the buttons\'');
   assert.match(PAGE, /\$\('headNew'\)\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'new' \}\)\);/);
