@@ -159,6 +159,9 @@
  * A text item carries `phase` when the agent says which part of its reply the text is (Codex's 'commentary' for its
  * narration between tool calls, 'final_answer' for the answer), and texts of two phases are two items. A command the
  * agent left running (a `background` event) keeps its row running until it ends, also when a replay ended its turn first.
+ * Once the event that ends it says how (`outcome`: 'completed', 'failed' or 'stopped'), its row's item carries that as
+ * `backgroundOutcome`, live and in a replay alike, until an event says the command runs again; an end that does not
+ * say keeps what an earlier end said.
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -169,6 +172,8 @@ const MAX_SHOWN = 20000;
 const OUTPUT_CUT = '[output truncated]\n';
 /* OpenCode's tools that start a subagent. */
 const SUBAGENT_CALLS = new Set(['task', 'subagent']);
+/* How a command that ran in the background ended, as a `background` event with status 'done' may say (`outcome`). */
+const BACKGROUND_OUTCOMES = new Set(['completed', 'failed', 'stopped']);
 const CHILD_ENTRIES = 60;
 const CHILD_TEXT = 4000;
 const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
@@ -1140,14 +1145,17 @@ function markAchieved(s) {
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
    says its command still runs, which marked the row stopped; it runs again until its result comes. One that ends with
-   no result coming, as when the agent's program exits, is drawn as ended. */
-function leftRunning(s, id, status, at) {
+   no result coming, as when the agent's program exits, is drawn as ended. The row keeps how its command ended
+   (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs again. */
+function leftRunning(s, id, status, at, outcome) {
   const itemId = toolItemOf(s, id);
   const item = itemId ? s.items[indexOf(itemId)] : null;
   if (!item || item.kind !== 'tool') return s;
-  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null });
-  if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at });
-  return s;
+  const ended = status === 'running' ? (item.backgroundOutcome ? { backgroundOutcome: undefined } : {})
+    : outcome && outcome !== item.backgroundOutcome ? { backgroundOutcome: outcome } : {};
+  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
+  if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at, ...ended });
+  return Object.keys(ended).length ? replace(s, itemId, ended) : s;
 }
 
 /* What went with a message, with the file's path when the agent gives it, so that its card can open the file or show
@@ -2373,11 +2381,15 @@ function reduce(s, ev, now) {
       const id = typeof ev.id === 'string' ? ev.id : '';
       if (!id || (ev.status !== 'running' && ev.status !== 'done')) return s;
       const before = s.background[id];
+      /* How it ended, when the end says so in words the page knows (BACKGROUND_OUTCOMES); an end that does not keeps
+         what an earlier end said. */
+      const outcome = ev.status === 'done' && BACKGROUND_OUTCOMES.has(ev.outcome) ? ev.outcome : '';
+      const kept = outcome || (ev.status === 'done' && before && before.status === 'done' ? before.outcome || '' : '');
       const background = { ...s.background, [id]: { id, kind: ev.kind === 'shell' ? 'shell' : 'other', title: String(ev.title || ''), status: ev.status,
-        since: before ? before.since : at, pid: Number(ev.pid) || 0 } };
+        since: before ? before.since : at, pid: Number(ev.pid) || 0, ...(kept ? { outcome: kept } : {}) } };
       const keys = Object.keys(background);
       if (keys.length > 50) for (const k of keys.slice(0, keys.length - 50)) if (background[k].status !== 'running') delete background[k];
-      return leftRunning({ ...s, background }, id, ev.status, at);
+      return leftRunning({ ...s, background }, id, ev.status, at, outcome);
     }
 
     case 'runningInTurn': {

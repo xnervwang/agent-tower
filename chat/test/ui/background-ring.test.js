@@ -40,7 +40,7 @@ test('the rows of the background commands head().background lists, and not of it
 test('a call\'s row is marked while its command runs in the background, on every redraw and as the list changes', () => {
   assert.ok(PAGE.indexOf('let bgRows = new Set();') >= 0 && PAGE.indexOf('let bgRows = new Set();') < PAGE.indexOf("case 'tool': {"),
     'declared before the rows are drawn');
-  assert.match(PAGE, /entry\.el\.className = `tool tl state-\$\{item\.state\}[^`]*\$\{bgRows\.has\(item\.id\) \? ' bg-runs' : ''\}`;/, 'the class goes with the row\'s other classes');
+  assert.match(PAGE, /entry\.el\.className = `tool tl state-\$\{item\.state\}[^`]*\$\{bgRows\.has\(item\.id\) \? ' bg-runs' : ''\}[^`]*`;/, 'the class goes with the row\'s other classes');
   assert.match(PAGE, /function renderBackground\(list\) \{\n\s*bgItems = listOf\(list\);\n\s*\/\*[^*]*\*\/\n\s*const rows = backgroundRows\(bgItems\);\n\s*for \(const id of new Set\(\[\.\.\.bgRows, \.\.\.rows\]\)\) \{\n\s*const n = nodes\.get\(id\);\n\s*if \(n && n\.el && n\.item && n\.item\.kind === 'tool'\) n\.el\.classList\.toggle\('bg-runs', rows\.has\(id\)\);\n\s*\}\n\s*bgRows = rows;/,
     'the rows drawn already take it on and give it up as head().background changes');
 });

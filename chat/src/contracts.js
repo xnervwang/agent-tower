@@ -216,7 +216,8 @@
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent,
  *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
- *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number }
+ *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
+ *     outcome?: 'completed' | 'failed' | 'stopped' }
  * )} AgentEvent
  */
 
