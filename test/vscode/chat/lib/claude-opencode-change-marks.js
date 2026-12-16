@@ -130,13 +130,13 @@ async function steps(t, setTheme) {
         } else check(!dels.length, `in ${kind} the row of ${r.file} has no line removed`, row.signs.slice(0, 6));
       });
       check(x.rows.every((row) => !row.counts.text.includes('-') && row.signs.every((s) => s.t !== '-')), `in ${kind} no row writes a hyphen for a line removed`, x.rows.map((row) => row.counts.text));
-      await chat.evaluate((h) => { const d = [...document.querySelectorAll('#log .tool .tool-diff')].find((e) => !e.hidden && e.textContent.includes(h)); if (d) d.closest('.tool').scrollIntoView({ block: 'start' }); }, ROWS[0].has);
+      await chat.evaluate((h) => { const d = [...document.querySelectorAll('#log .tool .tool-diff')].find((e) => !e.hidden && e.textContent.includes(h)); if (d) d.closest('.tool').scrollIntoView({ block: 'center' }); }, ROWS[0].has);
       if (kind === 'dark') {
         await shot('opencode-change-marks-01-dark', { features: ['claude-opencode-change-marks'], part: EDITOR,
-          expect: 'An OpenCode conversation in Dark Modern: the Edit row of limits.js open, "+1 −1" at its right end in green and red, the minus a long minus sign; its removed line "const LIMIT = 10;" marked with a minus sign as long as the +, the added "const LIMIT = 12;" with a +; under it the Write row of total.js with "+3" at its right end. Not: "+1 -1" with a short hyphen, a short hyphen before the removed line, or "3 lines".' });
+          expect: 'An OpenCode conversation in Dark Modern: the Edit row of limits.js open, "+1 −1" at its right end in green and red, the minus a long minus sign; its removed line "const LIMIT = 10;" marked with a minus sign as long as the +, the added "const LIMIT = 12;" with a +; under it the Write row of total.js with "+3" at its right end, then the Edit row of table.js with "+1,204 −31" and its removed lines "old row 1", "old row 2"… each after a long minus sign. Not: "+1 -1" with a short hyphen, a short hyphen before the removed line, or "3 lines".' });
       } else {
         await shot('opencode-change-marks-02-light', { features: ['claude-opencode-change-marks'], part: EDITOR,
-          expect: 'The same OpenCode conversation in Light Modern: "+1 −1" at the right end of the Edit row of limits.js in a dark green and a dark red, its removed line marked with a long minus sign; the Write row of total.js counting "+3". Not: a short hyphen in the counts or before the removed line, light-coloured counts, or "3 lines".' });
+          expect: 'The same OpenCode conversation in Light Modern: "+1 −1" at the right end of the Edit row of limits.js in a dark green and a dark red, its removed line marked with a long minus sign; the Write row of total.js counting "+3", the Edit row of table.js "+1,204 −31". Not: a short hyphen in the counts or before the removed line, light-coloured counts, or "3 lines".' });
       }
     }
   } finally {
