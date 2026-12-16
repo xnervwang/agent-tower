@@ -208,6 +208,7 @@ const NEEDS = {
   'claude-trust-line': [],
   'claude-powershell-prompt': [],
   'claude-row-width': [],
+  'claude-place-hold': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

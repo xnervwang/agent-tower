@@ -4069,6 +4069,9 @@ async function main() {
        while it is on, an open request as wide as the message box, at three widths and in a light theme, on the
        stand-in claude program (lib/claude-row-width.js). */
     if (!real && step('claude-row-width')) await require('./lib/claude-row-width').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The height Claude Code's second answer keeps once its menu of places has been opened, as the panel keeps it: on a
+       page made wider and with a shorter place picked, on the stand-in claude program (lib/claude-place-hold.js). */
+    if (!real && step('claude-place-hold')) await require('./lib/claude-place-hold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
