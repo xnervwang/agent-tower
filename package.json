@@ -1921,10 +1921,23 @@
           "default": "",
           "markdownDescription": "Text colour of **your own messages** in the chat page, as a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`, or a theme colour such as `var(--vscode-charts-green)`. Leave empty to keep the page's own colour. Messages a supervisor or another conversation sends keep theirs. Changes take effect at once."
         },
+        "agentTower.chat.preferredLocation": {
+          "type": "string",
+          "enum": [
+            "sidebar",
+            "panel"
+          ],
+          "enumItemLabels": [
+            "Side bar",
+            "Editor tab"
+          ],
+          "default": "panel",
+          "markdownDescription": "With `panel` (Editor tab, the default), **Agent Tower: Open**, available from the Agent Tower button in each editor's title bar and the Agent Tower item on the right of the status bar, shows the last-used chat tab or starts a conversation in a new tab if no chat tab is open; with `sidebar` (Side bar), it shows the chat sidebar with its current conversation. **New Conversation**, each agent's **New ... Conversation** command, and Ctrl+Shift+Esc (Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows) save `panel` to your user settings; **Open the Chat Sidebar** saves `sidebar`."
+        },
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["The chat tab used last, or a new conversation in a tab when none is open.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation in a Tab button either."],
+          "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation in a Tab button either."],
           "default": "tab",
           "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's mark shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
         },
@@ -2168,7 +2181,8 @@
       {
         "command": "agentTower.chat.newConversationFromPage",
         "args": {
-          "where": "tab"
+          "where": "tab",
+          "setsPreferredLocation": true
         },
         "key": "cmd+shift+escape",
         "mac": "cmd+shift+escape",
@@ -2179,7 +2193,7 @@
       {
         "command": "runCommands",
         "args": {
-          "commands": [{ "command": "agentTower.chat.newConversationFromPage", "args": { "where": "tab" } }]
+          "commands": [{ "command": "agentTower.chat.newConversationFromPage", "args": { "where": "tab", "setsPreferredLocation": true } }]
         },
         "key": "cmd+shift+escape",
         "mac": "cmd+shift+escape",

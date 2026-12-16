@@ -67,6 +67,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.preferredLocation` | `panel` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.tabBarButton` | `tab` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openOnStartup` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |

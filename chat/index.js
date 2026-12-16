@@ -99,6 +99,7 @@ const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
 const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
 const newEnginePick = require('./src/host/new-engine');
+const { createPreferredLocation } = require('./src/host/preferred-location');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
@@ -1244,6 +1245,8 @@ function start(context, log, gate, channel, core) {
     const id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '';
     return (id && list.find((c) => c.conversation && c.conversation.id === id && c !== side)) || frontChat();
   };
+  /* Where Open shows the chat (agentTower.chat.preferredLocation, src/host/preferred-location.js). */
+  const preferredLocation = createPreferredLocation(vscode, brand.prefix, { log });
   /* At the right of the status bar, as the Claude Code panel's ✻ Claude Code: back to the conversation used last. */
   if (typeof vscode.window.createStatusBarItem === 'function') {
     const openItem = vscode.window.createStatusBarItem(`${brand.prefix}.open`, vscode.StatusBarAlignment ? vscode.StatusBarAlignment.Right : 2, 0);
@@ -2534,31 +2537,38 @@ function start(context, log, gate, channel, core) {
     if (manager.get(id)) manager.update([{ id, title: plain }]);
   };
 
+  /* A command that started a conversation in a new tab sets agentTower.chat.preferredLocation to panel, as the Claude
+     Code panel's Open in New Tab does; resolves with `made`. */
+  const inNewTab = (made) => { if (made) preferredLocation.set('panel'); return made; };
   subs.push(
-    vscode.commands.registerCommand(`${brand.prefix}.newConversation`, () => newConversation()),
-    /* The editor title bar's button and the status bar's item, as the Claude Code panel's Open: back to the chat tab
-       used last, else to a chat tab restored and not loaded yet, else a new conversation. */
+    vscode.commands.registerCommand(`${brand.prefix}.newConversation`, () => newConversation().then(inNewTab)),
+    /* The editor title bar's button and the status bar's item, as the Claude Code panel's Open: the chat sidebar while
+       agentTower.chat.preferredLocation says so, else back to the chat tab used last, else to a chat tab restored and
+       not loaded yet, else a new conversation. */
     vscode.commands.registerCommand(`${brand.prefix}.openLastConversation`, async () => {
+      if (preferredLocation.get() === 'sidebar') return vscode.commands.executeCommand(`${brand.prefix}.openSidebar`);
       const chat = frontChat();
       if (chat) { chat.panel.reveal(chat.panel.viewColumn, false); return true; }
       const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));
       if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
       return newConversation();
     }),
-    vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => !!id)),
-    vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
-    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary' }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
        conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
-       sidebar starts the agent New Conversation would. */
+       sidebar starts the agent New Conversation would. Ctrl+Shift+Esc (`setsPreferredLocation`) is the Claude Code
+       panel's Open in New Tab key, and sets agentTower.chat.preferredLocation as that does. */
     vscode.commands.registerCommand(`${brand.prefix}.newConversationFromPage`, (arg) => {
       const where = arg && arg.where === 'sidebar' ? 'sidebar' : 'tab';
       const tab = activeTab();
       const id = where === 'sidebar' ? sidebar.current() : (ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '');
-      return newConversationId({ engine: id ? engineOfId(id) : '', where }).then((made) => !!made);
+      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where }).then((made) => !!made);
+      return where === 'tab' && arg && arg.setsPreferredLocation === true ? ok.then(inNewTab) : ok;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
@@ -2574,8 +2584,12 @@ function start(context, log, gate, channel, core) {
       log(webview ? 'history list: the session list gave no rows, so Open Conversation lists the conversations' : 'history list: the sidebar view was not built in time');
       return pickConversation('sidebar');
     }),
-    /* The editor title bar's button with agentTower.chat.tabBarButton set to sidebar: the view, with what it holds. */
-    vscode.commands.registerCommand(`${brand.prefix}.openSidebar`, () => vscode.commands.executeCommand(`${sidebar.viewId}.focus`)),
+    /* The editor title bar's button with agentTower.chat.tabBarButton set to sidebar: the view, with what it holds. As
+       the Claude Code panel's Open in Side Bar, it sets agentTower.chat.preferredLocation to sidebar. */
+    vscode.commands.registerCommand(`${brand.prefix}.openSidebar`, () => {
+      preferredLocation.set('sidebar');
+      return vscode.commands.executeCommand(`${sidebar.viewId}.focus`);
+    }),
     /* `arg` is the conversation's id, or { id, fromList } from the Conversations list's Open in Agent Tower Chat. */
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
@@ -3088,6 +3102,7 @@ function start(context, log, gate, channel, core) {
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
     open: (id, where) => openSession(id, where, { fromList: true }),
+    firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
     create: (where, opts) => newConversationId({ ...opts, engine: 'opencode', where }),
@@ -3344,6 +3359,7 @@ function start(context, log, gate, channel, core) {
     if (!core || engineSources) return !!engineSources;
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where, { fromList: true }),
+        firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
         programFound: (engine, found) => {
           if (engine !== 'codex') return;

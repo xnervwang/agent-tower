@@ -84,6 +84,8 @@
  *                           no page of this window shows takes its state from there: the engine's list says only whether
  *                           a turn runs, not that background work goes on after it
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
+ *   firstPlace()            optional: 'sidebar' while a row of the list that names no place, and was not open before,
+ *                           opens in the sidebar (agentTower.chat.preferredLocation), else 'tab'
  *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
  *                           opened. Without it, the rows offer no Fork Conversation
  *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window, and the sidebar's when
@@ -167,13 +169,16 @@ const AGENTS = Object.freeze([
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
 const PLACES = Object.freeze(['tab', 'sidebar']);
+const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
 /* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row, as Codex Plus's
    list has them. */
 const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
   Object.freeze({ id: 'goal.clear', title: 'Clear Goal' })]);
 /* Fork Conversation on a row, as the OpenCode conversations' rows have it, while deps.fork is given. */
 const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
-const actionsOf = (agent, fork) => Object.freeze({ open: PLACES, create: PLACES, rename: true, delete: true, close: true,
+/* The first place of `open` is where the list opens a row that names none and has no last place (src/session-list.js). */
+const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES, create: PLACES,
+  rename: true, delete: true, close: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status, as Codex Plus words it; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
@@ -929,7 +934,11 @@ function createEngineSource(agent, deps) {
     onDidFocus: focused.event,
     onDidChangeConversations: conversationsChanged.event,
     onDidChangeSessions: sessionsChanged.event,
-    sessionActions: actionsOf(agent, typeof deps.fork === 'function'),
+    get sessionActions() {
+      let first = 'tab';
+      try { first = typeof deps.firstPlace === 'function' ? deps.firstPlace() : 'tab'; } catch (_) { /* a tab */ }
+      return actionsOf(agent, typeof deps.fork === 'function', first);
+    },
     /* The row above the plan, such as the offer of Python when none was found (deps.planNotice). */
     planNotice: () => { try { return deps.planNotice ? deps.planNotice(agent.engine) || null : null; } catch (_) { return null; } },
     onDidChangePlanNotice: (fn) => (typeof deps.onDidChangePlanNotice === 'function' ? deps.onDidChangePlanNotice(fn) : { dispose() {} }),
