@@ -363,6 +363,26 @@ async function pageStep(t) {
   /* Any left are closed by their ×, so that they are not in the next picture. */
   await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
 
+  /* A PDF dropped on the page, a file Codex takes none of from the computer: one toast says so, once. */
+  const dropped = await chat.evaluate(() => {
+    const dt = new DataTransfer();
+    /* A PDF's start, its second line the bytes a PDF puts there to say it is binary, so it does not read as text. */
+    dt.items.add(new File([new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10])], 'notes.pdf', { type: 'application/pdf' }));
+    const ev = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+    document.getElementById('input').dispatchEvent(ev);
+    return ev.defaultPrevented;
+  });
+  const refusal = (r) => r.toasts.filter((x) => x.text.startsWith('Couldn’t attach notes.pdf.'));
+  const said = await until(() => chat.evaluate(readToasts).then((r) => (refusal(r).length ? r : null)), 5000);
+  /* Two frames later, for any other toast the same drop would add. */
+  await chat.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const once = await chat.evaluate(readToasts);
+  check(dropped && !!said && refusal(once).length === 1 && /Only PNG, JPG, GIF, WebP/.test(refusal(once)[0].text),
+    'a PDF dropped on the page is refused in one toast, which says which files work', { dropped, toasts: once.toasts });
+  await shot('cx-composer-pdf-refused', { features: ['codex-pdf-refused-once'], settle: 100,
+    expect: 'At the top of the Codex page, one toast with a close ×: "Couldn’t attach notes.pdf. Only PNG, JPG, GIF, WebP, and common text files work." and how to give the file instead. The same words are not shown in a second toast, and no card for notes.pdf is over the message box.' });
+  await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
+
   /* The button back to the end, on a log long enough to scroll. */
   const now = Date.now();
   const first = longView(now, 14);

@@ -560,5 +560,7 @@
 { "id": "recent-sessions-sent", "what": "An empty page's Recent sessions leaves out a conversation with no title that was never sent a message, as the Claude Code panel's new look lists only the sessions that have a summary; one with no title that was sent one is named New conversation, as its tab and the session list name it ((untitled) for a Codex one, as Codex Plus does)",
   "steps": ["shared-page"], "looks": ["pt02-pasted-cards"], "settings": [], "commands": [], "views": [] },
 { "id": "codex-slash-sizes", "what": "A Codex page's \"/\" menu at the sizes of Claude Code's panel, the menu being one all the pages share: a section's name at 12/13 of the rows' text in weight 500 (600 in a high contrast theme), the words beside a row's name at .85 of it; the commands of Codex's own keep their place in it",
-  "steps": ["cx-composer-menu"], "looks": ["cx-composer-slash"], "settings": [], "commands": [], "views": [] }
+  "steps": ["cx-composer-menu"], "looks": ["cx-composer-slash"], "settings": [], "commands": [], "views": [] },
+{ "id": "codex-pdf-refused-once", "what": "A PDF dropped on a Codex page, a file Codex takes none of, is refused in one toast that says which files work, once for the drop",
+  "steps": ["cx-composer-page"], "looks": ["cx-composer-pdf-refused"], "settings": [], "commands": [], "views": [] }
 ]
