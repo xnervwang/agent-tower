@@ -7692,7 +7692,8 @@
     /* A Codex conversation's ring is its share of the window, as Codex Plus fills its meter; another's is its share of
        the window the agent's own account names where it gives one (context-usage.js ringShare), which its name and the
        head line of its box say too. */
-    const pct = AGENT !== 'Codex' && CU ? CU.ringShare(h) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
+    if (heldAccount) heldAccount.see(h);
+    const pct = AGENT !== 'Codex' && CU ? CU.ringShare(accountHead(h)) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
     /* RING_CAPS comes off the dash, or the caps would close the gap of a nearly full window. Even a dash of length 0
        draws its caps as a dot, hence the hidden fill while nothing is used. */
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
@@ -7714,7 +7715,7 @@
       : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
     if (usage) usage.refresh();
-    askAccount(h);
+    askAccount(accountHead(h));
     paintRing();
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
@@ -8538,10 +8539,15 @@
   /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. */
   const usageCompacts = () => agentHas('compact') || caps.compact === true;
   const CU = window.ChatUsage || null;
+  /* The window and the compaction point of the agent's last account, kept across the heads that lose them
+     (context-usage.js keeper); accountHead(h) is `h` with them. */
+  const heldAccount = AGENT !== 'Codex' && CU ? CU.keeper() : null;
+  const accountHead = (h) => (heldAccount ? heldAccount.head(h) : h);
   function fillCtxBox() {
     if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;
-    const m = C.contextBox(head, { kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
-    const out = [el('div', 'ctx-remaining', CU ? CU.remainingLine(head) : m.remaining)];
+    const hh = accountHead(head);
+    const m = C.contextBox(hh, { kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
+    const out = [el('div', 'ctx-remaining', CU ? CU.remainingLine(hh) : m.remaining)];
     /* The panel's line under it: Enter for the keyboard's focus, a click for the pointer. */
     if (usage) out.push(el('div', 'ctx-remaining ctx-click', CU.hintLine(!ring.matches(':hover') && ring.matches(':focus-visible'), usageCompacts())));
     /* An agent's own counts beyond these, as Codex gives: where it compacts, the reasoning share, the totals. */
@@ -8554,7 +8560,7 @@
     const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
     if (asked) out.push(el('div', 'ctx-status', asked));
     /* Each category's swatch as the Context usage dialog colours it (context-usage.js swatches), else by its place. */
-    const sws = CU ? CU.swatches(head) : null;
+    const sws = CU ? CU.swatches(hh) : null;
     const swOf = (label, color) => (sws && sws.has(label) ? sws.get(label) : color >= 0 ? `sw-${color % SWATCHES}` : '');
     if (m.bar.length) {
       const bar = el('div', 'ctx-bar');
@@ -8724,7 +8730,7 @@
     stick = true;
   }
   const usage = AGENT !== 'Codex' && CU ? CU.create({
-    el, icon, head: () => head, ask: () => ctxAsk, breakdown: () => caps.contextUsage === true,
+    el, icon, head: () => accountHead(head), ask: () => ctxAsk, breakdown: () => caps.contextUsage === true,
     request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p),
     memoryHint: () => (agentHas('memory') ? '/memory' : ''), compact: compactFromUsage, focusInput: () => input.focus(),
   }) : null;
@@ -8736,13 +8742,11 @@
   }
   /* The window Claude Code counts in, which may be less than the model's, sets the ring's share, and where it compacts
      the box's first line. As the panel reads them during the first turn it sees, the page asks for the account while a
-     turn runs and none with a window is there: once for each model, and again after a compaction, which leaves only the
-     point. */
+     turn runs and none with a window is there, kept or its own (accountHead): once for each model. */
   let accountAskedFor = null;
   function askAccount(h) {
     if (!usage || !caps.contextUsage || !h || h.status === 'idle' || (h.contextDetail && h.contextDetail.window > 0)) return;
-    const done = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'completed');
-    const key = `${h.model ? h.model.id : ''}|${done ? done.item.id : ''}`;
+    const key = CU.bareModel(h.model ? h.model.id : '');
     if (accountAskedFor === key) return;
     accountAskedFor = key;
     api.postMessage({ type: 'contextUsage' });

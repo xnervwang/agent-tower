@@ -75,10 +75,36 @@ test('without the agent\'s account the share is of the head\'s window, and nothi
   /* A point past the window counts as the window. */
   const past = { contextUsed: 50, contextWindow: 0, contextDetail: { window: 100, autoCompactAt: 400 } };
   assert.deepEqual([U.ringShare(past), U.remainingLine(past)], [50, '50% of context remaining until auto-compact.']);
-  /* A compaction leaves the head only the point: the share falls back to the model's window until the page reads the
-     account again (chat.js askAccount). */
+  /* A compaction leaves the head only the point: alone, the share falls back to the model's window (the page keeps the
+     account's window, keeper() below). */
   const kept = headOf(USED, ACCOUNT, { type: 'compaction', status: 'running' }, { type: 'compaction', status: 'completed', summary: 's' });
   assert.deepEqual([kept.contextDetail.window, U.ringShare(kept), U.remainingLine(kept)], [0, 2, '95% of context remaining until auto-compact.']);
+});
+
+test("the page keeps the account's window for the heads of the same model that have lost it: between turns, and after a compaction", () => {
+  const k = U.keeper();
+  /* While a turn runs the head names the model with its window's mark, and the account is there. */
+  const running = { status: 'working', contextUsed: 39260, contextWindow: 0, model: { id: 'claude/global.anthropic.claude-opus-5-5[1m]' },
+    contextDetail: { used: 39248, window: 400000, autoCompactAt: 367000, categories: [{ label: 'Messages', tokens: 9000 }], parts: [], memoryFiles: [], agents: [] } };
+  assert.equal(k.head(running), running, 'nothing kept yet, nothing changed');
+  k.see(running);
+  assert.equal(k.head(running), running, 'a head with its own window keeps it');
+  /* Between turns the id has no mark, the model list gives no window, and the view has forgotten the account. */
+  const between = { status: 'idle', contextUsed: 39716, contextWindow: 0, model: { id: 'claude/global.anthropic.claude-opus-5-5' }, contextDetail: null };
+  assert.equal(U.ringShare(between), null, 'alone it has nothing to be a share of');
+  const held = k.head(between);
+  assert.deepEqual([held.contextDetail.window, held.contextDetail.autoCompactAt, held.contextDetail.categories], [400000, 367000, []]);
+  assert.deepEqual([U.ringShare(held), U.ringName(U.ringShare(held), true), U.usageView(held).figures, U.remainingLine(held)],
+    [10, '10% context used, see usage or compact', '39.7k / 400k tokens (10%)', '89% of context remaining until auto-compact.']);
+  assert.equal(between.contextDetail, null, 'the head itself is left as it was');
+  /* A compaction leaves the point alone; the window comes back from what was kept. */
+  const compacted = { ...between, contextUsed: 3200, contextDetail: { used: 0, window: 0, autoCompactAt: 367000, categories: [], parts: [], memoryFiles: [], agents: [] } };
+  assert.deepEqual([k.head(compacted).contextDetail.window, U.ringShare(k.head(compacted))], [400000, 1]);
+  /* Another model is another window: nothing kept stands for it. */
+  const other = { ...between, model: { id: 'claude/global.anthropic.claude-sonnet-5' } };
+  assert.equal(k.head(other), other);
+  assert.equal(k.head(null), null);
+  assert.deepEqual([U.bareModel('claude/global.anthropic.claude-opus-5-5[1m]'), U.bareModel('Claude-Opus-5-5'), U.bareModel('')], ['global.anthropic.claude-opus-5-5', 'claude-opus-5-5', '']);
 });
 
 test("the ring's name and the box's hint say what a click or Enter does, as the Claude Code panel's do", () => {
@@ -136,7 +162,7 @@ test('each category Claude Code counts has a colour of its own, eight before the
   assert.equal(U.swatches(null).size, 0);
   for (const sel of ['.sw-6', '.sw-7', '.sw-buffer']) assert.ok(CSS.includes(`${sel} {`), sel);
   const fill = /function fillCtxBox\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(fill, /const sws = CU \? CU\.swatches\(head\) : null;/, 'the box over the ring takes them from the same place');
+  assert.match(fill, /const sws = CU \? CU\.swatches\(hh\) : null;/, 'the box over the ring takes them from the same place');
 });
 
 test('more than six memory files or custom agents show five and hold the rest behind Show N more, as the new look does', () => {
@@ -344,7 +370,10 @@ test('Show N more shows the rest, keeps the focus on its button and can show few
 /* ---------- the page ---------- */
 
 test('chat.js gives the ring one share and the panel\'s name, and opens the dialog from the ring, /context and the Claude Code part', () => {
-  assert.match(PAGE, /const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps Codex Plus's share of the window");
+  assert.match(PAGE, /if \(heldAccount\) heldAccount\.see\(h\);\n\s*const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(accountHead\(h\)\) : typeof h\.contextPct === 'number'/,
+    "a Codex ring keeps Codex Plus's share of the window");
+  assert.match(PAGE, /const heldAccount = AGENT !== 'Codex' && CU \? CU\.keeper\(\) : null;\n\s*const accountHead = \(h\) => \(heldAccount \? heldAccount\.head\(h\) : h\);/);
+  assert.match(PAGE, /el, icon, head: \(\) => accountHead\(head\), ask: \(\) => ctxAsk,/, 'the dialog has the kept window too');
   assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);
   assert.match(PAGE, /const usageCompacts = \(\) => agentHas\('compact'\) \|\| caps\.compact === true;/);
   assert.match(PAGE, /const usage = AGENT !== 'Codex' && CU \? CU\.create\(\{/, 'a Codex page keeps its own meter box');
@@ -354,24 +383,25 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.doesNotMatch(click, /\/compact|postMessage/, 'the ring does not compact by itself');
   assert.match(PAGE, /own\(\{ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: \(\) => openUsage\(null\) \}\);/);
   assert.match(PAGE, /openContext: \(\) => \{ if \(head\) openUsage\(null\); \}/);
-  assert.match(PAGE, /if \(usage\) usage\.refresh\(\);\n\s*askAccount\(h\);/, 'an open dialog follows each new head');
+  assert.match(PAGE, /if \(usage\) usage\.refresh\(\);\n\s*askAccount\(accountHead\(h\)\);/, 'an open dialog follows each new head');
   assert.match(PAGE, /ctxAsk = m\.state === 'loading'[^\n]*\n\s*if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}\n\s*if \(usage\) usage\.refresh\(\);/, 'and each word of the host on the breakdown');
   assert.match(PAGE, /if \(usage\) \{ usage\.refresh\(\); ring\.setAttribute\('aria-label', CU\.ringName\(ringPct, usageCompacts\(\)\)\); \}/, 'and the agent\'s commands');
 });
 
 test("the box over the ring has the panel's two lines and neither Compact now nor the cost", () => {
   const fill = /function fillCtxBox\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(fill, /const out = \[el\('div', 'ctx-remaining', CU \? CU\.remainingLine\(head\) : m\.remaining\)\];/);
+  assert.match(fill, /const hh = accountHead\(head\);\n\s*const m = C\.contextBox\(hh, \{ kfmt: KIT && KIT\.kfmt, pct: KIT && KIT\.pct \}\);/, 'with the kept window');
+  assert.match(fill, /const out = \[el\('div', 'ctx-remaining', CU \? CU\.remainingLine\(hh\) : m\.remaining\)\];/);
   assert.match(fill, /CU\.hintLine\(!ring\.matches\(':hover'\) && ring\.matches\(':focus-visible'\), usageCompacts\(\)\)/);
   assert.doesNotMatch(fill, /Compact now|ctx-compact|m\.cost|ctx-cost/);
   assert.doesNotMatch(PAGE, /ctxKeepUntil/, 'nothing opens the box from the slash menu any more');
 });
 
-test("the page asks for the account in a running turn that has none with a window, once for each model and after each compaction", () => {
+test('the page asks for the account in a running turn that has none with a window, its own or kept, once for each model', () => {
   const ask = /function askAccount\(h\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(ask, /if \(!usage \|\| !caps\.contextUsage \|\| !h \|\| h\.status === 'idle' \|\| \(h\.contextDetail && h\.contextDetail\.window > 0\)\) return;/);
-  assert.match(ask, /const key = `\$\{h\.model \? h\.model\.id : ''\}\|\$\{done \? done\.item\.id : ''\}`;\n\s*if \(accountAskedFor === key\) return;\n\s*accountAskedFor = key;\n\s*api\.postMessage\(\{ type: 'contextUsage' \}\);/);
-  assert.match(ask, /const done = lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'completed'\);/);
+  assert.match(ask, /const key = CU\.bareModel\(h\.model \? h\.model\.id : ''\);\n\s*if \(accountAskedFor === key\) return;\n\s*accountAskedFor = key;\n\s*api\.postMessage\(\{ type: 'contextUsage' \}\);/,
+    'the model with or without its window\'s mark is one model');
 });
 
 test("the dialog's look is the theme's", () => {

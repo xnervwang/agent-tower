@@ -108,14 +108,35 @@
   /* Memory files and custom agents shown before "Show N more", as the panel's new look shows them. */
   const SHOWN = 5;
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
-  /* Whether the agent's account names the model the head has, so that the head's name for it can stand in: the same id,
-     or one with the other's provider prefix ("claude/claude-opus-5-5") or its window's mark ("[1m]"), or an alias the
-     account's id contains ("opus"). */
+  /* A model's id without its provider prefix ("claude/") or the mark of the window it is offered with ("[1m]"). */
+  const bareModel = (v) => String(v || '').toLowerCase().replace(/^.*\//, '').replace(/\[[^\]]*\]$/, '');
+  /* Whether the agent's account names the model the head has, so that the head's name for it can stand in: the same
+     bare id, or an alias the account's id contains ("opus"). */
   function sameModel(head, account) {
-    const bare = (v) => String(v || '').toLowerCase().replace(/^.*\//, '').replace(/\[[^\]]*\]$/, '');
-    const a = bare(head);
-    const b = bare(account);
+    const a = bareModel(head);
+    const b = bareModel(account);
     return !!a && !!b && (a === b || b.includes(a));
+  }
+
+  /*
+   * The window and the compaction point of the last account a head had, for the heads after it that have none of their
+   * own and are of the same model: a Claude Code conversation's head names its model with the window's mark while a turn
+   * runs and without it between turns, and the view forgets the account at each change of the id; a compaction leaves it
+   * only the point. see(h) takes what `h` has; head(h) gives `h`, or `h` with those two where it has no window of its own.
+   */
+  function keeper() {
+    let kept = null;
+    return {
+      see(h) {
+        const d = detailOf(h);
+        if (h && h.model && num(d.window)) kept = { model: bareModel(h.model.id), window: num(d.window), at: num(d.autoCompactAt) };
+      },
+      head(h) {
+        const d = detailOf(h);
+        if (!h || !kept || num(d.window) || !h.model || bareModel(h.model.id) !== kept.model) return h;
+        return { ...h, contextDetail: { used: 0, categories: [], parts: [], memoryFiles: [], agents: [], ...d, window: kept.window, autoCompactAt: num(d.autoCompactAt) || kept.at } };
+      },
+    };
   }
 
   /*
@@ -414,5 +435,5 @@
     return { open, close, refresh: fill, isOpen: () => !!cur };
   }
 
-  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, create, gauge, SHOWN, COLOURS };
+  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, keeper, bareModel, create, gauge, SHOWN, COLOURS };
 }));
