@@ -104,6 +104,6 @@ test('the script fits a wider box\'s row from stage 0 each time, but on a Codex 
   /* The parts as they are laid out: the pill at stage 1 may be cut short down to its 52px, the others not; the last ends
      inside the row's padding, to the fraction of a pixel. */
   assert.match(SCRIPT, /if \(!\(stage === 1 && e === pill\) && cutBy\(e\) > 0\) return false;/, 'a part cut short does not fit');
-  assert.match(SCRIPT, /return end <= edge \+ 1 \/ 64;/, 'within one layout unit of the edge, as a zoomed-out window lays the parts out');
+  assert.match(SCRIPT, /return end <= edge;/);
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/, 'data-fit and data-squeeze are not watched: setting them starts no new fitting');
 });
