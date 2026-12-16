@@ -101,8 +101,7 @@ test('the quiet ink under the other ways is the panel\'s, from the foreground an
 
 test('a Claude Code page loads these colours after the shared page\'s; the sidebar\'s Codex page does not', () => {
   const PANEL = read('src', 'ui', 'chat-panel.js');
-  const at = (s) => { const i = PANEL.indexOf(s); assert.ok(i >= 0, s); return i; };
-  assert.ok(at("<link rel=\"stylesheet\" href=\"${media('signin-page.css')}\">") < at("<link rel=\"stylesheet\" href=\"${media('claude-signin.css')}\">"));
+  assert.ok(pageAt('signin-page.css') > 0 && pageAt('signin-page.css') < pageAt('claude-signin.css'));
   assert.doesNotMatch(SHARED, /cl-signin/);
   const sidebar = require('../../src/host/chat-sidebar');
   const html = sidebar.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
@@ -236,6 +235,8 @@ const H = require('../../src/host/claude-extras');
 const { findBarTab } = require('../../src/host/find-bar-tab');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 /* A conversation's page with its Find in session bar and its Claude Code sign-in page, on the stand-in DOM, whose
    window's keys are heard on the document first, as a listener on the window in the capture phase hears them. */

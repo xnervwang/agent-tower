@@ -16,7 +16,6 @@ const vm = require('../../src/ui/view-model');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const T0 = Date.UTC(2026, 10, 23, 12, 0, 0);
 
 /* A Codex conversation's head after one call: 21,994 tokens of an 828,400 window, compacting at 784,800. */
@@ -85,7 +84,7 @@ test('a ring with a compaction point is outlined from 15% of the window before t
 test("the page writes the meter's lines into the box over the ring, with the effort the conversation is set to, and loads the ring's script before its own", () => {
   assert.match(PAGE, /for \(const line of R\.meterLines\(head, optionSels\.effort\.dataset\.current \|\| '', meterPlan\)\) out\.push\(el\('div', 'ctx-meter', line\)\);/, 'in the box');
   assert.match(PAGE, /paintModelBtn\(!lastModels\);\n\s*paintRing\(\);/, 'again when the options change');
-  assert.match(PANEL, /<script src="\$\{media\('kit\.js'\)\}"><\/script>\n<script src="\$\{media\('composer\.js'\)\}"><\/script>\n<script src="\$\{media\('context-ring\.js'\)\}"><\/script>\n<script src="\$\{media\('context-usage\.js'\)\}"><\/script>\n<script src="\$\{media\('plan-bar\.js'\)\}"><\/script>/,
+  assert.deepEqual(['kit.js', 'composer.js', 'context-ring.js', 'context-usage.js', 'plan-bar.js'].map((f) => pageAt(f) - pageAt('kit.js')), [0, 1, 2, 3, 4],
     'after the kit it uses');
 });
 
@@ -111,6 +110,8 @@ test('a conversation that compacts on its own request does it from the Context u
 
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 function conversation(more = {}) {
   const listeners = new Set();

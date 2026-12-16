@@ -18,6 +18,8 @@ const REPO = path.join(ROOT, '..');
 const host = require('../../src/host/codex-undo');
 const page = require('../../media/codex-undo');
 const wire = require(path.join(REPO, 'src', 'agent-host', 'wire.js'));
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const tick = () => new Promise((r) => setImmediate(r));
 const ID = '01a30000-0000-7000-8000-0000000a0001';
@@ -121,8 +123,7 @@ test('the page takes the Undo up on the change card, and the host for a Codex co
   const composer = read(ROOT, 'media', 'codex-composer.js');
   assert.match(composer, /const undo = typeof self !== 'undefined' && self\.CodexUndo \? self\.CodexUndo\.create\(deps\) : null;/);
   assert.match(composer, /onMessage\(m\) \{\n {8}if \(undo && undo\.onMessage\(m\)\) return;/);
-  const panel = read(ROOT, 'src', 'ui', 'chat-panel.js');
-  assert.match(panel, /<script src="\$\{media\('codex-undo\.js'\)\}"><\/script>\n<script src="\$\{media\('codex-composer\.js'\)\}"><\/script>/, 'loaded before the composer that makes it');
+  assert.ok(pageAt('codex-undo.js') > 0 && pageAt('codex-composer.js') === pageAt('codex-undo.js') + 1, 'loaded before the composer that makes it');
   assert.match(read(ROOT, 'index.js'), /undo: codexUndo\.createCodexUndo\(\{ id: entry\.id, backend, post: \(m\) => chat\.post\(m\), log \}\), onCommands: \(\) => chat\.postCommands\(\), memo \}\) : null;/);
 });
 

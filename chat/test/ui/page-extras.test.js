@@ -16,11 +16,12 @@ const path = require('path');
 const X = require('../../media/page-extras.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
@@ -59,9 +60,8 @@ const fn = (name) => {
 };
 
 test('the page loads page-extras.js before its own script, and takes it as window.ChatExtras', () => {
-  const extras = PANEL.indexOf("<script src=\"${media('page-extras.js')}\"></script>");
-  assert.ok(extras > 0, 'the panel loads the file');
-  assert.ok(extras < PANEL.indexOf("<script src=\"${media('chat.js')}\"></script>"), 'before chat.js');
+  assert.ok(pageAt('page-extras.js') > 0, 'the panel loads the file');
+  assert.ok(pageAt('page-extras.js') < pageAt('chat.js'), 'before chat.js');
   assert.match(PAGE, /\n {2}const X = window\.ChatExtras;\n/);
 });
 

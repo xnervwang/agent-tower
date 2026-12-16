@@ -139,6 +139,8 @@
     "steps": ["temp-conversation"], "looks": ["16-temporary", "16b-temporary-closed"], "settings": [], "commands": [], "views": [] },
   { "id": "page-rebuild", "what": "A chat page whose script did not arrive is built again and works once the file is back, and is left as it is after a second failure",
     "steps": ["page-rebuild"], "looks": ["rb1-script-missing", "rb2-built-again", "rb3-left-as-is"], "settings": [], "commands": [], "views": [] },
+  { "id": "page-files", "what": "The chat page of a Claude Code, a Codex and an OpenCode conversation loads the package's one style sheet and one script, which hold all its files, and at most the icon font besides",
+    "steps": ["page-files"], "looks": ["pf1-claude-page"], "settings": [], "commands": [], "views": [] },
   { "id": "conversation-messages", "what": "Messages between conversations: one of the chat's conversations messages another with the plugin's tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it, and each shows as another member's message, with its round mark, name and time",
     "steps": ["messages"], "looks": ["mc1-messages-english-dark", "mc2-messages-chinese-dark", "mc3-messages-light", "mc4-message-held-in-box", "mc5-message-queued", "mc6-message-pinned"],
     "settings": ["agentTower.chat.supervisorBadgeLanguage", "agentTower.chat.opencode.askPermissions"], "commands": [], "views": [] },

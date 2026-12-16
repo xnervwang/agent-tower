@@ -20,9 +20,10 @@ const SD = require('../../media/claude-slash-dialog.js');
 const HX = require('../../src/host/claude-extras');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const PAGE_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const PANEL_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const how = { agentName: 'Claude Code' };
 const AGENT = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context' },
   { name: 'config', description: 'Set a setting by key' }, { name: 'update-config', description: 'Change settings: hooks, permissions' },
@@ -332,8 +333,7 @@ test("/help and Customize's Slash commands open the dialog, which lists the Slas
   assert.match(PAGE_JS, /if \(SD\) list\.push\(\{ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: \(\) => SD\.open\(\) \}\);/);
   assert.match(PAGE_JS, /const slashSection = \(typed\) => C\.slashItems\(commands, pageCommands\(\)\.map\(\(c\) => \(typed && c\.filterOnly \? \{ \.\.\.c, filterOnly: false \} : c\)\), '', \{ agentName: AGENT \}\)\n\s*\.filter\(\(c\) => c\.section === 'Slash Commands' && !\(c\.page && c\.name === 'help'\)\);/);
   assert.match(PAGE_JS, /function pickSlash\(it\) \{\n\s*if \(!it \|\| typeof it\.name !== 'string'\) return;\n\s*if \(it\.page && typeof it\.run === 'function' && \(typeof it\.toggle === 'boolean' \|\| !X\.takesWords\(it\.name, hostCommands\)\)\) \{ it\.run\(\); return; \}\n\s*const lead = `\/\$\{it\.name\} `;/);
-  const at = (f) => PANEL_JS.indexOf(`media('${f}')`);
-  assert.ok(at('claude-extras.js') > 0 && at('claude-slash-dialog.js') > at('claude-extras.js') && at('chat.js') > at('claude-slash-dialog.js'),
+  assert.ok(pageAt('claude-extras.js') > 0 && pageAt('claude-slash-dialog.js') > pageAt('claude-extras.js') && pageAt('chat.js') > pageAt('claude-slash-dialog.js'),
     'the page loads the dialog after the words it borrows (claude-extras.js) and before chat.js');
   /* What slashSection gives, from the menu's own layout. */
   const page = [{ name: 'help', description: 'Browse slash commands', filterOnly: true, over: true }, { name: 'workflows', description: 'View running workflows', filterOnly: true, over: true },

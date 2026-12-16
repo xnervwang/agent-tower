@@ -13,6 +13,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const O = require('../../media/claude-review-offer.js');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -190,9 +192,8 @@ test('chat.js makes it on a Claude Code page once drawnOnce exists, with the emp
 });
 
 test('the page loads its script before chat.js and its style sheet', () => {
-  const s = PANEL.indexOf("<script src=\"${media('claude-review-offer.js')}\"></script>");
-  assert.ok(s > 0 && s < PANEL.indexOf("<script src=\"${media('chat.js')}\"></script>"));
-  assert.ok(PANEL.includes("<link rel=\"stylesheet\" href=\"${media('claude-review-offer.css')}\">"));
+  assert.ok(pageAt('claude-review-offer.js') > 0 && pageAt('claude-review-offer.js') < pageAt('chat.js'));
+  assert.ok(pageAt('claude-review-offer.css') > 0);
 });
 
 test('the row is drawn as the panel draws it: a line taking clicks, the button centred by a space as wide as the close button and its gap', () => {

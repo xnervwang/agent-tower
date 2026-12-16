@@ -19,6 +19,8 @@ const C = require('../../media/composer.js');
 const H = require('../../src/host/claude-extras');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -257,9 +259,8 @@ test("the command menu's Export session opens the dialog at once on a Claude Cod
   const HOST = read('index.js');
   assert.match(HOST, /const clExtras = conv\.engine === 'claude' \? require\('\.\/src\/host\/claude-extras'\)/);
   assert.match(HOST, /if \(name === 'export'\) return exportConversation\(typeof text === 'string' \? text : ''\);/);
-  const PANEL = read('src', 'ui', 'chat-panel.js');
-  assert.ok(PANEL.indexOf("media('claude-export.js')") > PANEL.indexOf("media('claude-extras.js')") && PANEL.indexOf("media('claude-export.js')") < PANEL.indexOf("media('chat.js')"));
-  assert.ok(PANEL.includes("media('claude-export.css')"));
+  assert.ok(pageAt('claude-export.js') > pageAt('claude-extras.js') && pageAt('claude-export.js') < pageAt('chat.js'));
+  assert.ok(pageAt('claude-export.css') > 0);
 });
 
 /* ---------- the host ---------- */

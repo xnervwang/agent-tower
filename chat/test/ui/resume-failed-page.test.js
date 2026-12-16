@@ -16,12 +16,13 @@ const fs = require('fs');
 const path = require('path');
 const RF = require('../../media/resume-failed.js');
 const CH = require('../../media/codex-chrome.js');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'resume-failed.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'resume-failed.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 test('the header and placeholder of such a page', () => {
   RF.decorate(null, true);
@@ -40,8 +41,8 @@ test('chat.js draws them: the close button with each banner and the header throu
   assert.match(fn, /window\.ResumeFailed\.decorate\(heldBar, failed, icon\)/);
   assert.match(PAGE, /head: \(\) => \(window\.ResumeFailed \? window\.ResumeFailed\.head\(head\) : head\)/);
   assert.ok(!/window\.ResumeFailed\.active\(\)\) input\.placeholder/.test(PAGE), 'no placeholder of its own, as an idle box of the Claude Code panel reads Ask Claude whether or not it is under way');
-  assert.ok(PANEL.indexOf("media('resume-failed.js')") > 0 && PANEL.indexOf("media('resume-failed.js')") < PANEL.indexOf("media('chat.js')"));
-  assert.match(PANEL, /media\('resume-failed\.css'\)/);
+  assert.ok(pageAt('resume-failed.js') > 0 && pageAt('resume-failed.js') < pageAt('chat.js'));
+  assert.ok(pageAt('resume-failed.css') > 0);
 });
 
 test('its close button puts the row away and does nothing else; the row is drawn in the theme\'s colours', () => {

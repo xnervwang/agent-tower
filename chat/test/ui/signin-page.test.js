@@ -23,6 +23,8 @@ const H = require('../../src/host/claude-extras');
 const { createSignIn } = require('../../src/host/sign-in');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -282,8 +284,7 @@ test('a Claude Code conversation\'s page draws the sign-in page, not a card over
     cl.onMessage({ type: 'claudeSignInState', state: 'pending' });
     assert.ok(texts(box).includes('Complete the sign-in in the terminal.'));
   } finally { delete global.document; }
-  const PANEL = read('src', 'ui', 'chat-panel.js');
-  for (const f of ["media('signin-page.css')", "media('signin-page.js')", "media('claude-signin.js')"]) assert.ok(PANEL.includes(f), f);
+  for (const f of ['signin-page.css', 'signin-page.js', 'claude-signin.js']) assert.ok(pageAt(f) > 0, f);
   assert.doesNotMatch(read('media', 'claude-export.css'), /cl-sign-in/, 'the card\'s look is gone');
   assert.doesNotMatch(read('media', 'claude-extras.js'), /cl-sign-in|SIGN_IN_WAYS/, 'and so is the card');
 });

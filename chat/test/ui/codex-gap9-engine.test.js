@@ -17,6 +17,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const reauthPage = require('../../media/codex-mcp-reauth.js');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -136,9 +138,8 @@ test('the composer makes the prompt and hands it its messages, and a Codex page 
   const composer = read('media', 'codex-composer.js');
   assert.match(composer, /const reauth = typeof self !== 'undefined' && self\.CodexMcpReauth \? self\.CodexMcpReauth\.create\(deps\) : null;/);
   assert.match(composer, /if \(reauth && reauth\.onMessage\(m\)\) return;/);
-  const panel = read('src', 'ui', 'chat-panel.js');
-  assert.match(panel, /<script src="\$\{media\('codex-mcp-reauth\.js'\)\}"><\/script>\n<script src="\$\{media\('codex-undo\.js'\)\}"><\/script>/);
-  assert.match(panel, /<link rel="stylesheet" href="\$\{media\('codex-mcp-reauth\.css'\)\}">/);
+  assert.ok(pageAt('codex-mcp-reauth.js') > 0 && pageAt('codex-undo.js') === pageAt('codex-mcp-reauth.js') + 1);
+  assert.ok(pageAt('codex-mcp-reauth.css') > 0);
 });
 
 /* ---- the right-click menu ---- */

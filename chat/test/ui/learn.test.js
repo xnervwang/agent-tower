@@ -13,6 +13,8 @@ const fs = require('fs');
 const path = require('path');
 const L = require('../../media/learn.js');
 const { stand } = require('../../../test/page-stand');
+/* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
+const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -84,7 +86,7 @@ test('the page mounts it on a Claude Code page and tells it what it draws and se
   assert.match(INDEX, /'attachSelection', 'hideOnboarding', 'codex\.followUpQueueMode'\]\.some/);
   assert.match(PANEL, /hideOnboarding: c\.hideOnboarding === true, \.\.\.\(this\.takesQueue\(\) \? \{ followUp: this\.followUpMode\(\) \} : \{\}\) \}\);/);
   assert.match(PANEL, /<div id="recent" hidden><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>/);
-  assert.match(PANEL, /<script src="\$\{media\('learn\.js'\)\}"><\/script>/);
+  assert.ok(pageAt('learn.js') > 0);
   assert.match(PAGE, /if \(learnt \|\| AGENT !== 'Claude Code' \|\| !NEW_LOOK \|\| !window\.Learn \|\| !\$\('learn'\)\) return learnt;/);
   assert.match(PAGE, /if \(learn\(\)\) learn\(\)\.noteCall\(item\);/);
   assert.match(PAGE, /if \(lp\) lp\.noteSent\(ranges\.length > 0 \|\| selections\.length > 0 \|\| \(!!auto && auto\.kind === 'selection'\)\);/);

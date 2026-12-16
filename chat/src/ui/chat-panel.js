@@ -149,9 +149,9 @@
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
  * 'deny', { message }) is called with them, and without the third argument for a denial with none.
  *
- * The page's inline script, allowed by its nonce, reports any of the page's scripts that did not arrive
- * ('scriptNotDelivered' { file }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js), and
- * holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
+ * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
+ * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
+ * and holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
  */
 const path = require('path');
 const fs = require('fs');
@@ -163,6 +163,8 @@ const crypto = require('crypto');
 const vm = require('./view-model');
 const pageRebuild = require('./page-rebuild');
 const earlyKeys = require('./early-keys');
+/* The files the page loads, in their order (page-files.js). */
+const pageFiles = require('./page-files');
 const { historyFor, withEarlier } = require('../host/history');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
@@ -906,10 +908,14 @@ class ChatPanel {
        first message, told the conversation it shows now ('adopt'), and loads nothing again. */
     const adopt = this.panel && this.panel.adoptsPage && typeof this.panel.adoptsPage === 'object' ? this.panel.adoptsPage : null;
     if (adopt) this.panel.adoptsPage = null;
+    /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
+    this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
+      highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle) };
+    this.pageBundled = pageFiles.bundled(this.extensionUri && this.extensionUri.fsPath);
     if (!adopt) {
       webview.options = {
         enableScripts: true,
-        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir, this.mermaidDir],
+        localResourceRoots: pageFiles.roots(this.pageBundled).map((k) => this.pageDirs[k]),
       };
     }
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
@@ -971,23 +977,15 @@ class ChatPanel {
   }
 
   html(webview, mdDir, iconDir, hlDir) {
-    const media = (name) => webview.asWebviewUri(this.vscode.Uri.joinPath(this.extensionUri, 'media', name));
-    const rows = (name) => webview.asWebviewUri(this.vscode.Uri.joinPath(this.rowsDir || this.vscode.Uri.joinPath(this.extensionUri, '..', 'src', 'page'), name));
-    const mdFile = path.join(mdDir.fsPath || '', 'markdown-it.umd.min.js');
-    const md = mdDir.fsPath && fs.existsSync(mdFile)
-      ? `<script src="${webview.asWebviewUri(this.vscode.Uri.joinPath(mdDir, 'markdown-it.umd.min.js'))}"></script>`
-      : '';
-    const hl = hlDir && hlDir.fsPath && fs.existsSync(path.join(hlDir.fsPath, 'highlight.min.js'))
-      ? `<script src="${webview.asWebviewUri(this.vscode.Uri.joinPath(hlDir, 'highlight.min.js'))}"></script>\n`
-      : '';
-    const icons = iconDir && iconDir.fsPath && fs.existsSync(path.join(iconDir.fsPath, 'codicon.css'))
-      ? `<link rel="stylesheet" href="${webview.asWebviewUri(this.vscode.Uri.joinPath(iconDir, 'codicon.css'))}">\n`
-      : '';
+    const U = this.vscode.Uri;
+    const dirs = this.pageDirs || { media: U.joinPath(this.extensionUri, 'media'), rows: this.rowsDir || U.joinPath(this.extensionUri, '..', 'src', 'page'),
+      'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir };
+    const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
-    const mm = this.mermaidDir;
-    const mermaid = mm && mm.fsPath && fs.existsSync(path.join(mm.fsPath, 'mermaid.tiny.js'))
-      ? ` data-library="${webview.asWebviewUri(this.vscode.Uri.joinPath(mm, 'mermaid.tiny.js'))}"`
-      : '';
+    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
+    /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them. */
+    const files = pageFiles.tags({ uri: (k, name) => webview.asWebviewUri(U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
+      attrs: { library }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
     const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
@@ -1033,30 +1031,7 @@ class ChatPanel {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce, earlyKeys.inline())}
-${icons}<link rel="stylesheet" href="${media('chat.css')}">
-<link rel="stylesheet" href="${rows('session-row.css')}">
-<link rel="stylesheet" href="${media('history-list.css')}">
-<link rel="stylesheet" href="${media('claude-find.css')}">
-<link rel="stylesheet" href="${media('codex-timeline.css')}">
-<link rel="stylesheet" href="${media('codex-composer.css')}">
-<link rel="stylesheet" href="${media('codex-mcp-reauth.css')}">
-<link rel="stylesheet" href="${media('codex-ask.css')}">
-<link rel="stylesheet" href="${media('codex-messages.css')}">
-<link rel="stylesheet" href="${media('codex-chrome.css')}">
-<link rel="stylesheet" href="${media('claude-extras.css')}">
-<link rel="stylesheet" href="${media('claude-permission-mode.css')}">
-<link rel="stylesheet" href="${media('claude-tool-notes.css')}">
-<link rel="stylesheet" href="${media('claude-cloud.css')}">
-<link rel="stylesheet" href="${media('claude-chrome.css')}">
-<link rel="stylesheet" href="${media('claude-export.css')}">
-<link rel="stylesheet" href="${media('claude-review-offer.css')}">
-<link rel="stylesheet" href="${media('signin-page.css')}">
-<link rel="stylesheet" href="${media('claude-signin.css')}">
-<link rel="stylesheet" href="${media('send-blocked.css')}">
-<link rel="stylesheet" href="${media('resume-failed.css')}">
-<link rel="stylesheet" href="${media('mermaid-view.css')}">
-<link rel="stylesheet" href="${media('agent-map-detail.css')}">
-<link rel="stylesheet" href="${media('context-usage.css')}">
+${files.styles}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -1107,58 +1082,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
-<script src="${media('codex-agents.js')}"></script>
-<script src="${media('codex-ask.js')}"></script>
-<script src="${media('codex-hooks.js')}"></script>
-<script src="${media('codex-mcp-reauth.js')}"></script>
-<script src="${media('codex-undo.js')}"></script>
-<script src="${media('codex-composer.js')}"></script>
-<script src="${media('codex-messages.js')}"></script>
-<script src="${media('codex-cmds.js')}"></script>
-<script src="${media('codex-dots.js')}"></script>
-<script src="${media('codex-chrome.js')}"></script>
-<script src="${media('page-extras.js')}"></script>
-<script src="${media('goal-bar.js')}"></script>
-<script src="${media('codex-timeline.js')}"></script>
-<script src="${media('claude-extras.js')}"></script>
-<script src="${media('claude-permission-mode.js')}"></script>
-<script src="${media('claude-tool-notes.js')}"></script>
-<script src="${media('claude-cloud.js')}"></script>
-<script src="${media('claude-slash-dialog.js')}"></script>
-<script src="${media('claude-chrome.js')}"></script>
-<script src="${media('claude-export.js')}"></script>
-<script src="${media('claude-review-offer.js')}"></script>
-<script src="${media('signin-page.js')}"></script>
-<script src="${media('claude-signin.js')}"></script>
-<script src="${media('send-blocked.js')}"></script>
-<script src="${media('side-question.js')}"></script>
-<script src="${media('claude-find.js')}"></script>
-<script src="${media('effort-slider.js')}"></script>
-<script src="${media('bookmarks-panel.js')}"></script>
-<script src="${media('learn.js')}"></script>
-<script src="${media('subagent-unread.js')}"></script>
-<script src="${media('resume-failed.js')}"></script>
-<script src="${media('early-send.js')}"></script>
-<script src="${media('agent-map-detail.js')}"></script>
-<script src="${media('notice-queue.js')}"></script>
-<script src="${media('view-state.js')}"></script>
-<script src="${media('focus-view.js')}"></script>
-<script src="${media('slash-match.js')}"></script>
-<script src="${media('claude-request-card.js')}"></script>
-<script src="${media('mermaid-view.js')}"${mermaid}></script>
-${md}
-${hl}<script src="${media('kit.js')}"></script>
-<script src="${media('composer.js')}"></script>
-<script src="${media('context-ring.js')}"></script>
-<script src="${media('context-usage.js')}"></script>
-<script src="${media('plan-bar.js')}"></script>
-<script src="${media('agent-own.js')}"></script>
-<script src="${media('codex-turn.js')}"></script>
-<script src="${media('asks.js')}"></script>
-<script src="${media('plan-notes.js')}"></script>
-<script src="${media('chat.js')}"></script>
-<script src="${rows('session-row.js')}"></script>
-<script src="${media('history-list.js')}"></script>
+${files.scripts}
 </body>
 </html>`;
   }
@@ -2594,14 +2518,15 @@ ${hl}<script src="${media('kit.js')}"></script>
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
         break;
       case 'scriptNotDelivered':
-        this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '');
+        this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
         break;
       /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
          error and where in the page's script it was thrown, on one line of the log. */
       case 'partBroke': {
         const line = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
         const kind = /^[\w-]{1,40}$/.test(line(msg.kind, 40)) ? line(msg.kind, 40) : '';
-        const at = line(msg.at, 120);
+        /* In the package the page's scripts are one file; the place is named in the file it came from. */
+        const at = this.pageBundled === true ? pageFiles.place(this.extensionUri && this.extensionUri.fsPath, line(msg.at, 120)) : line(msg.at, 120);
         const who = this.conversation && typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
         const row = kind ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind} row` : 'a row';
         this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
