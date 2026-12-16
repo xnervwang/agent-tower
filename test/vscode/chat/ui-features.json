@@ -328,5 +328,7 @@
 { "id": "outside-run-row-after", "what": "Once an opencode run that continued a conversation open here ends, its session list row stops running there and stops counting the run as a second process within moments, as the tab's banner goes, rather than at the list's next reading of the processes",
   "steps": ["outside-run"], "looks": ["or3b-row-after-run"], "settings": [], "commands": [], "views": [] },
 { "id": "restored-tab-supervised", "what": "A chat tab VS Code brought back behind another after a reload, with no page yet, counts as open in the Supervisor panel: with the other conversation in front the panel lists it among the open conversations and a tick there makes the one in front its lead, with the conversations in this window and in the conversation host alike",
-  "steps": ["restored-supervisor"], "looks": ["rs1-restored-tab-ticked", "rs2-restored-tab-ticked-hosted"], "settings": [], "commands": [], "views": [] }
+  "steps": ["restored-supervisor"], "looks": ["rs1-restored-tab-ticked", "rs2-restored-tab-ticked-hosted"], "settings": [], "commands": [], "views": [] },
+{ "id": "unread-envelope-together", "what": "A chat tab's title and its session list row show the envelope of a reply not read yet at the same time: a reply that lands in the conversation in front, or just before the user moves to another, shows it on neither; one that landed behind shows it on both, and brought to the front the conversation loses it on its tab at once and on its row as soon as the list reads the chat's rows again",
+  "steps": ["seen-envelope"], "looks": ["se1-front-reply-read", "se2-front-read-together"], "settings": [], "commands": [], "views": [] }
 ]
