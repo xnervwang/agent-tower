@@ -1250,6 +1250,89 @@ body.cx-tl #log .changes-card .cx-changes-head:hover .cx-changes-hover,
 body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
 }
+/* The card stands at the log's edge, under the reply's words, with no dot of its own, as on Codex's page: it is a card
+   only Codex's page has, not one of the rows the other pages share, which keep their dots. Its file rows run from the
+   head's line to the card's foot, and Show N more files or Collapse files is its last row: across the card, 36px high,
+   its words at the left where the files' names start and in their size, 8px before the chevron. */
+body.cx-tl #log .changes-card {
+  padding-left: 0;
+}
+body.cx-tl #log .changes-card::before,
+body.cx-tl #log .changes-card::after {
+  display: none;
+}
+body.cx-tl #log .changes-card .changes-files {
+  padding: 0;
+}
+body.cx-tl #log .changes-card .changes-more {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: inherit;
+  line-height: normal;
+  text-align: start;
+  color: var(--vscode-foreground);
+  border-radius: 0 0 8px 8px;
+}
+body.cx-tl #log .changes-card .changes-more:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+body.cx-tl #log .changes-card .changes-more:focus-visible {
+  outline-offset: -1px;
+}
+
+/* The line a forked conversation starts with, as Codex's page draws it (codex-timeline.js paintForked): Continued from
+   chat in the link's colour after a branch icon 8px before it, in the log's words' size, underlined only under the
+   pointer, at most 16rem before it is cut, a rule on either side 32px from them. Where the line is narrower than 32rem
+   the rules and the icon go and the words keep 32px from either side. */
+body.cx-tl #log .forked-from.cx-forked {
+  container: cx-fork / inline-size;
+}
+body.cx-tl #log .forked-from.cx-forked .compaction-line {
+  gap: 32px;
+  font-size: 13px;
+}
+.cx-fork-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 70%;
+  white-space: nowrap;
+}
+.cx-fork-mark {
+  display: inline-flex;
+  flex: none;
+}
+.cx-fork-mark .codicon {
+  font-size: 16px;
+}
+body.cx-tl #log .forked-from .forked-link {
+  min-width: 0;
+  max-width: 16rem;
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+body.cx-tl #log .forked-from .forked-link:hover {
+  text-decoration: underline;
+}
+@container cx-fork (width < 32rem) {
+  body.cx-tl #log .forked-from.cx-forked .compaction-line::before,
+  body.cx-tl #log .forked-from.cx-forked .compaction-line::after {
+    display: none;
+  }
+  .cx-fork-mark {
+    display: none;
+  }
+  .cx-fork-label {
+    margin: 0 32px;
+  }
+}
 /* A file change's card with no diff to show: its words in grey where the lines would be. */
 .cx-diff-empty {
   padding: 4px 10px;
