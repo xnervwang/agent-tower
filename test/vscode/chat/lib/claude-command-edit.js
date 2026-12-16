@@ -131,7 +131,7 @@ async function run(t) {
     /* ---------- a short command, changed and allowed ---------- */
     const first = await ask('short', 'a short command');
     if (!check(!!first, 'the turn asks to run a command, shown in the card\'s command box as a text box', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
-    check(first.attrs.contenteditable === 'plaintext-only' && first.attrs['aria-multiline'] === 'true' && first.attrs.spellcheck === 'false' && first.attrs['data-shell'] === 'bash'
+    check(first.attrs.contenteditable === 'plaintext-only' && first.attrs['aria-multiline'] === 'true' && first.attrs.spellcheck === 'false'
       && first.label === 'Allow this bash command?' && first.described.includes(EDIT.description) && first.text === EDIT.short,
       'the box takes plain typed text, is a text box of several lines named by the card\'s question and described by what the command does, and holds the command as the call has it', first);
     check(JSON.stringify(first.answers.map((a) => [a.decision, a.hidden, a.key])) === JSON.stringify([['allowOnce', false, '"1"'], ['allowSession', false, '"2"'], ['deny', false, '"3"']]) && first.denyKey === '4',

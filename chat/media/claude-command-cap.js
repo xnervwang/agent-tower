@@ -12,9 +12,10 @@
  *   lets a card rise into, at most the page's, less the bar under the log. The card is at most its room (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
- * - A command at most half the view and 39px tall is first given more room (takes): the card's room grows to the view
- *   less 118px and the command's share to half, then to the view less 90px, then the box takes its whole height as long
- *   as a line is left under it.
+ * - A command at most half the view and 39px tall, each line that chains commands counted as one row (fullOf), is first
+ *   given more room (takes): the card's room grows to the view less 118px and the command's share to half, then to the
+ *   view less 90px, then the steps of its chains may wrap inside them (`rows`), then the box takes its whole height as
+ *   long as a line is left under it.
  * - The row (rowState, rowWords): "N more lines ↓" for the lines that reach below the box, "More ↓" when that is a
  *   single line more than two rows tall, "N more lines ↑" for the lines above once nothing is below, "All lines in
  *   view" with nothing either way; a ↳ before it while the line it cuts goes on; "End of command" at its right, and
@@ -158,15 +159,33 @@
 
   /* The boxes held, each with its state, and the order the takes are tried in. */
   const held = new WeakMap();
-  const TAKES = ['room', 'room top', ''];
+  const TAKES = ['room', 'room top', 'room top rows', ''];
   const overflows = (e) => e.scrollHeight - e.clientHeight > 1;
 
-  /* The command's lines in box `box`, each with getBoundingClientRect: its elements marked as lines when it has them;
+  /* The elements that are the command's lines in a box: those marked as lines, and the blocks media/command-lines.js
+     fills the box with, one for each line. */
+  const LINES = ':scope > [data-line], :scope > .cmd-line';
+  /* The command in box `box`: its lines' text, a line break between two, when it is filled with them, as those blocks
+     hold no break of their own; else its text. */
+  function textOf(box) {
+    const marked = box.querySelectorAll(LINES);
+    return marked.length ? Array.from(marked, (e) => e.textContent).join('\n') : box.textContent;
+  }
+  /* How tall the command in box `box` is with each line that chains commands one row high: its scroll height less what
+     its chains wrap onto, as the panel reckons whether a command may be given more room. */
+  function fullOf(box, doc) {
+    const line = parseFloat(doc.defaultView.getComputedStyle(box).lineHeight) || 0;
+    let wraps = 0;
+    for (const chain of box.querySelectorAll('.cmd-chain')) wraps += Math.max(0, chain.clientHeight - line);
+    return box.scrollHeight - wraps;
+  }
+
+  /* The command's lines in box `box`, each with getBoundingClientRect: its elements that are lines when it has them;
      else its text split at its line breaks, a line taking its break and a break at the very end starting none, each
      reaching the half of its line height its letters leave over and under them, so that it spans its rows as a line's
      element would. */
   function linesOf(box, doc) {
-    const marked = box.querySelectorAll('[data-line]');
+    const marked = box.querySelectorAll(LINES);
     if (marked.length) return Array.from(marked);
     const line = parseFloat(doc.defaultView.getComputedStyle(box).lineHeight) || 0;
     const nodes = [];
@@ -232,13 +251,13 @@
     const need = next ? parseFloat(styleOf(s, next).lineHeight) || 0 : 0;
     return end - Math.max(0, s.card.scrollHeight - s.card.clientHeight) - s.box.getBoundingClientRect().bottom >= need;
   }
-  /* The room the card gives a command that may show whole (wantsRoom), each take tried while the card or the box is still
-     over. */
+  /* The room the card gives a command that may show whole (wantsRoom of fullOf), each take tried while the card or the box
+     is still over. */
   function takes(s) {
     setTakes(s.card, '');
     const over = () => overflows(s.box) || overflows(s.card);
     const scale = parseFloat(styleOf(s, s.card).fontSize) / 13 || 1;
-    if (!over() || !wantsRoom(s.box.scrollHeight, s.view, scale)) return;
+    if (!over() || !wantsRoom(fullOf(s.box, s.doc), s.view, scale)) return;
     for (const v of TAKES) if (over()) setTakes(s.card, v);
     if (!s.card.dataset.commandTakes && overflows(s.box)) {
       setTakes(s.card, 'room top whole');
@@ -417,7 +436,7 @@
       if (e.button === 0 && !s.more.contains(e.target) && box.getAttribute('role') === 'textbox') e.preventDefault();
     });
     /* What the user types changes the lines and the command's end. */
-    box.addEventListener('input', () => { s.text = box.textContent; update(s); });
+    box.addEventListener('input', () => { s.text = textOf(box); update(s); });
     box.addEventListener('scroll', () => soon(s), { passive: true });
     card.addEventListener('scroll', () => soon(s), { passive: true });
     held.set(box, s);
@@ -447,7 +466,7 @@
       s.watch = new doc.defaultView.ResizeObserver(() => soon(s));
       for (const e of [card, box, s.row, doc.getElementById('log'), doc.getElementById('bottom')]) if (e) s.watch.observe(e);
     }
-    const text = box.textContent;
+    const text = textOf(box);
     if (s.text !== text) {
       s.text = text;
       box.scrollTop = 0;
@@ -455,6 +474,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, viewOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
-    rowState, rowWords, pageStep, lineStep, linesOf, paint };
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
+    rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

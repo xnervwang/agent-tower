@@ -18,6 +18,9 @@
  *   panel counts them with the unchanged lines beside; two hunks that meet join.
  * - A break with no numbers around it (between the edits of a multi-edit, or a patch's own hunk line) and a row naming a
  *   file ({ k: 'f' }) stay where they are, and the rows between two of them are thinned each by themselves.
+ * The unchanged line kept last of a run carries `above`, the text of the nearest line with text above it in the run,
+ * as the card's rows carry it (cardRows), for colouring the stretch that line begins (claude-card-diff.js codeOf).
+ * The rows given in are left as they are.
  * A change that adds or removes no line is given back as it is, as is anything that is not a change. The same change
  * gives the same object each time, so that a row redrawn with it sees that its change has not changed.
  */
@@ -64,7 +67,10 @@
     if (made.has(change)) return made.get(change);
     const out = [];
     let part = [];
-    const close = () => { out.push(...RC.cardRows(part)); part = []; };
+    const close = () => {
+      out.push(...RC.cardRows(part));
+      part = [];
+    };
     for (const r of joinHunks(change.rows.filter(Boolean))) {
       if (r.k === 'f' || r.k === '@') { close(); out.push(r); } else part.push(r);
     }

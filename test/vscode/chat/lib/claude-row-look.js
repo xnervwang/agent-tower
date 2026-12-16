@@ -16,7 +16,8 @@
  *   the arrow         a Read's and a Bash's of no width and not drawn, so that the folder runs to the row's end; shown
  *                     under the pointer; an Edit's 3px after its counts, drawn
  * and first, with the page 346 pixels wide, an Edit that waits for its answer and then the same Edit answered: its folder
- * drawn, Open diff taking no room and not drawn until the row is pointed at.
+ * drawn; while it waits no Open diff, not even under the pointer, and once answered Open diff taking no room and not
+ * drawn until the row is pointed at.
  * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -143,14 +144,17 @@ async function run(t) {
       const r = await askRow();
       check(!!r && (when === 'answered' || r.waiting) && !!r.dir && !!r.cut && r.cut.width >= 1 && near(r.cut.top, r.dir.top) && near(r.dir.right, r.content.right - (when === 'waiting' ? 4 : r.content.right - r.state.box.left + 10)),
         `${NARROW}px: the Edit ${when === 'waiting' ? 'that waits for its answer' : 'once answered'} draws its folder, to ${when === 'waiting' ? 'the row\'s end' : 'its counts'}`, r && { dir: r.dir, cut: r.cut, content: r.content, state: r.state, waiting: r.waiting });
-      check(!!r && !!r.diff && r.diff.position === 'absolute' && r.diff.opacity === '0', `${NARROW}px: the Edit ${when}: Open diff takes no room and is not drawn`, r && r.diff);
+      if (when === 'waiting') check(!!r && !r.diff, `${NARROW}px: the Edit that waits has no Open diff`, r && r.diff);
+      else check(!!r && !!r.diff && r.diff.position === 'absolute' && r.diff.opacity === '0', `${NARROW}px: the Edit ${when}: Open diff takes no room and is not drawn`, r && r.diff);
       if (when === 'waiting') {
         const head = c.f.locator('#log .tool.tl > .tool-head').filter({ has: c.f.locator('.tool-summary', { hasText: askName }) }).last();
         await head.hover({ position: { x: 10, y: 8 } });
-        await sleep(400);
-        const over = await c.f.evaluate((n) => { const h = [...document.querySelectorAll('#log .tool.tl > .tool-head')].filter((x) => x.querySelector('.tool-summary').textContent === n).pop();
-          const d = h.querySelector('.tool-open-diff'); const b = d.getBoundingClientRect(), hb = h.getBoundingClientRect(); return { opacity: getComputedStyle(d).opacity, right: Math.round((hb.right - parseFloat(getComputedStyle(h).paddingRight) - b.right) * 10) / 10 }; }, askName);
-        check(over.opacity === '1' && near(over.right, 2), `${NARROW}px: pointed at, the waiting Edit shows Open diff 2px before the row's end`, over);
+        const over = await until(() => c.f.evaluate((n) => { const h = [...document.querySelectorAll('#log .tool.tl > .tool-head')].filter((x) => x.querySelector('.tool-summary').textContent === n).pop();
+          if (!h.matches(':hover')) return null;
+          const d = h.querySelector('.tool-open-diff');
+          const drawn = (e) => { const s = getComputedStyle(e, '::before'); return s.display !== 'none' && s.content !== 'none'; };
+          return { button: getComputedStyle(d).display, chev: drawn(h.querySelector(':scope > .chev')), state: drawn(h.querySelector(':scope > .tool-state')) }; }, askName), 5000, 100);
+        check(!!over && over.button === 'none' && !over.chev && !over.state, `${NARROW}px: pointed at, the waiting Edit shows neither Open diff nor an arrow, as the panel's`, over);
         await away();
         await c.f.locator('#log .permission:not(.settled) button[data-decision="allowOnce"]').first().click();
       }
@@ -198,7 +202,7 @@ async function run(t) {
           `${tag}: ${r ? r.tool : 'a call'}'s row has no state words and its arrow has no width and is not drawn`, r && { chev: r.chev, state: r.state });
       }
       check(!!read && !!read.dir && near(read.dir.right, read.content.right - 4), `${tag}: the Read's folder runs to the row's end, 4px short of it as the panel's`, read && { dir: read.dir, content: read.content });
-      check(!!edit && !!edit.chev && /^\+1 -1$/.test(edit.state.text) && near(edit.chev.box.width, 12) && near(edit.chev.box.left - edit.state.box.right, 3) && edit.chev.opacity === '1',
+      check(!!edit && !!edit.chev && /^\+1 −1$/.test(edit.state.text) && near(edit.chev.box.width, 12) && near(edit.chev.box.left - edit.state.box.right, 3) && edit.chev.opacity === '1',
         `${tag}: the Edit's arrow is drawn 3px after its counts`, edit && { state: edit.state, chev: edit.chev });
 
       /* Under the pointer the Read's arrow shows; the window's picture does not follow the pointer inside the page, so this

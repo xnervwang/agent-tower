@@ -108,6 +108,10 @@ function writeSides(change, after) {
   return { before: '', after, whole: true };
 }
 
+/* The change whose rows say what a write's file was: that of the request that asked for it (view-model.js
+   `requestChange`) while the write's row shows the text it writes, else the row's. */
+const fileChange = (item) => (item.requestChange && item.change && item.change.kind === 'write' ? item.requestChange : item.change);
+
 /* The text a write's result says it wrote (edit-patch.js `written`), or null. A change rejected in the write's diff is
    not in it, though it is in the call's input. */
 function writtenOf(item) {
@@ -128,7 +132,7 @@ function toolDiffSides(item, now) {
       if (before !== null) return { before, after: now, whole: true };
       return { before: pieces.map((p) => p.before).join(PIECE_GAP), after: pieces.map((p) => p.after).join(PIECE_GAP), whole: false };
     }
-    if (typeof input.content === 'string' && WRITES.test(String(item.name || ''))) return writeSides(item.change, input.content);
+    if (typeof input.content === 'string' && WRITES.test(String(item.name || ''))) return writeSides(fileChange(item), input.content);
   }
   /* A write whose input was cut short: what it wrote is the file as it is now, when the rows agree with it. */
   if (WRITES.test(String(item.name || '')) && typeof now === 'string') {

@@ -56,6 +56,13 @@ async function run(t) {
   /* The log's rows from pb1 on, in order: each row's id, shown or not, and a card with its words. */
   const rows = () => chat.evaluate(() => {
     const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!e.getClientRects().length;
+    /* A 1px border as this page draws it: zoomed out, as the macOS runs are (run.js fitZoom), a border is drawn in whole
+       device pixels, 1px at level -2 coming to 1.44px. */
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position: absolute; visibility: hidden; border-top: 1px solid';
+    document.body.appendChild(probe);
+    const thin = getComputedStyle(probe).borderTopWidth;
+    probe.remove();
     const out = [];
     for (const n of document.getElementById('log').children) {
       if (n.classList.contains('turn-broken')) {
@@ -66,7 +73,7 @@ async function run(t) {
           dot: getComputedStyle(n, '::before').backgroundColor, indent: part('.part-broken') ? Math.round(part('.part-broken').getBoundingClientRect().left - n.getBoundingClientRect().left) : null,
           mark: shown(part('.codicon-error')), head: (part('.part-broken-head') || {}).textContent,
           what: (part('.part-broken-what') || {}).textContent, logs: (part('a.part-broken-logs') || {}).textContent, why: (part('.part-broken-why') || {}).textContent,
-          edge: box.borderTopWidth, fill: box.backgroundColor, headColor: css('.part-broken-head', 'color'), whatColor: css('.part-broken-what', 'color'),
+          edge: box.borderTopWidth, thin, fill: box.backgroundColor, headColor: css('.part-broken-head', 'color'), whatColor: css('.part-broken-what', 'color'),
           headWeight: css('.part-broken-head', 'fontWeight'), whyFill: css('.part-broken-why', 'backgroundColor') });
       } else if (n.dataset && /^pb\d$/.test(n.dataset.id || '')) out.push({ id: n.dataset.id, shown: shown(n), steps: n.dataset.steps || '', text: n.textContent.replace(/\s+/g, ' ').trim() });
     }
@@ -79,7 +86,7 @@ async function run(t) {
     'a reply the page cannot draw gives way to a card in its place; the message, the reply before it, the call and the reply after it are drawn', { rows: broken || await rows() });
   check(!!card && card.shown && card.role === 'alert' && card.head === 'Something went wrong' && card.what === "Couldn't show this part." && card.logs === 'Show logs'
     && card.why === `Error rendering content: ${WHY}`, "the card says Something went wrong, Couldn't show this part., Show logs and the error", card);
-  check(!!card && !card.mark && card.edge === '1px' && !/rgba\(0, 0, 0, 0\)|transparent/.test(card.fill) && card.headColor !== card.whatColor && card.headWeight === '500'
+  check(!!card && !card.mark && card.edge === card.thin && !/rgba\(0, 0, 0, 0\)|transparent/.test(card.fill) && card.headColor !== card.whatColor && card.headWeight === '500'
     && /rgba\(0, 0, 0, 0\)|transparent/.test(card.whyFill),
   "as in a message's row of the new look: a box with an edge and a fill, no error mark, its head in another colour at weight 500, the error with no fill", card);
   /* The hidden reply was a remark on the call after it, a step of the turn's line: the card is that step, with a red dot
@@ -88,16 +95,17 @@ async function run(t) {
   const red = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && Number(m[1]) > 150 && Number(m[1]) > Number(m[2]) + 60 && Number(m[1]) > Number(m[3]) + 40; };
   check(!!card && card.step && card.steps === 'first' && red(card.dot) && card.indent >= 15 && !!after && after.steps === 'last',
     "in place of a remark on the call after it the card is a step of the turn's line: a red dot, indented, the line down to the call", { card, after });
-  /* The extension's log, as Show Logs opens it, has the error once. */
+  /* The extension's log, as Show Logs opens it, has the error once. VS Code writes its logs with the system's line
+     ends, \r\n on Windows. */
   const chatLog = () => {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
     const last = fs.existsSync(logs) ? fs.readdirSync(logs).sort().pop() : '';
     if (!last) return '';
     return fs.readdirSync(path.join(logs, last)).filter((d) => d.startsWith('window')).map((d) => read(path.join(logs, last, d, 'exthost', id, 'Agent Tower Chat.log'))).join('\n');
   };
-  const logged = await until(() => { const l = chatLog().split('\n').filter((x) => x.includes(`could not draw a text row: TypeError: ${WHY}`)); return l.length ? l : null; }, 10000, 250);
+  const logged = await until(() => { const l = chatLog().split(/\r?\n/).filter((x) => x.includes(`could not draw a text row: TypeError: ${WHY}`)); return l.length ? l : null; }, 10000, 250);
   check(!!logged && logged.length === 1 && /\(chat\.js:\d+:\d+\)$/.test(logged[0]), "the extension's log has the error once, with where in the page's script it was thrown",
-    { logged, end: chatLog().split('\n').slice(-8) });
+    { logged, end: chatLog().split(/\r?\n/).slice(-8) });
   if (broken) {
     await chat.evaluate(() => { const c = document.querySelector('#log .part-broken'); const l = document.getElementById('log'); if (c) l.scrollTop += c.getBoundingClientRect().top - l.getBoundingClientRect().top - 120; });
     await page.mouse.move(2, 450);

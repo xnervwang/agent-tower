@@ -232,13 +232,14 @@ test('a Bash or PowerShell command\'s box takes typed text, named by the questio
   const p = page();
   const c = filled(p, 'req-e1', BASH('ls -la'));
   assert.deepEqual(Object.fromEntries(c.what.attrs), {
-    role: 'textbox', 'aria-multiline': 'true', spellcheck: 'false', 'data-shell': 'bash', 'aria-labelledby': c.label.id,
+    role: 'textbox', 'aria-multiline': 'true', spellcheck: 'false', 'aria-labelledby': c.label.id,
     contenteditable: 'plaintext-only', 'aria-describedby': c.desc.id,
   });
   assert.ok(c.label.id && c.desc.id, 'the question and the description get ids');
   assert.equal(c.what.isContentEditable, true);
   const ps = filled(p, 'req-e2', { tool: 'PowerShell', command: 'Get-ChildItem' });
-  assert.equal(ps.what.dataset.shell, 'PowerShell');
+  assert.equal(ps.what.getAttribute('contenteditable'), 'plaintext-only', 'a PowerShell command\'s too, whose box chat.js marks as PowerShell\'s');
+  assert.equal(ps.what.dataset.shell, undefined, 'which mark this part leaves to chat.js');
   /* Not another tool, not an answered request, not a box that is hidden. */
   for (const [req, open] of [[{ tool: 'Read', command: 'x' }, true], [BASH('ls'), false]]) {
     const o = card(p);
@@ -454,6 +455,6 @@ test('the row puts the caret after the command in a box the user can type in, an
   assert.match(CAP_SRC, /s\.row\.addEventListener\('click', \(e\) => \{\n\s+if \(e\.button === 0 && !s\.more\.contains\(e\.target\) && box\.getAttribute\('role'\) === 'textbox'\) e\.preventDefault\(\);/,
     'the click after the press leaves the focus in the box rather than in the message box');
   assert.match(CAP_SRC, /if \(e\.target !== box \|\| box\.isContentEditable \|\| s\.row\.hidden/);
-  assert.match(CAP_SRC, /box\.addEventListener\('input', \(\) => \{ s\.text = box\.textContent; update\(s\); \}\);/);
+  assert.match(CAP_SRC, /box\.addEventListener\('input', \(\) => \{ s\.text = textOf\(box\); update\(s\); \}\);/, 'what is typed is the command the row reads, as paint reads it');
   assert.match(CAP_SRC, /editable: s\.box\.isContentEditable === true, edited: s\.box\.hasAttribute\('data-edited'\)/);
 });

@@ -33,15 +33,19 @@
 }
 
 /* The prompt cache's clock, with its words on hover: while the cache is warm in the buttons' colour with the minutes
-   left after it, once it has gone cold alone in the error colour. */
+   left after it, once it has gone cold alone in the error colour. Sized as the Claude Code panel's new look sizes its
+   clock: the icon alone in a box 20px wide, so that in a narrow message box it has room after the context ring; with
+   the minutes as wide as they need, 2px before the icon and 4px after them. */
 .cl-cache {
   position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
+  box-sizing: border-box;
+  width: 20px;
   height: 26px;
+  padding: 0;
   cursor: default;
 }
 .cl-cache.cold {
@@ -49,7 +53,8 @@
 }
 .cl-cache:has(> .cl-cache-left:not([hidden])) {
   gap: 2px;
-  padding-right: 8px;
+  width: auto;
+  padding: 0 4px 0 2px;
 }
 .cl-cache-left {
   font-size: var(--small);
@@ -246,7 +251,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: calc(var(--vscode-font-size, 13px) + 3px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 3px);
   font-weight: 600;
 }
 .cl-icon-btn {
@@ -352,9 +357,36 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
   }
 }
 /* "Switch to bypass permissions?": a narrow box, 400px inside as the panel's, its answers one under another 16px under
-   its words, 8px apart, the one in focus lit. */
+   its words, 8px apart, the one in focus lit. The answers follow the words in the box rather than sit in the part that
+   scrolls, so that the ring round the one with the focus stands whole in the box's padding; in a view too low for it
+   the whole box scrolls, as the panel's dialog does. */
 .cl-dialog-box.cl-switch-box {
   width: min(426px, calc(100vw - 32px));
+  overflow-y: auto;
+}
+.cl-switch-box > .cl-dialog-content {
+  flex: none;
+  overflow: visible;
+}
+/* As the panel's dialog that scrolls: the 8px room at its right kept for a scroll bar 8px wide whether or not it shows,
+   in place of the 8px its parts keep there in the other dialogs, so that the answers stay as wide; an answer reached
+   with the keys stops 20px from the box's top or foot, so that its ring is not cut off there either. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box {
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+  scroll-padding-block: 20px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box > :not(.cl-dialog-head) {
+  margin-right: 0;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar {
+  width: 8px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
 }
 .cl-switch-choices {
   display: flex;
@@ -474,6 +506,15 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
+}
+/* The Feedback dialog keeps its words and its buttons in the part that scrolls, as the panel's does, and as there that
+   part keeps 8px at its sides and 4px under its last line for the ring round what has the focus, so that nothing cuts
+   off the ring of the main button at the right or at the foot; the room comes out of its margins, so nothing moves. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > .cl-dialog-content:has(> .cl-feedback-actions) {
+  margin-right: 0;
+  margin-bottom: -4px;
+  margin-left: -8px;
+  padding: 0 8px 4px;
 }
 .cl-lock {
   margin: 0 0 10px;
@@ -861,7 +902,7 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-subtitle {
   margin: 0 0 8px;
-  font-size: calc(var(--vscode-font-size, 13px) + 1px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
   font-weight: 600;
 }
 .cl-submessage, .cl-detail {
@@ -1358,7 +1399,7 @@ button.cl-skill-state:hover:not(:disabled) {
 .cl-step-title {
   margin: 0;
   overflow: hidden;
-  font-size: calc(var(--vscode-font-size, 13px) + 3px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 3px);
   font-weight: 600;
   color: var(--at-ink-strong);
   text-overflow: ellipsis;

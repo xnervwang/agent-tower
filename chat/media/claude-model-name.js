@@ -16,6 +16,12 @@
  *                          and " (1M)" for one with the [1m] mark; `fallback` for an id that names no such model
  *   defaultFor(list, id)   the list's Default, when it resolves to the model of id `id` the conversation runs: the
  *                          row the button names that model by
+ *   switchName(model, id, said)
+ *                          the name the log's line on a switch of model gives the Default, as the Claude Code panel's
+ *                          line gives it: the model the program's line on the switch (`said`, "Set model to
+ *                          claude-opus-5-5") says it set, else the one the list resolves it to. `model` is the row
+ *                          switched to, `id` the model the switch named ('default' while no row of the list names it);
+ *                          '' for any other model, which keeps its row's name
  *
  * No DOM, so the tests can require it. The pages load it as window.ClaudeModelName.
  */
@@ -112,5 +118,14 @@
     return resolved && (resolved === run || bare(resolved) === bare(run)) ? d : null;
   }
 
-  return { pillName, fromId, defaultFor };
+  /* The model the program's line on a /model names, with or without its code marks: "Set model to `claude-opus-5-5`". */
+  const SET_TO = /^Set model to `?([^\s`]+)/;
+  function switchName(model, id, said) {
+    const to = model ? valueOf(model) : String(id || '').replace(/^claude\//, '');
+    if (to !== 'default') return '';
+    const set = SET_TO.exec(String(said || '').trim());
+    return (set && fromId(set[1], '')) || pillName(model);
+  }
+
+  return { pillName, fromId, defaultFor, switchName };
 }));

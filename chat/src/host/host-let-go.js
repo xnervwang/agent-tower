@@ -12,13 +12,18 @@
  * an answer or runs work in the background is closed there once that is over, which stops nothing it does: until then
  * opening it fails with an `elsewhere` error whose `background` is what it does there and whose words say so, and the
  * tab shows its history as the host has it (peek), read again whenever the host's account of it changes, and opens it
- * once the host has let go of it. One a window that uses the host shows, or one the host does not have, opens as it
- * would otherwise, its engine deciding.
+ * once the host has let go of it. A permission prompt or a question the conversation puts there meanwhile shows in
+ * that history, and the tab answers it through the host (answer()), under the key the host's peek gives, without
+ * attaching to the conversation: the host lets go of it once its turn has ended, as of one that does nothing. One a
+ * window that uses the host shows, or one the host does not have, opens as it would otherwise, its engine deciding.
  *
  * A conversation the host has just let go of can still be held by its program for a moment, as Claude Code's exits or
  * Codex keeps its lock: opening it is tried again while its engine says it is open elsewhere, for at most waitMs, and
  * after that it fails as `leaving` (the engine tells when it is free, as Codex's does, and the tab is tried again every
- * leaveRetryMs besides).
+ * leaveRetryMs besides). The host has let go of it once it answered so, or once its state file no longer has it after
+ * it said it would; however long the conversation ran there first, that is when this starts. While the engine says it
+ * is open in the background process itself, it is that process's program letting go of it, and it goes on so until it
+ * opens; a refusal that names somewhere else is the engine's own once leaveMs have passed since the host let go.
  *
  * createHostLetGo(deps)
  *   deps.rows()                  optional: the host's rows (src/agent-host/alive.js list()); this machine's host by default
@@ -28,6 +33,11 @@
  * Returns:
  *   open(id, openHere, engine)   Promise of openHere()'s once nothing of the host's is in the way, as above
  *   history(id)                  Promise of the conversation's events as the host has them, or null
+ *   answer(id, method, params)   Promise of the host's answer to a prompt of the conversation: `method` respondPermission
+ *                                ({ requestId, decision, message?, input?, destination?, readToEnd? }) or respondQuestion
+ *                                ({ requestId, answer }), as src/agent-host/host.js takes them; true once the host took
+ *                                it, false when the prompt is no longer open there; rejects when no host answers, or one
+ *                                that gives no key in its peek
  *   watch(id, { gone, changed }) gone() once the host no longer has the conversation open, after it had it (or every
  *                                leaveRetryMs for one that is `leaving`), changed({ state, words }) when the host's
  *                                account of it changes, `words` what the tab says for that state ('' for one it lets
@@ -50,9 +60,15 @@ const SINCE = 'from when agentTower.chat.runInBackground was on';
 const WORDS = Object.freeze({
   working: `Running in ${WHERE}, ${SINCE}. This tab opens it here once it is done there.`,
   background: `Running work in the background in ${WHERE}, ${SINCE}. This tab opens it here once that is done.`,
-  waiting: `Waiting for an answer in ${WHERE}, ${SINCE}. To answer it, turn that setting on again and reload the window.`,
+  waiting: `Waiting for an answer in ${WHERE}, ${SINCE}. Answer it below; this tab opens it here once it is done there.`,
   leaving: `The Agent Tower background process is letting go of this conversation. This tab opens it here shortly.`,
 });
+
+/* Why a prompt of a conversation the host has could not be answered from the tab. */
+const NO_HOST = 'The Agent Tower background process did not answer, so this could not be answered from here.';
+const NO_KEY = 'The Agent Tower background process running this conversation is an older one, which takes no answers from this tab. To answer it, turn agentTower.chat.runInBackground on again and reload the window.';
+/* The methods of the host answer() takes, and what of `params` goes with each. */
+const ANSWERS = Object.freeze({ respondPermission: ['requestId', 'decision', 'message', 'input', 'destination', 'readToEnd'], respondQuestion: ['requestId', 'answer'] });
 
 /* The error opening conversation `id` fails with while the host has it, doing `state`. */
 function backgroundError(state, engine) {
@@ -76,9 +92,14 @@ function createHostLetGo(deps = {}) {
   });
   const ask = deps.ask || ((method, params) => require('../../../src/agent-host/remote').askHost(method, { params }));
   const rowOf = (id) => { try { return (rows() || []).find((r) => r && r.sessionId === id) || null; } catch (_) { return null; } };
-  /* When the host let go of each conversation, or said it would: until leaveMs after, its engine's refusal is taken for
-     the host's program letting go of it. */
+  /* When the host let go of each conversation, 0 while it has said it would and still has it: from then, an engine's
+     refusal that names the background process is the host's program letting go of it, and any other one is for
+     leaveMs. */
   const letAt = new Map();
+  /* Conversation `id`, which the host said it would let go of, is gone from the host's state file: it let go of it now. */
+  const noteGone = (id) => { if (letAt.get(id) === 0) letAt.set(id, now()); };
+  /* Whether refusal `e` names the background process (src/engines/index.js session()), as for one its program holds. */
+  const ours = (e) => typeof e.where === 'string' && e.where.startsWith(WHERE);
 
   async function open(id, openHere, engine = '') {
     const row = rowOf(id);
@@ -87,11 +108,13 @@ function createHostLetGo(deps = {}) {
       try { a = await ask('letGo', { id }); } catch (e) { log(`asking the background process to let go of ${id}: ${(e && e.message) || e}`); }
       const outcome = a && typeof a.outcome === 'string' ? a.outcome : '';
       if (outcome === 'released' || outcome === 'later') {
-        letAt.set(id, now());
+        letAt.set(id, outcome === 'released' ? now() : 0);
         log(outcome === 'released' ? `the background process let go of ${id}, which opens here` : `the background process lets go of ${id} once it is ${a.state === 'waiting' ? 'answered and ' : ''}done`);
       }
       if (outcome === 'later') throw backgroundError(String(a.state || ''), row.engine || engine);
-    }
+      if (outcome === 'shown' || outcome === 'notOpen') letAt.delete(id);
+    } else if (row) letAt.delete(id);
+    else noteGone(id);
     const since = letAt.get(id);
     if (since === undefined) return openHere();
     const began = now();
@@ -102,21 +125,38 @@ function createHostLetGo(deps = {}) {
         return c;
       } catch (e) {
         if (!e || e.code !== 'elsewhere' || e.background) throw e;
-        if (now() - since > leaveMs) { letAt.delete(id); throw e; }
+        if (!ours(e) && now() - since > leaveMs) { letAt.delete(id); throw e; }
         if (now() - began >= waitMs) throw backgroundError('leaving', e.engine || row && row.engine || engine);
         await sleep(stepMs);
       }
     }
   }
 
+  /* The key the host answers each conversation's prompts by, from its latest peek. */
+  const keys = new Map();
   async function history(id) {
     try {
       const r = await ask('peek', { id });
+      if (r && typeof r.key === 'string' && r.key) keys.set(id, r.key); else keys.delete(id);
       return r && Array.isArray(r.events) ? r.events : null;
     } catch (e) {
       log(`reading ${id} from the background process: ${(e && e.message) || e}`);
       return null;
     }
+  }
+
+  async function answer(id, method, params = {}) {
+    const fields = ANSWERS[method];
+    if (!fields) throw new Error(`no such answer: ${method}`);
+    if (!keys.has(id)) await history(id);
+    const key = keys.get(id);
+    if (!key) throw new Error(NO_KEY);
+    const out = { key };
+    for (const f of fields) if (params[f] !== undefined) out[f] = params[f];
+    let r = null;
+    try { r = await ask(method, out); } catch (e) { log(`answering ${params.requestId || 'a prompt'} of ${id} through the background process: ${(e && e.message) || e}`); throw e; }
+    if (r === null || r === undefined) throw new Error(NO_HOST);
+    return r === true;
   }
 
   function watch(id, { gone = () => {}, changed = () => {} } = {}) {
@@ -139,6 +179,7 @@ function createHostLetGo(deps = {}) {
         }
         return;
       }
+      if (had) noteGone(id);
       const leaving = letAt.has(id) && now() - last >= leaveRetryMs;
       if (!had && !leaving) return;
       had = false;
@@ -149,7 +190,7 @@ function createHostLetGo(deps = {}) {
     return { dispose() { done = true; clearInterval(timer); } };
   }
 
-  return { open, history, watch };
+  return { open, history, answer, watch };
 }
 
-module.exports = { createHostLetGo, backgroundError, WORDS, WHERE };
+module.exports = { createHostLetGo, backgroundError, WORDS, WHERE, NO_HOST, NO_KEY };

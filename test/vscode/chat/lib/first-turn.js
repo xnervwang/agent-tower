@@ -8,8 +8,10 @@
  * conversation has its title, the tab in front shows that title on the page it already had (chat/index.js
  * retitleTab): the page's performance.timeOrigin is the one it had before the turn, and words typed in its box while
  * the turn ran are still there. The tab's resource keeps the name it was opened under, which names the tab after a
- * reload while it is behind another and not shown; once shown, its page is new, and the tab is opened again under the
- * conversation's title, which its resource then carries.
+ * reload while it is behind another and not shown, until the window names it by the conversation's title a moment after
+ * its start (chat/src/host/restored-names.js, whose own step is restored-reveal); once shown, its page is new, and the
+ * tab is opened again under the conversation's title, which its resource then carries, whether it is shown before that
+ * naming, during it or after it.
  */
 const WORDS = 'Words typed while the first turn runs.';
 const ASK = 'Reply with only the word delta.';
@@ -89,7 +91,9 @@ async function run(t) {
     /* Read before the tab is shown: VS Code does not build the page of a tab behind another until it is shown. */
     const restored = await until(async () => { const x = await tabOf(id); return x && !x.active ? x : null; }, 30000);
     console.log(`  note  after the reload, before it is shown, the tab behind is named ${JSON.stringify(restored && restored.label)} (its resource: ${JSON.stringify(restored && restored.name)})`);
-    check(!!restored && restored.name === behind.name, 'after a reload the tab is back behind the other one, under the resource it was opened with', { before: behind, after: restored });
+    check(!!restored && (restored.name === behind.name || restored.name === onTab(title)),
+      "after a reload the tab is back behind the other one, under the resource it was opened with or, once the window has named it, the conversation's title",
+      { before: behind, after: restored });
     await ext('return api.test.retitleTabs(true);');
     await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); await vscode.commands.executeCommand("vscode.openWith", x.input.uri, "agentTower.chat.chat", { viewColumn: x.group.viewColumn, preview: false }); return true;', id);
     const renamed = await until(async () => { const x = await tabOf(id); return x && x.active && x.name === onTab(title) && x.label.includes(onTab(title)) ? x : null; }, 30000);

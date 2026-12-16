@@ -1,0 +1,56 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The tip of a place beside the menu of places of Claude Code's request card, as the Claude Code panel's new look draws
+   a tip (claude-request-card.js placeTips puts it and sets its width when the room beside the menu is less): on the
+   raised surface inside the control's edge, corners of 8px and a menu's shadow, in the read ink at 12/13 of the chat's
+   text, lines 1.4 high, 5px over and under its words and 10px at their sides; as wide as its words, up to 26em and
+   16px less than the page; taking no pointer; faded in over 0.12s unless motion is reduced. The pointer shows a tip on
+   a place's label, which fills its row up to the check, as the panel's does. A Codex page offers no places. */
+
+body:not([data-agent="Codex"]) .cc-place-item > .cc-place-label {
+  flex: auto;
+}
+body:not([data-agent="Codex"]) .cc-place-tip {
+  position: fixed;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(26em, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--cc-control-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+  box-shadow: var(--cc-menu-shadow);
+  color: var(--cc-ink-read);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 400;
+  line-height: 1.4;
+  direction: ltr;
+  unicode-bidi: plaintext;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap-style: pretty;
+  pointer-events: none;
+  user-select: none;
+  animation: cc-place-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+body:not([data-agent="Codex"]) .cc-place-tip[hidden] {
+  display: none;
+}
+body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-place-tip {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-agent="Codex"]) .cc-place-tip {
+    animation: none;
+  }
+}
+@keyframes cc-place-tip-in {
+  from {
+    opacity: 0;
+  }
+}

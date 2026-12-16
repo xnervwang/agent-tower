@@ -10,8 +10,11 @@
  *
  * - A request to edit or write a file (fileCard). Its change keeps one unchanged line with text beside each change:
  *   the unchanged lines before the first change and after the last are left out, and a longer run between two changes
- *   is one row, "N unchanged lines" (cardRows). An edit shows the change of its own old and new strings, without line
- *   numbers; a write the change it makes to the file, numbered. A line removed is marked with a minus sign (signOf).
+ *   is one row, "N unchanged lines" (cardRows). The unchanged line kept last of a run carries `above`, the text of the
+ *   nearest line with text above it in the run, none when a count of lines left out comes first, as the panel keeps it
+ *   for colouring the stretch that line begins (claude-card-diff.js codeOf); the rows given in are left as they are.
+ *   An edit shows the change of its own old and new strings, without line numbers; a write the change it makes to the
+ *   file, numbered. A line removed is marked with a minus sign (signOf).
  *   Under the question go the file's folder and, for a write, what it does to the file: it creates the file,
  *   overwrites it or empties it, or, when the file could not be read, one of two (fileEffect); then the lines it adds
  *   and removes, unless the change is a whole new file. A long folder is cut in its middle to "…" (folderShown) and
@@ -24,7 +27,9 @@
  *   keys of the two Yes answers press No (rejectsAll, keyedButton).
  * - Where the second answer keeps its grant: a menu of the places the request offers, in the panel's order and words,
  *   the place chosen checked (menuPlaces, openPlaceMenu), put where the panel puts it under what opened it, the place
- *   or the arrow at the answer's end (menuSpot).
+ *   or the arrow at the answer's end (menuSpot), and closed as the panel closes it. While a tip has room at one of its
+ *   sides, a place's tip, the file it is saved to, shows there once the pointer rests on the place or the keys move to
+ *   it (placeTips, tipSide, tipSpot).
  * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
  *   answer (entersAnswer, highlighted). The answer highlighted is the one the focus was last on, as the panel lights
  *   the answer it has the focus on and keeps it lit after the focus leaves (litAnswer).
@@ -41,10 +46,29 @@
   const hasText = (r) => r.k === ' ' && String(r.t == null ? '' : r.t).trim() !== '';
   const hidden = (r) => (r.k === '~' ? Math.max(0, Number(r.count) || 0) : 1);
 
-  /* `rows` of a change ({ k: ' ' | '-' | '+' | '~' | '@' | 'f', t, count }) as the card shows them. */
+  /* The text above the unchanged line last in each run of `rows` that has text: that of the nearest line with text
+     before it in the run, by the line; a run where a count of lines left out ({ k: '~' }) comes first has none. */
+  function linesAbove(rows) {
+    const out = new Map();
+    for (let i = 0; i < rows.length;) {
+      if (!unchanged(rows[i])) { i++; continue; }
+      let j = i;
+      while (j < rows.length && unchanged(rows[j])) j++;
+      let k = j - 2;
+      while (k >= i && rows[k].k !== '~' && !hasText(rows[k])) k--;
+      if (hasText(rows[j - 1]) && k >= i && rows[k].k === ' ') out.set(rows[j - 1], String(rows[k].t));
+      i = j;
+    }
+    return out;
+  }
+
+  /* `rows` of a change ({ k: ' ' | '-' | '+' | '~' | '@' | 'f', t, count }) as the card shows them, the row that
+     carries a line above it a copy of it with `above` (linesAbove). */
   function cardRows(rows) {
     const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
-    if (!list.some((r) => r.k === '+' || r.k === '-')) return list.slice();
+    const above = linesAbove(list);
+    const carry = (r) => (above.has(r) ? { ...r, above: above.get(r) } : r);
+    if (!list.some((r) => r.k === '+' || r.k === '-')) return list.map(carry);
     const out = [];
     for (let i = 0; i < list.length;) {
       if (!unchanged(list[i])) { out.push(list[i++]); continue; }
@@ -62,7 +86,7 @@
       }
       i = j;
     }
-    return out;
+    return out.map(carry);
   }
 
   /* What a write does to its file. `known` says the file was read for the request (the request has its diff): `change`
@@ -262,7 +286,8 @@
   /*
    * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
-   * has them; `counts` { added, removed } or null; `note` what it says of a review (`review`, reviewOf's), with
+   * has them; `counts` { added, removed, rough? } or null, `rough` when the change's lines were too many to compare in
+   * full; `note` what it says of a review (`review`, reviewOf's), with
    * `version` the words of its button ('' for none). After a review, Claude's change is not what Yes makes
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
@@ -282,7 +307,8 @@
     const rows = base ? cardRows(base.rows) : [];
     const shown = base ? { ...base, rows: edit ? rows.map(unnumbered) : rows } : null;
     const whole = !base || (tool === 'Write' && base.kind === 'write');
-    const counts = !whole && (!note || !theirs) && (base.added || base.removed) ? { added: base.added || 0, removed: base.removed || 0 } : null;
+    const counts = !whole && (!note || !theirs) && (base.added || base.removed)
+      ? { added: base.added || 0, removed: base.removed || 0, ...(base.rough === true ? { rough: true } : {}) } : null;
     return {
       change: shown,
       folder: folderOf(r.path, inFolder),
@@ -324,6 +350,18 @@
     return out;
   }
 
+  /* What a screen reader says for the count of `change` ({ kind, added, removed }), as the panel's new look names its
+     count of a change's lines: "1 line added, 1 removed", both numbers said, a nought too, their thousands grouped; for a
+     new file (kind 'write', no line removed) its lines alone, "3 lines added". '' for no change. */
+  function countLabel(change) {
+    if (!change) return '';
+    const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+    const added = n(change.added);
+    const removed = n(change.removed);
+    const lines = `${added.toLocaleString('en-US')} line${added === 1 ? '' : 's'} added`;
+    return change.kind === 'write' && !removed ? lines : `${lines}, ${removed.toLocaleString('en-US')} removed`;
+  }
+
   /* Whether Claude Code's second answer names only a switch of mode for this session, which the panel words plainly,
      with no place to keep it. */
   function plainGrant(req) {
@@ -347,8 +385,24 @@
   const TIP_ROOM = 150;
   const TIP_GAP = 6;
   const TIP_EDGE = 8;
-  /* Whether a menu `width` wide at `left` leaves room for a tip at its right or at its left in `view`. */
-  const tipFits = (left, width, view) => view.width - TIP_EDGE - TIP_GAP - (left + width) >= TIP_ROOM || left - TIP_GAP - TIP_EDGE >= TIP_ROOM;
+  /* The side of the menu whose box is `menu` ({ left, right }) that a tip `width` wide goes at in `view`, as the panel
+     picks it: its right, else its left, where 150px are left, or the tip's own width when that is less; { side, room }
+     with the room left at that side, or null. */
+  function tipSide(menu, width, view) {
+    const need = Math.min(width, TIP_ROOM);
+    const right = view.width - TIP_EDGE - TIP_GAP - menu.right;
+    if (right >= need) return { side: 'right', room: right };
+    const left = menu.left - TIP_GAP - TIP_EDGE;
+    return left >= need ? { side: 'left', room: left } : null;
+  }
+  /* Whether a menu `width` wide at `left` leaves room for a tip at one of its sides in `view`. */
+  const tipFits = (left, width, view) => !!tipSide({ left, right: left + width }, Infinity, view);
+  /* Where a tip of `size` goes at `side` of the menu's box `menu` in `view`: 6px from the menu, level with `label`
+     ({ top, bottom }), the label of its place, and kept 8px inside the view's top and bottom. */
+  function tipSpot(menu, label, size, view, side) {
+    const top = Math.max(TIP_EDGE, Math.min((label.top + label.bottom - size.height) / 2, view.height - TIP_EDGE - size.height));
+    return { left: side === 'right' ? menu.right + TIP_GAP : menu.left - TIP_GAP - size.width, top };
+  }
   /*
    * Where the menu of `size` goes, as the panel puts it: 2px under `anchor` ({ left, top, bottom }), its left edge at the
    * anchor's, both kept inside the `view` ({ width, height }). Without room under it, it moves up until the middle of
@@ -375,6 +429,132 @@
     if (key === 'End') return count - 1;
     return -1;
   }
+  /* As the panel's menu does, `menu` is marked data-roving="pointer" from each move of the pointer over it, and
+     data-roving="keys" once a key moves the focus among `items` or the focus comes into it from the keys; when the
+     pointer leaves it, it stays marked "keys" while the focus in it is one the keys put there, and is unmarked
+     otherwise. While it is marked "pointer" the row under the pointer is the one lit, and a key moves the focus on from
+     that row; while it is marked "keys" the row with the focus is lit and framed (claude-look.css). */
+  function rovePlaceMenu(menu, items) {
+    const roving = () => menu.getAttribute('data-roving') === 'pointer';
+    const keyed = () => items.some((b) => typeof b.matches === 'function' && b.matches(':focus-visible'));
+    menu.addEventListener('pointermove', () => { if (!roving()) menu.setAttribute('data-roving', 'pointer'); });
+    menu.addEventListener('pointerleave', () => {
+      if (keyed()) menu.setAttribute('data-roving', 'keys');
+      else menu.removeAttribute('data-roving');
+    });
+    menu.addEventListener('focusin', () => { if (keyed()) menu.setAttribute('data-roving', 'keys'); });
+    menu.addEventListener('keydown', (e) => {
+      if (menuStep(0, e.key, items.length) < 0) return;
+      const under = roving() ? items.find((b) => typeof b.matches === 'function' && b.matches(':hover')) : null;
+      if (under) under.focus();
+      menu.setAttribute('data-roving', 'keys');
+    }, true);
+  }
+
+  /* How long the pointer rests on a place, or the keys stay on it, before its tip shows; how long a tip the keys showed
+     stays. */
+  const TIP_WAIT = 500;
+  const TIP_KEPT = 10000;
+  /*
+   * The tips of the places of `menu`, drawn in `host` as the panel draws a tip beside a menu. While the menu leaves room
+   * for a tip (room(true)), each place's label carries its tip (data-tip, data-tip-on-keys); without room none does and
+   * no tip shows. A tip shows half a second after the pointer last moved on a label, or after Up or Down moved the focus
+   * onto a row, at the side of the menu tipSide picks, as wide as its words up to the room there, level with the label
+   * (tipSpot). It goes with any key, a press of the pointer, the pointer leaving its label, the focus leaving a row,
+   * its label moving (moved()), and ten seconds after the keys showed it; openPlaceMenu puts it away (hide()) as the
+   * page's focus moves or its window loses the focus. `rows` are the menu's [{ button, label, tip }].
+   */
+  function placeTips({ doc, el, view, menu, host, rows }) {
+    const box = el('div', 'cc-place-tip');
+    box.setAttribute('aria-hidden', 'true');
+    box.hidden = true;
+    host.append(box);
+    let roomy = false;
+    let under = null;
+    let fresh = false;
+    let pending = null;
+    let shown = null;
+    let shownTop = 0;
+    let wait = null;
+    let kept = null;
+    const words = (label) => (roomy && label && label.dataset && label.dataset.tip) || '';
+    const labelOf = (node) => {
+      const label = node && typeof node.closest === 'function' ? node.closest('.cc-place-label') : null;
+      return words(label) ? label : null;
+    };
+    const focusedLabel = () => { const r = rows.find((x) => x.button === doc.activeElement); return r ? r.label : null; };
+    const hide = () => {
+      clearTimeout(wait);
+      clearTimeout(kept);
+      wait = kept = pending = shown = null;
+      box.hidden = true;
+      box.textContent = '';
+    };
+    /* Laid out at the top left first, so that the view's edge does not narrow it while it is measured. */
+    const show = (label, keys) => {
+      wait = pending = null;
+      const text = words(label);
+      if (!text || (keys && focusedLabel() !== label)) { hide(); return; }
+      box.textContent = text;
+      box.style.left = box.style.top = '0px';
+      box.style.maxWidth = '';
+      box.hidden = false;
+      const area = { width: view.innerWidth, height: view.innerHeight };
+      const m = menu.getBoundingClientRect();
+      const side = tipSide(m, box.offsetWidth, area);
+      if (!side) { hide(); return; }
+      box.style.maxWidth = `${Math.min(side.room, box.offsetWidth + 1)}px`;
+      const at = label.getBoundingClientRect();
+      const spot = tipSpot(m, at, { width: box.offsetWidth, height: box.offsetHeight }, area, side.side);
+      if (box.scrollHeight > box.clientHeight) { hide(); return; }
+      box.style.left = `${spot.left}px`;
+      box.style.top = `${spot.top}px`;
+      shown = label;
+      shownTop = at.top;
+      if (keys || (typeof doc.hasFocus === 'function' && !doc.hasFocus())) kept = setTimeout(hide, TIP_KEPT);
+    };
+    const later = (label, keys) => {
+      if (shown && shown !== label) hide();
+      clearTimeout(wait);
+      pending = label;
+      wait = setTimeout(() => show(label, keys), TIP_WAIT);
+    };
+    /* A label the pointer moves onto puts away the tip shown; each move on it while its own tip is not shown starts the
+       wait again, unless a button of the pointer is held. */
+    const pointer = (e) => {
+      const label = labelOf(e.target);
+      if (label !== under) {
+        if (under && (pending || shown) === under) hide();
+        under = label;
+        fresh = true;
+      }
+      if (!label || e.type !== 'pointermove') return;
+      if (fresh) { fresh = false; hide(); }
+      if (shown !== label && !e.buttons) later(label, false);
+    };
+    const keyup = (e) => {
+      if (e.isComposing || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      const label = focusedLabel();
+      if (words(label)) later(label, true);
+    };
+    const room = (yes) => {
+      if (!!yes === roomy) return;
+      roomy = !!yes;
+      for (const r of rows) {
+        if (roomy && r.tip) { r.label.dataset.tip = r.tip; r.label.setAttribute('data-tip-on-keys', ''); }
+        else { delete r.label.dataset.tip; r.label.removeAttribute('data-tip-on-keys'); }
+      }
+      if (!roomy) hide();
+    };
+    const moved = () => { if (shown && shown.getBoundingClientRect().top !== shownTop) hide(); };
+    host.addEventListener('pointerover', pointer);
+    host.addEventListener('pointermove', pointer);
+    host.addEventListener('pointerleave', () => pointer({ target: null, type: 'pointerleave' }));
+    host.addEventListener('pointerdown', hide);
+    menu.addEventListener('keyup', keyup);
+    menu.addEventListener('focusout', hide);
+    return { box, room, hide, moved, stop: hide };
+  }
 
   let openMenu = null;
   /* Closes the open place menu, if any, picking nothing. */
@@ -384,9 +564,14 @@
   /*
    * Opens the menu of `places` under `anchor`, the element it is opened from, `place` checked, in document `doc`, and
    * puts it again whenever it or `card`, the request's card, changes size (menuSpot). The anchor is marked data-open
-   * while it is open. A click on an item, Enter or Space on it, calls onPick(place) for a place other than the one
-   * checked; a click beside the menu, Esc or Tab picks nothing. Then onClose() is called. `el(tag, cls, text)` makes its
-   * elements.
+   * while it is open. Each place is described by its tip, `tips[place]`, which shows beside the menu while there is room
+   * for it (placeTips). A click on an item, Enter or Space on it, calls onPick(place) for a place other than the one
+   * checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
+   * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
+   * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
+   * focus left where it went. A mouse button pressed anywhere on the menu or beside it moves no focus, so the focus
+   * stays on the item it was on, and only the keys move it. Keys reach the page's window, and so VS Code, as from the
+   * panel's menu, but for those that move in it; none answers the request. `el(tag, cls, text)` makes its elements.
    */
   function openPlaceMenu({ doc, el, anchor, card, places, place, tips, onPick, onClose }) {
     closePlaceMenu();
@@ -395,58 +580,82 @@
     const menu = el('div', 'cc-place-menu');
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', 'Where this is saved');
-    const items = menuPlaces(places, place, tips).map((p) => {
+    const rows = menuPlaces(places, place, tips).map((p) => {
       const b = el('button', 'cc-place-item');
       b.type = 'button';
       b.tabIndex = -1;
       b.setAttribute('role', 'menuitemradio');
       b.setAttribute('aria-checked', p.checked ? 'true' : 'false');
-      if (p.tip) { b.title = p.tip; b.setAttribute('aria-description', p.tip); }
+      if (p.tip) b.setAttribute('aria-description', p.tip);
       b.dataset.place = p.place;
-      b.append(el('span', `cc-place-check${p.checked ? ' codicon codicon-check' : ''}`), el('span', 'cc-place-label', p.label));
-      return b;
+      const label = el('span', 'cc-place-label', p.label);
+      b.append(el('span', `cc-place-check${p.checked ? ' codicon codicon-check' : ''}`), label);
+      return { button: b, label, tip: p.tip };
     });
+    const items = rows.map((r) => r.button);
     menu.append(...items);
+    rovePlaceMenu(menu, items);
     cover.append(menu);
+    const tip = placeTips({ doc, el, view, menu, host: cover, rows });
     let done = false;
     let watch = null;
-    const close = (picked) => {
+    const left = () => { tip.hide(); if (!menu.contains(doc.activeElement)) close('', true); };
+    /* The focus moving in the page, and the window losing it, are watched while the menu is open; either puts a place's
+       tip away. */
+    const watchFocus = (how) => {
+      for (const [on, type] of [[doc, 'focusin'], [view, 'blur']]) if (typeof on[how] === 'function') on[how](type, left);
+    };
+    const close = (picked, away) => {
       if (done) return;
       done = true;
+      tip.stop();
       if (watch) watch.disconnect();
+      watchFocus('removeEventListener');
       if (openMenu && openMenu.menu === menu) openMenu = null;
       cover.remove();
       if (typeof anchor.removeAttribute === 'function') anchor.removeAttribute('data-open');
       if (picked && picked !== place && typeof onPick === 'function') onPick(picked);
-      if (typeof onClose === 'function') onClose();
+      if (typeof onClose === 'function') onClose(!!away);
     };
-    cover.addEventListener('mousedown', (e) => { if (e.target === cover) e.preventDefault(); });
+    /* A press of any button, on the menu as beside it, leaves the focus where it is; a click still picks. */
+    cover.addEventListener('mousedown', (e) => { e.preventDefault(); });
     cover.addEventListener('click', (e) => { if (e.target === cover) close(''); });
+    cover.addEventListener('wheel', (e) => { if (e.target === cover) close(''); }, { passive: true });
+    cover.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.target === cover) close(''); });
     menu.addEventListener('click', (e) => {
       const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.cc-place-item') : null;
       if (b) { e.stopPropagation(); close(b.dataset.place); }
     });
-    /* The page's own keys (the numbers that answer the request, Esc that declines it) wait while the menu is open. */
+    /* Keys go on to the page's window, and so to VS Code, as from the panel's menu, save Up, Down, Home and End
+       without a modifier, which move in the menu and go no further. Esc and Tab close it, and they and any other key
+       without Ctrl, Meta or Alt are marked taken (default prevented), so that the page's own keys, the numbers that
+       answer the request and Esc that declines it, skip them; Enter and Space are left to press the item with the
+       focus. */
     menu.addEventListener('keydown', (e) => {
-      e.stopPropagation();
+      tip.hide();
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(''); return; }
-      const at = items.indexOf(doc.activeElement);
-      const to = menuStep(at, e.key, items.length);
-      if (to >= 0) { e.preventDefault(); items[to].focus(); }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const to = e.shiftKey ? -1 : menuStep(items.indexOf(doc.activeElement), e.key, items.length);
+      if (to >= 0) { e.preventDefault(); e.stopPropagation(); items[to].focus(); return; }
+      if (e.key !== 'Enter' && e.key !== ' ') e.preventDefault();
     });
     doc.body.append(cover);
     anchor.setAttribute('data-open', '');
     const checked = items.find((b) => b.getAttribute('aria-checked') === 'true');
-    /* The menu's size as whole pixels, and the middle of its checked row from its top, as the panel reads them. */
+    /* The menu's size as whole pixels, and the middle of its checked row from its top, as the panel reads them; the
+       places' tips while the menu where it is put leaves room for one. */
     const put = () => {
       if (done) return;
       const box = menu.getBoundingClientRect();
       const size = { width: menu.offsetWidth || box.width, height: menu.offsetHeight || box.height };
       const mid = checked ? (Number(checked.offsetTop) || 0) + (Number(checked.offsetHeight) || 0) / 2 : 0;
       const cardLeft = card && typeof card.getBoundingClientRect === 'function' ? card.getBoundingClientRect().left : undefined;
-      const spot = menuSpot(anchor.getBoundingClientRect(), size, { width: view.innerWidth, height: view.innerHeight }, mid, cardLeft);
+      const area = { width: view.innerWidth, height: view.innerHeight };
+      const spot = menuSpot(anchor.getBoundingClientRect(), size, area, mid, cardLeft);
       menu.style.left = `${spot.left}px`;
       menu.style.top = `${spot.top}px`;
+      tip.room(tipFits(spot.left, size.width, area));
+      tip.moved();
     };
     put();
     if (typeof view.ResizeObserver === 'function') {
@@ -455,6 +664,7 @@
       if (card) watch.observe(card);
     }
     (checked || items[0] || menu).focus();
+    watchFocus('addEventListener');
     openMenu = { menu, close };
     return openMenu;
   }
@@ -483,6 +693,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
-    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS };
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
+    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

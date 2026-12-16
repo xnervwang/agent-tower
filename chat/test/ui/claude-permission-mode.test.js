@@ -174,7 +174,8 @@ test('a Claude Code model row with its line under its name has its check at the 
 /*
  * A spawn that runs a stand-in program in this process: it answers initialize with `models` in the mode it was started
  * with ('default' without one), set_permission_mode with success unless the mode is in `refuse`, and any other control
- * request with success. `starts` has each start's { args, next(pred) }; started(n) resolves with the nth once it starts.
+ * request with success. `starts` has each start's { args, next(pred), modes }, `modes` the mode the program was in as
+ * each user message reached it; started(n) resolves with the nth once it starts.
  */
 function fakeProgram({ models, refuse = [] }) {
   const starts = [];
@@ -186,6 +187,7 @@ function fakeProgram({ models, refuse = [] }) {
     const seen = [], waiting = [];
     const api = {
       args,
+      modes: [],
       next: (pred) => new Promise((resolve) => {
         const i = seen.findIndex(pred);
         if (i >= 0) { resolve(seen.splice(i, 1)[0]); return; }
@@ -194,6 +196,7 @@ function fakeProgram({ models, refuse = [] }) {
     };
     const out = (m) => { if (!c.stdout.writableEnded) c.stdout.write(`${JSON.stringify(m)}\n`); };
     const asked = args.includes('--permission-mode') ? args[args.indexOf('--permission-mode') + 1] : 'default';
+    let inMode = asked;
     let buf = '';
     c.stdin.on('data', (d) => {
       buf += d;
@@ -202,9 +205,11 @@ function fakeProgram({ models, refuse = [] }) {
         const m = JSON.parse(buf.slice(0, i));
         buf = buf.slice(i + 1);
         const sub = m.type === 'control_request' ? m.request.subtype : '';
+        if (m.type === 'user') api.modes.push(inMode);
         if (sub === 'set_permission_mode' && refuse.includes(m.request.mode)) {
           out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Cannot set permission mode to ${m.request.mode}: auto mode unavailable for this model` } });
         } else if (sub) {
+          if (sub === 'set_permission_mode') inMode = m.request.mode;
           const r = sub === 'initialize' ? { commands: [], models, current_permission_mode: asked }
             : sub === 'get_settings' ? { applied: { model: 'claude-fake-1', effort: 'medium' }, effective: {} }
               : sub === 'set_permission_mode' ? { mode: m.request.mode } : {};
@@ -328,13 +333,60 @@ test('a mode the settings name, or one Claude Code\'s settings start the folder 
   }
 });
 
-test('a conversation that sent its message before the program listed its models is not switched', async () => {
+const isUser = (m) => m.type === 'user';
+
+test('a message sent before the program listed its models waits for auto mode and reaches the program in it', async () => {
   const { engine, fake } = engineWith();
   try {
     const c = await engine.createSession(temp('work'), {});
+    const toAuto = modeBecomes(c, 'auto');
     c.send('hello').catch(() => {});
     const api = await fake.started(0);
-    await api.next((m) => m.type === 'user');
-    assert.equal(await firstAsked(c, api), 'plan', 'its first message went out in the mode it had');
+    assert.equal(modeArg(api.args), null, 'the program, which listed no models yet, starts in its own mode');
+    await api.next(isUser);
+    assert.deepEqual(api.modes, ['auto'], 'the message reached the program once it was in auto mode');
+    await toAuto;
+    assert.deepEqual([c.permissionMode(), c.autoMode().fromDefaultFallback], ['auto', true], 'auto mode as the default');
+    assert.equal((await api.next(setMode)).request.mode, 'auto', 'it was asked for auto mode');
+    assert.equal(await firstAsked(c, api), 'plan', 'and it is not asked again');
+    const d = await engine.createSession(temp('work'), {});
+    d.send('again').catch(() => {});
+    const next = await fake.started(1);
+    await next.next(isUser);
+    assert.deepEqual([modeArg(next.args), next.modes], ['auto', ['auto']], 'the next conversation starts in it');
   } finally { await engine.dispose(); }
+});
+
+test('a message sent before the program listed its models still goes when auto mode is refused, ruled out or not offered', async () => {
+  for (const [what, o] of [
+    ['refused', { refuse: ['auto'] }],
+    ['no model that runs it', { models: OLD_MODELS }],
+    ['its model cannot run it', { models: [{ value: 'default', resolvedModel: 'claude-fake-1', supportsAutoMode: false }, { value: 'opus', resolvedModel: 'claude-fake-2', supportsAutoMode: true }] }],
+  ]) {
+    const { engine, fake, logged } = engineWith(o);
+    try {
+      const c = await engine.createSession(temp('work'), {});
+      c.send('hello').catch(() => {});
+      const api = await fake.started(0);
+      await api.next(isUser);
+      assert.deepEqual([api.modes, c.permissionMode()], [['default'], 'default'], `${what}: the message reached the program in manual mode`);
+      assert.equal(await firstAsked(c, api), o.refuse ? 'auto' : 'plan', `${what}: asked for auto mode only where it is offered`);
+      if (o.refuse) await logged(/auto mode as the default was refused/);
+    } finally { await engine.dispose(); }
+  }
+});
+
+test('a mode picked before the program listed its models is kept for the message sent then', async () => {
+  for (const mode of ['default', 'acceptEdits']) {
+    const { engine, fake } = engineWith();
+    try {
+      const c = await engine.createSession(temp('work'), {});
+      await c.setOption('mode', mode);
+      c.send('hello').catch(() => {});
+      const api = await fake.started(0);
+      await api.next(isUser);
+      assert.deepEqual([modeArg(api.args), api.modes, c.permissionMode()], [mode, [mode], mode], `${mode}: the program starts and takes the message in it`);
+      assert.equal(await firstAsked(c, api), 'plan', `${mode}: no auto mode asked for`);
+    } finally { await engine.dispose(); }
+  }
 });

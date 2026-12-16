@@ -51,3 +51,13 @@ test("the empty page's list is read through it, with the folder's rows marked un
   assert.match(fn, /recentRows\(l, \{ except, max: 5, sent: \(r\) => \{ const s = here\.get\(r\.id\); return !!s && Number\(s\.lastUserAt\) > 0; \} \}\)/,
     'the open conversations say whether the user wrote in them');
 });
+
+test("the folder's conversations are told by the test the session list uses, which reads a Windows folder without case", () => {
+  /* VS Code writes a workspace folder's drive letter small; Codex's list gives a conversation's folder as the system
+     spells it, the letter in capitals (src/engines/codex/session-list.js realPath). Compared as strings, every Codex
+     conversation would be left out of Recent sessions on Windows. */
+  const fn = INDEX.slice(INDEX.indexOf('async function folderConversations('), INDEX.indexOf('/* The linked working tree of the window folder'));
+  assert.match(fn, /const inHere = folderTest\(\[folder\(\)\]\);/, "src/folders.js folderTest, on the window's folder");
+  assert.ok(!/real\(cwd\) === mine/.test(fn), 'not a comparison of the two paths as strings');
+  assert.match(INDEX, /const \{ folderTest \} = require\('\.\.\/src\/folders'\);/);
+});

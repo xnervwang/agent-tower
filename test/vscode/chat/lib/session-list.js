@@ -325,7 +325,9 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       await page.keyboard.type('OpenCode work');
       await page.keyboard.press('Enter');
     }
-    const group = await until(() => h.sl.evaluate(() => { const s = [...document.querySelectorAll('.sl-section[data-kind="group"]')].find((x) => x.querySelector('.sl-head-label').textContent === 'OpenCode work'); return s && s.dataset.key; }), 8000);
+    /* The page writes the typed name into the header at once; the menus take group names from the model, so wait for
+       the model that carries the new name before opening one. */
+    const group = await until(() => h.sl.evaluate(() => { const s = [...document.querySelectorAll('.sl-section[data-kind="group"]')].find((x) => x.querySelector('.sl-head-label').textContent === 'OpenCode work' && x._s && x._s.label === 'OpenCode work'); return s && s.dataset.key; }), 8000);
     if (group) {
       await h.row(permission).click({ button: 'right' });
       /* A click opens the submenu, beside the menu or, in a narrow side bar, in its place. */

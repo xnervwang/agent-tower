@@ -4045,6 +4045,50 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await slWait((r) => (slFind(r, SLT.quiet, 'ungrouped') || {}).stripe === 'here'), 'and it is open here again');
   });
 
+  /* A Claude Code conversation that only Agent Tower's background process still has, as in a window where
+     agentTower.chat.runInBackground is off: its place is marked `background` (chat/src/host/engine-source.js does so
+     for Agent Tower's own chat pages). The row is drawn as open somewhere else, ends in the terminal drawing named for
+     the background process, has the usual hand over it, and clicking it asks its agent to open it here. */
+  await step('sessions-background-held', async () => {
+    needs('sessions-rows');
+    const BG = 'the Agent Tower background process';
+    const HELD = 'Held by the background process';
+    const held = conv('cc-bg', HELD, 'idle', 'stopped', false, { running: false, lastActiveAt: Date.now() - 30e3,
+      elsewhere: [{ kind: 'other', label: BG, detail: ['pid 4194305, running for 2m'], running: false, background: true }] });
+    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...slClaude(slAt), held]]);
+    try {
+      await showSessions('agentTower.sessions');
+      await exec('notifications.clearAll');
+      await slAway();
+      const rows = await slWait((r) => !!slFind(r, HELD, 'ungrouped'));
+      const row = rows && slFind(rows, HELD, 'ungrouped');
+      check(!!row && row.stripe === 'elsewhere' && row.dim, 'a conversation only the background process still has is drawn as open somewhere else: the outlined stripe, dimmed',
+        row || await slRows().catch(() => null));
+      const drawn = await sl.evaluate((t) => {
+        const r = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+        const a = r && r.querySelector('.sl-away');
+        const svg = a && a.querySelector('svg');
+        const terminal = (window.agentTowerSessionRow && window.agentTowerSessionRow.ICONS.terminal) || [];
+        return r ? { away: r.dataset.away, shown: !!a && !a.classList.contains('sl-hidden') && !!svg, tip: a ? a.title : '', cursor: getComputedStyle(r).cursor,
+          drawing: !!svg && JSON.stringify([...svg.querySelectorAll('path')].map((x) => x.getAttribute('d'))) === JSON.stringify(terminal) } : null;
+      }, HELD);
+      check(!!drawn && drawn.away === 'background' && drawn.shown && drawn.drawing && drawn.tip === `Open in ${BG}` && drawn.cursor === 'pointer',
+        'its row ends in the terminal drawing, named Open in the Agent Tower background process, and the pointer over it is the usual hand, not the not-allowed one', drawn);
+      const at = await slRowLoc(HELD, 'ungrouped').boundingBox().catch(() => null);
+      await look('sessions-background-held', { expect: `A close view of a few rows of the session list in a dark theme, ${HELD} in the middle. Its row has the Claude Code logo faded to a dull orange, as on the other rows open somewhere else, a hollow stripe outlined in blue at its start and a dimmed title, like a row open in another program, and just before its time at the right a small terminal icon (a box with a prompt and a line). No row is hovered, and nothing covers the row.` },
+        at ? { x: at.x, y: Math.max(0, at.y - 2 * at.height), width: at.width, height: at.height * 5 } : sidebarBox());
+      const before = (await calls('claude-code')).length;
+      await slRowLoc(HELD, 'ungrouped').click();
+      const asked = await until(async () => (await calls('claude-code')).slice(before).find((x) => x[0] === 'open' && x[1][0] === 'cc-bg') || null, 10000, 250);
+      const told = await toastWith('Close it there first', 2000);
+      check(!!asked && !!asked[2] && asked[2].where === 'tab' && !told,
+        'clicking it asks Claude Code to open it here in a tab, and no notice says to close it there first', { asked, told });
+    } finally {
+      await src('return src.setOther(arg[0], arg[1]);', ['claude-code', slClaude(slAt)]);
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
   await step('sessions-search', async () => {
     needs('sessions-rows');
     await showSessions('agentTower.sessions');
@@ -4940,7 +4984,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!box && box.title === 'The conversation whose list this is' && box.chosen === 'The conversation in front' && box.all[0] === 'The conversation in front'
         && sameList(box.all.slice(1).sort(), ['Docs pass (Codex)', 'Port the parser (Codex)', 'Release supervisor (Codex)']),
       'a Supervisor box at the top offers The conversation in front, chosen, and each conversation that can supervise as its title and agent', box);
-      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Managed by Release supervisor: 0, where the line is narrow with the title cut short by an ellipsis and the count kept, followed on the same line, or the next where it is narrow, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Managed by Release supervisor: 0, the title in full, followed on the same line, or together on the line under it where the line has no room for them, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* Where the heading's line has no room for the whole title, the panel cuts it to the letters that fit: its box hides
          no letter, the colon comes right after the ellipsis, and the whole title is its hover. */
@@ -4962,8 +5006,90 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       /* The heading's words with the whole title, which the panel may have cut short in a narrow line. */
       const count = await f.evaluate(() => { const w = document.querySelector('.who').cloneNode(true), t = w.querySelector('.t'); if (t && t.dataset.full) t.textContent = t.dataset.full; return w.textContent; });
       check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
-      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the crown after the title; where the line is narrow the title is cut short by an ellipsis and the crown and the count stay. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
+      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the title in full with the crown after it. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
+      /* The heading at the panel's widths, from as wide as the window allows (at most 1138 px) down to 290 px every 30 px:
+         the panel moved beside the editor, the side bars closed, and narrowed by dragging the edge between the editor
+         and it. At every width the title is whole, the heading's words being narrower than the panel, and the two
+         switches and the two buttons are either after them on their line or together on the lines under them, none past
+         the panel's right edge. A picture of the panel at each width goes to shots/supervisor-widths/. All put back
+         after. */
+      const partOpen = (id) => page.evaluate((x) => { const e = document.getElementById(x); return !!e && e.offsetWidth > 0 && e.offsetHeight > 0; }, id);
+      const maxed = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+      const sideOpen = await partOpen('workbench.parts.sidebar'), auxOpen = await partOpen('workbench.parts.auxiliarybar');
+      const widthsDir = path.join(shotsDir, 'supervisor-widths');
+      fs.mkdirSync(widthsDir, { recursive: true });
+      const pageWidth = () => f.evaluate(() => innerWidth).catch(() => 0);
+      /* Drags the edge between the editor and the panel until the panel's page is about `want` px wide, or as close as
+         the window lets it be; its width after. */
+      const panelWidth = async (want) => {
+        for (let i = 0; i < 4; i++) {
+          const now = await pageWidth();
+          if (!now || Math.abs(now - want) <= 2) return now;
+          const edge = await page.evaluate(() => {
+            const pr = document.getElementById('workbench.parts.panel').getBoundingClientRect();
+            const sr = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
+              .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - pr.left) < 4);
+            return sr && { x: (sr.left + sr.right) / 2, y: pr.top + pr.height / 2 };
+          });
+          if (!edge) return now;
+          await page.mouse.move(edge.x, edge.y);
+          await page.mouse.down();
+          await page.mouse.move(edge.x - (want - now), edge.y, { steps: 8 });
+          await page.mouse.up();
+          await page.mouse.move(5, 5);
+          await sleep(300);
+        }
+        return pageWidth();
+      };
+      /* The title as drawn, where the four controls are (`beside` its words when all four are on their line, `under` when
+         all four are below it, `split` otherwise) and how far the furthest of them reaches past the panel's padding. */
+      const headAt = () => f.evaluate(() => {
+        const who = document.querySelector('#body .who'), t = who && who.querySelector('.t');
+        const parts = [...document.querySelectorAll('#body .head label.every, #body .head .acts button')].map((e) => e.getBoundingClientRect());
+        if (!t || parts.length !== 4) return null;
+        const w = who.getBoundingClientRect(), mid = (r) => (r.top + r.bottom) / 2;
+        const right = Math.max(w.right, ...parts.map((r) => r.right));
+        return { width: innerWidth, title: t.textContent, full: t.dataset.full || t.textContent,
+          place: parts.every((r) => Math.abs(mid(r) - mid(w)) < 4) ? 'beside' : parts.every((r) => r.top >= w.bottom - 1) ? 'under' : 'split',
+          over: Math.round((right - (document.body.getBoundingClientRect().right - parseFloat(getComputedStyle(document.body).paddingRight))) * 10) / 10 };
+      });
+      const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor 👑: 1 with the title in full, not cut short by an ellipsis. The two switches, All, including new ones and New conversations, and the buttons Select all and Clear come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows.` });
+      const seenAt = [];
+      try {
+        if (maxed) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
+        if (sideOpen) await exec('workbench.action.closeSidebar');
+        if (auxOpen) await exec('workbench.action.closeAuxiliaryBar');
+        await exec('workbench.action.positionPanelRight');
+        await sleep(800);
+        await exec(`${VIEW_ID}.focus`);
+        f = (await frameOf('Release supervisor')) || f;
+        const widest = await panelWidth(1138);
+        const wants = [1138];
+        for (let x = 1130; x >= 290; x -= 30) wants.push(x);
+        const panelBox = page.locator('#workbench\\.parts\\.panel');
+        for (const want of wants.filter((x) => x <= widest + 2)) {
+          const got = await panelWidth(want);
+          await sleep(200);
+          const h = await headAt();
+          if (h) seenAt.push(h);
+          const box = await panelBox.boundingBox().catch(() => null);
+          if (box) await page.screenshot({ path: path.join(widthsDir, `${String(got).padStart(4, '0')}.png`), clip: box, animations: 'disabled' }).catch(() => {});
+          if (want === 290) await look('supervisor-panel-heading-290', headSpec(got), panelBox);
+          else if (want === 410) await look('supervisor-panel-heading-410', headSpec(got), panelBox);
+        }
+        check(seenAt.length >= 3 && seenAt.some((h) => h.width <= 320) && seenAt.every((h) => h.title === h.full && h.full === 'Release supervisor' && h.place !== 'split' && h.over <= 0.5),
+          `from ${seenAt.length ? seenAt[0].width : '?'} px to ${seenAt.length ? seenAt[seenAt.length - 1].width : '?'} px, the heading's title is whole at every width, and the switches and buttons are after it on its line or together under it, inside the panel`,
+          seenAt.map((h) => `${h.width} ${h.title === h.full ? 'whole' : `cut "${h.title}"`} ${h.place} ${h.over}`).join('; '));
+      } finally {
+        await exec('workbench.action.positionPanelBottom').catch(() => {});
+        await sleep(500);
+        if (sideOpen) await exec('workbench.action.toggleSidebarVisibility').catch(() => {});
+        if (auxOpen) await exec('workbench.action.toggleAuxiliaryBar').catch(() => {});
+        await exec(`${VIEW_ID}.focus`).catch(() => {});
+        if (maxed) { await exec('workbench.action.toggleMaximizedPanel').catch(() => {}); await sleep(500); }
+        f = (await frameOf('Release supervisor')) || f;
+      }
       /* The boxes as VS Code draws its own, in each built-in theme: an unticked row's box has the theme's checkbox
          background and border, at full strength while the rest of its row is fainter, the ticked one a check in the
          checkbox's foreground. Then the Settings editor's box in the same themes, VS Code's own, for the pictures and
@@ -4973,7 +5099,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         document.body.append(probe);
         const colour = (c) => { probe.style.color = ''; probe.style.color = c; return getComputedStyle(probe).color; };
         const un = document.querySelector('li.row:not(.managed) input[data-key]'), on = document.querySelector('li.row.managed input[data-key]');
-        const look = (e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, border: c.borderTopColor, width: c.width, radius: c.borderTopLeftRadius }; };
+        const look = (e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return { bg: c.backgroundColor, border: c.borderTopColor, width: c.width, radius: c.borderTopLeftRadius,
+          size: [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10] }; };
         let strength = 1;
         for (let e = un; e; e = e.parentElement) strength *= Number(getComputedStyle(e).opacity);
         const out = { un: look(un), on: look(on), strength, check: getComputedStyle(on, '::before').backgroundColor,
@@ -4990,24 +5117,24 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const b = await until(async () => { const x = await boxesOf(); return x && !seenBefore.includes(x.theme.bg) && x; }, 15000, 300);
         panelBoxes[tone] = b;
         check(!!b && b.un.bg === b.theme.bg && b.un.border === b.theme.border && b.check === b.theme.fg && b.on.bg === b.theme.bg
-          && b.un.width === '16px' && b.un.radius === '3px' && b.strength === 1,
-        `in ${name}, an unticked row's box has the theme's checkbox background and border at full strength, 16px and rounded by 3px, and the ticked one a check in the checkbox's foreground`, b);
+          && b.un.width === '18px' && sameList(b.un.size, [18, 18]) && b.un.radius === '3px' && b.strength === 1,
+        `in ${name}, an unticked row's box has the theme's checkbox background and border at full strength, 18px and rounded by 3px, and the ticked one a check in the checkbox's foreground`, b);
         const fill = tone === 'light' ? 'nearly white, with a light grey border' : tone === 'hc' ? 'black, with a light blue border' : 'a dark grey a little lighter than the panel, with a thin grey border';
         return { expect: `The same Supervisor view in the ${name} theme. Every checkbox (the two switches, the Codex group's box and the two rows' boxes) is a small square with slightly rounded corners, filled with the theme's checkbox colour (${fill}), as VS Code's own checkboxes are in this theme; none is drawn as a browser's own checkbox (white with a dark ring) or as a flat grey square. Port the parser's box holds a thin check mark in the text colour; the Codex group's box holds a short dash, for a part of it ticked; the two switches are unticked. Docs pass's box is as clear as Port the parser's, while its title is a little fainter.` };
       };
-      /* VS Code's own box, in the Settings editor, in theme `name`: the same colours and corners as the panel's unticked one. */
+      /* VS Code's own box, in the Settings editor, in theme `name`: the same size, colours and corners as the panel's unticked one. */
       const ownIn = async (tone, name) => {
         await theme(name);
         const p = panelBoxes[tone];
         const s = await until(() => page.evaluate(() => {
           const e = document.querySelector('.settings-editor .setting-item-bool .setting-value-checkbox');
           if (!e) return null;
-          const c = getComputedStyle(e);
-          return { bg: c.backgroundColor, border: c.borderTopColor, radius: c.borderTopLeftRadius };
+          const c = getComputedStyle(e), r = e.getBoundingClientRect();
+          return { bg: c.backgroundColor, border: c.borderTopColor, radius: c.borderTopLeftRadius, size: [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10] };
         }).then((x) => (x && p && x.bg === p.theme.bg ? x : null)), 15000, 300);
-        check(!!s && !!p && s.bg === p.un.bg && s.border === p.un.border && s.radius === p.un.radius,
-          `in ${name}, VS Code's own box in the Settings editor has the same background, border and corners as the panel's unticked box`, { settings: s, panel: p && p.un });
-        return { expect: `VS Code's own Settings editor in the ${name} theme, showing the setting Editor: Mouse Wheel Zoom with its checkbox unticked: a square with slightly rounded corners, filled and bordered as the unticked boxes of the Supervisor view in the ${name} picture of the step before.` };
+        check(!!s && !!p && s.bg === p.un.bg && s.border === p.un.border && s.radius === p.un.radius && sameList(s.size, p.un.size),
+          `in ${name}, VS Code's own box in the Settings editor has the same size, background, border and corners as the panel's unticked box`, { settings: s, panel: p && p.un });
+        return { expect: `VS Code's own Settings editor in the ${name} theme, showing the setting Editor: Mouse Wheel Zoom with its checkbox unticked: a square with slightly rounded corners, filled, bordered and sized as the unticked boxes of the Supervisor view in the ${name} picture of the step before.` };
       };
       const panelPart = page.locator('#workbench\\.parts\\.panel');
       let unmaxed = false;
@@ -5058,7 +5185,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const boxLeft = await f.evaluate(() => !!document.querySelector('select[data-subject]'));
       check(!!alone && alone.includes('No other conversation is open in a VS Code window or running in the background.') && !boxLeft,
         'with the other conversations closed, the panel says no other conversation is open in a VS Code window or running in the background, with no Supervisor box', alone || await panelText());
-      await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0 (where narrow, the title cut short and the count kept), then the two switches and the buttons Select all and Clear; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row and no checkbox.' },
+      await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0, the title in full, then the two switches and the buttons Select all and Clear, on the same line or together on the line under it; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row, and no checkbox but the two switches.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* Its agent no longer offers it as a supervisor: the panel says so of it by its title, as Claude Code Plus's does. */
       await src('return src.configure({ supervise: false });');

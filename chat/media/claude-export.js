@@ -10,8 +10,8 @@
  * and its own export writes it, made here from the page's rows (exportText): your messages after ❯, the replies after
  * ●, the model's thinking as one line, the calls that only read, search, list or run commands folded into one line, and
  * the other calls by their names with what they did. The host's side is chat/src/host/claude-extras.js, which copies the
- * text and opens it in an editor to be saved. The page loads it as window.ClaudeExport; chat.js creates it for a Claude
- * Code page only.
+ * text and opens it in an editor to be saved. The page loads it as window.ClaudeExport, after claude-signs.js, whose
+ * marks it draws; chat.js creates it for a Claude Code page only.
  *
  * Messages in:  claudeExportOpen { name, cwd, platform }, from /export or the menu's Export session (`name` the words
  *               typed after /export); claudeExportDone { seq, op: 'copy' | 'save', ok, error }.
@@ -19,10 +19,11 @@
  *               <name>, whose outcome the host tells in the conversation).
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns);
+  if (node) module.exports = api;
   else root.ClaudeExport = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, ({ SIGNS, sign }) => {
   /* ---------- the text, as Claude Code's terminal draws a session ---------- */
 
   /* The terminal's width the export is drawn at, the indent under a row's mark, and the mark of a call's result with the
@@ -417,12 +418,12 @@
   });
 
   /*
-   * deps: api (postMessage), el(tag, cls, text), icon(name), items() the page's rows in order, head() the conversation's
-   * head (its `earlier` says the page holds only the latest turns), input (the message box, focused again when the
-   * dialog closes), now() the time the file's name takes.
+   * deps: api (postMessage), el(tag, cls, text), items() the page's rows in order, head() the conversation's head (its
+   * `earlier` says the page holds only the latest turns), input (the message box, focused again when the dialog
+   * closes), now() the time the file's name takes.
    */
   function create(deps) {
-    const { el, icon, api } = deps;
+    const { el, api } = deps;
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
     let dialog = null;
     let seq = 0;
@@ -441,7 +442,7 @@
     }
     function status(text, failed) {
       if (!dialog) return;
-      dialog.status.replaceChildren(...(failed ? [] : [icon('check')]), text);
+      dialog.status.replaceChildren(...(failed ? [] : [sign('check')]), text);
       dialog.status.className = `cl-export-status${failed ? ' warn' : ''}`;
       dialog.status.setAttribute('role', failed ? 'alert' : 'status');
       dialog.size.hidden = !failed;
@@ -459,7 +460,7 @@
       x.type = 'button';
       x.title = 'Close';
       x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
+      x.append(sign('close'));
       x.addEventListener('click', close);
       head.append(el('h2', 'cl-dialog-title', WORDS.title), x);
       const lines = el('div', 'cl-export-lines');
@@ -532,5 +533,5 @@
     };
   }
 
-  return { exportText, defaultFilename, typedFilename, markdownLines, wrapLine, textWidth, inlinePlain, foldOf, WORDS, WIDTH, create };
+  return { exportText, defaultFilename, typedFilename, markdownLines, wrapLine, textWidth, inlinePlain, foldOf, WORDS, WIDTH, SIGNS, create };
 }));

@@ -237,7 +237,7 @@
     });
   }
 
-  const EDIT_ATTRS = ['contenteditable', 'role', 'aria-multiline', 'aria-readonly', 'aria-labelledby', 'aria-describedby', 'spellcheck', 'data-shell', 'data-edited', 'data-kept-edit', 'tabindex'];
+  const EDIT_ATTRS = ['contenteditable', 'role', 'aria-multiline', 'aria-readonly', 'aria-labelledby', 'aria-describedby', 'spellcheck', 'data-edited', 'data-kept-edit', 'tabindex'];
   /*
    * Makes the box of request card `entry` (chat.js: what, desc, boxes) one the user can change while `open`, for request
    * `requestId` asking `req`: `label` is the card's question, which names the box, and `changed` is called each time
@@ -266,7 +266,6 @@
     box.setAttribute('role', 'textbox');
     box.setAttribute('aria-multiline', 'true');
     box.setAttribute('spellcheck', 'false');
-    box.dataset.shell = req.tool === 'PowerShell' ? 'PowerShell' : 'bash';
     if (label) box.setAttribute('aria-labelledby', idOf(label));
     /* A command filled from what the user changed it to before the card was drawn again. */
     box.toggleAttribute('data-kept-edit', kept.has(requestId) && !box.hasAttribute('data-edited') && kept.get(requestId) !== req.command);

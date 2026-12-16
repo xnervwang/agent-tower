@@ -65,5 +65,5 @@ test("a finding in a Windows folder links its file and names its folder, whateve
   const inFolder = inFolderOf(WIN);
   const [f] = P.findingsView([{ file: 'D:\\a\\_temp\\run-1\\ws\\src\\lib\\sum.js', line: 1, severity: 'nit', summary: 'Not checked.', failure_scenario: 'It adds text.' }],
     P.reviewResult(1), inFolder, true).findings;
-  assert.deepEqual([f.place, f.path, f.folder], ['sum.js:1', 'src\\lib\\sum.js', 'src\\lib'], 'its path in the folder as the finding writes it');
+  assert.deepEqual([f.place, f.path, f.folder], ['sum.js:1', 'src/lib/sum.js', 'src\\lib'], 'its link with forward slashes, as the panel builds its address, and its folder as the finding writes it');
 });
