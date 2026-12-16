@@ -582,9 +582,26 @@ async function main() {
   const outlineOf = (f) => f.evaluate(() => {
     const o = document.getElementById('outline'), b = document.getElementById('navBtn');
     return { shown: !o.hidden && o.getBoundingClientRect().width > 50, button: !b.hidden, pressed: b.getAttribute('aria-pressed'),
-      rows: [...o.querySelectorAll('.outline-row')].map((r) => ({ kind: r.classList.contains('outline-compaction') || r.classList.contains('outline-rule') ? 'compaction' : 'user', text: r.textContent })),
+      rows: [...o.querySelectorAll('.outline-row')].map((r) => ({ kind: r.classList.contains('outline-compaction') || r.classList.contains('outline-rule') ? 'compaction'
+        : r.classList.contains('outline-bookmark') ? 'bookmark' : 'user', text: r.textContent })),
       users: document.querySelectorAll('#log .msg.user').length, compactions: document.querySelectorAll('#log .compaction').length };
   });
+  /* Clicks the Bookmark under the last reply with `words` in it; says the button's hover before the click, and whether it
+     is pressed after. Null when no reply has the words. */
+  const markReply = async (f, words) => {
+    const before = await f.evaluate((w) => {
+      const b = [...document.querySelectorAll('#log .reply-mark')].reverse().find((x) => x.closest('[data-id]').textContent.includes(w));
+      if (!b) return null;
+      const tip = b.title;
+      b.click();
+      return tip;
+    }, words);
+    if (before === null) return null;
+    await sleep(300);
+    const on = await f.evaluate((w) => { const b = [...document.querySelectorAll('#log .reply-mark')].reverse().find((x) => x.closest('[data-id]').textContent.includes(w));
+      return !!b && b.getAttribute('aria-pressed') === 'true'; }, words);
+    return { before, on };
+  };
   /* Scrolls the log to its end, clicks the outline's row `n` (0 first) and says how far the message it names is from the
      top of the log, and whether it flashed. */
   const jumpWith = async (f, n) => {
@@ -1099,9 +1116,21 @@ async function main() {
         await sleep(800);
         chat = await frameWith(page, '#input', 20000);
 
-        // 4u. The outline of the two messages.
-        await outlineStep(chat, () => shot('04u-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
-          expect: 'Over the top right of the conversation a framed list with a "Filter your messages" box lists the two user messages, each with its time, and its date only for another day ("Hello there, please fix the failing test", then "Say: The copy is …"); the log is scrolled to the first message, which has a thin focus-coloured outline; the middle of the five small buttons on the right edge, the one that opens and closes the list, shows a chevron pointing right, while it points left with the list closed.' }));
+        // 4u. The outline of the two messages. A tab has its bookmarks in the Bookmarks panel its header opens, so with a
+        // reply bookmarked the list still holds only your messages.
+        const FIXED = 'subtracted instead of adding';
+        const marking = await markReply(chat, FIXED);
+        check(!!marking && marking.on && marking.before === 'Bookmark the reply; your bookmarks are in Bookmarks at the top right',
+          "a reply's Bookmark in a tab says the bookmarks are in Bookmarks at the top right, and a click bookmarks the reply", marking);
+        let listed = null;
+        await outlineStep(chat, async () => {
+          listed = await outlineOf(chat);
+          await shot('04u-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
+            expect: 'Over the top right of the conversation a framed list with a "Filter your messages" box lists the two user messages, each with its time, and its date only for another day ("Hello there, please fix the failing test", then "Say: The copy is …"), and nothing else: no row for the reply "Fixed: sum subtracted instead of adding.", which is bookmarked; the log is scrolled to the first message, which has a thin focus-coloured outline; the middle of the five small buttons on the right edge, the one that opens and closes the list, shows a chevron pointing right, while it points left with the list closed.' });
+        });
+        check(!!listed && listed.rows.filter((r) => r.kind === 'user').length === listed.users && !listed.rows.some((r) => r.kind === 'bookmark'),
+          'with a reply bookmarked, the list of your messages in a tab lists your messages and no bookmark', listed);
+        if (marking && marking.on) await markReply(chat, FIXED);
 
         // 4t. The subagent filter, on subagent items posted to the page the way the extension posts them.
         const quiet = await subagentView(chat);
