@@ -140,3 +140,54 @@ test('the Copy under a reply on a Codex page is the Claude Code panel\'s: Copy r
   assert.match(body('replyActions'), /host\.copyBtn\.setAttribute\('aria-label', REPLY_COPY_NAME\);/);
   assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}/, 'its words stay while it shows it copied');
 });
+
+/* An element as P.enterAnswers reads one: its tag, what it is in, its text and the controls round it. */
+function node(tagName, parent = null, value = '') {
+  return {
+    tagName, parent, value, isContentEditable: false,
+    contains(x) { for (let y = x; y; y = y.parent) if (y === this) return true; return false; },
+    closest(sel) {
+      const tags = sel.split(',').map((s) => s.trim()).filter((s) => /^[a-z]+$/.test(s)).map((s) => s.toUpperCase());
+      for (let y = this; y; y = y.parent) if (tags.includes(y.tagName)) return y;
+      return null;
+    },
+  };
+}
+
+test('Enter answers a waiting request with its first answer from the empty message box or with the focus on the card, as the official panels do', () => {
+  const page = node('BODY');
+  const box = node('TEXTAREA', page);
+  const card = node('DIV', page);
+  const words = node('PRE', card);
+  const allow = node('BUTTON', card);
+  const inner = node('SPAN', allow);
+  const deny = node('INPUT', card);
+  assert.equal(P.enterAnswers(box, box, card, false), true, 'the empty message box');
+  assert.equal(P.enterAnswers(Object.assign(node('TEXTAREA', page), { value: '  ' }), null, card, false), false, 'another text field');
+  box.value = '  \n';
+  assert.equal(P.enterAnswers(box, box, card, false), true, 'a box of white space is empty');
+  box.value = 'fix it';
+  assert.equal(P.enterAnswers(box, box, card, false), false, 'words in the box: Enter sends them');
+  box.value = '';
+  assert.equal(P.enterAnswers(box, box, card, true), false, 'a list over the box takes Enter');
+  assert.equal(P.enterAnswers(card, box, card, false), true, 'the card itself, after a click on it');
+  assert.equal(P.enterAnswers(words, box, card, false), true, 'what the card says');
+  assert.equal(P.enterAnswers(allow, box, card, false), false, 'a button of the card presses itself');
+  assert.equal(P.enterAnswers(inner, box, card, false), false, 'and so it does from inside it');
+  assert.equal(P.enterAnswers(deny, box, card, false), false, 'the box for the words to deny with');
+  assert.equal(P.enterAnswers(page, box, card, false), false, 'focus elsewhere on the page');
+  assert.equal(P.enterAnswers(box, box, null, false), false, 'no request');
+  assert.equal(P.enterAnswers(null, box, card, false), false);
+});
+
+test('the page wires Enter to the request: from the empty box before it is sent, on the card a click puts the focus on, its first answer that can be pressed', () => {
+  assert.match(body('openPermission'), /if \(at && !\(e\.el && e\.el\.contains\(at\)\)\) continue;/, 'the request whose card holds the focus');
+  assert.match(body('answerFirst'), /const first = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => !b\.hidden && !b\.disabled\);\n\s*if \(!first\) return false;\n\s*answer\(entry, first\.dataset\.decision\);/);
+  assert.match(PAGE, /if \(e\.key === 'Enter' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !attached\(\)\) \{\n\s*const waiting = openPermission\(\);\n\s*if \(waiting && P\.enterAnswers\(input, input, waiting\.el, !!\(menu && menu\.items\.length\)\) && answerFirst\(waiting\)\) \{ e\.preventDefault\(\); return; \}\n\s*\}\n\s*if \(!\(menu && menu\.items\.length\) && T\.reverseKey\(/,
+    'in the box, before Enter would send or queue');
+  assert.match(PAGE, /if \(e\.key === 'Enter' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && document\.activeElement !== input\) \{\n\s*const on = openPermission\(document\.activeElement\);\n\s*if \(on && P\.enterAnswers\(document\.activeElement, input, on\.el, !!menu\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
+    'on the card');
+  assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.el\.tabIndex = -1;/, 'a permission request\'s card takes the focus on a click');
+  assert.match(PAGE, /entry\.el = el\('div', 'permission q-approval'\);\n\s*entry\.el\.tabIndex = -1;/, 'and an approval\'s');
+  assert.match(CSS, /\n\.permission:focus \{\n  outline: none;\n\}/);
+});

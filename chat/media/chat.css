@@ -1373,6 +1373,10 @@ body.vscode-high-contrast .exit-code {
 
 /* ---------- requests: the open one sits right above the message box ---------- */
 
+/* A request's card takes the focus on a click, for Enter to answer it (chat.js P.enterAnswers), and draws no ring for it. */
+.permission:focus {
+  outline: none;
+}
 /* Centred on the panel like the message box: the log's right padding is 15px wider than its left. The sticky position
    counts the log's bottom padding, which is the bottom bar's height, so with the log scrolled away from its end the
    request still sits just above the bar's fading strip, as it does at the end. */
