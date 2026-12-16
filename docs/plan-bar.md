@@ -17,13 +17,13 @@ From left to right, you see the plan's states, then your questions, the supervis
 | The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; with no lead, shows the plan in the Work plan view. In a supervisor, opens the [Supervisor panel](supervisor.md), where you choose the conversations it manages. |
 | The arrow | | The same list as `Plan` | Shows the plan in the Work plan view |
 
-You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked. The `Plan` hover starts with the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If there's no doing row, the conversation has no current row and the list starts with `N rows not done`. In the hover lists, a parked row's pause icon is faint grey. Its title uses the normal text colour.
+You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked. The `Plan` hover starts with the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If there's no doing row, the conversation has no current row and the list starts with `N rows not done`. In the hover lists, a parked row has a faint grey pause icon beside its title, which keeps the normal text colour.
 
-A list opens after you rest your pointer on the bar for 350 ms, above the bar if there is room and below it otherwise.
+Rest your pointer on a part of the bar for 350 ms to open its list. It appears above the bar unless there's only room below.
 
 The bar is hidden when the conversation has no plan or its plan file can't be read. If your conversation has a supervisor but no plan rows, you won't see the supervisor label either.
 
-You can use Enter or Space to activate the bar, the `to decide` capsule or the supervisor label when the label has something to open. The state bubbles do not take keyboard focus.
+Use Enter or Space to activate the bar or the `to decide` capsule. These keys also activate the supervisor label when your conversation has a lead or is itself a supervisor. The state bubbles do not take keyboard focus.
 
 ## Waiting rows in the hover lists
 
@@ -31,7 +31,7 @@ When a row waits for another conversation or another row, a second line in the h
 
 For a conversation, the line reads `waiting for "<title>"`, with the same title you see in the **Work plan** view (see [Rows that wait for something](work-plan.md#rows-that-wait-for-something)). Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is the first doing row in that conversation's plan. If it has no doing row, nothing appears.
 
-Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If you closed the tab and the agent is still running in Agent Tower's background process, the link reopens the tab in this window without checking other windows first. If the conversation is not open, Agent Tower opens its Claude Code, Codex and OpenCode conversations in this window. If another extension added the conversation to the list, it opens here if that extension can open it here. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
+Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If you closed the tab and the agent is still running in Agent Tower's background process, the link reopens the tab in this window without checking other windows first. When no window shows the linked conversation, Agent Tower opens it in this window if it's one of its own Claude Code, Codex or OpenCode conversations. For a conversation added to the list by another extension, that extension must support opening it in this window. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 
 A row that waits for row 3 gets the line `waiting for row 3 "<title>"`. Once row 3 closes, the line ends with `(done)` or `(dropped)`. Click the row link to show this conversation's plan in the **Work plan** view, with row 3 selected and the rows it sits under expanded. A missing row shows as `waiting for row 3 (no such row)`, and clicking it shows the plan with nothing selected.
 
@@ -57,7 +57,7 @@ Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows d
 
 ## Colours
 
-The bubbles use the same theme colours as the [rows in the **Work plan** view](work-plan.md#rows-and-states). The bar draws its own icons in the same style as the view's icons. The names in parentheses are the theme colours used.
+The bubbles use the same theme colours as the [rows in the **Work plan** view](work-plan.md#rows-and-states). The bar draws its own icons in the view's style.
 
 | Part | Icon or text | Fill |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ The doing and discussing icons are darker in light themes, and in high contrast 
 
 ## Turn the bar off
 
-Turn off `agentTower.chat.planBar` to hide the bar in Claude Code, Codex and OpenCode conversations. If you turned the bar off in Claude Code Plus (`claudeCodePlus.show.planBar`) or Codex Plus (`codexPlus.planBar`), Agent Tower copied that value to `agentTower.chat.planBar` once, unless you had already set `agentTower.chat.planBar` yourself.
+Turn off `agentTower.chat.planBar` to hide the bar in Claude Code, Codex and OpenCode conversations. If you had turned the bar off in Claude Code Plus (`claudeCodePlus.show.planBar`) or Codex Plus (`codexPlus.planBar`), Agent Tower copied that preference once, unless you had already set `agentTower.chat.planBar` yourself.
 
 ## Settings
 
@@ -84,7 +84,7 @@ Turn off `agentTower.chat.planBar` to hide the bar in Claude Code, Codex and Ope
 
 ## Limits
 
-- `agentTower.chat.supervisorBadgeLanguage` sets the language for the supervisor label, `to decide`, `waiting for ...`, the `It is doing: ...` tip and `and N more` at the end of a supervisor's list of conversations it manages. The default, `auto`, follows VS Code's display language and uses Traditional Chinese for `zh-tw`, `zh-hk`, `zh-mo` and `zh-hant`. Set it to `chinese` to use Chinese, with Simplified Chinese when the display language is not Chinese. Set it to `english` to keep this text in English. `Plan`, `All rows done`, the headings of the plan, state and question lists, and `and N more` in the other lists are always in English.
+- `agentTower.chat.supervisorBadgeLanguage` sets the language of the supervisor label, `to decide`, `waiting for ...` and the `It is doing: ...` tip. It also applies to `and N more` at the end of the list under `Conversations this supervisor manages`. The default, `auto`, follows VS Code's display language and uses Traditional Chinese for `zh-tw`, `zh-hk`, `zh-mo` and `zh-hant`. With `chinese`, the text follows your display language's Chinese variant or uses Simplified Chinese if your display language isn't Chinese. `Plan` and `All rows done` stay in English, as do the headings of the plan, state and question lists. Outside the list of conversations a supervisor manages, `and N more` stays in English too.
 
 ## See also
 

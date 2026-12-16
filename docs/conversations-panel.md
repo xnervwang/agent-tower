@@ -10,25 +10,25 @@ The tab's badge counts conversations that need you. It matches [the status bar c
 
 ### Which conversations it lists
 
-The view lists conversations whose folders are inside a workspace folder. These include Agent Tower's Claude Code, Codex and OpenCode conversations and any conversations that other extensions add to the list. Running conversations stay in the list. Stopped conversations appear under the collapsed `N not running, with open rows` group only while their plan, written in the last 7 days, still has open rows (rows that are neither done nor dropped). An empty view says `No conversation of this workspace is running or has open rows.`
+The view lists conversations whose folders are inside a workspace folder. These include Agent Tower's Claude Code, Codex and OpenCode conversations and any that other extensions add. Running conversations stay in the list. A stopped conversation appears in the collapsed `N not running, with open rows` group only if its plan file was written in the last 7 days and the plan still has [open rows](work-plan.md#rows-and-states). An empty view says `No conversation of this workspace is running or has open rows.`
 
 The conversation in front comes first even if it's stopped. The other running conversations appear in this order: `at a permission prompt`, `needs you`, `working`, `replied, not read`, then `idle`. Within each state, the conversation with the most recent activity comes first.
 
 ### What a row shows
 
-Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. The dot sits on the agent's logo. In Restricted Mode or when the agent provides no logo, you see only the dot. Beside the title come `N questions`, `N open` for its open rows and `N in a state this version does not know` for rows whose state this version of Agent Tower does not know, then the conversation's state. A conversation without a plan shows `no work plan` at the end instead of `N open`. An envelope at the end of the row means you have an unread reply.
+Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. It sits on the agent's logo. The dot appears on its own in Restricted Mode or when the agent provides no logo. After the title, you see `N questions`, `N open` and `N in a state this version does not know`, followed by the conversation's state. The third count is for plan rows with a state from a newer version of Agent Tower. A conversation without a plan shows `no work plan` at the end instead of `N open`. An envelope at the end of the row means you have an unread reply.
 
 Hover over a conversation to see its agent, its folder and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`.
 
 ### Questions and rows being worked on
 
-A conversation starts expanded when it needs you, is at a permission prompt or is working. Each question shows its age, for example `asked 5m ago`. A row the conversation is working on has a blue triangle and `doing for <age>` while a turn is running and the conversation is not at a permission prompt. Otherwise, including while the conversation waits at a permission prompt, the row has a grey pause icon and `doing (conversation idle <age>)`. The idle time starts at the conversation's last activity. Click that row to go to the conversation.
+A conversation starts expanded when it needs you, is at a permission prompt or is working. Each question shows its age, for example `asked 5m ago`. While the conversation is running a turn and isn't at a permission prompt, each row it's working on shows a blue triangle and `doing for <age>`. Otherwise, the row shows a grey pause icon and `doing (conversation idle <age>)`. The idle time starts at the conversation's last activity. Click that row to go to the conversation.
 
-Click a conversation's title to see [its brief](#see-where-a-conversation-stands) in **Answer** if the conversation keeps one. Otherwise, the title takes you to the conversation, as the arrow at the end of the row always does.
+Click a conversation's title to see [its brief](#see-where-a-conversation-stands) in **Answer** if the conversation keeps one. The arrow at the end of the row takes you to the conversation whether it keeps a brief or not. The title does the same when there's no brief.
 
 ### When an agent can't list its conversations
 
-The view's first row says `Could not list the running conversations`. Hover over it to see each agent that could not list its conversations and its reason, one agent per line, for example `Codex: it has not listed its conversations for 20 seconds; still waiting`.
+The view's first row says `Could not list the running conversations`. Hover over the row for one line per agent that could not list its conversations. Each line gives the agent's name and reason, for example `Codex: it has not listed its conversations for 20 seconds; still waiting`.
 
 ## Answer a question
 
@@ -132,7 +132,8 @@ The answer box and **Send** are disabled, and the view refuses suggested answers
 
 - The envelope in the Conversations view is drawn like a file decoration badge, so it is hidden while `explorer.decorations.badges` is off.
 - The two views are in Simplified Chinese if that is VS Code's display language, and in English otherwise.
-- Briefs are available in **All features** and in **Custom** when `agentTower.chat.conversationBrief` is on. If another extension adds the conversation, that extension must also support briefs. A Claude Code [supervisor](supervisor.md) can suggest an answer regardless of which agent runs the conversation with the question.
+- Briefs are available in **All features** and in **Custom** when `agentTower.chat.conversationBrief` is on. Conversations added by other extensions have briefs only if those extensions support them.
+- A Claude Code [supervisor](supervisor.md) can suggest answers to questions from conversations run by any agent.
 
 ## See also
 
