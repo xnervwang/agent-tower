@@ -21,6 +21,9 @@
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
   /* The message box and an open request grow with the panel up to this width; the pages set their own further down. */
   --dock: 960px;
+  /* How far the log and the message box keep from the page's sides, as the Claude Code panel's new look keeps its chat
+     (its transcript's margin and its message box's place). */
+  --page-side: 16px;
   --faint: var(--muted);
   --fade: 24px;
 }
@@ -218,7 +221,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
-  padding: 12px 35px var(--float-h, var(--fade)) 20px;
+  padding: 12px 35px var(--float-h, var(--fade)) var(--page-side);
   scroll-padding-bottom: var(--float-h, var(--fade));
   line-height: 1.5;
 }
@@ -1545,7 +1548,7 @@ body.vscode-high-contrast .exit-code {
 .permission:focus {
   outline: none;
 }
-/* Centred on the panel like the message box: the log's right padding is 15px wider than its left. The sticky position
+/* Centred on the panel like the message box: the log's right padding is 35px, wider than its left. The sticky position
    counts the log's bottom padding, which is the bottom bar's height, so with the log scrolled away from its end the
    request still sits just above the bar's fading strip, as it does at the end. */
 .permission:not(.settled), .question:not(.settled) {
@@ -1556,7 +1559,7 @@ body.vscode-high-contrast .exit-code {
   align-self: center;
   width: 100%;
   max-width: var(--dock);
-  margin: auto calc(-15px - var(--sb, 0px)) 0 0;
+  margin: auto calc(var(--page-side) - 35px - var(--sb, 0px)) 0 0;
   padding: 8px;
   border: 1px solid var(--vscode-focusBorder);
   border-radius: 8px;
@@ -3831,7 +3834,7 @@ body[data-agent="Codex"] #outline {
   right: 0;
   bottom: 0;
   z-index: 20;
-  padding: var(--fade) 20px 16px;
+  padding: var(--fade) var(--page-side) 16px;
   background: linear-gradient(transparent, var(--page-bg) var(--fade)) left top / calc(100% - var(--sb, 0px)) 100% no-repeat;
   pointer-events: none;
 }
@@ -6732,11 +6735,11 @@ body.vscode-high-contrast .focus-line.tl.goes-on::before {
 #focusBtn[aria-pressed="true"].opened .fold-out {
   display: block;
 }
-/* Lined up with your messages in the log, whose left padding is 20px and right 35px beside the scrollbar. */
+/* Lined up with your messages in the log, whose left padding is the page's side and right 35px beside the scrollbar. */
 #pinned {
   position: absolute;
   top: 8px;
-  left: 20px;
+  left: var(--page-side);
   right: calc(35px + var(--sb, 0px));
   z-index: 4;
   display: flex;
@@ -7241,7 +7244,7 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   gap: 8px;
   box-sizing: border-box;
   height: 35px;
-  padding: 0 max(20px, calc((100% - var(--dock)) / 2));
+  padding: 0 max(var(--page-side), calc((100% - var(--dock)) / 2));
   border-bottom: 1px solid var(--at-hairline);
   background: var(--page-bg);
 }
@@ -7666,7 +7669,7 @@ body.read-only #welcome {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 8px max(20px, calc((100% - var(--dock, 1280px)) / 2)) 0;
+  margin: 8px max(var(--page-side), calc((100% - var(--dock)) / 2)) 0;
   padding: 8px 4px 8px 12px;
   color: var(--at-ink-strong, var(--vscode-foreground));
   background: color-mix(in srgb, var(--vscode-errorForeground) 12%, var(--page-bg));
@@ -8002,10 +8005,10 @@ body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting,
    than the log. A Codex page is laid out the same: these widths are the three agents' pages', not Codex's own. */
 body {
   --dock: 1280px;
-  --ask-w: min(var(--dock), calc(100% + 15px + var(--sb, 0px)));
+  --ask-w: min(var(--dock), calc(100% + 35px - var(--page-side) + var(--sb, 0px)));
 }
 body #log {
-  padding-left: max(20px, calc((100% - var(--dock)) / 2));
+  padding-left: max(var(--page-side), calc((100% - var(--dock)) / 2));
 }
 body .permission:not(.settled),
 body .question:not(.settled) {
@@ -8015,7 +8018,7 @@ body .question:not(.settled) {
   margin-right: calc(100% - var(--ask-w));
 }
 body #pinned {
-  left: max(20px, calc((100% - var(--dock)) / 2));
+  left: max(var(--page-side), calc((100% - var(--dock)) / 2));
 }
 /* The working line at the log's end (chat.js keepQueuedLast), after the rows and over the queue, as the Claude Code
    panel's new look has its spinner row: at the column's left edge, a row's height. */
