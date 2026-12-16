@@ -120,11 +120,12 @@ test('no rule changes the line\'s size, its lines or its height after these, and
   assert.deepEqual(later.map((r) => `${r.file}: ${r.selector}`), []);
   const base = descRules().filter((r) => r.file === 'chat.css' && !codexOnly(r.selector) && ['line-height', 'min-height', 'height', 'max-height'].some((k) => k in r.decl));
   assert.deepEqual(base.map((r) => r.selector), [], 'chat.css sets none of these for the line either');
-  /* The card is a column of its parts as high as they are: with a cap, the line under a command could be pushed down to
-     its 1.5em floor and its words run over what follows. */
+  /* The card is a column of its parts: capped, the line under a command could be pushed down to its 1.5em floor and its
+     words run over what follows, so a card that caps its height lets only the command's box give way on it. */
   const capped = SHEETS.flatMap((s) => s.rules.filter((r) => /\.permission(:not\(\.settled\))?$/.test(r.selector) && !codexOnly(r.selector)
     && ['max-height', 'height'].some((k) => k in r.decl)).map((r) => `${s.file}: ${r.selector}`));
-  assert.deepEqual(capped, []);
+  const held = SHEETS.some((s) => s.rules.some((r) => r.selector === `${CARD}:has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono)` && r.decl['flex-shrink'] === '0'));
+  assert.ok(!capped.length || held, `capped (${capped.join(', ')}) with the line under a command free to shrink`);
 });
 
 test('the rules reach every page but a Codex one, after the page\'s own sheet', () => {

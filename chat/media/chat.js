@@ -4201,10 +4201,12 @@
     const list = el('div', whole ? 'diff-rows whole-file' : 'diff-rows');
     /* The columns the widest number takes, for the number column (chat.css); DC is undeclared where a check runs
        drawChange on its own. */
-    const digits = whole ? (kept ? kept.digits : whole.digits) : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
+    const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
     if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);
+    /* A whole file's numbers, those of its lines shown when DF holds it. */
+    if (whole) list.style.setProperty('--digits', String(kept ? kept.digits : whole.digits));
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
     if (kept) DF.foot(box, kept, () => drawChange(...args));
   }
