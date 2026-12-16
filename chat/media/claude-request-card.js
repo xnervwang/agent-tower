@@ -324,6 +324,18 @@
     return out;
   }
 
+  /* What a screen reader says for the count of `change` ({ kind, added, removed }), as the panel's new look names its
+     count of a change's lines: "1 line added, 1 removed", both numbers said, a nought too, their thousands grouped; for a
+     new file (kind 'write', no line removed) its lines alone, "3 lines added". '' for no change. */
+  function countLabel(change) {
+    if (!change) return '';
+    const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+    const added = n(change.added);
+    const removed = n(change.removed);
+    const lines = `${added.toLocaleString('en-US')} line${added === 1 ? '' : 's'} added`;
+    return change.kind === 'write' && !removed ? lines : `${lines}, ${removed.toLocaleString('en-US')} removed`;
+  }
+
   /* Whether Claude Code's second answer names only a switch of mode for this session, which the panel words plainly,
      with no place to keep it. */
   function plainGrant(req) {
@@ -494,6 +506,6 @@
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS };
 }));
