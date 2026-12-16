@@ -5200,20 +5200,18 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
 .ring .track {
   stroke: var(--rule);
 }
-/* Grey like the ring itself: blue would read as a spinner. */
+/* Grey like the ring itself: blue would read as a spinner. A Claude Code or OpenCode page draws its ring as the Claude
+   Code panel's new look does (claude-composer-footer.css). */
 .ring .fill {
   stroke: var(--muted);
   stroke-linecap: round;
-}
-.ring.high .fill {
-  stroke: var(--vscode-editorWarning-foreground);
 }
 /* High contrast themes draw the widget border in their bright contrast colour, which would make the track brighter
    than the arc; there the track is a faint mix of the text colour and the arc is the text colour. */
 body.vscode-high-contrast .ring .track {
   stroke: color-mix(in srgb, var(--vscode-foreground) 25%, var(--page-bg));
 }
-body.vscode-high-contrast .ring:not(.high) .fill {
+body.vscode-high-contrast .ring .fill {
   stroke: var(--vscode-foreground);
 }
 /* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the

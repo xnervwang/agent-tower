@@ -1,0 +1,47 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The row of buttons under the message box of a Claude Code or OpenCode page, drawn as the Claude Code panel's new look
+   draws its footer: the context ring. After chat.css, whose rules for it these replace; a Codex page keeps chat.css's
+   ring, as Codex Plus draws its meter. */
+
+/* The context ring: a circle 6/16 of a mark's size across (6px at the words' common size) in strokes of 1.75px, its
+   track the text colour at 16%, the share in use from the top round in the panel's working mark, at least 6 hundredths
+   of it once anything is used (chat.js applyHead), with flat ends: Claude's orange through the faint light that lifts
+   a middling dark page, its clay in a light theme, and on an OpenCode page the colour of the message box's own edge in
+   its stead. In a high contrast theme the track is the contrast border, 0.75px, and the share Claude's orange (its clay
+   in a light one) or the theme's accent. Once the window is full the share is the panel's error red. */
+body:not([data-agent="Codex"]) #ring {
+  --ring-mark: rgb(from color-mix(in srgb, var(--cc-edge, var(--at-accent)), var(--cc-lift)) r g b / 1);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #ring {
+  --ring-mark: var(--at-accent);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] #ring {
+  --ring-mark: #d97757;
+}
+body.vscode-high-contrast-light[data-agent="Claude Code"] #ring {
+  --ring-mark: #c6613f;
+}
+body:not([data-agent="Codex"]) #ring svg {
+  overflow: visible;
+}
+body:not([data-agent="Codex"]) #ring circle {
+  r: calc(var(--cc-icon) * 6 / 16);
+  stroke-width: 1.75;
+}
+body:not([data-agent="Codex"]) #ring .track {
+  stroke: color-mix(in srgb, var(--cc-primary) 16%, transparent);
+}
+body:not([data-agent="Codex"]) #ring .fill {
+  stroke: var(--ring-mark);
+  stroke-linecap: butt;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #ring .track {
+  stroke: var(--vscode-contrastBorder);
+  stroke-width: 0.75;
+}
+body:not([data-agent="Codex"]) #ring.full .fill {
+  stroke: var(--box-error);
+}
