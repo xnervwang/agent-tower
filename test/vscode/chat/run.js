@@ -3886,6 +3886,9 @@ async function main() {
        an Edit's −N, the menu of places' row with the focus, the question card's answers and their round buttons, and the
        ring of the answer with the focus, which a click leaves there, on the stand-in claude program (lib/claude-hc.js). */
     if (!real && step('claude-hc')) await require('./lib/claude-hc').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The Status dialog scrolling inside as the Claude Code panel's new look has it, its fades at its foot and top, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-status-scroll.js). */
+    if (!real && step('claude-status-scroll')) await require('./lib/claude-status-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

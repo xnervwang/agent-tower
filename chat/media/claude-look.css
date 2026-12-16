@@ -677,6 +677,83 @@ body:not([data-agent="Codex"]) .cl-cover .cl-rows {
 body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
   row-gap: 6px;
 }
+/* Status scrolls inside, as the panel's new look has that dialog: the box keeps 16px on each side and does not scroll;
+   what is in it reaches 13px into the box's right padding and 16px into its foot and scrolls there, on the raised
+   surface, with 5px and the 8px lane of its scroll bar at its right (8px more where a scroll bar takes no room, as the
+   panel's --bar-room) and 16px under its last line. A fade 16px high at its foot covers the lines still under it, and
+   one at its top the lines scrolled past it; in a high contrast theme there is no fade at the foot and a hairline at
+   the top. The head reaches 4px into the right padding and × 4px more, so that × stays 8px from the box's edge. The
+   MCP servers page scrolls as the other dialogs do, as the panel's MCP servers dialog. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-status-box:not(.cl-mcp-box) {
+  padding-right: 16px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-head {
+  margin-right: -4px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-head > .cl-icon-btn:last-child {
+  margin-right: -4px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content {
+  margin: 3px -13px -16px -8px;
+  padding: 0 calc(5px + max(0px, 8px - var(--sb, 8px))) 16px 8px;
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+  scroll-padding-block: 4px 20px;
+  background: var(--at-raised) local;
+}
+/* What takes the focus inside stops 16px under the top as it is scrolled to, clear of the fade there. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content :is(a, button, input, select, textarea, [tabindex="0"]) {
+  scroll-margin-top: 16px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-track {
+  margin: 6px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::-webkit-scrollbar-corner {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: block;
+  height: 16px;
+  margin-bottom: -16px;
+  background: linear-gradient(var(--at-raised), transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation-name: cc-scrolled;
+  animation-duration: 1ms;
+  animation-timing-function: linear;
+  animation-fill-mode: none;
+  animation-timeline: scroll();
+  animation-range: 1px calc(100% + 1px);
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after {
+  content: "";
+  position: sticky;
+  bottom: -16px;
+  left: 0;
+  display: block;
+  height: 16px;
+  margin-bottom: -16px;
+  background: linear-gradient(transparent 3px, var(--at-raised));
+  pointer-events: none;
+}
+@keyframes cc-scrolled {
+  0%, to { opacity: 1; }
+}
 body:not([data-agent="Codex"]) .cl-cover .cl-value {
   color: var(--at-ink-read);
 }
@@ -777,6 +854,15 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(> input:not(.q-other):focus) {
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: -2px;
+}
+/* Status: no fade at its foot, and a hairline in place of the fade at its top once it is scrolled. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before {
+  box-sizing: border-box;
+  border-top: 1px solid var(--at-hairline);
+  background: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::after {
+  background: none;
 }
 
 /* ---------- the sign-in page ---------- */
