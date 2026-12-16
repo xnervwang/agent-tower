@@ -4,8 +4,9 @@
 
 'use strict';
 /* Checks the settings the chat window test gives the window of lib/agent-logos.js: its Claude Code channel, run by the
-   Claude Code engine (src/engines/claude/), leaves a conversation that the engine lists in its folder once the program
-   has stopped, as the step's empty pages list the folder's latest conversations after every tab was closed. */
+   Claude Code engine (src/engines/claude/), leaves a conversation that the engine lists in its folder, under the title
+   it was renamed to, once the program has stopped, as the step's empty pages list the folder's latest conversations
+   after every tab was closed. */
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -20,7 +21,7 @@ const { createEngine } = require(path.join(ROOT, 'src', 'engines', 'claude', 'in
 
 const tmp = (name) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `agent-logos-${name}-`)));
 
-test("the step's Claude Code conversation stays in its folder's list after its program has stopped", async (t) => {
+test("the step's Claude Code conversation stays in its folder's list, renamed, after its program has stopped", async (t) => {
   const cwd = tmp('cwd');
   fs.writeFileSync(path.join(cwd, TURN.read.file), `${TURN.read.content}\n`);
   const channels = logos.settings(tmp('run'))['agentTower.chat.claude.channels'];
@@ -33,10 +34,11 @@ test("the step's Claude Code conversation stays in its folder's list after its p
   const end = await Promise.race([c.send('Look around the project.'),
     new Promise((_, reject) => { const x = setTimeout(() => reject(new Error('the turn did not end in 30 s')), 30000); x.unref(); })]);
   assert.strictEqual(end.type, 'turnEnd');
+  await c.rename('Claude Code chat');
   await first.dispose();
   const second = engine();
   t.after(() => second.dispose());
   const rows = await second.listSessions({ folders: [cwd] });
-  assert.deepStrictEqual(rows.map((r) => [r.id, !!r.title]), [[c.id, true]],
-    'the conversation is listed in its folder, with a title, by an engine that did not run it');
+  assert.deepStrictEqual(rows.map((r) => [r.id, r.title]), [[c.id, 'Claude Code chat']],
+    'the conversation is listed in its folder, under the title it was renamed to, by an engine that did not run it');
 });
