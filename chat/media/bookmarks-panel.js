@@ -47,9 +47,14 @@
   /* How often the times in the list are written again. */
   const TICK_MS = 60000;
 
+  /* A line with its links as the page draws them: an image by its description, a link by its words, an address in
+     angle brackets by the address; inside code ticks a link is written as it is. */
+  const LINKS = /(`[^`]*`)|!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\)|<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*|[^<>\s@]+@[^<>\s@]+)>/g;
+  const plainLinks = (line) => line.replace(LINKS, (all, code, words, address) => (code !== undefined ? code : words !== undefined ? words : address));
   /* The words a row shows for a reply, as the Claude Code panel picks them: the first line with words outside a code
      block, without its heading, list or quote mark, bold, italics or code ticks, at most 300 characters; else the first
-     line inside a code block; else the whole text on one line. */
+     line inside a code block; else the whole text on one line. A link in it shows its words, as the reply under the
+     list shows it. */
   function firstLine(text) {
     const all = String(text || '');
     let fenced = false;
@@ -59,7 +64,7 @@
       if (line.startsWith('```')) { fenced = !fenced; continue; }
       if (!line) continue;
       if (fenced) { if (code === null) code = line; continue; }
-      const words = line.slice(0, 300).replace(/^#+\s+|^[-*>]\s+|^\d+\.\s+/, '').replace(/(\*\*|\*)(\S(?:.*?\S)?)\1/g, '$2')
+      const words = plainLinks(line).slice(0, 300).replace(/^#+\s+|^[-*>]\s+|^\d+\.\s+/, '').replace(/(\*\*|\*)(\S(?:.*?\S)?)\1/g, '$2')
         .replace(/`([^`]*)`/g, '$1').trim();
       if (words && !/^[-*_=\s]+$/.test(words)) return words;
     }

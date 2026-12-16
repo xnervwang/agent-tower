@@ -9,7 +9,8 @@
  * the run, which marks a turn begun in the fake backend's record as it starts and adds that turn before it ends. While
  * it runs, the conversation's open tab shows its history under the banner of a page another program holds, with the
  * message box out of use, and its row in the session list has the green dot of a turn, not a detached command's ring.
- * Once it ends, the banner goes and the tab shows the turn it added. Run again with the tab closed, its row runs there
+ * Once it ends, the banner goes and the tab shows the turn it added, and within moments its row no longer runs there
+ * nor counts the run as a second process. Run again with the tab closed, its row runs there
  * and a click on it says where it runs and opens nothing; once that run ends, the row opens the conversation with that
  * run's turn too. The setting goes back off.
  */
@@ -118,6 +119,17 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('or3-after-run', { part: '#workbench\\.parts\\.editor', features: ['outside-run'],
       expect: `The chat tab of "${FIRST.slice(5)}" with no banner: the log shows "${FIRST}" and its reply, then "go on" and the reply "OCRUN-DONE", the turn the run added; the message box below is in use again.` });
+    /* Its row, as the banner goes: not the 10 to 30 seconds after which the list would read the processes again by itself. */
+    const gone = Date.now();
+    await list.show();
+    const rowFree = await list.wait((r) => { const x = list.find(r, id); return x && x.dot !== 'green' && !/processes/.test(x.marks); }, 3000);
+    const took = Date.now() - gone;
+    console.log(`  note  the row stopped running there ${took} ms after the banner went`);
+    check(!!rowFree, 'and within three seconds of the banner going, its session list row no longer runs there nor counts the run as a second process', list.find(rowFree || await list.rows(), id));
+    await page.mouse.move(2, 450);
+    await shot('or3b-row-after-run', { part: '#workbench\\.parts\\.sidebar', features: ['outside-run'],
+      expect: `The session list in the side bar with the row of "${FIRST.slice(5)}" in the conversations open here (a solid stripe at its start): no green dot before its title and no red "· 2 processes" after it. Rows an earlier step left may be there too. No error.` });
+    await list.away();
 
     // R6. Run again with the tab closed: a click on its row says where it runs and opens nothing.
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');

@@ -228,6 +228,9 @@ class ChatEditorProvider {
     const front = () => {
       if (!panel.active) return;
       manager.seen(id);
+      /* As the agent's own interface showing it, which the session list counts as seen at once (a row's viewedAt); not in
+         a window without the focus, where nobody is looking. */
+      if (typeof manager.viewed === 'function' && !(vscode.window.state && vscode.window.state.focused === false)) manager.viewed(id);
       try { this.deps.focus(id); } catch (_) { /* nobody listening */ }
     };
     let icon;

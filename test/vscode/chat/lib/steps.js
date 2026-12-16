@@ -116,6 +116,8 @@ const NEEDS = {
   'shared-page': [],
   'timeline-rows': [],
   'page-files': [],
+  'restored-supervisor': [],
+  'seen-envelope': [],
   'kept-state': [],
   'cx-winsandbox': [],
   'cx-safety': [],

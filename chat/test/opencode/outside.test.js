@@ -146,12 +146,12 @@ test('the row of a conversation an opencode run writes runs there, also while th
 const { createOutside } = require('../../src/opencode/outside');
 const settle = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
-function watch({ writers = new Map(), rows = [], busy = () => false } = {}) {
+function watch({ writers = new Map(), rows = [], busy = () => false, ended } = {}) {
   const timers = [];
   const state = { writers, rows, stamp: 's1', clock: 1000, scans: 0 };
   const out = createOutside({
     writers: async (ids) => { state.scans++; return new Map([...state.writers].filter(([k]) => ids.includes(k))); },
-    stamp: async () => state.stamp, records: async () => state.rows, busy,
+    stamp: async () => state.stamp, records: async () => state.rows, busy, ...(ended ? { ended } : {}),
     now: () => state.clock, platform: 'linux',
     setInterval: (fn, ms) => { const t = { fn, ms, on: true }; timers.push(t); return t; }, clearInterval: (t) => { if (t) t.on = false; },
   });
@@ -186,6 +186,30 @@ test('a page that follows a conversation an opencode run writes is held at once,
   await fa.check();
   assert.deepEqual(a.seen.pop(), ['held', 'opencode run in ~/p'], 'Retry looks at once');
   out.dispose();
+});
+
+test('once the run that wrote a conversation ends, ended() is told once for it, whatever number of pages follow it, and not while it goes on', async () => {
+  const told = [];
+  const { out, state, fire } = watch({ writers: new Map([[SESSION, [PLACE]]]), ended: (id, place) => told.push([id, place.pid]) });
+  out.follow(SESSION, page().f);
+  out.follow(SESSION, page().f);
+  await settle();
+  await fire(2000);
+  assert.deepEqual(told, [], 'nothing while the run goes on');
+  state.writers = new Map();
+  await fire(2000);
+  assert.deepEqual(told, [[SESSION, RUN]]);
+  await fire(2000);
+  assert.deepEqual(told, [[SESSION, RUN]], 'once');
+  const quiet = watch({ writers: new Map([[SESSION, [PLACE]]]), ended: () => { throw new Error('broken'); } });
+  const p = page();
+  quiet.out.follow(SESSION, p.f);
+  await settle();
+  quiet.state.writers = new Map();
+  await quiet.fire(2000);
+  assert.deepEqual(p.seen.pop(), ['released', 'opencode run in ~/p'], 'a failing ended() keeps no page held');
+  out.dispose();
+  quiet.out.dispose();
 });
 
 test('a page that runs no turn here is looked at again once OpenCode\'s database changes, no more often than every ten seconds', async () => {

@@ -1,0 +1,119 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Supervisor panel with a chat tab VS Code brought back behind another after a reload, for test/vscode/chat/run.js
+ * on the fake backend. Such a tab has no page and its conversation is not open yet, but the window counts it as shown
+ * (its entry lists it, chat/src/host/window-sessions.js): with the other conversation in front, the panel lists it
+ * among the open conversations and a tick there makes the one in front its lead. Taken once with the conversations
+ * running in this window and once with agentTower.chat.runInBackground on, where they run in the conversation host.
+ * At the end the supervisors' table is empty again and the two tabs are closed.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ASK = (word) => `Reply with only the word ${word}.`;
+const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
+
+/* The chat tabs of the window: conversation and whether in front. */
+const chatTabs = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat")
+  .map((t) => ({ id: t.input.uri.path.split("/")[1], active: t.isActive && g.isActive })));`);
+/* The conversations the window entry of extension host `pid` lists, in the plans folder `plans`, or null. */
+const entrySessions = (plans, pid) => {
+  let names = [];
+  try { names = fs.readdirSync(path.join(plans, 'windows')).filter((n) => n.endsWith('.json')); } catch (_) { return null; }
+  for (const n of names) {
+    try { const d = JSON.parse(fs.readFileSync(path.join(plans, 'windows', n), 'utf8')); if (d && d.pid === pid && Array.isArray(d.sessions)) return d.sessions; } catch (_) { /* being written */ }
+  }
+  return null;
+};
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, plans } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, sleep, frameWith, reload, plans } = t;
+  const { setting } = require('./window').helpers(call);
+  const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
+  const shared = await call('const p = require("path"), os = require("os"); return process.env.AGENT_WORK_PLAN_HOME || p.join(os.homedir(), ".agent-work-plan");');
+  const tableFile = path.join(shared, 'supervisors', 'stewards.json');
+  const clearTable = () => { fs.mkdirSync(path.dirname(tableFile), { recursive: true }); fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify({ version: 5, stewards: {}, leads: {}, tickets: {} })); fs.renameSync(`${tableFile}.tmp`, tableFile); };
+  /* A new conversation in front, named `title`, which has had one turn. */
+  const start = async (title, word) => {
+    const known = ((await chatTabs(call)) || []).map((y) => y.id);
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const id = await until(async () => { const y = ((await chatTabs(call)) || []).find((z) => z.active && !known.includes(z.id)); return y ? y.id : null; }, 30000);
+    if (!id) return '';
+    await ext('await api.test.send(arg.id, arg.text); return true;', { id, text: ASK(word) });
+    const done = await until(() => ext('const s = api.test.snapshot(arg); return !!(s && s.activity === "stopped" && s.lastReplyAt);', id), 60000);
+    if (!done) return '';
+    await ext('return api.test.rename(arg.id, arg.title);', { id, title });
+    return id;
+  };
+  /* The Supervisor panel's page: the keys of the conversations it lists. */
+  const panelKeys = async () => {
+    for (const f of page.frames()) {
+      try { const keys = await f.evaluate(() => (document.querySelector('[data-switch]') ? [...document.querySelectorAll('input[data-key]')].map((b) => b.dataset.key) : null)); if (keys) return keys; } catch (_) { /* not that frame */ }
+    }
+    return null;
+  };
+  const OC = (await ext('return api.test.source ? api.test.source.id : "";')) || 'opencode';
+  const made = [];
+  try {
+    for (const host of [false, true]) {
+      const tag = host ? 'with the conversations in the conversation host' : 'with the conversations in this window';
+      await setting('agentTower.chat.runInBackground', host);
+      await reloaded();
+      clearTable();
+      // S1. Two conversations, the lead in front and the other behind it.
+      const docs = await start(host ? 'Hosted behind' : 'Restored behind', host ? 'india' : 'hotel');
+      const lead = docs ? await start(host ? 'Hosted lead' : 'Restored lead', host ? 'juliet' : 'golf') : '';
+      check(!!docs && !!lead, `${tag}: two conversations open, each in a tab of its own, the lead in front`, { docs, lead });
+      if (!docs || !lead) continue;
+      made.push(docs, lead);
+      // S2. After a reload the lead is in front with its page, the other back behind it with none.
+      await reloaded();
+      const back = await until(async () => {
+        const all = (await chatTabs(call)) || [];
+        const pages = (await ext('return api.test.chatPages();')) || [];
+        return all.some((y) => y.id === docs && !y.active) && all.some((y) => y.id === lead && y.active) && pages.includes(lead) && !pages.includes(docs) ? all : null;
+      }, 30000);
+      check(!!back, `${tag}: after a reload the lead is in front with its page, and the other tab is back behind it with no page`,
+        { tabs: await chatTabs(call), pages: await ext('return api.test.chatPages();') });
+      if (!back) continue;
+      // S3. With the lead in front, the Supervisor panel lists the tab behind, and a tick makes the lead its lead.
+      await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
+      const row = `input[data-key$=${JSON.stringify(`:${docs}`)}]`;
+      const panel = await frameWith(page, row, 20000);
+      const pid = await ext('return process.pid;');
+      check(!!panel, `${tag}: with the lead in front, the Supervisor panel lists the tab restored behind it, which has no page yet`,
+        { listed: await panelKeys(), entry: plans ? entrySessions(plans, pid) : null, pages: await ext('return api.test.chatPages();'), docs, lead });
+      if (panel) {
+        await panel.click(row).catch(() => {});
+        const ticked = await until(async () => {
+          const got = await call(`${CORE} return ap.stewardsOf(${JSON.stringify(OC)}, arg);`, docs).catch(() => null);
+          return Array.isArray(got) && got.some((x) => x.sessionId === lead && x.lead === true) ? got : null;
+        }, 20000);
+        check(!!ticked, `${tag}: ticking it there makes the lead its lead supervisor`, ticked);
+        const boxed = await until(() => panel.evaluate((s) => { const b = document.querySelector(s); return !!b && b.checked || null; }, row).catch(() => null), 15000);
+        check(!!boxed, `${tag}: and its row is ticked`);
+        const pagesAfter = (await ext('return api.test.chatPages();')) || [];
+        check(!pagesAfter.includes(docs), `${tag}: the tab behind is still behind, with no page`, pagesAfter);
+        await page.mouse.move(2, 300);
+        const look = { part: '#workbench\\.parts\\.panel', features: ['restored tab in the Supervisor panel'],
+          expect: `The Supervisor panel at the bottom of the window, about the conversation "${host ? 'Hosted lead' : 'Restored lead'}" in front: the line "Managed by ${host ? 'Hosted lead' : 'Restored lead'}" with a crown (it may draw as an empty box), then the switches "All, including new ones" and "New conversations", both unticked. Under them the OpenCode group lists the open conversations, among them "${host ? 'Hosted behind' : 'Restored behind'}", ticked, with "Lead" before its title. Conversations an earlier step left open may be listed too. No error.` };
+        if (host) await shot('rs2-restored-tab-ticked-hosted', look); else await shot('rs1-restored-tab-ticked', look);
+      }
+      clearTable();
+      await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+    }
+  } finally {
+    clearTable();
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', made).catch(() => false);
+    await setting('agentTower.chat.runInBackground', false);
+    await reloaded();
+  }
+  await sleep(300);
+}
+
+module.exports = { run };

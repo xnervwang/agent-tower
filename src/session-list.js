@@ -474,7 +474,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /*
    * The conversation in front is seen once it has stayed in front SEEN_AFTER_MS: a tab brought forward for a moment, as
-   * a loader does to every restored tab, or passed over on the way to another, is not read. One the user marked unread
+   * a loader does to every restored tab, or passed over on the way to another, is not read. A reply that lands while it
+   * is in front is seen at once, as its chat tab counts it read as it lands, also when another conversation comes to the
+   * front right after. One the user marked unread
    * while it was in front is held unread until another comes to the front or openRow lets it go. A source's own `unseen`
    * is the source's to clear, as it does when the user looks at the conversation in its agent. While the window does
    * not have the focus, nothing is in front to be seen, as Codex Plus counts it: a reply that lands while the user is in
@@ -501,11 +503,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     seeOne(k, frontSince, heldUnread);
     for (const x of beside) seeOne(x, screenSince.get(x), heldOnScreen);
   }
-  /* Marks conversation `k`'s newest reply seen once it has been looked at since `since`, unless `held` holds it. */
+  /* Marks conversation `k`'s newest reply seen once it has been looked at since `since`, or at once when it landed
+     after `since`, unless `held` holds it. */
   function seeOne(k, since, held) {
     const r = k && rows.get(k);
     if (!r || !r.detail || held.has(k) || !(r.lastReplyAt > r.seenAt || r.unreadMark)) return;
-    const wait = SEEN_AFTER_MS - (now() - since);
+    const wait = r.lastReplyAt > since ? 0 : SEEN_AFTER_MS - (now() - since);
     if (wait > 0) {
       if (!seenTimer) seenTimer = setTimeout(() => { seenTimer = 0; schedule(0); }, wait + 20);
       return;
@@ -1500,12 +1503,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     return inFlight.get(e.id);
   };
-  /* The rows read so far, shown without the rest of a refresh. */
+  /* The rows read so far, shown without the rest of a refresh, the conversations on the screen seen as at its end. */
   const showSoFar = () => {
     if (closed) return;
     look = lookNow();
     elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
     build();
+    markSeen();
     countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
     modelValue = null;
     fire();

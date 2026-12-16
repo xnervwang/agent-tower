@@ -1134,10 +1134,12 @@
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
      replies bookmarked (ids in `bookmarks`, a Set or an array, which a page gives when it has no Bookmarks panel), in
      the order of `items` ({ id, kind, text, at, status, hidden }). A bookmark's label is the first line of its reply
-     that has words.
+     that has words, a link in it by its words as the Bookmarks panel's rows have it (media/bookmarks-panel.js).
      With `opts.rules` (a Codex conversation, as the official Codex panel lists it) a compaction is a 'rule' row only once it
      completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
      after it, or '' when there is none yet. */
+  const MARK_LINKS = /(`[^`]*`)|!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\)|<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*|[^<>\s@]+@[^<>\s@]+)>/g;
+  const markLinks = (line) => line.replace(MARK_LINKS, (all, code, words, address) => (code !== undefined ? code : words !== undefined ? words : address));
   function outlineRows(items, bookmarks, opts = {}) {
     const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
     const rules = !!(opts && opts.rules);
@@ -1166,7 +1168,7 @@
       } else if (it.kind === 'compaction') {
         out.push({ id: it.id, kind: 'compaction', at: it.at || 0, label: COMPACTION_WORDS[it.status] || 'Compacted' });
       } else if (it.kind === 'text' && marks.has(it.id)) {
-        const line = String(it.text || '').split('\n').map((l) => l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
+        const line = String(it.text || '').split('\n').map((l) => markLinks(l).replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
         out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line ? cutRow(line) : '(bookmarked reply)' });
       }
     }

@@ -303,6 +303,37 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     one.dispose();
   }
 
+  /* ── a row open here takes the time its page was last shown in front of a focused window as when it was viewed ── */
+  {
+    const one = registerAll(deps);
+    const cx = registered.find((x) => x.id === 'codex');
+    snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'stopped', running: true, lastReplyAt: 450, viewedAt: 470 });
+    const row = (await cx.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX);
+    snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'stopped', running: true });
+    const plain = (await cx.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX);
+    eq([row && row.viewedAt, plain && 'viewedAt' in plain], [470, false], 'the session list counts a reply shown on the chat page as seen; with no such time the row has none');
+    snaps.delete(CX);
+    one.dispose();
+  }
+
+  /* ── the conversation of a chat tab VS Code restored and has not shown since is listed, stopped, as the Supervisor panel
+     and the Conversations view take the conversations open here ── */
+  {
+    const restoredIds = new Set([CC, CX]);
+    const one = registerAll({ ...deps, restored: (id) => restoredIds.has(id) });
+    const cc = registered.find((x) => x.id === 'claude-code'), cx = registered.find((x) => x.id === 'codex');
+    rows.find((r) => r.id === CC).status = 'idle';
+    await cc.listSessions({ folders: ['/w'] });
+    await cx.listSessions({ folders: ['/w'] });
+    const listed = async (s) => (await s.listConversations()).map((c) => [c.sessionId, c.title, c.cwd, c.state, c.activity, c.running]);
+    eq([await listed(cc), await listed(cx)], [[[CC, 'Night desk', '/w', 'idle', 'stopped', false]], [[CX, 'Fix the parser', '/w/app', 'idle', 'stopped', false]]],
+      'a restored tab\'s conversation with no page is listed by its own agent\'s source alone, stopped, with the title and folder of the last listing');
+    restoredIds.clear();
+    eq([await listed(cc), await listed(cx)], [[], []], 'and not once no tab of it is left');
+    rows.find((r) => r.id === CC).status = 'working';
+    one.dispose();
+  }
+
   const all = registerAll(deps);
   const codex = registered.find((s) => s.id === 'codex');
   const claude = registered.find((s) => s.id === 'claude-code');

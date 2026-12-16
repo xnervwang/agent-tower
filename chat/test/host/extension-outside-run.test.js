@@ -116,9 +116,18 @@ test('a tab of a conversation an opencode run writes is held until the run ends,
   await new Promise((r) => setTimeout(r, 300));
   assert.ok(!readDb().sessions[id].events.some((e) => e.type === 'userMessage' && e.text === 'Say: mine'), 'nothing is sent while the run writes it');
 
+  /* The session list reads what runs elsewhere now, for the first time: its row runs there, as a second process. */
+  const folder = api.test.snapshot(id).cwd;
+  const rowOf = async () => (await api.test.source.listSessions({ folders: [folder] })).sessions.find((r) => r.sessionId === id) || null;
+  const listed = await rowOf();
+  assert.ok(listed && listed.processes === 2 && listed.activity === 'working', 'the list\'s row runs there, with this window as a second process');
+
   addTurn(id, 'go on', 'OCRUN-DONE', Date.now());
   run.kill('SIGKILL');
   assert.ok(await until(() => banners(held).some((m) => m.clear === true)), 'the banner goes once the run has ended');
+  /* Within the 10 seconds in which a change of OpenCode's database alone would not have the processes read again. */
+  const freed = await until(async () => { const r = await rowOf(); return r && !r.processes && !r.elsewhere ? r : null; }, 3000);
+  assert.ok(freed, 'and the list\'s row no longer has the run within moments, not at its next reading of the processes');
   assert.ok(await until(() => shows(held, 'OCRUN-DONE') && shows(first, 'OCRUN-DONE')), 'both tabs show the turn the run added');
 
   /* A turn another program added that nothing here saw: the record has it, and a tab that opens reads it. */

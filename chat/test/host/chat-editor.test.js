@@ -73,6 +73,30 @@ test('a chat tab opens its conversation, takes its title and reports focus', asy
   assert.deepStrictEqual(s.focused, [A, A]);
 });
 
+test('a tab that comes to the front of a focused window records when its page was shown, which the session list counts as seen; not while the window has no focus', async () => {
+  const s = setup();
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
+  panel.setActive(false);
+  const changes = [];
+  const sub = s.manager.onDidChange((e) => changes.push(e && e.sessionId));
+  const before = Date.now();
+  panel.setActive(true);
+  const shown = s.manager.snapshot(A).viewedAt;
+  assert.ok(shown >= before && shown <= Date.now(), 'in front of a focused window, the time its page was shown');
+  assert.ok(changes.includes(A), 'and the conversation is said to have changed, so the session list reads it');
+  vscode.window.state.focused = false;
+  try {
+    panel.setActive(false);
+    await new Promise((r) => setTimeout(r, 5));
+    panel.setActive(true);
+    assert.strictEqual(s.manager.snapshot(A).viewedAt, shown, 'in front of a window without the focus, nobody looked: the time stays');
+  } finally { vscode.window.state.focused = true; sub.dispose(); }
+  const none = setup().manager.snapshot(A);
+  assert.ok(!none || !('viewedAt' in none), 'a conversation not open here has no such time');
+});
+
 test('a tab shows a long title as Claude Code\'s panel shortens its own, its first 24 characters and an ellipsis, with the marks around what is left', async () => {
   const { tabTitle } = require('../../src/host/chat-editor');
   assert.strictEqual(tabTitle('x'.repeat(25)), 'x'.repeat(25), 'up to 25 characters whole');

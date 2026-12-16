@@ -86,6 +86,27 @@ test('a bookmarked reply is listed by its first line with words, and how long ag
   assert.deepEqual(BP.rowsOf([{ ...reply('r9', 'hidden', T), hidden: true }, reply('r8', 'no time')], ['r9', 'r8']), [{ id: 'r8', label: 'no time', at: 0 }], 'an array works too');
 });
 
+test('a bookmark\'s row shows a link\'s words, not its Markdown, in the panel and in a sidebar page\'s list of your messages', () => {
+  const C = require('../../media/composer.js');
+  const cases = [
+    ['The notes are in [the earlier conversation](vscode://xnervwang.claude-code-plus/open?source=codex&session=0199b7c6).', 'The notes are in the earlier conversation.'],
+    ['See [Foo](https://en.wikipedia.org/wiki/Foo_(bar) "Foo") and [these [two] words](u).', 'See Foo and these [two] words.'],
+    ['![The chart](chart.png) shows it, as <https://example.com/a> says', 'The chart shows it, as https://example.com/a says'],
+    [`[${'w'.repeat(10)}](https://example.com/${'u'.repeat(400)}) is all`, `${'w'.repeat(10)} is all`],
+  ];
+  for (const [text, words] of cases) {
+    assert.equal(BP.firstLine(text), words, `the panel's row: ${text.slice(0, 40)}`);
+    const rows = C.outlineRows([{ id: 'u1', kind: 'user', text: 'Where?', at: T }, reply('r1', text, T)], new Set(['r1']));
+    assert.equal(rows[1].label, words.length > 44 ? `${words.slice(0, 44)}…` : words, `the list of your messages: ${text.slice(0, 40)}`);
+  }
+  assert.equal(BP.firstLine('[**Bold** words](u) first'), 'Bold words first', 'the panel takes the bold marks off a link\'s words too');
+  assert.equal(BP.firstLine('Write `[a](b)` for a link'), 'Write [a](b) for a link', 'inside code ticks a link is as it is written');
+  assert.equal(BP.firstLine('```\n[a](b)\n```'), '[a](b)', 'and so is a code block\'s line');
+  const rule = (file, name) => (fs.readFileSync(path.join(ROOT, 'media', file), 'utf8').match(new RegExp(`const ${name} = (/.*/g);`)) || [])[1];
+  assert.ok(rule('bookmarks-panel.js', 'LINKS'));
+  assert.equal(rule('composer.js', 'MARK_LINKS'), rule('bookmarks-panel.js', 'LINKS'), 'the list of your messages takes links out as the panel does');
+});
+
 test('the header\'s Bookmarks opens the panel on the right of the conversation, which moves out from under it, and closes it again', () => {
   const p = page({ items: ITEMS, marks: ['r1', 'r2'] });
   assert.equal(p.box.hidden, true, 'closed until Bookmarks is pressed');
