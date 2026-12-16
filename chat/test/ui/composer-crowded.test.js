@@ -43,7 +43,7 @@ test('composer-fit.js marks a wide box whose row does not fit even squeezed, rea
     'the mark taken off first, so the row is read on one line; a box narrow by its width needs none');
   assert.match(SCRIPT, /if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
   /* The row fits by its parts' real right edge: a send button 0.14px past the box's edge is past it. */
-  assert.match(SCRIPT, /end = Math\.max\(end, e\.getBoundingClientRect\(\)\.right \+ px\(c\.marginRight\)\);\n\s*\}\n\s*return end <= edge;/);
+  assert.match(SCRIPT, /end = Math\.max\(end, e\.getBoundingClientRect\(\)\.right \+ px\(c\.marginRight\)\);\n\s*\}\n\s*return end <= edge \+ 1 \/ 64;/);
   assert.match(SCRIPT, /const edge = tools\.getBoundingClientRect\(\)\.right - px\(s\.borderRightWidth\) - px\(s\.paddingRight\);/);
   assert.doesNotMatch(SCRIPT, /scrollWidth > tools\.clientWidth \+ 1/, 'no whole pixel of slack');
   /* The mark is on #composer, outside the row it watches, so setting it fits nothing again. */

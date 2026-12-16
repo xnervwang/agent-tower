@@ -164,7 +164,8 @@
   }
   /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but the pill at stage 1,
      which is cut short down to its least width there, and the last of them, with its margin, ending inside the row's
-     padding, by its real edge rather than a whole pixel of slack. */
+     padding, by its real edge rather than a whole pixel of slack: within one layout unit (1/64px), as a zoomed-out
+     window lays the parts out to a fraction of a pixel past an edge they fit. */
   function lineFits(stage) {
     const s = getComputedStyle(tools);
     const edge = tools.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
@@ -177,7 +178,7 @@
       if (!(stage === 1 && e === pill) && cutBy(e) > 0) return false;
       end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
     }
-    return end <= edge;
+    return end <= edge + 1 / 64;
   }
   const warmClock = () => shown(tools.querySelector('.cl-cache[data-cache-window="warm"]'));
 
