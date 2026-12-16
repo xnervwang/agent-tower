@@ -159,3 +159,30 @@ test("an empty page's wordmark and the marks of its latest conversations' rows a
   assert.match(CSS, /\nbody\.vscode-dark \.mark-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) \.mark-light,\nbody:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) \.mark-dark, body\.vscode-high-contrast-light \.mark-dark \{\n {2}display: none;\n\}/,
     'a logo with a file for each theme shows the one of the theme');
 });
+
+test("the editor title bar's Codex buttons draw Codex's packed logo in one colour of each theme", () => {
+  const pkg = JSON.parse(read(REPO, 'package.json'));
+  const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
+  for (const id of ['agentTower.chat.newCodexConversation', 'agentTower.chat.openCodexSidebar']) {
+    assert.deepEqual(cmd(id).icon, { light: 'chat/images/editor-title-codex-light.svg', dark: 'chat/images/editor-title-codex-dark.svg' }, id);
+  }
+  for (const [theme, colour] of [['light', '#424242'], ['dark', '#c5c5c5']]) {
+    assert.equal(read(IMAGES, `editor-title-codex-${theme}.svg`),
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="${CODEX_PATH}" fill="${colour}"/></svg>\n`, theme);
+  }
+});
+
+test('Agent Tower: Open and Open the Chat Sidebar draw Agent Tower\'s own icon, the one of its views, in one colour of each theme', () => {
+  const pkg = JSON.parse(read(REPO, 'package.json'));
+  const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
+  for (const id of ['agentTower.chat.openLastConversation', 'agentTower.chat.openSidebar']) {
+    assert.deepEqual(cmd(id).icon, { light: 'chat/images/editor-title-light.svg', dark: 'chat/images/editor-title-dark.svg' }, id);
+  }
+  const own = read(REPO, 'images', 'sidebar.svg');
+  assert.ok(pkg.contributes.viewsContainers.activitybar.some((c) => c.icon === 'images/sidebar.svg'), 'images/sidebar.svg is the views\' icon');
+  const drawing = /<svg\b[^>]*>([\s\S]*)<\/svg>/.exec(own)[1];
+  for (const [theme, colour] of [['light', '#424242'], ['dark', '#c5c5c5']]) {
+    assert.equal(read(IMAGES, `editor-title-${theme}.svg`),
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="1.6">${drawing}</svg>\n`, theme);
+  }
+});
