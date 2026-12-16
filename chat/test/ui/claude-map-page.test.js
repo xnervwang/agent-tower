@@ -187,8 +187,8 @@ test('in a subagent\'s details Esc and the back button go back to the list, and 
   assert.match(PAGE, /if \(e\.target\.closest\('\.map-back'\)\) \{ showDetail\(''\); return; \}/);
   assert.match(PAGE, /back\.append\(icon\('chevron-left'\)\);/);
   assert.match(PAGE, /if \(mapDetail\) \{ mapDetail = ''; drawMap\(\); \}/);
-  assert.match(PAGE, /if \(mapDetail && !\(m && \(listOf\(m\.subagents\)\.some\(\(s\) => s\.key === mapDetail\) \|\| detailTask\(m\)\)\)\) mapDetail = '';/,
-    'a subagent or a background task no longer listed gives way to the list');
+  assert.match(PAGE, /if \(mapDetail && !\(m && \(\(AGENT !== 'Codex' && mapDetail === ME_KEY\) \|\| listOf\(m\.subagents\)\.some\(\(s\) => s\.key === mapDetail\) \|\| detailTask\(m\)\)\)\) mapDetail = '';/,
+    'a subagent or a background task no longer listed gives way to the list; the details of a Claude Code or OpenCode conversation itself stay while the map does (claude-map-layout.test.js)');
   assert.match(CSS, /\.map-close, \.map-back \{/, 'the back button looks like the close button');
   assert.match(PAGE, /if \(bgEl\.open && !bgEl\.contains\(e\.target\) && !e\.composedPath\(\)\.includes\(bgEl\)\) bgEl\.open = false;/,
     'a click that redraws the map (a card that opens its details, the back button) does not count as a click outside it, which closes it');
