@@ -9,7 +9,9 @@
  * conversation, saved as Claude Code's own panel saves one, in the user settings' `model`, Default taking the key out and
  * a pick the program refuses saving nothing. The settings file is saved as that panel saves it: a link stays a link and
  * its target is written, the file keeps its permission bits, a byte order mark is read past, and a file that is not a
- * JSON object is left alone. Against the stand-in program of 96b-engine-claude.js, in folders of the check's own.
+ * JSON object is left alone. And the model the conversation's list checks (modelSelection): the one picked, else the one
+ * the settings name, else Default, which a conversation with neither checks while it runs the model the program picks.
+ * Against the stand-in program of 96b-engine-claude.js, in folders of the check's own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -89,7 +91,11 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
   /* ---------- a pick from a conversation's model list ---------- */
   const fakeDir = tmp('saved-fake');
   const fake = path.join(fakeDir, 'fake-claude.js');
-  fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
+  /* The stand-in's get_settings names the model of the user settings as the program's `effective` does. */
+  const SAID = 'ok({ effective: {}, sources: [], applied:';
+  const source = fakeProgram.toString();
+  eq(source.includes(SAID), true, 'the stand-in answers get_settings where the check gives it the settings\' model');
+  fs.writeFileSync(fake, `'use strict';\n(${source.replace(SAID, 'ok({ effective: (() => { try { const d = JSON.parse(fs.readFileSync(require(\'path\').join(process.env.CLAUDE_CONFIG_DIR, \'settings.json\'), \'utf8\')); return typeof d.model === \'string\' ? { model: d.model } : {}; } catch (_) { return {}; } })(), sources: [], applied:')})();\n`);
   const config = tmp('saved-config');
   fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
   const target = links ? path.join(tmp('saved-config-dotfiles'), 'claude-settings.json') : path.join(config, 'settings.json');
@@ -107,10 +113,12 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
   const linkKept = () => !links || (fs.lstatSync(settingsFile).isSymbolicLink() && modeOf(target) === '600');
   try {
     const c = await engine.createSession(cwd, {});
+    eq([c.remoteFields.includes('modelSelection'), c.modelSelection()], [true, 'claude/claude-fake-1'],
+      'before its program starts, the model a conversation\'s list checks is the one the user settings name, a field the conversation host passes on');
     await withTimeout(c.send('hi'), 20000, 'the first message');
     await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'the pick');
-    eq([c.getModel(), kept(c.id), saved()], ['claude/claude-fake-2', 'claude-fake-2', 'claude-fake-1'],
-      'by default a pick is kept for its conversation and the user settings keep the model they name');
+    eq([c.getModel(), c.modelSelection(), kept(c.id), saved()], ['claude/claude-fake-2', 'claude/claude-fake-2', 'claude-fake-2', 'claude-fake-1'],
+      'by default a pick is kept for its conversation, which its list then checks, and the user settings keep the model they name');
     await engine.setRemember({ model: false });
     await withTimeout(c.setModel('claude/default'), 20000, 'Default');
     eq([saved(), linkKept()], ['(none)', true], 'with picks not kept per conversation, Default takes `model` out of the user settings, the link and its bits kept');
@@ -123,7 +131,8 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     await withTimeout(c.setModel('claude/default'), 20000, 'Default again');
     const next = await engine.createSession(cwd, {});
     await withTimeout(next.send('hi'), 20000, 'the next conversation\'s first message');
-    eq([saved(), next.getModel()], ['(none)', 'claude/claude-fake-1'], 'a conversation started after Default was picked runs on what the program picks with no model in its settings');
+    eq([saved(), next.getModel(), next.modelSelection()], ['(none)', 'claude/claude-fake-1', 'claude/default'],
+      'a conversation started after Default was picked runs on what the program picks with no model in its settings, and its list checks Default');
     await engine.setRemember({ model: true });
     c.dispose();
     next.dispose();

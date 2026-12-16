@@ -1382,13 +1382,16 @@
     return same.length === 1 ? same[0] : '';
   }
 
-  /* The model a Claude Code page's menu checks: the listed one the conversation runs (listedCurrent), else Default, as
-     the Claude Code panel checks it while no model was picked: the program then runs the model its settings name,
-     which its list may not have; '' when the list has no Default. */
-  function claudeCurrent(list, current) {
+  /* The model a Claude Code page's menu checks: Default while it is the conversation's choice (`selection`: no model
+     picked and none named in its settings), as the Claude Code panel checks it, also when the list has the model it
+     resolves to on a row of its own (on Bedrock, Opus 5.5's); else the listed one the conversation runs (listedCurrent),
+     else Default, as the Claude Code panel checks it while no model was picked: the program then runs the model its
+     settings name, which its list may not have; '' when the list has no Default. */
+  function claudeCurrent(list, current, selection = '') {
+    const d = (Array.isArray(list) ? list : []).find((m) => m && typeof m.id === 'string' && /\/default$/.test(m.id));
+    if (d && selection === d.id) return d.id;
     const listed = listedCurrent(list, current);
     if (listed) return listed;
-    const d = (Array.isArray(list) ? list : []).find((m) => m && typeof m.id === 'string' && /\/default$/.test(m.id));
     return d ? d.id : '';
   }
 

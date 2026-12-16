@@ -4,16 +4,22 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-model-saved.js: the
-   models of claude-default-label.js, listed as Claude Code lists them on Bedrock, and as Claude Code applies a model:
+   models of claude-default-label.js with an Opus row before Sonnet, listed by the inference profile the Default resolves
+   to, as Claude Code 2.1.347 lists them on Bedrock with no model in the settings. And as Claude Code applies a model:
    until set_model picks one other than Default, the `model` of the user settings it reads (settings.json in
    CLAUDE_CONFIG_DIR, else in ~/.claude), read again at each get_settings as the program follows a change of the file,
-   and its Default's with none.
-   get_settings names the model applied by the one the list resolves it to. set_model is logged as claude-default-label.js
-   logs it, to CLAUDE_DEFAULT_LABEL_LOG. */
+   and its Default's with none. get_settings names that model of the settings as `effective.model` and the model applied
+   by the one the list resolves it to. set_model is logged as claude-default-label.js logs it, to
+   CLAUDE_DEFAULT_LABEL_LOG. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const listed = require('./claude-default-label');
+
+const DEFAULT = listed.MODELS[0];
+const OPUS = Object.freeze({ value: DEFAULT.resolvedModel, resolvedModel: DEFAULT.resolvedModel, displayName: 'Opus',
+  description: 'Opus 5.5 · For complex work and everyday tasks', supportsEffort: true, supportedEffortLevels: DEFAULT.supportedEffortLevels });
+const MODELS = Object.freeze([DEFAULT, OPUS, ...listed.MODELS.slice(1)]);
 
 /* The model set_model last moved to, '' until then. */
 let picked = '';
@@ -28,15 +34,19 @@ function settingsModel() {
 }
 
 function control(request, defaults) {
+  if (request.subtype === 'initialize') {
+    return { ...defaults(request), models: MODELS.map((m) => ({ ...m, ...(m.supportedEffortLevels ? { supportedEffortLevels: m.supportedEffortLevels.slice() } : {}) })) };
+  }
   if (request.subtype === 'set_model') picked = typeof request.model === 'string' ? request.model : '';
   if (request.subtype === 'get_settings') {
     const d = defaults(request);
+    const named = settingsModel();
     /* Default picked hands the choice back to the settings. */
-    const value = (picked !== 'default' && picked) || settingsModel() || 'default';
-    const m = listed.MODELS.find((x) => x.value === value);
-    return { ...d, applied: { ...d.applied, model: m ? m.resolvedModel : value, effort: listed.EFFORT } };
+    const value = (picked !== 'default' && picked) || named || 'default';
+    const m = MODELS.find((x) => x.value === value);
+    return { ...d, effective: { ...d.effective, ...(named ? { model: named } : {}) }, applied: { ...d.applied, model: m ? m.resolvedModel : value, effort: listed.EFFORT } };
   }
   return listed.control(request, defaults);
 }
 
-module.exports = { control };
+module.exports = { control, MODELS };

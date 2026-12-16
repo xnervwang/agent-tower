@@ -3937,7 +3937,7 @@ async function main() {
        untouched; with agentTower.chat.rememberModelPerConversation off, saved as the user settings' model as Claude Code's
        panel saves it, Default taking it out, a settings file that is a link staying one; and which row the next new
        conversation's list checks, on the stand-in claude program (lib/claude-model-saved.js). */
-    if (!real && step('claude-model-saved')) await require('./lib/claude-model-saved').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-model-saved')) await require('./lib/claude-model-saved').run({ page, call, check, shot, until, sleep, folder: p.folder, root, user: p.user });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
