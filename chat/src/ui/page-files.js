@@ -104,6 +104,9 @@ const STYLES = Object.freeze([
   /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
      rules for a row's ends it replaces. */
   ['media', 'claude-command-rows.css'],
+  /* The rows of the list of files and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose rules for
+     the rows it replaces, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-file-rows.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
