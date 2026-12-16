@@ -203,6 +203,7 @@ const NEEDS = {
   'claude-row-state': [],
   'claude-side-well': [],
   'claude-model-menu-tab': [],
+  'claude-hc-hover': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
