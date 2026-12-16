@@ -1156,12 +1156,12 @@ body.vscode-high-contrast .md .md-table.boxed {
   margin-top: 8px;
 }
 /* On a Claude Code page they show as the Claude Code panel's new look shows them: under the last reply of the
-   conversation's last turn while no turn follows it, under another while the pointer or the focus is on it or it is
-   bookmarked, and else not, keeping their place. */
+   conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the pointer
+   or the focus is on it or it is bookmarked, and else not, keeping their place. */
 body[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent="Claude Code"] .msg.reply:not(:has(~ .tl, ~ .msg.user:not(.queued-msg))) > .reply-acts > .reply-act,
+body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,
 body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;

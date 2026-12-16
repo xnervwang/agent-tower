@@ -12,14 +12,23 @@
  * the combinator, or its last element, is matched by its tag alone (span, td, svg) or by nothing (*), every element of
  * that tag in the log is styled again: with a long conversation's code and tables, more than a hundred thousand for
  * each slice of rows the page draws (media/chat.js showStaged). So none of the page's own style sheets has one.
+ *
+ * A :has() that looks at an element's later siblings (~) has Chromium, each time an element goes in, go back over all
+ * the siblings before it and style again each that any :has() rule looks at, below it too: a row put at the end of a
+ * long conversation's log (your message sent, the next step of a turn) styles most of the log again. The one such rule
+ * the page had, which shows Copy and Bookmark under the last reply on a Claude Code page, reads a class the page puts
+ * on that reply instead (media/chat.js markLines, P.lastReplies).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const P = require('../../media/chat.js');
 
 const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 
 /* The parts of `text` between `sep` characters outside brackets and quotes. */
 function split(text, sep) {
@@ -131,6 +140,25 @@ function tagWide(sel) {
   }
   return out;
 }
+/* The :has() arguments of selector `sel`, at any depth, with a ~ in them. */
+function laterSiblings(sel) {
+  const out = [];
+  const walk = (s) => {
+    for (const { part } of compounds(s)) {
+      for (const f of functional(part)) {
+        if (f.name === 'has') for (const arg of f.list) if (/^~|[\s)\]]~/.test(arg) || compounds(arg).some((c) => c.comb === '~')) out.push(arg);
+        for (const arg of f.list) walk(arg.replace(/^[>+~]\s*/, ''));
+      }
+    }
+  };
+  walk(sel);
+  return out;
+}
+/* The page's own style sheets: [name, text]. */
+function ownSheets() {
+  return pageFiles.STYLES.filter(([folder]) => pageFiles.OWN.has(folder))
+    .map(([folder, name]) => [name, fs.readFileSync(path.join(ROOT, ...pageFiles.FOLDERS[folder], name), 'utf8')]);
+}
 /* Each selector of style sheet `css` with the line its rule starts on; @keyframes and @font-face are left out. */
 function selectors(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
@@ -173,14 +201,52 @@ test('a rule is caught when the part before its + or ~ has no class, id or attri
 });
 
 test('none of the chat page\'s own style sheets has a sibling rule that styles every element of a tag as a row goes in', () => {
-  const sheets = pageFiles.STYLES.filter(([folder]) => pageFiles.OWN.has(folder));
+  const sheets = ownSheets();
   assert.ok(sheets.length > 10, 'the page\'s style sheets are found');
   const found = [];
-  for (const [folder, name] of sheets) {
-    const file = path.join(ROOT, ...pageFiles.FOLDERS[folder], name);
-    for (const { line, selector } of selectors(fs.readFileSync(file, 'utf8'))) {
+  for (const [name, text] of sheets) {
+    for (const { line, selector } of selectors(text)) {
       for (const what of tagWide(selector)) found.push(`${name}:${line} ${selector} (${what})`);
     }
   }
   assert.deepEqual(found, []);
+});
+
+test('a :has() with a ~ in it is caught, one that looks at the next sibling or below is not', () => {
+  assert.deepEqual(laterSiblings('body .msg.reply:not(:has(~ .tl, ~ .msg.user:not(.queued-msg))) > .reply-acts > .reply-act'), ['~ .tl', '~ .msg.user:not(.queued-msg)']);
+  assert.deepEqual(laterSiblings('.x:has(+ .a ~ .b)'), ['+ .a ~ .b']);
+  assert.deepEqual(laterSiblings('.md :is(p, h1):has(+ .md-table.boxed)'), []);
+  assert.deepEqual(laterSiblings('.code:has(> .wrap-code) > .code-lang'), []);
+  assert.deepEqual(laterSiblings('.a:has(.b ~ .c)'), ['.b ~ .c'], 'siblings below the element too: an element going in has Chromium go back over the ones before it');
+});
+
+test('none of the chat page\'s own style sheets has a :has() with a ~ in it', () => {
+  const found = [];
+  for (const [name, text] of ownSheets()) {
+    for (const { line, selector } of selectors(text)) if (laterSiblings(selector).length) found.push(`${name}:${line} ${selector}`);
+  }
+  assert.deepEqual(found, []);
+});
+
+test('lastReplies picks the replies that no step of a turn or message of the user\'s follows, a queued message not counting', () => {
+  const R = { reply: true, ends: true };
+  const tool = { reply: false, ends: true };
+  const user = { reply: false, ends: true };
+  const other = { reply: false, ends: false };
+  assert.deepEqual(P.lastReplies([user, R, tool, R]), [3]);
+  assert.deepEqual(P.lastReplies([user, R, other, other]), [1], 'a notice, the status line or a queued message after it does not end it');
+  assert.deepEqual(P.lastReplies([user, R, R]), [2], 'a reply is a step: the reply after the first ends it');
+  assert.deepEqual(P.lastReplies([R, tool]), []);
+  assert.deepEqual(P.lastReplies([R, user]), [], 'your next message ends it');
+  assert.deepEqual(P.lastReplies([]), []);
+});
+
+test('a Claude Code page marks those replies as it marks the lines, and shows their Copy and Bookmark by that mark', () => {
+  const from = PAGE.indexOf('  function markLines() {');
+  const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
+  assert.match(body, /if \(AGENT === 'Claude Code'\) \{[\s\S]*P\.lastReplies\(kids\.map\(/);
+  assert.match(body, /ends: c\.contains\('tl'\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\)/);
+  assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
+  assert.ok(CSS.includes('body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
+  assert.ok(!/last-reply/.test(CSS.replace(/body\[data-agent="Claude Code"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
 });
