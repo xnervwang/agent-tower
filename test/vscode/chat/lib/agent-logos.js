@@ -787,9 +787,10 @@ async function run(t) {
           check(!!v && !!v.user && !!v.composer && v.logPad === `${side}px` && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || v.headPad === `${side}px`)
             && at(v.composer.left, side) && at(v.vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
-          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px, on a Claude Code
-             or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its right. */
-          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35);
+          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px beside the
+             scrollbar, on a Claude Code or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its
+             right. */
+          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35 + (v ? v.sb : 0));
           check(!!v && !!v.user && at(v.logRight, v.vw - right) && at(v.user.right, v.vw - right) && (!v.reply || at(v.reply.right, v.vw - right)),
             `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: your message and the reply end ${right}px from the page's right side, ${agent === 'codex' ? 'the log\'s right padding and its scrollbar' : 'the rail\'s room, as the Claude Code panel\'s margin there is narrower'}`, v);
           await page.mouse.move(5, 5);
