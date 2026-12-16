@@ -5579,7 +5579,16 @@ button.ctx-compact {
 #background > summary::-webkit-details-marker {
   display: none;
 }
-/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box. */
+/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box: the pill, which
+   holds the map, takes no room in the row and draws nothing there, as Claude Code's panel shows no pill then. */
+#background.solo {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
 #background.solo > summary {
   display: none;
 }
