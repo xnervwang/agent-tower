@@ -13,7 +13,8 @@
  * was not stopped is read once a second channel's app-server (the witness), made ready after the one checked was last
  * used, has been stopped: the sweep that stopped it found the one checked idle at least as long, so it would have
  * stopped that one too had it counted as idle. A request is kept on its way for as long as that takes by holding the
- * stand-in's answer to it.
+ * stand-in's answer to it. That background listings are no use of it is read from when the engine says it was last
+ * used (appServers), which none of them may change.
  */
 const fs = require('fs');
 const path = require('path');
@@ -73,9 +74,20 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   try {
     const first = await engine.listSessions({});
     eq(starts(), 1, 'a listing for a window starts the app-server');
-    /* Background listings go on every 100 ms until the app-server is stopped. */
-    for (const end = Date.now() + 30000; !stops() && Date.now() < end;) { await engine.listSessions({ background: true }); await wait(100); }
-    eq([stops(), starts()], [1, 1], 'background listings every 100 ms do not keep it running: it is stopped once idle');
+    /* Background listings go on every 100 ms until the app-server is stopped, and none of them may change when the
+       engine says it was last used: that stays the end of the listing for the window. */
+    const usedAt = () => { const a = typeof engine.appServers === 'function' ? engine.appServers().find((x) => x.channel === 'Test') : null; return a ? a.usedAt : null; };
+    const used = usedAt();
+    /* A use after this has a later time than the listing's. */
+    await until(() => Date.now() > used);
+    let touched = 0;
+    for (const end = Date.now() + 30000; !stops() && !touched && Date.now() < end;) {
+      await engine.listSessions({ background: true });
+      const now = usedAt();
+      if (now !== null && now !== used) touched++;
+      await wait(100);
+    }
+    eq([used !== null, touched, stops(), starts()], [true, 0, 1, 1], 'background listings every 100 ms do not count as a use of the app-server, and it is stopped once idle');
     const kept = await engine.listSessions({ background: true });
     eq([ids(kept), starts()], [ids(first), 1], 'with none running, a background listing gives the rows of the last listing and starts none');
     await engine.listSessions({});

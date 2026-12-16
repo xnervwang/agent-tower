@@ -1109,6 +1109,11 @@ function createEngine(ctx = {}) {
       if (!entry) return Promise.resolve(mine(lastListed(o)));
       return quietly(() => listShared(o, listNow)).then(mine);
     },
+    /* The app-servers running, as the idle sweep sees them (stopIdle): [{ channel, pid, usedAt }], `usedAt` the time
+       something other than a background read last used it. */
+    appServers() {
+      return [...servers].filter(([, e]) => e.handle && !e.handle.exited).map(([channel, e]) => ({ channel, pid: e.handle.pid, usedAt: e.usedAt }));
+    },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's
        panel refuses them ("Please open a folder or workspace to continue"), and no thread is started for it: Codex
