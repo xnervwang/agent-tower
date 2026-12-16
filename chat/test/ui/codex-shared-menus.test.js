@@ -83,7 +83,7 @@ test('with words the sections come in the order of their best command, as the pa
 });
 
 test("the page draws the Codex section's name as the panel's sections, over Codex's rows with their icons, titles and lists", () => {
-  assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', `model-group-label panel-section\$\{i > 0 \? ' after' : ''\}`, it\.section\)\);/);
+  assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', `model-group-label panel-section\$\{i > 0 \? ' after' : ''\}`, sectionWords\(it\.section\)\)\);/);
   assert.match(PAGE_JS, /if \(it\.panel\) \{ rows\.push\(\.\.\.panelRow\(it, i\)\); return; \}/, 'the shared sections are the panel\'s rows');
   assert.match(PAGE_JS, /if \(CH\) CH\.slashRow\(it, row\);/, "Codex's rows keep Codex's words and their ›");
   assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && CH && CH\.slashPick\(it\)\) \{/, 'and their lists of their own');

@@ -11459,10 +11459,14 @@
      Claude Code's panel's new look lays it out (C.slashItems): its section's name over the first of the section, with a
      line above it after another section; an action of the panel by its name, with the words beside it, or what it
      shows at the right (the model in use), or its switch; a slash command by its name and description; no icons. */
+  /* A section's name as the menu heads it: Claude Code's panel writes its slash commands' section in sentence case. */
+  function sectionWords(section) {
+    return AGENT === 'Claude Code' && section === 'Slash Commands' ? 'Slash commands' : section;
+  }
   function panelRow(it, i) {
     const out = [];
     const prev = menu.items[i - 1];
-    if (!prev || prev.section !== it.section) out.push(el('div', `model-group-label panel-section${prev ? ' after' : ''}`, it.section));
+    if (!prev || prev.section !== it.section) out.push(el('div', `model-group-label panel-section${prev ? ' after' : ''}`, sectionWords(it.section)));
     const row = el('div', `menu-item slash panel${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
     row.dataset.index = String(i);
     row.setAttribute('role', 'option');
@@ -11505,7 +11509,7 @@
       else if (menu.kind === 'slash' && it.page && !it.section && i > 0 && menu.items[i - 1].page && menu.items[i - 1].section) rows.push(el('div', 'model-group-label', 'This page'));
       /* A command of a section of its own (a Codex page's Codex, C.slashItems) comes under the section's name, drawn as
          the panel's sections are (panelRow): with a line above it after another section. */
-      if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', `model-group-label panel-section${i > 0 ? ' after' : ''}`, it.section));
+      if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', `model-group-label panel-section${i > 0 ? ' after' : ''}`, sectionWords(it.section)));
       if (menu.kind === 'review' && it.kind !== 'uncommitted' && !branchHead) { branchHead = true; rows.push(el('div', 'model-group-label', 'Review against a base branch')); }
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
