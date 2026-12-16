@@ -2540,13 +2540,29 @@ function start(context, log, gate, channel, core) {
   /* A command that started a conversation in a new tab sets agentTower.chat.preferredLocation to panel, as the Claude
      Code panel's Open in New Tab does; resolves with `made`. */
   const inNewTab = (made) => { if (made) preferredLocation.set('panel'); return made; };
+  /* The chat tab, the one in front first, then the newest, of a conversation that has had no message or reply yet and
+     whose agent is the one New Conversation starts: Open on a chat tab's own title bar goes back to it rather than
+     starting another, as the Claude Code panel's Open goes back to a tab not used yet. */
+  const unusedChat = () => {
+    const engine = newEngine();
+    const front = frontChat();
+    return [...(front ? [front] : []), ...[...chats].reverse()].find((c) => c.conversation && !sidebar.isSidebar(c.panel)
+      && (c.conversation.engine || 'opencode') === engine && nothingToFork(c.conversation.id)) || null;
+  };
   subs.push(
     vscode.commands.registerCommand(`${brand.prefix}.newConversation`, () => newConversation().then(inNewTab)),
     /* The editor title bar's button and the status bar's item, as the Claude Code panel's Open: the chat sidebar while
-       agentTower.chat.preferredLocation says so, else back to the chat tab used last, else to a chat tab restored and
-       not loaded yet, else a new conversation. */
-    vscode.commands.registerCommand(`${brand.prefix}.openLastConversation`, async () => {
+       agentTower.chat.preferredLocation says so. Else, from a chat tab's own title bar (`arg` its resource), a
+       conversation that has had no message, else a new one; from anywhere else, the chat tab used last,
+       else a chat tab restored and not loaded yet, else a new conversation. */
+    vscode.commands.registerCommand(`${brand.prefix}.openLastConversation`, async (arg) => {
       if (preferredLocation.get() === 'sidebar') return vscode.commands.executeCommand(`${brand.prefix}.openSidebar`);
+      if (arg instanceof vscode.Uri && ap.sessionOfUri(arg)) {
+        await lookAuto();
+        const idle = unusedChat();
+        if (idle) { idle.panel.reveal(idle.panel.viewColumn, false); return true; }
+        return newConversation();
+      }
       const chat = frontChat();
       if (chat) { chat.panel.reveal(chat.panel.viewColumn, false); return true; }
       const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));

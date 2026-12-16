@@ -6,7 +6,8 @@
 /*
  * Through extension.js with the window tests' fake backend: agentTower.chat.preferredLocation, as the Claude Code
  * panel's claudeCode.preferredLocation, and Open (the editor title bar's button and the status bar's item), as that
- * panel's Open. Open shows the chat sidebar while the setting says sidebar, else brings back the chat tab used last.
+ * panel's Open. Open shows the chat sidebar while the setting says sidebar. Else, on a chat tab's own title bar it goes
+ * to a conversation that has had no message, or starts one; anywhere else it brings back the chat tab used last.
  * The commands that start a conversation in a new tab, Ctrl+Shift+Esc among them, set the setting to panel in the
  * user's settings, and Open the Chat Sidebar sets it to sidebar; Ctrl+N and Open in Primary Editor leave it. The
  * Conversations list opens a row of these agents that names no place, and was not open before, where the setting says.
@@ -103,6 +104,41 @@ const newTab = async () => {
   assert.ok(await until(() => api.test.snapshot(idOf(uri))), 'its page opened the new conversation');
   return { uri, panel };
 };
+
+test('Open on a chat tab\'s own title bar starts a conversation, or goes back to one with no message yet', async () => {
+  activated();
+  /* A conversation that has had a message, in a tab of its own. */
+  const a = await newTab();
+  control.setTabs([control.chatTab(idOf(a.uri), a.uri)], 0);
+  await api.test.send(idOf(a.uri), 'Say: alpha');
+  assert.ok(await until(() => { const s = api.test.snapshot(idOf(a.uri)); return s && s.activity === 'stopped' && s.lastReplyAt; }), 'its reply ended');
+
+  /* On its own title bar, Open starts a conversation: the one shown has been used. */
+  const before = starts();
+  assert.strictEqual(await run('agentTower.chat.openLastConversation', a.uri), true);
+  assert.strictEqual(starts(), before + 1, 'a conversation started from the chat tab\'s own title bar');
+  const uriB = opened[opened.length - 1];
+  assert.notStrictEqual(idOf(uriB), idOf(a.uri));
+  const b = await pageOf(uriB);
+  assert.ok(await until(() => api.test.snapshot(idOf(uriB))), 'its page opened the new conversation');
+  control.setTabs([control.chatTab(idOf(a.uri), a.uri), control.chatTab(idOf(uriB), uriB)], 0);
+
+  /* Again on the first tab's title bar: the new conversation has had no message, so Open goes back to it. */
+  const revealedB = b.revealed;
+  assert.strictEqual(await run('agentTower.chat.openLastConversation', a.uri), true);
+  assert.strictEqual(starts(), before + 1, 'no second new conversation while one is still unused');
+  assert.strictEqual(b.revealed, revealedB + 1, 'the unused conversation\'s tab comes to the front');
+
+  /* From a file's title bar and from the status bar (no argument): the chat tab used last, nothing started. */
+  control.setTabs([control.fileTab('/w/notes.txt'), control.chatTab(idOf(a.uri), a.uri), control.chatTab(idOf(uriB), uriB)], 0);
+  for (const arg of [vscode.Uri.file('/w/notes.txt'), undefined]) {
+    const shown = a.panel.revealed + b.revealed;
+    assert.strictEqual(await run('agentTower.chat.openLastConversation', arg), true);
+    assert.strictEqual(a.panel.revealed + b.revealed, shown + 1, `a chat tab comes back: ${arg}`);
+  }
+  assert.strictEqual(starts(), before + 1);
+  assert.strictEqual(sidebarShown(), 0);
+});
 
 test('Open and the commands that set where it opens', async () => {
   activated();
