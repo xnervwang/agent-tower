@@ -2470,6 +2470,18 @@
     }
     put(entry.rowModel, text);
   }
+  /* The arrow after a thinking row's words on a Claude Code or OpenCode page, the Claude Code panel's new look's caret:
+     a chevron pointing right, which chat.css turns down while the row is open. */
+  function thoughtCaret() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'thought-caret');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(SVG_NS, 'path');
+    line.setAttribute('d', 'M6 4L10 8L6 12');
+    svg.append(line);
+    return svg;
+  }
   function paintThinking(at) {
     for (const e of [...thinking]) {
       if (typeof at === 'number' && e.thoughtEnd == null && !streaming(e)) e.thoughtEnd = at;
@@ -4724,6 +4736,7 @@
         entry.time = el('span', 'time');
         entry.label = el('span', 'label', 'Thinking');
         summary.append(entry.time, entry.label);
+        if (AGENT !== 'Codex') summary.append(thoughtCaret());
         /* The Claude Code panel's new look names the key that opens or closes every thinking row over each. */
         summary.title = 'Ctrl+O opens or closes all thoughts.';
         entry.body = el('div', 'md');
