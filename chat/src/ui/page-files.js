@@ -112,6 +112,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-card-diff.js'],
+  ['media', 'claude-row-context.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
