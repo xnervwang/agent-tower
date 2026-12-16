@@ -14,7 +14,8 @@
  * for the wide ones). At each width the log's column, your message, the Edit's box, the reply and the pinned message
  * start at that margin from the left; they end at it from the right, or, while the rail shows, at least the rail's 35px
  * and the scrollbar from the right, as Claude Code Plus keeps beside the panel's; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
- * theme at every width and in a light and a high contrast theme at two; then, with agentTower.chat.conversationNavigation
+ * theme at every width and in a light and a high contrast theme at two, the pinned message's words in the page's strong
+ * ink, as the panel writes a message; then, with agentTower.chat.conversationNavigation
  * off, the rail is gone and the column ends at the margin at a narrow width too. While the Edit's request waits, its card
  * is as wide as the message box and over it. The side bars, the layout, the zoom, the theme and the setting are put back
  * as they were.
@@ -57,6 +58,10 @@ function readColumn(has) {
   for (let n = diff; n && n !== log; n = n.parentElement) if (parseFloat(getComputedStyle(n).borderRightWidth) > 0) { frame = n; break; }
   const replies = [...document.querySelectorAll('#log > .msg.reply')];
   const pin = document.getElementById('pinned');
+  const pinWords = pin && !pin.hidden ? pin.querySelector('.pinned-text') : null;
+  const paint = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
+    x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const probe = (v) => { const e = document.createElement('span'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
   const head = document.getElementById('pageHead');
   const title = head ? head.querySelector('.page-title') : null;
   return {
@@ -66,6 +71,7 @@ function readColumn(has) {
     rail: box(document.getElementById('rail')),
     user: box(document.querySelector('#log > .msg.user')), diff: box(frame), reply: box(replies[replies.length - 1]),
     pinned: pin && !pin.hidden ? box(pin) : null, composer: box(document.getElementById('composer')),
+    ink: pinWords ? { words: paint(getComputedStyle(pinWords).color), strong: paint(probe('var(--at-ink-strong)')) } : null,
     card: box(document.querySelector('#log .permission:not(.settled)')),
     head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight) } : null,
   };
@@ -103,6 +109,7 @@ function columnAs(check, v, tag) {
   check(near(v.composer.left, m) && near(v.vw - v.composer.right, m), `${tag}: the message box keeps ${m}px from both sides`, detail);
   check(!v.head || (near(v.head.title, m) && near(v.head.padLeft, m) && near(v.head.padRight, m)), `${tag}: the header's title starts at the column and its buttons keep the margin`, detail);
   if (rail) check(v.rail.left >= end + 8 - NEAR, `${tag}: no line of the column runs under the rail`, detail);
+  if (v.pinned) check(!!v.ink && v.ink.words.every((x, i) => Math.abs(x - v.ink.strong[i]) <= 1), `${tag}: the pinned message's words in the page's strong ink, as the panel writes a message`, v.ink);
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */

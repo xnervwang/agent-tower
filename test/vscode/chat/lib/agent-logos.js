@@ -153,6 +153,24 @@ function readSides() {
     headPad: head && head.getClientRects().length ? getComputedStyle(head).paddingLeft : null, composer: box(document.getElementById('composer')) };
 }
 
+/* Your message's words, its time, the page's strong ink and the theme's foreground, as a canvas paints them. */
+function readOwnInk() {
+  const paint = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
+    x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const probe = (v) => { const e = document.createElement('span'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+  const words = document.querySelector('#log > .msg.user:not(.peer) .bubble'), time = document.querySelector('#log > .msg.user:not(.peer) .meta .time');
+  return { words: words ? paint(getComputedStyle(words).color) : null, time: time ? paint(getComputedStyle(time).color) : null,
+    strong: paint(probe('var(--at-ink-strong)')), fg: paint(probe('var(--vscode-foreground)')) };
+}
+
+/* An empty page's context ring, its share's dash and whether it is drawn, and the Focus view button's opacity while it
+   shows. */
+function readFoot() {
+  const fill = document.querySelector('#ring .fill'), focus = document.getElementById('focusBtn');
+  return { dash: fill ? fill.getAttribute('stroke-dasharray') : null, drawn: !!fill && getComputedStyle(fill).visibility === 'visible',
+    focus: focus && !focus.hidden && focus.getClientRects().length ? { opacity: getComputedStyle(focus).opacity, pressed: focus.getAttribute('aria-pressed') } : null };
+}
+
 /* 8-bit sRGB to Oklab and back (Bjorn Ottosson's matrices). */
 const toLinear = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const toByte = (v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055)));
@@ -640,6 +658,17 @@ async function run(t) {
         const place = placeOff(seen);
         check(!place.length, `empty look, ${th.name}, a ${NAMES[agent]} page ${seen ? seen.vh : '?'} pixels high: the wordmark's top where the Claude Code panel puts its own`,
           { place, seen: seen && { vh: seen.vh, headBottom: seen.headBottom, above: seen.above, late: seen.late, welcome: seen.welcome, wordmark: seen.wordmark, chatFs: seen.chatFs } });
+        if (th === LOOK_THEMES[0]) {
+          /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
+             OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
+             off, at 0.6 of its opacity on the first two, as Claude Code Plus draws its button. */
+          const foot = await f.evaluate(readFoot).catch(() => null);
+          if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s ring draws no share, as Codex Plus draws its meter', foot);
+          else {
+            check(!!foot && foot.drawn && foot.dash === '6 100', `empty look: a new ${NAMES[agent]} conversation's ring draws its least share, 6 of its hundredths, before anything is used, as the Claude Code panel's`, foot);
+            check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.opacity === '0.6')), `empty look: a new ${NAMES[agent]} conversation's Focus view button, off, at 0.6 of its opacity`, foot);
+          }
+        }
         if (!PICTURED.includes(`${agent} ${th.name}`)) continue;
         await page.mouse.move(5, 5);
         await clear();
@@ -791,6 +820,14 @@ async function run(t) {
              scrollbar, on a Claude Code or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its
              right. */
           const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35 + (v ? v.sb : 0));
+          if (agent !== 'codex') {
+            /* Your message's words in the strong ink, as its time is, as the Claude Code panel's new look writes a
+               message; in a dark or a light theme that is not the theme's foreground. */
+            const ink = await g.evaluate(readOwnInk).catch(() => null);
+            const eq = (a, b) => !!a && !!b && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+            check(!!ink && eq(ink.words, ink.strong) && eq(ink.words, ink.time) && (which === 'hc' || !eq(ink.words, ink.fg)),
+              `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page: your message's words in the strong ink, as its time${which === 'hc' ? '' : ', brighter or darker than the theme\'s foreground'}`, ink);
+          }
           check(!!v && !!v.user && at(v.logRight, v.vw - right) && at(v.user.right, v.vw - right) && (!v.reply || at(v.reply.right, v.vw - right)),
             `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: your message and the reply end ${right}px from the page's right side, ${agent === 'codex' ? 'the log\'s right padding and its scrollbar' : 'the rail\'s room, as the Claude Code panel\'s margin there is narrower'}`, v);
           await page.mouse.move(5, 5);
