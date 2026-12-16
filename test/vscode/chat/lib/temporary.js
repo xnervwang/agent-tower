@@ -27,15 +27,41 @@ async function run(t) {
     return t ? t.label : null;`, id);
   const toast = (text) => page.locator('.notifications-toasts .notification-toast', { hasText: text }).first();
   const opencodeHas = async (id) => ((await ext('return api.test.sessions();')) || []).some((s) => s.id === id);
+  /* The conversations of the window's chat tabs. */
+  const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+    .filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.scheme === "agenttowerchat-session").map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []);
+  /* The agent the New bar starts conversations in, by the name its button gives it, and a pick of another from its menu. */
+  const agentNow = () => h.sl.evaluate(() => {
+    const b = document.querySelector('.sl-new-agent');
+    const m = /start in (.+?)\. Click/.exec((b && (b.getAttribute('aria-label') || b.title)) || '');
+    return m ? m[1] : '';
+  }).catch(() => '');
+  const pickAgent = async (label) => {
+    await h.sl.locator('.sl-new-agent').click();
+    const agents = await h.menu();
+    if (!agents || !agents.includes(label)) { await page.keyboard.press('Escape'); return null; }
+    await h.item(label).click();
+    return until(async () => ((await agentNow()) === label ? agents : null), 5000);
+  };
   let id = '';
+  let tabsBefore = null;
+  let agentBefore = '';
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     check(!!await h.show(), "Agent Tower's session list opens");
     if (!h.sl) return;
     const features = await until(async () => { const f = await ext('return api.test.source.features;'); return Array.isArray(f) && f.includes('temporary') ? f : null; }, 15000);
     check(!!features, "the source lists the feature 'temporary'", features || await ext('return api.test.source.features;'));
+    /* The New bar keeps the agent picked last, and starts in the first of the agents before any is picked: this
+       conversation is the chat's source's, whichever agent the bar was left on. */
+    const source = (await ext('return api.test.source.label;').catch(() => '')) || 'Agent Tower';
+    agentBefore = await agentNow();
+    const picked = agentBefore === source || await pickAgent(source);
+    check(!!picked, `the New bar has the chat's source, ${source}, picked`, { before: agentBefore, now: await agentNow(), agents: picked });
+    if (!picked) return;
 
     // T1. The New bar's hourglass, then New in tab.
+    tabsBefore = await chatTabs();
     const temp = h.sl.locator('.sl-new-temp');
     const pressed = () => temp.getAttribute('aria-pressed').catch(() => null);
     const usable = await until(() => temp.evaluate((b) => !b.disabled).catch(() => false), 15000);
@@ -91,10 +117,18 @@ async function run(t) {
       if (gone) id = '';
     }
   } finally {
+    /* What a check that failed may have left: a dialog the page of another agent's conversation asks in (a folder's
+       trust), which would take the clicks of the steps after this one, and the tabs this step opened. */
+    for (let i = 0; i < 3 && await page.locator('.monaco-dialog-box').count().catch(() => 0); i++) {
+      await page.keyboard.press('Escape');
+      await until(async () => !(await page.locator('.monaco-dialog-box').count().catch(() => 0)) || null, 3000);
+    }
     if (id) {
       await h.close(id);
       await ext('return api.test.source.runSessionAction("delete", [arg], {});', id).catch(() => {});
     }
+    if (tabsBefore) for (const left of (await chatTabs()).filter((x) => !tabsBefore.includes(x))) await h.close(left);
+    if (h.sl && agentBefore && (await agentNow()) !== agentBefore) await pickAgent(agentBefore).catch(() => null);
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   }
 }
