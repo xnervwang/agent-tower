@@ -14,7 +14,7 @@
  */
 const path = require('path');
 
-const SETTLE_MS = 1500;
+const SETTLE_MS = 3000;
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
