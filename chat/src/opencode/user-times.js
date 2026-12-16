@@ -14,6 +14,10 @@
  * 'idle', which OpenCode writes as a turn ends, whose `outcome` is not 'interrupted'. A turn the user stopped does not
  * count, nor the replies of a turn that has not ended.
  *
+ * And when each conversation started (created()): `time_created` of its row in OpenCode 2's table of sessions
+ * (session_v2), read by its id. A conversation whose row is not there has no start known (0); it is read again on the
+ * next listing, and a start once read is kept.
+ *
  * The database is read with node:sqlite, read only, through the index on (session_id, type, seq): a few of a
  * conversation's newest messages of a type, never the whole table. A conversation is read again only once its
  * `updatedAt` (session/list) has changed. Where node:sqlite is missing (Node before 22.13), the database is not
@@ -52,6 +56,8 @@ function createUserTimes(opts = {}) {
   /* Conversation id -> { updatedAt, at }, for the user's messages and for the replies. */
   const known = new Map();
   const knownReplies = new Map();
+  /* Conversation id -> when it started, once read. */
+  const started = new Map();
 
   function handle(file) {
     let st;
@@ -64,14 +70,20 @@ function createUserTimes(opts = {}) {
     stmts = null;
     known.clear();
     knownReplies.clear();
+    started.clear();
     try {
       db = open(file);
       stmts = {
         user: db.prepare(`SELECT time_created, data FROM session_message WHERE session_id = ? AND type = 'user' ORDER BY seq DESC LIMIT ${LOOK_BACK}`),
         idle: db.prepare(`SELECT seq, data FROM session_message WHERE session_id = ? AND type = 'idle' ORDER BY seq DESC LIMIT ${LOOK_BACK}`),
         reply: db.prepare("SELECT data FROM session_message WHERE session_id = ? AND type = 'assistant' AND seq < ? ORDER BY seq DESC LIMIT 1"),
+        created: null,
       };
       dbKey = key;
+      /* A database without that table still gives the other times. */
+      try { stmts.created = db.prepare('SELECT time_created FROM session_v2 WHERE id = ?'); } catch (e) {
+        log(`reading when each conversation started, from OpenCode's database, is not possible: ${(e && e.message) || e}`);
+      }
       return stmts;
     } catch (e) {
       db = null;
@@ -146,6 +158,24 @@ function createUserTimes(opts = {}) {
     replies(file, rows) {
       return readAll(file, rows, knownReplies, newestReply);
     },
+    /* `ids` of database `file`: Map<id, epoch ms> of when those with a start known started. */
+    created(file, ids) {
+      const out = new Map();
+      const s = file ? handle(file) : null;
+      if (!s || !s.created) return out;
+      for (const id of ids) {
+        let at = started.get(id) || 0;
+        if (!at) {
+          try { at = Number(((s.created.all(id) || [])[0] || {}).time_created) || 0; } catch (_) { at = 0; }
+          if (at > 0) {
+            started.set(id, at);
+            while (started.size > KEPT) started.delete(started.keys().next().value);
+          }
+        }
+        if (at > 0) out.set(id, at);
+      }
+      return out;
+    },
     close() {
       try { if (db && typeof db.close === 'function') db.close(); } catch (_) { /* closed */ }
       db = null;
@@ -153,6 +183,7 @@ function createUserTimes(opts = {}) {
       dbKey = '';
       known.clear();
       knownReplies.clear();
+      started.clear();
     },
   };
 }

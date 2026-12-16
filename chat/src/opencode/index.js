@@ -1797,8 +1797,8 @@ function createOpenCode(opts = {}) {
   /* What session/list returned at the last listing, by the folder asked for ('' for all), for a listing that starts no
      OpenCode (listSessions). */
   const listed = new Map();
-  /* When the user last wrote in a listed conversation, and when its last turn ended with a reply, from OpenCode's
-     database, which a conversation not opened here has no other way to say; one opened here keeps the later of each. */
+  /* When the user last wrote in a listed conversation, when its last turn ended with a reply, and when it started,
+     from OpenCode's database, which session/list does not say; one opened here keeps the later of the first two. */
   const userTimes = createUserTimes({ log, open: opts.openDatabase });
   /* OpenCode 2's database, found once for each OpenCode in use: { key, file }, '' when there is none. */
   let dbOf = { key: null, file: '' };
@@ -1820,9 +1820,12 @@ function createOpenCode(opts = {}) {
     const keyed = rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' }));
     const at = userTimes.read(file, keyed);
     const replied = userTimes.replies(file, keyed);
+    /* When it started, which a supervisor's New conversations goes by; a row whose start is not known has none. */
+    const made = userTimes.created(file, rows.map((r) => r.id));
     for (const r of rows) {
       if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
       if (replied.get(r.id) > r.lastReplyAt) r.lastReplyAt = replied.get(r.id);
+      if (made.get(r.id) > 0) r.createdAt = made.get(r.id);
     }
     return rows;
   }
