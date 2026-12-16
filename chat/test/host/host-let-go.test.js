@@ -152,7 +152,7 @@ test('after the process let go, a refusal that names somewhere else than the bac
 });
 
 /* A chat tab of A in a window whose conversations open through `letGo` (createHostLetGo with `h`). */
-function tabSetup(h, { page = true } = {}) {
+function tabSetup(h, { page = true, iconFor = null } = {}) {
   const letGo = createHostLetGo(h.deps);
   const state = { refusing: false };
   const manager = createSessionManager({
@@ -176,6 +176,7 @@ function tabSetup(h, { page = true } = {}) {
     watchBackground: (id, on) => { const w = { id, on, disposed: false, dispose() { w.disposed = true; } }; watches.push(w); return w; },
     backgroundHistory: (id) => letGo.history(id),
     onReleased: () => ({ dispose() {} }),
+    ...(iconFor ? { iconFor } : {}),
   });
   return { provider, manager, views, shown, watches, state };
 }
@@ -204,6 +205,28 @@ test("a restored tab of a conversation running in the background process shows i
   assert.equal(s.shown[0].panel, panel);
   assert.equal(s.watches[0].disposed, true, 'and stops watching');
   assert.ok(!s.views[0].banners.some((b) => /another VS Code window/.test(b.text)), 'no banner names another window');
+});
+
+test("the tab's icon has the dot of what the conversation does in the background process, follows it, and once it opens here has its own", async () => {
+  const icons = { working: { dot: 'green' }, waiting: { dot: 'red' }, background: { dot: 'greenRing' }, stopped: { dot: 'none' } };
+  const asked = [];
+  const iconFor = (activity, snap) => { asked.push([activity, snap && snap.sessionId]); return icons[activity] || icons.stopped; };
+  const h = hostOf({ answer: { outcome: 'later', state: 'background' }, events: [], row: { sessionId: A, engine: 'claude', state: 'background', attached: 0, lastActiveAt: 1 } });
+  const s = tabSetup(h, { iconFor });
+  const panel = control.panel();
+  await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  assert.deepEqual([s.shown.length, panel.iconPath, asked[0]], [0, icons.background, ['background', A]], 'while it runs work in the background there, the green ring');
+  s.watches[0].on.changed({ state: 'working', words: WORDS.working });
+  assert.equal(panel.iconPath, icons.working, 'a turn there: the green dot');
+  s.watches[0].on.changed({ state: 'waiting', words: WORDS.waiting });
+  assert.equal(panel.iconPath, icons.waiting, 'a wait for an answer there: red');
+  s.watches[0].on.changed({ state: 'stopped', words: '' });
+  assert.equal(panel.iconPath, icons.stopped, 'nothing running there: no dot');
+  h.row = null;
+  h.answer = { outcome: 'notOpen' };
+  await s.watches[0].on.gone();
+  for (let i = 0; i < 5 && !s.shown.length; i++) await tick();
+  assert.deepEqual([s.shown.length, panel.iconPath, asked.at(-1)[0]], [1, icons.stopped, 'stopped'], 'opened here, the icon is that of its own state here');
 });
 
 test('without a history page the tab still says where it runs, and opens once that process lets go of it', async () => {
