@@ -8,7 +8,8 @@
  * extension posts them, and the page is made to throw while it draws one reply (its innerHTML throws for one word): that
  * reply alone gives way to the card the Claude Code panel's new look draws for a part it could not show, a box with
  * Something went wrong, Couldn't show this part., Show logs and the error, with the rows before and after it drawn as
- * usual, and the extension's log has the error, which Show logs opens. The same reply posted again with words that draw
+ * usual, and the extension's log has the error, which Show logs opens. The reply is a one-line remark on the call
+ * after it, a step of the turn's line, so the card is that step: a red dot, and the line down to the call's dot. The same reply posted again with words that draw
  * is drawn in its place and the card goes. Reloaded, the page shows the conversation as the extension has it.
  */
 const fs = require('fs');
@@ -52,11 +53,13 @@ async function run(t) {
     const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!e.getClientRects().length;
     const out = [];
     for (const n of document.getElementById('log').children) {
-      if (n.classList.contains('part-broken')) {
+      if (n.classList.contains('turn-broken')) {
         const part = (s) => n.querySelector(s) || null;
         const css = (s, k) => (part(s) ? getComputedStyle(part(s))[k] : '');
-        const box = getComputedStyle(n);
-        out.push({ card: true, shown: shown(n), role: n.getAttribute('role'), mark: shown(part('.codicon-error')), head: (part('.part-broken-head') || {}).textContent,
+        const box = part('.part-broken') ? getComputedStyle(part('.part-broken')) : {};
+        out.push({ card: true, shown: shown(n), role: n.getAttribute('role'), step: n.classList.contains('tl') && n.classList.contains('part-broken-step'), steps: n.dataset.steps || '',
+          dot: getComputedStyle(n, '::before').backgroundColor, indent: part('.part-broken') ? Math.round(part('.part-broken').getBoundingClientRect().left - n.getBoundingClientRect().left) : null,
+          mark: shown(part('.codicon-error')), head: (part('.part-broken-head') || {}).textContent,
           what: (part('.part-broken-what') || {}).textContent, logs: (part('a.part-broken-logs') || {}).textContent, why: (part('.part-broken-why') || {}).textContent,
           edge: box.borderTopWidth, fill: box.backgroundColor, headColor: css('.part-broken-head', 'color'), whatColor: css('.part-broken-what', 'color'),
           headWeight: css('.part-broken-head', 'fontWeight'), whyFill: css('.part-broken-why', 'backgroundColor') });
@@ -74,9 +77,12 @@ async function run(t) {
   check(!!card && !card.mark && card.edge === '1px' && !/rgba\(0, 0, 0, 0\)|transparent/.test(card.fill) && card.headColor !== card.whatColor && card.headWeight === '500'
     && /rgba\(0, 0, 0, 0\)|transparent/.test(card.whyFill),
   "as in a message's row of the new look: a box with an edge and a fill, no error mark, its head in another colour at weight 500, the error with no fill", card);
-  /* The hidden reply is no step of the turn's line, so the call after the card starts no line to it. */
+  /* The hidden reply was a remark on the call after it, a step of the turn's line: the card is that step, with a red dot
+     and indented as the steps are, and the line runs from it down to the call. */
   const after = (broken || []).find((x) => x.id === 'pb4');
-  check(!!after && after.steps === '', "the call after the card is a step alone, not the end of a line to the hidden reply", after);
+  const red = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && Number(m[1]) > 150 && Number(m[1]) > Number(m[2]) + 60 && Number(m[1]) > Number(m[3]) + 40; };
+  check(!!card && card.step && card.steps === 'first' && red(card.dot) && card.indent >= 15 && !!after && after.steps === 'last',
+    "in place of a remark on the call after it the card is a step of the turn's line: a red dot, indented, the line down to the call", { card, after });
   /* The extension's log, as Show Logs opens it, has the error once. */
   const chatLog = () => {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
@@ -91,7 +97,7 @@ async function run(t) {
     await chat.evaluate(() => { const c = document.querySelector('#log .part-broken'); const l = document.getElementById('log'); if (c) l.scrollTop += c.getBoundingClientRect().top - l.getBoundingClientRect().top - 120; });
     await page.mouse.move(2, 450);
     await shot('pb1-part-broken', { features: ['part could not be drawn'],
-      expect: 'In the log the user message "Write three short replies." and the reply "The first reply is drawn as usual.", then in place of the second reply a box as wide as the log\'s rows, with rounded corners, a thin edge and a darker fill, holding on four lines "Something went wrong" in a light red, "Couldn\'t show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test" in small grey code type with no fill of its own; no error icon. Under it the bash row "echo after", whose dot has no line above it, and the reply "The last reply is drawn as usual too.". No other reply is missing.',
+      expect: 'In the log the user message "Write three short replies." and the reply "The first reply is drawn as usual.", then in place of the second reply a box with rounded corners, a thin edge and a darker fill, holding on four lines "Something went wrong" in a light red, "Couldn\'t show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test" in small grey code type with no fill of its own; no error icon in the box. The box is indented as the bash row\'s words are, with a red dot at the left of its first line, and a thin line runs from that dot down to the green dot of the bash row "echo after" under it; then the reply "The last reply is drawn as usual too.". No other reply is missing.',
       part: '#workbench\\.parts\\.editor' });
   }
   /* Show logs opens the extension's log in the Output panel. */
