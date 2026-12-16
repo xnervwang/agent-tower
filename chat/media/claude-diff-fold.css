@@ -12,9 +12,9 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows {
   overflow: visible;
 }
 
-/* The buttons under them, 2px in: the change's words in the meta size and the quiet ink on no fill, 7px in at their
-   sides and 3px at their ends, corners of 6px, a chevron 12px after them that points down, or up on Show less; the
-   pointer finds them over 24px; the read ink under it. */
+/* The buttons under them, 2px in: their words in the chat's font, not the lines', in the meta size and the quiet ink
+   on no fill, 7px in at their sides and 3px at their ends, corners of 6px, a chevron 12px after them that points down,
+   or up on Show less; the pointer finds them over 24px; the read ink under it. */
 body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot {
   display: flex;
   flex-wrap: wrap;
@@ -27,7 +27,7 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more {
   border-radius: 6px;
   background: transparent;
   color: var(--cc-quiet);
-  font-family: var(--vscode-chat-font-family, inherit);
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
   line-height: 1.5;
   white-space: nowrap;

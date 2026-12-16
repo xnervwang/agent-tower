@@ -103,7 +103,8 @@
    * What a call row shows of `change` ({ rows, more?, ... }): { change, index, digits, left, behind, rest, opts },
    * `change` a copy with the rows shown (`more` kept only when none is left), `index` the row of `change` each of them
    * is, `digits` the columns the widest number of a whole file's rows shown takes, `left`
-   * the lines (not other rows) not shown and `behind` those the button counts, `rest` their text, one a line, each after
+   * the lines (not other rows) not shown and `behind` those the button counts, with the change's lines past those the
+   * page was given (its `more`), `rest` their text, one a line, each after
    * its sign unless the change is a whole file. `o`: the box's `width`, `fontSize` the size of its lines' text (lineFont),
    * `split` whether it is drawn side by side, `whole` a whole file's text, `notApplied`, and `more` the pressings of its
    * button.
@@ -146,7 +147,7 @@
       index: kept,
       digits: Math.max(WHOLE_DIGITS, String(widest).length),
       left,
-      behind: behind == null ? left : behind,
+      behind: (behind == null ? left : behind) + (left && change && change.more > 0 ? change.more : 0),
       rest: out.map((r) => `${sign ? SIGNS[r.k] : ''}${r.t || ''}`).join('\n'),
       opts: { ...o },
     };
@@ -172,10 +173,13 @@
   /*
    * The folds of window `win`'s rows. hold(box, notApplied) makes box `box` a row's, `notApplied()` saying whether its
    * change is not applied; fold(box, change, split, whole) what a held box shows of `change` (as fold above, with the
-   * box's width and text size and the pressings of its button), null for a box not held; foot(box, kept, draw) the
+   * box's width and text size and the pressings of its button, which are the row's, kept as the page draws its call
+   * again, as the panel keeps them for its call), null for a box not held; foot(box, kept, draw) the
    * rest's text and the buttons under what is drawn, `draw` drawing the change again; recheck(box) draws it again once
-   * whether it is applied has changed. A held box's width is followed: its change is drawn again when what it shows
-   * would change. `widthOf(box)`, where given, is the width of a box not laid out yet.
+   * whether it is applied has changed; showAll(box) draws all its lines, as its button does pressed till the end, and
+   * says whether it had any left out (for a search of the page to show a match in them). A held box's width is
+   * followed: its change is drawn again when what it shows would change. `widthOf(box)`, where given, is the width of a
+   * box not laid out yet.
    */
   function folds(win, widthOf = null) {
     const doc = win.document;
@@ -218,7 +222,6 @@
     function foldBox(box, change, split = false, whole = false) {
       const s = state.get(box);
       if (!s || !change) return null;
-      if (s.change !== change) s.more = 0;
       s.change = change;
       s.opts = { split: !!split, whole: !!whole, notApplied: !!s.notApplied() };
       const kept = fold(change, { ...s.opts, width: widthNow(box, s), fontSize: fontOf(), more: s.more });
@@ -228,6 +231,16 @@
     function recheck(box) {
       const s = state.get(box);
       if (s && s.change && s.draw && !!s.notApplied() !== s.opts.notApplied) s.draw();
+    }
+    function showAll(box) {
+      const s = state.get(box);
+      if (!s || !s.change || !s.draw) return false;
+      const o = { ...s.opts, width: widthNow(box, s), fontSize: fontOf() };
+      let kept = fold(s.change, { ...o, more: s.more });
+      if (!kept.left) return false;
+      while (kept.left && s.more < 30) { s.more = nextMore(s.change, kept); kept = fold(s.change, { ...o, more: s.more }); }
+      s.draw();
+      return true;
     }
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -299,7 +312,7 @@
       for (const b of row.children) b.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
       box.appendChild(row);
     }
-    return { hold, fold: foldBox, foot, recheck, painterOf };
+    return { hold, fold: foldBox, foot, recheck, showAll, painterOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a

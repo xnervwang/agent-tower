@@ -17,6 +17,8 @@
  *   box down and back to its top and Down and Up on it scrolling by a line (claude-command-cap.js rowState, rowWords,
  *   pageStep, lineStep). The row stays until the card is laid out again.
  * - The box takes the focus once it has its row or the change is long, and Down and Up there scroll it by a line too.
+ * - The card's other words (an address, a query, a host, its detail) are at most 40% of the view and 1.85 lines more,
+ *   and once they are over that, held to the 40% (`data-full`) and scrolling.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-command-cap.js'));
@@ -88,6 +90,13 @@
     return C.viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, bar ? bar.offsetHeight : 0);
   }
   const hasCommand = (s) => !!s.card.querySelector(':scope > .perm-what.mono:not([hidden])');
+  /* The card's other words: each held to the 40% once its words are over the 40% and 1.85 lines. */
+  function holdWords(s) {
+    for (const e of s.card.querySelectorAll('.perm-box-text, :scope > .perm-detail')) {
+      e.removeAttribute('data-full');
+      if (overflows(e)) e.setAttribute('data-full', '');
+    }
+  }
   /* The box takes the focus while it has its row or its change is long. */
   function paintFocus(s) {
     if (s.shown || s.long) s.box.tabIndex = 0;
@@ -130,10 +139,11 @@
     if (!s.card.isConnected) { s.anew = s.anew || anew; return; }
     const view = viewNow(s);
     if (!hasCommand(s) && view !== s.view) { s.view = view; s.card.style.setProperty('--view', `${view}px`); }
-    if (!s.box) return;
     const shape = `${view} ${s.card.offsetWidth} ${chatSize(s)}`;
     const moved = shape !== s.shape;
     s.shape = shape;
+    if (anew || moved) holdWords(s);
+    if (!s.box) return;
     if (anew || moved) {
       const still = s.box.scrollTop === 0 && s.card.scrollTop === 0;
       if (anew || (still && !s.card.contains(s.doc.activeElement))) unheld(s);
@@ -221,6 +231,9 @@
     box.addEventListener('scroll', s.onScroll, { passive: true });
     if (s.watch) { s.watch.observe(box); s.watch.observe(s.row); }
   }
+  function releaseWords(s) {
+    for (const e of s.card.querySelectorAll('.perm-box-text[data-full], :scope > .perm-detail[data-full]')) e.removeAttribute('data-full');
+  }
   function releaseBox(s) {
     const box = s.box;
     if (!box) return;
@@ -235,7 +248,7 @@
     s.list = null;
   }
   function start(card, doc) {
-    const s = { card, doc, box: null, list: null, view: null, shape: '', shown: false, long: false, state: null, frame: 0, anew: false, watch: null };
+    const s = { card, doc, box: null, list: null, view: null, shape: '', wordsKey: '', shown: false, long: false, state: null, frame: 0, anew: false, watch: null };
     const win = doc.defaultView;
     if (typeof win.ResizeObserver === 'function') {
       s.watch = new win.ResizeObserver(() => soon(s));
@@ -248,6 +261,7 @@
   }
   function stop(s) {
     releaseBox(s);
+    releaseWords(s);
     if (s.watch) s.watch.disconnect();
     s.card.removeEventListener('scroll', s.onCardScroll);
     if (s.view !== null) s.card.style.removeProperty('--view');
@@ -266,6 +280,8 @@
     const list = box && !box.hidden ? box.querySelector(':scope > .diff-rows') : null;
     const shown = list ? box : null;
     if (shown !== s.box) { releaseBox(s); if (shown) holdBox(s, shown); }
+    const words = Array.from(card.querySelectorAll('.perm-box-text, :scope > .perm-detail'), (e) => e.textContent).join('\n');
+    if (words !== s.wordsKey) { s.wordsKey = words; s.shape = ''; }
     if (s.box && list !== s.list) {
       s.list = list;
       s.long = markLines(list) > LONG;

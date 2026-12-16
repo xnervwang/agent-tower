@@ -77,6 +77,8 @@ test('an edit is cut after 10 lines and goes on from a removed line to the line 
   assert.match(F.fold({ kind: 'edit', rows: rows(20, '-') }, WIDE).rest, /^−line 11/, 'a removed line after U+2212');
   assert.equal(F.fold({ kind: 'edit', rows: [...rows(20, '-'), ...rows(1, '+')] }, WIDE).left, 0, 'the removed lines run on to the one added after them');
   assert.equal(kept.change.more, 0, 'the "not shown" count waits for the rows the button shows');
+  assert.equal(F.fold({ ...change, more: 40 }, WIDE).behind, 49, 'the button counts the lines past those the page was given too');
+  assert.equal(F.fold({ ...change, more: 40 }, { ...WIDE, more: 1 }).change.more, 40, 'which say so once all the others show');
   assert.equal(F.fold({ ...change, more: 4, rows: change.rows.slice(0, 5) }, WIDE).change.more, 4, 'kept for a change shown whole');
 });
 
@@ -236,12 +238,32 @@ test('the row draws the lines a fold shows, the rest\'s text hidden until found,
   assert.equal(drawn.at(-1), 50);
   change = { kind: 'edit', rows: rows(80) };
   draw();
-  assert.equal(drawn.at(-1), 10, 'a new change starts from its first lines');
+  assert.equal(drawn.at(-1), 50, 'the row\'s change replaced: the pressings stay the row\'s');
+
   DF.recheck(box);
   assert.equal(drawn.length, 6, 'drawn again only once whether it is applied changes');
+  assert.equal(DF.showAll(box), true, 'all its lines at once, for a search of the page');
+  assert.deepEqual([drawn.length, drawn.at(-1)], [7, 80]);
+  assert.equal(DF.showAll(box), false, 'none left out');
+  assert.equal(drawn.length, 7);
   gone = true;
   DF.recheck(box);
-  assert.deepEqual([drawn.length, drawn.at(-1)], [7, 4], 'not applied: its first 4 lines');
+  assert.deepEqual([drawn.length, drawn.at(-1)], [8, 80], 'not applied, still all its lines once shown');
+  foot().children.find((b) => b.textContent === 'Show less').fire('click');
+  assert.equal(drawn.at(-1), 4, 'not applied: its first 4 lines');
+});
+
+test('the pressings are the row\'s, kept while the page draws its call again with a copy of its change', () => {
+  const { win, box } = standIn(717);
+  const DF = F.folds(win);
+  DF.hold(box);
+  const asked = { kind: 'edit', rows: rows(120) };
+  const shown = [];
+  const draw = () => { box.clear(); const kept = DF.fold(box, { ...asked, rows: [...asked.rows] }, false, false); shown.push(kept.index.length); DF.foot(box, kept, draw); };
+  draw();
+  box.children.find((c) => c.classList.contains('diff-foot')).children[0].fire('click');
+  draw();
+  assert.deepEqual(shown, [10, 50, 50], 'the call drawn again, as an update of it comes from the host');
 });
 
 test('a box not laid out yet is folded at the width it is taken to have', () => {
@@ -332,6 +354,7 @@ test('a row\'s lines do not scroll; its buttons are the panel\'s, and the rest a
   const b = declOf(FOLD, `${ROW} .diff-fold-more`);
   assert.deepEqual([b.padding, b.border, b['border-radius'], b.background, b.color, b['font-size'], b['line-height'], b['white-space'], b.cursor],
     ['3px 7px', '1px solid transparent', '6px', 'transparent', 'var(--cc-quiet)', 'calc(var(--vscode-chat-font-size, 13px) * .85)', '1.5', 'nowrap', 'pointer']);
+  assert.equal(b['font-family'], 'var(--vscode-chat-font-family, var(--vscode-font-family))', 'the chat\'s font, not the lines\' it sits under');
   assert.equal(declOf(FOLD, `${ROW} .diff-fold-more::before`).inset, 'min(0px, 50% - 12px) 0', 'the pointer finds it over 24px');
   assert.equal(declOf(FOLD, `${ROW} .diff-fold-more:hover`).color, 'var(--cc-primary)');
   const fv = declOf(FOLD, `${ROW} .diff-fold-more:focus-visible`);
@@ -377,9 +400,10 @@ test('the row under it is the panel\'s: its well, its edge at its sides and foot
   const row = declOf(CAP, `${CARD}:not(.folded) > .box-row`);
   assert.deepEqual([row.border, row['border-top-color'], row['border-radius'], row['margin-bottom'], row.background],
     ['1px solid var(--at-box-border)', 'transparent', '0 0 8px 8px', '6px', 'linear-gradient(var(--cc-card-well), var(--cc-card-well)), var(--at-raised)']);
+  assert.deepEqual([row['font-size'], row['line-height']], ['calc(var(--vscode-chat-font-size, 13px) * 1.1)', '1.5'], 'its line 21.45px at 13px, the panel\'s row 23.44px with its edges');
   const b = declOf(CAP, `${CARD} .box-more`);
-  assert.deepEqual([b.margin, b.padding, b['border-radius'], b.color, b['font-size'], b['font-weight']],
-    ['2px', '1px 6px', '4px', 'var(--cc-ink-read)', 'calc(var(--vscode-chat-font-size, 13px) * .85)', '500']);
+  assert.deepEqual([b.margin, b.padding, b['border-radius'], b.color, b['font-size'], b['font-weight'], b['line-height']],
+    ['2px', '1px 6px', '4px', 'var(--cc-ink-read)', 'calc(var(--vscode-chat-font-size, 13px) * .85)', '500', 'normal'], 'the panel\'s button is 15px high at 13px, not on the card\'s 1.5 lines');
   assert.deepEqual([declOf(CAP, `${CARD} .box-more[aria-disabled]`).color, declOf(CAP, `${CARD} .box-more[aria-disabled]`)['font-weight']], ['var(--cc-quiet)', '400']);
   assert.equal(declOf(CAP, `${HC} .permission:not(.settled) > .box-row`)['border-top-color'], 'var(--vscode-contrastBorder)');
 });
@@ -389,7 +413,8 @@ test('every open card has the room a card with a command has; a request\'s other
   assert.equal(card['--room'], 'max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)))');
   assert.deepEqual([card['max-height'], card['overflow-y']], ['calc(var(--room) + 2 * 10px + 2 * 1px)', 'auto']);
   const words = declOf(CAP, `${CARD} :is(.perm-box-text, .perm-detail)`);
-  assert.deepEqual([words['max-height'], words['overflow-y']], ['calc(var(--view, 100vh) * .4 + var(--spare))', 'auto']);
+  assert.deepEqual([words['max-height'], words['overflow-y'], words['box-sizing']], ['calc(var(--view, 100vh) * .4 + var(--spare))', 'auto', 'border-box'], 'its padding inside the cap, as the panel\'s box');
+  assert.equal(declOf(CAP, `${CARD} :is(.perm-box-text, .perm-detail)[data-full]`)['--spare'], '0px', 'the 40% once over it');
 });
 
 test('the page folds a row\'s change on a Claude Code or OpenCode page and holds the card\'s change after its command', () => {

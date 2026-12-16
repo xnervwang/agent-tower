@@ -89,8 +89,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > 
 }
 
 /* The row under a box that scrolls: the box's well carried on, on the card's ground so that it stays opaque, in the box
-   edge's colour at its sides and foot with corners of 8px there, 6px over what follows. While lines are below, the line
-   over the row fades into it; a line cut at the box's top fades out there. */
+   edge's colour at its sides and foot with corners of 8px there, 6px over what follows, its line 1.5 of 1.1 of the
+   chat's size high, as the card's words are on the panel. While lines are below, the line over the row fades into it; a
+   line cut at the box's top fades out there. */
 body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .box-row {
   position: relative;
   flex: none;
@@ -99,6 +100,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .box-row
   border-top-color: transparent;
   border-radius: 0 0 8px 8px;
   background: linear-gradient(var(--cc-card-well), var(--cc-card-well)), var(--at-raised);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 1.1);
+  line-height: 1.5;
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) > .box-row[hidden],
 body:not([data-agent="Codex"]) .permission.folded > .box-row {
@@ -127,8 +130,9 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .box-row > .box-top-f
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible + .box-row > .box-top-fade {
   --edge: 1px;
 }
-/* The button in the meta size and a medium weight, in the read ink, 6px in and 2px out; its arrow 12px in the quiet ink;
-   its hover fill on a pointer over a larger area than it. With nothing to scroll to, it is quiet and cannot be pressed. */
+/* The button in the meta size and a medium weight on the font's own line height, in the read ink, 6px in and 2px out; its
+   arrow 12px in the quiet ink; its hover fill on a pointer over a larger area than it. With nothing to scroll to, it is
+   quiet and cannot be pressed. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .box-more {
   position: relative;
   margin: 2px;
@@ -141,6 +145,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .box-more {
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  line-height: normal;
   cursor: pointer;
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .box-more::after {
@@ -170,11 +175,15 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .box-more > .box-more-a
 }
 
 /* The words of what else a request is about (an address, a query, a host) and its other text: at most 40% of the view
-   and 1.85 lines more, then they scroll, with the same 8px scrollbar. */
+   and 1.85 lines more while they fit, the 40% once they do not, when they scroll, with the same 8px scrollbar. */
 body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail) {
   --spare: calc(var(--vscode-chat-font-size, 13px) * 1.85);
+  box-sizing: border-box;
   max-height: calc(var(--view, 100vh) * .4 + var(--spare));
   overflow-y: auto;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail)[data-full] {
+  --spare: 0px;
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-box-text, .perm-detail)::-webkit-scrollbar {
   width: 8px;
