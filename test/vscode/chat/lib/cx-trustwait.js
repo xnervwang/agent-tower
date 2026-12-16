@@ -7,8 +7,9 @@
  * A message the window sends a Codex conversation by itself while the dialog "Trust the work plan hooks in Codex?" is
  * open, for test/vscode/chat/run.js on the fake backend. The Codex channel is pointed at the stand-in app-server
  * (test/fake-codex-app-server.js) with its answers for plugins (test/fake-codex/plugin.js), in a Codex home of this
- * step's. A Codex conversation is opened, the Install command installs the work plan plugin into that home and asks
- * about its hooks in a dialog of its own, which is closed unanswered. The token mode set to Interface features and back
+ * step's. A Codex conversation is opened and its page sends a first message, which gives it a thread. The Install
+ * command installs the work plan plugin into that home and asks about its hooks in a dialog of its own, which is
+ * closed unanswered. The token mode set to Interface features and back
  * then has the window load the plugin again by itself, and so ask in the dialog the messages the window sends wait on.
  * With that dialog open the page says nothing until a message is sent to the conversation as the window sends one
  * (api.test.send); then, over its message box, "Waiting for your answer to “Trust the work plan hooks in Codex?”",
@@ -25,6 +26,9 @@ const INSTALL = 'agentTower.chat.installCodexWorkPlanPlugin';
 const QUESTION = 'Trust the work plan hooks in Codex?';
 const LINE = `Waiting for your answer to \u201c${QUESTION}\u201d`;
 const WORDS = 'Reply with only the word trusted.';
+/* The page's first message, and the words of the stand-in's answer to it (test/fake-codex-app-server.js runTurn). */
+const FIRST = 'hello';
+const REPLY = 'Running it.';
 const EDITOR = '#workbench\\.parts\\.editor';
 
 /* What the page shows: the line over the message box, where it is, and the user's messages in the log. */
@@ -68,8 +72,17 @@ async function run(t) {
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     await sleep(1500);
-    const chat = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
-    if (!check(!!chat, 'a new Codex conversation opens on the stand-in app-server')) return;
+    const start = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
+    if (!check(!!start, 'a new Codex conversation opens on the stand-in app-server')) return;
+    /* A new Codex conversation has no thread until its page sends the first message, which starts one in its place;
+       the messages the window sends go to a conversation that has one. */
+    await start.fill('#input', FIRST);
+    await start.press('#input', 'Enter');
+    const chat = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000);
+    const replied = chat && await until(() => chat.evaluate((w) => document.getElementById('log').textContent.includes(w)
+      && !!document.getElementById('status') && document.getElementById('status').hidden, REPLY), 30000);
+    if (!check(!!replied, 'its first message, sent from the page, starts the conversation and the stand-in answers it',
+      chat ? await chat.evaluate(readPage) : null)) return;
     const id = await chat.evaluate(() => document.body.dataset.conversation || '');
 
     /* The command's own dialog, which no message waits on: closed unanswered. */
@@ -101,16 +114,19 @@ async function run(t) {
       'over the message box, in the words and with the dot of the page\'s line that waits for you', waiting.line);
     check(waiting.users.length === before.users.length && !!(await dialogOf(page)), 'the message is not in the conversation yet, and the dialog is still open',
       { users: waiting.users, dialog: await dialogOf(page) });
+    /* The stand-in lists conversations of its own, which Agent Tower may tell of: those notifications go before a picture. */
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     await shot('cxtw1-trust-wait', { features: ['codex trust wait'], part: EDITOR,
-      expect: `A new Codex conversation with no message in it yet, behind VS Code's dialog "${QUESTION}" with Trust them, Show the hooks, Open Codex settings and Cancel (the dialog may cover the top of the editor and dim it). Right above the message box, at its left, a red dot and then "${LINE}" in grey, on one line, with no banner card around it. No message of the user's is in the log and no "Working…" line shows.` });
+      expect: `A Codex conversation whose log holds the user's message "${FIRST}" and Codex's answer "${REPLY}", dimmed behind VS Code's dialog "${QUESTION}" with Open Codex settings, Show the hooks, Cancel and a blue Trust them. Right above the message box, at its left, a small red dot and then "${LINE}" in grey, on one line, with no banner card around it. No second message of the user's is in the log and no "Working…" line shows.` });
 
     await press(page, 'Trust them');
     const sent = await until(async () => { const r = await chat.evaluate(readPage); return !r.line && r.users.length > before.users.length ? r : null; }, 30000);
     check(!!sent && sent.users[sent.users.length - 1].includes(WORDS) && !(await dialogOf(page)),
       'once the dialog is answered, the line goes and the message goes into the conversation', sent || await chat.evaluate(readPage));
     check(/trusted_hash/.test(fs.readFileSync(config, 'utf8')), 'the hooks were trusted in the stand-in Codex');
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     await shot('cxtw2-trust-answered', { features: ['codex trust wait'], part: EDITOR,
-      expect: `The Codex conversation with no dialog over it: "${WORDS}" is the user's message in the log, and nothing is written right above the message box any more (no red dot, no "Waiting for your answer" line).` });
+      expect: `The Codex conversation with no dialog over it: after "${FIRST}" and its answer, the user's second message "${WORDS}" is in the log with Codex's answer to it, and nothing is written right above the message box any more (no red dot, no "Waiting for your answer" line).` });
   } finally {
     if (await dialogOf(page)) await press(page, 'Cancel');
     await setting('agentTower.tokenMode', null).catch(() => {});
