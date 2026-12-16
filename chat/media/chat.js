@@ -1239,10 +1239,12 @@
   }
   /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
      `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. Only the
-     label and those words show, not what the model was told. */
+     label and those words show, not what the model was told. A call stopped while it ran is Stopped, one stopped while
+     its request waited (`beforeRun`) Interrupted. */
   const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
   function outcomeOf(agent, item) {
     const it = item && typeof item === 'object' ? item : {};
+    if (it.outcome === 'interrupted' && it.beforeRun === true) return { label: 'Interrupted', reason: '' };
     if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
     return declineOf(agent, it.state, it.result || '');
   }

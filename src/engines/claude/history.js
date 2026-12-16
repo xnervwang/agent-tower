@@ -1004,7 +1004,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const id = String(b.tool_use_id || '');
         const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
         const single = content.filter((x) => x && x.type === 'tool_result').length === 1;
-        const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '' });
+        const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry: single ? transcriptResultMeta(r) : null });
         if (how) Object.assign(ev, how);
         /* A failed call whose words are for the model, as while it ran (mapper.js forClaudeOf), from what the transcript keeps of
            the program's tool_result_meta. */
