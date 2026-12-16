@@ -23,7 +23,8 @@
  *                   under the pointer on that fill too
  *   under the pointer  a request card's last answer and a question's answer on the hover fill: the text colour 14%
  *                   over nothing (11% in a light theme), nothing in Default High Contrast, the list's hover fill in
- *                   Default High Contrast Light
+ *                   Default High Contrast Light; the answer framed 1px inside in the focus colour in a high contrast
+ *                   theme; a quiet button on the theme's hover colour for one, nothing in a high contrast theme
  *   an OpenCode page   its / button ringed as on a Claude Code page
  *
  * The theme and the channel setting are put back as they were.
@@ -36,10 +37,12 @@ const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light M
   ['Default High Contrast Light', 'high-contrast-light'], ['Dark 2026', 'dark']]);
 /* The panel's colours, from the theme's: the focus ring, the hover fill and a menu's fill. */
 const FORMULAS = Object.freeze({
-  dark: { P: EXPECT.dark.P, ring: 'oklab(from var(--vscode-focusBorder) clamp(.64, l, .8) a b / 1)', hover: 'color-mix(in srgb, $P 14%, transparent)', menu: 'color-mix(in srgb, $P 8%, transparent)' },
-  light: { P: EXPECT.light.P, ring: 'oklab(from var(--vscode-focusBorder) clamp(.4, l, .56) a b / 1)', hover: 'color-mix(in srgb, $P 11%, transparent)', menu: 'color-mix(in srgb, $P 6%, transparent)' },
-  'high-contrast': { P: 'var(--vscode-foreground)', ring: 'var(--vscode-focusBorder)', hover: 'transparent', menu: 'var(--vscode-list-hoverBackground)' },
-  'high-contrast-light': { P: 'var(--vscode-foreground)', ring: 'var(--vscode-focusBorder)', hover: 'var(--vscode-list-hoverBackground)', menu: 'var(--vscode-list-hoverBackground)' },
+  dark: { P: EXPECT.dark.P, ring: 'oklab(from var(--vscode-focusBorder) clamp(.64, l, .8) a b / 1)', hover: 'color-mix(in srgb, $P 14%, transparent)', menu: 'color-mix(in srgb, $P 8%, transparent)',
+    quiet: 'var(--vscode-button-secondaryHoverBackground)' },
+  light: { P: EXPECT.light.P, ring: 'oklab(from var(--vscode-focusBorder) clamp(.4, l, .56) a b / 1)', hover: 'color-mix(in srgb, $P 11%, transparent)', menu: 'color-mix(in srgb, $P 6%, transparent)',
+    quiet: 'var(--vscode-button-secondaryHoverBackground)' },
+  'high-contrast': { P: 'var(--vscode-foreground)', ring: 'var(--vscode-focusBorder)', hover: 'transparent', menu: 'var(--vscode-list-hoverBackground)', quiet: 'transparent' },
+  'high-contrast-light': { P: 'var(--vscode-foreground)', ring: 'var(--vscode-focusBorder)', hover: 'var(--vscode-list-hoverBackground)', menu: 'var(--vscode-list-hoverBackground)', quiet: 'transparent' },
 });
 const CARD = '.permission:not(.settled)';
 const ASK = '.question.cc-ask:not(.settled)';
@@ -63,6 +66,7 @@ function readPart({ what, focus, link }) {
     otherRow: () => [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row:not(.off)')].find((r) => r !== document.activeElement),
     option: () => [...document.querySelectorAll('.question.cc-ask:not(.settled) .q-field:not([hidden]) .q-option')][1],
     optionInput: () => [...document.querySelectorAll('.question.cc-ask:not(.settled) .q-field:not([hidden]) .q-option > input:not(.q-other)')][0],
+    quiet: () => document.getElementById('ringQuietProbe'),
   };
   const cls = document.body.classList;
   const theme = cls.contains('vscode-high-contrast-light') ? 'high-contrast-light' : cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark';
@@ -74,7 +78,8 @@ function readPart({ what, focus, link }) {
   const s = getComputedStyle(drawn);
   return { theme, part: { tag: e.tagName, focused: document.activeElement === e, visible: e.matches(':focus-visible'), hover: drawn.matches(':hover'),
     style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: rgba(s.outlineColor),
-    radius: s.borderTopLeftRadius, bg: rgba(s.backgroundColor) } };
+    radius: s.borderTopLeftRadius, bg: rgba(s.backgroundColor),
+    frame: /inset/.test(s.boxShadow) ? rgba((s.boxShadow.match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0]) : null } };
 }
 
 const same = (a, b) => !!a && !!b && ((a[3] === 0 && b[3] === 0) || (a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01));
@@ -149,6 +154,14 @@ async function run(t) {
       await c.f.locator(`${CARD} .perm-actions > button[data-decision]`).last().hover();
       const over = (await c.f.evaluate(readPart, { what: 'last', focus: false })).part;
       check(!!over && over.hover && same(over.bg, want.hover), `${name}: under the pointer the request card's last answer is on the panel's hover fill`, { over, want: want.hover });
+      if (tag.startsWith('high-contrast')) check(!!over && same(over.frame, want.ring), `${name}: and is framed 1px inside it in the focus colour`, { frame: over && over.frame, want: want.ring });
+      /* A quiet button, put on the page for the pointer and taken away again. */
+      await c.f.evaluate(() => { const b = document.createElement('button'); b.id = 'ringQuietProbe'; b.className = 'secondary'; b.textContent = 'Quiet';
+        b.style.cssText = 'position: fixed; left: 40px; top: 260px; z-index: 99999'; document.body.append(b); });
+      await c.f.locator('#ringQuietProbe').hover();
+      const quiet = (await c.f.evaluate(readPart, { what: 'quiet', focus: false })).part;
+      await c.f.evaluate(() => { const b = document.getElementById('ringQuietProbe'); if (b) b.remove(); });
+      check(!!quiet && quiet.hover && same(quiet.bg, want.quiet), `${name}: under the pointer a quiet button is on ${tag.startsWith('high-contrast') ? 'no fill' : "the theme's hover colour for one"}`, { quiet, want: want.quiet });
       const look = { features: ['claude-focus-ring'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on "3 No", which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
       if (name === 'Default Dark Modern') await shot('claude-focus-ring-02-hover-dark', look);
