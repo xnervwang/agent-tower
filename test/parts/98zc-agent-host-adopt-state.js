@@ -11,7 +11,8 @@
  * serializes each event of a conversation once, for its ring and its journal. Then two hosts in this process on one
  * set of folders, with two engines that leave their conversations running when a host hands over: the next host gives
  * a window, from any number on, what the first one gave, its conversation list and its journals are the same, also for
- * a conversation whose engine tells its waiting turn again; and it serializes none of the events it reads back.
+ * a conversation whose engine tells its waiting turn again; it serializes none of the events it reads back; and each
+ * engine takes its conversations on without waiting for another engine to finish.
  */
 const fs = require('fs');
 const path = require('path');
@@ -239,19 +240,29 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
     };
     const filesBefore = filesOf();
 
-    /* The next host. */
+    /* The next host: OpenCode's adopt() answers only once Claude Code's engine started on its conversations (or after a
+       while), so that a host that takes the engines one after another shows it. */
+    let release = () => {};
+    fakes.opencode.adoptWaits = new Promise((r) => { release = r; });
+    const fallback = setTimeout(() => release(), 3000);
+    let claudeFirst = null;
     const probes = counting(isProbe);
     fakes.claude.onStart = () => {
+      claudeFirst = { opencodeAnswered: fakes.opencode.adoptCalls > 0 && !released, claudeRecords: made.filter((r) => r.engine === 'claude' && hostB.records.has(r.key)).length };
       /* The events the engine tells again are new events of this host's, serialized as they come. */
       probes.on = false;
-      setImmediate(() => { probes.on = true; });
+      setImmediate(() => { probes.on = true; release(); });
     };
+    let released = false;
+    fakes.opencode.adoptWaits.then(() => { released = true; });
     hostB = makeHost();
     try {
       eq(await hostB.listen(), { listening: true }, 'the next host listens');
       await ask('configure', { engines: {} });
       await hostB.leftStopped;
-    } finally { probes.stop(); }
+    } finally { probes.stop(); clearTimeout(fallback); }
+    eq(claudeFirst, { opencodeAnswered: true, claudeRecords: 2 },
+      'the next host has Claude Code take its conversations on while OpenCode\'s adopt() has not answered: one engine does not wait for another');
     eq(probes.n, 0, 'the next host serializes none of the events it reads back from the journals');
     const after = [];
     for (const r of made) after.push({ ...(await readAll(r)), ring: ringOf(hostB, r.key) });
