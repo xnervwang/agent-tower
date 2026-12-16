@@ -26,6 +26,9 @@ const { roomFor } = require('./claude-two-sides');
 const { helpers } = require('./window');
 
 const MESSAGE = '[turn:claude-column] Give the limit a floor and a ceiling, then list some fruit.';
+/* The question an earlier step's Codex conversation can leave for later in the run, a dialog over the window that keeps
+   a click from reaching the page; it is put away with Cancel, which leaves it to be asked again. */
+const HOOKS_ASK = 'Trust the work plan hooks in Codex?';
 /* The widths of the Claude Code panel's page its column was measured at, and how near the page is laid out to each. */
 const WIDTHS = [463, 800, 1280, 1542, 1920];
 const FIT = 3;
@@ -167,6 +170,11 @@ async function run(t) {
     const b = pinned || await read();
     return a && b ? { ...a, reply: b.reply, pinned: b.pinned } : a || b;
   };
+  /* HOOKS_ASK put away while it shows, so that the click on the card reaches it. */
+  const noHooksAsk = async () => {
+    const d = await page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; }).catch(() => '');
+    if (d.includes(HOOKS_ASK)) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
+  };
   /* A picture of a page laid out by zooming the window is of the whole window: the editor's box is measured in the
      zoomed page's pixels, which are not the picture's. */
   const partFor = (want) => (want > 1000 ? {} : { part: C.EDITOR });
@@ -181,8 +189,15 @@ async function run(t) {
     const waiting = await until(async () => { const v = await read(); return v && v.card && v.composer ? v : null; }, 10000, 300) || await read();
     check(!!waiting && !!waiting.card && near(waiting.card.left, waiting.composer.left) && near(waiting.card.right, waiting.composer.right),
       `a page ${waiting ? waiting.vw : '?'} pixels wide: the Edit's open request is as wide as the message box, over it`, waiting);
-    await C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${card.request}"]`);
-    const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(REPLY.split('\n')[0]) && r.log.includes(LAST) ? r : null; }, 30000, 300);
+    const allow = `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${card.request}"]`;
+    await noHooksAsk();
+    await C.tap(f, allow);
+    let tapped = Date.now();
+    const ended = await until(async () => {
+      /* The card still open 3 s after the click: the click did not reach it. */
+      if (Date.now() - tapped > 3000 && await f.$(allow).catch(() => null)) { await noHooksAsk(); await C.tap(f, allow, 1000); tapped = Date.now(); }
+      const r = await f.evaluate(C.readCards);
+      return r.status === 'idle' && r.log.includes(REPLY.split('\n')[0]) && r.log.includes(LAST) ? r : null; }, 30000, 300);
     if (!check(!!ended && !ended.errors.length, 'the turn ends with its reply, and the page logs no error', ended && { errors: ended.errors })) return;
     await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputTextDiff);
       await vscode.window.tabGroups.close(tabs); return true;`).catch(() => false);
