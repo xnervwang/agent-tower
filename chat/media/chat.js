@@ -2335,10 +2335,14 @@
   /* Claude Code's panel's second answer when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
-  /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full. */
+  /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
+     A Windows folder (one with a drive letter, or \\server\share) matches whatever the case of its letters and with
+     either slash between its parts, as Windows names the same folder so and as the Claude Code panel compares a path
+     with it: the editor's getDiagnostics names d:/w/src/a.ts in the folder D:\w. */
   const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
-  const folderRe = CWDS.length ? new RegExp(`(^|[\\s'"(=])(?:${CWDS.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
-  const inFolder = (text) => (folderRe && text ? text.replace(folderRe, '$1') : text);
+  const winFolder = (d) => /^(?:[A-Za-z]:|[\\/]{2})/.test(d);
+  const folderRes = [CWDS.filter((d) => !winFolder(d)), CWDS.filter(winFolder)].map((ds, win) => (ds.length ? new RegExp(`(^|[\\s'"(=])(?:${ds.map((d) => (win ? d.split(/[\\/]+/) : [d]).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]+')).join('|')})[\\\\/]`, win ? 'gi' : 'g') : null)).filter(Boolean);
+  const inFolder = (text) => (text ? folderRes.reduce((t, re) => t.replace(re, '$1'), text) : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
