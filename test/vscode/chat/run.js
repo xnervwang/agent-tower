@@ -4102,6 +4102,10 @@ async function main() {
     if (!real && step('claude-hc-answer-gap')) await require('./lib/claude-hc-answer-gap').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Each agent's page in the Claude Code panel's quiet ink, in a dark, a light and a high contrast theme (lib/page-quiet-ink.js). */
     if (!real && step('page-quiet-ink')) await require('./lib/page-quiet-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The ground of a Claude Code or OpenCode page whose theme has its editor or side bar background on the other side
+       of its kind, as the Claude Code panel's new look draws its page then, in Dark 2026, Light 2026 and the two high
+       contrast themes as they are and with backgrounds set on them, a Codex page with none (lib/page-ground.js). */
+    if (!real && step('page-ground')) await require('./lib/page-ground').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

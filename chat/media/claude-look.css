@@ -32,11 +32,15 @@
    --cc-theme-accent   the page's accent with no see-through left in it, the ring round an answer with the focus
    --cc-success-mark   Claude's green for what went well: lighter in a dark theme, darker in a light one, darker still
                   in a light high contrast one
+   --cc-error-mark     its red for what went wrong: the panel's error colour (--cc-error, claude-error-ink.css) at a
+                  lightness of .7 to .78 and a chroma of at least .14, .65 to .68 and at least .19 in a dark theme, at
+                  most .55 light in a light one
    --cc-icon      the size of a mark drawn in lines: the words' size and 3px, down to an even number, from 16 to 20px */
 body:not([data-agent="Codex"]) {
   --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
   --cc-theme-accent: oklab(from var(--at-accent) l a b / 1);
   --cc-success-mark: #5fb983;
+  --cc-error-mark: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
   --cc-primary: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
   --cc-faded: color-mix(in oklab, var(--cc-primary) 80%, var(--at-bg));
   --cc-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
@@ -61,6 +65,9 @@ body:not([data-agent="Codex"]) {
 :root[data-place="tab"] body.vscode-dark:not([data-agent="Codex"]) {
   --cc-well: #ffffff0b;
 }
+body.vscode-dark:not([data-agent="Codex"]) {
+  --cc-error-mark: oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1);
+}
 body.vscode-light:not([data-agent="Codex"]) {
   --cc-primary: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
   --cc-quiet: oklab(from var(--cc-faded) clamp(.49, l, .51) a b / 1);
@@ -76,8 +83,14 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-well: var(--vscode-editor-background);
   --cc-card-well: #00000008;
   --cc-success-mark: #2b9459;
+  --cc-error-mark: oklab(from var(--cc-error) min(l, .55) a b / 1);
 }
 :root[data-place="tab"] body.vscode-light:not([data-agent="Codex"]) {
+  --cc-well: #00000008;
+}
+/* On a page whose theme has its editor or side bar background on the other side of its kind (body[data-ground],
+   media/page-ground.js), a light page's well is the faint one in the side bar too, as the panel's is there. */
+:root:not([data-place="tab"]) body.vscode-light[data-ground]:not([data-agent="Codex"]) {
   --cc-well: #00000008;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) {
@@ -238,6 +251,14 @@ body.vscode-dark:not([data-agent="Codex"]) {
 body.vscode-light:not([data-agent="Codex"]) {
   --cc-added-text: oklab(from var(--cc-diff-add) min(l, .48) a b / 1);
   --cc-removed-text: color-mix(in srgb, var(--cc-diff-del) 85%, var(--cc-primary));
+}
+/* On a page drawn on the editor's background in a theme whose side bar's is on the other side of its kind, or by the
+   other kind's rules (body[data-ground], media/page-ground.js), the green and red are the success and error marks, as
+   the panel's are there. After the dark theme's red, which it takes the place of. */
+body[data-ground="editor"]:not([data-agent="Codex"]),
+body[data-ground="both"]:not([data-agent="Codex"]) {
+  --cc-diff-add: var(--cc-success-mark);
+  --cc-diff-del: var(--cc-error-mark);
 }
 /* In a dark high contrast theme the red is the panel's error ink: the theme's error colour .01 lighter at a chroma of
    at least .17, a hue under 61 held at 20 at most (17 at least for a grey), then kept between a lightness of .76 and .82

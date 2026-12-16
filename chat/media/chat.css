@@ -46,6 +46,50 @@
 :root[data-place="tab"] body:not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
   background: var(--tab-well);
 }
+/* A Claude Code or OpenCode page whose theme has its editor or side bar background on the other side of the theme's
+   kind (a dark theme with a light side bar, say) is drawn on the one on the kind's side, as the Claude Code panel's new
+   look draws it (body[data-ground], media/page-ground.js): on the editor's ('editor') or the side bar's ('side-bar')
+   wherever the page is, the side bar's then standing in for the editor's on the page and the text of code taking the
+   page's ink. With both on the other side ('both') the page keeps its background and is drawn by the rules of the other
+   kind, whose class the body then has, the text of code and of the page in the strong ink. On any of them the page's
+   ink is the theme's text colour at a lightness of at least .79 in a dark theme and at most .5 in a light one, and so
+   is its icons', and a light page's well is the faint one. The background and the ink are set on the root, so that the
+   colours worked out from them follow. */
+:root:has(> body[data-ground="editor"]:not([data-agent="Codex"])) {
+  --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
+:root:has(> body[data-ground="side-bar"]:not([data-agent="Codex"])) {
+  --page-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+:root:has(> body.vscode-dark[data-ground]:not([data-agent="Codex"])) {
+  --at-fg: oklab(from var(--vscode-foreground) max(l, 0.79) a b);
+}
+:root:has(> body.vscode-light[data-ground]:not([data-agent="Codex"])) {
+  --at-fg: oklab(from var(--vscode-foreground) min(l, 0.5) a b);
+}
+body[data-ground]:not([data-agent="Codex"]) {
+  --vscode-foreground: var(--at-fg);
+  --vscode-icon-foreground: var(--at-fg);
+}
+body[data-ground="side-bar"]:not([data-agent="Codex"]) {
+  --vscode-editor-background: var(--vscode-sideBar-background);
+  --vscode-editor-foreground: var(--at-fg);
+}
+body[data-ground="both"]:not([data-agent="Codex"]) {
+  --vscode-editor-foreground: var(--at-ink-strong);
+}
+body:is([data-ground="side-bar"], [data-ground="both"]):not([data-agent="Codex"]) {
+  color: var(--vscode-editor-foreground);
+}
+body.vscode-light[data-ground]:not([data-agent="Codex"]) {
+  --at-well: #00000008;
+}
+/* In the side bar the boxes that take the editor's background to stand out from the side bar's would not stand out
+   from a page on the editor's background, or with the side bar's in its place: there they take the page's well, as
+   the panel's boxes do. */
+:root:not([data-place="tab"]) body:is([data-ground="editor"], [data-ground="side-bar"]):not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
+  background: var(--at-well);
+}
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
    tool's arguments and a choice's description; the times, the effort, a thinking row and how a subagent ended are a
    step lighter. */
