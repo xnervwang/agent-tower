@@ -2005,9 +2005,14 @@
      null for one outside it or a page with no folder. */
   function findingPath(file, inFolder, hasFolder) {
     if (!hasFolder) return null;
-    const abs = /^(?:\/|[A-Za-z]:[\\/])/;
+    const abs = /^(?:\/|\\\\|[A-Za-z]:[\\/])/;
     const rel = abs.test(file) && typeof inFolder === 'function' ? inFolder(file) : file;
     return abs.test(rel) || /^\.\.(?:[\\/]|$)/.test(rel) ? null : rel;
+  }
+  /* The path a finding's link opens, `inside` the conversation's folder: for a Windows file with forward slashes, as the
+     Claude Code panel links it. */
+  function linkPath(file, inside) {
+    return /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(file) ? inside.replace(/\\/g, '/') : inside;
   }
   /* A ReportFindings call's findings as the Claude Code panel's card draws them (findingsInto): { label, findings,
      output }. `label` is what the row says at its right, "2 findings", or "No findings". Each finding has its number,
@@ -2038,7 +2043,7 @@
       const at = masked.search(/\sFix: /);
       const category = f.category && !(open(f) && kind) ? `${categoryWords(f.category)}:` : '';
       return {
-        number: i + 1, place: `${name || file}${line ? `:${line}` : ''}`, path: inside != null && name ? inside : '', line,
+        number: i + 1, place: `${name || file}${line ? `:${line}` : ''}`, path: inside != null && name ? linkPath(file, inside) : '', line,
         folder: name && dir ? dir : '',
         severity: words.length ? { word: words[0], also: words.slice(1).map((w) => w.toLowerCase()), kind: open(f) ? (graded === 'Security' ? 'important' : '') : f.outcome } : null,
         said: { label: category, text: at < 0 ? f.summary : f.summary.slice(0, at) },
@@ -2335,10 +2340,16 @@
   /* Claude Code's panel's second answer when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
-  /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full. */
+  /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
+     A Windows folder, a drive's or a share's, is found as the Claude Code panel compares a Windows path: whatever the
+     case of its names and with either slash between them; what follows it stays as written. */
   const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
-  const folderRe = CWDS.length ? new RegExp(`(^|[\\s'"(=])(?:${CWDS.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
-  const inFolder = (text) => (folderRe && text ? text.replace(folderRe, '$1') : text);
+  const winFolder = (d) => /^(?:[A-Za-z]:(?:[\\/]|$)|[\\/]{2}[^\\/])/.test(d);
+  const posixCwds = CWDS.filter((d) => !winFolder(d));
+  const winCwds = CWDS.filter(winFolder);
+  const folderRe = posixCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${posixCwds.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
+  const winRe = winCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${winCwds.map((d) => [...d].map((c) => (c === '\\' || c === '/' ? '[\\\\/]' : c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')).join('|')})[\\\\/]+`, 'gi') : null;
+  const inFolder = (text) => (text ? [folderRe, winRe].reduce((t, re) => (re ? t.replace(re, '$1') : t), text) : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
