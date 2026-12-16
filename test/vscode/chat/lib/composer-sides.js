@@ -20,7 +20,7 @@
  *   the widths       the chat 240, 289, 393, 463 and 800 pixels wide: the row of buttons ends inside the box with the
  *                    send button whole, and the page does not scroll sideways, on every agent's page
  *   the find bar     the Find in session bar's row starts at the page's side, 16px in, where the log's column starts, on
- *                    every agent's page (read with the bar shown for the reading)
+ *                    every agent's page at every width (read with the bar shown for the reading)
  *
  * Every length within half a pixel, every colour a channel off by one at most. The theme, the channel settings and the
  * layout are put back as they were.
@@ -42,8 +42,9 @@ const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 /* A side bar as wide as the Claude Code panel's in a window of common size and one narrower, a chat beside an editor,
    the one a little wider where the box first keeps its row on one line, and a wide one. */
 const WIDTHS = [240, 289, 393, 463, 800];
-/* The width the sides and the placeholder are read at. */
+/* The width the sides and the placeholder are read at, and the one the find bar is pictured at. */
 const READ_AT = 393;
+const FIND_AT = 289;
 const SLACK = 3;
 /* The panel's quiet ink, from the theme's colours (with lib/claude-styleset.js EXPECT). */
 const QUIET = { dark: { P: EXPECT.dark.P, quiet: EXPECT.dark.quiet }, light: { P: EXPECT.light.P, quiet: EXPECT.light.quiet },
@@ -242,18 +243,20 @@ async function run(t) {
           check(v.row.sw <= v.vw && !!v.row.group && v.row.group.right >= 1 - 0.5 && !!v.row.send && v.row.send.right >= 1 - 0.5,
             `composer sides, ${where}, ${v.vw}px, the mode "${v.mode}": the row of buttons ends inside the box with the send button whole, and the page does not scroll sideways`,
             { pageScrollWidth: v.row.sw, vw: v.vw, row: v.row, box: v.box });
-          if (px !== READ_AT) continue;
           const fe = await f.evaluate(readFindEdge).catch(() => null);
-          check(!!fe && near(fe.bar, 16) && near(fe.bar, fe.log), `composer sides, ${where}: the Find in session bar's row starts 16px in, where the log's column starts`,
+          check(!!fe && near(fe.bar, 16) && near(fe.bar, fe.log), `composer sides, ${where}, ${v.vw}px: the Find in session bar's row starts 16px in, where the log's column starts`,
             fe && { bar: round(fe.bar), log: round(fe.log), vw: fe.vw });
-          if (which === 'dark' && await showFind(f, true)) {
+          /* The bar's box is 320px at most and at the row's right: the row's start shows where the page is too narrow
+             for that, as in a side bar. */
+          if (px === FIND_AT && which === 'dark' && await showFind(f, true)) {
             await page.mouse.move(5, 5);
             await clear();
             await markGroup();
             await SHOTS[`${agent} find`]({ on: page, part: '[data-test-look]', features: ['composer sides'],
-              expect: `A new ${NAMES[agent]} conversation's chat tab in Dark Modern, about 393 pixels wide, its Find in session bar shown at the top of the conversation: a rounded box at the right with a search icon and the field "Find in session". The row it sits in starts 16 pixels in from the page's left edge, the same as the conversation's column under it.` });
+              expect: `A new ${NAMES[agent]} conversation's chat tab in Dark Modern, about 289 pixels wide, its Find in session bar shown at the top of the conversation: a rounded box with a search icon and the field "Find in session", its left edge 16 pixels in from the page's left edge, the same as where the message box starts at the bottom of the page.` });
             await showFind(f, false);
           }
+          if (px !== READ_AT) continue;
           if (ownSides) {
             check(near(v.textStart, 12) && near(v.textEnd, 12) && v.gutter === 8 && v.gutterRule === 'stable' && !!v.marks && near(v.marks.start, 12) && near(v.marks.end, 12),
               `composer sides, ${where}: the words and the @ marks start 12px in from the box's outer edge and end 12px from its right one, the 8px of the words' scroll bar kept`,
