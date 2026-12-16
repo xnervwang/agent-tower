@@ -5247,6 +5247,21 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   box-shadow: var(--at-float-shadow);
 }
+/* Both menus float over the conversation, as the Claude Code panel's new look stands its menus over its message box:
+   out of the bar's flow, their bottom on the top of the box's panel (chat.js floatH keeps how high that is over the
+   dock's foot in --over-box; over the dock until it does), so that an open one leaves the bar, and the fade it paints
+   over the log, as high as before and the conversation beside it in view. Each keeps the gap its margin gives it over
+   the panel. The / and @ lists run from the box's left end towards its right as far as their own widths let them; the
+   model menu goes where openModels in chat.js puts it. */
+#menu, #modelMenu {
+  position: absolute;
+  left: 0;
+  bottom: var(--over-box, 100%);
+  z-index: 20;
+}
+#menu {
+  right: 0;
+}
 .model-filter {
   display: block;
   box-sizing: border-box;
