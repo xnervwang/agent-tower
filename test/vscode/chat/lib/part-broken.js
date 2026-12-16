@@ -142,6 +142,12 @@ async function run(t) {
 }
 
 const TRUST = 'Trust this folder in Claude Code?';
+/* Whether Claude Code's sign-in page shows over a page, and its Cancel, which puts it away. */
+const signInShown = () => { const p = document.getElementById('clSignIn'); return !!p && !p.hidden && !!p.getClientRects().length; };
+async function putSignInAway(chat) {
+  await chat.locator('#clSignIn button', { hasText: 'Cancel' }).first().click().catch(() => {});
+  for (let i = 0; i < 20 && await chat.evaluate(signInShown).catch(() => false); i++) await new Promise((r) => setTimeout(r, 250));
+}
 /* A turn's events as an engine gives them: your message, the remark written in two pieces, the second holding WORD,
    then the shell call the remark is on, of the same reply of the model, and its result. */
 function turnEvents(n, engine, at) {
@@ -181,6 +187,8 @@ async function arrival(t, agent, take) {
     const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });
     if (await until(async () => ((await trustBox.count()) > 0) || null, 20000)) await trustBox.locator('.monaco-button', { hasText: 'Cancel' }).first().click();
     await until(async () => ((await trustBox.count()) === 0) || null, 5000);
+    /* With no program signed in, the sign-in page covers the conversation (claude-signin.js); its Cancel puts it away. */
+    if (await until(() => chat.evaluate(signInShown).catch(() => false).then((x) => x || null), 10000)) await putSignInAway(chat);
   }
   await chat.evaluate(({ word, why }) => {
     const own = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
@@ -248,10 +256,14 @@ async function arrival(t, agent, take) {
   const all = await cards();
   const same = (c) => JSON.stringify({ ...c, call: undefined });
   check(all.length === ORDERS.length && all.every((c) => same(c) === same(all[0])), `${agent}: the three cards are drawn the same, whichever came first`, all);
-  await chat.evaluate(() => { const c = document.querySelector('#log > .turn-broken'); const l = document.getElementById('log'); if (c) l.scrollTop += c.getBoundingClientRect().top - l.getBoundingClientRect().top - 60; });
+  if (await chat.evaluate(signInShown).catch(() => false)) await putSignInAway(chat);
+  check(!await chat.evaluate(signInShown).catch(() => true), `${agent}: nothing covers the conversation for its picture`);
+  /* The log at its end: the two turns that came in order whole, the first one above them. */
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
+  await sleep(500);
   await page.mouse.move(2, 450);
   await take({ features: ['part could not be drawn, in the order a turn comes'], part: '#workbench\\.parts\\.editor',
-    expect: `A ${agent} conversation in a tab with three turns, "Turn 1: print a word.", "Turn 2: print a word." and "Turn 3: print a word.", each drawn the same: under your message a box with rounded corners, a thin edge and a darker fill holding "Something went wrong" in light red, "Couldn't show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test"; the box is indented as the ${engine === 'claude' ? 'Bash' : 'bash'} row's words are, with a red dot at the left of its first line, and a thin line runs from that dot down to the green dot of the ${engine === 'claude' ? 'Bash' : 'bash'} row "echo after1" (after2, after3) under it. No box sits at the column's edge without a dot, and no ${engine === 'claude' ? 'Bash' : 'bash'} row has its line broken above its dot.${engine === 'claude' ? ' Above the message box a "Sign in to Claude Code" card and a yellow line about the folder not being trusted may show, as no program is signed in here and the step answered Claude Code\'s question with Cancel.' : ''}` });
+    expect: `A ${agent} conversation in a tab scrolled to its end: "Turn 2: print a word." and "Turn 3: print a word." whole, with the end of turn 1 above them, each turn drawn the same: under your message a box with rounded corners, a thin edge and a darker fill holding "Something went wrong" in light red, "Couldn't show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test"; the box is indented as the ${engine === 'claude' ? 'Bash' : 'bash'} row's words are, with a red dot at the left of its first line, and a thin line runs from that dot down to the green dot of the ${engine === 'claude' ? 'Bash' : 'bash'} row "echo after1" (after2, after3) under it, the line ending at that dot. No box sits at the column's edge without a dot, and no ${engine === 'claude' ? 'Bash' : 'bash'} row has its line broken above its dot.${engine === 'claude' ? ' No sign-in page over the conversation; a line about the folder not being trusted may show, as the step answered Claude Code\'s question about it with Cancel.' : ''}` });
   await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
 }
 
