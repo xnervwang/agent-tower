@@ -2640,6 +2640,9 @@
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
+  /* Where an MCP tool's question and what the second answer allows may wrap, as the panel's new look breaks a name
+     (claude-name-breaks.js). */
+  const NB = AGENT === 'Claude Code' && window.ClaudeNameBreaks ? window.ClaudeNameBreaks : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -6345,6 +6348,8 @@
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
+      /* What it allows may wrap where the panel breaks a name: after each "__" of an MCP tool's (NB.ruleNodes). */
+      if (p.k === 'b' && NB) s.replaceChildren(...NB.ruleNodes(document, p.t));
       if (p.title) s.title = p.title;
       /* A name longer than 30 characters is marked long: it then runs on with the words around it (claude-look.css). */
       if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';
@@ -6755,9 +6760,10 @@
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolNameOf(lines), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         /* An MCP tool's question is one run of words, which reads as it shows, the tool and its server in the editor's
-           font (O.mcpAsk). */
+           font (O.mcpAsk); the tool, and "from" with the server, each move whole to the next line (NB.mcpQuestion). */
         if (mcpAsk && !lines.headed && lines.label === 'Allow MCP tool') {
-          entry.heading.querySelector('.perm-label').replaceChildren('Allow MCP tool ', el('span', 'perm-mono', mcpAsk.tool), ' from ', el('span', 'perm-mono', mcpAsk.server), '?');
+          entry.heading.querySelector('.perm-label').replaceChildren(...(NB ? NB.mcpQuestion(document, mcpAsk.tool, mcpAsk.server)
+            : ['Allow MCP tool ', el('span', 'perm-mono', mcpAsk.tool), ' from ', el('span', 'perm-mono', mcpAsk.server), '?']));
           entry.heading.querySelector('.tool-name').hidden = true;
         }
         /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
