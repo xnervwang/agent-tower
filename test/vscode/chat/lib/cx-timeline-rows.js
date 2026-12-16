@@ -82,9 +82,11 @@ function handle(method, params, fake) {
 }
 
 /* Codex's conversations start the stand-in from now on: its node, its script, this file for the answers above, and
-   `env` for the stand-in besides. */
-async function useStandIn(call, env = {}) {
-  const channels = [{ name: 'Codex', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: __filename, ...env } }];
+   `env` for the stand-in besides, on channel `name`. The engine keeps one app-server per channel name and goes on
+   using one already running whatever the channel now says (src/engines/codex/index.js server), so a step whose
+   stand-in has settings of its own names its channel apart: under the name of an earlier step's, that one answers. */
+async function useStandIn(call, env = {}, name = 'Timeline stand-in') {
+  const channels = [{ name, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: __filename, ...env } }];
   return call(`await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global);
     return vscode.workspace.getConfiguration("agentTower.chat").get("codex.channels");`, channels);
 }
@@ -92,10 +94,11 @@ async function useStandIn(call, env = {}) {
 /* Codex's conversations start the program they started before the step: the setting goes back to its default. */
 const dropStandIn = (call) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => false);
 
-/* Opens a new Codex conversation in a tab and returns its page, or null; `env` goes to the stand-in. */
-async function codexPage(t, env) {
+/* Opens a new Codex conversation in a tab and returns its page, or null; `env` goes to the stand-in, on channel
+   `name` (useStandIn). */
+async function codexPage(t, env, name) {
   const { page, call, frameWith, sleep } = t;
-  await useStandIn(call, env);
+  await useStandIn(call, env, name);
   const before = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
   await sleep(1000);
@@ -703,7 +706,7 @@ async function galleryLive(t) {
   /* The stand-in sends the usage of the call that ran the script once `<go>.ran` is there, and the reply once
      `<go>.answer` is (test/fake-codex/gallery-run.js). */
   const go = path.join(folder, 'cx-tl-gallery-go');
-  const opened = await codexPage(t, { GALLERY_GO: go, GALLERY_IMAGE: image, LOOKS: '2' });
+  const opened = await codexPage(t, { GALLERY_GO: go, GALLERY_IMAGE: image, LOOKS: '2' }, 'Gallery stand-in');
   if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for a turn that looks at images from a script')) return;
   await opened.chat.fill('#input', galleryRun.LOOK_ASK);
   await opened.chat.press('#input', 'Enter');
