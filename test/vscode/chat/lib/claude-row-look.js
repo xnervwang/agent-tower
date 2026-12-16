@@ -161,7 +161,7 @@ async function run(t) {
       }
     }
     await shot('claude-row-look-00-narrow', { features: ['claude-row-column'], part: common.EDITOR,
-      expect: `A Claude Code conversation in a dark theme, its page about ${NARROW} pixels wide on the left, an empty group on the right. Near the bottom of the log: "Edit ${askName} expenses" with ${askName} in the link colour and "expenses" in small grey words after it, then "+1 -1" and a small arrow at the right end, its change under it; then the reply "${ROW.done}". No icon button at the end of any row; no Edit row without its folder.` });
+      expect: `A Claude Code conversation in a dark theme, its page about ${NARROW} pixels wide on the left, an empty group on the right. Near the bottom of the log: "Edit ${askName} expenses" with ${askName} in the link colour and "expenses" in small grey words after it, then "+1 −1" and a small arrow at the right end, its change under it; then the reply "${ROW.done}". No icon button at the end of any row; no Edit row without its folder.` });
 
     const wide = await sizeTo(WIDTH);
     check(Math.abs(wide - WIDTH) <= 2, `the chat's page is about ${WIDTH} pixels wide again`, wide);
@@ -198,7 +198,7 @@ async function run(t) {
           `${tag}: ${r ? r.tool : 'a call'}'s row has no state words and its arrow has no width and is not drawn`, r && { chev: r.chev, state: r.state });
       }
       check(!!read && !!read.dir && near(read.dir.right, read.content.right - 4), `${tag}: the Read's folder runs to the row's end, 4px short of it as the panel's`, read && { dir: read.dir, content: read.content });
-      check(!!edit && !!edit.chev && /^\+1 -1$/.test(edit.state.text) && near(edit.chev.box.width, 12) && near(edit.chev.box.left - edit.state.box.right, 3) && edit.chev.opacity === '1',
+      check(!!edit && !!edit.chev && /^\+1 \u22121$/.test(edit.state.text) && near(edit.chev.box.width, 12) && near(edit.chev.box.left - edit.state.box.right, 3) && edit.chev.opacity === '1',
         `${tag}: the Edit's arrow is drawn 3px after its counts`, edit && { state: edit.state, chev: edit.chev });
 
       /* Under the pointer the Read's arrow shows; the window's picture does not follow the pointer inside the page, so this
@@ -211,7 +211,7 @@ async function run(t) {
       await away();
 
       const opts = { features: ['claude-row-column'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. Your message's box, the dots and line down the left, the rows and the reply all start the same small distance from the page's left edge, the message box at the bottom as far in from both edges. In the log: a thinking row "Thinking" or "Thought for …" with a small arrow after its words; "Read report.py" with report.py in the link colour and a little heavier than "Read", then "src" in small grey words; "Bash List the source folder" with "List the source folder" a little heavier than "Bash", its box under it holding "$ ls src" and "report.py"; "Edit report.py src" with "+1 -1" at the right and a small arrow just after the counts, its change under it; then the reply "${ROW.done}". No arrow at the right end of the Read's or the Bash's row.` };
+        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. Your message's box, the dots and line down the left, the rows and the reply all start the same small distance from the page's left edge, the message box at the bottom as far in from both edges. In the log: a thinking row "Thinking" or "Thought for …" with a small arrow after its words; "Read report.py" with report.py in the link colour and a little heavier than "Read", then "src" in small grey words; "Bash List the source folder" with "List the source folder" a little heavier than "Bash", its box under it holding "$ ls src" and "report.py"; "Edit report.py src" with "+1 −1" at the right and a small arrow just after the counts, its change under it; then the reply "${ROW.done}". No arrow at the right end of the Read's or the Bash's row.` };
       if (which === DARK) await shot('claude-row-look-01-dark', opts);
       else await shot('claude-row-look-02-light', opts);
     }
