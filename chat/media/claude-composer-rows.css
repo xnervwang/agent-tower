@@ -22,3 +22,36 @@ body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
 body:not([data-agent="Codex"]) #tools {
   padding-top: 1px;
 }
+
+/* The sides of the text, as the panel's box has them: 11px in from the box's 1px edge at the left, so that the words
+   start 12px from its outer edge, and at the right 3px and the room of an 8px scroll bar, kept whether or not the
+   words scroll, so that they end 12px from it. The layer that marks the files picked with @ keeps the same room
+   (chat.js paintMarks gives it the scroll bar's width as --bar), and the placeholder is 11px in from either side, as
+   the panel's is. The scroll bar is the panel's: 8px wide and 10px from the text's ends, its thumb inset 2px with
+   corners of 4px; the standard scrollbar-color VS Code puts on the page would draw its own bar in place of this one. */
+body:not([data-agent="Codex"]) #input {
+  padding-left: 11px;
+  padding-right: 3px;
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) #input::-webkit-scrollbar {
+  width: 8px;
+}
+body:not([data-agent="Codex"]) #input::-webkit-scrollbar-track {
+  margin-block: 10px;
+}
+body:not([data-agent="Codex"]) #input::-webkit-scrollbar-thumb {
+  min-height: clamp(16px, 7vh, 24px);
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+body:not([data-agent="Codex"]) .input-marks {
+  padding-left: 11px;
+  padding-right: calc(3px + var(--bar, 0px));
+}
+body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
+  left: 11px;
+  right: 11px;
+}

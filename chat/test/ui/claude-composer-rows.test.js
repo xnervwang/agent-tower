@@ -7,8 +7,8 @@
  * The two rows of the message box of a Claude Code or OpenCode page (media/claude-composer-rows.css), spaced as the
  * Claude Code panel's new look spaces its own: the text 12px under the box's top edge and 10px over the row of buttons,
  * a row 41.5px high at the usual 13px; the row of buttons 1px under the text, 32px high with its 26px buttons. The @
- * marks and the placeholder sit where the text does; the sides are left as they were. The rules win over chat.css's,
- * and none reaches a Codex page.
+ * marks and the placeholder sit where the text does, at its sides too, which are the panel's (composer-sides.test.js).
+ * The rules win over chat.css's, and none reaches a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,15 +39,14 @@ test('the sheet comes after chat.css, and none of its rules reaches a Codex page
   assert.ok(!/@media/.test(CSS), 'no rule hides in an @media block');
 });
 
-test('the text 12px under the box\'s top edge and 10px over the buttons, the marks and the placeholder with it, its sides as they were', () => {
+test('the text 12px under the box\'s top edge and 10px over the buttons, the marks and the placeholder with it, at its sides too', () => {
   assert.equal(of(INPUT)['padding-top'], '12px');
   assert.equal(of(INPUT)['padding-bottom'], '10px');
   assert.equal(of(MARKS)['padding-top'], '12px', 'the layer that marks the files picked with @ laid out as the text is');
   assert.equal(of(MARKS)['padding-bottom'], '10px');
   assert.equal(of(HINT).top, of(INPUT)['padding-top'], 'the placeholder on the text\'s first line');
-  for (const s of [INPUT, MARKS, HINT]) {
-    assert.deepEqual(Object.keys(of(s)).filter((k) => /^(padding|padding-(left|right|inline.*)|left|right)$/.test(k)), [], `${s} leaves the sides to chat.css`);
-  }
+  /* The sides the panel's: the text and the marks 11px in at the left, the placeholder 11px in from either side. */
+  assert.deepEqual([of(INPUT)['padding-left'], of(MARKS)['padding-left'], of(HINT).left, of(HINT).right], ['11px', '11px', '11px', '11px']);
   /* chat.css's line of 1.5 and its least height: a row of one line 41.5px high at 13px, as the panel's. */
   const base = of('#input', CHAT_RULES);
   assert.equal(base['line-height'], '1.5');
