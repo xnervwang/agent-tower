@@ -5,7 +5,7 @@
 'use strict';
 /*
  * run.js --title-order: with Claude Code and Codex installed beside this extension, a text file's editor title bar has
- * their buttons and this extension's New Conversation button next to each other, in that order. VS Code sorts the
+ * their buttons and this extension's Agent Tower: Open button next to each other, in that order. VS Code sorts the
  * buttons (test/host/title-order.test.js says how); this run sees where they land. The window test's helper adds a
  * button with order 97, the order GitLens gives its buttons; this extension's button must come before it. Then, with
  * agentTower.chat.tabBarButton set to sidebar, this extension's Codex button (the one drawn with its packed Codex
@@ -16,7 +16,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const OURS = 'Agent Tower: New Conversation';
+const OURS = 'Agent Tower: Open';
+/* Its name, with the key that runs it after it when it has one. */
+const isOurs = (l) => l === OURS || l.startsWith(`${OURS} (`);
 const isClaude = (l) => /^Claude Code: Open\b/.test(l);
 const isCodex = (l) => /^Open Codex Sidebar\b/.test(l) || /^Codex Plus: /.test(l);
 const isOrdered = (l) => /^Stand-in: A Button With an Order\b/.test(l);
@@ -37,14 +39,14 @@ async function run(t) {
     const bar = document.querySelector('.editor-group-container.active .title .editor-actions');
     return bar ? [...bar.querySelectorAll('.action-item .action-label')].map((a) => a.getAttribute('aria-label') || a.title || '').filter(Boolean) : [];
   });
-  const shown = await until(async () => { const l = await labels(); return l.some((x) => x.startsWith(OURS)) && l.some(isClaude) && l.some(isCodex) && l.some(isOrdered) ? l : null; }, 30000);
+  const shown = await until(async () => { const l = await labels(); return l.some(isOurs) && l.some(isClaude) && l.some(isCodex) && l.some(isOrdered) ? l : null; }, 30000);
   const list = shown || await labels();
-  const claude = list.findIndex(isClaude), codex = list.findIndex(isCodex), ours = list.findIndex((x) => x.startsWith(OURS)), ordered = list.findIndex(isOrdered);
+  const claude = list.findIndex(isClaude), codex = list.findIndex(isCodex), ours = list.findIndex(isOurs), ordered = list.findIndex(isOrdered);
   check(claude >= 0 && codex === claude + 1 && ours === codex + 1 && ordered > ours,
-    'in a text file\'s title bar the Claude Code and Codex buttons and this extension\'s New Conversation button come one after another, in that order, all before a button that sets its own sort order', list);
+    'in a text file\'s title bar the Claude Code and Codex buttons and this extension\'s Agent Tower: Open button come one after another, in that order, all before a button that sets its own sort order', list);
   await sleep(300);
   await shot('title-order', { features: ['editor title buttons'],
-    expect: 'The right end of a text file\'s tab row: side by side, the Claude Code button (the Claude mark), the Codex button and this extension\'s New Conversation button (the OpenCode mark), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds, which sets its own sort order.',
+    expect: 'The right end of a text file\'s tab row: side by side, the Claude Code button (the Claude mark), the Codex extension\'s own button (its logo, a knot of interlaced loops, in white), this extension\'s Agent Tower: Open button (three small circles one above another joined by short lines, each with a long line to its right, like a list) and its New Codex Conversation in a Tab button (a knot of six interlaced loops in one grey), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds, which sets its own sort order.',
     part: '.editor-group-container.active .title .editor-actions' });
 
   /* The bar with the Agent Tower button opening the sidebar: each button's name, and whether it is drawn with this
