@@ -135,6 +135,8 @@ function readSizes() {
     spacing: t2 ? { row: head.clientWidth, margin: parseFloat(cs(t2).marginLeft), gap: cs(t1.parentElement).columnGap, container: cs(head).containerType,
       between: Math.round((t2.getBoundingClientRect().left - t1.getBoundingClientRect().right) * 10) / 10 } : null,
     text: contrast(cs(document.body).color), page: document.documentElement.clientWidth, side: { left: cs(card).paddingLeft, right: cs(card).paddingRight },
+    /* One pixel of the screen in the page's pixels: a window zoomed out lays a box's edges on the screen's pixels. */
+    px: 1 / window.devicePixelRatio,
     tabs, options,
     submit: submit ? { words: submit.textContent.replace(/\s+/g, ' ').trim(), off: submit.disabled, height: h(submit), weight: Number(sb.fontWeight), fill: rgba(sb.backgroundColor)[3],
       outline: sb.outlineStyle, edge: Math.max(...['Top', 'Right', 'Bottom', 'Left'].map((k) => (sb[`border${k}Style`] === 'none' ? 0 : rgba(sb[`border${k}Color`])[3]))) } : null,
@@ -203,7 +205,7 @@ async function run(t) {
       check(look.options.every((o) => !!o.mark && o.mark.width === 16 && o.mark.height === 16 && o.mark.onName),
         "each round button is 16px across, on its name's line", look.options.map((o) => o.mark));
       const b = look.submit;
-      check(b.off && /^Next question/.test(b.words) && near(b.height, 28, 0.5) && b.weight === 500 && b.fill > 0 && b.fill < 64 && b.outline === 'none' && b.edge === 0,
+      check(b.off && /^Next question/.test(b.words) && near(b.height, 28, Math.max(0.5, look.px)) && b.weight === 500 && b.fill > 0 && b.fill < 64 && b.outline === 'none' && b.edge === 0,
         'Next question, held while nothing is picked, is 28px high in a medium weight on a faint fill, with no edge and no dashed line', b);
       const wantSide = look.page >= 400 ? '12px' : '8px';
       check(look.side.left === wantSide && look.side.right === wantSide, `on a page ${look.page}px wide the card keeps ${wantSide} at its sides`, look.side);
