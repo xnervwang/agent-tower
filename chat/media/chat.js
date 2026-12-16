@@ -2978,16 +2978,20 @@
      ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
      (remarkRows). */
   const NEW_LOOK = !CH;
+  /* The row each card of a part that could not be drawn stands for, by the card (hideTurn). */
+  const cardRows = new WeakMap();
   /* The replies' texts that are remarks on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
-     one with a dot on the line of the calls (P.remarkPicks of the rows shown). */
+     one with a dot on the line of the calls (P.remarkPicks of the rows shown). A card is read as the row it hides, so
+     that it is a remark where that row would be one. */
   function remarkRows(shown) {
     const list = [];
     const rows = [];
-    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
-      if (n === earlierEl || !shown(n)) continue;
+    for (let at = log.firstElementChild; at; at = at.nextElementSibling) {
+      if (at === earlierEl || !shown(at)) continue;
+      const n = cardRows.get(at) || at;
       const e = nodes.get(n.dataset.id);
       const item = e && e.item;
-      list.push(n);
+      list.push(at);
       rows.push({ call: n.matches('.tool, .question'), reply: (item && item.replyId) || '', turn: item ? item.turn : undefined,
         remark: !!item && n.classList.contains('reply') && item.kind === 'text' && item.quiet !== true && !streaming(e) && P.remarkShape(item.text) });
     }
@@ -2999,7 +3003,7 @@
       && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
       && !(b.contains('focus-view') && n.classList.contains('focus-out'))
       && !(b.contains('cx-tl') && n.classList.contains('cx-unshown')) && !n.classList.contains('cx-in-banner')
-      /* A row that could not be drawn is hidden behind its card (turnBroke), and is no step of its turn's line. */
+      /* A row that could not be drawn is hidden behind its card (turnBroke), which takes its place on its turn's line. */
       && !n.classList.contains('turn-hidden');
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
@@ -3024,6 +3028,14 @@
     const remarks = AGENT === 'Codex' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
+      /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
+         lines are drawn, since that call may come after the card; on a Codex page it is a box at the column's edge. */
+      const hid = cardRows.get(n);
+      if (hid) {
+        const step = AGENT !== 'Codex' && hid.classList.contains('tl') && (!hid.classList.contains('reply') || remarks.has(n));
+        n.classList.toggle('tl', step);
+        n.classList.toggle('part-broken-step', step);
+      }
       const row = n.classList.contains('tl');
       if (before) next(before, row ? (n.classList.contains('reply') ? 'reply' : 'row') : '');
       before = n;
@@ -7513,9 +7525,10 @@
   }
   /* The broken row hidden, and its card in its place. As in the Claude Code panel's new look, where a part that could
      not be shown stays in its row: in place of a step of its turn's line (a call, or a reply's remark on the call after
-     it, which markLines marked .remark) the card is that step, with a red dot; in place of a reply's words it is a box
-     at the column's edge. A reply can throw only when its words are drawn, a frame after the update that brought it
-     drew the lines of the turns' steps, so they are drawn again without it. */
+     it) the card is that step, with a red dot; in place of a reply's words it is a box at the column's edge. markLines
+     tells the two apart each time it draws the lines (cardRows), since a reply is a remark only once its call has come,
+     which is often after its words threw. A reply can throw only when its words are drawn, a frame after the update
+     that brought it drew the lines of the turns' steps, so they are drawn again without it. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
     const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
@@ -7523,10 +7536,8 @@
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
     else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
-    const step = AGENT !== 'Codex' && !!first && first.el.classList.contains('tl')
-      && (!first.el.classList.contains('reply') || first.el.classList.contains('remark'));
-    broken.card.classList.toggle('tl', step);
-    broken.card.classList.toggle('part-broken-step', step);
+    if (first) cardRows.set(broken.card, first.el);
+    else { cardRows.delete(broken.card); broken.card.classList.remove('tl', 'part-broken-step'); }
     if (!resetting) keepQueuedLast();
     if (!resetting) markLines();
   }
