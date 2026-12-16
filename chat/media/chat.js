@@ -6318,6 +6318,8 @@
       if (!p.k) return document.createTextNode(p.t);
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
       if (p.title) s.title = p.title;
+      /* A name longer than 30 characters is marked long: it then runs on with the words around it (claude-look.css). */
+      if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';
       if (p.k === 'u' && places.length > 1) {
         s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, s); });
       }
@@ -10719,7 +10721,10 @@
     modelMenu.hidden = false;
     const room = dock.getBoundingClientRect();
     const pill = (modelSel.closest('.model-pill') || modelSel).getBoundingClientRect();
-    modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - 4, room.width - modelMenu.offsetWidth)))}px`;
+    /* Its left edge on the model button's, as the Claude Code panel's new look puts its model menu; on a Codex page 4px
+       to the left of it. */
+    const inset = AGENT === 'Codex' ? 4 : 0;
+    modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - inset, room.width - modelMenu.offsetWidth)))}px`;
     modelSel.setAttribute('aria-expanded', 'true');
     renderModelMenu();
     /* The row in use lit, on a Codex page Default while it is checked. */
