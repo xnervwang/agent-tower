@@ -34,6 +34,7 @@
  *                   cancels.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { helpers, frameWith } = require('./window');
 const refused = require('../helper/stand-in-turns/t5-signin-refused');
@@ -375,10 +376,14 @@ async function transcripts(t) {
     const row = info ? info.rows.find((r) => r[0] === 'Transcripts') : null;
     let real = folder;
     try { real = fs.realpathSync(folder); } catch (_) { /* as given */ }
-    const names = [projectName(folder), projectName(real)];
+    /* The folder as VS Code gives it to the engine, which starts the program in it: on Windows its drive letter is in
+       lower case, and the program names its folder of transcripts after it so (d--a-…, where the step's own path gives
+       D--a-…). */
+    const given = await call('return vscode.Uri.file(arg).fsPath;', folder).catch(() => folder);
+    const names = [...new Set([projectName(given), projectName(folder), projectName(real)])];
     const want = (name) => ['~', '.claude', 'projects', name].join(path.sep);
-    check(!!row && names.map(want).includes(row[1]) && path.dirname(o.transcript) === path.join(home, '.claude', 'projects', path.basename(path.dirname(o.transcript)))
-      && names.includes(path.basename(path.dirname(o.transcript))),
+    const kept = path.basename(path.dirname(o.transcript));
+    check(!!row && row[1] === want(kept) && path.dirname(o.transcript) === path.join(home, '.claude', 'projects', kept) && names.includes(kept),
     `the info box's Transcripts row names the folder of the session's transcript from the home folder: ${want(names[0])}`, { info, transcript: o.transcript, home });
     await shot('claude-transcripts-01-info', { features: ['claude-info-transcripts'], part: EDITOR,
       expect: `A Claude Code chat tab with the message "${o.words}" and the reply "${reply.REPLY}". Above the message box, opened from its "ℹ" button, a box of rows, each a grey label and its value; one of them is Transcripts with the value "${want(names[0])}" (it may wrap onto a second line in the box), starting with "~" and not with the home folder's full path, while Project above it is the folder's full path.` });
@@ -441,8 +446,13 @@ async function exportSession(t) {
     const saveAs = page.locator('.quick-input-widget input.input').first();
     const asked = await saveAs.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
     const offered = asked ? await saveAs.inputValue() : '';
-    const same = (a, b) => { try { return fs.realpathSync(a) === fs.realpathSync(b); } catch (_) { return path.resolve(a) === path.resolve(b); } };
-    check(!!closed && !!doc && /^\d{4}-\d{2}-\d{2}-\d{6}-turnt5-signin-reply-where-is-the-lantern\.txt$/.test(doc.name) && same(doc.dir, folder) && doc.text === text,
+    /* Windows names a folder whatever the case of its letters, and VS Code gives a document's folder with the drive
+       letter in lower case. */
+    const key = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+    const same = (a, b) => { try { return key(fs.realpathSync(a)) === key(fs.realpathSync(b)); } catch (_) { return key(path.resolve(a)) === key(path.resolve(b)); } };
+    /* The untitled editor ends its lines as VS Code's files.eol says, by default as the system does: \r\n on Windows. */
+    const inEditor = text.split('\n').join(os.EOL);
+    check(!!closed && !!doc && /^\d{4}-\d{2}-\d{2}-\d{6}-turnt5-signin-reply-where-is-the-lantern\.txt$/.test(doc.name) && same(doc.dir, folder) && doc.text === inEditor,
       'Save to file closes the dialog and opens the text in an untitled editor in the conversation\'s folder, named <date>-<time>-<first message>.txt', { doc, folder });
     check(asked && !!doc && offered.endsWith(doc.name), "and VS Code's Save As, which offers that name", { offered, doc: doc && doc.name });
     await shot('claude-export-03-save-as', { features: ['claude-export-session'],
