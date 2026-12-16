@@ -249,7 +249,8 @@ test("the command menu's Export session opens the dialog at once on a Claude Cod
   assert.equal(ex.opensAtOnce({ name: 'export', page: true }), false, 'only the panel\'s action');
   const PAGE_JS = read('media', 'chat.js');
   assert.match(PAGE_JS, /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/, 'only a Claude Code page has it');
-  assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && it\.page && \(!X\.takesWords\(it\.name, hostCommands\) \|\| \(EX && EX\.opensAtOnce\(it\)\)\)\) \{/);
+  assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && EX && EX\.opensAtOnce\(it\)\) \{\n(?:.*\n){5}\s*it\.run\(\);\n\s*return;\n\s*\}\n(?:\s*\/\*.*\*\/\n)\s*if \(menu\.kind === 'slash' && it\.page && !X\.takesWords\(it\.name, hostCommands\)\) \{/,
+    'it runs at once, before a command that takes words is put in the box');
   assert.match(PAGE_JS, /if \(EX && EX\.handles\(m\.type\)\) \{ EX\.onMessage\(m\); return; \}/);
   const codex = C.slashItems([], commands, 'export', { agentName: 'Codex' })[0];
   assert.deepEqual([codex.label, codex.name, codex.args], ['Export session', 'export', true], 'a Codex page puts /export in the box, and its host saves Markdown as before');

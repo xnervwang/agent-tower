@@ -10515,9 +10515,19 @@
       keepSlashOpen = true;
       return;
     }
-    /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow;
-       Claude Code's Export session opens its dialog at once, as its panel's does (claude-export.js). */
-    if (menu.kind === 'slash' && it.page && (!X.takesWords(it.name, hostCommands) || (EX && EX.opensAtOnce(it)))) {
+    /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
+       (claude-export.js); the box is left as it was before the slash. */
+    if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
+      input.value = input.value.slice(menu.token.end).replace(/^ /, '');
+      input.setSelectionRange(0, 0);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      it.run();
+      return;
+    }
+    /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
+    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
       /* The command runs here and leaves the box as it was before the slash. */
       const rest = input.value.slice(menu.token.end).replace(/^ /, '');
       input.value = rest;
