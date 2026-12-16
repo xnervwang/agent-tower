@@ -326,7 +326,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   };
   const MOVED = 'Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 3 Claude Code and 1 Codex conversations, '
     + '2 records of the supervisors and 5 other files.';
-  const STILL = 'Old Claude and Old Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.';
+  const STILL = 'Old Claude and Old Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code panel.';
   const SYNC = 'Settings Sync is on and syncs extensions, so uninstalling them here uninstalls them on your other machines signed in to the same account too.';
   const SSH = 'Uninstalling also puts Agent Tower in their place in remote.SSH.defaultExtensions.';
   const asked = (control) => control.state.said.filter((s) => s.message.startsWith('Agent Tower has copied over') || s.message.includes('remote.SSH.defaultExtensions lists'));
@@ -444,8 +444,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const [s] = asked(control);
     eq([s.message.split(` A backup`)[0], s.message.split(`${STAMP}. `)[1], s.buttons],
       ['Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 1 OpenCode conversation.',
-        'Old Core is still installed, and while it is, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.',
-        ['Uninstall It', 'Keep It for Now']], 'one of them alone is named in the singular');
+        'Old Core is still installed.',
+        ['Uninstall It', 'Keep It for Now']], 'one of them alone is named in the singular, and the core, whose list shows only what the others give it, says nothing of one');
+  }
+
+  /* Where the old list opens conversations, by which of them are installed. */
+  {
+    const opens = (...ids) => X.wording({ list: ids.map(([id, name]) => ({ id, name })), counts: {}, stamp: '', ssh: null, syncs: false }).message;
+    const C = ['xnervwang.claude-code-plus', 'Old Claude'], CX = ['xnervwang.codex-plus', 'Old Codex'], OC = ['xnervwang.opencode-agent-plus', 'Old OpenCode'];
+    const K = [CORE, 'Old Core'], CE = ['xnervwang.claude-code-extras', 'Older Claude'], CXE = ['xnervwang.codex-extras', 'Older Codex'];
+    const beside = 'a second conversation list sits beside Agent Tower\'s and opens conversations in';
+    eq([opens(OC, K), opens(CX, K), opens(C, CX, OC, K), opens(CXE, CE)], [
+      `Old OpenCode and Old Core are still installed, and while they are, ${beside} Old OpenCode's chat tabs.`,
+      `Old Codex and Old Core are still installed, and while they are, ${beside} the Codex panel.`,
+      `Old Claude, Old Codex, Old OpenCode and Old Core are still installed, and while they are, ${beside} the Claude Code and Codex panels and in Old OpenCode's chat tabs.`,
+      `Older Codex and Older Claude are still installed, and while they are, ${beside} the Claude Code and Codex panels.`,
+    ], 'OpenCode Agent Plus\'s list opens its own chat tabs, Claude Code Plus\'s the Claude Code panel and Codex Plus\'s the Codex panel, under their earlier ids too');
   }
 
   /* None installed, only Remote - SSH's list. */

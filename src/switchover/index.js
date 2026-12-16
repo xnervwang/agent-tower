@@ -153,6 +153,24 @@ function uninstallSyncs(vscode, sync, ids) {
   return ids.some((id) => !ignored.includes(lower(id)));
 }
 
+/*
+ * Where the conversations of the list the old extensions' core draws open: Claude Code Plus's in the Claude Code panel
+ * and Codex Plus's in the Codex panel, under their earlier ids too, and OpenCode Agent Plus's in its own chat tabs. The
+ * core, Agent Plus, has no conversations of its own, and alone it draws no list.
+ */
+const PANELS = Object.freeze([['Claude Code', ['xnervwang.claude-code-plus', 'xnervwang.claude-code-extras']], ['Codex', ['xnervwang.codex-plus', 'xnervwang.codex-extras']]]);
+const OWN_TABS = 'xnervwang.opencode-agent-plus';
+
+/* Where the old list opens conversations with `list` installed, as "the Claude Code and Codex panels and in OpenCode
+   Agent Plus's chat tabs"; '' when none of them gives it any. */
+function opensIn(list) {
+  const ids = list.map((x) => lower(x.id));
+  const panels = PANELS.filter(([, of]) => of.some((id) => ids.includes(id))).map(([name]) => name);
+  const places = panels.length ? [`the ${nameList(panels)} panel${panels.length > 1 ? 's' : ''}`] : [];
+  for (const x of list) if (lower(x.id) === OWN_TABS) places.push(`${x.name}'s chat tabs`);
+  return places.join(' and in ');
+}
+
 /* The notice's text and buttons for the old extensions installed (`list`, old-extensions found()), what came over
    (`counts`), the backup's `stamp`, the Remote - SSH setting `ssh` and whether the uninstall syncs. */
 function wording({ list, counts, stamp, ssh, syncs, home = '~' }) {
@@ -163,8 +181,9 @@ function wording({ list, counts, stamp, ssh, syncs, home = '~' }) {
   const sshIds = ssh && ssh.next ? ssh.old : [];
   if (list.length) {
     const names = nameList(list.map((x) => x.name));
-    const parts = [head, `${names} ${single ? 'is' : 'are'} still installed, and while ${single ? 'it is' : 'they are'}, a second conversation list `
-      + 'sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.'];
+    const opens = opensIn(list);
+    const still = `${names} ${single ? 'is' : 'are'} still installed`;
+    const parts = [head, opens ? `${still}, and while ${single ? 'it is' : 'they are'}, a second conversation list sits beside Agent Tower's and opens conversations in ${opens}.` : `${still}.`];
     if (syncs) parts.push(`Settings Sync is on and syncs extensions, so uninstalling ${single ? 'it' : 'them'} here uninstalls ${single ? 'it' : 'them'} `
       + 'on your other machines signed in to the same account too.');
     if (sshIds.length) parts.push(`Uninstalling also puts Agent Tower in ${single ? 'its' : 'their'} place in ${SSH_SETTING}.`);

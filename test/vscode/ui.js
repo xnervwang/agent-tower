@@ -5364,7 +5364,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!asked && asked.text.includes(MOVED) && sameList(asked.buttons, ['Uninstall Them', 'Keep Them for Now']) && /^\[[^\]]+\] /.test(asked.text),
         'after the reload one warning, starting with the time, says what came over, with Uninstall Them and Keep Them for Now', asked || await toasts());
       check(!!asked && /A backup of everything as it was is in .*\.agent-tower-migration[\\/]\d{4}-/.test(asked.text)
-        && asked.text.includes('Earlier Claude and Earlier Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s')
+        && asked.text.includes('Earlier Claude and Earlier Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s '
+          + 'and opens conversations in the Claude Code panel.')
         && asked.text.includes('Uninstalling also puts Agent Tower in their place in remote.SSH.defaultExtensions.') && !asked.text.includes('Settings Sync'),
       'it says where the backup is, that they are still installed, and that Remote - SSH\'s list changes too; this window has no Settings Sync, so nothing about it', asked && asked.text);
       check(!(await toasts()).some((t) => t.text.includes('installed beside Agent Tower')), 'the old warning about them is not given as well', await toasts());
@@ -5378,7 +5379,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const rec = readRecord();
       check(!!rec && (rec.gathers || []).length === 1 && !rec.done && !rec.answer, 'the record lists one gather, not the last one, and no answer yet', rec);
       await look('switchover-notice', { toasts: true, expect: `A warning notification at the bottom right that starts with a time in brackets and says "${MOVED}", then where the backup is, `
-        + 'that Earlier Claude and Earlier Core are still installed and a second conversation list sits beside Agent Tower\'s, and that uninstalling also puts Agent Tower '
+        + 'that Earlier Claude and Earlier Core are still installed and a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code panel, '
+        + 'and that uninstalling also puts Agent Tower '
         + 'in their place in remote.SSH.defaultExtensions. Buttons Uninstall Them and Keep Them for Now. No other notification about them. No text cut off.' },
       toastLoc('Agent Tower has copied over'));
       if (!asked) return;
