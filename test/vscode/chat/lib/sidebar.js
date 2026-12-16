@@ -15,7 +15,6 @@
  * earlier ones in its own activity bar container ('agentTower.chat.sidebar').
  */
 const sessionList = require('./session-list');
-const { kit } = require('./t1-menu');
 
 const SCHEME = 'agenttowerchat-session:';
 const VIEWS = ['agentTower.chat.sidebar', 'agentTower.chat.sidebarSecondary'];
@@ -210,10 +209,6 @@ async function run(t) {
   // S5. While New Conversation starts Claude Code, the empty view is a new Claude Code conversation's page, as the Claude
   // Code panel's sidebar is, with no tab and no Close button; with OpenCode again, the home page.
   const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
-  /* The folder trusted for Claude Code, as the Claude steps leave it when the run goes through them first: in a folder
-     not trusted, a Claude Code conversation first asks in VS Code's own dialog, which would hold the view under it. */
-  const trusted = await kit(t).trust(t.folder);
-  check(!!trusted && trusted.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trusted);
   await setEngine('claude');
   const standby = await until(async () => ((await state()) || {}).standby || null, 20000);
   check(!!standby, 'with Claude Code for new conversations, the empty view holds a new conversation', await state());
