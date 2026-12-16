@@ -3632,6 +3632,11 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('t3-replies-markdown')) await require('./lib/t3-replies-markdown').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-rows')) await require('./lib/t3-replies-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-paste')) await require('./lib/t3-replies-paste').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t3-replies-subagent')) await require('./lib/t3-replies-subagent').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('t3-replies-reload')) await require('./lib/t3-replies-reload').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
