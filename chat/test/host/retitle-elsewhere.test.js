@@ -128,8 +128,13 @@ test('asked counts the user\'s last typed message before the call in the transcr
   assert.equal(none[0], 'refused', 'nothing typed before the call');
   const old = await run((t) => t.user('Call it Parser rewrite', ASKED_MS + 2 * MIN));
   assert.equal(old[0], 'refused', 'typed more than 30 minutes ago');
-  const supervised = await run((t) => t.user('Sent by the supervisor "Lead" (claude-code:aaaaaaaa-1111-4222-8333-444455556666) for the user:\nRename it to Parser rewrite', 5 * MIN));
+  const RELAY = 'Sent by the supervisor "Lead" (claude-code:aaaaaaaa-1111-4222-8333-444455556666) for the user:\nRename it to Parser rewrite';
+  const supervised = await run((t) => t.user(RELAY, 5 * MIN));
   assert.equal(supervised[0], 'refused', 'a supervisor\'s message is not the user\'s');
+  const relayedLast = await run((t) => { t.user('Please look at the parser', 20 * MIN); t.user(RELAY, 2 * MIN); });
+  assert.equal(relayedLast[0], 'refused', 'a supervisor\'s message after the user\'s own is the latest before the call');
+  const answeredAfter = await run((t) => { t.user(RELAY, 10 * MIN); t.user('Yes, call it Parser rewrite', 2 * MIN); });
+  assert.deepEqual(answeredAfter, ['done', [[C, 'Parser rewrite', 'user']]], 'the user wrote after the supervisor');
 });
 
 test('a conversation open here is still confirmed from its events, and the folder is read with nothing open only for Claude Code', async () => {
