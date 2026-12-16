@@ -3905,6 +3905,9 @@ async function main() {
        no fill and no plus sign, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-whole-file.js). */
     if (!real && step('claude-whole-file')) await require('./lib/claude-whole-file').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* How big an edit's or a write's lines are by the width of the row's box, wide and narrow, a declined one smaller
+       when wide, on the stand-in claude program (lib/claude-diff-size.js). */
+    if (!real && step('claude-diff-size')) await require('./lib/claude-diff-size').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
