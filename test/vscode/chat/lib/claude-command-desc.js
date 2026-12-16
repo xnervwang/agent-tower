@@ -83,7 +83,7 @@ async function run(t) {
     }
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-command-desc]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-command-desc]'))), 'the message goes to the stand-in program', sentIn(log));
     const cardSaying = (words) => until(async () => { const x = await f.evaluate(readDesc); return x && x.words === words ? x : null; }, 30000, 300);
     const allowFirst = async () => {
       await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();

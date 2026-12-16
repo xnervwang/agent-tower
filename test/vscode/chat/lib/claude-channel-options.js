@@ -79,7 +79,7 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', o.id)) return;
     const went = await k.send(f, logs.Work, ask(FIRST));
     const first = await answered(f, FIRST);
-    check(went && sentIn(logs.Work).includes(ask(FIRST)) && !!first && !first.shown && first.width === 0,
+    check(went && !!(await k.readIn(logs.Work, (w) => w === ask(FIRST))) && !!first && !first.shown && first.width === 0,
       'the message goes to the program of the Work channel, which answers it, and with one channel the page has no channel button',
       { work: sentIn(logs.Work), page: first || await f.evaluate(readChannel) });
     const startsBefore = startsIn(logs.Work).length;
@@ -125,7 +125,7 @@ async function run(t) {
     const sentBefore = { Bare: sentIn(logs.Bare).length, Far: sentIn(logs.Far).length, Work: sentIn(logs.Work).length };
     const went2 = await k.send(f, logs.Other, ask(LAST));
     const last = await answered(f, LAST);
-    check(went2 && sentIn(logs.Other).includes(ask(LAST)) && startsIn(logs.Other).length >= 1 && !!last && !last.shown
+    check(went2 && !!(await k.readIn(logs.Other, (w) => w === ask(LAST))) && startsIn(logs.Other).length >= 1 && !!last && !last.shown
       && sentIn(logs.Bare).length === sentBefore.Bare && sentIn(logs.Far).length === sentBefore.Far && sentIn(logs.Work).length === sentBefore.Work,
     'the next message starts the program on Other, which answers it, none going to Work, Bare or Far, and still no channel button',
     { other: sentIn(logs.Other), starts: startsIn(logs.Other).length, before: sentBefore, page: last || await f.evaluate(readChannel) });

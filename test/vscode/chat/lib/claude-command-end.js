@@ -133,7 +133,7 @@ async function run(t) {
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
 
     const went = await k.send(f, log, `${TURN} long notes`);
-    check(went && sentIn(log).some((w) => w.startsWith(TURN)), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith(TURN))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(async () => { const y = await f.evaluate(readEnd); return y && y.row && y.text === END.long ? y : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to run the long line, and the card holds it with a row under it', first || await f.evaluate(readEnd))) return;
 

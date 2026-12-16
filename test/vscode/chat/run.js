@@ -4389,6 +4389,16 @@ async function main() {
     /* How an edit's or a write's call ended and the caret after it as one button that folds the row's change, "Declined,
        diff", in a dark, a light and both high contrast themes, on the stand-in claude program (lib/claude-ended-fold.js). */
     if (!real && step('claude-ended-fold')) await require('./lib/claude-ended-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* How a Claude Code page's call rows draw a long line of their change, as the Claude Code panel's new look draws it:
+       wrapped whole on a page 393 pixels wide, the rows it wraps onto 2 columns past its indent, an unchanged one on one
+       row; cut on a page 346 pixels wide with "… N more characters" after it, Show more and Open diff under the lines, in
+       a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-long-lines.js). */
+    if (!real && step('claude-long-lines')) await require('./lib/claude-long-lines').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* What one step can leave to the next: a message the page shows before the program has read it, which a check of
+       what the program read waits for, and a file left open beside the chat, which goes with the next message unless
+       its tabs are closed, found by a path whose drive letter can differ in case from the tab's, on the stand-in claude
+       program (lib/claude-step-leftovers.js). */
+    if (!real && step('claude-step-leftovers')) await require('./lib/claude-step-leftovers').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The cost on a Claude Code page's Edit and Write rows: the count the program gives once each call is allowed, as
        Claude Code Plus writes it on the line over the call, none on a Read's, the turn's on the reply's; the line wrapped
        between its figures 346 and 393 pixels wide, in a dark, a light and a high contrast theme, on the stand-in claude

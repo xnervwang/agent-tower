@@ -293,7 +293,7 @@ async function run(t) {
     await rowIn('item 1', 'list', (x) => x.rows === 6);
     await page.mouse.move(5, 5);
     await shot('claude-diff-cap-03-row-dark', { features: ['claude-diff-cap'], part: C.EDITOR,
-      expect: 'In the conversation the row "Write list.txt" with "+24" at its right, open: six lines "item 1" to "item 6" with their numbers 1 to 6 at the left, and under them, small and grey, "18 more lines" with a chevron pointing down; under it the row "Edit plan.txt" open to its first lines ("step two", the removed "step three", then "part 1" onward) and "N more lines" under them. Not: all 24 lines of the list, a scroll bar beside the lines, or the other lines\' text showing.' });
+      expect: 'In the conversation the row "Write list.txt" with "+24" at its right, open: six lines "item 1" to "item 6" with their numbers 1 to 6 at the left, and under them, small and grey, "18 more lines" with a chevron pointing down and "Open diff" underlined at the far right; under it the row "Edit plan.txt" open to its first lines ("step two", the removed "step three", then "part 1" onward) and "N more lines" under them. Not: all 24 lines of the list, a scroll bar beside the lines, or the other lines\' text showing.' });
 
     // DC4. The Edit's row: 10 lines in a wide box, all of them on the button, 6 once the page narrows.
     await f.evaluate(bringIn, 'part 1');
@@ -315,7 +315,7 @@ async function run(t) {
       check(!!n && n.rows === 6 && n.buttons[0].text === `${total - 6} more lines`, 'once the page narrows the box under 448px, the row shows its first 6 lines', n && { width: n.width, rows: n.rows, buttons: n.buttons });
       await page.mouse.move(5, 5);
       await shot('claude-diff-cap-04-row-narrow', { features: ['claude-diff-cap'], part: C.EDITOR,
-        expect: `The chat narrowed beside an empty editor group. The row "Edit plan.txt", open: six lines, the removed "step three" and "part 1" to "part 5" added, and under them, small and grey, "${total - 6} more lines" with a chevron down. Not: more than six lines, or a scroll bar beside them.` });
+        expect: `The chat narrowed beside an empty editor group. The row "Edit plan.txt", open: six lines, the removed "step three" and "part 1" to "part 5" added, and under them, small and grey, "${total - 6} more lines" with a chevron down and "Open diff" underlined at the right. Not: more than six lines, or a scroll bar beside them.` });
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     }
   } finally {

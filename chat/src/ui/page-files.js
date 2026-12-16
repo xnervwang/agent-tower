@@ -101,6 +101,9 @@ const STYLES = Object.freeze([
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
      replaces. */
   ['media', 'claude-diff-fold.css'],
+  /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
+     claude-diff-fold.css, whose rules for its lines it adds to. */
+  ['media', 'claude-line-cut.css'],
   /* The icon of the button at the right of a write's row that opens its whole text, after claude-row-look.css, whose
      button it is. */
   ['media', 'claude-write-open.css'],
@@ -229,6 +232,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
+  /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
+  ['media', 'claude-line-cut.js'],
   ['media', 'claude-diff-fold.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-odd.js'],

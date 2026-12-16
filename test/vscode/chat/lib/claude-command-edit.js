@@ -123,7 +123,7 @@ async function run(t) {
     const box = f.locator(BOX);
     const ask = async (words, what) => {
       const went = await k.send(f, log, `[turn:claude-command-edit] ${words}`);
-      check(went && sentIn(log).some((w) => w.startsWith(`[turn:claude-command-edit] ${words}`)), `the message for ${what} goes to the stand-in program`, sentIn(log));
+      check(went && !!(await k.readIn(log, (w) => w.startsWith(`[turn:claude-command-edit] ${words}`))), `the message for ${what} goes to the stand-in program`, sentIn(log));
       return until(async () => { const x = await f.evaluate(readEdit); return x && x.attrs.role === 'textbox' ? x : null; }, 30000, 300);
     };
     const idle = () => until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);

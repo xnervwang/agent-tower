@@ -92,7 +92,7 @@ async function run(t) {
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
 
     const went = await k.send(f, log, `${TURN} tall=3000 mid=200`);
-    check(went && sentIn(log).some((w) => w.startsWith(TURN)), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith(TURN))), 'the message goes to the stand-in program', sentIn(log));
     /* A card read once the page has laid it out for the blocks under it as they are, or as last read. */
     const settled = async (ok) => (await until(async () => { const y = await f.evaluate(readView); return ok(y) && near(y.viewSet, panelView(y)) ? y : null; }, 5000, 200))
       || await f.evaluate(readView);

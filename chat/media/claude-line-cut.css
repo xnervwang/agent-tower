@@ -1,0 +1,81 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The lines of an edit's or a write's change on its call row on a Claude Code or OpenCode page, as the Claude Code
+   panel's new look lays out their text (claude-line-cut.js). After chat.css, claude-whole-file.css and
+   claude-diff-fold.css, whose rules for the row's lines these add to. A Codex page keeps its own. */
+
+/* A line's text: the rows it wraps onto 2 columns past its indent (--hang, which the page sets on each line); a whole
+   number of columns wide and half a column more, which may reach into the 8px after it; a tab two columns wide. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows {
+  tab-size: 2;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-text {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(round(down, 100% - (var(--digits) + 3) * 1ch, 1ch) + .5ch);
+  padding-left: calc((var(--hang, 0) + 2) * 1ch);
+  text-indent: calc((var(--hang, 0) + 2) * -1ch);
+}
+/* A whole file's place of a sign is one and a half columns (claude-whole-file.css). */
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows.whole-file .diff-text {
+  width: calc(round(down, 100% - (var(--digits) + 1.5) * 1ch, 1ch) + .5ch);
+}
+/* An unchanged line of an edit stays on one row, cut with an ellipsis. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows:not(.whole-file) .d-ctx > .diff-text {
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+/* What a long line has cut off its start and its end, in the chat's font at the meta size and the quiet ink, never
+   broken; the end's words go on a row of their own when they do not fit after the line, and a click on them opens the
+   change (claude-diff-fold.js opens). */
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-cut {
+  color: var(--cc-quiet);
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  white-space: nowrap;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-cut-end {
+  display: inline-block;
+  text-indent: 0;
+  white-space: normal;
+  cursor: pointer;
+}
+
+/* Open diff at the right of the buttons under the lines, as the panel's: in the quiet ink, underlined in it at 75%
+   2px under the words, the read ink under the pointer; in a high contrast theme in the read ink, underlined in it. The
+   row's own Open diff does not show while it does. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open {
+  margin-left: auto;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cc-quiet);
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+  user-select: none;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open:hover {
+  color: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open:focus-visible {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open {
+  color: var(--cc-primary);
+  text-decoration-color: currentColor;
+}
+body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff > .diff-foot > .diff-foot-open) > .tool-head > .tool-act.tool-open-diff {
+  display: none;
+}
