@@ -2173,6 +2173,30 @@
   const TOOL_STATE_WORDS = { running: 'Running…', done: '', error: '', aborted: 'Stopped' };
   const CHILD_STATE_WORDS = { running: 'Running…', done: 'Finished', stopped: 'Stopped', failed: 'Failed' };
   const KEYS = { allowOnce: '1', allowSession: '2', deny: '3' };
+  /* Claude Code's request card as the Claude Code panel's new look draws a file's change, its place menu, and Enter
+     answering it (claude-request-card.js). The host says what a review in the diff tab left of a change ('diffReview'),
+     kept by request until the request is answered. */
+  const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  const diffReviews = new Map();
+  if (RC) {
+    window.addEventListener('message', (e) => {
+      const r = RC.reviewOf(e.data);
+      if (!r) return;
+      diffReviews.set(r.requestId, r);
+      for (const x of nodes.values()) if (x.item && x.item.kind === 'permission' && x.item.requestId === r.requestId) fill(x, x.item);
+    });
+    /* Before the message box sees it, as the panel's card takes Enter while the box is empty. */
+    document.addEventListener('keydown', (e) => {
+      if (!RC.entersAnswer(e, { active: document.activeElement, box: input, body: document.body, listOpen: !!menu })) return;
+      const entry = openPermission();
+      if (!entry || entry.approvalCard || entry.el.classList.contains('folded')) return;
+      const b = RC.highlighted(entry.decide);
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      answer(entry, b.dataset.decision);
+    }, true);
+  }
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -2945,9 +2969,16 @@
           other.name = name(f.otherKey);
           other.placeholder = 'Other';
           other.setAttribute('aria-label', f.otherLabel || 'Your own answer');
-          other.addEventListener('input', () => { pick.checked = !!other.value.trim(); });
+          other.addEventListener('input', () => { if (!entry.ccTabs) pick.checked = !!other.value.trim(); });
           pick.addEventListener('change', () => { if (pick.checked) other.focus(); });
           row.append(el('span', 'q-num', String(f.options.length + 1)), pick, other);
+          /* On the Claude Code panel's new look Other is a choice named Other, as the others are; picked, it opens the
+             box for the answer under its name, and it is answered once the box has words. */
+          if (entry.ccTabs) {
+            other.placeholder = 'Type your answer…';
+            row.insertBefore(el('span', 'q-other-name', 'Other'), other);
+            pick.otherBox = other;
+          }
           box.append(row);
           inputs.push(pick, other);
         } else if (f.otherKey) {
@@ -3002,9 +3033,10 @@
     }
     entry.inputs = inputs;
     /* Submit looks idle, as Claude Code draws it, until a choice is picked or a box has text; a yes-or-no counts as answered. */
-    const filled = (list) => !list.length || list.some((i) => (i.dataset.bool ? true : i.type === 'radio' || i.type === 'checkbox' ? i.checked : !!i.value.trim()));
+    const filled = (list) => !list.length || list.some((i) => (i.dataset.bool ? true : i.type === 'radio' || i.type === 'checkbox' ? i.checked && !(i.otherBox && !i.otherBox.value.trim()) : !!i.value.trim()));
     const answered = () => filled(inputs);
     if (cc && boxes.length > 1) pageQuestions(entry, boxes, (item.fields || []).map((f, n) => askedWords(f).header || `Q${n + 1}`), (n) => filled([...boxes[n].querySelectorAll('input')]));
+    else if (cc && entry.ccTabs && boxes.length === 1) oneQuestionTab(entry, askedWords((item.fields || [])[0] || {}).header);
     const paint = () => { entry.submit.classList.toggle('idle', !answered()); if (entry.paintPages) entry.paintPages(); };
     entry.form.addEventListener('input', paint);
     entry.form.addEventListener('change', paint);
@@ -3046,7 +3078,10 @@
       return t;
     });
     tabs.append(...tabList);
-    entry.form.prepend(tabs);
+    /* The Claude Code panel's new look has no title over the headers: they are the card's first row, beside its fold
+       and cancel buttons. */
+    if (entry.ccTabs && entry.askHead) entry.askHead.insertBefore(tabs, entry.askTitle);
+    else entry.form.prepend(tabs);
     entry.qCount = el('span', 'q-count');
     entry.actions.prepend(entry.qCount);
     entry.qPage = 0;
@@ -3088,7 +3123,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => { if (entry.qPage === from && !entry.sent) show(from + 1); }, 300);
     });
-    entry.form.addEventListener('keydown', (e) => {
+    (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (e.target && e.target.matches && e.target.matches('input[type="text"], textarea')) return;
       const n = entry.qPage + (e.key === 'ArrowRight' ? 1 : -1);
@@ -3098,6 +3133,16 @@
       show(n);
     });
     show(0);
+  }
+  /* One question on Claude Code's card in the panel's new look: its header alone heads the card, beside the fold and
+     cancel buttons, and the question is read under it. */
+  function oneQuestionTab(entry, header) {
+    if (!entry.askHead || !header) return;
+    const tabs = el('div', 'q-tabs q-tabs-one');
+    const t = el('span', 'q-tab q-tab-one');
+    t.append(el('span', 'q-tab-label', header));
+    tabs.append(t);
+    entry.askHead.insertBefore(tabs, entry.askTitle);
   }
 
   /* An answered question's row, as the Claude Code panel's new look draws it: its time
@@ -3137,6 +3182,9 @@
   function ccAskCard(entry) {
     entry.ccAsk = true;
     entry.el.classList.add('cc-ask');
+    /* A Claude Code page in the new look heads the card with the questions' headers (pageQuestions, oneQuestionTab). */
+    entry.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;
+    entry.el.classList.toggle('cc-tabs', entry.ccTabs);
     entry.askHead = el('div', 'q-card-head');
     entry.askTitle = el('span', 'q-card-title');
     const fold = el('button', 'q-card-fold');
@@ -5461,10 +5509,62 @@
     entry.boxes.hidden = !parts.length;
   }
 
+  /* How Claude Code's edit or write request `entry` shows its change (RC.fileCard), worked out again only when the
+     request, its change, the review of its diff tab or Show Claude's version changed. */
+  function fileCardOf(entry, req, change) {
+    const review = diffReviews.get(entry.item.requestId) || null;
+    const claudes = !!entry.claudes;
+    const m = entry.fileMemo;
+    if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes) return m.out;
+    const out = RC.fileCard(req, change, review, claudes, inFolder);
+    entry.fileMemo = { req, change, review, claudes, out };
+    return out;
+  }
+  /* The lines RC.fileCard gives a file's request, over its change: its folder with, for a write, what it does to the
+     file and then the lines added and removed (for an edit those at the right of the folder); and under it what a
+     review in the diff tab rejected, with Show or Hide Claude's version. */
+  function paintFileCard(entry, file) {
+    if (!file) {
+      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; }
+      return;
+    }
+    if (!entry.fileLine) {
+      entry.fileLine = el('div', 'cc-file-line');
+      entry.fileDir = el('span', 'cc-file-dir');
+      entry.fileEffect = el('span', 'cc-file-effect');
+      entry.fileLine.append(entry.fileDir, entry.fileEffect);
+      entry.fileNote = el('div', 'cc-file-note');
+      entry.fileNoteText = el('span');
+      entry.fileVersion = el('button', 'cc-file-version');
+      entry.fileVersion.type = 'button';
+      entry.fileVersion.addEventListener('click', (e) => {
+        e.stopPropagation();
+        entry.claudes = !entry.claudes;
+        if (entry.item) fill(entry, entry.item);
+      });
+      entry.fileNote.append(entry.fileNoteText, entry.fileVersion);
+      entry.cardDiff.before(entry.fileLine, entry.fileNote);
+    }
+    entry.fileLine.hidden = false;
+    entry.fileLine.classList.toggle('has-words', !!file.effect);
+    put(entry.fileDir, file.folder);
+    entry.fileDir.title = (entry.item && entry.item.request && entry.item.request.path) || '';
+    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []), ...RC.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
+    entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
+    entry.fileEffect.hidden = !said.length;
+    put(entry.fileNoteText, file.note);
+    entry.fileNote.hidden = !file.note;
+    put(entry.fileVersion, file.version);
+    entry.fileVersion.hidden = !file.version;
+    entry.path.hidden = true;
+    entry.what.hidden = true;
+  }
+
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
      end an arrow that opens the list of each rule and folder in full under it. */
-  /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place
-     and Left or Right on the answer change it, as on Claude Code's panel; the place chosen is kept for the next request. */
+  /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
+     or on the arrow, opens the menu of those places, and Left or Right on the answer changes it, as on Claude Code's
+     panel; the place chosen is kept for the next request. */
   function putGrant(entry, grant) {
     const b = entry.decide[1];
     const places = entry.places || [];
@@ -5479,10 +5579,15 @@
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
       if (p.title) s.title = p.k === 'u' && places.length > 1 ? `${p.title}\n${PLACE_KEYS}` : p.title;
       if (p.k === 'u' && places.length > 1) {
-        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); turnPlace(entry, 1); });
+        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, s); });
       }
       return s;
     }));
+    if (places.length > 1 && RC) {
+      more.title = 'Where this is saved';
+      more.classList.add('opens-places');
+      more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, words.querySelector('.perm-place') || more); });
+    }
     b.replaceChildren(words, more);
     if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
     else b.removeAttribute('aria-description');
@@ -5493,12 +5598,25 @@
   function keptPlace() {
     try { return window.localStorage.getItem(PLACE_KEY) || ''; } catch (_) { return ''; }
   }
-  /* Moves the grant of open request `entry` to the place `step` away and keeps the choice for the next request. */
-  function turnPlace(entry, step) {
+  /* Moves the grant of open request `entry` to the place `step` away, or to place `to` when it gives one, and keeps
+     the choice for the next request. */
+  function turnPlace(entry, step, to) {
     if (!entry || !entry.item || entry.item.decision || entry.sent || !(entry.places || []).length) return;
-    entry.place = P.stepPlace(entry.place, step, entry.places);
+    entry.place = to && entry.places.includes(to) ? to : P.stepPlace(entry.place, step, entry.places);
     try { window.localStorage.setItem(PLACE_KEY, entry.place); } catch (_) { /* no storage */ }
     fill(entry, entry.item);
+  }
+  /* The menu of the places open request `entry` may keep its grant in, under `anchor` (RC.openPlaceMenu); once closed,
+     the second answer has the focus again. Without the menu's file, a click goes to the next place. */
+  function openPlaces(entry, anchor) {
+    if (!entry || !entry.item || entry.item.decision || entry.sent) return;
+    if (!RC) { turnPlace(entry, 1); return; }
+    entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
+      onPick: (to) => turnPlace(entry, 0, to),
+      onClose: () => {
+        entry.placeMenu = null;
+        if (entry.item && !entry.item.decision && entry.decide[1] && !entry.decide[1].hidden) entry.decide[1].focus();
+      } });
   }
   function paintGrant(entry) {
     const b = entry.decide[1];
@@ -5603,6 +5721,9 @@
         const review = AGENT === 'Claude Code' ? P.codeReview(item) : null;
         const named = own || (review && review.head) || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : callName(item);
+        /* Several questions waiting are "N questions" on the row, as the Claude Code panel's new look names them. */
+        const askedMany = asking && NEW_LOOK && AGENT === 'Claude Code' && asked && asked.item ? (asked.item.fields || []).length : 0;
+        if (askedMany > 1) entry.name.textContent = `${askedMany} questions`;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
@@ -5766,11 +5887,11 @@
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
         /* A Claude Code page asks as the Claude Code panel's new look asks: "Allow this bash command?" for a command,
-           "Make this edit to <file>?" for an edit, its file named once. */
+           "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once. */
         if (NEW_LOOK && AGENT === 'Claude Code' && !decided && !lines.headed) {
           const tool = String(req.tool || '');
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
-          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
+          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
@@ -5828,7 +5949,8 @@
           }
           const grant = decided ? null : P.allowLabel(req, AGENT, entry.places.length ? entry.place : '');
           const words = grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project';
-          if (NEW_LOOK && grant && grant.parts) putGrant(entry, grant);
+          /* All edits and deletes for this session alone is plain words on the panel, with no place to choose. */
+          if (NEW_LOOK && grant && grant.parts && !(RC && RC.plainGrant(req))) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
           paintGrant(entry);
@@ -5842,8 +5964,15 @@
         /* The row of a plan call names the plan its request brings (planRow). */
         if (typeof req.plan === 'string' && call && call.item && call.item.kind === 'tool' && entry.planRowFor !== req.plan) { entry.planRowFor = req.plan; fill(call, call.item); }
         const change = decided ? null : item.change || (call && call.item && call.item.change) || null;
-        if (entry.change !== change) { entry.change = change; drawChange(entry.cardDiff, change); }
-        entry.cardDiff.hidden = !change;
+        /* A Claude Code edit or write, in the new look: its folder, what it does to the file, and what a review in its
+           diff tab left of it (fileCardOf). */
+        if (decided) { diffReviews.delete(item.requestId); if (entry.placeMenu) entry.placeMenu.close(); }
+        const file = RC && NEW_LOOK && !decided ? fileCardOf(entry, req, change) : null;
+        const shown = file ? file.change : change;
+        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown); }
+        entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
+        entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
+        paintFileCard(entry, file);
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
         entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
