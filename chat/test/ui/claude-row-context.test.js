@@ -188,3 +188,32 @@ test("the row's count of unchanged lines is drawn as the panel's: quiet words be
   assert.ok(!/perm-diff|cc-card/.test(css), "the request card's count is left as it is");
   assert.ok(at('chat.css') >= 0 && at('chat.css') < at('claude-row-context.css'), 'after chat.css, whose rules for the row it replaces');
 });
+
+test("a Claude Code Edit's row keeps the change of its own strings while its request waits and after a declined call, as the panel's row does; its result numbers it", () => {
+  const BEFORE = '[project]\nname = "expense-tracker"\nversion = "0.4.0"\nrequires-python = ">=3.9"\n';
+  const AFTER = BEFORE.replace('0.4.0', '0.5.0');
+  const ask = (engine, tool, input, result) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 't1' }, 1);
+    s = vm.reduce(s, { type: 'toolCall', id: 'c1', name: tool, input }, 2);
+    s = vm.reduce(s, { type: 'permission', requestId: 'p1', toolId: 'c1', request: { kind: 'edit', tool, path: '/w/pyproject.toml', diff: { path: '/w/pyproject.toml', before: BEFORE, after: AFTER } } }, 3);
+    const asked = { call: s.items.find((it) => it.kind === 'tool'), perm: s.items.find((it) => it.kind === 'permission') };
+    if (result) s = vm.reduce(s, { type: 'toolResult', id: 'c1', ...result }, 4);
+    return { ...asked, done: s.items.find((it) => it.kind === 'tool') };
+  };
+  const input = { file_path: '/w/pyproject.toml', old_string: 'version = "0.4.0"', new_string: 'version = "0.5.0"' };
+  const waiting = ask('claude', 'Edit', input);
+  assert.deepEqual(short(waiting.call.change.rows), ['-:version = "0.4.0"', '+:version = "0.5.0"'], 'its own strings, unnumbered, while the request waits');
+  assert.deepEqual(short(waiting.perm.change.rows).slice(0, 3), ['1:[project]', '2:name = "expense-tracker"', '-3:version = "0.4.0"'], "the request keeps the whole file's change for View diff");
+  const declined = ask('claude', 'Edit', input, { content: 'The user doesn\'t want to proceed with this tool use.', isError: true, outcome: 'declined' });
+  assert.deepEqual(short(declined.done.change.rows), ['-:version = "0.4.0"', '+:version = "0.5.0"'], 'and after the call is declined');
+  const patch = patchOf('Edit', { filePath: '/w/pyproject.toml', structuredPatch: [{ oldStart: 1, oldLines: 4, newStart: 1, newLines: 4,
+    lines: [' [project]', ' name = "expense-tracker"', '-version = "0.4.0"', '+version = "0.5.0"', ' requires-python = ">=3.9"'] }] });
+  const ran = ask('claude', 'Edit', input, { content: 'updated', isError: false, display: { patch } });
+  assert.deepEqual(short(RX.rowContext(ran.done.change).rows), ['2:name = "expense-tracker"', '-3:version = "0.4.0"', '+3:version = "0.5.0"', '4:requires-python = ">=3.9"'],
+    "once its result gives the lines numbered as in the file, those, one on each side");
+  const other = ask('opencode', 'edit', { filePath: '/w/pyproject.toml', oldString: 'version = "0.4.0"', newString: 'version = "0.5.0"' });
+  assert.equal(other.call.change, other.perm.change, "another agent's call still shows the whole file's change, numbered");
+  const write = ask('claude', 'Write', { file_path: '/w/pyproject.toml', content: AFTER });
+  assert.equal(write.call.change, write.perm.change, "and so does a Claude Code Write, which has no strings of its own");
+});

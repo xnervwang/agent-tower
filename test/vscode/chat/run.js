@@ -3852,6 +3852,10 @@ async function main() {
        one not applied, and a reply's code block in the same colours, in a dark and a light theme, on the stand-in claude
        program (lib/claude-row-diff.js). */
     if (!real && step('claude-row-diff')) await require('./lib/claude-row-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The unchanged lines an edit's or a write's row shows around its change, one on each side and a count of those left
+       out between two changes, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-row-context.js). */
+    if (!real && step('claude-row-context')) await require('./lib/claude-row-context').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -2254,8 +2254,10 @@ function reduce(s, ev, now) {
       if (asking) s = replace(s, asking, { permissionItem: r.id });
       if (diff && typeof diff === 'object') {
         s = rememberDiff(s, ev.requestId, diff);
-        /* The call's row shows the whole file's change, with line numbers, in place of what its input alone tells. */
-        if (callId && whole) s = replace(s, callId, { change: whole });
+        /* The call's row shows the whole file's change, with line numbers, in place of what its input alone tells; a
+           Claude Code Edit's row keeps the change of its own strings, as the Claude Code panel's row does until the
+           call's result numbers it (changeOfPatch), and after a declined or failed call that gives none. */
+        if (callId && whole && !editChange) s = replace(s, callId, { change: whole });
       }
       return settle(s);
     }
