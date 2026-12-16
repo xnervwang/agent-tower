@@ -1,0 +1,69 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rows' corners, the sections and the foot of a Claude Code or OpenCode page's command menu, as the Claude Code
+   panel's new look draws its own:
+   - a row's corners of 4px (--corner-radius-small), lit or not;
+   - a section's name 12px in from the list's left (--keyline), 4px over its words and 3px under them, on the menu's
+     line, 5px more than the rows' text size; in the menu's quiet ink, the theme's description colour in a high
+     contrast theme;
+   - between two sections a line of its own in the page's hairline, 4px under the last row of the one and 4px over the
+     name of the next, from 12px in to 7px short of where the rows end (--row-end, media/claude-command-rows.css): the
+     name's box is as high as the first section's and the line is drawn in the room over it;
+   - with nothing after the slash, a row under the last section with the program's version (media/claude-version-row.js)
+     at its right, 12px in from the list's left and 7px from where the rows end, at .85 of the rows' text size on the
+     same line, in the menu's quiet ink; the version can be selected and copied, the row itself not;
+   - under all of it the list's padding of 5px (--inset), as under the panel's list.
+   The sheet comes after chat.css, whose rules for the rows' corners and for a section's name and the line over it it
+   replaces. A Codex page keeps Codex's. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+  --keyline: 12px;
+  --corner-radius-small: 4px;
+  padding-bottom: var(--inset, 5px);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item {
+  border-radius: var(--corner-radius-small);
+}
+/* A section's name is 12/13 of the rows' text (chat.css), so 13/12 of its own em is theirs. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .model-group-label.panel-section {
+  margin: 0;
+  padding: 4px var(--keyline) 3px;
+  border-top: 0;
+  line-height: calc(1em * 13 / 12 + 5px);
+  color: var(--cc-menu-quiet);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-kind="slash"] .model-group-label.panel-section {
+  color: var(--cc-quiet);
+}
+/* The line's 1px and the 4px on each side of it come over the name. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .model-group-label.panel-section.after {
+  position: relative;
+  margin-top: 9px;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .model-group-label.panel-section.after::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: var(--keyline);
+  right: calc(7px + var(--row-end, 0px));
+  height: 1px;
+  background: var(--at-hairline);
+}
+/* The version row's words are .85 of the rows' text, so 1/.85 of its own em is theirs. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-version {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 7px 3px var(--keyline);
+  font-size: .85em;
+  line-height: calc(1em / .85 + 5px);
+  color: var(--cc-menu-quiet);
+  user-select: none;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-version-text {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}

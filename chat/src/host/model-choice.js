@@ -138,13 +138,14 @@ function withModelChoice(inner, deps) {
      its changes, the commands that left it and stopping one, and removing its wake-up, and its sub-agents; Codex's queue and its buttons,
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, whether Codex keeps a thread of it, Persistent mode, stopping every command it left running, the actions automatic review denied and
-     approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
+     approving one for a retry, and the effort Codex runs it with; Claude Code's choice of model for its list, session changes, prompt cache, Status,
      MCP status, Sandbox, Skills, Hooks, Permission rules and Memory dialogs with their edits, its MCP servers read on
      their own, the Marketplaces tab's adding and removing, restarting its program, auto mode's offer and cards, the
      messages from other sessions it holds, turning an MCP server on, off or connecting it again, the switch back to
      Bypass permissions, its plan, spend tags and output styles, Report a problem (src/engines/claude/extras.js), and
      handing it over to the window that takes it over; its taking a queued message back or sending it at once; OpenCode's stopping one
-     subagent. Absent when the engine's conversation has none. Every call and field an engine's conversation names for
+     subagent; the version of the agent's program, for the foot of the command menu. Absent when the engine's
+     conversation has none. Every call and field an engine's conversation names for
      the conversation host (its remoteCalls and remoteFields) is here: test/parts/97j-forwarded-calls.js fails on one
      left out. */
   /* A Claude Code conversation's program, started before the first message (its start()). */
@@ -202,6 +203,7 @@ function withModelChoice(inner, deps) {
     'memoryFileToOpen',
     'memoryFolderToOpen',
     'memoryInfo',
+    'modelSelection',
     'onGoal',
     'outputStyles',
     'parent',
@@ -210,6 +212,7 @@ function withModelChoice(inner, deps) {
     'pendingItems',
     'permissionRulesInfo',
     'policy',
+    'programVersion',
     'promptCache',
     'queueActions',
     'queued',

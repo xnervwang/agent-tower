@@ -131,9 +131,9 @@ test('the close button holds a cross drawn in lines, not the icon font, and the 
 
 test('a mark is the panel icon size, stroked 1.25 of its 16 units with round ends in the colour of the words; the check in Claude\'s green', () => {
   const ex = read('claude-export.css');
-  const sign = decl(ex, '.cl-sign');
-  assert.equal(sign.width, 'var(--cc-icon, 16px)');
-  assert.equal(sign.height, 'var(--cc-icon, 16px)');
+  const sign = decl(read('claude-look.css'), 'body:not([data-agent="Codex"]) .cl-sign');
+  assert.equal(sign.width, 'var(--cc-icon)');
+  assert.equal(sign.height, 'var(--cc-icon)');
   assert.equal(sign.fill, 'none');
   assert.equal(sign.stroke, 'currentColor');
   assert.equal(sign['stroke-width'], '1.25');

@@ -24,6 +24,11 @@
  * #tools's data-lowered lists the steps taken, which chat.css draws; they are worked out again from none whenever the
  * box's width or the row's parts change. In a wide box there are none.
  *
+ * A box wider than the narrow one whose row still runs past its edge on one line, its parts cut short as far as they
+ * go (a long mode with the selection's pill, say), is marked to take the narrow box's lines too (#composer
+ * data-fit="lines", chat.css), as the panel puts its model's name on a line of its own wherever its footer has no room
+ * for one row; it is read with the mark off each time. A Codex page keeps Codex's footer and is never marked.
+ *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
 (function (root, factory) {
@@ -156,10 +161,21 @@
     return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut: shown(word) && overflow(label) > 0 };
   }
 
+  /* Whether the row of a box wider than the narrow one runs past its edge on one line: read with no steps taken and
+     the mark off, which it leaves off. */
+  const codex = document.body && document.body.dataset.agent === 'Codex';
+  const crowded = () => {
+    set([]);
+    if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
+    if (codex || narrow()) return false;
+    return tools.scrollWidth > tools.clientWidth + 1;
+  };
+
   let queued = false;
   function fit() {
     queued = false;
-    if (!narrow()) { set([]); return; }
+    if (crowded()) composer.dataset.fit = 'lines';
+    if (!narrow()) return;
     set(F.lower(look));
   }
   const later = () => {

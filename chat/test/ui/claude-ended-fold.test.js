@@ -164,13 +164,13 @@ test("the row's arrows before and after the words give way to the caret: drawn o
 });
 
 test('the page paints the button on a Claude Code or OpenCode page, not on a Codex one, and loads the files in their order', () => {
-  assert.match(PAGE, /const EF = AGENT !== 'Codex' && window\.ClaudeEndedFold \? window\.ClaudeEndedFold : null;/);
-  const painted = PAGE.indexOf('        if (EF) EF.paint(entry.state, EF.folds({ item, words: entry.state.textContent, declined, change }), entry.open);');
+  assert.match(PAGE, /const EFOLD = AGENT !== 'Codex' && window\.ClaudeEndedFold \? window\.ClaudeEndedFold : null;/);
+  const painted = PAGE.indexOf('        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change }), entry.open);');
   assert.ok(painted > 0, 'each time the row is filled');
   assert.ok(painted > PAGE.indexOf("        if (!entry.state.firstElementChild) countRole(entry.state, '');") && painted > PAGE.indexOf("        if (opensWords) { entry.state.dataset.opens = opensWords;"),
     "after its words are written and named, and after words that open something are made a link, whose tab stop it keeps");
   assert.ok(painted < PAGE.indexOf('        if (entry.change !== change) {\n          entry.change = change;'), "before the row's change is drawn");
-  assert.match(PAGE, /function setOpen\(entry, open\) \{\n\s+entry\.open = open;\n\s+entry\.el\.classList\.toggle\('open', open\);\n\s+entry\.head\.setAttribute\('aria-expanded', open \? 'true' : 'false'\);\n\s+if \(EF\) EF\.expand\(entry\.state, open\);/,
+  assert.match(PAGE, /function setOpen\(entry, open\) \{\n\s+entry\.open = open;\n\s+entry\.el\.classList\.toggle\('open', open\);\n\s+entry\.head\.setAttribute\('aria-expanded', open \? 'true' : 'false'\);\n\s+if \(EFOLD\) EFOLD\.expand\(entry\.state, open\);/,
     'expanded or folded with the row');
   assert.ok(at('claude-ended-fold.js') >= 0 && at('claude-ended-fold.js') < at('chat.js'));
   assert.ok(at('claude-ended-fold.css') > at('claude-row-look.css') && at('claude-ended-fold.css') > at('claude-open-diff.css'), 'after the sheets whose rules it replaces');

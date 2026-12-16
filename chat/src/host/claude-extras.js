@@ -47,8 +47,10 @@
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - what Show MCP Servers writes for a Claude Code conversation (mcpText): its program's MCP servers, worded as the
  *     Status dialog words them;
- *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
- *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog', a closable card closed with no choice,
+ *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes, with `closed`, the auto mode
+ *     lines the user closed on this computer (claude-mode-line-kept.js), which the page's close of one keeps
+ *     ('claudeAutoNoticeClosed' { kind }); the page's answer to the offer ('claudeAutoAnswer') and to a Continue /
+ *     Stop card ('claudeRespondDialog', a closable card closed with no choice,
  *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those cards and
  *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
  *     the user;
@@ -176,6 +178,8 @@ const TERMINAL = require('./claude-terminal').COMMAND;
    when the variables leave signing in to something else. */
 const { COMMANDS: ACCOUNT_COMMANDS, accountActionsOffered, signInSkipped } = require('./claude-account');
 const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = require('./official-env');
+/* The auto mode lines closed on this computer. */
+const modeLineKept = require('./claude-mode-line-kept');
 /* What Claude Code's panel says of /login or /logout typed where it offers neither, after the command's name. */
 const UNAVAILABLE = "isn't available in this environment.";
 /* The ways of signing in the sign-in page asks that command for by name: Anthropic Console's, which is not the default. */
@@ -345,12 +349,13 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  * onSignIn(on)  optional: told when the page's sign-in page comes (true) or goes (false), as signInUp() then says
  * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
  * env           for checks: the environment the extension runs in
+ * modeLineFile  for checks: the file the closed auto mode lines are kept in (claude-mode-line-kept.js fileOf())
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), signInUp(), dispose() },
  * or null for a conversation whose engine gives none of this; signInUp() is whether the page shows its sign-in page over
  * the conversation now.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
-  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env }) {
+  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf() }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -373,12 +378,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'mode');
     return o ? String(o.value || '') : '';
   };
-  function postAuto(force) {
+  const closedLines = modeLineKept.createReader(modeLineFile);
+  /* The page's auto mode message now, and its key: a message that would say the same is not sent again. */
+  const autoNow = () => {
     const auto = read('autoMode');
-    const key = JSON.stringify([auto, modeNow()]);
+    const closed = closedLines();
+    return { key: JSON.stringify([auto, modeNow(), closed]),
+      msg: { type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode: modeNow(), ...(closed.length ? { closed } : {}) } };
+  };
+  function postAuto(force) {
+    const { key, msg } = autoNow();
     if (!force && key === lastAuto) return;
     lastAuto = key;
-    say({ type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode: modeNow() });
+    say(msg);
   }
   function tellDialogs() {
     tellEngine(eng(), log);
@@ -1216,7 +1228,14 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const choice = ['accept', 'decline', 'later'].includes(msg.choice) ? msg.choice : '';
         if (!choice || !has('answerAutoDefault')) return true;
         Promise.resolve().then(() => conv.answerAutoDefault(choice)).catch((e) => say({ type: 'note', text: `Auto mode could not be set as the default: ${messageOf(e)}` }))
-          .then(() => { lastAuto = JSON.stringify([read('autoMode'), modeNow()]); say({ type: 'claudeAuto', auto: read('autoMode'), mode: modeNow(), answered: true }); });
+          .then(() => { const { key, msg: m } = autoNow(); lastAuto = key; say({ ...m, answered: true }); });
+        return true;
+      }
+      /* The page closed one of its auto mode lines: kept closed for this user, for the pages that open later. */
+      if (msg.type === 'claudeAutoNoticeClosed') {
+        if (modeLineKept.KINDS.includes(msg.kind)) {
+          try { modeLineKept.close(msg.kind, modeLineFile); } catch (e) { log(`the closed auto mode line could not be kept: ${messageOf(e)}`); }
+        }
         return true;
       }
       if (msg.type === 'claudeOp') {

@@ -1,0 +1,215 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A command's output line by line in its box on a Claude Code page about 393 pixels wide, for test/vscode/chat/run.js on
+ * the stand-in claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-out-lines.js), as the Claude Code
+ * panel's new look draws it (chat/media/claude-out-lines.js and .css): the turn runs four commands whose lines are wider
+ * than the page. In Dark Modern and Light Modern: the twelve lines of a listing show their first five, each on one row
+ * cut short with an ellipsis, in the box's text colour, five rows high, its count of more lines under them; the box has
+ * nothing to scroll sideways, and a copy of its lines has them whole. Of the five lines of a script the first four are
+ * on one row each and the last wraps onto two rows, set in by two characters, with Show more and Open in editor under
+ * it. The three lines of a listing are on a row each, with Show more; the three of a script all wrap, no row left out
+ * and no Show more. Show more shows the five lines whole, every line wrapping, set in by two characters, the one that
+ * starts with four spaces by six. Sizes within half a pixel. The theme, the layout and the tab are put back as they were.
+ */
+const common = require('./t3-replies-common');
+const { OUT } = require('../helper/stand-in-turns/claude-out-lines');
+
+/* The chat's page this wide, as in a window of common size with an editor beside the chat. */
+const WIDTH = 393;
+const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light']]);
+/* How far a measured size may be from the expected one. */
+const SLACK = 0.5;
+const call = (key) => OUT.calls.find((c) => c.key === key);
+const linesOf = (key) => call(key).output.split('\n');
+
+/* In the page: each command's box, its lines and their sizes, how far its text runs past it sideways, its foot. */
+function readOut() {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  /* How wide a character of the box's font is. */
+  const chOf = (e) => {
+    const s = document.createElement('span');
+    const c = getComputedStyle(e);
+    Object.assign(s.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', font: c.font });
+    s.textContent = '0000000000';
+    document.body.append(s);
+    const w = s.getBoundingClientRect().width / 10;
+    s.remove();
+    return w;
+  };
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const boxes = [...document.querySelectorAll('#log .tool.cc-shell')].map((row) => {
+    const cmd = (row.querySelector('.tool-in pre') || {}).textContent || '';
+    const out = row.querySelector('.tool-out');
+    const pre = out && out.querySelector('pre');
+    if (!pre || !shown(pre)) return { cmd };
+    const pc = getComputedStyle(pre);
+    const lh = parseFloat(pc.lineHeight);
+    const lines = [...pre.children].filter((s) => s.classList.contains('out-line')).map((s) => {
+      const c = getComputedStyle(s);
+      const h = s.getBoundingClientRect().height;
+      return { cls: s.className, text: s.textContent, h: r2(h), rows: r2(h / lh), ws: c.whiteSpace, to: c.textOverflow, ox: c.overflowX,
+        cut: s.scrollWidth - s.clientWidth > 1 || s.scrollHeight - s.clientHeight > 1, indent: c.textIndent, color: c.color };
+    });
+    return { cmd, lined: out.classList.contains('out-lined'), text: pre.textContent, lh, ch: chOf(pre), color: pc.color,
+      inner: r2(pre.clientHeight - parseFloat(pc.paddingTop) - parseFloat(pc.paddingBottom)), sideways: pre.scrollWidth - pre.clientWidth, lines,
+      more: shown(row.querySelector('.out-more')) ? row.querySelector('.out-more').textContent : '', open: shown(row.querySelector('.out-open')) };
+  });
+  return { status: document.body.dataset.status || '', theme: document.body.dataset.vscodeThemeId || '', classes: [...document.body.classList], width: innerWidth, boxes };
+}
+
+const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const box = (v, key) => (v && v.boxes || []).find((b) => b.cmd === call(key).command) || null;
+const hangOf = (l) => parseFloat(l.indent);
+const kept = (l) => l.cls === 'out-line' && l.ws === 'pre' && l.to === 'ellipsis' && l.ox === 'clip';
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call: api, check, shot, until } = t;
+  const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const c = await common.open(t, 'out-lines');
+  if (!c) return;
+  try {
+    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it; each
+       time it waits for the page to take its new width. */
+    const layout = (left) => api('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+    const widthNow = () => c.f.evaluate(() => innerWidth).catch(() => 0);
+    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
+    for (let i = 0; i < 4; i++) {
+      const was = await widthNow();
+      await layout(share);
+      const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
+      if (!w || Math.abs(w - WIDTH) <= 1) break;
+      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
+    }
+    await c.again();
+
+    // OL1. The turn's four commands, each with its box.
+    await c.send('[turn:claude-out-lines] Run the four commands.');
+    const ended = await c.ended(OUT.done);
+    check(!!ended, 'the turn of four commands ends', ended && ended.log.slice(-400));
+    common.drewCleanly(check, ended, 'the boxes of four commands');
+
+    for (const [name, cls] of THEMES) {
+      await theme(name);
+      /* The page in the theme once VS Code has given it the theme's class, and each box once its foot is worked out:
+         Show more under the five lines of the script. */
+      const v = await until(async () => {
+        const x = await c.f.evaluate(readOut).catch(() => null);
+        return x && x.classes.includes(cls) && x.boxes.length === OUT.calls.length && box(x, 'five') && box(x, 'five').more ? x : null;
+      }, 20000, 200) || await c.f.evaluate(readOut);
+      const tag = name.replace(/^Default /, '');
+      if (!check(v.classes.includes(cls) && Math.abs(v.width - WIDTH) <= 2, `${tag}: the page is drawn in the theme, about ${WIDTH} pixels wide`, { classes: v.classes, width: v.width })) continue;
+
+      // OL2. The listing's first five lines, each on one row cut short with an ellipsis.
+      const listing = box(v, 'listing');
+      const want = linesOf('listing').slice(0, 5);
+      if (check(!!listing && listing.lined && listing.lines.length === 5, `${tag}: the listing's box draws its first five lines, a block each`, listing)) {
+        check(listing.lines.every((l, i) => kept(l) && l.text.replace(/\n$/, '') === want[i] && near(l.rows, 1, SLACK / listing.lh) && l.cut),
+          `${tag}: each of them is on one row, cut short with an ellipsis and clipped, its words whole`, listing.lines.map((l) => [l.cls, l.ws, l.to, l.ox, l.rows, l.cut]));
+        check(near(listing.inner, 5 * listing.lh), `${tag}: the five lines are five rows high, within half a pixel`, { inner: listing.inner, lh: listing.lh });
+        check(listing.lines.every((l) => l.color === listing.color), `${tag}: in the box's text colour, the ellipsis too`, { lines: listing.lines.map((l) => l.color), box: listing.color });
+        check(listing.more === '7 more lines' && listing.open, `${tag}: under them "7 more lines" and Open in editor`, { more: listing.more, open: listing.open });
+        check(listing.sideways <= 1, `${tag}: the box has nothing to scroll sideways`, listing.sideways);
+      }
+
+      // OL3. The script's five lines: four on a row each, the last wrapping onto two rows, set in by two characters.
+      const five = box(v, 'five');
+      if (check(!!five && five.lined && five.lines.length === 5, `${tag}: the script's box draws its five lines`, five)) {
+        check(five.lines.slice(0, 4).every((l) => kept(l) && near(l.rows, 1, SLACK / five.lh)), `${tag}: its first four lines are each on one row`, five.lines.map((l) => [l.cls, l.rows]));
+        const last = five.lines[4];
+        check(last.cls === 'out-line out-wraps out-clamp' && last.ws === 'pre-wrap' && near(last.h, 2 * five.lh) && /hanging/.test(last.indent) && near(hangOf(last), 2 * five.ch),
+          `${tag}: its last wraps onto two rows, set in by two characters (${(2 * five.ch).toFixed(2)}px)`, last);
+        check(five.more === 'Show more' && five.open, `${tag}: with a line cut short, Show more and Open in editor under it`, { more: five.more, open: five.open });
+      }
+
+      // OL4. The listing's three lines on a row each, with Show more; the script's three all wrapping, nothing cut.
+      const cat = box(v, 'cat');
+      check(!!cat && cat.lines.length === 3 && cat.lines.every((l) => kept(l) && near(l.rows, 1, SLACK / cat.lh)) && cat.more === 'Show more' && cat.open,
+        `${tag}: the three lines of a listing are on a row each, with Show more and Open in editor`, cat);
+      const short = box(v, 'short');
+      check(!!short && short.lines.length === 3 && short.lines.every((l) => l.cls === 'out-line out-wraps' && !l.cut && near(hangOf(l), 2 * short.ch))
+        && short.lines[1].rows >= 2 - SLACK / short.lh && !short.more && !short.open,
+      `${tag}: the three lines of a script all wrap, set in by two characters, none cut, with no Show more`, short);
+
+      if (cls === 'vscode-dark') {
+        // OL5. A copy of the listing's lines has them whole.
+        await c.f.evaluate((cmd) => {
+          const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
+          const pre = row.querySelector('.tool-out pre');
+          if (document.activeElement) document.activeElement.blur();
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const s = getSelection();
+          s.removeAllRanges();
+          s.addRange(range);
+          pre.scrollLeft = 200;
+        }, call('listing').command);
+        const picked = await c.f.evaluate((cmd) => {
+          const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
+          return { text: getSelection().toString(), left: row.querySelector('.tool-out pre').scrollLeft };
+        }, call('listing').command);
+        check(picked.left === 0, 'Dark Modern: the listing\'s box does not scroll sideways when asked to', picked.left);
+        check(picked.text === want.join('\n'), 'Dark Modern: the selected lines are the five lines whole', picked.text);
+        await api('await vscode.env.clipboard.writeText(""); return true;');
+        await page.keyboard.press('Control+C');
+        const copied = await until(async () => { const x = await api('return vscode.env.clipboard.readText();'); return x ? x : null; }, 5000, 100);
+        check(copied === want.join('\n'), 'Dark Modern: a copy of them has the five lines whole', copied);
+        await c.f.evaluate(() => getSelection().removeAllRanges());
+        /* The log from its top, your message over the listing's row, which a row scrolled to the top would be under. */
+        await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });
+        await page.mouse.move(2, 450);
+        await shot('claude-out-lines-01-dark', { features: ['claude-out-lines'], part: common.EDITOR,
+          expect: `A Claude Code conversation in Dark Modern, its page about ${WIDTH} pixels wide on the left, an empty group on the right. The row "Bash Print long.txt with line numbers" with its box: the command, grep -n and long.txt after a "$", then five lines "1:line 01: the quick brown fox…" to "5:line 05: …", each on one row and ending in "…" at the box's right edge, then "7 more lines" with a small down arrow and "Open in editor" underlined at the right. Under it the row "Bash Run the five script": "one", "two: the quick…", "three", "    four: indented…" each on one row ending in "…", and "five: the quick brown fox…" on two rows, the second set in by two characters and ending in "…", then "Show more" and "Open in editor". Not: a line wrapping onto a second row in the first box, a horizontal scroll bar in any box.` });
+      } else {
+        await page.mouse.move(2, 450);
+        await shot('claude-out-lines-02-light', { features: ['claude-out-lines'], part: common.EDITOR,
+          expect: `The same conversation in Light Modern, on a white page. The boxes as in the dark theme: the listing's five lines on a row each ending in "…" in the dark text colour, "7 more lines" and "Open in editor" under them; the script's last line on two rows, the second set in; "Show more" under it. Not: the ellipsis in a colour other than the text's, a line wrapping in the listing's box.` });
+      }
+    }
+
+    // OL6. Show more shows the script's five lines whole, every line wrapping, set in by its spaces and two characters.
+    await c.f.evaluate((cmd) => {
+      const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
+      row.scrollIntoView({ block: 'start' });
+    }, call('five').command);
+    const clicked = await c.f.evaluate((cmd) => {
+      const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
+      const more = row && row.querySelector('.out-more');
+      if (!more || more.hidden) return false;
+      more.click();
+      return true;
+    }, call('five').command);
+    check(clicked, 'Show more is there to click under the script\'s five lines', clicked);
+    const whole = await until(async () => {
+      const x = await c.f.evaluate(readOut).catch(() => null);
+      const b = box(x, 'five');
+      return b && b.lines.length === 5 && b.lines.every((l) => l.cls === 'out-line out-wraps') ? b : null;
+    }, 10000, 100) || box(await c.f.evaluate(readOut), 'five');
+    const fiveLines = linesOf('five');
+    check(!!whole && whole.lines.every((l, i) => l.text.replace(/\n$/, '') === fiveLines[i] && !l.cut && l.ws === 'pre-wrap'),
+      'Show more: every line of the five wraps, none cut', whole && whole.lines.map((l) => [l.cls, l.rows, l.cut]));
+    check(!!whole && whole.lines.every((l, i) => near(hangOf(l), (i === 3 ? 6 : 2) * whole.ch)),
+      `Show more: each line's rows after its first are set in by two characters, the one that starts with four spaces by six (${whole ? (6 * whole.ch).toFixed(2) : '?'}px)`,
+      whole && whole.lines.map((l) => l.indent));
+    check(!!whole && !whole.more, 'Show more: the button is gone once the whole output shows', whole && whole.more);
+    await c.f.evaluate((cmd) => {
+      const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
+      row.scrollIntoView({ block: 'center' });
+    }, call('five').command);
+    await page.mouse.move(2, 450);
+    await shot('claude-out-lines-03-shown', { features: ['claude-out-lines'], part: common.EDITOR,
+      expect: 'The Light Modern conversation after Show more under the script\'s box: its five lines whole, "two: the quick brown fox…", "    four: indented, …" and "five: the quick brown fox…" each wrapping onto more rows, the rows after the first set in by two characters, those of the "four" line by six; no line ends in "…" and there is no Show more under the box. Not: a line cut short, the wrapped rows starting at the box\'s left edge.' });
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readOut };

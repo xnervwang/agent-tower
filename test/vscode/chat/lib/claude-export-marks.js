@@ -214,7 +214,7 @@ async function run(t) {
           `under the pointer its lit answer's edge is ${exp.hc ? 'the accent' : 'its hover fill'} and its fill is the hover fill (${name})`, { edge: h2.answers[sw.lit].edge, bg: h2.answers[sw.lit].bg, expected: { edge: exp.hoverEdge, fill: exp.hover } });
         if (name === 'high contrast') {
           await shot('claude-export-marks-04-bypass-high-contrast', { features: ['claude-export-marks'], part: EDITOR,
-            expect: 'A Claude Code chat tab in Default High Contrast, the page dimmed under the dialog "Switch to bypass permissions?" with its answers one under another. The pointer is on the lit answer, which is filled light grey with dark words that can be read, its edge orange and an orange line of its ring just above and just below it (the list the answers are in cuts the ring off at their sides); the other answers are black with white words and a thin blue edge. No answer is black with dark words.' });
+            expect: 'A Claude Code chat tab in Default High Contrast, the page dimmed under the dialog "Switch to bypass permissions?" with its answers one under another. The pointer is on the lit answer, which is filled light grey with dark words that can be read, its edge orange and its orange ring a pixel outside it on all four sides, the left and right lines as whole as the top and bottom ones; the other answers are black with white words and a thin blue edge. No answer is black with dark words.' });
         }
         await page.mouse.move(2, 2);
         await page.keyboard.press('Escape');

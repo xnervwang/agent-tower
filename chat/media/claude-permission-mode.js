@@ -10,12 +10,14 @@
  * then " · " and the mode's line in the mode menu. Learn more puts the longer description in its place, with a link to
  * the permission modes documentation, and Show less puts the line back. Closing it keeps it closed on this computer:
  * the default's line and the other line each once closed, and closing the default's closes the other too, as in the
- * panel. It does not show once the program says the user saw that auto mode is the default (noticeSeen), nor in a
- * page too small for it.
+ * panel. The page keeps that in its own storage, as the panel does, and tells the extension (told()), which keeps it
+ * for this user in a file of its own and says so with every message (`closed`), as the page's storage may not last
+ * (chat/src/host/claude-mode-line-kept.js). It does not show once the program says the user saw that auto mode is the
+ * default (noticeSeen), nor in a page too small for it.
  *
- * Messages in: claudeAuto { auto, mode } (chat/src/host/claude-extras.js), which chat.js passes on with onAuto(). The
- * page loads it as window.ClaudePermissionMode; chat.js creates it for a Claude Code page only, and calls refresh()
- * when the mode changes or the conversation is drawn.
+ * Messages in: claudeAuto { auto, mode, closed? } (chat/src/host/claude-extras.js), which chat.js passes on with
+ * onAuto(). The page loads it as window.ClaudePermissionMode; chat.js creates it for a Claude Code page only, and calls
+ * refresh() when the mode changes or the conversation is drawn.
  */
 (function (root, factory) {
   const api = factory();
@@ -56,7 +58,7 @@
   /*
    * The line on a page. `deps`: { el, icon, form, mode(), empty(), openLink(href), store (localStorage, or null to keep
    * nothing), media(query) (matchMedia, or null), observe(fn) (calls fn when the conversation gains or loses its rows),
-   * focus() (back to the message box once it is closed) }.
+   * focus() (back to the message box once it is closed), told(kind) (tells the extension that line `kind` was closed) }.
    */
   function create(deps) {
     const store = deps.store || null;
@@ -110,6 +112,7 @@
       x.addEventListener('click', () => {
         /* Closing the default's line closes the other one too. */
         for (const k of line.kind === 'fromDefault' ? ['fromDefault', 'on'] : ['on']) { kinds.add(k); keep(k); }
+        if (typeof deps.told === 'function') { try { deps.told(line.kind); } catch (_) { /* kept on the page alone */ } }
         paint();
         if (typeof deps.focus === 'function') deps.focus();
       });
@@ -125,6 +128,8 @@
     return {
       onAuto(m) {
         auto = m && m.auto && typeof m.auto === 'object' ? m.auto : null;
+        /* The lines the extension says were closed on this computer stay closed here. */
+        if (m && Array.isArray(m.closed)) for (const k of m.closed) if (Object.prototype.hasOwnProperty.call(KEYS, k)) kinds.add(k);
         paint();
       },
       refresh: () => paint(),

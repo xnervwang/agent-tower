@@ -230,6 +230,9 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
    word, so a sentence for either would be dropped. */
 const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
+/* The engines whose command an allow can change, and the tools whose command it changes (chat/media/claude-command-edit.js). */
+const EDIT_COMMAND_ENGINES = new Set(['claude']);
+const EDIT_COMMAND_TOOLS = new Set(['Bash', 'PowerShell']);
 /* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
 /* Each agent's mark in the wordmark of the empty page, beside the agent's name: its official logo packed with Agent
@@ -313,8 +316,10 @@ const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
 const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
+const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
+const missingFile = require('../host/claude-missing-file');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent, asChangedParts, partWraps } = require('../host/open-content');
@@ -2120,7 +2125,9 @@ ${files.scripts}
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
           ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}) };
       });
-    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
+    /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
+    const version = String(this.read('programVersion', '') || '').trim();
+    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page, version: /^\d+\.\d+\.\d+[\w.+-]{0,40}$/.test(version) ? version : '' });
   }
 
   postCaps() {
@@ -2387,7 +2394,13 @@ ${files.scripts}
   async openFile(ref, line, col) {
     if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
-    if (!file) { this.post({ type: 'paths', results: [{ path: ref, ok: false }] }); throw new Error(`${ref || 'That file'} is not there any more.`); }
+    /* A file not there, also one a call waiting for its answer is to write, is said so as the Claude Code panel says it
+       (claude-missing-file.js). */
+    if (!file) {
+      this.post({ type: 'paths', results: [{ path: ref, ok: false }] });
+      Promise.resolve(noticeTime.warning(this.vscode, missingFile.notFoundWords(ref || ''))).catch(() => {});
+      return;
+    }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
     const options = { preview: true };
     if (ViewColumn) options.viewColumn = ViewColumn.Beside;
@@ -2519,7 +2532,11 @@ ${files.scripts}
     const current = this.state.model ? this.state.model.id : '';
     let shown = this.models || [];
     try { if (this.visibleModels) shown = this.visibleModels(shown, current); } catch (_) { /* all of them */ }
-    this.post({ type: 'models', models: shown.map(modelForPage), current, error: this.modelsError });
+    /* The model a Claude Code conversation's list checks, Default while none is picked or named in its settings
+       (src/engines/claude/conversation.js modelSelection, media/composer.js claudeCurrent). */
+    let selection = '';
+    try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
+    this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
   }
 
   onMessage(msg) {
@@ -2998,8 +3015,12 @@ ${files.scripts}
           const requestId = String(msg.requestId);
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
-          const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
-          if (input) this.showReviewed(requestId);
+          const reviewed = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
+          if (reviewed) this.showReviewed(requestId);
+          /* An allow of a command the user changed on its card runs the command as changed. */
+          const command = msg.decision !== 'deny' && typeof msg.command === 'string' && !!this.conversation && EDIT_COMMAND_ENGINES.has(this.conversation.engine)
+            && EDIT_COMMAND_TOOLS.has(this.requestTool(requestId)) ? msg.command : null;
+          const input = command !== null ? { ...(reviewed || {}), command } : reviewed;
           /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
           const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
           /* An allow the page gives after the user read a request's message to its end says so (readToEnd). */
@@ -3022,6 +3043,9 @@ ${files.scripts}
       }
       case 'openToolDiff':
         this.openToolDiff(String(msg.itemId || '')).catch((err) => this.showError(err));
+        break;
+      case 'openToolText':
+        this.openToolText(String(msg.itemId || '')).catch((err) => this.showError(err));
         break;
       case 'viewDiff':
         this.openDiff(String(msg.requestId || '')).catch((err) => this.showError(err));
@@ -3386,6 +3410,18 @@ ${files.scripts}
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
       { preview: true, ...(picks ? { override: false } : {}), ...(column !== undefined ? { viewColumn: column } : {}) });
     await focusGroupOf(this.vscode, right);
+  }
+
+  /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab
+     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js). */
+  async openToolText(itemId) {
+    const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
+    if (!item) return;
+    const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
+    let now = null;
+    if (readsFile(item) && file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
+    const open = writeText(item, now);
+    if (open && !this.disposed) await openContent(this.vscode, open);
   }
 
   /* Whether this page's diffs open in the groups Claude Code's panel picks (diff-group.js): a Claude Code page's and,

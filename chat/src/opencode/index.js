@@ -1549,6 +1549,11 @@ function createOpenCode(opts = {}) {
       },
       /* The slash commands OpenCode offers this conversation, as it last listed them: [{ name, description }]. */
       commands() { return h.commandList.slice(); },
+      /* The version of the OpenCode running, as its --version printed it; '' while none runs or it printed none. */
+      programVersion() {
+        const v = proc && proc.info && proc.info.version;
+        return v && typeof v.text === 'string' ? v.text : '';
+      },
       /* What a message may carry besides text: images when OpenCode's promptCapabilities allow them, PDF and text
          files when they allow embedded context (documentBlocks()), files and selections always. */
       attachments() {
@@ -1583,7 +1588,7 @@ function createOpenCode(opts = {}) {
         return c.status === 'running' ? { ok: false, said: 'OpenCode answered, but it still runs.' } : { ok: true, said: '' };
       },
       remoteCalls: ['stopSubagent'],
-      remoteFields: ['stopsSubagents'],
+      remoteFields: ['stopsSubagents', 'programVersion'],
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
       async reload() {
