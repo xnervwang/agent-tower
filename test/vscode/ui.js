@@ -4914,7 +4914,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       /* Room for the whole list in the pictures; put back at the end. */
       roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
       if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-      const f = await frameOf('Release supervisor');
+      let f = await frameOf('Release supervisor');
       check(!!f, 'the Supervisor panel opens in the bottom panel about the conversation in front', f ? 'found' : 'no frame');
       if (!f) return;
       const rows = () => f.evaluate(() => [...document.querySelectorAll('li.row')].map((li) => ({ title: li.querySelector('.name').textContent,
@@ -4957,6 +4957,69 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the crown after the title; where the line is narrow the title is cut short by an ellipsis and the crown and the count stay. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
+      /* The boxes as VS Code draws its own, in each built-in theme: an unticked row's box has the theme's checkbox
+         background and border, at full strength while the rest of its row is fainter, the ticked one a check in the
+         checkbox's foreground. Then the Settings editor's box in the same themes, VS Code's own, for the pictures and
+         the colours. */
+      const boxesOf = () => f.evaluate(() => {
+        const root = getComputedStyle(document.documentElement), probe = document.createElement('div');
+        document.body.append(probe);
+        const colour = (c) => { probe.style.color = ''; probe.style.color = c; return getComputedStyle(probe).color; };
+        const un = document.querySelector('li.row:not(.managed) input[data-key]'), on = document.querySelector('li.row.managed input[data-key]');
+        const look = (e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, border: c.borderTopColor, width: c.width, radius: c.borderTopLeftRadius }; };
+        let strength = 1;
+        for (let e = un; e; e = e.parentElement) strength *= Number(getComputedStyle(e).opacity);
+        const out = { un: look(un), on: look(on), strength, check: getComputedStyle(on, '::before').backgroundColor,
+          theme: { bg: colour(root.getPropertyValue('--vscode-checkbox-background').trim()), border: colour(root.getPropertyValue('--vscode-checkbox-border').trim()),
+            fg: colour(root.getPropertyValue('--vscode-checkbox-foreground').trim()) } };
+        probe.remove();
+        return out;
+      });
+      const panelBoxes = {};
+      /* The panel in theme `name`: its boxes checked against the theme's colours, and the words for its picture. */
+      const panelIn = async (tone, name) => {
+        await theme(name);
+        const seenBefore = Object.values(panelBoxes).filter(Boolean).map((x) => x.theme.bg);
+        const b = await until(async () => { const x = await boxesOf(); return x && !seenBefore.includes(x.theme.bg) && x; }, 15000, 300);
+        panelBoxes[tone] = b;
+        check(!!b && b.un.bg === b.theme.bg && b.un.border === b.theme.border && b.check === b.theme.fg && b.on.bg === b.theme.bg
+          && b.un.width === '16px' && b.un.radius === '3px' && b.strength === 1,
+        `in ${name}, an unticked row's box has the theme's checkbox background and border at full strength, 16px and rounded by 3px, and the ticked one a check in the checkbox's foreground`, b);
+        const fill = tone === 'light' ? 'nearly white, with a light grey border' : tone === 'hc' ? 'black, with a light blue border' : 'a dark grey a little lighter than the panel, with a thin grey border';
+        return { expect: `The same Supervisor view in the ${name} theme. Every checkbox (the two switches, the Codex group's box and the two rows' boxes) is a small square with slightly rounded corners, filled with the theme's checkbox colour (${fill}), as VS Code's own checkboxes are in this theme; none is drawn as a browser's own checkbox (white with a dark ring) or as a flat grey square. Port the parser's box holds a thin check mark in the text colour; the Codex group's box holds a short dash, for a part of it ticked; the two switches are unticked. Docs pass's box is as clear as Port the parser's, while its title is a little fainter.` };
+      };
+      /* VS Code's own box, in the Settings editor, in theme `name`: the same colours and corners as the panel's unticked one. */
+      const ownIn = async (tone, name) => {
+        await theme(name);
+        const p = panelBoxes[tone];
+        const s = await until(() => page.evaluate(() => {
+          const e = document.querySelector('.settings-editor .setting-item-bool .setting-value-checkbox');
+          if (!e) return null;
+          const c = getComputedStyle(e);
+          return { bg: c.backgroundColor, border: c.borderTopColor, radius: c.borderTopLeftRadius };
+        }).then((x) => (x && p && x.bg === p.theme.bg ? x : null)), 15000, 300);
+        check(!!s && !!p && s.bg === p.un.bg && s.border === p.un.border && s.radius === p.un.radius,
+          `in ${name}, VS Code's own box in the Settings editor has the same background, border and corners as the panel's unticked box`, { settings: s, panel: p && p.un });
+        return { expect: `VS Code's own Settings editor in the ${name} theme, showing the setting Editor: Mouse Wheel Zoom with its checkbox unticked: a square with slightly rounded corners, filled and bordered as the unticked boxes of the Supervisor view in the ${name} picture of the step before.` };
+      };
+      const panelPart = page.locator('#workbench\\.parts\\.panel');
+      let unmaxed = false;
+      try {
+        await look('supervisor-panel-boxes-dark', await panelIn('dark', THEMES.dark), panelPart);
+        await look('supervisor-panel-boxes-light', await panelIn('light', THEMES.light), panelPart);
+        await look('supervisor-panel-boxes-hc', await panelIn('hc', THEMES.hcDark), panelPart);
+        if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); unmaxed = true; }
+        await call('await vscode.commands.executeCommand("workbench.action.openSettings", "editor.mouseWheelZoom"); return true;');
+        const own = page.locator('.settings-editor .setting-item-bool').first();
+        await look('settings-checkbox-dark', await ownIn('dark', THEMES.dark), own);
+        await look('settings-checkbox-light', await ownIn('light', THEMES.light), own);
+        await look('settings-checkbox-hc', await ownIn('hc', THEMES.hcDark), own);
+        await exec('workbench.action.closeActiveEditor');
+      } finally {
+        if (unmaxed) { await exec(`${VIEW_ID}.focus`).catch(() => {}); await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
+        await theme(THEMES.dark);
+      }
+      f = (await frameOf('Release supervisor')) || f;
       await f.click('button[data-act="clear"]');
       await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
       /* Another supervisor chosen in the box: the panel is about it, and its ticks are its own. */
