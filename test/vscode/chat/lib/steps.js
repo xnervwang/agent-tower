@@ -206,6 +206,7 @@ const NEEDS = {
   'claude-hc-hover': [],
   'claude-map-model-name': [],
   'claude-trust-line': [],
+  'claude-powershell-prompt': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

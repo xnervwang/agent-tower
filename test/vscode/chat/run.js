@@ -4060,6 +4060,10 @@ async function main() {
        page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
        theme, on the stand-in claude program (lib/claude-trust-line.js). */
     if (!real && step('claude-trust-line')) await require('./lib/claude-trust-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The prompt before a command on Claude Code's request card, ">" for a PowerShell command and "$" for a bash one, as
+       the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-powershell-prompt.js). */
+    if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
