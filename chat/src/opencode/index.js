@@ -848,7 +848,8 @@ function createOpenCode(opts = {}) {
       turnFrom: 0,
       turnAsks: new Map(),
       /* Taken on from an earlier host (takeOver()): the lines before `skipBefore` were its, the requests of the turn
-         it ran by id, and that turn, started again by resumeTurn(). */
+         it ran by id, and that turn, started again by resumeTurn(). The first two hold for the program taken on, until
+         it goes (processGone()). */
       skipBefore: 0,
       replayAsks: null,
       taken: null,
@@ -1779,6 +1780,10 @@ function createOpenCode(opts = {}) {
         if (h.own) ownEnd({ message: 'OpenCode stopped', code: -32000 });
         h.loadedGen = 0;
         h.modelGen = 0;
+        /* The byte and the request ids taken on from an earlier host are those of the program that went: the next one
+           counts its output and numbers its requests from its own start. */
+        h.skipBefore = 0;
+        h.replayAsks = null;
       },
       dispose() {
         if (h.disposed) return;

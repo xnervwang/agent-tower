@@ -13,7 +13,8 @@
  * journal. In temporary folders, with the fake engine of test/fake-host-engine.js. Then real hosts, each a process of
  * its own, running the OpenCode module on test/fake-opencode.js through runners: one is killed while a turn waits on a
  * permission request and the next takes the program on, the request still open; one is killed in the middle of a reply
- * and the next tells the reply whole; a restart leaves the turn running; the program is the same throughout.
+ * and the next tells the reply whole; a restart leaves the turn running; the program is the same throughout. Then new
+ * settings start the program again under the host that took it on, and its reply reaches the window and the history.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -467,13 +468,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const chatHome = path.join(rb, 'chat');
     fs.mkdirSync(chatHome, { recursive: true });
     const agentLog = path.join(rb, 'agent.log');
+    /* The stand-in's sessions, which one started again loads. */
+    const agentSessions = path.join(rb, 'sessions.json');
     const exe = path.join(rb, 'opencode');
     /* An empty module of this run that each stand-in loads, so that its command line names this run: another run of
        the same checkout at the same time starts stand-ins of its own, which agents() leaves out. */
     const mark = path.join(rb, 'this-run.js');
     fs.writeFileSync(mark, '');
     fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" --require "${mark}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
-    const env = { ...process.env, FAKE_OPENCODE_LOG: agentLog, AGENT_TOWER_CHAT_TEST_BACKEND: '' };
+    const env = { ...process.env, FAKE_OPENCODE_LOG: agentLog, FAKE_OPENCODE_SESSIONS: agentSessions, AGENT_TOWER_CHAT_TEST_BACKEND: '' };
     delete env.AGENT_TOWER_CHAT_TEST_BACKEND;
     const started = [];
     const spawnHost = () => {
@@ -488,7 +491,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
       .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(mark)).map((m) => Number(m[1]));
     const resets = [];
-    const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000, env: { ...process.env, FAKE_OPENCODE_LOG: agentLog },
+    const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000, env: { ...process.env, FAKE_OPENCODE_LOG: agentLog, FAKE_OPENCODE_SESSIONS: agentSessions },
       engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ binaryPath: exe, root: chatHome, permissions: true }) } } });
     let seen = [];
     /* Each read again, with where the window's events stood then: what comes after follows it. */
@@ -561,6 +564,20 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       const text3 = all3.slice(last3).filter((e) => e.type === 'text').map((e) => e.delta).join('');
       eq([!alive(h3), !!redrawn3, text3, agents().filter((x) => !before.includes(x)).join()], [true, true, Array.from({ length: 20 }, (_, i) => `${i},`).join(''), program.join()],
         'the host restarts, the reply comes whole, each part once, and the same program runs on');
+
+      /* New settings start OpenCode again under the host that took it on: the next program's reply reaches the window,
+         and the conversation's history, which a tab opened again reads, has it. */
+      seen = [];
+      await w.restart({ binaryPath: exe, root: chatHome, permissions: true });
+      await until(() => program.every((pid) => !alive(pid)));
+      const fourth = await c.send('stream 5 0');
+      await until(() => seen.some((e) => e.type === 'turnEnd'));
+      const textOf = (evs) => evs.slice(evs.map((e) => e.type).lastIndexOf('turnStart')).filter((e) => e.type === 'text').map((e) => e.delta).join('');
+      const live4 = textOf(seen);
+      const told4 = textOf(await c.history());
+      eq([fourth && fourth.reason, program.every((pid) => !alive(pid)), agents().filter((x) => !before.includes(x)).length, live4, told4],
+        ['endTurn', true, 1, '0,1,2,3,4,', '0,1,2,3,4,'],
+        'new settings start OpenCode again under the host that took it on: its reply reaches the window and is in the history read again');
     } catch (e) {
       ok(`(the real hosts check stopped: ${(e && e.stack) || e})`);
       eq(true, false, 'the real hosts check ran to its end');
