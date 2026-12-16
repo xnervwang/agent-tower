@@ -460,6 +460,38 @@ function diffTabOf(vscode, right) {
   return vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .find((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.toString() === key) || null;
 }
+/*
+ * Whether the user is still going through what a conversation's diffs show, as Claude Code's panel follows it: from a
+ * request's diff opening in front in a group other than the conversation's, while the conversation is (`untilFront`),
+ * or from one being allowed in its title bar, until the user moves or selects in another document with the keyboard or
+ * the mouse, the conversation closes, or, `untilFront`, it comes to the front. The next request's diff to open takes it
+ * (tookReview()): one the queue opens while the conversation is behind opens in front still, with an editor in front of
+ * the active group.
+ */
+let reviewing = null;
+function watchReview(vscode, panel, uri, { untilFront = false } = {}) {
+  stopReview();
+  const key = uri.toString();
+  const subs = [];
+  if (vscode && vscode.window && typeof vscode.window.onDidChangeTextEditorSelection === 'function') {
+    subs.push(vscode.window.onDidChangeTextEditorSelection((e) => {
+      const doc = e && e.textEditor && e.textEditor.document;
+      if (e && e.kind && doc && doc.uri && doc.uri.toString() !== key) stopReview();
+    }));
+  }
+  reviewing = { panel, untilFront, subs };
+}
+function stopReview() {
+  if (!reviewing) return;
+  for (const s of reviewing.subs) { try { s.dispose(); } catch (_) { /* gone */ } }
+  reviewing = null;
+}
+function tookReview(panel) {
+  const was = !!reviewing && reviewing.panel === panel;
+  if (was) stopReview();
+  return was;
+}
+
 /* Whether `tab` is a diff of these pages: any, or with `request` that of a request's proposed change, whose right
    side is /<request>/after/<file> (an edit's row's Open diff has /<item>/edit-after/<file>). */
 function isOurDiffTab(vscode, tab, { request = false } = {}) {
@@ -485,7 +517,12 @@ function answerFromDiff(uri, decision) {
   const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
   if (input) d.panel.showReviewed(d.requestId);
   Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision)))
-    .then((taken) => { if (taken !== false) forgetDiffs(d.panel, d.requestId); })
+    .then((taken) => {
+      if (taken === false) return;
+      forgetDiffs(d.panel, d.requestId);
+      /* Allowed in its title bar: the user is going through the diffs still (watchReview()). */
+      if (decision !== 'deny') watchReview(diffKeyVscode, d.panel, uri);
+    })
     .catch((err) => d.panel.showError(err));
   return true;
 }
@@ -910,6 +947,7 @@ class ChatPanel {
         if (this.panel.visible) this.schedule();
         this.pauseSuggestions(false);
         if (this.diffBehind && this.panel.active) this.showBehind();
+        if (reviewing && reviewing.panel === this && reviewing.untilFront && this.panel.active) stopReview();
       })),
       toOff(this.panel.onDidDispose(() => this.dispose())),
     ];
@@ -3465,20 +3503,29 @@ ${hl}<script src="${media('kit.js')}"></script>
        tab of its own rather than a preview one, which the next diff opened there would take the place of; a Codex
        page's beside the conversation. One the queue opens while the conversation is behind opens behind the tab in
        front of its group, the focus left where it is, as that panel opens it, and comes to the front once the
-       conversation does (showBehind()); not while a diff of these pages is in front of the active group, as when the
-       request before was answered in its title bar. */
+       conversation does (showBehind()); not while the user is going through the diffs still (watchReview()) and an
+       editor is in front of the active group, as once the request before was allowed in its title bar. */
     const claude = this.state.engine === 'claude';
     const picks = this.picksGroups();
     const shown = diffTabOf(this.vscode, right);
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
     const chat = this.chatTab();
-    const front = this.vscode.window && this.vscode.window.tabGroups && this.vscode.window.tabGroups.activeTabGroup;
-    const behind = picks && byItself && !shown && !!chat && !chat.active && !isOurDiffTab(this.vscode, front && front.activeTab);
+    const tabGroups = this.vscode.window && this.vscode.window.tabGroups;
+    const front = tabGroups && tabGroups.activeTabGroup;
+    const went = picks && !shown && tookReview(this);
+    const behind = picks && byItself && !shown && !!chat && !chat.active && !(went && diffGroup.frontOf(this.vscode, front && front.activeTab) === 'editor');
     if (behind) this.diffBehind = requestId;
     const file = typeof diff.path === 'string' && path.isAbsolute(diff.path) ? Uri.file(diff.path) : null;
     const column = shown && shown.group && shown.group.viewColumn ? shown.group.viewColumn
       : !picks ? beside
         : diffGroup.diffColumn(this.vscode, byItself || !chat ? chat : { active: true, viewColumn: chat.viewColumn }, file, this.groupOptions());
+    /* Opening in front, with the conversation in front, in another group, whose tab in front has no unsaved changes, or
+       beside the conversation alone: the user goes through the diffs from here (watchReview()). */
+    const target = tabGroups && Number.isInteger(column) && column > 0 ? (tabGroups.all || []).find((g) => g.viewColumn === column) : null;
+    if (picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
+      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1)) {
+      watchReview(this.vscode, this, right, { untilFront: true });
+    }
     const title = claude ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
     const tab = picks ? { preview: false, override: true } : { preview: true };
     const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title,
@@ -3612,6 +3659,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     this.subs = [];
     forgetDiffs(this);
+    if (reviewing && reviewing.panel === this) stopReview();
     releaseDiffProvider();
   }
 }

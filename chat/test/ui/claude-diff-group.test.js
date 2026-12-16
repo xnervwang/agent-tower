@@ -67,11 +67,20 @@ function editorArea(vscode, panel, layout, { active = 1 } = {}) {
     g.activeTab = g.tabs[0] || null;
   }
   current = groups[active - 1];
-  const textIn = (g) => (g && g.activeTab && (g.activeTab.input instanceof TabInputText || g.activeTab.input instanceof TabInputTextDiff) ? { viewColumn: g.viewColumn } : undefined);
+  /* The text editor VS Code tells of with a group in front: a file's, in the group's column; a diff's sides, which are
+     editors embedded in the diff, with none. */
+  const textIn = (g) => {
+    const t = g && g.activeTab;
+    if (t && t.input instanceof TabInputText) return { viewColumn: g.viewColumn, document: { uri: t.input.uri } };
+    if (t && t.input instanceof TabInputTextDiff) return { viewColumn: undefined, document: { uri: t.input.modified } };
+    return undefined;
+  };
   const moveTo = (g) => { current = g; editors.fire(textIn(g)); };
+  const selections = new vscode.EventEmitter();
   Object.assign(vscode, { TabInputText, TabInputTextDiff, TabInputCustom, TabInputTerminal });
   vscode.ViewColumn = { Active: -1, Beside: -2, One: 1 };
   vscode.window.onDidChangeActiveTextEditor = editors.event;
+  vscode.window.onDidChangeTextEditorSelection = selections.event;
   vscode.window.activeTextEditor = textIn(current);
   vscode.window.tabGroups = {
     get all() { return groups; },
@@ -124,7 +133,9 @@ function editorArea(vscode, panel, layout, { active = 1 } = {}) {
   /* Each group's tabs by label, the one in front first. */
   const shape = () => groups.map((g) => [g.activeTab, ...g.tabs.filter((t) => t !== g.activeTab)].filter(Boolean).map((t) => t.label));
   const focusGroup = (n) => vscode.commands.executeCommand(`workbench.action.focus${NAMES[n - 1]}EditorGroup`);
-  return { groups, diffCalls, focusCalls, shape, focusGroup, chatTab, revealed: () => revealed, activeColumn: () => current.viewColumn };
+  /* The user moves or selects with `kind` (1 the keyboard, 2 the mouse, undefined a command) in the document `uri`. */
+  const select = (kind, uri) => selections.fire({ kind, textEditor: { document: { uri } }, selections: [] });
+  return { groups, diffCalls, focusCalls, shape, focusGroup, chatTab, select, revealed: () => revealed, activeColumn: () => current.viewColumn };
 }
 
 /* Timers the panel sets, run when the test says so. */
@@ -244,7 +255,7 @@ test('one the queue opens while the conversation is behind opens behind the tab 
   } finally { c.chat.dispose(); }
 });
 
-test('not behind while a diff of these pages is in front of the active group, as when the request before was answered in its title bar', async () => {
+test('once the request before was allowed in its title bar, the next one the queue opens opens in front in the active group, the conversation behind', async () => {
   const c = open([['chat']]);
   try {
     c.ask('q7f1', '/w/alpha.txt');
@@ -269,6 +280,78 @@ test('not behind while a diff of these pages is in front of the active group, as
     await until(() => c.ui.shape()[1].length === 2);
     assert.deepEqual(c.ui.shape(), [['Claude Code'], [TAB('/w/beta.txt'), TAB('/w/gamma.txt')]], 'in front of it, and no third group');
   } finally { c.chat.dispose(); }
+});
+
+/* A conversation whose first request's diff opened in front of notes.md in the second group, the conversation in
+   front, and whose second request waits; `answer` answers the first, in its title bar or from its card, with the
+   second group the active one. */
+async function twoWaiting(answer) {
+  const c = open([['chat'], ['file:/w/notes.md']]);
+  c.ask('q7j1', '/w/alpha.txt');
+  c.ask('q7j2', '/w/beta.txt');
+  assert.ok(await until(() => c.ui.shape()[1].length === 2), "the first one's diff opens");
+  assert.equal(c.ui.diffCalls[0].opts.viewColumn, 2, 'in the group with notes.md in front');
+  await c.ui.focusGroup(2);
+  if (answer === 'title bar') assert.equal(answerFromDiff(Uri.from({ scheme: DIFF_SCHEME, path: '/q7j1/after/alpha.txt' }), 'allowOnce'), true);
+  c.conversation.emit({ type: 'permissionSettled', requestId: 'q7j1', decision: 'allowOnce' });
+  assert.ok(await until(() => c.ui.shape()[1].length === 1), 'its tab closes, notes.md in front again');
+  assert.equal(c.panel.active, false, 'the conversation behind');
+  return c;
+}
+const nextOpts = async (c) => {
+  c.timers.run();
+  assert.ok(await until(() => c.ui.diffCalls.some((d) => d.id === 'q7j2')), "the next request's diff opens by itself");
+  return c.ui.diffCalls.find((d) => d.id === 'q7j2').opts;
+};
+
+test("allowed in its title bar: the next request's diff opens in front of the file in front of the active group, as the user goes through the diffs still", async () => {
+  const c = await twoWaiting('title bar');
+  try {
+    const next = await nextOpts(c);
+    assert.deepEqual([next.viewColumn, !!next.background, !!next.preserveFocus], [undefined, false, false], 'in the active group, in front, with the focus');
+    await until(() => c.ui.shape()[1][0] === TAB('/w/beta.txt'));
+    assert.deepEqual(c.ui.shape(), [['Claude Code'], [TAB('/w/beta.txt'), 'notes.md']]);
+  } finally { c.chat.dispose(); }
+});
+
+test('a move or a selection of the user in another document ends that: the next one then opens behind; one by a command, or in that diff, does not', async () => {
+  const c = await twoWaiting('title bar');
+  try {
+    c.ui.select(undefined, Uri.file('/w/notes.md'));
+    c.ui.select(1, Uri.from({ scheme: DIFF_SCHEME, path: '/q7j1/after/alpha.txt' }));
+    c.ui.select(2, Uri.file('/w/notes.md'));
+    const next = await nextOpts(c);
+    assert.deepEqual([!!next.background, !!next.preserveFocus], [true, true], 'behind notes.md, the focus left in it');
+  } finally { c.chat.dispose(); }
+  const d = await twoWaiting('title bar');
+  try {
+    d.ui.select(undefined, Uri.file('/w/notes.md'));
+    d.ui.select(1, Uri.from({ scheme: DIFF_SCHEME, path: '/q7j1/after/alpha.txt' }));
+    const next = await nextOpts(d);
+    assert.equal(!!next.background, false, 'a command, or the diff that was allowed, leaves it: in front');
+  } finally { d.chat.dispose(); }
+});
+
+test("answered from its card instead: the watch begun when the first diff opened holds until the conversation comes to the front", async () => {
+  const c = await twoWaiting('card');
+  try {
+    const next = await nextOpts(c);
+    assert.equal(!!next.background, false, 'not yet in front since: the next opens in front');
+  } finally { c.chat.dispose(); }
+  const d = open([['chat'], ['file:/w/notes.md']]);
+  try {
+    d.ask('q7j1', '/w/alpha.txt');
+    d.ask('q7j2', '/w/beta.txt');
+    assert.ok(await until(() => d.ui.shape()[1].length === 2));
+    /* The conversation comes to the front, then the second group is the active one again. */
+    await d.ui.focusGroup(1);
+    d.panel.show();
+    await d.ui.focusGroup(2);
+    d.conversation.emit({ type: 'permissionSettled', requestId: 'q7j1', decision: 'allowOnce' });
+    assert.ok(await until(() => d.ui.shape()[1].length === 1));
+    const next = await nextOpts(d);
+    assert.deepEqual([!!next.background, !!next.preserveFocus], [true, true], 'once the conversation was in front: behind');
+  } finally { d.chat.dispose(); }
 });
 
 test("an OpenCode page's request diff picks its group the same way, as a tab of its own; a Codex page's opens beside the conversation as a preview tab", async () => {
