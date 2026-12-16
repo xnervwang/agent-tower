@@ -71,7 +71,7 @@
  * agentTower.chat.runInBackground off (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
  * command's details and Output (lib/t7-bg-map.js); and Focus view's folded row says Thinking…, Started a command and why
  * Run in background did not move a call (lib/t7-bg-focus.js).
- * and Agent calls (lib/claude-bash.js). On a channel that signs in nowhere a Claude Code conversation is the sign-in page
+ * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
  * the transcripts from ~, and Export session copies the session or opens it to be saved (lib/t5-signin.js).
