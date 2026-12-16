@@ -263,6 +263,7 @@ const NEEDS = {
   'claude-model-menu-focus': [],
   'claude-edit-failure': [],
   'claude-command-sections': [],
+  'claude-deny-box-lit': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -156,7 +156,7 @@ test('through the conversation host, a denial with words reaches the engine\'s r
   }
 });
 
-test('the deny box: Enter denies with its words, Escape only leaves it, and its words go with any denial from the card', () => {
+test('the deny box: Enter denies with its words, Escape leaves it (on Claude Code\'s card declining the request too), and its words go with any denial from the card', () => {
   assert.equal(P.denyKey({ key: 'Enter' }), 'deny');
   for (const e of [{ key: 'Enter', shiftKey: true }, { key: 'Enter', ctrlKey: true }, { key: 'Enter', isComposing: true }, { key: 'Enter', keyCode: 229 }, { key: 'a' }, null]) {
     assert.equal(P.denyKey(e), '', JSON.stringify(e));
@@ -168,7 +168,8 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
   assert.match(PAGE, /const told = AGENT === 'Claude Code' \? 'Claude' : AGENT;\n\s*entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyRow \|\| entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
-  assert.match(PAGE, /if \(act === 'leave'\) input\.focus\(\);\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/, 'Escape gives the focus back to the message box');
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/,
+    'Escape gives the focus back to the message box, where it does not decline the request (claude-deny-box-lit.test.js)');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
   const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(entry\.denyBox\.value, notes\) : '';/);

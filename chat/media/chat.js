@@ -2750,11 +2750,12 @@
       if (!RC.entersAnswer(e, { active: document.activeElement, box: input, body: document.body, listOpen: !!menu })) return;
       const entry = openPermission();
       if (!entry || entry.approvalCard || entry.el.classList.contains('folded')) return;
-      const b = RC.highlighted(entry.decide);
-      if (!b) return;
+      /* With the box for other words lit, a denial with its words, as on the panel (RC.enterDecision). */
+      const decision = RC.enterDecision(entry.decide, entry.lit, !entry.denyBox.hidden && !entry.denyBox.disabled);
+      if (!decision) return;
       e.preventDefault();
       e.stopPropagation();
-      answer(entry, b.dataset.decision);
+      answer(entry, decision);
     }, true);
   }
 
@@ -5855,7 +5856,7 @@
           if (!act) return;
           e.preventDefault();
           e.stopPropagation();
-          if (act === 'leave') input.focus();
+          if (act === 'leave') { if (!escapeFromDeny(entry)) input.focus(); }
           else if (entry.item && !entry.item.decision && !entry.sent) answer(entry, 'deny');
         });
         entry.diffBtn = el('button', 'diff', 'View diff');
@@ -5867,13 +5868,23 @@
         }
         entry.actions.append(...entry.decide, entry.denyRow || entry.denyBox, entry.diffBtn);
         /* On Claude Code's card the answer lit follows the focus and stays when it leaves (paintLit), as the place
-           menu gives the focus back to the second answer once a place is picked. */
+           menu gives the focus back to the second answer once a place is picked. The box for other words is lit as
+           the panel's fourth answer while the focus is in it, and an empty one left for outside the card gives the
+           light back to the first answer (RC.litOnLeaving). */
         if (RC && NEW_LOOK) {
           entry.actions.dataset.lit = '';
           entry.actions.addEventListener('focusin', (e) => {
-            const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-decision]') : null;
-            if (!b || entry.choiceKey || !entry.decide.includes(b) || !entry.item || entry.item.decision) return;
-            entry.lit = b.dataset.decision;
+            const box = !!entry.denyBox && e.target === entry.denyBox;
+            const b = !box && e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-decision]') : null;
+            if ((!b && !box) || entry.choiceKey || (b && !entry.decide.includes(b)) || !entry.item || entry.item.decision) return;
+            entry.lit = box ? RC.REASON : b.dataset.decision;
+            paintLit(entry);
+          });
+          entry.actions.addEventListener('focusout', (e) => {
+            if (!entry.denyBox || e.target !== entry.denyBox || !entry.item || entry.item.decision) return;
+            const lit = RC.litOnLeaving(entry.lit, entry.denyBox.value, !!e.relatedTarget && entry.el.contains(e.relatedTarget));
+            if (lit === entry.lit) return;
+            entry.lit = lit;
             paintLit(entry);
           });
         }
@@ -6590,10 +6601,12 @@
     b.classList.toggle('grant-open', !!entry.grantOpen);
   }
   /* The answer Claude Code's card lights, which Enter gives (RC.litAnswer): the one the focus was last on, as on the
-     Claude Code panel, No once all of the change was rejected, else the first. */
+     Claude Code panel, No once all of the change was rejected, else the first; or its box for other words, marked
+     data-lit, with none of the three lit. */
   function paintLit(entry) {
     const on = RC.litAnswer(entry.decide, entry.lit, entry.rejectsAll);
     for (const b of entry.decide) b.classList.toggle('primary', b === on);
+    if (entry.denyRow) entry.denyRow.toggleAttribute('data-lit', entry.lit === RC.REASON);
   }
 
   function setOpen(entry, open) {
@@ -8556,7 +8569,8 @@
      the focus back with nothing on it focused. Claude Code's panel then puts it back on the card of the request that
      waits when the focus was last on that card (its answers, its command, the menu of places opened from it) rather
      than in the message box: on the card's box of words to deny with when the focus was last there and it holds words,
-     else on the answer the focus was last on, else on the one the card lights; on a question's card, on what the focus
+     or while the card has the box lit, which an empty one left for outside the card is not (RC.litOnLeaving), else on
+     the answer the focus was last on, else on the one the card lights; on a question's card, on what the focus
      was last on there. Otherwise it puts it in the message box. Codex's panel puts it in the message box while nothing
      waits and leaves nothing focused while a request waits, its approval taking the box's place; a press on the page
      that brought the focus back leaves it where the press put it. Nothing moves while a dialog of the page's is open,
@@ -8600,7 +8614,9 @@
       const last = lastFocus.el;
       if (entry.decide) {
         const deny = entry.denyBox;
-        if (last === deny && canFocus(deny) && String(deny.value || '').trim()) { deny.focus(); return; }
+        /* The box of words is where the focus goes back to while Claude Code's card has it lit (paintLit). */
+        const boxLit = !!RC && entry.lit === RC.REASON;
+        if ((boxLit || last === deny) && canFocus(deny) && (boxLit || String(deny.value || '').trim())) { deny.focus(); return; }
         const shown = entry.decide.filter(canFocus);
         const lit = shown.includes(last) ? last : (RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide) : null)
           || shown.find((b) => b.classList.contains('primary')) || shown[0];
@@ -10484,7 +10500,9 @@
   }
   /* Enter's answer to a request (P.enterAnswers): its first answer that can be pressed, the one its card has lit. */
   function answerFirst(entry) {
-    /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus. */
+    /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus; with its box for
+       other words lit, Enter on the card gives nothing, as the panel's card has no answer of its own for that. */
+    if (RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey && entry.lit === RC.REASON) return false;
     const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide) : null;
     if (lit) { answer(entry, lit.dataset.decision); return true; }
     const first = (entry.decide || []).find((b) => !b.hidden && !b.disabled);
@@ -10525,6 +10543,24 @@
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny')
       || (AGENT === 'Codex' ? (entry.decide || []).find((b) => b.dataset.decision === 'decline') : null);
     if (no && (NEW_LOOK || AGENT === 'Codex')) no.dataset.esc = AGENT === 'Claude Code' || AGENT === 'Codex' || composerSet.escapeStops === false ? 'Esc' : '';
+  }
+  /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css): as on the Claude
+     Code panel, the request is declined as Esc declines it elsewhere on the page, by stopping the turn where Esc stops
+     it (C.escapeAction), and the box's words go to the message box, on a line of their own after what it holds, with
+     the focus at their end (RC.escapeWords). False on other pages, where Esc only leaves the box. */
+  function escapeFromDeny(entry) {
+    const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
+    if (!RC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
+    const act = C.escapeAction({ status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false, request: true });
+    if (act !== 'abort' && act !== 'deny') return false;
+    input.value = RC.escapeWords(input.value, entry.denyBox.value);
+    entry.denyBox.value = '';
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    if (act === 'abort') stopTurn();
+    else answer(entry, 'deny');
+    return true;
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
