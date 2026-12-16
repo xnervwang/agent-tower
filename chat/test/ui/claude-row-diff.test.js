@@ -136,6 +136,30 @@ test('the hunks of one file are coloured each on its own', { skip: NO_HL }, () =
   assert.ok(kindsIn(s).some(([k, t]) => k === 'declaration' && t === 'let'), 'the second hunk starts as code, not inside the first one\'s string');
 });
 
+test("a row's change is coloured once its box comes into view, the last draw asked for it only, and at once where nothing watches", () => {
+  const ran = [];
+  CD.whenSeen(fakeEl('div'), () => ran.push('now'), undefined);
+  assert.deepEqual(ran, ['now'], 'without an IntersectionObserver the draw runs at once');
+  let fire = null;
+  const watched = new Set();
+  class Observer { constructor(fn) { fire = fn; } observe(n) { watched.add(n); } unobserve(n) { watched.delete(n); } }
+  const a = fakeEl('div');
+  const b = fakeEl('div');
+  CD.whenSeen(a, () => ran.push('a1'), Observer);
+  CD.whenSeen(a, () => ran.push('a2'), Observer);
+  CD.whenSeen(b, () => ran.push('b'), Observer);
+  assert.deepEqual(ran, ['now'], 'nothing is drawn before a box is in view');
+  assert.deepEqual([...watched], [a, b]);
+  fire([{ target: b, isIntersecting: false }]);
+  assert.deepEqual(ran, ['now'], 'a box out of view waits');
+  fire([{ target: a, isIntersecting: true }]);
+  assert.deepEqual(ran, ['now', 'a2'], 'in view, the box gets the last draw asked for it, once');
+  assert.deepEqual([...watched], [b], 'and is no longer watched');
+  fire([{ target: a, isIntersecting: true }, { target: b, isIntersecting: true }]);
+  assert.deepEqual(ran, ['now', 'a2', 'b']);
+  assert.equal(watched.size, 0);
+});
+
 test('a call that ended in an error draws its change not applied; one that runs or went through, coloured', () => {
   for (const it of [{ state: 'error' }, { state: 'aborted' }, { state: 'done', outcome: 'declined' }, { state: 'done', outcome: 'interrupted' }]) {
     assert.equal(CD.rowNotApplied(it), true, JSON.stringify(it));
@@ -173,8 +197,8 @@ test('a code block stays plain past the bounds the Claude Code panel colours wit
 });
 
 test("the page draws an edit's row with the painter on a Claude Code or OpenCode page, and a Claude Code reply's code blocks in its kinds", () => {
-  assert.match(PAGE, /drawChange\(entry\.diffBox, change, !!change && change\.rows\.some\(\(r\) => r\.k === '-'\), RC \? RC\.signOf : null, rowPainter\(change\)\);/,
-    'a Claude Code row marks a line removed with the minus sign its request card does');
+  assert.match(PAGE, /const split = !!change && change\.rows\.some\(\(r\) => r\.k === '-'\);\n\s*drawChange\(entry\.diffBox, change, split, RC \? RC\.signOf : null\);\n\s*const painter = rowPainter\(change\);\n\s*if \(painter\) CD\.whenSeen\(entry\.diffBox, \(\) => \{ if \(entry\.change === change\) drawChange\(entry\.diffBox, change, split, RC \? RC\.signOf : null, painter\); \}, window\.IntersectionObserver\);/,
+    'a row is drawn at once, a line removed marked with the minus sign its request card uses, and coloured once it is in view, unless its change has been replaced by then');
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('not-applied', !!CD && !!change && CD\.rowNotApplied\(item\)\);/);
   assert.match(PAGE, /function rowPainter\(change\) \{\n\s*if \(!CD \|\| !change\) return null;\n\s*themeColors\(\);\n\s*return CD\.changePainter\(HL, change, document\);/);

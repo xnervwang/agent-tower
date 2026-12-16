@@ -6497,9 +6497,15 @@
         entry.el.classList.toggle('diag-row', !!problems && AGENT !== 'Codex');
         entry.el.classList.toggle('tool-card', AGENT !== 'Codex' && ((!!problems && problems.rows.length > 0) || (!!review && !!review.view)));
         /* Its lines in the colours of their code, the characters a changed line changed marked, a line removed marked
-           with a minus sign, as the request card draws them; none of it for a call that ended in an error
-           (claude-card-diff.js). */
-        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, !!change && change.rows.some((r) => r.k === '-'), RC ? RC.signOf : null, rowPainter(change)); }
+           with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
+           it for a call that ended in an error (claude-card-diff.js). */
+        if (entry.change !== change) {
+          entry.change = change;
+          const split = !!change && change.rows.some((r) => r.k === '-');
+          drawChange(entry.diffBox, change, split, RC ? RC.signOf : null);
+          const painter = rowPainter(change);
+          if (painter) CD.whenSeen(entry.diffBox, () => { if (entry.change === change) drawChange(entry.diffBox, change, split, RC ? RC.signOf : null, painter); }, window.IntersectionObserver);
+        }
         entry.diffBox.classList.toggle('cc-row', !!CD);
         entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
         entry.diffBox.hidden = !change;

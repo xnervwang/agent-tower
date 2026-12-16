@@ -105,7 +105,8 @@ async function run(t) {
     check(C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new) && C.fileText(folder, WRITE.file) === WRITE.after,
       'the edit and the write were made, the declined edit not', { edit: C.fileText(folder, EDIT.file), write: C.fileText(folder, WRITE.file) });
 
-    // RD1. The Edit's row, side by side: its code in colour, the digit that changed marked on each side.
+    // RD1. The Edit's row, side by side: its code in colour once in view, the digit that changed marked on each side.
+    await f.evaluate(bringIn, EDIT.new);
     const r1 = await until(async () => { const x = await rowOf(EDIT.new); return x && x.string && x.rows.some((r) => r.code.length) ? x : null; }, 15000, 300) || await rowOf(EDIT.new);
     const del = r1 && r1.rows.find((r) => r.k === 'del');
     const add = r1 && r1.rows.find((r) => r.k === 'add');
@@ -126,12 +127,12 @@ async function run(t) {
     check(!!del && !!add && del.sign === '\u2212' && add.sign === '+', 'the removed line is marked with a minus sign, as on the request card, the added one with a plus', { removed: del && del.sign, added: add && add.sign });
     check(w4.length === 1 && w5.length === 1 && ![w4[0].bg, w5[0].bg].includes(CLEAR) && w4[0].bg !== del.bg && w5[0].bg !== add.bg && w5[0].bg !== w4[0].bg && w5[0].color === r1.ink,
       "each mark on a fill of its own, stronger than its line's, in the strong ink", { marks: [w4[0], w5[0]], lines: [del && del.bg, add && add.bg], ink: r1 && r1.ink });
-    await f.evaluate(bringIn, EDIT.new);
     await shot('row-diff-01-split', { features: ['claude-row-diff'], part: C.EDITOR,
       expect: 'In the conversation, the Edit row of pyproject.toml, open: its change in two columns, the left column with "[project]", "name = "expense-tracker"", "version = "0.4.0"" on a red line marked with a minus sign and "requires-python = ">=3.9"", the right column the same with "version = "0.5.0"" on a green line. version is blue and the strings orange-brown on every line, = in the plain text colour; only the 4 on the left sits on a stronger red patch, only the 5 on the right on a stronger green patch, both brighter than the rest of the string. Not: a line in one colour, the whole string marked, or anything marked on version, =, or the unchanged lines.' });
 
-    // RD2. The Write's row, in one column: its keywords in the colours of their kinds, nothing marked.
-    const r2 = await rowOf('function total(items) {');
+    // RD2. The Write's row, in one column: its keywords in the colours of their kinds once it is in view, nothing marked.
+    await f.evaluate(bringIn, 'function total(items) {');
+    const r2 = await until(async () => { const x = await rowOf('function total(items) {'); return x && x.rows.some((r) => r.code.length) ? x : null; }, 15000, 300) || await rowOf('function total(items) {');
     check(!!r2 && r2.coloured && !r2.split && !r2.plain && r2.rows.length > 0 && r2.rows.every((r) => r.k === 'add' && r.side === '' && !r.words.length),
       "the Write's row draws its lines in one column, every one added, nothing marked", r2 && r2.rows.map((r) => `${r.k}:${r.t}:${r.words.length}`));
     const all = r2 ? r2.rows.flatMap((r) => r.code) : [];

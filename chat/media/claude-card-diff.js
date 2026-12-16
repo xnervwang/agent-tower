@@ -7,9 +7,9 @@
  * The lines of the change in Claude Code's request card for a file, as the Claude Code panel's new look draws them, for
  * the chat page (media/chat.js drawChange, for the card media/claude-request-card.js fileCard gives). The panel draws
  * the change on an edit's or a write's row the same way, and so does the page on a Claude Code or an OpenCode page
- * (changePainter), with the change of a call that ended in an error drawn not applied (rowNotApplied); and a Claude
- * Code reply's code blocks take the same kinds and colours (blockHtml). The tests require this file; the page loads
- * it as window.ClaudeCardDiff before chat.js.
+ * (changePainter), once the change is in view (whenSeen), with the change of a call that ended in an error drawn not
+ * applied (rowNotApplied); and a Claude Code reply's code blocks take the same kinds and colours (blockHtml). The
+ * tests require this file; the page loads it as window.ClaudeCardDiff before chat.js.
  *
  * - The characters a changed line changed (changedIn): a removed line and an added line of the same run are paired
  *   when they look alike (partners), the two are cut into words, runs of spaces and single other characters, and the
@@ -435,6 +435,30 @@
     };
   }
 
+  /* Runs `draw` once box `box` is in view, as the Claude Code panel colours a change only once it is scrolled into view:
+     watched by one IntersectionObserver (`Observer`) for all boxes, a box hidden (a closed row) never in view until it
+     shows. Called again for the same box before that, the later `draw` takes the place of the earlier. Without an
+     Observer, `draw` runs at once. */
+  let seen = null;
+  const waiting = new WeakMap();
+  function whenSeen(box, draw, Observer) {
+    if (typeof Observer !== 'function' || !box) { draw(); return; }
+    if (!seen) {
+      seen = new Observer((entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const d = waiting.get(e.target);
+          waiting.delete(e.target);
+          seen.unobserve(e.target);
+          if (d) d();
+        }
+      });
+    }
+    waiting.set(box, draw);
+    seen.unobserve(box);
+    seen.observe(box);
+  }
+
   /* Whether a call's row draws its change not applied, as the Claude Code panel's new look draws the change of a call
      that ended in an error (declined, failed, blocked, stopped): nothing in it coloured or filled. `item` is the call
      ({ state, outcome }). */
@@ -519,5 +543,5 @@
   }
 
   return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, codeOf, pieces, paintText,
-    painter, changePainter, rowNotApplied, blockHtml, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS, DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES };
+    painter, changePainter, whenSeen, rowNotApplied, blockHtml, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS, DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES };
 }));
