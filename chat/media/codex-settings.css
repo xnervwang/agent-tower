@@ -337,6 +337,45 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .bar-fill.low {
   background: var(--vscode-editorWarning-foreground, var(--vscode-button-background));
 }
+/* Plan limits as Codex's page draws them: one rounded box of rows, each its name, a line with when it resets on the
+   left and what is left on the right, and under them its bar. */
+.limit-card {
+  margin-top: 12px;
+  padding: 4px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+}
+.limit + .limit {
+  border-top: 1px solid var(--rule);
+}
+.limit-title {
+  font-weight: 600;
+}
+.limit-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.limit-left {
+  flex: none;
+}
+/* The count of resets on hand, as the Available tab of Codex's page shows it. */
+.reset-count {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.reset-count .count {
+  margin-left: 6px;
+}
 
 /* The primary button, Plugins' Add. */
 .primary {

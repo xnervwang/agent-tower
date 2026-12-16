@@ -17,7 +17,7 @@
     { id: 'general', label: 'General', icon: 'settings-gear', subtitle: 'Set your app language and other preferences' },
     { id: 'configuration', label: 'Configuration', icon: 'settings', subtitle: 'Configure approval policy and sandbox settings' },
     { id: 'personalization', label: 'Personalization', icon: 'person', subtitle: 'Choose what the assistant remembers and how it responds' },
-    { id: 'usage', label: 'Usage & billing', icon: 'graph', subtitle: 'What your ChatGPT plan has left and its usage resets' },
+    { id: 'usage', label: 'Usage & billing', icon: 'graph', subtitle: 'Track your usage and check your limits' },
     { id: 'mcp', label: 'MCP servers', icon: 'server', subtitle: 'Connect external tools and data sources' },
     { id: 'hooks', label: 'Hooks', icon: 'zap', subtitle: 'Manage lifecycle hooks from config and enabled plugins' },
     { id: 'plugins', label: 'Plugins', icon: 'extensions', subtitle: 'Manage plugins, skills, and MCPs' },
@@ -949,7 +949,8 @@
         const chatgpt = si.kind === 'chatgpt';
         if (!chatgpt) return [el('div', 'muted', d.why || 'Codex reads usage and billing only for a ChatGPT sign-in')];
         const plans = (Array.isArray(d.links) ? d.links : []).find((l) => l && l.id === 'plans' && l.url);
-        /* One window of a limit: what it has left, a bar, and when it resets, its whole date the countdown's tooltip. */
+        /* One window of a limit, as a row of Codex's box: its name, then when it resets (its whole date the countdown's
+           tooltip) on the left and what it has left on the right, then its bar. */
         const limitRow = (label, left, resetsAt, used) => {
           const share = Math.max(0, Math.min(100, Math.round(Number(left) || 0)));
           const bar = el('div', 'bar');
@@ -958,27 +959,34 @@
           bar.append(fill);
           bar.setAttribute('role', 'img');
           bar.setAttribute('aria-label', `${label}: ${share}% left`);
-          const when = el('span', '', resetsIn(resetsAt, now));
+          const when = el('span', 'limit-when', [used, resetsAt ? resetsIn(resetsAt, now) : ''].filter(Boolean).join(' · '));
           if (resetsAt) when.title = resetsAtWords(resetsAt);
-          const line = el('div', 'row-desc');
-          line.append(...[used ? el('span', '', used) : null, el('span', '', `${share}% left`), resetsAt ? when : null].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x])));
-          return row(label, [bar, line]);
+          const line = el('div', 'limit-line row-desc');
+          line.append(when, el('span', 'limit-left', `${share}% left`));
+          const r = el('div', 'limit');
+          r.append(el('div', 'limit-title', label), line, bar);
+          return r;
         };
+        const card = (rows) => { const c = el('div', 'limit-card'); c.append(...rows); return c; };
         /* Plan limits: the monthly limit first when the plan has one, then the main limit's windows. */
         const { plan, spark } = limitGroups(d.limits);
         const cap = d.spendCap && !d.spendCap.unlimited ? d.spendCap : null;
         const windows = plan.filter((l) => !(cap && near(Number(l.windowMins), 43200)));
         if (cap || windows.length) {
           out.push(group('Plan limits'));
-          const shared = el('div', 'row-desc group-desc', 'Shared across all of ChatGPT and Codex.');
-          if (plans) shared.append(' For more usage, ', button('link', 'upgrade your plan', () => send({ type: 'openPlans', url: plans.url })), '.');
+          /* Codex's words for the products that share the plan, in the form its page has while the ChatGPT backend has
+             not switched it to the one shared with all of ChatGPT. */
+          const shared = el('div', 'row-desc group-desc', 'Shared across Codex, Work, Workspace Agents, and ChatGPT for Excel. Chat conversations are not included.');
+          if (plans) shared.append(' To increase usage, ', button('link', 'upgrade your plan', () => send({ type: 'openPlans', url: plans.url })));
           out.push(shared);
-          if (cap) out.push(limitRow('Monthly usage limit', cap.remainingPercent, cap.resetsAt, spendText(cap)));
-          for (const l of windows) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
+          const rows = [];
+          if (cap) rows.push(limitRow('Monthly usage limit', cap.remainingPercent, cap.resetsAt, spendText(cap)));
+          for (const l of windows) rows.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
+          out.push(card(rows));
         }
         if (spark.length) {
           out.push(group('GPT-5.3-Codex-Spark usage limits'));
-          for (const l of spark) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
+          out.push(card(spark.map((l) => limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt))));
         }
         /* Your plan, for a personal plan only. */
         const title = planTitle(si);
@@ -1000,6 +1008,10 @@
               send({ type: 'useReset', ...(id ? { creditId: id } : {}), key: keyOf(id || '*') });
             });
           };
+          /* The count on hand, as the Available tab of Codex's page names it (its History tab is not drawn). */
+          const count = el('div', 'reset-count');
+          count.append('Available ', el('span', 'count', String(Number.isFinite(Number(r.available)) ? Number(r.available) : rows.length)));
+          out.push(count);
           if (!rows.length) out.push(el('div', 'muted', 'No resets available'));
           for (const c of rows) {
             const name = c && typeof c.title === 'string' && c.title.trim() ? c.title.trim() : 'Usage reset';
