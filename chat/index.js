@@ -2908,6 +2908,9 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),
     vscode.commands.registerCommand(`${brand.prefix}.diffDeny`, (arg) => answerDiff(arg, 'deny')),
+    /* A Claude Code request's diff has Claude Code's own two answers in its title bar instead. */
+    vscode.commands.registerCommand(`${brand.prefix}.acceptProposedDiff`, (arg) => answerDiff(arg, 'allowOnce')),
+    vscode.commands.registerCommand(`${brand.prefix}.rejectProposedDiff`, (arg) => answerDiff(arg, 'deny')),
     /* A Claude Code conversation's changes tab: Show Latest Changes on its title bar, and Review Session Changes for the
        conversation in front (src/host/claude-extras.js). */
     vscode.commands.registerCommand(`${brand.prefix}.refreshSessionChanges`, (uri) => require('./src/host/claude-extras').refreshTab(uri)),

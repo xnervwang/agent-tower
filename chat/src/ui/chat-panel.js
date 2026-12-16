@@ -136,8 +136,10 @@
  * puts a message from another conversation in an empty box without taking the focus.
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
- * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff);
- * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open. That of a
+ * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff), and
+ * a Claude Code request's Accept Proposed Changes and Reject Proposed Changes instead, as Claude Code's own diff;
+ * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open, and a
+ * Claude Code request's under agentTower.chat.proposedDiffs too. That of a
  * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
  * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
@@ -187,6 +189,9 @@ const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The open diffs whose tab has Allow in This Project (publishDiffs). */
 const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
+/* The open diffs of Claude Code's requests, whose tab has Accept Proposed Changes and Reject Proposed Changes in
+   place of Allow Once and Deny, as Claude Code's own diff has. */
+const PROPOSED_DIFFS_KEY = 'agentTower.chat.proposedDiffs';
 /* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
 /* The tools whose requests' diffs a Claude Code conversation reviews one change at a time. */
@@ -369,6 +374,7 @@ function publishDiffs() {
      its grant is named on the request's card, not by this button. */
   const granting = [...openDiffs].filter(([, v]) => !(v && v.panel && v.panel.state && v.panel.state.engine === 'claude')).map(([k]) => k);
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting)).catch(() => {});
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', PROPOSED_DIFFS_KEY, [...openDiffs.keys()].filter((k) => !granting.includes(k)))).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
   const under = JSON.stringify([...reviews.keys()]);
   if (under !== reviewsShown) {
@@ -413,6 +419,16 @@ function closeDiffTabs(paths) {
     .filter((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.scheme === DIFF_SCHEME && paths.includes(t.input.modified.path));
   if (tabs.length) Promise.resolve(vscode.window.tabGroups.close(tabs, true)).catch(() => {});
 }
+/* The tab of an open diff whose right side is `right`, or null. */
+function diffTabOf(vscode, right) {
+  if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return null;
+  const key = right.toString();
+  return vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+    .find((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.toString() === key) || null;
+}
+/* The vscode.diff calls still running, by their right side's path, so that a second call for a diff waits for the tab
+   the first one opens instead of opening another beside it. */
+const diffsOpening = new Map();
 
 /*
  * Answers the permission request whose diff has `uri` as its right side. Returns false when no such request is open
@@ -440,7 +456,7 @@ function reviewedInput(panel, requestId) {
 /* What the status bar says when a change cannot be decided. */
 const CHANGE_NOTES = Object.freeze({
   noDiff: 'Click in the right side of a proposed change first.',
-  tooMany: 'This diff has too many changes to review one by one. Use Allow Once or Deny.',
+  tooMany: 'This diff has too many changes to review one by one. Use Accept Proposed Changes or Reject Proposed Changes.',
   none: 'No change at the cursor.',
   gone: 'That change was already decided.',
 });
@@ -1248,8 +1264,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
     /* A Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus,
-       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way. */
-    if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
+       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way.
+       Only a request that comes now: one in the history a tab draws when it opens (replay) was asked before, and is
+       answered by the time the history ends, or waits on its card's View diff. */
+    if (ev && ev.type === 'permission' && !this.replaying && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]
+      && this.state.pending[ev.requestId]) {
       this.openDiff(String(ev.requestId)).catch(() => {});
     }
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
@@ -1598,7 +1617,10 @@ ${hl}<script src="${media('kit.js')}"></script>
      not be the one the conversation uses now (`model`, a ModelInfo); the head and the model list then show `model`. */
   replay(events, model) {
     if (this.disposed) return;
-    for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+    this.replaying = true;
+    try {
+      for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+    } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
   }
 
@@ -1675,7 +1697,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       costUsd: figures && figures.costUsd != null ? figures.costUsd : 0,
       costKnown: !!figures && figures.costUsd != null,
     };
-    for (const [k, v] of openDiffs) if (v.panel === this && !shown.has(v.requestId)) openDiffs.delete(k);
+    /* The diffs of the requests no longer shown go with their tabs, which would be left with no answers in their title
+       bar. */
+    const gone = new Set([...openDiffs.values(), ...reviews.values()].filter((v) => v.panel === this && !shown.has(v.requestId)).map((v) => v.requestId));
+    for (const requestId of gone) forgetDiffs(this, requestId);
     publishDiffs();
     if (this.ready) this.sendReset();
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
@@ -3180,13 +3205,20 @@ ${hl}<script src="${media('kit.js')}"></script>
     await focusGroupOf(this.vscode, right);
   }
 
+  /* A request's proposed change in a diff tab, named as Claude Code names its own for a Claude Code request: the file,
+     then the agent that proposes the change. A request that is open gets its answers in the tab's title bar; an
+     answered one opens only from its card's View diff, without them. A diff already open is brought to the front where
+     it is. */
   async openDiff(requestId, { focus = true } = {}) {
-    const diff = this.state.diffs[requestId];
-    if (!diff) return;
+    if (!this.state.diffs[requestId]) return;
     const { Uri, commands } = this.vscode;
-    const name = path.basename(diff.path || 'file') || 'file';
+    const name = path.basename(this.state.diffs[requestId].path || 'file') || 'file';
     const left = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/before/${name}` });
     const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/after/${name}` });
+    const opening = diffsOpening.get(right.path);
+    if (opening) await opening;
+    const diff = this.state.diffs[requestId];
+    if (!diff || this.disposed) return;
     /* A Claude Code request to edit or write a file, while it is open, is reviewed one change at a time, as Claude
        Code's own diff has it: its right side shows what is kept so far. */
     const tool = this.requestTool(requestId);
@@ -3202,9 +3234,22 @@ ${hl}<script src="${media('kit.js')}"></script>
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
-    /* Opens beside the conversation. */
+    /* Opens beside the conversation, or in the group of the tab it has already. */
+    const shown = diffTabOf(this.vscode, right);
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
-    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: !focus, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    const column = shown && shown.group && shown.group.viewColumn ? shown.group.viewColumn : beside;
+    const title = this.state.engine === 'claude' ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
+    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title, { preview: true, preserveFocus: !focus, ...(column !== undefined ? { viewColumn: column } : {}) }));
+    const done = run.then(() => {}, () => {});
+    diffsOpening.set(right.path, done);
+    try {
+      await run;
+    } finally {
+      if (diffsOpening.get(right.path) === done) diffsOpening.delete(right.path);
+    }
+    /* Answered while its tab opened (at once from the page, or an edit allowed without asking): the tab, whose title
+       bar has no answers now, goes again. */
+    if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path]); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
        active group: the diff's group is made the active one. */
     if (focus) await focusGroupOf(this.vscode, right);
@@ -3305,4 +3350,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };
