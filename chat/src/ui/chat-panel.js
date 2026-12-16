@@ -162,6 +162,7 @@ const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
 const vm = require('./view-model');
 const pageRebuild = require('./page-rebuild');
+const earlyKeys = require('./early-keys');
 const { historyFor, withEarlier } = require('../host/history');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
@@ -992,7 +993,7 @@ class ChatPanel {
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-${pageRebuild.watchScript(nonce)}
+${pageRebuild.watchScript(nonce, earlyKeys.inline())}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${rows('session-row.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
@@ -1097,6 +1098,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('learn.js')}"></script>
 <script src="${media('subagent-unread.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
+<script src="${media('early-send.js')}"></script>
 <script src="${media('agent-map-detail.js')}"></script>
 <script src="${media('notice-queue.js')}"></script>
 <script src="${media('view-state.js')}"></script>

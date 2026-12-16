@@ -103,6 +103,7 @@ const NEEDS = {
   't4-context-ring': [],
   't4-context-switch': [],
   't4-context-quiet': [],
+  'b44-earlysend': [],
   'part-broken': [],
   'opencode-find': [],
   'kept-state': [],
