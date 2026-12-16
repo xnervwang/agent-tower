@@ -9702,7 +9702,9 @@
     if (!id) return;
     planAnswered.add(id);
     keep({ planAnswered: [...planAnswered].slice(-50) });
-    if (yes) api.postMessage({ type: 'implementPlan' });
+    /* The plan goes with the answer, so that the plan's tab showing it closes (ChatPanel.implementPlan). */
+    const row = yes ? nodes.get(id) : null;
+    if (yes) api.postMessage({ type: 'implementPlan', plan: (row && row.item && row.item.text) || '' });
     paintImplement();
   }
   implementBox.querySelector('.implement-yes').addEventListener('click', () => answerPlan(true));

@@ -171,6 +171,9 @@ const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview'
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
 const MAX_NOTE_WORDS = 2000;
+/* The plan Implement this plan? answers, kept to as much of it as a Codex page's plan tab shows (src/host/codex-timeline.js
+   PLAN_MAX), so that the tab showing it is found. */
+const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
@@ -2590,7 +2593,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
         break;
       case 'implementPlan':
-        this.implementPlan();
+        this.implementPlan(typeof msg.plan === 'string' ? msg.plan.slice(0, MAX_IMPLEMENTED_PLAN) : '');
         break;
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
@@ -2964,10 +2967,12 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Implement this plan?: the conversation leaves plan mode and carries out the plan it proposed. The page is sent the
-     options again, as the mode changed. */
-  implementPlan() {
+     options again, as the mode changed. The plan's tab, when it shows `plan`, the plan the question asked about,
+     closes, as a Claude Code page's does once its plan is allowed (src/host/plan-preview.js implemented). */
+  implementPlan(plan = '') {
     if (typeof this.conversation.implementPlan !== 'function') return;
     if (this.state.status !== 'idle') { this.showError(new Error('Wait for the turn to end before implementing the plan.')); return; }
+    if (this.planPreview && plan) this.planPreview.implemented(plan);
     const again = () => { if (!this.disposed) { this.options = this.readOptions(); this.postOptions(); } };
     Promise.resolve().then(() => this.conversation.implementPlan()).then(again, (err) => { this.showError(err); again(); });
     setTimeout(again, 0);
