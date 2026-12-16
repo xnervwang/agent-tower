@@ -43,9 +43,9 @@ const H = 3600e3;
 const usage = (links = []) => ({
   signIn: { kind: 'chatgpt', plan: 'business', planName: 'Business' },
   links,
-  limits: [{ limitId: 'codex', limitName: null, windowMins: 300, remainingPercent: 100, resetsAt: Date.now() + 4 * H + 42 * 60e3 + 30e3 },
-    { limitId: 'codex', limitName: null, windowMins: 10080, remainingPercent: 100, resetsAt: Date.now() + 161 * H + 30e3 }],
-  resets: { available: 1, credits: [{ id: 'rc-1', status: 'available', title: 'Full reset (Weekly + 5 hr)', expiresAt: Date.UTC(2026, 11, 26, 6, 17) }] },
+  limits: [{ limitId: 'codex', limitName: null, windowMins: 300, remainingPercent: 100, resetsAt: Date.now() + 3 * H + 10 * 60e3 + 30e3 },
+    { limitId: 'codex', limitName: null, windowMins: 10080, remainingPercent: 100, resetsAt: Date.now() + 100 * H + 30e3 }],
+  resets: { available: 1, credits: [{ id: 'rc-1', status: 'available', title: 'Weekly reset', expiresAt: Date.UTC(2027, 0, 10, 12) }] },
 });
 
 test('Usage & billing says what Codex\'s page says under its title and under Plan limits', () => {
@@ -70,7 +70,7 @@ test('each window of Plan limits is a row of one box: its name, when it resets o
   assert.deepEqual(rows.map((r) => r.querySelector('.limit-title').textContent), ['5-hour limit', 'Weekly limit']);
   const first = rows[0];
   const line = first.querySelector('.limit-line').childNodes.filter((n) => n.nodeType === 1).map((n) => n.textContent);
-  assert.match(line[0], /^Resets in 4h 4[23]m$/, 'when it resets, on the left');
+  assert.match(line[0], /^Resets in 3h 1[01]m$/, 'when it resets, on the left');
   assert.equal(line[1], '100% left', 'what is left, on the right');
   const kids = first.childNodes.filter((n) => n.nodeType === 1).map((n) => n.className.split(' ')[0]);
   assert.deepEqual(kids, ['limit-title', 'limit-line', 'bar'], 'the bar under the line');
