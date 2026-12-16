@@ -4011,6 +4011,11 @@ async function main() {
        same for "Switch to bypass permissions?", in dark, light and high contrast themes, on the stand-in claude program
        (lib/claude-export-marks.js). */
     if (!real && step('claude-export-marks')) await require('./lib/claude-export-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The left edge of a change's lines on Claude Code's request card and on its row: 10px before every line's text, a
+       clear 2px edge for a line added or removed, in a high contrast theme a green or red bar and a red line over and
+       under a run of removed lines in one column, none for a whole file or a declined edit, in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-diff-edge.js). */
+    if (!real && step('claude-diff-edge')) await require('./lib/claude-diff-edge').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
