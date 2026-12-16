@@ -36,7 +36,7 @@ test('the main button is Next question while another is unanswered, and says how
 });
 
 test('picking an answer goes on after 300 ms, Left and Right go between them, and the number keys pick on the one shown', () => {
-  assert.match(pager, /timer = setTimeout\(\(\) => \{\n\s*if \(entry\.qPage !== from \|\| entry\.sent\) return;\n[\s\S]*?\n\s*show\(from \+ 1\);\n[\s\S]*?\}, 300\);/);
+  assert.match(pager, /timer = setTimeout\(\(\) => \{\n\s*unconfirm\(\);\n\s*if \(entry\.qPage !== from \|\| entry\.sent\) return;\n[\s\S]*?\n\s*show\(from \+ 1\);\n[\s\S]*?\}, 300\);/);
   assert.match(pager, /if \(!t \|\| t\.type !== 'radio' \|\| !t\.checked \|\| t\.dataset\.other \|\| entry\.qPage >= boxes\.length - 1\) return;/, 'not for Other, nor on the last');
   assert.match(pager, /const n = entry\.qPage \+ \(e\.key === 'ArrowRight' \? 1 : -1\);/);
   assert.match(PAGE, /ask\.el\.classList\.contains\('q-paged'\) \? ask\.form\.querySelector\('\.q-field:not\(\[hidden\]\)'\) : null;/);

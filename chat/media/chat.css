@@ -2195,7 +2195,8 @@ body .permission.settled {
 /* The Claude Code panel's new look (chat.js ccAskCard, cc-tabs): no title row; the questions' headers head the card
    beside its fold and cancel buttons, the one shown underlined, each not yet answered after a small ring; one
    question's header alone in bold and grey. The question is read in bold over its answers, which have no frames: the
-   one under the pointer and the one picked are filled. Other is a choice named Other, its box shown once it is picked. */
+   one under the pointer is filled, the one picked only until the card goes on. Other is a choice named Other, its box
+   shown once it is picked. */
 .question.cc-ask.cc-tabs .q-card-title {
   display: none;
 }
@@ -2344,11 +2345,11 @@ body .permission.settled {
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) .q-hint {
   color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)), var(--at-fg, var(--vscode-foreground)));
 }
-.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
+/* The picked answer has no fill of its own: only the one under the pointer is filled, and the one just picked for the
+   300 ms before the card goes on to the next question (pageQuestions marks it q-confirming). */
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover,
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option.q-confirming {
   background: var(--at-fill-hover, var(--pill-hover));
-}
-.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) {
-  background: var(--at-fill, var(--pill));
 }
 /* Nor is the first answer framed before one is picked: that frame marks what Enter would pick, and Enter picks nothing
    on this card. */
