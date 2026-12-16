@@ -93,6 +93,34 @@ function linesOf(log) {
 const startsIn = (log) => linesOf(log).filter((l) => Array.isArray(l.args) && l.args.includes('--input-format'));
 const sentIn = (log) => linesOf(log).filter((l) => typeof l.received === 'string').map((l) => l.received);
 
+/* The page's note of the Enters in its message box (watchEnters), under this name on its window. */
+const ENTERS = '__agentTowerTestEnters';
+/* In the page: from now on, notes each Enter that reaches the message box, with the words the box held as the key
+   came and, once the page is done with the key, whether it took them (they are no longer in the box). An Enter the
+   page holds back until it has heard from its host (media/early-send.js) is noted when the page does it again. Gives
+   how many Enters are noted so far; a page loaded again starts a note of its own. */
+function watchEnters(key) {
+  if (!Array.isArray(window[key])) {
+    const seen = [];
+    window[key] = seen;
+    window.addEventListener('keydown', (e) => {
+      const box = document.getElementById('input');
+      if (e.key !== 'Enter' || !box || e.target !== box) return;
+      const at = { words: box.value, taken: null };
+      seen.push(at);
+      setTimeout(() => { at.taken = box.value !== at.words; }, 0);
+    }, true);
+  }
+  return window[key].length;
+}
+/* In the page: of the Enters noted after the first `from`, how many found `words` in the box and the page took them,
+   and how many found them and the page is not done with yet. */
+function entersSince({ key, from, words }) {
+  const seen = Array.isArray(window[key]) ? window[key] : [];
+  const mine = seen.slice(seen.length < from ? 0 : from).filter((x) => x.words === words);
+  return { taken: mine.filter((x) => x.taken === true).length, pending: mine.filter((x) => x.taken === null).length };
+}
+
 /* `t` as run.js gives it: { page, call, check, shot, until, sleep, folder, root }. */
 function kit(t) {
   const { page, call, until } = t;
@@ -149,22 +177,25 @@ function kit(t) {
       return got || null;
     },
     /* Sends `words` from the box of page `f`, the conversation's stand-in writing to `log`, and resolves whether it
-       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again,
-       and one the box lost before Enter (nothing in it and nothing sent) is typed again. */
+       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again.
+       An empty box is typed into again only when the box had lost the words before an Enter could take them: one the
+       page took is on its way, to be drawn once the host has it (or given back), however long that takes, and typing
+       it again would send it twice. */
     send: async (f, log, words, ms = 20000) => {
       const before = sentIn(log).length;
       const went = () => sentIn(log).length > before;
+      const from = await f.evaluate(watchEnters, ENTERS);
       await f.fill('#input', words);
       await f.press('#input', 'Enter');
-      let emptyAt = 0;
       return !!await until(async () => {
         if (went()) return true;
         const x = await f.evaluate(readMenu);
         if (x.log.includes(words)) return true;
-        if (x.input === words) { emptyAt = 0; await f.press('#input', 'Enter'); return null; }
+        if (x.input === words) { await f.press('#input', 'Enter'); return null; }
         if (!x.input) {
-          if (!emptyAt) emptyAt = Date.now();
-          else if (Date.now() - emptyAt > 3000) { emptyAt = 0; await f.fill('#input', words); await f.press('#input', 'Enter'); }
+          await f.evaluate(watchEnters, ENTERS);
+          const e = await f.evaluate(entersSince, { key: ENTERS, from, words });
+          if (!e.taken && !e.pending) { await f.fill('#input', words); await f.press('#input', 'Enter'); }
         }
         return null;
       }, ms, 1000);
@@ -365,4 +396,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, kit, readMenu, rowOf, sectionOf, litRow, linesOf, startsIn, sentIn, STAND_IN, EDITOR };
+module.exports = { run, kit, readMenu, rowOf, sectionOf, litRow, linesOf, startsIn, sentIn, watchEnters, entersSince, ENTERS, STAND_IN, EDITOR };
