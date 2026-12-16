@@ -6,10 +6,10 @@
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-dot]`, for the window test of the
    dots of a Claude Code page's call rows (lib/claude-row-dot.js). The model runs a command that prints nothing, one that
    fails, one the user declined, one the user stopped while it ran and one the program says was interrupted, each call's
-   result after it as the program gives it, then starts a last command whose result has not come when the turn ends. */
+   result after it as the program gives it, then starts a last command whose result has not come when the turn ends. No
+   words come before the calls, so that the turn's rows fit in the window's log without scrolling. */
 
 const ROWS = Object.freeze({
-  opening: 'I will run a few commands.',
   silent: Object.freeze({ command: 'true', description: 'Run a no-op command' }),
   failed: Object.freeze({ command: 'ls /no/such/folder', description: 'List a missing folder' }),
   declined: Object.freeze({ command: 'touch notes.txt', description: 'Create an empty file' }),
@@ -27,15 +27,15 @@ const FAILED = "Exit code 2\nls: cannot access '/no/such/folder': No such file o
 const REJECTED = 'User rejected tool use';
 
 async function play(ctx) {
-  const call = (name, input, words) => {
+  const call = (name, input) => {
     const id = ctx.id('toolu');
-    ctx.answer([...(words ? [{ type: 'text', text: words }] : []), { type: 'tool_use', id, name, input }], 'tool_use');
+    ctx.answer([{ type: 'tool_use', id, name, input }], 'tool_use');
     return id;
   };
   const failed = (id, content, meta) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base(), ...(meta ? { tool_use_result: meta } : {}) });
 
-  const silent = call('Bash', ROWS.silent, ROWS.opening);
+  const silent = call('Bash', ROWS.silent);
   ctx.result(silent, '(Bash completed with no output)', { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: true });
   failed(call('Bash', ROWS.failed), FAILED, `Error: ${FAILED}`);
   failed(call('Bash', ROWS.declined), DECLINED, REJECTED);

@@ -13,8 +13,9 @@
  *                        where every row's dot is
  *   a command that went through, one that failed
  *                        the page's green and red dots, filled, with no ring
- * Each colour is compared with what the theme's variables give on the page. The theme and the tab are put back as they
- * were.
+ * Each colour is compared with what the theme's variables give on the page, and each dot is read with the log at its
+ * top, where your message is not pinned over the rows, and checked to be drawn where nothing covers it. The theme and
+ * the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { ROWS } = require('../helper/stand-in-turns/claude-row-dot');
@@ -34,10 +35,13 @@ function readDots() {
     const head = row.querySelector(':scope > .tool-head');
     const state = head && head.querySelector(':scope > .tool-state');
     const d = getComputedStyle(row, '::before');
+    /* What the page shows at the middle of the dot: the row itself when nothing lies over its dot. */
+    const box = row.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + parseFloat(d.left) + parseFloat(d.width) / 2, box.top + parseFloat(d.top) + parseFloat(d.height) / 2);
     const sides = ['Top', 'Right', 'Bottom', 'Left'].map((x) => ({ style: d[`border${x}Style`], width: parseFloat(d[`border${x}Width`]) || 0, color: d[`border${x}Color`] }));
     return { summary: (head && head.querySelector('.tool-summary') || {}).textContent || '', words: state ? state.textContent : '', classes: [...row.classList],
       dot: { width: parseFloat(d.width), height: parseFloat(d.height), sizing: d.boxSizing, sides, bg: d.backgroundColor, radius: d.borderRadius,
-        left: parseFloat(d.left), top: parseFloat(d.top), shadow: d.boxShadow } };
+        left: parseFloat(d.left), top: parseFloat(d.top), shadow: d.boxShadow, shown: !!hit && hit.closest('.tool.tl') === row } };
   });
   const cls = document.body.classList;
   return { theme: cls.contains('vscode-high-contrast-light') ? 'high-contrast-light' : cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark',
@@ -62,6 +66,9 @@ async function run(t) {
     for (const [name, tag] of THEMES) {
       await theme(name);
       await c.again();
+      /* The log at its top, until your message is no longer pinned over it. */
+      await c.f.evaluate(() => { document.getElementById('log').scrollTop = 0; });
+      await until(() => c.f.evaluate(() => document.getElementById('log').scrollTop === 0 && (document.getElementById('pinned') || {}).hidden !== false), 5000, 100);
       const got = await until(async () => { const v = await c.f.evaluate(readDots); return v.theme === tag && v.rows.length >= 6 ? v : null; }, 20000, 300)
         || await c.f.evaluate(readDots);
       check(got.theme === tag, `${name}: the page is in the theme`, got.theme);
@@ -69,6 +76,7 @@ async function run(t) {
       const silent = row(ROWS.silent.description);
       const at = silent && silent.dot;
       check(!!at && near(at.width, 7) && near(at.height, 7) && at.radius === '50%', `${name}: a row's dot is a 7px circle`, at);
+      check(got.rows.length >= 6 && got.rows.every((r) => r.dot.shown), `${name}: every row's dot is drawn with nothing over it`, got.rows.map((r) => [r.summary, r.dot.shown]));
 
       for (const [r, words, what] of [[row(ROWS.declined.description), 'Declined', 'the declined command'], [row(ROWS.stopped.description), 'Stopped', 'the command stopped while it ran'],
         [row(ROWS.interrupted.description), 'Interrupted', 'the interrupted command'], [row(ROWS.left.description), 'Stopped', 'the command the turn left running']]) {
