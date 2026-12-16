@@ -406,8 +406,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const windowOf = (pid) => (elsewhereByKey.names && elsewhereByKey.names.has(pid) ? windowLabel({ pid, name: elsewhereByKey.names.get(pid) }) : '');
         const procs = (own.procs || []).map((p) => Object.assign({}, p, { where: processLines.placeOf(p, { shownHere: look.here.has(k), others: others.map(windowLabel), windowOf }) }));
         /* One whose agent still runs it is not closed, whenever its tab closed: it is not in Recently closed, and its
-           row has the stripe of one running with no tab open (stripeOf). */
-        next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere, procs,
+           row has the stripe of one running with no tab open (stripeOf). One open here is drawn as open here; the other
+           places it is open in are kept for its hover only (`alsoIn`, rowView). */
+        next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
+          alsoIn: look.here.has(k) ? elsewhere : [], procs,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || own.live ? 0 : closedAt.get(k) || 0,
           temp: rec.temp, hidden: !!rec.temp || (s.hideBackground && x.kind !== 'user') }));
@@ -1333,7 +1335,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const span = deletion && deletion.left ? `${deletion.left} left` : r.lastActiveAt ? `${age(r.lastActiveAt, now())}` : '';
     const where = [];
     if (r.here) where.push(`Open in this window${look.where.get(r.key) === 'sidebar' ? ', in the sidebar' : ''}`);
-    for (const x of r.elsewhere) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
+    /* Another program that has it open while this window does too is named after this window, in the words it has once
+       the tab is closed. */
+    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
     if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',

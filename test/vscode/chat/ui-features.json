@@ -95,6 +95,8 @@
     "steps": ["gap-page"], "looks": ["g07-focus-view-dark"], "settings": ["agentTower.chat.focusView"], "commands": ["agentTower.chat.toggleFocusView"], "views": [] },
   { "id": "narrow-log", "what": "With an editor beside the chat the log is narrow, and the times take lines of their own so the text keeps one left edge",
     "steps": ["gap-page", "input"], "looks": ["g08-narrow-dark"], "settings": [], "commands": [], "views": [] },
+  { "id": "narrow-selection-pill", "what": "With lines selected in an editor beside the chat and the chat about 360 pixels wide, the model's name and the whole selection pill share a line over the buttons, and the mode and the send button stay on the buttons' line; in a wide chat all of them are on one line",
+    "steps": ["narrow-composer"], "looks": ["n01-narrow-selection", "n02-wide-selection"], "settings": [], "commands": [], "views": [] },
   { "id": "retry-status", "what": "The status line of a turn that OpenCode is about to retry: the attempt, the wait and the error, cleared once the attempt starts",
     "steps": ["retry"], "looks": ["r1-retrying"], "settings": [], "commands": [], "views": [] },
   { "id": "turn-error-row", "what": "A turn the provider fails, as the Claude Code panel's new look draws a failed reply: one row with a red dot, its time and delay, the error's first words in red and the rest in the text's colour, Copy and Switch model, which opens the model list, under it, and no figures",
