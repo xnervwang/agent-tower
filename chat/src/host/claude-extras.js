@@ -65,6 +65,13 @@
  *     'claudeStopAlwaysDeliverDone' { seq, ok, data, error }; "Switch to bypass permissions?" answered with
  *     'claudeBypassSwitch' { seq, answer } ('claudeBypassSwitchDone'); and the MCP servers dialog's 'claudeOp' mcpToggle
  *     { name, enabled } and mcpReconnect { name }, which the Status dialog offers ({ mcpActions: true } with its data).
+ *     The MCP servers dialog ('claudeDialog' { kind: 'status', page: 'mcp' }) reads the servers alone (the
+ *     conversation's mcpServers(), which starts the program as the panel's dialog does), with what it can do to them
+ *     ({ mcpPage, mcpActions, mcpAuth, mcpRemove, mcpAdd }), and reads them again with 'claudeOp' mcpServers; its
+ *     detail page signs a server in (mcpAuth { name }, which opens the sign-in page in the browser and says whether
+ *     the browser may not reach this machine's localhost, so that the dialog offers to paste the address it was sent
+ *     to), takes that address (mcpCallback { name, url }), signs out (mcpClearAuth { name }) and removes a server from
+ *     a scope (mcpRemove { name, scope }).
  *     An "always" answer the page sends without `confirmed` is confirmed here first, with VS Code's modal for each
  *     confirmation the engine gives, as Claude Code's panel asks them; one declined answers { result: 'went-back' }.
  *     Open user settings file ('claudeOpenUserSettings') opens Claude Code's user settings, made as {} when it is not
@@ -457,8 +464,18 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* What fills dialog `kind` (FILLED: 'status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags'
      or 'outputStyle'), sent to the page under `seq`. With `start` false the skills are read only from a program that
      runs, as the Slash commands dialog asks for them. */
-  async function fill(kind, seq, again = false, { start = true } = {}) {
+  async function fill(kind, seq, again = false, { start = true, page: at = '' } = {}) {
     const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...fields }); };
+    /* The Status dialog's MCP servers page, the panel's MCP servers dialog: the servers alone, from the program that
+       runs or is started for it, with what the dialog can do to them. */
+    if (kind === 'status' && at === 'mcp' && has('mcpServers')) {
+      try {
+        const r = await conv.mcpServers();
+        if (!r || r.error || !Array.isArray(r.mcpServers)) { answer({ state: 'ready', data: null, error: String((r && r.error) || 'Claude Code gave nothing.').slice(0, MAX_ERROR) }); return; }
+        answer({ state: 'ready', data: { mcpServers: r.mcpServers, connectorsPending: r.connectorsPending === true, ...mcpCan() } });
+      } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
+      return;
+    }
     if (kind === 'plugins') {
       const e = eng();
       if (!e || typeof e.listPlugins !== 'function') { answer({ state: 'ready', data: null, error: 'Claude Code has not started yet.' }); return; }
@@ -501,6 +518,20 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       answer({ state: 'ready', data: data && typeof data === 'object' ? data : null, ...(data && data.error ? { error: String(data.error).slice(0, MAX_ERROR) } : !data ? { error: 'Claude Code gave nothing.' } : {}) });
     } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
   }
+  /* What the MCP servers dialog can do to the servers here: mcpPage marks its list of servers. */
+  const mcpCan = () => ({ mcpPage: true, ...(has('mcpToggle') && has('mcpReconnect') ? { mcpActions: true } : {}),
+    ...(has('mcpAuthenticate') && has('mcpClearAuth') && has('mcpSubmitCallback') ? { mcpAuth: true } : {}),
+    ...(has('mcpRemove') ? { mcpRemove: true } : {}), ...(typeof addMcpServer === 'function' ? { mcpAdd: true } : {}) });
+  /* Whether the browser may not reach the program's sign-in address on this machine (localhost), as in a remote window
+     or VS Code in a browser: then the dialog offers to paste the address the browser was sent to. */
+  const localhostMayFail = () => {
+    const env = vscode.env || {};
+    return !!env.remoteName || !!(vscode.UIKind && env.uiKind === vscode.UIKind.Web);
+  };
+  /* Opens the sign-in page an MCP server's sign-in gives. */
+  async function openSignIn(link) {
+    try { await vscode.env.openExternal(vscode.Uri.parse(link)); } catch (e) { log(`the sign-in page could not be opened: ${messageOf(e)}`); }
+  }
   /* One change of a dialog's, `kind` with the page's `m`: resolves to what it read back. */
   async function change(kind, m) {
     const e = eng();
@@ -530,6 +561,24 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       /* An MCP server of the running program turned on or off, or connected again: the servers as they are after it. */
       case 'mcpToggle': own('mcpToggle'); return conv.mcpToggle(str(m.name, 200), m.enabled === true);
       case 'mcpReconnect': own('mcpReconnect'); return conv.mcpReconnect(str(m.name, 200));
+      /* The MCP servers dialog's list read again, as it does after each change and while a server connects. */
+      case 'mcpServers': {
+        own('mcpServers');
+        const r = await conv.mcpServers();
+        if (!r || r.error || !Array.isArray(r.mcpServers)) throw Object.assign(new Error(String((r && r.error) || 'Claude Code gave nothing.')), { code: 'unavailable' });
+        return { mcpServers: r.mcpServers, connectorsPending: r.connectorsPending === true };
+      }
+      /* Sign in: the program's sign-in page opened in the browser, as the panel opens it; a web page alone. */
+      case 'mcpAuth': {
+        own('mcpAuthenticate');
+        const r = await conv.mcpAuthenticate(str(m.name, 500));
+        const link = r && typeof r.authUrl === 'string' && /^https?:\/\//i.test(r.authUrl) ? r.authUrl : '';
+        if (link) await openSignIn(link);
+        return { authUrl: link, requiresUserAction: !!(r && r.requiresUserAction), localhostRedirectMayFail: localhostMayFail() };
+      }
+      case 'mcpClearAuth': own('mcpClearAuth'); return conv.mcpClearAuth(str(m.name, 500));
+      case 'mcpCallback': own('mcpSubmitCallback'); return conv.mcpSubmitCallback(str(m.name, 500), str(m.url, 8000));
+      case 'mcpRemove': own('mcpRemove'); return conv.mcpRemove(str(m.name, 500), str(m.scope, 20));
       /* A server added to Claude Code's settings for the scope picked, which the next session has. */
       case 'mcpAdd':
         if (typeof addMcpServer !== 'function') throw Object.assign(new Error('Claude Code does not add servers here.'), { code: 'unavailable' });
@@ -593,7 +642,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'marketRefresh', 'mcpStatus',
     'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
     'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen', 'pluginUpdate', 'pluginOptions', 'pluginOptionsSave', 'tagsFind', 'tagsSet',
-    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit', 'feedbackShow', 'mcpToggle', 'mcpReconnect', 'mcpAdd']);
+    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit', 'feedbackShow', 'mcpToggle', 'mcpReconnect', 'mcpAdd',
+    'mcpServers', 'mcpAuth', 'mcpClearAuth', 'mcpCallback', 'mcpRemove']);
   /*
    * Report a problem, as Claude Code's panel sends the feedback box's words and then says how it went in a notification:
    * the panel's error; or, for a report saved on this machine, where it is, with Show folder; or the thanks with the
@@ -973,7 +1023,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (msg.type === 'claudeReview') { review().catch((e) => log(`opening the session's changes failed: ${messageOf(e)}`)); return true; }
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
-        if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true, { start: msg.start !== false });
+        if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true, { start: msg.start !== false, page: msg.page === 'mcp' ? 'mcp' : '' });
         return true;
       }
       if (msg.type === 'claudeAutoAnswer') {

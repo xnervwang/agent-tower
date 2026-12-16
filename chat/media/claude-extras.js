@@ -1335,6 +1335,111 @@
     return { server: { name, scope, config: { transport, url, headers } } };
   }
 
+  /* ---------- the MCP servers dialog's list and a server's page ---------- */
+
+  /* The scopes in the order the panel's list has them; the others come after them as they come. */
+  const MCP_SCOPE_ORDER = Object.freeze(['project', 'local', 'user', 'claudeai', 'managed', 'enterprise']);
+  const MCP_SCOPE_LABELS = Object.freeze({ project: 'Project', local: 'Local', user: 'User', claudeai: 'claude.ai', managed: 'Managed', enterprise: 'Enterprise' });
+  const mcpScopeLabel = (key) => MCP_SCOPE_LABELS[key] || `${String(key).charAt(0).toUpperCase()}${String(key).slice(1)}`;
+  /* The marks the panel's status badge puts before the state; one not connected yet has the mark of a disabled one. */
+  const MCP_MARKS = Object.freeze({ connected: '✓', failed: '✗', 'needs-auth': '⚠', pending: '◐', disabled: '○', unused: '○' });
+  /* The scopes a server is removed from with Remove. */
+  const MCP_REMOVABLE = Object.freeze(['local', 'user', 'project']);
+  /* How often the dialog reads the servers again while one connects or a sign-in waits for the browser, and at most how
+     many times while one connects. */
+  const MCP_POLL_MS = 2000;
+  const MCP_PENDING_READS = 30;
+  const CONNECTOR_PREFIX = 'claude.ai ';
+  /* A server's name as the list shows it: a claude.ai connector's without the "claude.ai " before it. */
+  const mcpShownName = (s) => { const n = String((s && s.name) || ''); return s && s.scope === 'claudeai' && n.startsWith(CONNECTOR_PREFIX) ? n.slice(CONNECTOR_PREFIX.length) : n; };
+  /* A server never connected that waits to be signed in to or turned on, which the list folds under Show unused. */
+  const mcpUnused = (s) => !!s && s.neverConnected === true && (s.status === 'needs-auth' || s.status === 'disabled');
+  /* The state its badge shows: Not connected for one of those that waits to be signed in to. */
+  const mcpState = (s) => (s.status === 'needs-auth' && mcpUnused(s) ? 'unused' : String(s.status || ''));
+  /* Whether it signs in from its page: a remote server that waits for it or sends no Authorization header of its own,
+     or a claude.ai connector. */
+  function mcpSignsIn(s) {
+    if (s.transport === 'sse' || s.transport === 'http') return s.status === 'needs-auth' || s.authHeader !== true;
+    return s.transport === 'claudeai-proxy';
+  }
+  /* The servers of the dialog's data, each with its tools as a list. */
+  const mcpServersIn = (d) => (d && Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && typeof m.name === 'string' && m.name)
+    .map((m) => ({ ...m, tools: Array.isArray(m.tools) ? m.tools.filter((t) => t && typeof t.name === 'string') : [] }));
+  /*
+   * The list as the panel's dialog draws it: [{ key, label, title, rows, folded }], a group for each scope (a plugin's
+   * servers under Plugin) in MCP_SCOPE_ORDER, each by name, only the servers whose shown name has `filter` in it or
+   * whose name starts with it. With no filter and more than one unused server among them all, a group's unused ones are
+   * its `folded`, under Show unused. `label` is the group's name with the number of its `rows` beside it.
+   */
+  function mcpGroups(servers, filter = '') {
+    const list = Array.isArray(servers) ? servers : [];
+    const by = new Map();
+    for (const s of list) {
+      const key = s.source === 'plugin' ? 'plugin' : s.scope || 'other';
+      if (!by.has(key)) by.set(key, []);
+      by.get(key).push(s);
+    }
+    for (const g of by.values()) g.sort((a, b) => a.name.localeCompare(b.name));
+    const keys = [...MCP_SCOPE_ORDER.filter((k) => by.has(k)), ...[...by.keys()].filter((k) => !MCP_SCOPE_ORDER.includes(k))];
+    const f = String(filter || '').trim().toLowerCase();
+    const fold = !f && list.filter(mcpUnused).length > 1;
+    const out = [];
+    for (const key of keys) {
+      const matching = by.get(key).filter((s) => !f || mcpShownName(s).toLowerCase().includes(f) || s.name.toLowerCase().startsWith(f));
+      if (!matching.length) continue;
+      const folded = fold ? matching.filter(mcpUnused) : [];
+      const rows = matching.filter((s) => !folded.includes(s));
+      const title = mcpScopeLabel(key);
+      out.push({ key, title, label: `${title}${rows.length ? ` (${rows.length})` : ''}`, rows, folded });
+    }
+    return out;
+  }
+  /* What a server's page says of it under its name, as the panel's does: [{ label, value, note, code }], where it comes
+     from (a plugin, claude.ai, the organization) or its scope, and the address of a remote one. */
+  function mcpFacts(s) {
+    const out = [];
+    const source = s.source === 'plugin' ? 'Comes with a plugin' : s.scope === 'claudeai' ? 'Connector on claude.ai'
+      : s.scope === 'managed' || s.scope === 'enterprise' ? 'Managed by your organization' : '';
+    const scope = MCP_SCOPES.find((x) => x.value === s.scope);
+    if (source) out.push({ label: 'Source', value: source });
+    else if (scope) out.push({ label: 'Scope', value: scope.label, note: scope.description });
+    if (s.urlHost) out.push({ label: 'Address', value: String(s.urlHost), code: true });
+    return out;
+  }
+  /* A server's error as its page shows it: without markup, its first line, at most 200 characters. */
+  function mcpErrorLine(error) {
+    let t = String(error || '');
+    for (let was = ''; was !== t;) { was = t; t = t.replace(/<[^>]+>/g, ''); }
+    const first = t.split('\n')[0];
+    return first.length > 200 ? `${first.slice(0, 200)}…` : first;
+  }
+  /*
+   * The buttons of server `s`'s page in the panel's order: [{ action, label, busyLabel, primary, removes, disabled }],
+   * action 'reconnect', 'signIn', 'signOut', 'disable' or 'enable'. `can` is what the host does ({ actions, auth }) and
+   * `signingIn` whether the server's sign-in waits for the browser; while one connects, Reconnect and Sign out wait.
+   */
+  function mcpServerActions(s, { can = {}, signingIn = false } = {}) {
+    const out = [];
+    const connecting = s.status === 'pending' && !signingIn;
+    const reconnect = { action: 'reconnect', label: 'Reconnect', busyLabel: 'Reconnecting…' };
+    const signIn = { action: 'signIn', label: 'Sign in', busyLabel: 'Signing in…' };
+    if (s.status === 'connected' || connecting) {
+      if (can.actions) out.push({ ...reconnect, ...(connecting ? { disabled: true } : {}) });
+      if (can.auth && mcpSignsIn(s) && s.transport !== 'claudeai-proxy') out.push({ action: 'signOut', label: 'Sign out', busyLabel: 'Signing out…', removes: true, ...(connecting ? { disabled: true } : {}) });
+    }
+    if (s.status === 'needs-auth' && !signingIn) {
+      if (can.auth && mcpSignsIn(s)) out.push({ ...signIn, primary: true });
+      if (can.actions && s.transport === 'claudeai-proxy') out.push({ ...reconnect, label: 'Check connection' });
+    }
+    if (s.status === 'failed' && !signingIn) {
+      if (can.actions) out.push({ ...reconnect, primary: true });
+      if (can.auth && mcpSignsIn(s)) out.push(signIn);
+    }
+    if (can.actions && (s.status === 'connected' || connecting || ((s.status === 'needs-auth' || s.status === 'failed') && !signingIn))) out.push({ action: 'disable', label: 'Disable', busyLabel: 'Disabling…' });
+    if (can.actions && s.status === 'disabled') out.push({ action: 'enable', label: 'Enable', busyLabel: 'Enabling…', primary: true });
+    return out;
+  }
+
   /* ---------- Account and usage, in the words and figures of Claude Code's panel ---------- */
 
   /* A span of time as the panel writes it: 0s, 42s, 3m 5s, 1h 2m 3s, 2d 4h 5m. */
@@ -2029,11 +2134,18 @@
       const po = dialog.plugins && dialog.plugins.options;
       if (po && !po.saving) { dialog.plugins.options = null; return true; }
       if (dialog.mcpForm && !dialog.mcpForm.busy) { dialog.mcpForm = null; return true; }
+      /* A server's page: Remove's question goes first, then back to the list. */
+      const mv = dialog.mcp && !dialog.mcpForm ? dialog.mcpv : null;
+      if (mv && mv.server) {
+        if (!mv.busy) { if (mv.confirm) mv.confirm = false; else mcpBack(mv); }
+        return true;
+      }
       return false;
     }
     function closeDialog() {
       if (!dialog) return;
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
+      if (dialog.mcpv) mcpStopTimers(dialog.mcpv);
       /* Report a problem keeps what was typed and not sent, for the next time it opens. */
       if (dialog.feedback) feedbackDraft = dialog.feedback.text;
       dialog.cover.remove();
@@ -2086,7 +2198,8 @@
         return;
       }
       if (kind === 'usage') box.classList.add('cl-usage-box');
-      post({ type: 'claudeDialog', kind, seq: dialog.seq });
+      if (dialog.mcp) box.classList.add('cl-mcp-box');
+      post({ type: 'claudeDialog', kind, seq: dialog.seq, ...(dialog.mcp ? { page: 'mcp' } : {}) });
     }
 
     /* ---------- Account and usage ---------- */
@@ -2373,32 +2486,379 @@
       ask.then((data) => done({ data: data && Array.isArray(data.mcpServers) ? { ...dialog.data, mcpServers: data.mcpServers } : dialog.data }),
         (err) => done({ mcpResult: { text: `Couldn’t ${action === 'reconnect' ? 'reconnect' : action} ${name}: ${String(err.message || 'failed').split('\n')[0]}`, warn: true } }));
     }
-    /* The MCP servers dialog, as Claude Code's panel draws it (/mcp, Customize's MCP servers): the servers with what can
-       be done to each, or No MCP servers configured; Add server where the host adds one, in the title bar beside a list;
-       Learn more about MCP. */
+    /* ---------- the MCP servers dialog ---------- */
+
+    /* The dialog's state beside its data: the server whose page is open, the filter, Show unused and Tools open, the
+       change running ({ server, action }), the sign-in that waits for the browser and its pasted address, Remove's
+       confirmation, a failed read, and the reads while a server connects. */
+    const mcpOf = () => dialog.mcpv || (dialog.mcpv = { server: null, filter: '', unusedOpen: false, toolsOpen: true, busy: null, signingIn: null, authUrl: '',
+      pasteBox: false, paste: '', pasteError: '', confirm: false, loadError: '', retrying: false, errorAt: '', reads: 0, pendingSeen: -1, signTimer: 0, pendingTimer: 0, focus: 'filter' });
+    const mcpCan = (d) => ({ actions: d.mcpActions === true, auth: d.mcpAuth === true });
+    /* The program's words for a change that failed, or the panel's when it gave none. */
+    const mcpWhy = (err, fallback) => { const m = String((err && err.message) || '').split('\n')[0].trim(); return m || fallback; };
+    function mcpSay(text, warn = false) { dialog.mcpResult = text ? { text, ...(warn ? { warn: true } : {}) } : null; }
+    function mcpStopTimers(v) {
+      if (v.signTimer) clearInterval(v.signTimer);
+      if (v.pendingTimer) clearInterval(v.pendingTimer);
+      v.signTimer = 0;
+      v.pendingTimer = 0;
+    }
+    /* Reads the servers again ('claudeOp' mcpServers, or mcpStatus where the host gives the Status dialog's), then
+       draws them: a sign-in the browser finished ends once its server is connected. */
+    function mcpRead() {
+      const box = dialog;
+      if (!box || !box.mcp || !box.data) return Promise.resolve();
+      const v = mcpOf();
+      return change(box.data.mcpPage === true ? 'mcpServers' : 'mcpStatus').then((r) => {
+        if (dialog !== box || !r || !Array.isArray(r.mcpServers)) return;
+        box.data = { ...box.data, mcpServers: r.mcpServers, connectorsPending: r.connectorsPending === true };
+        v.loadError = '';
+        if (v.signingIn && r.mcpServers.some((s) => s && s.name === v.signingIn && s.status === 'connected')) { v.signingIn = null; v.pasteBox = false; }
+      }, (err) => { if (dialog === box) v.loadError = mcpWhy(err, 'Couldn’t load MCP servers'); }).then(() => {
+        if (dialog !== box) return;
+        v.retrying = false;
+        paintDialog();
+      });
+    }
+    /* The reads the panel's dialog makes: every MCP_POLL_MS while a sign-in waits for the browser; while a server
+       connects (or claude.ai's connectors are still coming), at most MCP_PENDING_READS times for each number of them
+       connecting, none while a change runs, Remove asks or the servers could not be read. */
+    function mcpSchedule(d, v) {
+      if (v.signingIn && !v.signTimer) v.signTimer = setInterval(() => { mcpRead(); }, MCP_POLL_MS);
+      if (!v.signingIn && v.signTimer) { clearInterval(v.signTimer); v.signTimer = 0; }
+      const connecting = mcpServersIn(d).filter((s) => s.status === 'pending').length + (d.connectorsPending === true ? 1 : 0);
+      if (connecting !== v.pendingSeen) { v.pendingSeen = connecting; v.reads = 0; }
+      const wanted = connecting > 0 && !v.signingIn && !v.busy && !v.loadError && v.reads < MCP_PENDING_READS;
+      if (wanted && !v.pendingTimer) {
+        v.pendingTimer = setInterval(() => {
+          if (!dialog || dialog.mcpv !== v) return;
+          if (v.confirm) return;
+          v.reads += 1;
+          if (v.reads >= MCP_PENDING_READS) { clearInterval(v.pendingTimer); v.pendingTimer = 0; }
+          mcpRead();
+        }, MCP_POLL_MS);
+      }
+      if (!wanted && v.pendingTimer) { clearInterval(v.pendingTimer); v.pendingTimer = 0; }
+    }
+    /* The panel's lines over the list or a page: what a change did, or why it failed; a server that failed to connect
+       again and now waits to be signed in to says Sign-in needed. */
+    function mcpLines(v, server) {
+      const r = dialog.mcpResult;
+      if (!r || v.errorAt === 'reading') return [];
+      if (r.warn && v.errorAt === 'read' && server && server.status === 'needs-auth') return [el('div', 'cl-rule-banner cl-mcp-note', 'Sign-in needed.')];
+      return [statusLine(bidiSafe(r.text), `cl-done${r.warn ? ' warn' : ''}`)];
+    }
+    /* A server's state as the panel's badge shows it: its mark and its word. */
+    function mcpBadge(s) {
+      const state = mcpState(s);
+      const b = el('span', 'cl-mcp-badge');
+      b.dataset.state = state === 'unused' ? 'disabled' : state;
+      const mark = el('span', 'cl-mcp-badge-mark', MCP_MARKS[state] || '?');
+      mark.setAttribute('aria-hidden', 'true');
+      b.append(mark, document.createTextNode(bidiSafe(mcpWord(state))));
+      return b;
+    }
+    /* A name with a place to break after each colon, as a plugin's server:name is long. */
+    function mcpNameOf(name) {
+      const span = el('span', 'cl-mcp-name');
+      String(name).split(':').forEach((part, i) => {
+        if (i > 0) { span.append(document.createTextNode(':')); const w = el('wbr'); w.setAttribute('aria-hidden', 'true'); span.append(w); }
+        span.append(document.createTextNode(bidiSafe(part)));
+      });
+      return span;
+    }
+    function mcpOpen(v, name) {
+      mcpSay('');
+      Object.assign(v, { server: name, toolsOpen: true, confirm: false, errorAt: '', paste: '', pasteError: '', focus: 'back' });
+      paintDialog();
+    }
+    function mcpBack(v) {
+      mcpSay('');
+      Object.assign(v, { server: null, signingIn: null, pasteBox: false, confirm: false, errorAt: '', focus: 'filter' });
+    }
+    /*
+     * The MCP servers dialog, as Claude Code's panel draws it (/mcp, Customize's MCP servers): Filter servers…, the
+     * servers under a heading for each scope with how many there are, the unused ones folded under Show unused, each
+     * with its state, one clicked opening its page; No MCP servers configured with none; Add server where the host adds
+     * one, in the title bar beside a list; Learn more about MCP.
+     */
     function drawMcp(d) {
       if (dialog.mcpForm) return drawMcpAdd(dialog.mcpForm);
+      const v = mcpOf();
+      const servers = mcpServersIn(d);
+      const open = v.server ? servers.find((s) => s.name === v.server) : null;
+      /* A server that went from the list goes from its page too. */
+      if (v.server && !open && servers.length) Object.assign(v, { server: null, signingIn: null, pasteBox: false, confirm: false });
+      mcpSchedule(d, v);
       const out = [];
-      if (dialog.mcpResult) out.push(statusLine(dialog.mcpResult.text, `cl-done${dialog.mcpResult.warn ? ' warn' : ''}`));
-      const servers = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
-      const sec = section('');
-      if (servers.length) sec.append(d.mcpActions === true ? mcpRows(d) : rowsOf(statusSections({ mcpServers: servers }).flatMap((x) => x.rows)));
-      else sec.append(el('p', 'cl-dialog-message', 'No MCP servers configured'));
-      out.push(sec);
-      if (d.mcpAdd === true) {
-        const add = () => {
-          dialog.mcpForm = { name: '', transport: 'stdio', command: '', args: '', env: '', url: '', headers: '', scope: 'local', busy: false, problem: '', error: '' };
-          dialog.mcpResult = null;
-          paintDialog();
-        };
-        const b = button(servers.length && dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
-        b.append(icon('add'), document.createTextNode('Add server'));
-        if (servers.length && dialog.slot) dialog.slot.append(b); else out.push(b);
+      if (v.retrying) out.push(el('p', 'cl-dialog-message', 'Trying again…'));
+      else if (v.loadError) out.push(mcpLoadFailed(v.loadError));
+      if (open) out.push(...drawMcpServer(d, v, open));
+      else {
+        out.push(...mcpLines(v, null));
+        if (!servers.length) {
+          if (!v.loadError && !(dialog.mcpResult && !dialog.mcpResult.warn)) out.push(el('p', 'cl-dialog-message', 'No MCP servers configured'));
+        } else {
+          const filter = el('input', 'cl-input cl-search cl-mcp-filter');
+          filter.type = 'text';
+          filter.placeholder = 'Filter servers…';
+          filter.setAttribute('aria-label', 'Filter servers…');
+          filter.dataset.filter = '';
+          filter.value = v.filter;
+          filter.addEventListener('input', () => { v.filter = filter.value; paintDialog(); });
+          out.push(filter);
+          const groups = mcpGroups(servers, v.filter);
+          if (!groups.length) { const none = el('p', 'cl-dialog-message', 'No matching servers'); none.setAttribute('role', 'status'); out.push(none); }
+          else {
+            const list = el('div', 'cl-mcp-list');
+            for (const g of groups) {
+              const grp = el('div', 'cl-mcp-group');
+              grp.setAttribute('role', 'group');
+              grp.setAttribute('aria-label', g.title);
+              const head = el('div', 'cl-mcp-scope', g.label);
+              head.setAttribute('role', 'heading');
+              head.setAttribute('aria-level', '4');
+              grp.append(head, ...g.rows.map((s) => mcpRowOf(v, s)));
+              if (g.folded.length) {
+                const t = button('cl-text-btn cl-mcp-unused', `${v.unusedOpen ? 'Hide' : 'Show'} unused (${g.folded.length})`, () => { v.unusedOpen = !v.unusedOpen; paintDialog(); });
+                t.setAttribute('aria-expanded', v.unusedOpen ? 'true' : 'false');
+                grp.append(t);
+                if (v.unusedOpen) grp.append(...g.folded.map((s) => mcpRowOf(v, s)));
+              }
+              list.append(grp);
+            }
+            out.push(list);
+          }
+          if (v.focus === 'filter') { v.focus = ''; dialog.afterPaint = () => { const f = dialog && dialog.content.querySelector('.cl-mcp-filter'); if (f) f.focus(); }; }
+        }
+        if (d.mcpAdd === true) {
+          const add = () => {
+            dialog.mcpForm = { name: '', transport: 'stdio', command: '', args: '', env: '', url: '', headers: '', scope: 'local', busy: false, problem: '', error: '' };
+            mcpSay('');
+            paintDialog();
+          };
+          const b = button(servers.length && dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
+          b.append(icon('add'), document.createTextNode('Add server'));
+          if (servers.length && dialog.slot) dialog.slot.append(b); else out.push(b);
+        }
       }
       const foot = el('div', 'cl-hook-foot');
       foot.append(webLink(el('a', 'cl-link', 'Learn more about MCP'), MCP_DOCS));
       out.push(foot);
       return out;
+    }
+    /* Couldn't load servers: with the program's words, and Try again. */
+    function mcpLoadFailed(why) {
+      const f = el('div', 'cl-dialog-message warn cl-mcp-failed');
+      const said = el('span', null, `${MCP_FAILED} ${bidiSafe(String(why).replace(/^(Error: )+/, ''))}`);
+      said.setAttribute('role', 'alert');
+      f.append(said, el('br'), button('cl-text-btn cl-mcp-retry', 'Try again', () => {
+        if (!dialog) return;
+        if (!dialog.data) { readAgain(); return; }
+        mcpOf().retrying = true;
+        paintDialog();
+        mcpRead();
+      }));
+      return f;
+    }
+    /* A server's row of the list: its name and state; a click, Enter or Space opens its page. */
+    function mcpRowOf(v, s) {
+      const row = el('div', `cl-mcp-row${s.status === 'disabled' ? ' off' : ''}`);
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.dataset.server = s.name;
+      row.append(mcpNameOf(mcpShownName(s)), document.createTextNode(' '), mcpBadge(s));
+      row.addEventListener('click', () => mcpOpen(v, s.name));
+      row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mcpOpen(v, s.name); } });
+      return row;
+    }
+    /*
+     * A server's page, as the panel's new look draws it: its name in the title bar with the back button, its state,
+     * where it comes from or its scope and its address, its error; while its sign-in waits for the browser, Finish
+     * signing in with your browser, Check connection and, where the browser may not reach this machine, the box to paste
+     * the address it was sent to; its buttons (mcpServerActions) and Remove for a scope it is removed from; its tools.
+     */
+    function drawMcpServer(d, v, s) {
+      const out = [stepHead(bidiSafe(mcpShownName(s)), () => { if (!v.busy) { mcpBack(v); paintDialog(); } }, !!v.busy)];
+      out.push(...mcpLines(v, s));
+      if (!(dialog.mcpResult && dialog.mcpResult.warn && v.errorAt !== 'reading') && s.error) out.push(el('div', 'cl-dialog-message warn cl-mcp-error', bidiSafe(mcpErrorLine(s.error))));
+      const head = el('div', 'cl-mcp-detail-head');
+      head.append(mcpBadge(s));
+      out.push(head);
+      const facts = mcpFacts(s);
+      if (facts.length) {
+        const dl = el('dl', 'cl-rows cl-mcp-facts');
+        for (const f of facts) {
+          const dd = el('dd', `cl-value${f.code ? ' cl-mcp-code' : ''}`, bidiSafe(f.value));
+          if (f.note) dd.append(document.createTextNode(' '), el('span', 'cl-help', f.note));
+          dl.append(el('dt', 'cl-label', f.label), dd);
+        }
+        out.push(dl);
+      }
+      const waiting = v.signingIn === s.name && s.status !== 'connected';
+      if (waiting) out.push(mcpWaiting(v, s));
+      const can = mcpCan(d);
+      const acts = el('div', 'cl-mcp-actions cl-mcp-detail-actions');
+      for (const a of mcpServerActions(s, { can, signingIn: v.signingIn === s.name })) {
+        const mine = v.busy && v.busy.server === s.name && v.busy.action === a.action;
+        const b = button(`cl-action${a.primary ? ' primary' : ''}${a.removes ? ' removes' : ''}`, mine ? a.busyLabel : a.label, () => mcpDo(v, s, a.action));
+        b.dataset.action = a.action;
+        b.disabled = !!v.busy || a.disabled === true;
+        acts.append(b);
+      }
+      /* A plugin's server comes and goes with its plugin, not from a scope's settings. */
+      if (d.mcpRemove === true && MCP_REMOVABLE.includes(s.scope) && s.source !== 'plugin' && !waiting) acts.append(mcpRemoveOf(v, s));
+      if (acts.childNodes.length) out.push(acts);
+      if (s.status === 'connected' && s.tools.length) {
+        const t = button('cl-text-btn cl-mcp-tools-toggle', `Tools (${s.tools.length})`, () => { v.toolsOpen = !v.toolsOpen; paintDialog(); });
+        t.setAttribute('aria-expanded', v.toolsOpen ? 'true' : 'false');
+        if (!v.toolsOpen) out.push(t);
+        else {
+          const list = el('div', 'cl-mcp-tools');
+          list.append(t);
+          for (const tool of s.tools) {
+            const row = el('div', 'cl-mcp-tool');
+            row.append(el('span', 'cl-mcp-tool-name', bidiSafe(tool.name)));
+            if (tool.readOnly) row.append(el('span', 'cl-mcp-tool-note', 'read-only'));
+            if (tool.destructive) row.append(el('span', 'cl-mcp-tool-note destructive', 'destructive'));
+            list.append(row);
+          }
+          out.push(list);
+        }
+      }
+      if (v.focus === 'back') { v.focus = ''; dialog.afterPaint = () => { const b = dialog && dialog.step && dialog.step.querySelector('.cl-step-back'); if (b) b.focus(); }; }
+      return out;
+    }
+    /* While a sign-in waits for the browser: what to do there, Check connection, the box for the address the browser
+       was sent to where it may not reach this machine, and Reopen sign-in page. */
+    function mcpWaiting(v, s) {
+      const proxy = s.transport === 'claudeai-proxy';
+      const box = el('div', 'cl-mcp-waiting');
+      const say = el('span', `cl-help cl-mcp-step${proxy ? '' : ' working'}`, proxy ? 'Finish signing in with your browser, then choose “Check connection”.' : 'Finish signing in with your browser.');
+      say.id = 'cl-mcp-step';
+      const check = button(`cl-action${proxy ? ' primary' : ''} cl-mcp-check-connection`, 'Check connection', () => { v.signingIn = null; v.pasteBox = false; mcpDo(v, s, 'reconnect'); });
+      if (proxy) check.setAttribute('aria-describedby', 'cl-mcp-step');
+      check.disabled = !!v.busy;
+      box.append(say, check);
+      if (v.pasteBox) {
+        const paste = el('div', 'cl-mcp-paste');
+        const label = el('span', 'cl-help');
+        label.id = 'cl-mcp-paste-label';
+        label.append(el('strong', null, 'If the redirect page shows a connection error, paste the URL from your browser\'s address bar:'));
+        const rowEl = el('div', 'cl-mcp-paste-row');
+        const input = el('input', 'cl-input cl-mcp-paste-input');
+        input.type = 'text';
+        input.id = 'cl-mcp-paste';
+        input.placeholder = 'http://localhost:.../callback?code=...&state=...';
+        input.setAttribute('aria-labelledby', 'cl-mcp-paste-label');
+        input.value = v.paste;
+        if (v.pasteError) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'cl-mcp-paste-problem'); }
+        const submit = button('cl-action cl-mcp-paste-submit', 'Submit', () => mcpPaste(v, s));
+        submit.disabled = !v.paste.trim();
+        input.addEventListener('input', () => { v.paste = input.value; v.pasteError = ''; submit.disabled = !input.value.trim(); });
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && v.paste.trim()) { e.preventDefault(); mcpPaste(v, s); } });
+        rowEl.append(input, submit);
+        paste.append(label, rowEl);
+        if (v.pasteError) {
+          const p = el('div', 'cl-mcp-problem', bidiSafe(v.pasteError));
+          p.id = 'cl-mcp-paste-problem';
+          p.setAttribute('role', 'alert');
+          paste.append(p);
+        }
+        box.append(paste);
+      }
+      if (v.authUrl) {
+        const again = button('cl-text-btn cl-mcp-reopen', 'Reopen sign-in page', () => mcpReopen(v, s));
+        box.append(again);
+      }
+      return box;
+    }
+    /* Remove, then the panel's question in its place: Remove <name> from <scope> config? with Remove server and Cancel. */
+    function mcpRemoveOf(v, s) {
+      if (!v.confirm) {
+        const b = button('cl-action removes cl-mcp-remove', 'Remove', () => { if (!v.busy) { v.confirm = true; paintDialog(); } });
+        b.disabled = !!v.busy;
+        return b;
+      }
+      const text = `Remove ${s.name} from ${s.scope} config?`;
+      const ask = el('div', 'cl-confirm-row');
+      ask.setAttribute('role', 'group');
+      ask.setAttribute('aria-label', text);
+      ask.dataset.confirm = '';
+      const removing = v.busy && v.busy.server === s.name && v.busy.action === 'remove';
+      const yes = button('cl-action removes', removing ? 'Removing…' : 'Remove server', () => mcpDo(v, s, 'remove'));
+      const no = button('cl-action', 'Cancel', () => { if (!v.busy) { v.confirm = false; paintDialog(); } });
+      yes.disabled = !!v.busy;
+      no.disabled = !!v.busy;
+      ask.append(el('span', 'cl-confirm-text', bidiSafe(text)), yes, no);
+      return ask;
+    }
+    /* One of a server page's buttons, as the panel's dialog does it, then the servers read again: what it did, or why
+       it failed, said over the page; Disable and Remove go back to the list. */
+    function mcpDo(v, s, action) {
+      if (!dialog || !dialog.mcp || v.busy) return;
+      const box = dialog;
+      const shown = mcpShownName(s);
+      mcpSay('');
+      Object.assign(v, { busy: { server: s.name, action }, errorAt: '', pasteError: '' });
+      paintDialog();
+      const ask = action === 'reconnect' ? change('mcpReconnect', { name: s.name })
+        : action === 'disable' || action === 'enable' ? change('mcpToggle', { name: s.name, enabled: action === 'enable' })
+          : action === 'signIn' ? change('mcpAuth', { name: s.name })
+            : action === 'signOut' ? change('mcpClearAuth', { name: s.name })
+              : change('mcpRemove', { name: s.name, scope: s.scope });
+      const FAILS = { reconnect: 'Couldn’t reconnect', disable: 'Couldn’t disable the server', enable: 'Couldn’t enable the server', signIn: 'Couldn’t sign in', signOut: 'Couldn’t sign out', remove: 'Couldn’t remove the server' };
+      ask.then((r) => {
+        if (dialog !== box) return;
+        if (action === 'reconnect') mcpSay(`Reconnected to ${shown}`);
+        else if (action === 'disable') { mcpSay(`Disabled ${shown}`); v.server = null; v.signingIn = null; v.focus = 'filter'; }
+        else if (action === 'enable') mcpSay(`Enabled ${shown}`);
+        else if (action === 'signOut') mcpSay(`Signed out of ${s.name}`);
+        else if (action === 'remove') { mcpSay(`Removed ${s.name} from ${s.scope} config. Running sessions keep it until restarted.`); v.server = null; v.signingIn = null; v.confirm = false; v.focus = 'filter'; }
+        else if (r && r.requiresUserAction) Object.assign(v, { signingIn: s.name, authUrl: typeof r.authUrl === 'string' ? r.authUrl : '', pasteBox: r.localhostRedirectMayFail === true, paste: '' });
+        else mcpSay('Signed in');
+      }, (err) => {
+        if (dialog !== box) return;
+        mcpSay(mcpWhy(err, FAILS[action]), true);
+        if (action === 'reconnect' || action === 'enable') v.errorAt = 'reading';
+        if (action === 'remove') v.confirm = false;
+      }).then(() => {
+        if (dialog !== box) return;
+        v.busy = null;
+        paintDialog();
+        /* Signing in reads the servers again only once it is done; the reads while it waits come every MCP_POLL_MS. */
+        if (action === 'signIn' && v.signingIn === s.name) return undefined;
+        return mcpRead().then(() => { if (dialog === box && v.errorAt === 'reading') { v.errorAt = 'read'; paintDialog(); } });
+      });
+    }
+    /* The address the browser was sent to, pasted: given to the program, then the server connected again. */
+    function mcpPaste(v, s) {
+      if (!dialog || v.busy || !v.paste.trim()) return;
+      const box = dialog;
+      v.pasteError = '';
+      change('mcpCallback', { name: s.name, url: v.paste.trim() }).then(() => {
+        if (dialog !== box) return;
+        v.paste = '';
+        v.signingIn = null;
+        v.pasteBox = false;
+        mcpDo(v, s, 'reconnect');
+      }, (err) => {
+        if (dialog !== box) return;
+        v.pasteError = mcpWhy(err, 'Couldn’t submit the callback URL');
+        paintDialog();
+        const input = dialog.content.querySelector('.cl-mcp-paste-input');
+        if (input) input.focus();
+      });
+    }
+    /* Reopen sign-in page: the sign-in starts again where the last one failed, else its page opens again. */
+    function mcpReopen(v, s) {
+      const box = dialog;
+      const link = v.authUrl;
+      change('mcpCallback', { name: s.name, url: '' }).catch(() => undefined).then((r) => {
+        if (dialog !== box) return;
+        if (r && r.lastSignInFailed) { v.signingIn = null; mcpDo(v, s, 'signIn'); return; }
+        if (link && typeof deps.openLink === 'function') deps.openLink(link);
+      });
     }
     /* Add MCP server, the panel's form: the name, the transport, the command with its arguments and environment or the
        URL with its headers, and the scope; a field that is not right says why under it. */
@@ -2439,6 +2899,7 @@
         dialog.mcpForm = null;
         dialog.mcpResult = { text: `Added ${r.server.name} to ${(data && typeof data.scope === 'string' && data.scope) || r.server.scope} config. It will be available in new sessions.` };
         paintDialog();
+        mcpRead();
       }, (err) => {
         if (!dialog || dialog.mcpForm !== f) return;
         f.busy = false;
@@ -4016,7 +4477,7 @@
       dialog.data = null;
       if (dialog.tags) { clearTimeout(dialog.tags.timer); dialog.tags = null; }
       paintDialog();
-      post({ type: 'claudeDialog', kind: dialog.kind, seq: dialog.seq });
+      post({ type: 'claudeDialog', kind: dialog.kind, seq: dialog.seq, ...(dialog.mcp ? { page: 'mcp' } : {}) });
     }
     /* Looks the words typed up, a moment after the last key, among the keys that can be searched. */
     function searchTags() {
@@ -4290,7 +4751,8 @@
         const f = el('div', 'cl-dialog-message warn cl-tags-failed');
         f.append(el('span', null, FAILED.tags), button('cl-text-btn', 'Try again', readAgain));
         parts = [f];
-      } else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [dialog.mcp ? MCP_FAILED : FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
+      } else if (error && dialog.mcp) parts = [mcpLoadFailed(error)];
+      else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
       else if (!data) parts = [el('p', 'cl-dialog-message', dialog.mcp ? MCP_LOADING : LOADING[kind])];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
@@ -4306,7 +4768,12 @@
       const keep = focused && focused.classList && focused.classList.contains('cl-input') ? { cls: 'cl-input', at: focused.selectionStart } : null;
       dialog.content.replaceChildren(...parts);
       placeMenus();
-      if (keep) { const again = dialog.content.querySelector(`.${keep.cls}`); if (again && !again.disabled) { again.focus(); try { again.setSelectionRange(keep.at, keep.at); } catch (_) { /* not a text box */ } } }
+      let kept = false;
+      if (keep) { const again = dialog.content.querySelector(`.${keep.cls}`); if (again && !again.disabled) { kept = true; again.focus(); try { again.setSelectionRange(keep.at, keep.at); } catch (_) { /* not a text box */ } } }
+      /* Where a page puts the focus once it is drawn (the MCP servers dialog's filter, a server page's back button). */
+      const after = dialog.afterPaint;
+      dialog.afterPaint = null;
+      if (!kept && typeof after === 'function') after();
     }
     /* An open menu floats over the dialog by its button, so the dialog's scrolling cuts none of it off: under the button,
        or above it where the window has no room below. */
@@ -4418,6 +4885,7 @@
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
+    mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
     durationText, costText, countText, tokensLine, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, SIGN_IN_TEXT, SIGN_IN_WAYS, create };
