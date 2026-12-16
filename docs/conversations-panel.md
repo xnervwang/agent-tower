@@ -24,7 +24,7 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A red dot means a dialog or plan question is waiting for you. A red ring marks a plan question asked while the agent is still running. A green dot means a turn is running, and a green ring means only background work is running.
 
-After the title, you'll see `N questions` (or `1 question`), `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
+After the title, you'll see `N questions`, `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
 A conversation with a plan shows the open count even at `0 open`. The unknown-state count appears only above zero and covers rows in a state from a newer version of Agent Tower. No other count includes those rows.
 
@@ -133,7 +133,7 @@ Under `Summary`, the conversation describes its work in its own words. Without a
 
 If the conversation hasn't written a status, each row it's working on gets a `Doing` line. If there are none, you'll see `no row is doing`. Next, `Last active` shows how long ago the conversation was active. Each part that Agent Tower builds from the plan is marked `Put together from the work plan, not written by the conversation.`
 
-Each part the conversation writes has a width limit: Chinese, Japanese and Korean characters and other wide characters count as two columns each, and other characters count as one. Agent Tower refuses text over the limit without cutting it, so the agent has to shorten it.
+Each part the conversation writes has a width limit: Chinese, Japanese and Korean characters and other wide characters count as two columns each, and the rest as one. Agent Tower refuses text over the limit without cutting it, so the agent has to shorten it.
 
 | Part | Columns |
 | --- | --- |
@@ -160,7 +160,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 Both views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation.
 
-A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension has a brief only if that extension supports them. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
 ## See also
 

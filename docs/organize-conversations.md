@@ -62,7 +62,7 @@ Press Escape to clear the selection. A plain click clears it and opens the conve
 
 With the list focused, type a character to open the search box with that character already entered.
 
-In the search box, press Down to highlight the first visible row. Enter opens the highlighted row, or the first visible row if none is highlighted. Press Escape to clear the box and Escape again to close it.
+In the search box, press Down to highlight the first visible row. Enter opens the highlighted row, or the first one if none is highlighted. Press Escape to clear the box and Escape again to close it.
 
 | Key | What it does |
 | --- | --- |
@@ -135,7 +135,7 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 
 ## Show background runs, sub-agents and empty conversations
 
-To include these conversations in the list, turn off `agentTower.sessions.hideBackground`. Within the same section, each of these conversations appears indented below the conversation that started it. Indentation goes up to three levels deep.
+To include these conversations in the list, turn off `agentTower.sessions.hideBackground`. Within the same section, each of these conversations appears indented below the conversation that started it. This goes up to three levels deep.
 
 By default, these conversations don't appear in any section or in the results of **Agent Tower: Find Conversation by Title or ID...**. Hidden conversations don't count toward the totals in the filter menu, in each section, on the sidebar icon's badge or in the status bar of any window.
 

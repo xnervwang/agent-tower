@@ -30,7 +30,7 @@ An empty list shows `No conversations yet`.
 
 ### When an agent doesn't list its conversations
 
-After 10 seconds without a list from an agent, you still see the rows Agent Tower last read from it. Above the list, you'll see `<Agent> did not list its conversations in time`. When Agent Tower can't find an agent's program or can't read its conversations, a note above the list has up to three buttons.
+After 10 seconds without a list from an agent, you still see the rows Agent Tower last read from it. Above the list, you'll see `<Agent> did not list its conversations in time`. When Agent Tower can't find an agent's program or can't read its conversations, a note there has up to three buttons.
 
 ### When Codex can't be found
 
@@ -129,7 +129,7 @@ Hover over a row or highlight it with the arrow keys to show its buttons. They r
 
 ## How rows are ordered
 
-In each group and in **Ungrouped**, conversations that are open anywhere come first. A conversation also counts as open while its agent runs it in the background without a tab.
+In each group and in **Ungrouped**, conversations that are open anywhere come first. A conversation its agent runs in the background without a tab also counts as open.
 
 Open rows are ordered by the 15-minute slot of their last message, newest slot first. Slots start at :00, :15, :30 and :45 on your machine's clock. Conversations that aren't open anywhere come next, starting with the one with the most recent message.
 
@@ -145,7 +145,7 @@ A row's position within its slot depends on when you open the conversation and w
 | You pin it, or it starts or stops running, with no new message | It stays where it is |
 | You reload the window, or open a new one | Each slot is sorted by last message |
 
-Rows stay in place while your pointer is over the list or one of the list's menus is open. They also stay in place while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear.
+Rows stay in place while your pointer is over the list or one of the list's menus is open. The same goes while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear.
 
 In **Archived**, the most recently archived conversation comes first. When you show background runs and sub-agents, each appears indented directly below the conversation that started it.
 
@@ -191,7 +191,7 @@ Opening an [archived conversation](archive-and-delete.md) leaves it in **Archive
 
 Right-click a single row for a conversation that's open in this or another VS Code window. The menu starts with **Switch to Session**, which brings the conversation to the front in that window.
 
-**Resume Session** is the first menu item for a conversation its agent can open, provided it isn't already open in a VS Code window. The conversation may still be open in a terminal or another program. Both **Switch to Session** and **Resume Session** do the same thing as clicking the row.
+**Resume Session** is the first menu item for a conversation its agent can open, provided it isn't already open in a VS Code window. The conversation may still be open in a terminal or another program. Both menu items do the same thing as clicking the row.
 
 ## Narrow the list
 
@@ -249,7 +249,7 @@ You see up to 200 conversations, with open conversations first, then the newest.
 
 From the Command Palette, run **Agent Tower: Next Conversation** or **Agent Tower: Previous Conversation**. The commands follow your groups in sidebar order, then `Ungrouped`. They skip `Recently closed` and `Archived` and wrap from the last conversation to the first.
 
-Both commands include conversations in folded sections and ignore any filter or search. They skip a conversation with no messages yet, unless it's the one in front. With none of those conversations in front, **Next Conversation** opens the first and **Previous Conversation** opens the last.
+Both commands include conversations in folded sections and ignore any filter or search. They skip a conversation with no messages yet, unless it's the one in front. If none of them is in front, **Next Conversation** opens the first and **Previous Conversation** the last.
 
 Bring the chat sidebar forward or click into it to put its conversation in front, even while a chat tab is the active editor tab. To put a chat tab's conversation back in front, bring the tab forward, click the tab or click inside its page.
 

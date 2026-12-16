@@ -36,7 +36,7 @@ A waiting row with a question for you shows an amber question mark in place of t
 
 Done and dropped rows are closed; every other state, parked included, is open.
 
-A waiting row that names another conversation or a row in the same plan shows what it waits for after its title. For a row waiting on you, a build or someone else, the hover tells you which.
+A waiting row shows the other conversation or plan row it waits for after its title. For a row waiting on you, a build or someone else, the hover tells you which.
 
 ### Row numbers and order
 
@@ -70,7 +70,7 @@ Clicking a waiting row with a question for you opens the question in the **Answe
 
 ## Rows that wait for something
 
-A waiting row can name another conversation or another row in the same plan. Use the link in the row's hover or the button in its dialog to open what it waits for.
+A waiting row can name another conversation or another row in the same plan. Use the link in the row's hover or the button in its dialog to open the conversation or row it waits for.
 
 For another conversation, the row shows `waiting for "<title>"`. You'll see the current title when this window lists the conversation in the [Conversations view](conversations-panel.md#which-conversations-it-lists). For a conversation this window doesn't list, you'll see the title recorded when the agent wrote the row, or the conversation's key if there's none. The key is the session ID alone for Claude Code, `codex:<thread id>` for Codex and `opencode:<session id>` for OpenCode.
 
