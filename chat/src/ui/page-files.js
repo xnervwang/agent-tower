@@ -120,6 +120,9 @@ const STYLES = Object.freeze([
   /* A call's row held while its own permission request waits with its card open, after chat.css, whose pointer for a
      call's head it replaces. */
   ['media', 'claude-row-waits.css'],
+  /* The rows of the list of files and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose rules for
+     the rows it replaces, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-file-rows.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

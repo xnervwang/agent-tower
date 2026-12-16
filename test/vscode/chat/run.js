@@ -4204,6 +4204,10 @@ async function main() {
        the row of an Edit too large to compare in full, in a dark and a light theme, on the stand-in claude program
        (lib/claude-count-lead.js). */
     if (!real && step('claude-count-lead')) await require('./lib/claude-count-lead').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The rows of a Claude Code page's list of files and its scroll bar, as the panel's new look draws them with one file
+       and with enough to scroll, in a dark, a light and two high contrast themes, on the stand-in claude program
+       (lib/claude-file-rows.js). */
+    if (!real && step('claude-file-rows')) await require('./lib/claude-file-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

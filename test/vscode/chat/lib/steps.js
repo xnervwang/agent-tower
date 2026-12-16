@@ -242,6 +242,7 @@ const NEEDS = {
   'claude-mode-line-hc-focus': [],
   'claude-place-keys': [],
   'claude-count-lead': [],
+  'claude-file-rows': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
