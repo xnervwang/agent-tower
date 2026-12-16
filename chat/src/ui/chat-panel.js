@@ -2605,19 +2605,20 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
-      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js). */
+      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
+         titled as the Claude Code panel titles it, such as "Bash input" or "Bash output". */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
-        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
         break;
       }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
          editor of its own, as the Claude Code panel opens a fetch's output. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
-        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} OUT`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
+        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} output`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
         break;
       }
       /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
