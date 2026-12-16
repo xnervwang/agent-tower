@@ -45,12 +45,16 @@ module.exports = async ({ eq, tmp, root }) => {
     const cl = (n, title, minutes, extra = {}) => ({ key: cid(n), sourceId: 'claude-code', sessionId: cid(n), label: 'Claude Code', title, open: true, activity: 'stopped',
       lastActiveAt: NOW - minutes * 60000, supervises: true, ...extra });
     const rowsOf = [conv('S1', 'Lead desk', true, 0), cl(1, 'Here, older', 30), cl(2, 'Here, newer', 2), cl(3, 'In window two', 5), cl(4, 'In no window', 1), cl(5, 'Here, ticked', 40),
-      conv('A1', 'Codex in budget', true, 1)];
-    const wins2 = [{ pid: 11, name: 'budget [SSH: box]', folders: ['/w/budget'], sessions: ['codex:S1', cid(1), cid(2), cid(5), 'codex:A1'] }, { pid: 12, name: '', folders: [], sessions: [cid(3)] }];
+      conv('A1', 'Codex in budget', true, 1),
+      { key: 'opencode:O1', sourceId: 'opencode', sessionId: 'O1', label: 'OpenCode', title: 'OpenCode in budget', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true }];
+    const wins2 = [{ pid: 11, name: 'budget [SSH: box]', folders: ['/w/budget'], sessions: ['codex:S1', cid(1), cid(2), cid(5), 'codex:A1', 'opencode:O1'] },
+      { pid: 12, name: '', folders: [], sessions: [cid(3)] }];
     const mg = view.model({ ...svc({ 'codex:S1': sup([cid(5)]) }), sessions: () => rowsOf }, front, { windows: wins2 });
     eq(mg.groups.map((g) => [g.name, g.rows.map((r) => r.title)]),
-      [['budget', ['Here, ticked', 'Here, newer', 'Here, older']], ['Window with no folder', ['In window two']], ['Claude Code', ['In no window']], ['Codex', ['Codex in budget']]],
-      'Claude Code conversations go by the window that shows them, the front one\'s first and named without [SSH: …], one with no folder so named, then the agents; ticked first, then the last active');
+      [['budget', ['Here, ticked', 'Here, newer', 'Here, older']], ['Window with no folder', ['In window two']], ['Claude Code', ['In no window']], ['Codex', ['Codex in budget']],
+        ['OpenCode', ['OpenCode in budget']]],
+      'Claude Code conversations go by the window that shows them, the front one\'s first and named without [SSH: …], one with no folder so named; after them '
+        + 'a group per agent, Codex and OpenCode ones in theirs although a window shows them; ticked first, then the last active');
   }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
