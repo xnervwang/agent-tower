@@ -80,11 +80,15 @@ function readEmpty() {
       return { agent: m ? m.getAttribute('data-agent') : '', title: (r.querySelector('.recent-title') || {}).textContent || '', drawn: drawn(m) }; }) };
 }
 
-/* What a chat page's empty view looks like: the theme's colours, the wordmark's name, Recent sessions' heading and rows,
-   each colour as the 8-bit sRGB a canvas paints it in. */
+/* What a chat page's empty view looks like: the theme's colours, the page's own under the empty view, the wordmark's
+   name, Recent sessions' heading and rows, each colour as the 8-bit sRGB a canvas paints it in. */
 function readLook() {
-  const paint = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
-    x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const paint4 = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
+    x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
+  const paint = (c) => paint4(c).slice(0, 3);
+  /* The first background under the empty view that is painted, else the editor's. */
+  const under = (e) => { for (; e; e = e.parentElement) { const c = paint4(getComputedStyle(e).backgroundColor); if (c[3] === 255) return c.slice(0, 3); }
+    return paint(getComputedStyle(document.documentElement).getPropertyValue('--vscode-editor-background').trim()); };
   const r1 = (n) => Math.round(n * 10) / 10;
   const box = (e) => { const b = e.getBoundingClientRect(); return { x: r1(b.x), y: r1(b.y), w: r1(b.width), h: r1(b.height) }; };
   const textX = (e) => { const g = document.createRange(); g.selectNodeContents(e); return r1(g.getBoundingClientRect().x); };
@@ -97,7 +101,7 @@ function readLook() {
   const cs = (e) => getComputedStyle(e);
   return { agent: document.body.dataset.agent || '', body: document.body.className, vw: document.documentElement.clientWidth,
     fg: paint(root.getPropertyValue('--vscode-foreground').trim()), desc: paint(root.getPropertyValue('--vscode-descriptionForeground').trim()),
-    bg: paint(cs(document.body).backgroundColor), chatFs: parseFloat(root.getPropertyValue('--vscode-chat-font-size')) || 13,
+    bg: under(welcome), chatFs: parseFloat(root.getPropertyValue('--vscode-chat-font-size')) || 13,
     welcome: welcome ? box(welcome) : null, listFs: recent ? parseFloat(cs(recent).fontSize) : 0, list: recent && !recent.hidden ? box(recent) : null,
     name: name ? paint(cs(name).color) : null,
     head: head ? { color: paint(cs(head).color), fs: parseFloat(cs(head).fontSize), x: textX(head), box: box(head) } : null,
