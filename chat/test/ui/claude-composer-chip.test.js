@@ -38,6 +38,8 @@ const mark = (value) => {
 test('the pill is a fill 20px high with corners of 6px on the row\'s 26px, the control\'s fill, edged only in high contrast; one whose item does not go has the edge alone', () => {
   const p = of(PILL);
   assert.deepEqual([p.height, p.padding, p.gap, p['border-radius'], p.background, p.position, p.isolation], ['26px', '0', '0', '0', 'none', 'relative', 'isolate']);
+  /* 4px after the model's name, as the panel's chip with the divider before it, and the row's 2px gap after it. */
+  assert.equal(p.margin, '0 0 0 2px');
   assert.deepEqual(of(`${PILL}::before`), { content: '""', position: 'absolute', 'z-index': '-1', inset: '3px 0', border: '1px solid transparent', 'border-radius': '6px',
     background: 'var(--at-fill-control)', 'pointer-events': 'none' });
   assert.deepEqual(of('body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill::before'), { 'border-color': 'var(--vscode-contrastBorder)' });

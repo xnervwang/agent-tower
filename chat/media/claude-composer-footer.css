@@ -51,8 +51,9 @@ body:not([data-agent="Codex"]) #ring.full .fill {
    in the small size and the text colour, before them the lines mark of a selection or the file mark of a file, the
    panel's marks drawn in lines, a mark's small size (12px at the words' common size) in the chip's quiet ink 7px in and
    4px before the words; after them the × a 24px button with corners of 7px by 8px holding the cross in that ink, lit
-   inside its padding under the pointer, in a high contrast theme ringed with a dashed line of the accent. A pill whose
-   item does not go with the message has the edge without the fill, and no ×. */
+   inside its padding under the pointer, in a high contrast theme ringed with a dashed line of the accent. The pill
+   stands 2px further from the model's name than the row's gap, and no further from what follows it. A pill whose item
+   does not go with the message has the edge without the fill, and no ×. */
 body:not([data-agent="Codex"]) #ctxPill {
   --chip-quiet: color-mix(in srgb, var(--cc-quiet) 70%, var(--cc-primary));
   --chip-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px);
@@ -62,6 +63,7 @@ body:not([data-agent="Codex"]) #ctxPill {
   box-sizing: border-box;
   height: 26px;
   gap: 0;
+  margin: 0 0 0 2px;
   padding: 0;
   border-radius: 0;
   background: none;
