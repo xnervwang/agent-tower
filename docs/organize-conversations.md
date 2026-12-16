@@ -48,7 +48,7 @@ Marking the conversation in front as unread keeps it unread until you switch to 
 
 ## Select several conversations
 
-Ctrl+click a row (Cmd+click on macOS) to add it to the selection or take it out. To select a range, Shift+click a row. This selects that row, the last row you clicked and all visible rows between them.
+Ctrl+click a row (Cmd+click on macOS) to add it to the selection or take it out. To select a range, Shift+click a row. This selects that row, the one you clicked last and every visible row in between.
 
 Right-click any selected row to open the menu for the selection. That row decides which items you see: a pinned row offers **Unpin** instead of **Pin**.
 
