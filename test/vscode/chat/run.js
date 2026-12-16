@@ -4172,6 +4172,11 @@ async function main() {
        file at the top of the workspace folder, which draws no folder, as on a row that does, on the stand-in claude
        program (lib/claude-root-name-gap.js). */
     if (!real && step('claude-root-name-gap')) await require('./lib/claude-root-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The dots of a Claude Code page's call rows: a hollow ring in the quiet ink on a declined, a stopped and an
+       interrupted call and on one the turn left running, as the Claude Code panel's new look draws them, the filled
+       green and red dots of the others, in Dark 2026, Light 2026 and the two high contrast themes, on the stand-in
+       claude program (lib/claude-row-dot.js). */
+    if (!real && step('claude-row-dot')) await require('./lib/claude-row-dot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
