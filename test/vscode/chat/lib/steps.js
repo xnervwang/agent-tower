@@ -202,6 +202,7 @@ const NEEDS = {
   'claude-write-own-text': [],
   'claude-row-state': [],
   'claude-focus-ring': [],
+  'claude-menu-switch-ring': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
