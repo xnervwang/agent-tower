@@ -11,7 +11,7 @@
  *       columns in from their first; the Write's line indented 4 spaces wraps 6 columns in; each line's text a whole
  *       number of columns wide and half a column more; the unchanged line under the edit, longer than the row, on one
  *       row cut with an ellipsis; no buttons under the lines.
- *   the page 346px wide   the long lines cut, each "… N more characters" after it on its own row, in the quiet ink, N
+ *   the page 346px wide   the long lines cut, each "… N more characters" after it, on a row of its own where it does not fit, in the quiet ink, N
  *       what was cut; under the lines "Show more" and, at the right, "Open diff" underlined in the quiet ink, the row's own
  *       Open diff not shown; a click on "… N more characters" opens the change in a diff; Show more draws the lines
  *       whole and says Show less, which cuts them again; in a light and a high contrast theme the words in the quiet ink
@@ -206,7 +206,7 @@ async function run(t) {
     await c.f.evaluate(bringIn, 'SUMMARY');
     await away();
     await shot('claude-long-lines-02-cut-346', { features: ['claude-long-lines'], part: common.EDITOR,
-      expect: 'The page about 346 pixels wide in a dark theme. The row "Edit long_line.py" open: the removed line "SUMMARY = "monthly grocery and household expense summary for the december" over three rows in its red band, its wrapped rows two characters in, then on a row of its own, smaller and grey, "… 52 more characters" (the number may differ by a few); the added "weekly" line the same way in green; the grey comment line on one row ending in "…"; under the lines, small and grey, "Show more" with a chevron down at the left and "Open diff" underlined at the right. Not: the long lines drawn whole, no words after them, or a second Open diff icon at the row\'s top right.' });
+      expect: 'The page about 346 pixels wide in a dark theme. The row "Edit long_line.py" open: the removed line "SUMMARY = "monthly grocery and household expense summary for the december" over three rows in its red band, its wrapped rows two characters in, then, smaller and grey, "… 52 more characters" after "december" or on a row of its own where it does not fit there (the number may differ by a few); the added "weekly" line the same way in green; the grey comment line on one row ending in "…"; under the lines, small and grey, "Show more" with a chevron down at the left and "Open diff" underlined at the right. Not: the long lines drawn whole, no words after them, or a second Open diff icon at the row\'s top right.' });
 
     /* A click on the words after a cut opens the change in a diff, as a click in the panel's lines does. */
     const tabsWas = await diffTabs();
@@ -214,11 +214,15 @@ async function run(t) {
     const opened = await until(async () => { const n = await diffTabs(); return n > tabsWas ? n : null; }, 15000, 200);
     check(!!opened, 'a click on "… N more characters" opens the change in a diff', { before: tabsWas, after: opened || await diffTabs() });
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputTextDiff && x.input.modified.path.endsWith(arg))); return true;', `/edit-after/${path.basename(LONG.edit)}`).catch(() => {});
-    /* The page shows again once the diff's tab is closed, drawn afresh: its row is found and marked again. */
+    /* The page shows again once the diff's tab is closed, the editor groups laid out anew: the page is sized again and
+       its row found and marked again. */
     await c.again(10000);
+    got = await sizeTo(NARROW);
+    check(Math.abs(got - NARROW) <= 2, `back on the page, it is about ${NARROW} pixels wide again`, got);
     await c.f.evaluate(bringIn, 'SUMMARY');
     e = await rowIn('SUMMARY', 'edit', (x) => x.lines.length >= 2 && !!x.lines[0].end && x.buttons.length === 1);
-    check(!!e && e.buttons[0].text === 'Show more', 'back on the page, the row is drawn cut as it was', e && { end: e.lines[0].end, buttons: e.buttons });
+    if (!check(!!e && !!e.buttons[0] && e.buttons[0].text === 'Show more', 'back on the page, the row is drawn cut as it was',
+      e && { width: e.width, page: e.page, line: e.lines[0] && { length: e.lines[0].text.length, end: e.lines[0].end }, buttons: e.buttons })) return;
 
     /* Show more draws the lines whole and says Show less, which cuts them again. */
     await c.f.locator('[data-test-long="edit"] > .diff-foot > .diff-fold-more').first().click();
@@ -241,7 +245,7 @@ async function run(t) {
         await c.f.evaluate(bringIn, 'SUMMARY');
         await away();
         await shot('claude-long-lines-03-cut-346-hc', { features: ['claude-long-lines'], part: common.EDITOR,
-          expect: 'The page about 346 pixels wide in the high contrast theme, black with white edges. The row "Edit long_line.py": each long line over three rows, then "… N more characters" in grey on a row of its own; under the lines "Show more" underlined at the left and "Open diff" underlined in white at the right. Not: the long lines drawn whole, or Open diff in grey.' });
+          expect: 'The page about 346 pixels wide in the high contrast theme, black with white edges. The row "Edit long_line.py": each long line over three rows, then "… N more characters" in grey after it or on a row of its own; under the lines "Show more" underlined at the left and "Open diff" underlined in white at the right. Not: the long lines drawn whole, or Open diff in grey.' });
       }
     }
   } finally {
