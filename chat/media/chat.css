@@ -60,7 +60,10 @@ body.vscode-high-contrast {
 
 /* The page's design tokens, worked out from the theme's colours as the Claude Code panel's new look works out its
    own: thin lines, the fill of a control and of your messages, the raised surface of a menu or dialog with its edge
-   and shadow, three inks for text, the main and quiet buttons, and the fills of added and removed lines. */
+   and shadow, three inks for text, the main and quiet buttons, and the fills of added and removed lines. The quiet ink
+   is the panel's on every page: the theme's text colour, at a lightness of at least .79, a fifth of the way into the
+   page (--at-ink-faded), held to a lightness of at most .72, then a third of the way into the faint light that lifts a
+   middling dark page (--at-lift). */
 :root {
   --at-fg: var(--vscode-foreground);
   --at-bg: var(--page-bg);
@@ -75,7 +78,9 @@ body.vscode-high-contrast {
   --at-float-shadow: 0 0 0 1px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.24), 0 14px 36px rgb(0 0 0 / 0.44);
   --at-ink-strong: oklab(from var(--at-fg) max(l, min(calc(l + 0.13), 0.95)) a b);
   --at-ink-read: oklab(from var(--at-fg) max(l, min(calc(l + 0.07), 0.9)) a b);
-  --at-ink-quiet: color-mix(in oklab, var(--at-fg) 62%, var(--at-bg));
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 80%, var(--at-bg));
+  --at-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - 0.245) * 8, 0.3) * clamp(0, (0.6 - l) * 20, 1)));
+  --at-ink-quiet: rgb(from color-mix(in srgb, oklab(from var(--at-ink-faded) min(l, 0.72) a b / 1) 67%, var(--at-lift)) r g b / 1);
   --at-main-button-fill: var(--vscode-button-background);
   --at-main-button-text: var(--vscode-button-foreground);
   --at-main-button-hover: var(--vscode-button-hoverBackground);
@@ -93,7 +98,8 @@ body.vscode-high-contrast {
   --at-well: rgb(0 0 0 / 0.26);
 }
 /* A light theme's inks go darker rather than lighter, its raised surface is paler than the page, and its shadows
-   lighter. */
+   lighter; its quiet ink is the text colour, at a lightness of at most .5, a fifth of the way into the page, at a
+   lightness of .49 to .51. */
 body.vscode-light {
   --at-fill: color-mix(in srgb, var(--at-fg) 6%, transparent);
   --at-fill-control: color-mix(in srgb, var(--at-fg) 7%, transparent);
@@ -102,6 +108,8 @@ body.vscode-light {
   --at-float-shadow: 0 1px 3px rgb(0 0 0 / 0.07), 0 12px 32px rgb(0 0 0 / 0.14);
   --at-ink-strong: oklab(from var(--at-fg) min(l, max(calc(l - 0.08), 0.17)) a b);
   --at-ink-read: oklab(from var(--at-fg) min(l, max(calc(l - 0.04), 0.24)) a b);
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--at-bg));
+  --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
   --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
   --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
   --at-well: var(--vscode-textCodeBlock-background, var(--at-fill));
@@ -109,7 +117,8 @@ body.vscode-light {
   --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedLineBackground, #9bb95533) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.7));
   --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedLineBackground, #ff000033) l a b / max(alpha * 0.4, min(alpha * 999, 0.4, 0.034 / hypot(l - 0.98, a, b))));
 }
-/* High contrast themes draw every edge with their contrast border and fill nothing. */
+/* High contrast themes draw every edge with their contrast border and fill nothing, and their quiet ink is the
+   theme's colour for descriptions. */
 body.vscode-high-contrast {
   --at-hairline: var(--vscode-contrastBorder);
   --at-hairline-strong: var(--vscode-contrastBorder);
@@ -122,6 +131,7 @@ body.vscode-high-contrast {
   --at-float-shadow: none;
   --at-ink-strong: var(--at-fg);
   --at-ink-read: var(--at-fg);
+  --at-ink-quiet: var(--vscode-descriptionForeground);
   --at-quiet-button-fill: transparent;
   --at-quiet-button-border: var(--vscode-contrastBorder);
   --at-accent: var(--vscode-focusBorder);
