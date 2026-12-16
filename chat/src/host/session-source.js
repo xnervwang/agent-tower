@@ -13,7 +13,8 @@
  *   elsewhere  the terminal interface, `opencode run`, the background service (src/opencode/elsewhere.js), read every
  *              SCAN_MS (SLOW_SCAN_MS on macOS and Windows, where a reading starts processes) while the list asks for
  *              rows, again when the terminal interface's tabs change, and again after OpenCode's database changes,
- *              but not within RESCAN_MS of the last reading. The core finds the other VS Code windows itself.
+ *              but not within RESCAN_MS of the last reading; at once when a page saw the `opencode run` that wrote
+ *              its conversation end (processesChanged()). The core finds the other VS Code windows itself.
  *   kind       'subagent' for a session with a parent, 'background' for one an `opencode run` created, 'empty' for one
  *              with no message (it never ran a turn and is no fork), else 'user'.
  *   folders    the window's folders and the folders below them, and the linked worktrees of their repositories, which
@@ -435,7 +436,9 @@ function createSessionSource(deps) {
     const sent = Math.max(here ? here.lastUserAt || 0 : 0, away ? away.lastUserAt || 0 : 0);
     if (sent || r.lastTurnAt) row.lastUserAt = sent || r.lastTurnAt;
     if (r.parentId) row.parentId = r.parentId;
-    if (r.viewedAt) row.viewedAt = r.viewedAt;
+    /* OpenCode's record of showing it, or this window's chat page shown in front later (session-manager.js viewed()). */
+    const viewed = Math.max(Number(r.viewedAt) || 0, here ? Number(here.viewedAt) || 0 : 0);
+    if (viewed) row.viewedAt = viewed;
     if (quietAt) row.quietAt = quietAt;
     const branch = branches.get(r.cwd);
     if (branch) row.branch = branch.slice(0, 200);
@@ -517,8 +520,9 @@ function createSessionSource(deps) {
     return records.concat(kept).map((r) => rowOf(r, known, far, trees, branches, locked, hosted));
   }
 
-  /* Why a conversation cannot be opened here or deleted now, or '' when nothing stops it. */
-  async function busyReason(id) {
+  /* Why a conversation cannot be opened here or deleted now, or '' when nothing stops it. `held`, when given, gets in
+     `openIn` the label of the program found to have it open. */
+  async function busyReason(id, held) {
     if (deps.manager.has(id)) return 'it is open in this window; close its tab first';
     if (deps.holder(id)) return 'it is open in another VS Code window; close it there first';
     /* The record's id and folder do not change, and it counts as running a turn only while the background service
@@ -527,7 +531,10 @@ function createSessionSource(deps) {
     if (!r) return '';
     const fresh = await rescan().catch(() => reading);
     const places = deps.elsewhere.placesOf(r, fresh);
-    if (places.length) return `it is in use elsewhere (${places[0].label}); close it there first`;
+    if (places.length) {
+      if (held) held.openIn = places[0].label;
+      return `it is in use elsewhere (${places[0].label}); close it there first`;
+    }
     if (r.busy && fresh.active.has(id)) return 'it is running a turn';
     return '';
   }
@@ -554,8 +561,10 @@ function createSessionSource(deps) {
   async function one(action, id, args) {
     switch (action) {
       case 'open': {
-        const why = await busyReason(id).catch(() => '');
-        if (why && !why.startsWith('it is open in this window')) return { sessionId: id, outcome: 'refused', reason: `Not opened: ${why}.` };
+        const held = {};
+        const why = await busyReason(id, held).catch(() => '');
+        /* The program that has it open is named, so that the session list says it as of a row it lists open there. */
+        if (why && !why.startsWith('it is open in this window')) return { sessionId: id, outcome: 'refused', reason: `Not opened: ${why}.`, ...(held.openIn ? { openIn: held.openIn } : {}) };
         return (await deps.open(id, (args && args.where) || 'tab')) ? { sessionId: id, outcome: 'done' } : { sessionId: id, outcome: 'failed', reason: 'The conversation could not be opened.' };
       }
       case 'rename': {
@@ -696,6 +705,10 @@ function createSessionSource(deps) {
 
     /* Called by the extension after a change it made; the next reading takes it in from OpenCode's database at once. */
     changed() { own = true; account.at = 0; fire(); accountChanged.fire(); },
+    /* Called when a page saw the program that wrote its conversation end (src/opencode/outside.js): what runs elsewhere
+       is read again at once, also within RESCAN_MS of the last reading, so that the row stops running there as the tab
+       lets go of it. Nothing is read while the list reads no rows. */
+    processesChanged() { if (timers.length) rescanNow(); },
     /* Called with news of conversation `id`, such as a turn starting or ending, or its title being read again. The rows
        are built again, and OpenCode's database is read for them as for a change made elsewhere (session-index.js
        holding()), or at once when the last reading has no session `id`. */

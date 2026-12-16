@@ -67,8 +67,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       /* The host's own app-server is read from the real /proc, which only Linux has; elsewhere the host records say it. */
       const own = server && process.platform === 'linux' ? holderKind(server.pid, { hostPid: process.pid }) : 'agentTowerHere';
       eq([holderKind(5100, { proc, hostPid: 4000 }), holderKind(5100, { proc, hostPid: 5000 }), own],
-        ['agentTower', 'agentTowerHere', 'agentTowerHere'],
-        'an app-server the conversation host started in a runner is a live Agent Tower one to another process, and its own to the host');
+        ['agentTowerBackground', 'agentTowerHere', 'agentTowerHere'],
+        'an app-server the conversation host started in a runner is the live Agent Tower background process\'s to another process, and its own to the host');
     }
     /* The engine's and the conversation's further calls and fields reach the window through the host. */
     const view = window.engine('codex');

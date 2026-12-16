@@ -117,3 +117,56 @@ test("Learn Claude Code, while it shows, takes the place of the line and the lis
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.wordmark \{\n\s*--wordmark: 17px;\n\}/);
 });
+
+/* The declarations of the rules of chat.css whose selector is `sel` exactly, a later rule's over an earlier one's, each
+   value with its runs of white space made one space. */
+function declsOf(sel) {
+  const out = {};
+  const open = `\n${sel} {\n`;
+  for (let i = CSS.indexOf(open); i >= 0; i = CSS.indexOf(open, i + 1)) {
+    const body = CSS.slice(i + open.length, CSS.indexOf('\n}', i)).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const part of body.split(';')) {
+      const m = /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(part);
+      if (m) out[m[1]] = m[2].replace(/\s+/g, ' ');
+    }
+  }
+  return out;
+}
+const HC_WELCOME = 'body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome';
+
+test("the wordmark's name is in the strong ink of the Claude Code panel's wordmark, worked out from the theme's foreground as its new look works it out", () => {
+  assert.equal(declsOf('#welcome .wordmark').color, 'var(--welcome-ink-strong)');
+  const dark = declsOf('#welcome'), light = declsOf('body.vscode-light #welcome'), hc = declsOf(HC_WELCOME);
+  assert.equal(dark['--welcome-ink'], 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)',
+    'the primary ink: the foreground at a lightness of at least .79 in a dark theme');
+  assert.equal(dark['--welcome-ink-strong'], 'oklab(from var(--welcome-ink) max(l, min(l + .13, .95)) a b / 1)', 'and the strong ink .13 lighter, up to .95');
+  assert.equal(light['--welcome-ink'], 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)', 'at most .5 in a light theme');
+  assert.equal(light['--welcome-ink-strong'], 'oklab(from var(--welcome-ink) min(l, max(l - .08, .17)) a b / 1)', 'and the strong ink .08 darker, down to .17');
+  assert.deepEqual([hc['--welcome-ink'], hc['--welcome-ink-strong']], ['var(--vscode-foreground)', 'var(--welcome-ink)'], 'a high contrast theme keeps its foreground');
+  for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => n.endsWith('.css'))) {
+    const css = fs.readFileSync(path.join(ROOT, 'media', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const other = [...css.matchAll(/([^{}]*\.wordmark[^{}]*)\{([^}]*)\}/g)].filter((m) => /(^|[;\s])color\s*:/.test(m[2]) && m[1].trim() !== '#welcome .wordmark');
+    assert.deepEqual(other.map((m) => `${f}: ${m[1].trim()}`), [], "the same ink on every agent's page");
+  }
+});
+
+test("Recent sessions has the sizes, inks and box of the Claude Code panel's list of recent sessions", () => {
+  const list = declsOf('#recent'), head = declsOf('#recent .recent-head'), row = declsOf('#recent .recent-row');
+  const meta = declsOf('#recent .recent-meta'), mark = declsOf('#recent .recent-mark');
+  const small = 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)';
+  assert.deepEqual([list.width, list['line-height'], list.gap, list['margin-top']], ['min(26em, calc(100% - 32px))', '1.6', undefined, '6px'],
+    'at most 26em wide, centred in the room the panel leaves at its sides, its rows one under another, 24px under the wordmark');
+  assert.deepEqual([head['font-size'], head.color, head.padding, head.margin], [small, 'var(--welcome-quiet)', '0 8px 4px', undefined], 'the heading');
+  assert.deepEqual([row.padding, row['border-radius'], row.gap, row.color], ['4px 8px', '6px', '12px', 'var(--welcome-ink-read)'], 'a row and its title');
+  assert.deepEqual([meta['font-size'], meta.color], [small, 'var(--welcome-quiet)'], 'how long ago');
+  assert.equal(mark['margin-right'], '-4px', "a row's mark stays 8px from its title");
+  const dark = declsOf('#welcome'), light = declsOf('body.vscode-light #welcome'), hc = declsOf(HC_WELCOME);
+  assert.equal(dark['--welcome-ink-read'], 'oklab(from var(--welcome-ink) max(l, min(l + .07, .9)) a b / 1)', 'the reading ink .07 lighter, up to .9');
+  assert.equal(dark['--welcome-faded'], 'color-mix(in oklab, var(--welcome-ink) 80%, var(--at-bg))');
+  assert.equal(dark['--welcome-lift'], 'oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))');
+  assert.equal(dark['--welcome-quiet'], 'rgb(from color-mix(in srgb, oklab(from var(--welcome-faded) min(l, .72) a b / 1) 67%, var(--welcome-lift)) r g b / 1)',
+    'the quiet ink: the primary ink a fifth of the way into the page, at most .72, a third of the way into the light over a middling dark page');
+  assert.equal(light['--welcome-ink-read'], 'oklab(from var(--welcome-ink) min(l, max(l - .04, .24)) a b / 1)', '.04 darker in a light theme, down to .24');
+  assert.equal(light['--welcome-quiet'], 'oklab(from var(--welcome-faded) clamp(.49, l, .51) a b / 1)', 'and the quiet ink near .5');
+  assert.deepEqual([hc['--welcome-ink-read'], hc['--welcome-quiet']], ['var(--welcome-ink)', 'var(--vscode-descriptionForeground)'], 'a high contrast theme keeps its own colours');
+});

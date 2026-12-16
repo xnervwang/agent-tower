@@ -166,6 +166,7 @@ const { ownDomain } = require('./src/claude-workplan/pythons');
 const { writeAtomic } = require('./src/shared/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 const { findBarTab } = require('./src/host/find-bar-tab');
+const { openWalkthrough } = require('./src/host/walkthrough');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
@@ -1938,6 +1939,9 @@ function start(context, log, gate, channel, core) {
      handed over then, as Codex Plus brings such a tab forward to hand it one. */
   const LOAD_TAB_MS = 20000;
   const restoredTab = (id) => !manager.has(id) && chatTabs(id).length > 0;
+  /* The conversations of every such tab of this window. */
+  const restoredIds = () => [...new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t))
+    .map((t) => ap.sessionOfUri(t.input.uri)).filter((id) => id && !manager.has(id)))];
   async function loadTab(id) {
     if (manager.has(id)) return true;
     const tab = chatTabs(id)[0];
@@ -2704,9 +2708,10 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
        session list's rows, Open Conversation, which opens the one picked in the sidebar. */
-    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough. */
-    vscode.commands.registerCommand(`${brand.prefix}.openWalkthrough`, () => vscode.commands.executeCommand('workbench.action.openWalkthrough',
-      `${context.extension ? context.extension.id : 'xnervwang.agent-tower'}#agentTower.chatWalkthrough`, false)),
+    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough, its group
+       maximized to show its pictures when the chat tabs' locked group put it beside them (src/host/walkthrough.js). */
+    vscode.commands.registerCommand(`${brand.prefix}.openWalkthrough`, () => openWalkthrough(vscode,
+      `${context.extension ? context.extension.id : 'xnervwang.agent-tower'}#agentTower.chatWalkthrough`)),
     /* The sidebar's history button: a second press closes the list, as Claude Code's Hide does. */
     vscode.commands.registerCommand(`${brand.prefix}.showHistory`, async () => {
       await sidebar.show();
@@ -3257,7 +3262,9 @@ function start(context, log, gate, channel, core) {
   /* The OpenCode pages of this window whose conversation an `opencode run` outside Agent Tower writes, held until it
      ends and then read again, and those that lack a turn OpenCode's records have (src/opencode/outside.js). */
   const outside = createOutside({ writers: (ids) => elsewhere.writers(ids), stamp: () => sessionIndex.stamp(), records: () => sessionIndex.all(),
-    busy: (id) => { const s = manager.snapshot(id); return !!s && (s.activity === 'working' || s.activity === 'waiting'); }, log });
+    busy: (id) => { const s = manager.snapshot(id); return !!s && (s.activity === 'working' || s.activity === 'waiting'); },
+    /* The session list (sessionSource below) reads the processes again as a page lets go of the conversation. */
+    ended: () => sessionSource.processesChanged(), log });
   subs.push(outside);
   /* Each page of the conversation is read again once, with the history read for all of them. */
   const readingAgain = new Map();
@@ -3363,6 +3370,17 @@ function start(context, log, gate, channel, core) {
     manager,
     goesOn: () => backend.usesHost,
     restored: (id) => restoredTab(id),
+    /* Those of OpenCode's records, read only while a tab of no other agent's conversation is restored here. */
+    restoredConversations: async () => {
+      const ids = restoredIds().filter((id) => {
+        const e = engineKnown(id) || hostEngine(id) || (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
+        return !e || e === 'opencode';
+      });
+      if (!ids.length || !openCodeUsed) return [];
+      const records = await sessionIndex.all().catch(() => []);
+      return (Array.isArray(records) ? records : []).filter((r) => r && ids.includes(r.id) && !r.parentId)
+        .map((r) => ({ sessionId: r.id, title: r.title, cwd: r.cwd, lastActiveAt: r.lastActiveAt }));
+    },
     load: (id) => loadTab(id),
     hostUnshown,
     openUnshown: (id) => openUnshown(id),

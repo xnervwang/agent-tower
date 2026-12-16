@@ -264,15 +264,43 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
+/* The inks of an empty page, on every agent's page, worked out from the theme's colours as the Claude Code panel's new
+   look works out its own: the primary ink is the foreground at a lightness of at least .79 in a dark theme and at most
+   .5 in a light one, and the strong ink of its wordmark is that ink .13 lighter, up to .95 (.08 darker in a light
+   theme, down to .17); the reading ink of the titles of Recent sessions is it .07 lighter, up to .9 (.04 darker,
+   down to .24). The quiet ink of the list's heading and times is the primary ink a fifth of the way into the page,
+   held to at most .72, then a third of the way into the faint light that lifts a middling dark page; a light theme
+   holds it near .5. A high contrast theme keeps its foreground and its description colour. */
+#welcome {
+  --welcome-ink: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
+  --welcome-ink-strong: oklab(from var(--welcome-ink) max(l, min(l + .13, .95)) a b / 1);
+  --welcome-ink-read: oklab(from var(--welcome-ink) max(l, min(l + .07, .9)) a b / 1);
+  --welcome-faded: color-mix(in oklab, var(--welcome-ink) 80%, var(--at-bg));
+  --welcome-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
+  --welcome-quiet: rgb(from color-mix(in srgb, oklab(from var(--welcome-faded) min(l, .72) a b / 1) 67%, var(--welcome-lift)) r g b / 1);
+}
+body.vscode-light #welcome {
+  --welcome-ink: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
+  --welcome-ink-strong: oklab(from var(--welcome-ink) min(l, max(l - .08, .17)) a b / 1);
+  --welcome-ink-read: oklab(from var(--welcome-ink) min(l, max(l - .04, .24)) a b / 1);
+  --welcome-quiet: oklab(from var(--welcome-faded) clamp(.49, l, .51) a b / 1);
+}
+body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome {
+  --welcome-ink: var(--vscode-foreground);
+  --welcome-ink-strong: var(--welcome-ink);
+  --welcome-ink-read: var(--welcome-ink);
+  --welcome-quiet: var(--vscode-descriptionForeground);
+}
 /* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's logo
-   (chat-panel.js AGENT_MARKS) and its name in large serif letters, in the text's colour. */
+   (chat-panel.js AGENT_MARKS) and its name in large serif letters, in the strong ink, as the panel draws the letters of
+   its own. */
 #welcome .wordmark {
   --wordmark: 24px;
   display: flex;
   align-items: center;
   gap: calc(var(--wordmark) * 0.3);
   margin-bottom: 6px;
-  color: var(--vscode-foreground);
+  color: var(--welcome-ink-strong);
 }
 #welcome .wordmark-mark {
   flex: none;
@@ -7284,30 +7312,34 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   color: var(--vscode-foreground);
 }
 
-/* The empty page's latest conversations. #welcome lets the pointer through; this list takes clicks. */
+/* The empty page's latest conversations, in the sizes, inks and box of the Claude Code panel's list of recent
+   sessions: at most 26em wide and centred, inside the room its column leaves at each side (8px and its scroll bar's
+   8px), its rows one under another at a line height of 1.6, 24px under the wordmark. Its heading and each row's time
+   are at 12/13 of the chat's text in the quiet ink, each row's title in the reading ink. #welcome lets the pointer
+   through; this list takes clicks. */
 #recent {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: min(440px, calc(100% - 40px));
-  margin-top: 8px;
+  width: min(26em, calc(100% - 32px));
+  margin-top: 6px;
+  line-height: 1.6;
   text-align: left;
 }
 #recent .recent-head {
-  font-size: var(--small);
-  color: var(--faint);
-  margin: 0 0 4px 10px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  color: var(--welcome-quiet);
+  padding: 0 8px 4px;
 }
 #recent .recent-row {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  padding: 6px 10px;
+  gap: 12px;
+  padding: 4px 8px;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--welcome-ink-read);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -7323,7 +7355,7 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   width: 14px;
   height: 14px;
   align-self: center;
-  margin-right: -2px;
+  margin-right: -4px;
 }
 #recent .recent-title {
   flex: 1;
@@ -7334,8 +7366,8 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 }
 #recent .recent-meta {
   flex: none;
-  font-size: var(--small);
-  color: var(--faint);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  color: var(--welcome-quiet);
 }
 /* In the log's right margin, under the rail and above the bottom bar, where no text runs, so that it covers none at
    any width of the page. */
@@ -8940,6 +8972,32 @@ body[data-agent] #composer {
   body[data-agent] #tools .send-group {
     flex: 999999 1 54px;
     min-width: 54px;
+  }
+}
+/* Where the buttons do not fit on their line even so, as in a side bar, composer-fit.js takes parts of it up to the
+   model's line one at a time (#tools data-lowered), as the Claude Code panel's new look fits its footer: the prompt
+   cache's minutes are left out while it is warm; the context ring and the cache's watch go after the model's name,
+   before the selection's pill; the pill says "3 lines" for "3 lines selected", whole; and the / button goes up after
+   the model's name as well. The model's name then takes the room its words need before the pill grows, and gives way
+   down to 40px before anything leaves the line. */
+@container composer (max-width: 400px) {
+  body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
+    display: none;
+  }
+  body[data-agent] #tools:is([data-lowered~="readings"], [data-lowered~="menu"]) .model-pill {
+    order: -4;
+    flex: 999999 1 40px;
+    max-width: max-content;
+  }
+  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
+  body[data-agent] #tools[data-lowered~="menu"] #slashBtn {
+    order: -3;
+  }
+  body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
+    display: none;
+  }
+  body[data-agent] #tools[data-lowered~="word"] .ctx-pill {
+    flex: none;
   }
 }
 @container tools (max-width: 290px) {

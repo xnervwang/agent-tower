@@ -181,6 +181,9 @@ function resultsOf(answer, ids, why) {
     const id = sources.get(r, 'sessionId'), outcome = sources.get(r, 'outcome');
     if (typeof id !== 'string') continue;
     const res = { sessionId: id, outcome: ['done', 'refused', 'failed'].includes(outcome) ? outcome : 'failed', reason: str(sources.get(r, 'reason'), 300) };
+    /* The program a refused action found the conversation open in, as a place's label. */
+    const openIn = str(sources.get(r, 'openIn'), 80);
+    if (res.outcome === 'refused' && openIn) res.openIn = openIn;
     /* The sub-agents a delete took with the conversation, at most 200. */
     const children = sources.get(r, 'children');
     if (res.outcome === 'done' && Array.isArray(children)) {
@@ -474,7 +477,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /*
    * The conversation in front is seen once it has stayed in front SEEN_AFTER_MS: a tab brought forward for a moment, as
-   * a loader does to every restored tab, or passed over on the way to another, is not read. One the user marked unread
+   * a loader does to every restored tab, or passed over on the way to another, is not read. A reply that lands while it
+   * is in front is seen at once, as its chat tab counts it read as it lands, also when another conversation comes to the
+   * front right after. One the user marked unread
    * while it was in front is held unread until another comes to the front or openRow lets it go. A source's own `unseen`
    * is the source's to clear, as it does when the user looks at the conversation in its agent. While the window does
    * not have the focus, nothing is in front to be seen, as Codex Plus counts it: a reply that lands while the user is in
@@ -501,11 +506,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     seeOne(k, frontSince, heldUnread);
     for (const x of beside) seeOne(x, screenSince.get(x), heldOnScreen);
   }
-  /* Marks conversation `k`'s newest reply seen once it has been looked at since `since`, unless `held` holds it. */
+  /* Marks conversation `k`'s newest reply seen once it has been looked at since `since`, or at once when it landed
+     after `since`, unless `held` holds it. */
   function seeOne(k, since, held) {
     const r = k && rows.get(k);
     if (!r || !r.detail || held.has(k) || !(r.lastReplyAt > r.seenAt || r.unreadMark)) return;
-    const wait = SEEN_AFTER_MS - (now() - since);
+    const wait = r.lastReplyAt > since ? 0 : SEEN_AFTER_MS - (now() - since);
     if (wait > 0) {
       if (!seenTimer) seenTimer = setTimeout(() => { seenTimer = 0; schedule(0); }, wait + 20);
       return;
@@ -921,6 +927,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
 
+  /* Row `r` not opened here because the program `label` names has it open. */
+  function heldOutside(r, label, quiet) {
+    if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${label}. Close it there first, so that two programs do not write the same conversation.`);
+    return { outcome: 'elsewhere', reason: `it is open in ${label}; close it there first, so that two programs do not write the same conversation` };
+  }
+
   async function opening(key, where, quiet) {
     const r = rows.get(key);
     if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };
@@ -951,8 +963,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (out.thisWindow === true && !quiet && (await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false)) === true) {
         return { outcome: 'here', reason: '' };
       }
-      if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${out.label}. Close it there first, so that two programs do not write the same conversation.`);
-      return { outcome: 'elsewhere', reason: `it is open in ${out.label}; close it there first, so that two programs do not write the same conversation` };
+      return heldOutside(r, out.label, quiet);
     }
     const caps = capsOf(e.source);
     const closedWhere = (closedList().find((c) => c.k === key) || {}).where;
@@ -962,6 +973,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       return { outcome: 'nowhere', reason: `${sources.labelOf(e.source)} cannot open conversations from the session list` };
     }
     const [res] = await runAction(e, 'open', [r.sessionId], { where: at });
+    /* Its source found another program has it before the list did, as in the first seconds of a run that goes on with
+       it: said as of a row listed open there. */
+    if (res.outcome === 'refused' && res.openIn) return heldOutside(r, res.openIn, quiet);
     if (res.outcome !== 'done' && !quiet) warn(`"${r.title || r.sessionId}" could not be opened: ${res.reason || res.outcome}`);
     return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
@@ -1500,12 +1514,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     return inFlight.get(e.id);
   };
-  /* The rows read so far, shown without the rest of a refresh. */
+  /* The rows read so far, shown without the rest of a refresh, the conversations on the screen seen as at its end. */
   const showSoFar = () => {
     if (closed) return;
     look = lookNow();
     elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
     build();
+    markSeen();
     countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
     modelValue = null;
     fire();

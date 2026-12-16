@@ -52,44 +52,68 @@ function installRunner(d, source = path.join(__dirname, 'runner.js')) {
 }
 
 /* Opens an authenticated control connection to the runner whose files are `rd`, through its socket `socket`. Resolves
-   { sock, hello, ready, send, onMessage } or rejects. */
+   { sock, hello, ready, send, onMessage } or rejects. An `out` the runner sent as a frame (runner.js) reaches onMessage
+   as `out` messages with the frame's bytes in `raw` in place of `data`, each with the position of its first byte. */
 function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect(socket);
-    /* The pieces of the line not ended yet, joined once its newline comes: an `out` line carries up to a megabyte of
-       the program's output and comes in many chunks, each looked through once. */
+    /* The pieces of the line not ended yet, joined once its newline comes: an `out` line of base64 carries up to a
+       megabyte of the program's output and comes in many chunks, each looked through once. */
     let rest = [];
+    /* While the bytes of a frame come: { at, left }, the position of the next one and how many are still to come. Each
+       chunk of them goes on as it comes, neither joined nor decoded. */
+    let frame = null;
     let stage = 0;
     let hello = null;
     const handlers = new Set();
     const t = setTimeout(() => { sock.destroy(); reject(new Error('the runner did not answer')); }, timeoutMs);
     const send = (msg) => { if (!sock.destroyed && sock.writable) sock.write(`${JSON.stringify(msg)}\n`); };
-    sock.setEncoding('utf8');
+    /* One message from the runner; false when it speaks another protocol, and the connection is given up. */
+    const take = (m) => {
+      if (stage === 0 && m.t === 'hello') {
+        if (m.protocol !== RUNNER_PROTOCOL) { sock.destroy(); reject(new Error(`the runner speaks protocol ${m.protocol}`)); return false; }
+        stage = 1;
+        hello = m;
+        send({ t: 'auth', proof: crypto.createHmac('sha256', key).update(String(m.nonce)).digest('hex') });
+      } else if (stage === 1 && m.t === 'ready') {
+        stage = 2;
+        clearTimeout(t);
+        resolve({ sock, hello, ready: m, send, onMessage: (fn) => handlers.add(fn) });
+      } else if (stage === 2) {
+        for (const fn of [...handlers]) fn(m);
+      }
+      return true;
+    };
     sock.on('error', (e) => { clearTimeout(t); if (stage < 2) reject(e); });
     sock.on('close', () => { clearTimeout(t); if (stage < 2) reject(new Error('the runner closed the connection')); });
     sock.on('data', (d) => {
-      let from = 0, nl;
-      while ((nl = d.indexOf('\n', from)) >= 0) {
-        const piece = d.slice(from, nl);
+      let from = 0;
+      while (from < d.length) {
+        if (frame) {
+          const n = Math.min(frame.left, d.length - from);
+          const at = frame.at;
+          frame.at += n;
+          frame.left -= n;
+          if (!frame.left) frame = null;
+          from += n;
+          if (!take({ t: 'out', at, raw: d.subarray(from - n, from) })) return;
+          continue;
+        }
+        const nl = d.indexOf(10, from);
+        if (nl < 0) { rest.push(from ? d.subarray(from) : d); return; }
+        const piece = d.subarray(from, nl);
         from = nl + 1;
-        const line = rest.length ? rest.join('') + piece : piece;
+        const line = (rest.length ? Buffer.concat([...rest, piece]) : piece).toString('utf8');
         rest = [];
         let m;
         try { m = JSON.parse(line); } catch (_) { sock.destroy(); return; }
-        if (stage === 0 && m.t === 'hello') {
-          if (m.protocol !== RUNNER_PROTOCOL) { sock.destroy(); reject(new Error(`the runner speaks protocol ${m.protocol}`)); return; }
-          stage = 1;
-          hello = m;
-          send({ t: 'auth', proof: crypto.createHmac('sha256', key).update(String(m.nonce)).digest('hex') });
-        } else if (stage === 1 && m.t === 'ready') {
-          stage = 2;
-          clearTimeout(t);
-          resolve({ sock, hello, ready: m, send, onMessage: (fn) => handlers.add(fn) });
-        } else if (stage === 2) {
-          for (const fn of [...handlers]) fn(m);
+        if (stage === 2 && m && m.t === 'out' && m.data === undefined && Number.isSafeInteger(m.at) && Number.isSafeInteger(m.bytes) && m.bytes >= 0) {
+          if (m.bytes) frame = { at: m.at, left: m.bytes };
+          else if (!take({ t: 'out', at: m.at, raw: Buffer.alloc(0) })) return;
+          continue;
         }
+        if (!take(m)) return;
       }
-      if (from < d.length) rest.push(from ? d.slice(from) : d);
     });
   });
 }
@@ -162,7 +186,7 @@ function wire(child, conn, { log, onGone, name }) {
   let ended = false;
   conn.onMessage((m) => {
     if (m.t === 'out') {
-      const buf = Buffer.from(String(m.data || ''), 'base64');
+      const buf = Buffer.isBuffer(m.raw) ? m.raw : Buffer.from(String(m.data || ''), 'base64');
       if (expected >= 0 && m.at !== expected) child.emit('gap', { from: expected, at: m.at });
       expected = m.at + buf.length;
       child.position = expected;
@@ -206,7 +230,8 @@ function wire(child, conn, { log, onGone, name }) {
     expected = Math.max(0, Number(from) || 0);
     child.outputStart = expected;
     child.position = expected;
-    conn.send({ t: 'follow', from: expected });
+    /* A runner that sends frames (runner.js) is asked for them. */
+    conn.send({ t: 'follow', from: expected, ...(conn.hello && conn.hello.frames >= 1 ? { frames: true } : {}) });
   };
 }
 

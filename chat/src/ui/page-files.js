@@ -127,6 +127,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
+  ['media', 'composer-fit.js'],
 ].map(Object.freeze));
 
 /* The two files the package makes of them, in FOLDERS.bundle. */

@@ -78,11 +78,9 @@ test('the box: Esc closes it before the page takes Esc to stop a turn, its keys 
   assert.match(PAGE, /send\(\{ type: 'historyReady' \}\);\n\}\(\)\);\s*$/, 'the host hears when the list\'s script has loaded');
 });
 
-test('the heading is never cut: where the counts do not fit beside it, they wrap to a line of their own', () => {
+test('the counts are never cut, at the right of their line', () => {
   const rule = (sel) => (CSS.match(new RegExp(`^\\${sel} \\{([^}]*)\\}`, 'm')) || [])[1] || '';
   assert.match(rule('.hl-head'), /flex-wrap: wrap;/);
-  assert.match(rule('.hl-title'), /flex: none;[^]*white-space: nowrap;/);
-  assert.doesNotMatch(rule('.hl-title'), /ellipsis|overflow: hidden/);
   assert.match(rule('.hl-count'), /margin-left: auto;[^]*white-space: nowrap;/);
 });
 
@@ -132,12 +130,27 @@ test('Codex\'s Recent chats matches titles alone, clears its search with a butto
   assert.equal(L.emptyWords(recent, [], true), 'No chats found');
   assert.equal(L.emptyWords({ self: 'c1', rows: [{ id: 'c1', key: 'a', s: 'codex', title: '' }].slice(1) }, [], true), 'No chats yet');
   assert.equal(L.emptyWords({ ...recent, rows: [], self: '' }, [], true), 'No chats yet');
-  assert.equal(L.emptyWords(recent, [], false), 'No conversations match');
-  assert.equal(L.emptyWords({ rows: [] }, [], false), 'No conversations yet');
+  assert.equal(L.emptyWords(recent, [], false), 'No sessions found');
+  assert.equal(L.emptyWords({ rows: [] }, [], false), 'No sessions yet');
   assert.equal(L.emptyWords(null, [], true), 'Loading conversations…');
   assert.equal(L.emptyWords(recent, recent.rows, true), '');
   assert.match(PAGE, /clear\.setAttribute\('aria-label', 'Clear search'\);/);
   assert.match(PAGE, /clear\.hidden = !recent \|\| !input\.value;/, 'only in Recent chats, while something is typed');
   assert.match(PAGE, /clear\.addEventListener\('click', \(\) => \{ input\.value = ''; at = -1; draw\(\); input\.focus\(\); \}\);/);
   assert.match(CSS, /\.hl-clear\[hidden\] \{ display: none; \}/);
+});
+
+test('the history button\'s box has the words of the Claude Code panel\'s session history on every agent\'s page: Search sessions…, no heading over the rows, and its empty list\'s words', () => {
+  assert.match(PAGE, /input\.placeholder = recent \? 'Search recent chats' : 'Search sessions…';/);
+  assert.match(PAGE, /input\.placeholder = 'Search sessions…';/, 'before it first opens too');
+  assert.doesNotMatch(PAGE, /Search conversations|Recent conversations/);
+  assert.doesNotMatch(PAGE, /hl-title/, 'no heading: the rows come right under the field, the counts at the right');
+  assert.doesNotMatch(CSS, /\.hl-title/);
+  assert.match(PAGE, /head\.append\(headCount\);/);
+  const some = { rows: [{ key: 'a', s: 'codex', title: 'One' }], sources: [] };
+  assert.equal(L.emptyWords(null, [], false), 'Loading sessions…');
+  assert.equal(L.emptyWords({ rows: [] }, [], false), 'No sessions yet');
+  assert.equal(L.emptyWords(some, [], false), 'No sessions found', 'what is typed matches none');
+  assert.equal(L.emptyWords(some, some.rows, false), '');
+  assert.equal(L.emptyWords(null, [], true), 'Loading conversations…', 'Codex\'s Recent chats keeps its own');
 });

@@ -161,7 +161,7 @@ test('Recent chats lists only the page\'s own agent\'s conversations', () => {
   assert.deepEqual(L.shown({ ...list, self: 'gone' }, '', true).map((r) => r.key), ['a', 'b', 'c'], 'every row when the page\'s own is not listed');
   const page = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
   assert.match(page, /recent && row\.time === 'now' \? \{ \.\.\.row, time: 'just now' \} : row/, 'a conversation active this minute is "just now"');
-  assert.match(page, /input\.placeholder = recent \? 'Search recent chats' : 'Search conversations';/);
+  assert.match(page, /input\.placeholder = recent \? 'Search recent chats' : 'Search sessions…';/);
 });
 
 test('the host copies codex://threads/<id>, opens the Keyboard Shortcuts, and lists the MCP servers in Codex\'s words', async () => {

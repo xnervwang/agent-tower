@@ -223,6 +223,8 @@ function createSessionManager(deps) {
       lastUserAt: e.lastUserAt,
       lastReplyAt: e.lastReplyAt,
       ...(e.quietAt > 0 ? { quietAt: e.quietAt } : {}),
+      /* When a page of it last came to the front of a focused window (viewed()), which the session list counts as seen. */
+      ...(e.viewedAt > 0 ? { viewedAt: e.viewedAt } : {}),
       background: [...e.background.values()].map((b) => ({ ...b })),
       detached: e.detached,
     };
@@ -637,6 +639,8 @@ function createSessionManager(deps) {
     },
     panelOf(id) { const e = entries.get(id); return e && e.panels.size ? [...e.panels][e.panels.size - 1] : null; },
     seen(id) { const e = entries.get(id); if (e && e.unseen) { e.unseen = false; fire(id); } },
+    /* A page of it came to the front of a focused window: the user has it in front of them now. */
+    viewed(id) { const e = entries.get(id); if (e) { e.viewedAt = Date.now(); fire(id); } },
     setHeld(id, on) {
       const e = entries.get(id);
       if (!e || !!e.held === !!on) return;

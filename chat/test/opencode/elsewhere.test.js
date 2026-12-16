@@ -187,3 +187,28 @@ test('an opencode run that continues a session (-s, -c) marks nothing; one with 
   forked.e.noteRuns(records, await forked.e.scan());
   assert.deepEqual(Object.keys(forked.memory()), ['ses_new']);
 });
+
+/* A time as the session list's hover writes a conversation's own: the reader's local date and time to the minute. */
+const localStamp = (ms) => {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+test('a place names its folder once, in its label, and when its process started on the process\'s own line', LINUX_ONLY, async (t) => {
+  const start = 1700000000000 + 5000;
+  const { e } = setup(t, { procs: [
+    { pid: 20, argv: ['/opt/opencode'], cwd: '/w/p', tty: 'pts/10', ticks: 500 },
+    { pid: 33, argv: ['/opt/opencode', 'run', '-s', 'ses_w', 'go on'], cwd: '/w/q', tty: 'pts/4', ticks: 500 },
+    { pid: 30, argv: ['/opt/opencode', 'run', 'go'], cwd: '/w/p', ticks: 500 },
+  ], tabs: { '/w/p': ['ses_a'] } });
+  const reading = await e.scan();
+  const records = [rec('ses_a', '/w/p', 1), rec('ses_w', '/w/q', 1), rec('ses_run', '/w/p', start + 900)];
+  e.noteRuns(records, reading);
+  const when = localStamp(start);
+  const said = (id) => e.placesOf(records.find((r) => r.id === id), reading).map((p) => [p.label, p.detail]);
+  assert.deepEqual(said('ses_a'), [['terminal pts/10 in ~/p', [`OpenCode's terminal interface, process 20, started ${when}`]]]);
+  assert.deepEqual(said('ses_w'), [['opencode run in ~/q', [`Process 33 on pts/4, started ${when}`]]], 'the run that writes it');
+  assert.deepEqual(said('ses_run'), [['opencode run in ~/p', [`Process 30, started ${when}`]]], 'the run that made it');
+  const [w] = (await e.writers(['ses_w'])).get('ses_w');
+  assert.deepEqual(w.detail, [`Process 33 on pts/4, started ${when}`], 'the same words from the writers alone');
+});

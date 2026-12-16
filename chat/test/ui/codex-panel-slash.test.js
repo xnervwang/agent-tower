@@ -71,15 +71,20 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const until = async (fn, ms = 10000) => {
-  const end = Date.now() + ms;
+/*
+ * Waits for fn() to hold, each look after the window and the stand-in have had a turn to go on. It sets no time limit:
+ * each wait is for something a correct window does, so a machine too busy to run the window or the stand-in only makes
+ * it take longer. A window that never gets there is ended by the test runner's limit for a test.
+ */
+const until = async (fn) => {
   for (;;) {
     const v = await fn();
-    if (v || Date.now() > end) return v;
+    if (v) return v;
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+/* The stand-in's log: each request on a line of its own; a last line with no line end yet is still being written. */
+const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').slice(0, -1).filter(Boolean).map((l) => JSON.parse(l)) : []);
 const TAB = '01a2dddd-0000-7000-8000-000000000b01';
 const NAME = 'Totals check';
 
@@ -95,7 +100,7 @@ test('an open Codex conversation\'s page lists /rename in the panel\'s words and
   control.setTabs([tab]);
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(tab.input.uri), panel);
-  assert.ok(await until(() => api.test.conversations().some((c) => c.sessionId === TAB), 8000), 'the tab\'s Codex conversation is open');
+  assert.ok(await until(() => api.test.conversations().some((c) => c.sessionId === TAB)), 'the tab\'s Codex conversation is open');
   panel.fromPage({ type: 'ready' });
   const lists = () => panel.webview.posted.filter((m) => m && m.type === 'commands' && Array.isArray(m.page)).map((m) => m.page);
   const listed = await until(() => lists().find((l) => l.some((c) => c.name === 'rename')));
@@ -109,6 +114,7 @@ test('an open Codex conversation\'s page lists /rename in the panel\'s words and
   }
   control.state.inputAnswer = NAME;
   panel.fromPage({ type: 'pageCommand', name: 'rename' });
-  assert.ok(await until(() => requests().some((r) => r.method === 'thread/name/set' && r.params.threadId === TAB && r.params.name === NAME)), 'Codex is asked to name the thread');
+  const named = await until(() => requests().find((r) => r.method === 'thread/name/set'));
+  assert.deepEqual(named.params, { threadId: TAB, name: NAME }, 'Codex is asked to name the thread');
   assert.equal(control.state.inputs.at(-1).prompt, 'A new title for this Codex conversation', 'from the box the tab\'s Rename Conversation opens');
 });

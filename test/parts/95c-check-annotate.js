@@ -61,15 +61,29 @@ module.exports = ({ eq, tmp, root }) => {
   const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
   const job = (yml, name) => (yml.split(/\n  (?=[\w-]+:\n)/).find((j) => j.startsWith(`${name}:\n`)) || '');
   const annotated = (j) => {
-    const m = /\n {6}- name: Annotate the failures\n {8}if: always\(\)\n(?: {8}shell: bash\n)? {8}run: node test\/annotate\.js "([^"\n]+)"\n/.exec(j);
+    const m = /\n {6}- name: Annotate the failures\n {8}if: always\(\)(?: && inputs\.skip_checks != true)?\n(?: {8}shell: bash\n)? {8}run: node test\/annotate\.js "([^"\n]+)"\n/.exec(j);
     return m ? m[1] : null;
   };
   const check = job(workflow('check.yml'), 'check');
   const pkg = job(workflow('vscode.yml'), 'package');
   const suiteRun = /\n {6}- name: node test\/check\.js\n {8}run: \|\n {10}set -o pipefail\n {10}node test\/check\.js \| tee "([^"\n]+)"\n(?! {10}| {8}continue-on-error)/.exec(check);
-  const packRun = /\n {6}- name: Build the \.vsix\n {8}shell: bash\n {8}run: \|\n {10}vsix=\$\(PACK_CHECK_OUTPUT="([^"\n]+)" bash build\/pack\.sh \| tail -n 1\)\n/.exec(pkg);
+  const packRun = /\n {6}- name: Build the \.vsix\n {8}shell: bash\n {8}env:\n {10}SKIP_CHECKS: \$\{\{ inputs\.skip_checks == true \}\}\n {8}run: \|\n {10}if \[ "\$SKIP_CHECKS" = true \]; then export NODE_OPTIONS="--require \$PWD\/build\/pack-skip-check\.js"; fi\n {10}vsix=\$\(PACK_CHECK_OUTPUT="([^"\n]+)" bash build\/pack\.sh \| tail -n 1\)\n/.exec(pkg);
   eq([suiteRun && suiteRun[1], annotated(check)], ['$RUNNER_TEMP/check.txt', '$RUNNER_TEMP/check.txt'],
     'check.yml keeps the output of test/check.js in a file, its step still failing when the checks fail (pipefail), and annotates that file in a step that runs even when the job is cancelled or times out');
   eq([packRun && packRun[1], annotated(pkg)], ['$RUNNER_TEMP/check.txt', '$RUNNER_TEMP/check.txt'],
     'vscode.yml\'s package job does the same with the checks build/pack.sh runs, in a step run by bash, whose pipefail fails it when they fail');
+
+  /* Run by hand with skip_checks, the package job packs without the checks: build/pack-skip-check.js answers
+     pack-vsix.js's one call of test/check.js with a pass and passes every other call on. */
+  const input = /\n {6}skip_checks:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false\n/.test(workflow('vscode.yml'));
+  const probe = path.join(tmp('pack-skip-check'), 'skip-probe.js');
+  fs.writeFileSync(probe, [
+    "const cp = require('child_process'), path = require('path');",
+    "const a = cp.spawnSync(process.execPath, [path.join(process.argv[2], 'test', 'check.js')], { encoding: 'utf8' });",
+    "const b = cp.spawnSync(process.execPath, ['-e', 'process.exit(3)'], { encoding: 'utf8' });",
+    "process.stdout.write(JSON.stringify([a.status, a.stdout, b.status]));",
+  ].join('\n'));
+  const skipped = cp.spawnSync(process.execPath, [probe, root], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: `--require ${path.join(root, 'build', 'pack-skip-check.js')}` } });
+  eq([input, JSON.parse(skipped.stdout || 'null'), /test\/check\.js not run \(skip_checks\)/.test(skipped.stderr)], [true, [0, '', 3], true],
+    'vscode.yml has a skip_checks input; with it build/pack-skip-check.js answers test/check.js with a pass and says so, and runs every other call');
 };

@@ -63,6 +63,16 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     if (has('writeHostRecord')) H.writeHostRecord(hosts, { pid: 20, open: [A], stopping: true });
     eq(kind(21, A), 'agentTowerLeaving', 'and one whose window is closing lets go of every conversation');
     eq(H.holderKind(21, { proc, hostPid: 10 }), 'agentTower', 'without host records, an app-server of another live extension host keeps the conversation open there');
+    /* Agent Tower's background process (src/agent-host/main.js) and an app-server it started. */
+    fakeProc(proc, 80, 1, ['/usr/bin/node', '/home/u/.agent-tower/host/1.0.0-abc/src/agent-host/main.js']);
+    fakeProc(proc, 81, 80, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=80`] });
+    if (has('writeHostRecord')) H.writeHostRecord(hosts, { pid: 80, open: [A], closed: { [B]: Date.now() - 1000 } });
+    eq([kind(81, A), kind(81, B)], ['agentTowerBackground', 'agentTowerBackgroundLeaving'],
+      'an app-server of the background process is told from one of a window, both while it keeps a conversation open and once it has let it go');
+    eq([H.placeOf(81, 'agentTowerBackground', { proc }).where, H.placeOf(81, 'agentTowerBackground', { proc }).place.label,
+      H.placeOf(81, 'agentTowerBackgroundLeaving', { proc }).where, H.placeOf(81, 'agentTowerBackgroundLeaving', { proc }).place],
+      ['the Agent Tower background process', 'Agent Tower background process', 'the Agent Tower background process, which has let it go', null],
+      'the background process is named as such, not as Agent Tower in another window, and has no place once it lets go');
   } catch (e) { bad(`holderKind: ${(e && e.stack) || e}`); }
 
   /* ── host records ── */
@@ -89,12 +99,25 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const at = (pid, k) => H.placeOf(pid, k, { proc, home });
     unlessWindows('the terminal interface named by its terminal and folder', () => {
       eq(at(50, ''), { where: 'the terminal interface on pts/7 in ~/proj',
-        place: { kind: 'terminal', label: 'terminal pts/7 in ~/proj', detail: ['process 50', `folder ${work}`, 'command /usr/bin/codex', 'in tmux'], running: false } },
-      'the terminal interface is named by its terminal and folder, with tmux in its details');
+        place: { kind: 'terminal', label: 'terminal pts/7 in ~/proj', detail: ['process 50', 'command /usr/bin/codex', 'in tmux'], running: false } },
+      'the terminal interface is named by its terminal and folder, the folder in its label only, with tmux in its details');
       eq([at(51, '').place.detail.pop(), at(60, 'exec').place.label, at(60, 'exec').place.kind, at(70, '').where, at(70, '').place.kind],
         ['in a terminal of VS Code', 'codex exec in ~/proj', 'exec', 'another Codex process (pid 70)', 'other'],
         'one in a terminal of VS Code says so, `codex exec` is named with its folder, and a process with no terminal stays another Codex process');
     });
+    unlessWindows('the hover of a place whose label names no folder', () => {
+      eq(at(70, '').place.detail, ['process 70', 'command /usr/bin/codex resume'], 'a process with no folder has no folder line');
+      fakeProc(proc, 71, 1, ['/usr/bin/codex', 'resume'], { cwd: work });
+      eq(at(71, '').place.detail, ['process 71', `folder ${work}`, 'command /usr/bin/codex resume'], 'one whose label names no folder keeps its folder on a line of its own');
+    });
+    /* A start time read from the process's stat (its 22nd field, clock ticks since boot) after the boot time in /proc/stat. */
+    fs.writeFileSync(path.join(proc, 'stat'), 'cpu 0 0 0 0\nbtime 1797000000\n');
+    fakeProc(proc, 72, 1, ['/usr/bin/codex', 'exec', 'go'], { cwd: work });
+    fs.writeFileSync(path.join(proc, '72', 'stat'), `72 (codex) S 1 ${Array(17).fill('0').join(' ')} 6000 0`);
+    const d = new Date(1797000000 * 1000 + 60000), p2 = (n) => String(n).padStart(2, '0');
+    const local = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    unlessWindows('the start on the process line', () => eq(at(72, 'exec').place.detail, [`process 72, started ${local}`, 'command /usr/bin/codex exec go'],
+      '`codex exec` in a folder: the folder in its label only, and when it started on its process\'s line, in local time to the minute'));
     eq([at(21, 'agentTower').place.kind, at(21, 'agentTowerGone').place, at(21, 'agentTowerLeaving').place, at(21, 'agentTowerHere').place],
       ['vscode', null, null, null], 'Agent Tower in another window is a VS Code window, and a holder letting go has no place');
   } catch (e) { bad(`placeOf: ${(e && e.stack) || e}`); }
@@ -248,7 +271,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       e.onDidChangeSessions((ev) => events.push(ev));
       const row = (await e.listSessions()).find((r) => r.id === L);
       unlessWindows('a listed conversation open in the terminal interface', () => eq(row && row.elsewhere,
-        [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: [`process ${FP(4801)}`, `folder ${work}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
+        [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: [`process ${FP(4801)}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
         'a listed conversation open in the terminal interface carries where, for the row and its hover'));
       locks(lockLine(1, FP(4501), L));
       const told = await until(() => events.some((ev) => ev.sessionId === L && !ev.released));

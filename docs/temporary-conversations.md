@@ -1,34 +1,59 @@
 # Temporary conversations
 
-Use a temporary conversation for work you don't need to keep. If your agent's extension supports temporary conversations, you can keep a conversation out of the **Conversations** sidebar and have the extension delete it a few minutes after you close it ([After you close it](#after-you-close-it) says when the wait starts).
+Use a temporary conversation in Claude Code, Codex or OpenCode for work you don't need to keep. By default, Agent Tower deletes it 10 minutes after you close it.
 
-A temporary conversation stays out of every section of the **Conversations** list, **Recently closed**, and **Find Conversation**, and the list's counts, the sidebar icon's badge and the status bar count all leave it out.
+While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. It doesn't count toward the totals in the list, on the **Conversations** sidebar icon's badge or in the status bar. **Agent Tower: Find Conversation by Title or ID...** leaves it out, and **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
 
 ## Start a temporary conversation
 
-Turn on the hourglass beside the New bar. The next conversation you start from the bar is temporary. The hourglass turns off when you start that conversation.
+Turn on the hourglass button to the right of the **New** bar at the top of the **Conversations** sidebar, then start a conversation from the bar. That conversation is temporary, and the hourglass turns off. **New Session** in the sidebar's title bar works the same way.
 
-If the agent selected in the New bar cannot start temporary conversations, the hourglass is disabled and shows `<Agent> cannot start temporary conversations`. While the hourglass is on, `New in tab` is disabled if the agent cannot start a temporary conversation in a tab, and `New in sidebar` is disabled if it cannot start one in the sidebar.
+The hourglass is filled with your theme's button colour while it's on. Point at it to see `Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed` or `Temporary conversation: on. The next one you start is temporary. Click to turn off`.
 
-Codex starts temporary conversations in a tab or the sidebar; with Claude Code selected and the hourglass on, `New in sidebar` is disabled and hovering over it shows `Claude Code starts temporary conversations only in a tab`. **Agent Tower: New Temporary Conversation** starts a Claude Code temporary conversation in a tab even when the New bar last opened a conversation in the sidebar.
+With Codex or OpenCode, choose **New in tab** or **New in sidebar**. With Claude Code, choose **New in tab**. Pointing at the disabled **New in sidebar** button shows `Claude Code starts temporary conversations only in a tab`.
 
-From the **Command Palette**, run **Agent Tower: New Temporary Conversation** to start one where the New bar last opened a conversation. The command uses the bar's selected agent if it supports temporary conversations. Otherwise, it uses the first agent that supports them.
+The **New** bar disables the hourglass when the agent it shows can't start temporary conversations. Pointing at the hourglass then shows `<Agent> cannot start temporary conversations`. While the hourglass is on, the bar disables **New in tab** or **New in sidebar** for any location where the agent can't start a temporary conversation.
+
+In Restricted Mode, you can't start a temporary conversation: the **New** bar and hourglass are hidden, and Agent Tower's own agents don't run.
+
+### From the Command Palette
+
+From the Command Palette, run **Agent Tower: New Temporary Conversation** to start a temporary conversation where the **New** bar last opened one. The command uses the agent shown in the bar if it supports temporary conversations, or another agent that does. For Claude Code, the command opens a tab even if the bar last opened a conversation in the sidebar.
+
+If no agent in the window can start a temporary conversation, the command shows `None of the agents in this window can start temporary conversations.`
 
 ## Make an open conversation temporary
 
-Choose `Make Temporary...` from the conversation's menu. If its agent supports temporary conversations, the menu offers it for a conversation that is open in this window and not archived.
+Choose **Make Temporary...** from the conversation's row menu in the **Conversations** sidebar. The menu offers this choice for an unarchived conversation that's open in this window if its agent supports temporary conversations. The choice isn't available in Restricted Mode.
 
-The `Make "<title>" temporary?` dialog says the conversation leaves the list and is deleted `<n> minutes` after you close it, `<n>` being the setting below, unless you choose **Keep** in the notice you get when you close it. Select **Make Temporary** to confirm.
+The dialog asks `Make "<title>" temporary?` and says `It leaves the Conversations list and is deleted from disk <n> minutes after it is closed, unless you choose Keep in the notification.` The value of `<n>` comes from `agentTower.temporaryConversations.deleteAfterMinutes`. Choose **Make Temporary** to confirm. The conversation leaves the list at once and stays open.
 
 ## After you close it
 
-The wait starts when no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. If a window shows the conversation again before the time is up, Agent Tower cancels the wait. Otherwise, after the number of minutes set in `agentTower.temporaryConversations.deleteAfterMinutes`, Agent Tower asks the agent's extension to delete the conversation.
+The window that showed the conversation displays `Temporary conversation "<title>" was closed. It will be deleted in <n> minutes.` You have two choices:
 
-The window that showed the conversation displays `Temporary conversation "<title>" was closed. It will be deleted in 10 minutes.` (with the default of 10 minutes). Choose **Keep** to make it an ordinary conversation and return it to the list, or **Delete Now** to delete it without waiting.
+- **Keep**: Make the conversation an ordinary conversation again and return it to the list. A conversation you made temporary with **Make Temporary...** returns to its group with its pin and title colour. One you started as temporary returns to `Ungrouped`.
+- **Delete Now**: Delete the conversation without waiting.
 
-When the time is up, the agent's extension determines what it removes. Agent Tower saves the deletion time on disk. If deletion is due while VS Code is closed, the agent's extension deletes the conversation the next time you start VS Code.
+The wait starts once no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. Opening it again anywhere, or having it start running again, cancels the wait. A new wait starts once all three conditions hold again.
 
-If you change the number of minutes, the new wait applies to conversations you close after the change.
+Agent Tower deletes the conversation when the time set in `agentTower.temporaryConversations.deleteAfterMinutes` has passed. For conversations another extension adds to the **Conversations** list, you can make them temporary only if the extension supports temporary conversations. The extension deletes them when the wait ends.
+
+### What is deleted
+
+Agent Tower deletes only what belongs to the conversation. Your repository files and worktrees stay in place. Agent Tower doesn't stop commands the conversation left running or delete Claude Code background sessions started with `claude --bg`.
+
+For Claude Code, Agent Tower stops the Claude Code program the conversation ran in, then deletes the transcript and the folder beside it, which contains sub-agents' transcripts and saved tool output. It also deletes the conversation's file checkpoints, session environment, todo lists, debug log and work plan.
+
+For Codex, Agent Tower deletes the sub-agents' threads first, then the conversation's own thread. It deletes the work plan files and the folder under `$CODEX_HOME/scratch` for each thread.
+
+For OpenCode, Agent Tower deletes the conversation's session, which also deletes its sub-agents' sessions. It deletes the work plan and scratch folder for the conversation and for each sub-agent.
+
+### If VS Code is closed
+
+Agent Tower saves the deletion time on disk with the records for the project where the conversation became temporary. If that time passes while VS Code is closed, deletion happens the next time you open the same project in a trusted VS Code window. Changing the number of minutes affects only conversations you close afterward.
+
+If VS Code closes with a temporary conversation still open and its tab doesn't return when you reopen the project, the wait starts about a minute after the window starts. You won't get a notification or a chance to choose **Keep**. In Restricted Mode, no conversation becomes temporary and no wait starts or ends.
 
 ## Settings
 

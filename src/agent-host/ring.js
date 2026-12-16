@@ -11,7 +11,10 @@
  * the first delta's time and fields and still answers since() for a number inside the run. A page joins such deltas into
  * one row with the time of the first (chat/src/ui/view-model.js), so the run draws as its deltas do.
  *
- *   push(ev)        numbers `ev` and keeps it; returns its number
+ *   push(ev, size)  numbers `ev` and keeps it; returns its number. `size`, when the caller has it, is the length of
+ *                   JSON.stringify(ev), which the ring counts the event as: the host has it from the line it writes to
+ *                   the journal, or reads back from there (journal.js), and the ring then does not serialize the event
+ *                   again; without it the ring works it out
  *   since(n)        [{ seq, ev }] after number n, a run's deltas joined; null when an entry after n has moved into
  *                   base, so a reader that saw n must read everything again
  *   all()           base followed by every entry, as plain events
@@ -61,7 +64,7 @@ function createRing({ maxBytes = MAX_BYTES, base = [], start = 0 } = {}) {
     get seq() { return seq; },
     get length() { return entries.length; },
     get bytes() { return bytes; },
-    push(ev) {
+    push(ev, size) {
       seq += 1;
       const last = entries[entries.length - 1];
       if (last && last.parts && isDelta(ev) && last.last === seq - 1 && joins(last.ev, ev)) {
@@ -70,7 +73,8 @@ function createRing({ maxBytes = MAX_BYTES, base = [], start = 0 } = {}) {
         last.bytes += ev.delta.length;
         bytes += ev.delta.length;
       } else {
-        const e = { first: seq, last: seq, ev, bytes: sizeOf(ev), ...(isDelta(ev) ? { parts: [ev.delta] } : {}) };
+        const own = Number.isSafeInteger(size) && size >= 0 ? size : sizeOf(ev);
+        const e = { first: seq, last: seq, ev, bytes: own, ...(isDelta(ev) ? { parts: [ev.delta] } : {}) };
         entries.push(e);
         bytes += e.bytes;
       }
