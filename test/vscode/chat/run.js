@@ -3865,6 +3865,10 @@ async function main() {
        in the kinds of a change's lines, in the Dark 2026, Light 2026 and high contrast themes, on the stand-in claude
        program and the fake backend (lib/code-block-ink.js). */
     if (!real && step('code-block-ink')) await require('./lib/code-block-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's question about a folder it does not trust on the side bar's empty Claude Code page, asked once the
+       page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-trust-line.js). */
+    if (!real && step('claude-trust-line')) await require('./lib/claude-trust-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

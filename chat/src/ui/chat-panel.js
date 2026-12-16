@@ -794,10 +794,15 @@ class ChatPanel {
       ? this.trustGate.onTrusted(() => { if (this.trustState === 'declined') this.afterTrust(this.folderTrusted()); }) : null;
     /* `waitToStart` () => boolean, optional: true while the page is the one the sidebar shows in its empty view, a new
        conversation's (src/host/chat-sidebar.js standby), whose program waits for the user rather than starting once the
-       page is up (waitsToStart): it starts once the user has typed in the box of a folder Claude Code trusts without
-       asking (startTyped), else with the first message, which asks about the folder as any message does. */
+       page is up (waitsToStart): the page asks about the folder once it is up (askTrustAhead), and the program starts
+       once the user has typed in the box of a folder that is trusted then (startTyped), else with the first message. */
     this.waitToStart = typeof opts.waitToStart === 'function' ? opts.waitToStart : null;
     this.typedAsking = false;
+    /* The page's question about its folder before the first message while it is asked (askTrustAhead), else null; and
+       whether words were put into its box from elsewhere (compose), which leaves that question to the first message
+       where the box takes the keys. */
+    this.askingAhead = null;
+    this.composedInto = false;
     /* `startAnew` ({ text, extra, goal? }) => Promise<boolean>, optional: for a conversation that has no thread and
        sends nothing, as the Codex one the sidebar makes for its empty view (its standsBy()), the page's first message
        (or a goal set on the page, `goal`) goes to a conversation this starts in its place; false or a failure gives
@@ -1134,8 +1139,9 @@ ${files.scripts}
     Promise.resolve().then(() => this.startAnew({ text, extra: extra || {}, ...(goal ? { goal: true } : {}) }))
       .then((ok) => { if (ok === false) back(null); }, (err) => back(err));
   }
-  /* The user typed in the box of a page whose program waits: it starts now where the folder is trusted without a box,
-     one that would otherwise come up under the user's keys; elsewhere it waits for the first message. */
+  /* The user typed in the box of a page whose program waits: it starts now where the folder is trusted without a box;
+     typing brings no box, which would come up under the user's keys, and elsewhere the program waits for the first
+     message. */
   startTyped() {
     if (this.typedAsking || !this.waitsToStart()) return;
     const gate = this.trustGate;
@@ -1144,6 +1150,23 @@ ${files.scripts}
       this.typedAsking = false;
       if (known === 'trusted' && !this.disposed && this.waitsToStart()) this.startProgram();
     });
+  }
+  /* A page whose program waits for the user asks about its folder once the page is up, as Claude Code's panel asks
+     before its message box is used; the program still waits for the user (startTyped). As the panel does, it leaves the
+     question to the first message when words were put into its box from elsewhere (compose) and VS Code would draw the
+     box inside the window, where it takes the keys: dialogs VS Code draws itself, or a window that is not a desktop
+     one. */
+  askTrustAhead() {
+    if (!this.trustGate || this.trustState || this.askingAhead) return;
+    if (this.composedInto && this.dialogInWindow()) return;
+    this.askingAhead = Promise.resolve().then(() => this.folderTrusted()).catch(() => false).then(() => { this.askingAhead = null; });
+  }
+  dialogInWindow() {
+    const v = this.vscode;
+    try {
+      const desktop = !!(v && v.env && v.UIKind && v.env.uiKind === v.UIKind.Desktop);
+      return !desktop || v.workspace.getConfiguration('window').get('dialogStyle') === 'custom';
+    } catch (_) { return true; }
   }
 
   /* Whether the conversation's program may start in its folder: true without a trust gate and once the folder is
@@ -1903,6 +1926,7 @@ ${files.scripts}
      the page (`dropped`) left out, else one for them all. */
   compose(payload) {
     if (this.disposed || !payload) return;
+    this.composedInto = true;
     /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
        Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it, and so does any page for `keepLines`:
        the place of a problem or a failed test, which the panel's Fix with Claude Code writes as @<path>#L<line>. */
@@ -2561,6 +2585,7 @@ ${files.scripts}
         this.postParent();
         this.postTrust();
         if (!this.waitsToStart()) this.startProgram();
+        else this.askTrustAhead();
         if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
         break;
       /* Retry on the Couldn't load messages bar. */

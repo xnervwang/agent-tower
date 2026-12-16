@@ -69,6 +69,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-card-diff.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
+  /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
+  ['media', 'claude-trust-line.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

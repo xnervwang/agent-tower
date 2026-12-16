@@ -5025,8 +5025,9 @@
     hookBanner.querySelector('.hook-stats-btn').classList.toggle('hook-bad', st.blocked > 0 || st.failed > 0);
     hookBanner.hidden = false;
   }
-  /* While Claude Code does not trust the conversation's folder, the line Claude Code's panel shows above its message box
-     instead of starting a session, with Review trust, which asks again, and Hide. */
+  /* While Claude Code does not trust the conversation's folder, the line Claude Code's panel shows on top of its
+     message box instead of starting a session, with Review trust, which asks again, and Hide; it sits right over the
+     box, out of the log, so that the empty page keeps its mark (claude-trust-line.css). */
   const UNTRUSTED = 'This folder isn\u2019t trusted, so Claude Code doesn\u2019t start a session here.';
   let trustLine = null;
   function paintTrust(trusted) {
@@ -5055,7 +5056,7 @@
       const acts = el('div', 'hook-acts');
       acts.append(hide);
       trustLine.append(icon('warning'), text, acts);
-      $('queued').before(trustLine);
+      dock.insertBefore(trustLine, form);
     }
     const review = trustLine.querySelector('.trust-review');
     review.removeAttribute('aria-busy');
