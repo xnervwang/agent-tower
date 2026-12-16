@@ -262,3 +262,42 @@ test('with AGENT_TOWER_CHAT_FAKE_PLAIN=1 a new session has no demo turn, so an u
     delete process.env.AGENT_TOWER_CHAT_FAKE_PLAIN;
   }
 });
+
+test('a message shows a text an editor command attached under its whole name and a file under its last part, as the real backend names them, and a Pasted text with its words', () => {
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const got = received({ documents: [{ kind: 'text', name: 'Problem: expected a/b here', context: 'editor', data: b64('Error at x.js:1:1\nexpected a/b here') },
+    { kind: 'text', name: 'logs/run.txt', data: b64('ran') }, { kind: 'text', name: 'Pasted text', pasted: true, data: b64('Line one.\nLine two.') }] });
+  assert.deepEqual(got.attachments.map((a) => a.name), ['Problem: expected a/b here', 'run.txt', 'Pasted text']);
+  assert.equal(got.attachments[2].text, 'Line one.\nLine two.', 'the Pasted text carries its words');
+  assert.ok(!('text' in got.attachments[0]) && !('text' in got.attachments[1]), 'other texts do not');
+  assert.match(got.lines.join('\n'), /^Pasted text reads: Line one\./m);
+});
+
+test('the page demos play background commands that end each way, replies that name themselves, thinking rows and a subagent with no steps', async () => {
+  const oc = createOpenCode();
+  const c = await oc.createSession(folder());
+  await c.send('Demo: page-bg-ends');
+  await c.idle();
+  const ends = c.events.filter((e) => e.type === 'background');
+  assert.deepEqual(ends.filter((e) => e.status === 'done').map((e) => [e.id, e.outcome]), [['pb-2', 'failed'], ['pb-3', 'stopped'], ['pb-4', 'completed']]);
+  assert.deepEqual(ends.filter((e) => e.status === 'running').map((e) => e.id), ['pb-1', 'pb-2', 'pb-3', 'pb-4']);
+  await c.send('Demo: page-bg-last');
+  await c.idle();
+  const last = c.events.filter((e) => e.type === 'background' && e.status === 'done').pop();
+  assert.deepEqual([last.id, last.kind, last.outcome], ['pb-1', 'shell', 'completed']);
+  const from = c.events.length;
+  await c.send('Demo: page-remarks');
+  await c.idle();
+  const parts = c.events.slice(from).filter((e) => e.type === 'text' || e.type === 'toolCall');
+  assert.deepEqual([...new Set(parts.map((e) => `${e.type}:${e.replyId}`))], ['text:msg_pr_a', 'toolCall:msg_pr_a', 'text:msg_pr_b', 'toolCall:msg_pr_c', 'text:msg_pr_d']);
+  const at = c.events.length;
+  await c.send('Demo: page-think-rows');
+  await c.idle();
+  assert.deepEqual([...new Set(c.events.slice(at).filter((e) => ['text', 'reasoning', 'toolCall'].includes(e.type)).map((e) => `${e.type}:${e.replyId}`))],
+    ['text:msg_pt_a', 'reasoning:msg_pt_b', 'toolCall:msg_pt_b', 'reasoning:msg_pt_c', 'text:msg_pt_c']);
+  await c.send('Demo: page-sub-empty');
+  await c.idle();
+  const sub = c.events.filter((e) => e.type === 'subagent' && e.childId === 'ses_demo_empty');
+  assert.deepEqual(sub.map((e) => [e.status, !!e.event, e.summary || '']), [['running', false, ''], ['done', false, 'notes.txt has one line.']]);
+  await oc.dispose();
+});
