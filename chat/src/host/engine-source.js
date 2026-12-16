@@ -1010,17 +1010,26 @@ function createEngineSource(agent, deps) {
     async listConversations() {
       const here = open().map(conversationOf);
       const seen = new Set(here.map((c) => c.sessionId));
+      const stopped = (r) => ({ sessionId: r.id, title: String(r.title || untitledOf(agent.engine).entry).slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
+        activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
+        ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}),
+        ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}) });
       if (agent.engine === 'codex') {
         for (const c of listedElsewhere()) if (!seen.has(c.sessionId)) { seen.add(c.sessionId); here.push(c); }
-        return here;
+      } else {
+        for (const r of lastRows) {
+          if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !keepsPlan(r.id)) continue;
+          seen.add(r.id);
+          here.push(stopped(r));
+        }
       }
+      /* A chat tab here that VS Code restored and has not shown since holds its conversation, as the window's entry
+         counts it (window-sessions.js): listed, stopped, so that the Supervisor panel and the Conversations view take it
+         as open here. */
       for (const r of lastRows) {
-        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !keepsPlan(r.id)) continue;
+        if (seen.has(r.id) || !restored(r.id)) continue;
         seen.add(r.id);
-        here.push({ sessionId: r.id, title: String(r.title || untitledOf(agent.engine).entry).slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
-          activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
-          ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}),
-          ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}) });
+        here.push(stopped(r));
       }
       return here;
     },

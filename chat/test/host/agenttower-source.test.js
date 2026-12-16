@@ -434,3 +434,22 @@ test("the list's read and unread marks of this source's conversations reach the 
   assert.deepStrictEqual(told, [[['ses_a'], true], [['ses_b'], false]]);
   assert.deepStrictEqual(noted, [[['ses_a', 'other_1'], true], [['ses_b'], false]], 'the session source still gets them as before');
 });
+
+test('listConversations lists the conversation of a chat tab VS Code restored and has not shown since, stopped, as the window\'s entry counts it shown', async () => {
+  const rows = { [A]: { sessionId: A, title: 'Lead', cwd: '/w', activity: 'stopped', unseen: false, lastActiveAt: 3, running: true } };
+  const C = '3f2b6c1e-0000-4000-8000-00000000000c';
+  const tabs = new Set([B, C]);
+  const { source } = make(fakeManager(rows), {
+    restoredConversations: async () => [{ sessionId: B, title: 'Docs', cwd: '/w/docs', lastActiveAt: 7 }, { sessionId: A, title: 'Lead again', cwd: '/w' }]
+      .filter((c) => tabs.has(c.sessionId) || c.sessionId === A),
+    stoppedWithPlans: async () => [{ sessionId: C, title: 'Planned', cwd: '/w', lastActiveAt: 1 }],
+    hidden: (id) => id === 'never',
+  });
+  const list = await source.listConversations();
+  assert.deepStrictEqual(list.map((c) => [c.sessionId, c.title, c.cwd, c.state, c.activity, c.running]),
+    [[A, 'Lead', '/w', 'idle', 'stopped', true], [C, 'Planned', '/w', 'idle', 'stopped', false], [B, 'Docs', '/w/docs', 'idle', 'stopped', false]],
+    'the one open here as it is, then the stopped ones, the restored tab\'s among them once');
+  tabs.clear();
+  const failing = make(fakeManager(rows), { restoredConversations: async () => { throw new Error('unreadable'); } }).source;
+  assert.deepStrictEqual((await failing.listConversations()).map((c) => c.sessionId), [A], 'a failing reading lists none of them');
+});

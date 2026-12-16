@@ -155,6 +155,8 @@ function emitter() {
  *   planDir()          the plans folder (src/workplan planDir)
  *   stoppedWithPlans() optional: Promise of [{ sessionId, title, cwd, lastActiveAt }], conversations not open here whose
  *                      plan file exists, from the list already read
+ *   restoredConversations()  optional: Promise of the same for the conversations of the chat tabs of this window that
+ *                      VS Code restored and has not shown since (deps.restored)
  *   planPath(id)       optional: src/workplan planPath
  *   brief()            optional: whether the conversations keep a brief in their plans now
  *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
@@ -351,14 +353,15 @@ function createAgentTowerSource(deps) {
     onDidChangeScreen: screened.event,
 
     /* The ones open here, and stopped ones with a plan file (deps.stoppedWithPlans): Agent Tower keeps those whose plans
-       have open rows in its Conversations view. */
+       have open rows in its Conversations view. Stopped too, the one of a chat tab restored and not shown since
+       (deps.restoredConversations), which the window's entry counts as shown here (window-sessions.js), so that the
+       Supervisor panel takes it as open here. */
     async listConversations() {
       const here = own();
-      if (typeof deps.stoppedWithPlans !== 'function') return here;
-      let more = [];
-      try { more = await deps.stoppedWithPlans(); } catch (_) { more = []; }
+      const read = async (fn) => { if (typeof fn !== 'function') return []; try { const x = await fn(); return Array.isArray(x) ? x : []; } catch (_) { return []; } };
+      const more = [...await read(deps.stoppedWithPlans), ...await read(deps.restoredConversations)];
       const seen = new Set(here.map((c) => c.sessionId));
-      for (const c of Array.isArray(more) ? more : []) {
+      for (const c of more) {
         if (!c || typeof c.sessionId !== 'string' || seen.has(c.sessionId) || !ownsId(c.sessionId) || hiddenId(c.sessionId)) continue;
         seen.add(c.sessionId);
         here.push({ sessionId: c.sessionId, title: String(c.title || 'New conversation').slice(0, 200), cwd: String(c.cwd || ''), state: 'idle',

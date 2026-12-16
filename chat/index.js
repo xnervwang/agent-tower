@@ -1926,6 +1926,9 @@ function start(context, log, gate, channel, core) {
      handed over then, as Codex Plus brings such a tab forward to hand it one. */
   const LOAD_TAB_MS = 20000;
   const restoredTab = (id) => !manager.has(id) && chatTabs(id).length > 0;
+  /* The conversations of every such tab of this window. */
+  const restoredIds = () => [...new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t))
+    .map((t) => ap.sessionOfUri(t.input.uri)).filter((id) => id && !manager.has(id)))];
   async function loadTab(id) {
     if (manager.has(id)) return true;
     const tab = chatTabs(id)[0];
@@ -3351,6 +3354,17 @@ function start(context, log, gate, channel, core) {
     manager,
     goesOn: () => backend.usesHost,
     restored: (id) => restoredTab(id),
+    /* Those of OpenCode's records, read only while a tab of no other agent's conversation is restored here. */
+    restoredConversations: async () => {
+      const ids = restoredIds().filter((id) => {
+        const e = engineKnown(id) || hostEngine(id) || (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
+        return !e || e === 'opencode';
+      });
+      if (!ids.length || !openCodeUsed) return [];
+      const records = await sessionIndex.all().catch(() => []);
+      return (Array.isArray(records) ? records : []).filter((r) => r && ids.includes(r.id) && !r.parentId)
+        .map((r) => ({ sessionId: r.id, title: r.title, cwd: r.cwd, lastActiveAt: r.lastActiveAt }));
+    },
     load: (id) => loadTab(id),
     hostUnshown,
     openUnshown: (id) => openUnshown(id),
