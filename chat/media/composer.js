@@ -604,12 +604,13 @@
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
      image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
      one is, and
-     Mention file, which starts an @ in the box, where the agent reads files. Browse the web is left out: it needs Claude
-     in Chrome, which Agent Tower does not connect. */
-  function addMenu({ images = false, files = false, pdf = false, text = false } = {}) {
+     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
+     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js). */
+  function addMenu({ images = false, files = false, pdf = false, text = false, browser = false } = {}) {
     const out = [];
     if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
     if (files) out.push({ id: 'files', name: 'Mention file', hint: 'From this project', title: 'Add files or folders to your message', icon: 'mention' });
+    if (files && browser) out.push({ id: 'browser', name: 'Browse the web', hint: 'With Claude in Chrome', title: 'Let Claude use your browser for this message', icon: 'globe' });
     return out;
   }
 

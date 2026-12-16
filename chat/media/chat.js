@@ -2030,6 +2030,9 @@
       if (step) step.focus();
     },
     openContext: () => { if (head) openCtxBox(true); } }) : null;
+  /* A Claude Code page's Claude in Chrome: "+"'s Browse the web, the banner over the message box and the /chrome dialog
+     (claude-chrome.js). */
+  const CR = AGENT === 'Claude Code' && window.ClaudeChrome ? window.ClaudeChrome.create({ api, el, icon, dock, form, input }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -9916,7 +9919,7 @@
     if (menu && menu.kind === 'plus') closeMenu(); else openPlus();
   });
   function openAdd() {
-    const items = C.addMenu(takes());
+    const items = C.addMenu({ ...takes(), browser: !!CR && CR.offered() });
     if (!items.length) return;
     menu = { kind: 'add', items, index: 0, token: { start: input.selectionStart, end: input.selectionEnd, query: '' } };
     renderMenu();
@@ -10382,6 +10385,7 @@
       return;
     }
     if (menu.kind === 'review') { acceptReview(it); return; }
+    if (menu.kind === 'add' && it.id === 'browser' && CR) { closeMenu(); CR.insertMention(); return; }
     if (menu.kind === 'add') {
       closeMenu();
       if (it.id === 'upload') api.postMessage({ type: 'attachPick' });
@@ -11336,6 +11340,7 @@
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
+    if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
