@@ -213,6 +213,14 @@ test('the question card: the request card\'s frame; 9px from its headers to the 
   const buttons = of(`${P} .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close)`);
   assert.deepEqual([buttons.width, buttons.height, buttons['border-radius'], buttons.color], ['24px', '24px', '6px', 'var(--cc-quiet)']);
   assert.equal(of(`${P} .question.cc-ask.cc-tabs .q-tab`)['padding-inline'], '0');
+  assert.equal(of(`${P} .question.cc-ask.cc-tabs .q-tab:not(.answered)::before`).margin, '0 .45em 0 .2em');
+  assert.equal(of(`${P} .question.cc-ask.cc-tabs .q-tab.answered::before`)['margin-right'], '.2em');
+});
+
+test('a name longer than 30 characters in the second answer runs on with the words around it', () => {
+  assert.equal(of(`${CARD} .perm-actions > button[data-decision] .perm-words b`).display, 'inline-block');
+  assert.equal(of(`${CARD} .perm-actions > button[data-decision] .perm-words b[data-long]`).display, 'inline');
+  assert.match(PAGE, /if \(p\.k === 'b' && p\.t\.length > 30\) s\.dataset\.long = '';/);
 });
 
 test('the model menu: 8px over the box, its left edge on the model button\'s, its rows 5px in with corners of 4px, its list fading where it scrolls', () => {

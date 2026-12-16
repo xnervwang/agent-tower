@@ -294,6 +294,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
   font-weight: 700;
   color: var(--at-ink-strong);
 }
+/* A name longer than 30 characters runs on with the words around it instead of moving whole to the next line. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b[data-long] {
+  display: inline;
+}
 /* Where it is kept takes the pointer 4px over and under its words and 3px at their sides. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-place {
   display: inline-block;
@@ -463,9 +467,14 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab {
   gap: 0;
   padding-inline: 0;
 }
+/* A header not answered yet starts with a small ring .2em in and .45em before its name; an answered one with its tick
+   and .2em before its name. */
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab:not(.answered)::before {
   margin: 0 .45em 0 .2em;
   border-color: var(--cc-control-border);
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab.answered::before {
+  margin-right: .2em;
 }
 /* The questions 8px under the headers and the main button 8px under them, between hairlines that are not drawn; the
    question 7px over its answers. */

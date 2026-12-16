@@ -26,10 +26,11 @@
  *                    the quiet ink
  *   the places       the menu of the second answer's places on the raised surface 5px over and under its rows inside a
  *                    hairline, corners of 8px, its rows 26px high, 5px in, corners of 6px
+ *   an MCP tool      the tool's name in the second answer, longer than 30 characters, running on from the words before it
  *   the question     the same card; the fold and cancel buttons 24px square in the quiet ink; the headers without side
- *                    padding; 17px from the last answer to the main button and 8px from it to "Esc to cancel", which is at
- *                    .85 of the chat's size in the quiet ink; the answers' descriptions, numbers and rings' edges in the
- *                    quiet ink
+ *                    padding, a header's name 1.2em in after its ring or its tick; 17px from the last answer to the main
+ *                    button and 8px from it to "Esc to cancel", which is at .85 of the chat's size in the quiet ink; the
+ *                    answers' descriptions, numbers and rings' edges in the quiet ink
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -126,7 +127,7 @@ function readCard(question) {
   const out = { innerWidth, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, focused: card.matches(':focus-within'), card: part(card) };
   if (question) {
     const options = all('.q-field .q-option');
-    Object.assign(out, { head: part(q('.q-card-head')), fold: part(q('.q-card-fold')), close: part(q('.q-card-close')), tab: part(all('.q-tab')[0]),
+    Object.assign(out, { head: part(q('.q-card-head')), fold: part(q('.q-card-fold')), close: part(q('.q-card-close')), tab: part(all('.q-tab')[0]), tabName: part(all('.q-tab .q-tab-label')[0]),
       legend: part(all('.q-field legend')[0]), last: part(options[options.length - 1]), desc: part(all('.q-option .q-hint')[0]), num: part(all('.q-option > .q-num')[0]),
       radio: part(all('.q-option > input:not(.q-other)')[0]), submit: part(q('.perm-actions button.q-submit')), hint: part(q('.prompt-hint')) });
   } else {
@@ -291,6 +292,19 @@ async function run(t) {
       const x = await f.evaluate(readCard, false);
       const want = await f.evaluate(inks, EXPECT.dark);
       frame(x, 'dark', want, 'the MCP tool card');
+      /* The tool's name in the second answer is longer than 30 characters: it runs on from the words before it. */
+      const name = await f.evaluate(() => {
+        const b = document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision] .perm-words b');
+        if (!b) return null;
+        const w = document.createTreeWalker(b.parentElement, NodeFilter.SHOW_TEXT);
+        let n;
+        while ((n = w.nextNode()) && !n.data.trim());
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        return { text: b.textContent, long: b.hasAttribute('data-long'), display: getComputedStyle(b).display, top: b.getClientRects()[0].top, wordsTop: r.getClientRects()[0].top };
+      });
+      check(!!name && name.long && name.display === 'inline' && near(name.top, name.wordsTop),
+        'the MCP tool card: the tool\'s long name in the second answer runs on from the words before it, on their line', name);
       await answerFirst();
     }
 
@@ -306,6 +320,7 @@ async function run(t) {
         check([x.fold, x.close].every((b) => !!b && near(b.w, 24) && near(b.h, 24) && b.radius === '6px' && same(b.color, want.quiet)) && near(x.close.x - x.fold.right, 8),
           `the question card (${name}): its fold and cancel buttons 24px square with corners of 6px in the quiet ink, 8px apart`, { fold: x.fold, close: x.close, want: want.quiet });
         check(!!x.tab && near(x.tab.pad[1], 0) && near(x.tab.pad[3], 0), `the question card (${name}): a header has no padding at its sides`, x.tab);
+        check(!!x.tabName && near(x.tabName.x - x.tab.x, x.tab.size * 1.2), `the question card (${name}): a header not answered yet has its name 1.2em in, after its ring and the space at its sides`, { tab: x.tab, name: x.tabName });
         check(!!x.legend && near(x.legend.y - x.head.bottom, 9), `the question card (${name}): the question 9px under the row of headers`, { legend: x.legend, head: x.head });
         check(!!x.last && !!x.submit && near(x.submit.y - x.last.bottom, 17) && !!x.hint && near(x.hint.y - x.submit.bottom, 8),
           `the question card (${name}): 17px from the last answer to the main button, 8px from it to "Esc to cancel"`, { last: x.last && x.last.bottom, submit: x.submit, hint: x.hint });
@@ -321,6 +336,14 @@ async function run(t) {
       for (let i = 0; i < 2; i++) {
         await f.locator('.question.cc-ask:not(.settled) .q-field .q-option:visible').first().click();
         await sleep(900);
+        if (i === 0) {
+          const t = await f.evaluate(() => {
+            const e = document.querySelector('.question.cc-ask.docked:not(.settled) .q-tab.answered');
+            const l = e && e.querySelector('.q-tab-label');
+            return e && l ? { at: l.getBoundingClientRect().left - e.getBoundingClientRect().left, size: parseFloat(getComputedStyle(e).fontSize) } : null;
+          });
+          check(!!t && near(t.at, t.size * 1.2), 'the question card: an answered header has its name 1.2em in, after its tick and .2em', t);
+        }
       }
       await f.locator('.question.cc-ask:not(.settled) .perm-actions button.q-submit').first().click().catch(() => {});
     }

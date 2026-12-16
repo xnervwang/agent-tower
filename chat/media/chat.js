@@ -6214,6 +6214,8 @@
       if (!p.k) return document.createTextNode(p.t);
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
       if (p.title) s.title = p.title;
+      /* A name longer than 30 characters is marked long: it then runs on with the words around it (claude-look.css). */
+      if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';
       if (p.k === 'u' && places.length > 1) {
         s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, s); });
       }
