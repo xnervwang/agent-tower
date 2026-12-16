@@ -300,7 +300,7 @@ module.exports = async ({ eq, tmp, root }) => {
       await d.stopped();
       const said = lines.filter((l) => /claude \(pid \d+\) stderr: /.test(l)).map((l) => l.replace(/^.*claude \(pid \d+\) stderr: /, ''));
       const mcp = (records().slice(n).find((r) => r.mcp) || {}).mcp;
-      eq([said, mcp], [['first warning', 'second warning', 'partial'], ['ide']],
+      eq([said, mcp], [['first warning', 'second warning', 'partial'], ['claude-vscode']],
         'each line of the program\'s error output goes to the log, the last unended one when the program exits; initialize names the editor\'s tools to the program');
     } finally {
       await e2.dispose();

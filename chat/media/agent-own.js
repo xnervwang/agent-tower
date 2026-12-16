@@ -285,6 +285,16 @@
     const about = mcpAbout(input);
     return { name: `${serverWords(own || server)} ${own ? 'plugin MCP' : 'MCP'}`, summary: [words, about].filter(Boolean).join(' '), tool: words, about };
   }
+  /* The tool and the server a Claude Code permission request for MCP tool `name` (mcp__<server>__<tool>) names in the
+     question Claude Code's panel asks in its new look, "Allow MCP tool <tool> from <server>?": { tool, server }, or
+     null for any other name, which that panel asks about by the whole name. Each of the two is one or more words joined
+     by single underscores, and a tool's name longer than ASK_TOOL_MAX is not taken apart either. */
+  const MCP_ASKED = /^mcp__([^_]+(?:_[^_]+)*)__([^_]+(?:_[^_]+)*)$/;
+  const ASK_TOOL_MAX = 40;
+  function mcpAsk(name) {
+    const m = MCP_ASKED.exec(String(name || ''));
+    return m && m[2].length <= ASK_TOOL_MAX ? { tool: m[2], server: m[1] } : null;
+  }
   /* What an MCP call works on, from its input as Claude Code's panel finds it, or '': the first of a few fields it
      names (a channel as #name, an address by its host, a message's first words), else the first of the fields a tool
      names its subject by, a number of an issue with #, a field ending in key only for an issue's key (ABC-12), cut to
@@ -346,8 +356,9 @@
     return { name: 'Explored', summary: acts.map((a) => `${VERBS[a.type].toLowerCase()} ${actionWords(a)}`.trim()).join(', ') };
   }
 
-  /* A Claude Code call of the editor's getDiagnostics tool (mcp__ide__getDiagnostics, or
-     mcp__claude-vscode__getDiagnostics as Claude Code's panel names it), read for its row as that panel draws it:
+  /* A Claude Code call of the editor's getDiagnostics tool (mcp__claude-vscode__getDiagnostics, as Claude Code's panel
+     and this extension name it, or mcp__ide__getDiagnostics, as a terminal's claude connected to VS Code names it),
+     read for its row as that panel draws it:
      { head: { name, summary }, label, rows, more }, or null for any other call. The head is the server's name with
      "MCP", then "get diagnostics" and the file asked about, which the page sets after a dot. Once the call is done and
      its result is the tool's JSON, `label` is "No problems reported" for a file or a whole editor without any, else the
@@ -356,7 +367,7 @@
      "No problems reported", which the page draws as a link at the end of a row with nothing under it. */
   const DIAGNOSTICS = /^mcp__(ide|claude-vscode)__getDiagnostics$/;
   /* A server's name as Claude Code's panel writes it on a row: the first letter of each part between underscores in
-     capitals, so the editor server this extension gives the program, `ide`, is "Ide". */
+     capitals, so the editor server this extension gives the program, `claude-vscode`, is "Claude-vscode". */
   const SERVER_NAMES = Object.freeze({ ide: 'Ide', 'claude-vscode': 'Claude-vscode' });
   const SEVERITY_WORDS = new Set(['Error', 'Warning', 'Information', 'Hint']);
   const PROBLEMS_SHOWN = 60;
@@ -434,5 +445,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt, mcpHead, mcpAbout };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt, mcpHead, mcpAbout, mcpAsk };
 }));
