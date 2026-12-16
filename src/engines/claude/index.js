@@ -1296,6 +1296,12 @@ function createEngine(ctx = {}) {
      host. */
   Object.assign(engine, folders.engine);
   engine.remoteCalls = [...engine.remoteCalls, ...folders.callNames];
+  /* Stops one of the processes that have conversation `id` open, the one a session list row's `procs` entry `proc`
+     names, for the supervisors' Stop the old process; a window calls it through the conversation host. Promise of
+     { stopped, work } (process-stop.js). */
+  engine.stopProcess = (id, proc) => require('./process-stop').stopProcess(id, proc, { homes: homes(), conversations: open.values(),
+    transcript: (sid) => fileOf(sid, open.has(sid) ? open.get(sid).cwd : undefined), log });
+  engine.remoteCalls.push('stopProcess');
   return engine;
 }
 
