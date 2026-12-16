@@ -18,7 +18,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const tools = path.join(base, 'tools');
   const plain = path.join(base, 'plain');
   for (const d of [tools, plain]) fs.mkdirSync(d, { recursive: true });
-  for (const n of ['claude', 'codex', 'opencode', 'node', 'brazil']) fs.writeFileSync(path.join(tools, n), '');
+  for (const n of ['claude', 'codex', 'opencode', 'node', 'git']) fs.writeFileSync(path.join(tools, n), '');
   fs.writeFileSync(path.join(plain, 'git'), '');
   const sep = process.platform === 'win32' ? ';' : ':';
 
@@ -28,7 +28,7 @@ module.exports = async ({ eq, tmp, root }) => {
   if (out.length === 1 && process.platform === 'win32') console.log('  note  no links made here: the folder with the agents\' programs is left out of PATH');
   else {
     eq(out.length === 2 && out[1] !== tools && path.dirname(out[1]) === path.join(base, 'into'), true, 'the folder with them gives way to one made under the given folder');
-    eq(fs.readdirSync(out[1]).sort().join(' '), 'brazil node', 'which holds all else the folder holds, and none of the agents\' programs');
+    eq(fs.readdirSync(out[1]).sort().join(' '), 'git node', 'which holds all else the folder holds, and none of the agents\' programs');
   }
 
   const env = { HOME: tmp('real-home-path-home'), PATH: [plain, tools].join(sep) };
