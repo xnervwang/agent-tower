@@ -157,7 +157,7 @@ async function run(t) {
     await button('Hide Session History').hover();
     await sleep(1500);
     await shot('sidebar-02b-history-open', { features: ['sidebar chat', 'history list'], part,
-      expect: 'The secondary side bar shows the chat view with no conversation, and over its top the history list: a search field reading "Search conversations", a line with "0 in progress", and the rows of the conversations, "Reply with only the word sidebar." among them. In the title bar the pointer is on the history button (a clock with an arrow), whose hover reads "Hide Session History".' });
+      expect: 'The secondary side bar shows the chat view with no conversation, and over its top the history list: a search field reading "Search sessions…", a line with "0 in progress" at the right and no heading, and the rows of the conversations, "Reply with only the word sidebar." among them. In the title bar the pointer is on the history button (a clock with an arrow), whose hover reads "Hide Session History".' });
     await button('Hide Session History').click();
     const closed = await until(async () => ((await listOpen()) === false && (await button('Session History').count()) === 1) || null, 10000);
     check(!!closed, 'Hide Session History closes the list, and the button is Session History again', { open: await listOpen(), show: await button('Session History').count() });

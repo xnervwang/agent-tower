@@ -29,10 +29,8 @@
 .hl-input:focus { border-color: var(--vscode-focusBorder); }
 .hl-input::placeholder { color: var(--vscode-input-placeholderForeground); }
 
-/* The heading keeps its words whole; where the counts do not fit beside it, they go to a line of their own, at the
-   right. */
+/* The line of counts under the field, at the right; there is no heading over the rows. */
 .hl-head { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 4px; padding: 8px 8px 4px; font-size: .85em; }
-.hl-title { flex: none; white-space: nowrap; text-transform: uppercase; letter-spacing: .4px; opacity: .7; }
 .hl-count { flex: none; margin-left: auto; white-space: nowrap; opacity: .7; font-variant-numeric: tabular-nums; }
 
 .hl-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: 0 0 4px; }
