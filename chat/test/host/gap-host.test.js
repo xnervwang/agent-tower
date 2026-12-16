@@ -203,7 +203,7 @@ function fakeProc(t, session, more = []) {
 }
 
 test('detached commands: this conversation\'s processes outside the OpenCode\'s tree, with command line, pid and start', (t) => {
-  const session = 'ses_dedf9bb86ffeQWHYoj0gKnGLyB';
+  const session = 'ses_dedf90000ffeFakeSession008';
   const proc = fakeProc(t, session);
   const found = detached.scan({ sessionId: session, rootPid: 500, proc, self: 99999 });
   assert.deepEqual(found, [{ pid: 777, command: 'sleep 287', startedAt: (1795590000 + 123.45) * 1000 }]);
@@ -216,7 +216,7 @@ test('detached commands: this conversation\'s processes outside the OpenCode\'s 
 });
 
 test('an opencode run the conversation started is listed on its own', (t) => {
-  const session = 'ses_dedf9bb86ffeQWHYoj0gKnGLyB';
+  const session = 'ses_dedf90000ffeFakeSession008';
   const env = [`OPENCODE_SESSION_ID=${session}`];
   const proc = fakeProc(t, session, [
     { pid: 504, ppid: 501, start: 200, env, cmd: ['opencode', 'run', 'look at the tests'], cwd: '/w/p' },
@@ -238,7 +238,7 @@ test('an opencode run the conversation started is listed on its own', (t) => {
 });
 
 test('a detached command is listed once, by the top of its tree: the processes it starts are its own', (t) => {
-  const session = 'ses_dedf9bb86ffeQWHYoj0gKnGLyB';
+  const session = 'ses_dedf90000ffeFakeSession008';
   const env = [`OPENCODE_SESSION_ID=${session}`];
   const proc = fakeProc(t, session, [
     /* setsid sh -c "sleep 200; echo done": the shell leads a session, and its sleep is in the same one. */
@@ -267,10 +267,10 @@ test('a detached command is listed once, by the top of its tree: the processes i
 });
 
 test('one reading of /proc sorts every conversation\'s processes, and is shared by the conversations that ask within a moment', (t) => {
-  const session = 'ses_dedf9bb86ffeQWHYoj0gKnGLyB';
+  const session = 'ses_dedf90000ffeFakeSession008';
   const proc = fakeProc(t, session);
   const all = detached.scanSessions({ rootPid: 500, proc, self: 99999 });
-  assert.deepEqual([...all.keys()].sort(), ['ses_dedf9bb86ffeQWHYoj0gKnGLyB', 'ses_other']);
+  assert.deepEqual([...all.keys()].sort(), ['ses_dedf90000ffeFakeSession008', 'ses_other']);
   assert.deepEqual(all.get(session), detached.scanAll({ sessionId: session, rootPid: 500, proc, self: 99999 }));
   assert.deepEqual(all.get('ses_other').detached.map((d) => d.pid), [778]);
   let reads = 0;

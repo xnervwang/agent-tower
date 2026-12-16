@@ -19,7 +19,7 @@ const detached = require('../../src/host/detached');
 const { fakePid } = require('../../../test/lib/fake-pids');
 
 const LINUX_ONLY = { skip: process.platform === 'win32' && 'a fake /proc needs POSIX symbolic links; the reader runs on Linux only' };
-const SESSION = 'ses_d83711a87ffe3kdH2TkzYp0qoO';
+const SESSION = 'ses_d83710000ffeFakeSession003';
 
 /* A folder standing in for /proc: each process with its parent, start, environment, command line and folder. */
 function fakeProc(t, procs) {

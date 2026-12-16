@@ -17,7 +17,7 @@ const { createOpenCode } = require('../../src/opencode');
 const { fakeStarter } = require('./fake-agent');
 
 const V1 = { major: 1, minor: 19, patch: 6, text: '1.19.6' };
-const ID = 'ses_df3c71e7dffeqHMoF0MwSdAou5';
+const ID = 'ses_df3c70000ffeFakeSession009';
 
 function setup(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-oc-live-'));
