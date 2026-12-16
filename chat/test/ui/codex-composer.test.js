@@ -253,7 +253,7 @@ test('chat.js makes the part on a Codex page only and draws its rows in the / an
   assert.match(PAGE, /const mentions = CX \? CX\.take\(text\) : \[\];\n {4}if \(mentions\.length\) msg\.mentions = mentions;/, 'the mentions go with the message');
   assert.match(PAGE, /if \(CX && CX\.handles\(m\.type\)\) \{ CX\.onMessage\(m\); return; \}/);
   assert.match(PAGE, /if \(!CX\) \{\n\s*if \(menu && menu\.kind === 'add'\) closeMenu\(\); else openAdd\(\);\n\s*return;\n\s*\}/, 'without it "+" opens the menu of the other pages');
-  assert.match(CSS, /\.cx-status \{[\s\S]*?border-radius: 8px;/);
+  assert.match(CSS, /\.cx-status-track \{[\s\S]*?border-radius: 6px;/);
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'only theme colours');
 });
 
