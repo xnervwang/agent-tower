@@ -23,7 +23,8 @@
  *   Claude asked for, and Hide Claude's version goes back. Once all of it is rejected the card offers no Yes, and the
  *   keys of the two Yes answers press No (rejectsAll, keyedButton).
  * - Where the second answer keeps its grant: a menu of the places the request offers, in the panel's order and words,
- *   the place chosen checked (menuPlaces, openPlaceMenu).
+ *   the place chosen checked (menuPlaces, openPlaceMenu), put where the panel puts it under what opened it, the place
+ *   or the arrow at the answer's end (menuSpot).
  * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
  *   answer (entersAnswer, highlighted). The answer highlighted is the one the focus was last on, as the panel lights
  *   the answer it has the focus on and keeps it lit after the focus leaves (litAnswer).
@@ -339,13 +340,30 @@
     const offered = Array.isArray(places) ? places : [];
     return MENU_ORDER.filter((p) => offered.includes(p)).map((p) => ({ place: p, label: MENU_WORDS[p], tip: (tips && tips[p]) || '', checked: p === place }));
   }
-  /* Where the menu goes: under `anchor` ({ left, top, bottom }), kept `gap` px inside the `view` ({ width, height });
-     above it when there is no room under it. */
-  function menuSpot(anchor, size, view, gap = 8) {
-    const left = Math.max(gap, Math.min(anchor.left, view.width - gap - size.width));
-    const under = anchor.bottom + 2;
-    const top = under + size.height <= view.height - gap ? under : Math.max(gap, anchor.top - 2 - size.height);
-    return { left, top };
+  /* The menu's room in the view, as the panel keeps it: 8px from the view's sides and top, 2px from its bottom and from
+     what it opens from. A tip at a menu's side needs 150px, 6px from the menu and 8px from the view's side. */
+  const MENU_EDGE = 8;
+  const MENU_GAP = 2;
+  const TIP_ROOM = 150;
+  const TIP_GAP = 6;
+  const TIP_EDGE = 8;
+  /* Whether a menu `width` wide at `left` leaves room for a tip at its right or at its left in `view`. */
+  const tipFits = (left, width, view) => view.width - TIP_EDGE - TIP_GAP - (left + width) >= TIP_ROOM || left - TIP_GAP - TIP_EDGE >= TIP_ROOM;
+  /*
+   * Where the menu of `size` goes, as the panel puts it: 2px under `anchor` ({ left, top, bottom }), its left edge at the
+   * anchor's, both kept inside the `view` ({ width, height }). Without room under it, it moves up until the middle of
+   * its checked row, `checked` px under its top, is level with the anchor's middle, as far as the view's bottom lets it,
+   * and no higher than the view's top. Under the anchor, a menu that leaves no room for a tip at either of its sides is
+   * moved to `cardLeft`, the left edge of the card, when that leaves the room.
+   */
+  function menuSpot(anchor, size, view, checked = 0, cardLeft) {
+    const lowest = view.height - MENU_GAP - size.height;
+    const under = anchor.bottom + MENU_GAP;
+    const top = Math.max(MENU_EDGE, under <= lowest ? under : Math.min(lowest, (anchor.top + anchor.bottom) / 2 - checked));
+    const left = Math.max(MENU_EDGE, Math.min(anchor.left, view.width - MENU_EDGE - size.width));
+    const tries = top > anchor.top && Number.isFinite(cardLeft) ? [left, cardLeft] : [left];
+    const roomy = tries.find((x) => tipFits(x, size.width, view));
+    return { left: roomy === undefined ? left : roomy, top };
   }
   /* The item the keys go to from `at` of `count`: Up and Down round the list, Home and End to its ends; -1 for a key
      that moves nothing. */
@@ -364,11 +382,13 @@
     if (openMenu) openMenu.close();
   }
   /*
-   * Opens the menu of `places` under `anchor`, `place` checked, in document `doc`. A click on an item, Enter or Space on
-   * it, calls onPick(place) for a place other than the one checked; a click beside the menu, Esc or Tab picks nothing.
-   * Then onClose() is called. `el(tag, cls, text)` makes its elements.
+   * Opens the menu of `places` under `anchor`, the element it is opened from, `place` checked, in document `doc`, and
+   * puts it again whenever it or `card`, the request's card, changes size (menuSpot). The anchor is marked data-open
+   * while it is open. A click on an item, Enter or Space on it, calls onPick(place) for a place other than the one
+   * checked; a click beside the menu, Esc or Tab picks nothing. Then onClose() is called. `el(tag, cls, text)` makes its
+   * elements.
    */
-  function openPlaceMenu({ doc, el, anchor, places, place, tips, onPick, onClose }) {
+  function openPlaceMenu({ doc, el, anchor, card, places, place, tips, onPick, onClose }) {
     closePlaceMenu();
     const view = doc.defaultView || { innerWidth: 800, innerHeight: 600 };
     const cover = el('div', 'cc-place-cover');
@@ -389,9 +409,11 @@
     menu.append(...items);
     cover.append(menu);
     let done = false;
+    let watch = null;
     const close = (picked) => {
       if (done) return;
       done = true;
+      if (watch) watch.disconnect();
       if (openMenu && openMenu.menu === menu) openMenu = null;
       cover.remove();
       if (typeof anchor.removeAttribute === 'function') anchor.removeAttribute('data-open');
@@ -414,12 +436,25 @@
     });
     doc.body.append(cover);
     anchor.setAttribute('data-open', '');
-    const rect = anchor.getBoundingClientRect();
-    const box = menu.getBoundingClientRect();
-    const spot = menuSpot(rect, { width: box.width, height: box.height }, { width: view.innerWidth, height: view.innerHeight });
-    menu.style.left = `${Math.round(spot.left)}px`;
-    menu.style.top = `${Math.round(spot.top)}px`;
-    (items.find((b) => b.getAttribute('aria-checked') === 'true') || items[0] || menu).focus();
+    const checked = items.find((b) => b.getAttribute('aria-checked') === 'true');
+    /* The menu's size as whole pixels, and the middle of its checked row from its top, as the panel reads them. */
+    const put = () => {
+      if (done) return;
+      const box = menu.getBoundingClientRect();
+      const size = { width: menu.offsetWidth || box.width, height: menu.offsetHeight || box.height };
+      const mid = checked ? (Number(checked.offsetTop) || 0) + (Number(checked.offsetHeight) || 0) / 2 : 0;
+      const cardLeft = card && typeof card.getBoundingClientRect === 'function' ? card.getBoundingClientRect().left : undefined;
+      const spot = menuSpot(anchor.getBoundingClientRect(), size, { width: view.innerWidth, height: view.innerHeight }, mid, cardLeft);
+      menu.style.left = `${spot.left}px`;
+      menu.style.top = `${spot.top}px`;
+    };
+    put();
+    if (typeof view.ResizeObserver === 'function') {
+      watch = new view.ResizeObserver(put);
+      watch.observe(menu);
+      if (card) watch.observe(card);
+    }
+    (checked || items[0] || menu).focus();
     openMenu = { menu, close };
     return openMenu;
   }

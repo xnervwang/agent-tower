@@ -74,6 +74,8 @@ const STYLES = Object.freeze([
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
      levels it replaces. */
   ['media', 'effort-slider.css'],
+  /* What opened the menu of places marked while it is open, after claude-look.css, whose arrow it lights. */
+  ['media', 'claude-place-menu.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
