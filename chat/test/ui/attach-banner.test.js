@@ -100,6 +100,8 @@ test('the banner is drawn as Claude Code\'s panel draws it: across the box over 
   assert.match(rule('.att-banner > .codicon-error'), /color: var\(--vscode-errorForeground\);/);
   assert.match(rule('.att-banner-head'), /color: var\(--at-ink-strong\);\n\s*font-weight: 500;/);
   assert.match(rule('.att-banner-close'), /margin-left: auto;/);
+  assert.match(rule('.att-banner-text'), /margin-inline-end: -30px;/, 'its words run under the × after the first line');
+  assert.match(rule('.att-banner-text::before'), /float: inline-end;\n\s*width: 24px;\n\s*height: 1lh;/, 'which keeps room for the × on the first line');
 });
 
 /* A ChatPanel whose conversation takes what `takes` says, with VS Code's open dialog giving `files`. */

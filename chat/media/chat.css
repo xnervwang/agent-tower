@@ -3668,9 +3668,17 @@ body.vscode-high-contrast .att-banner {
   font-size: 16px;
   color: var(--vscode-errorForeground);
 }
+/* The words run under the × after their first line, which keeps room for it. */
 .att-banner-text {
   flex: 1;
   min-width: 0;
+  margin-inline-end: -30px;
+}
+.att-banner-text::before {
+  content: "";
+  float: inline-end;
+  width: 24px;
+  height: 1lh;
 }
 .att-banner-head {
   color: var(--at-ink-strong);
