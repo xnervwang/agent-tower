@@ -341,6 +341,118 @@ test("a command still running once its turn was stopped ends its card with Stopp
   assert.match(CSS, /body\.cx-tl #log \.tool-out\.no-output pre \{\n  font-family: var\(--vscode-editor-font-family, monospace\);\n  font-weight: 500;/, "No output in the card's own type");
 });
 
+/* A command's card as chat.js draws it, open, with its output box, the count of a long output's rest and Open in editor
+   under it, and the line for its end words; `draw()` writes the box as chat.js's showOutput does (its first lines and
+   a count of the rest, through its record of the text last written, entry.outShown), before the page paints the row.
+   The output box scrolls: its height and where it is scrolled to are set by the check. */
+function shellCard(f) {
+  const P = require('../../media/chat.js');
+  const mk = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const row = [...f.rows.values()].find((r) => r.item.kind === 'tool');
+  row.open = true;
+  row.outBox = mk('div', 'tool-row tool-out');
+  row.outPre = mk('pre');
+  Object.assign(row.outPre, { scrollTop: 0, scrollHeight: 0, clientHeight: 144 });
+  row.outMore = mk('button', 'out-more');
+  row.outOpen = mk('button', 'out-open', 'Open in editor');
+  row.outBox.append(row.outPre, row.outMore, row.outOpen);
+  row.endWords = mk('span', '', '');
+  row.endLine = mk('div', 'tool-end');
+  row.endLine.append(row.endWords);
+  row.endLine.hidden = true;
+  row.el.append(row.outBox, row.endLine);
+  const draw = () => {
+    const result = String(row.item.result || '');
+    row.outBox.hidden = !result;
+    if (!row.open || !result) return;
+    const fold = P.headFold(result);
+    const text = fold ? fold.head : result;
+    /* Shorter text brings the box to its top. */
+    if (row.outShown !== text) { row.outShown = text; row.outPre.textContent = text; row.outPre.scrollTop = 0; }
+    row.outMore.hidden = !fold;
+    row.outOpen.hidden = !fold;
+    if (fold) row.outMore.textContent = `${fold.hidden} more lines`;
+  };
+  const scrolled = (top) => { row.outPre.scrollTop = top; for (const fn of row.outPre.listeners.scroll || []) fn({ target: row.outPre }); };
+  return { row, draw, paint: () => { f.entries(); draw(); f.paint(); }, scrolled, headFold: P.headFold };
+}
+
+test("a command still running shows all it printed so far in a box that keeps to its last line, as Codex's page shows a running command's output; once it ends, as chat.js ends it", () => {
+  const ticks = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => `tick ${from + i}\n`).join('');
+  let evs = [{ type: 'userMessage', text: 'Count.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', "/bin/bash -lc 'for i in $(seq 1 60); do echo tick $i; sleep 1; done'", [{ type: 'unknown', command: 'for i in $(seq 1 60); do echo tick $i; sleep 1; done' }], 2),
+    { type: 'toolOutput', id: 'c1', delta: ticks(1, 12), at: 3 }];
+  const f = fakeLog(() => itemsOf(evs), { now: () => 50 });
+  f.entries();
+  const card = shellCard(f);
+  const { row } = card;
+  row.outPre.scrollHeight = 12 * 18;
+  card.paint();
+  assert.equal(row.item.state, 'running', 'the view model has what it printed, and the command runs on');
+  assert.deepEqual([row.outBox.hidden, row.outPre.textContent, row.outShown], [false, ticks(1, 12), ticks(1, 12)],
+    'all it printed so far, not its first lines: the record of what the box holds is what was written there');
+  assert.deepEqual([row.outMore.hidden, row.outOpen.hidden], [true, true], 'no count of the rest, and no Open in editor, while it runs');
+  assert.deepEqual([row.outBox.classList.contains('cx-live'), row.outPre.scrollTop], [true, 12 * 18 - 144], 'in a box of its own height that is at its last line');
+  assert.deepEqual([row.outBox.classList.contains('cx-fade-top'), row.outBox.classList.contains('cx-fade-bottom')], [true, false], 'its top fading where lines ran on past it');
+  assert.deepEqual([row.endLine.hidden, row.endLine.classList.contains('cx-stopped')], [true, false], 'and no end words while it runs');
+
+  /* The user scrolls up in it: more output does not pull it back down. chat.js writes the box again first, which
+     brings it to its top. */
+  card.scrolled(20);
+  evs = [...evs, { type: 'toolOutput', id: 'c1', delta: ticks(13, 20), at: 4 }];
+  row.outPre.scrollHeight = 20 * 18;
+  card.paint();
+  assert.deepEqual([row.outPre.textContent, row.outPre.scrollTop], [ticks(1, 20), 20], 'it grows, and stays where the user scrolled to');
+  assert.deepEqual([row.outBox.classList.contains('cx-fade-top'), row.outBox.classList.contains('cx-fade-bottom')], [true, true], 'both its edges fading');
+  /* Back at its end, it keeps to it again. */
+  card.scrolled(20 * 18 - 144);
+  evs = [...evs, { type: 'toolOutput', id: 'c1', delta: ticks(21, 30), at: 5 }];
+  row.outPre.scrollHeight = 30 * 18;
+  card.paint();
+  assert.deepEqual([row.outPre.textContent, row.outPre.scrollTop, row.outBox.classList.contains('cx-fade-bottom')], [ticks(1, 30), 30 * 18 - 144, false], 'and follows its last line');
+  /* A repaint with nothing new writes nothing. */
+  row.outPre.textContent = 'untouched';
+  row.outShown = ticks(1, 30);
+  f.paint();
+  assert.equal(row.outPre.textContent, 'untouched', 'the same text is not written again');
+  row.outPre.textContent = ticks(1, 30);
+
+  /* Its turn stopped while Codex runs it on: the same box, growing, and Stopped under it. */
+  evs = [...evs, { type: 'background', id: 'c1', kind: 'shell', title: 'for i in $(seq 1 60); do echo tick $i; sleep 1; done', status: 'running', at: 6 },
+    { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 7 }, { type: 'toolOutput', id: 'c1', delta: ticks(31, 38), at: 8 }];
+  row.outPre.scrollHeight = 38 * 18;
+  card.paint();
+  assert.deepEqual([row.item.state, row.outPre.textContent, row.outPre.scrollTop, row.outMore.hidden], ['running', ticks(1, 38), 38 * 18 - 144, true],
+    'a command still running once its turn was stopped grows in the same box');
+  assert.deepEqual([row.endLine.hidden, row.endWords.textContent], [false, 'Stopped'], 'with Stopped under it');
+
+  /* Folded, it shows nothing of its output, as Codex's page folds a running command to its line. */
+  row.open = false;
+  evs = [...evs, { type: 'toolOutput', id: 'c1', delta: ticks(39, 40), at: 9 }];
+  card.paint();
+  assert.deepEqual([row.outPre.textContent, row.outBox.classList.contains('cx-live')], [ticks(1, 38), false], 'nothing is written to a folded card');
+  row.open = true;
+  row.outPre.scrollHeight = 40 * 18;
+  row.outPre.scrollTop = 0;
+  card.paint();
+  assert.deepEqual([row.outPre.textContent, row.outPre.scrollTop], [ticks(1, 40), 40 * 18 - 144], 'opened again, it is at its last line');
+
+  /* Past what a result shows, the view model's count of the rest ends it. */
+  evs = [...evs, { type: 'toolOutput', id: 'c1', delta: 'x'.repeat(20000), at: 10 }];
+  card.paint();
+  assert.match(row.outPre.textContent, /\n… \(\d+ more characters\)$/, 'the count of what was cut is its last line');
+
+  /* Codex says it ended: the card ends as chat.js ends it, its first lines and a count of the rest. */
+  evs = [...evs, done('c1', 70, ticks(1, 60))];
+  card.paint();
+  const fold = card.headFold(ticks(1, 60));
+  assert.deepEqual([row.outPre.textContent, row.outMore.hidden, row.outOpen.hidden], [fold.head, false, false], 'chat.js writes it again as it ends');
+  assert.deepEqual(['cx-live', 'cx-fade-top', 'cx-fade-bottom'].map((c) => row.outBox.classList.contains(c)), [false, false, false], 'nothing of the running box is left on it');
+  assert.equal(row.endLine.hidden, true);
+  assert.match(CSS, /body\.cx-tl #log \.tool-out\.cx-live pre \{[^}]*max-height: 9rem;[^}]*overflow-y: auto;/, "at most 9rem high, as Codex's page has it, scrolling");
+  assert.match(CSS, /body\.cx-tl #log \.tool-out\.cx-live\.cx-fade-top pre \{\n  --cx-fade-top: 2rem;/, 'its edge fading over 2rem');
+});
+
 test("while an MCP server's form waits, the call that asked for it is drawn, as the Claude Code panel shows it", () => {
   const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
   const call = { type: 'toolCall', id: 'm1', name: 'ledger_import_statement', input: { file: 'march.csv' }, at: 2,
