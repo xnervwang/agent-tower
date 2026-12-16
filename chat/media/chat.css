@@ -85,10 +85,18 @@ body.vscode-light[data-ground]:not([data-agent="Codex"]) {
   --at-well: #00000008;
 }
 /* In the side bar the boxes that take the editor's background to stand out from the side bar's would not stand out
-   from a page on the editor's background, or with the side bar's in its place: there they take the page's well, as
-   the panel's boxes do. */
-:root:not([data-place="tab"]) body:is([data-ground="editor"], [data-ground="side-bar"]):not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
+   from a page on the editor's background, or with the side bar's in its place, and with both on the other side the
+   editor's is the other kind's: on any ground they take the page's well there, as the panel's boxes do. With both on
+   the other side a call's box and a code block keep their text, and the text of code (--cc-code-foreground,
+   claude-card-diff.css), in the page's ink rather than the strong ink of the page's other text, as the panel's do. */
+:root:not([data-place="tab"]) body[data-ground]:not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
   background: var(--at-well);
+}
+body[data-ground="both"]:not([data-agent="Codex"]) {
+  --cc-code-foreground: var(--at-fg);
+}
+body[data-ground="both"]:not([data-agent="Codex"]) :is(.tool-body, .md pre) {
+  color: var(--at-fg);
 }
 /* In a dark theme's side bar, neither background on the other side of the theme's kind, a command's box and a code
    block are the page's well (--cc-well, media/claude-look.css), darker than the side bar's background, as the panel's
@@ -3752,6 +3760,18 @@ body.vscode-light .rail-btn {
 .rail-btn:hover {
   background: linear-gradient(var(--vscode-toolbar-hoverBackground, rgba(255, 255, 255, 0.12)), var(--vscode-toolbar-hoverBackground, rgba(255, 255, 255, 0.12))),
     var(--vscode-editorWidget-background, var(--page-bg));
+}
+/* A Claude Code or OpenCode page with both backgrounds on the other side of the theme's kind (body[data-ground="both"])
+   is drawn by the other kind's rules, which the theme's widget, link and hover colours are not drawn for: there the
+   buttons are on the page's raised surface inside its strong hairline, their marks in its accent, and the fill of a
+   control under the pointer is layered over that surface. */
+body[data-ground="both"]:not([data-agent="Codex"]) .rail-btn {
+  color: var(--at-accent);
+  border-color: var(--at-hairline-strong);
+  background: var(--at-raised);
+}
+body[data-ground="both"]:not([data-agent="Codex"]) .rail-btn:hover {
+  background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised);
 }
 #navBtn {
   height: 62px;

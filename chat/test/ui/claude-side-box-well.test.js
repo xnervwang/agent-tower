@@ -7,8 +7,9 @@
  * The fill of a command's box (.tool.cc-shell > .tool-body) and of a code block (.md pre) on a Claude Code or OpenCode
  * page, as the Claude Code panel's new look draws them: in a dark theme's side bar, neither background on the other
  * side of the theme's kind, the page's well (--cc-well, media/claude-look.css, a dark tint over the side bar's
- * background); in a tab the faint fill of a box there; with the editor's or the side bar's background standing in for
- * the page's, the page's well of media/chat.css; elsewhere what they had. A Codex page keeps its own.
+ * background); in a tab the faint fill of a box there; in the side bar of a page with a ground, the editor's or the side
+ * bar's background standing in for the page's or both on the other side of the theme's kind, the page's well of
+ * media/chat.css; elsewhere what they had. A Codex page keeps its own.
  *
  * Worked out from the page's sheets alone, in the order the page loads them: which of their rules for the background
  * of the two elements hold for the page's root and body, the more specific over the less and the later over the
@@ -129,12 +130,13 @@ test('a light side bar, a tab and a high contrast theme keep what they had', () 
   }
 });
 
-test('a page with a ground keeps what it had', () => {
+test("in the side bar a page with a ground has them on the page's well", () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
-    for (const ground of ['editor', 'side-bar']) {
-      for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS.dark, agent, ground }), 'var(--at-well)', `${agent}, ${ground}, ${kind}`);
+    for (const ground of ['editor', 'side-bar', 'both']) {
+      for (const k of ['dark', 'light']) {
+        for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS[k], agent, ground }), 'var(--at-well)', `${agent}, ${ground}, ${k}, ${kind}`);
+      }
     }
-    for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS.dark, agent, ground: 'both' }), OWN[kind], `${agent}, both, ${kind}`);
   }
 });
 
