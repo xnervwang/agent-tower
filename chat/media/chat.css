@@ -1974,7 +1974,8 @@ body .permission.settled {
   padding: 0;
   margin-bottom: 8px;
   border-bottom: none;
-  font-size: 1em;
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  line-height: 1.4;
   font-weight: 600;
   color: var(--at-ink-strong, var(--vscode-foreground));
 }
@@ -1991,6 +1992,11 @@ body .permission.settled {
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) {
   background: var(--at-fill, var(--pill));
 }
+/* Nor is the first answer framed before one is picked: that frame marks what Enter would pick, and Enter picks nothing
+   on this card. */
+.question.cc-ask.cc-tabs:not(.settled) .q-field:not(:has(input:checked)) .q-option:first-of-type {
+  border-color: transparent;
+}
 .question.cc-ask.cc-tabs .q-other-row .q-other-name {
   grid-column: 3;
 }
@@ -1999,6 +2005,35 @@ body .permission.settled {
 }
 .question.cc-ask.cc-tabs .q-other-row .q-other {
   margin-top: 4px;
+}
+/* Answered, the row has two columns: Other's name sits where the other answers' words do, and the words written for it
+   under the name as plain text, as the panel's new look shows a typed answer. */
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other-name,
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
+  grid-column: 2;
+}
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  font-weight: 400;
+}
+/* Over the message box the card is exactly as wide as the box: the width a request takes over the log's right padding
+   (--ask-w) has no padding to take there, and would run the card past the page's edge. */
+body .question.cc-ask.cc-tabs.docked {
+  width: 100%;
+}
+/* The main button while it cannot be pressed, as the panel's new look draws it: no fill, a dashed edge, quiet words. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
+  background: none;
+  border-color: transparent;
+  outline: 1px dashed var(--at-box-border);
+  outline-offset: -1px;
+  color: var(--at-ink-quiet);
+  opacity: 1;
+  font-weight: 400;
 }
 /* How many are answered, at the right end of Next question, in the button's own colour. */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
