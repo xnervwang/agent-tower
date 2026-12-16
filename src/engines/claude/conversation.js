@@ -166,6 +166,11 @@
  * replayed with the replies kept so (history.js `figures`), and the figures it works out for the newest reply, when none
  * were kept for it, are kept as they are shown (history.js onNewest).
  *
+ * `lastReplyAt` is when the conversation last replied with words the page shows: a turn, or the part of one after a
+ * message sent during it, that ends with a quiet reply, a dash or [[quiet]] after its last tool call (quiet-reply.js),
+ * leaves it where it was before that turn, as the transcript's summary does (sessions.js summarize). `lastSaidAt` is
+ * when it last replied at all, quiet replies too.
+ *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
@@ -193,6 +198,7 @@ const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./
 const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
+const { createReplyTail } = require('./quiet-reply');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -799,7 +805,31 @@ function createConversation(opts) {
     if (jobTimer.unref) jobTimer.unref();
   };
 
-  const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
+  const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0, lastSaidAt: 0 };
+  /* What the turn in progress has said since its last tool call (quiet-reply.js), and lastReplyAt as it was before the
+     turn, or before the message sent during it that the rest of it answers: a turn that ends quietly puts it back. */
+  let replyTail = createReplyTail();
+  let replyBefore = 0;
+  const noteReply = (ev) => {
+    if (ev.type === 'turnStart') {
+      replyTail = createReplyTail();
+      replyBefore = conv.lastReplyAt;
+    } else if (ev.type === 'userMessage') {
+      /* A message that comes during the turn, the user's or another conversation's, a task's end or a timer's, starts
+         what the rest of the turn answers, as such a record starts a turn in the transcript (quiet-reply.js). */
+      if (!replyTail.quiet()) replyBefore = conv.lastReplyAt;
+      replyTail = createReplyTail();
+    } else if (ev.type === 'text') {
+      replyTail.text(ev.delta);
+      conv.lastReplyAt = conv.lastSaidAt = ev.at || now();
+    } else if (ev.type === 'reasoning') replyTail.thinking();
+    else if (ev.type === 'toolCall' || ev.type === 'toolResult') replyTail.call();
+    else if (ev.type === 'turnEnd') {
+      if (replyTail.quiet()) conv.lastReplyAt = replyBefore;
+      replyTail = createReplyTail();
+      replyBefore = conv.lastReplyAt;
+    }
+  };
   /* A message that begins a turn has a userMessageTaken as the program takes it (take()). */
   Object.defineProperty(conv, 'takenSignal', { value: true, enumerable: true });
   /* What the program waits on the user for besides a prompt (conv.waitsOn(), extras.js): a dialog to choose in
@@ -897,7 +927,7 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
     /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
     if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
-    if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
+    noteReply(ev);
     /* The program has taken the first message after a rewind: the transcript goes on from there by itself. */
     if (ev.type === 'userMessage' && ev.synthetic !== true && !ev.held && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
     if (ev.type === 'turnStart') {
@@ -2237,7 +2267,8 @@ function createConversation(opts) {
         for (const ev of given) {
           if (ev && ev.type === 'turnStart') turns++;
           if (ev && ev.type === 'userMessage' && !ev.synthetic && ev.at) conv.lastUserAt = Math.max(conv.lastUserAt, ev.at);
-          if (ev && ev.type === 'turnEnd' && ev.at) conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at);
+          /* emit() puts lastReplyAt back for a turn that ended quietly (noteReply). */
+          if (ev && ev.type === 'turnEnd' && ev.at) { conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at); conv.lastSaidAt = Math.max(conv.lastSaidAt, ev.at); }
           if (ev && ev.type !== 'earlierHistory') emit(ev);
         }
       } finally { replaying = false; }
@@ -2814,7 +2845,8 @@ function createConversation(opts) {
   if (existing) {
     const file = sessions.transcriptOf(id, { cwd, env: here() });
     const s = file ? sessions.summarize(file) : null;
-    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || s.lastActiveAt; conv.lastUserAt = s.lastUserAt; titled = s.titleFrom === 'custom' || s.titleFrom === 'ai'; }
+    /* A transcript whose replies are all quiet has no reply the page shows. */
+    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || (s.saidAt ? 0 : s.lastActiveAt); conv.lastSaidAt = s.saidAt || 0; replyBefore = conv.lastReplyAt; conv.lastUserAt = s.lastUserAt; titled = s.titleFrom === 'custom' || s.titleFrom === 'ai'; }
   }
   return conv;
 }

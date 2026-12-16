@@ -81,8 +81,9 @@
  *
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
- * ends. `processes` counts the processes that have the conversation open, this engine's own among them, when that is
- * more than one, and `procs` lists each of them, oldest first, with its pid, when it started, where it runs and
+ * ends; nor does a turn that ended with a quiet reply, a dash or [[quiet]], which the page hides (quiet-reply.js), in
+ * the transcript or in a conversation open here (conversation.js lastReplyAt). `processes` counts the processes that
+ * have the conversation open, this engine's own among them, when that is more than one, and `procs` lists each of them, oldest first, with its pid, when it started, where it runs and
  * whether it is idle (sessions.js processRow; idleProcess, ownIdle), for the supervisors, which stop one of them with
  * stopProcess() (process-stop.js). Where the conversation host runs the engine, its own process is in the window the
  * host says shows the conversation (setShownIn). The Claude Code folders' sessions folders are watched (sessions.js
@@ -430,15 +431,15 @@ function createEngine(ctx = {}) {
     c.setShownIn = (pids) => { shownIn.set(c, (Array.isArray(pids) ? pids : []).map(Number).filter((n) => Number.isInteger(n) && n > 1)); };
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
     /* When the conversation last had a message: its transcript's last one (`o.since`), or a later one sent or answered
-       here. A host that opens the conversation without sending takes this for its last activity, not the moment it
-       opened it; 0 for one with no message yet. */
+       here, a quiet reply too (conversation.js lastSaidAt). A host that opens the conversation without sending takes
+       this for its last activity, not the moment it opened it; 0 for one with no message yet. */
     const since = Number(o.since) || 0;
     /* lastUserAt is when the user last typed a message (sessions.js notByUser): a message from another conversation, a
        notice or a hand-off counts only towards lastActiveAt. */
     let sentAt = Number(c.lastUserAt) || 0;
     typedAt.set(c, sentAt);
     Object.defineProperty(c, 'lastUserAt', { get: () => typedAt.get(c) || 0, set: (v) => { sentAt = Math.max(sentAt, Number(v) || 0); }, enumerable: true, configurable: true });
-    Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, sentAt, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
+    Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, sentAt, Number(c.lastReplyAt) || 0, Number(c.lastSaidAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
     const setModel = c.setModel, setOption = c.setOption, info = c.info, options = c.options, send = c.send;
     /* A new conversation is named after its first message, as conversation.js names it, before its program starts: its
@@ -1023,7 +1024,7 @@ function createEngine(ctx = {}) {
            listed, as Claude Code's panel lists only the conversations it has a transcript of. */
         if (!row && c.running()) {
           const began = c.lastUserAt || firstSentAt.get(c) || 0;
-          const last = Math.max(began, Number(c.lastReplyAt) || 0);
+          const last = Math.max(began, Number(c.lastReplyAt) || 0, Number(c.lastSaidAt) || 0);
           if (last > 0) {
             row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: began || last, lastActiveAt: last };
             out.unshift(row);

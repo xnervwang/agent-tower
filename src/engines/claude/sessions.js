@@ -57,7 +57,9 @@
  * copyNotes() says which of them is the old one (copiesOf).
  *
  * A row's lastReplyAt is when the conversation last answered: the last assistant record that does not ask for tools, so
- * that a turn still at work does not count as answered before it ends.
+ * that a turn still at work does not count as answered before it ends, in the last turn that did not end with a quiet
+ * reply, a dash or [[quiet]] after its last tool call, which the page hides (quiet-reply.js). A tail of quiet turns only
+ * is read again further back (LONG_TAIL_BYTES). `saidAt` is the last reply of any kind.
  */
 const fs = require('fs');
 const os = require('os');
@@ -69,6 +71,7 @@ const history = require('./history');
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
 const { isNotice, splitEnd } = require('../../../chat/src/notices');
+const { lastShownReplyAt, asksForTools } = require('./quiet-reply');
 
 const { originOf, shownText } = history;
 
@@ -76,6 +79,8 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const NAME_MAX = 200;
 const HEAD_BYTES = 65536;
 const TAIL_BYTES = 256 * 1024;
+/* How far back a transcript whose tail holds quiet turns only is read for the reply before them. */
+const LONG_TAIL_BYTES = 4 << 20;
 const MAX_PROMPT = 200;
 /* A first record longer than HEAD_BYTES, such as one with a large attachment, is read up to this much. */
 const KIND_BYTES = 1 << 20;
@@ -114,8 +119,6 @@ function notByUser(text) {
 /* Whether the text of a typed message is the user's own words. */
 const byUser = (text) => !!String(text == null ? '' : text).trim() && !notByUser(text);
 const isUsers = (rec) => isTyped(rec) && byUser(userText(contentOf(rec)));
-/* A reply in the middle of a turn: the model asked for tools, and the turn goes on with their results. */
-const asksForTools = (rec) => !!(rec && rec.message && rec.message.stop_reason === 'tool_use');
 /* The Git branch a record was written on, as Claude Code records it (gitBranch), or ''. Claude Code writes "HEAD" both
    for a detached head and for a folder that is in no repository at all, which names no branch. */
 const BRANCH_MAX = 200;
@@ -600,9 +603,9 @@ function olderTitles(fd, file, end, st) {
 }
 
 /* Reads a transcript's head and tail for its { id, title, titleFrom, createdAt, lastActiveAt, lastUserAt, lastReplyAt,
-   cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a rename), 'ai' (the
-   title Claude Code gave it) or 'prompt' (its first prompt); `cwd` the folder its last message was written in and
-   `startCwd` its first one; `branch` the Git branch its last message was written on (branchOf), '' when none;
+   saidAt, cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a rename),
+   'ai' (the title Claude Code gave it) or 'prompt' (its first prompt); `cwd` the folder its last message was written
+   in and `startCwd` its first one; `branch` the Git branch its last message was written on (branchOf), '' when none;
    `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when
    it has no messages, or is not a regular file. */
 function summarize(file) {
@@ -611,7 +614,7 @@ function summarize(file) {
     fd = openRegular(file);
     const size = fs.fstatSync(fd).size;
     const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
-    const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '', startCwd: '', branch: '' };
+    const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, saidAt: 0, cwd: '', startCwd: '', branch: '' };
     let first = '', custom = '', ai = '', messages = false, headTyped = 0;
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
@@ -634,16 +637,25 @@ function summarize(file) {
       if (!custom && l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); continue; }
       if (!ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); continue; }
       const isUser = l.includes('"type":"user"'), isReply = l.includes('"type":"assistant"');
-      if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.lastReplyAt))) {
+      if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.saidAt))) {
         const r = parse(l);
         if (!isMessage(r)) continue;
         messages = true;
         if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
-        if (r.type === 'assistant' && !out.lastReplyAt && !asksForTools(r)) out.lastReplyAt = timeOf(r);
+        if (r.type === 'assistant' && !out.saidAt && !asksForTools(r)) out.saidAt = timeOf(r);
         if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
       }
     }
     if (!messages) return null;
+    /* The last reply the page shows: a turn that ended quietly is passed over, and a tail of such turns only, which has
+       replies all the same, is read again further back. */
+    out.lastReplyAt = lastShownReplyAt(tail);
+    if (!out.lastReplyAt && out.saidAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
+      const len = Math.min(size, LONG_TAIL_BYTES);
+      const more = read(size - len, len).split('\n');
+      if (len < size) more.shift();
+      out.lastReplyAt = lastShownReplyAt(more);
+    }
     /* No rename in the tail: one before it still names the conversation. */
     if (!custom && tailLen < size) {
       const older = olderTitles(fd, file, size - tailLen, fs.fstatSync(fd));
