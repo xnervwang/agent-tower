@@ -9,7 +9,9 @@
  * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
  *
  * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
- *   lets a card rise into, at most the page's, less the bar under the log. The card is at most its room (`--room`); the
+ *   lets a card rise into, at most the page's, less what is under the card as the panel counts it (underOf): what the
+ *   bar under the log holds, without the fade over it and the room under the message box, and the button to the latest
+ *   message, which the panel lays out there even while it is hidden. The card is at most its room (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall is first given more room (takes): the card's room grows to the view
@@ -39,10 +41,25 @@
   const CHAR_EM = 0.61;
   const END_CUT = '\u2026\u2060';
 
-  /* The height a card may take on a page `pageHeight` tall whose log is `logHeight` tall with `under` of it behind the
-     bar under the log. */
+  /* The height a card may take on a page `pageHeight` tall whose log is `logHeight` tall with `under` of it taken by what
+     is under the card (underOf). */
   function viewOf(logHeight, pageHeight, under) {
     return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
+  }
+  /* What is under a card, as the panel sums the heights inside the edges of the blocks under its card: what the bar under
+     the log holds, `held` (the bar less its padding, which is the fade over it and the room under the message box), and
+     the button to the latest message inside its edge, `jump`, which the panel lays out over the message box even while
+     the button is hidden. */
+  function underOf(held, jump) {
+    return Math.max(0, held || 0) + Math.max(0, jump || 0);
+  }
+  /* The height inside its edge of a box of computed style `c`, from its style, which a box that is not laid out keeps:
+     its height less its edge when the height is its border box's, else its height and padding. */
+  function innerOf(c) {
+    const px = (v) => parseFloat(v) || 0;
+    const height = parseFloat(c.height);
+    if (!(height > 0)) return 0;
+    return c.boxSizing === 'border-box' ? Math.max(0, height - px(c.borderTopWidth) - px(c.borderBottomWidth)) : height + px(c.paddingTop) + px(c.paddingBottom);
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
@@ -206,12 +223,16 @@
       scroll: { top: s.box.scrollTop, height: s.box.scrollHeight, client: s.box.clientHeight }, pad: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingBottom) || 0] };
   }
 
-  /* The card's view, from the page around it. */
+  /* The card's view, from the page around it: the log, and under the card what the bar holds and the button to the latest
+     message, whose height is read from its style as it is not laid out while it is hidden. */
   function viewNow(s) {
     const log = s.doc.getElementById('log');
     const bar = s.doc.getElementById('bottom');
+    const jump = s.doc.getElementById('toBottom');
     const win = s.doc.defaultView;
-    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, bar ? bar.offsetHeight : 0);
+    const padding = (c) => (parseFloat(c.paddingTop) || 0) + (parseFloat(c.paddingBottom) || 0);
+    const held = bar ? bar.clientHeight - padding(win.getComputedStyle(bar)) : 0;
+    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(held, jump ? innerOf(win.getComputedStyle(jump)) : 0));
   }
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
@@ -420,6 +441,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, viewOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, viewOf, underOf, innerOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
     rowState, rowWords, pageStep, lineStep, linesOf, paint };
 }));

@@ -205,6 +205,7 @@ const NEEDS = {
   'claude-model-menu-tab': [],
   'claude-hc-hover': [],
   'claude-map-model-name': [],
+  'claude-command-view': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

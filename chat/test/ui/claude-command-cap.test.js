@@ -6,7 +6,7 @@
 /*
  * A long command on a Claude Code or OpenCode request card, held as the Claude Code panel's new look holds one
  * (media/claude-command-cap.js and .css, the command's box in media/claude-look.css, the wiring in media/chat.js). The
- * card is given a view: the log's height and the 35px over it, at most the page's, less the bar under the log. The card
+ * card is given a view: the log's height and the 35px over it, at most the page's, less what is under the card. The card
  * is at most its room, the larger of 70% of the view and 36 lines (at most the view less 118px); the command's box at
  * most 40% of the view and 1.85 lines more, 40% once it scrolls, and a command up to half the view and 39px is first given
  * more room. A box that scrolls has a row under it: "N more lines ↓", "More ↓" for one line taller than two rows, "N
@@ -83,8 +83,8 @@ const TALL = { box: { top: 250.61, bottom: 455.94 }, area: { top: 213.61, bottom
 const lines42 = (scrolled) => Array.from({ length: 42 }, (_, k) => lineAt(256.61 - scrolled + k * LINE));
 const MANY = (scrolled = 0) => ({ box: { top: 250.61, bottom: 511.25 }, area: { top: 213.61, bottom: 770 }, lines: lines42(scrolled), scroll: { top: scrolled, height: 821, client: 259 }, pad: [5, 5], line: LINE, edge: 1 });
 
-test('the card\'s view is the log\'s height and the 35px over it, at most the page\'s, less the bar under the log', () => {
-  assert.equal(C.viewOf(864, 899, 132), 767, 'the panel\'s page: its 864px under a 35px head, its message box 132px');
+test('the card\'s view is the log\'s height and the 35px over it, at most the page\'s, less what is under the card', () => {
+  assert.equal(C.viewOf(864, 899, 132), 767, 'the panel\'s page: its 864px under a 35px head, 132px under its card');
   assert.equal(C.viewOf(864, 899, 135), 764);
   assert.equal(C.viewOf(500, 520, 100), 420, 'never more than the page');
   assert.equal(C.viewOf(40, 899, 135), 0, 'never under nothing');
@@ -295,18 +295,21 @@ test('the page loads the row\'s sheet after claude-look.css and its script befor
 /* ---------- on a stand-in page ---------- */
 
 /* A small page for paint(): elements with children, classes, attributes, a style, scroll measures and a box (`rect`);
-   the frame callbacks it is given are run by flush(). */
-function page({ innerHeight = 899, log = 864, bar = 135 } = {}) {
+   the frame callbacks it is given are run by flush(). Its bar under the log holds `held` inside a fade of 24px and 16px
+   under the message box, and its hidden button to the latest message is 28px high with a 1px edge, as on the page. */
+function page({ innerHeight = 899, log = 864, held = 109 } = {}) {
   const frames = [];
+  const ids = { log: { clientHeight: log }, bottom: { clientHeight: 24 + held + 16, offsetHeight: 24 + held + 16, own: { paddingTop: '24px', paddingBottom: '16px' } },
+    toBottom: { hidden: true, clientHeight: 0, own: { height: '28px', boxSizing: 'border-box', borderTopWidth: '1px', borderBottomWidth: '1px', paddingTop: '3px', paddingBottom: '3px' } } };
   const doc = {
     activeElement: null,
     createElement: (tag) => node(tag),
     createTreeWalker: () => ({ nextNode: () => null }),
-    getElementById: (id) => (id === 'log' ? { clientHeight: log } : id === 'bottom' ? { offsetHeight: bar } : null),
+    getElementById: (id) => ids[id] || null,
   };
   doc.defaultView = {
     innerHeight,
-    getComputedStyle: (e) => ({ lineHeight: `${LINE}px`, fontSize: e.mono ? '12.87px' : '13px', paddingTop: '5px', paddingBottom: '5px' }),
+    getComputedStyle: (e) => e.own || ({ lineHeight: `${LINE}px`, fontSize: e.mono ? '12.87px' : '13px', paddingTop: '5px', paddingBottom: '5px' }),
     requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
   };
   function node(tag, cls = '') {
