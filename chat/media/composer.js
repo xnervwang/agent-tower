@@ -639,6 +639,19 @@
     return { open: false, last: now };
   }
 
+  /* The ℹ button under the message box in Claude Code Plus's words, on every page. */
+  const INFO_TITLE = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, '
+    + 'their size, and the token mode';
+  /* How long a value of the information box says "copied" in its place once a click has copied it. */
+  const INFO_COPIED_MS = 900;
+  /* Where the information box goes, as Claude Code Plus places its own: its bottom 6px above the ℹ button, its left edge
+     at the button's but at least 8px inside the page on either side. `button` and `dock` are client rects, `width` the
+     box's and `view` the page's width; the place is the dock's { bottom, left } in pixels. */
+  function infoPlace(button, dock, width, view) {
+    const left = Math.max(8, Math.min(button.left, view - width - 8));
+    return { bottom: Math.round(dock.bottom - button.top + 6), left: Math.round(left - dock.left) };
+  }
+
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
      new request, 'done' for a turn going idle. Null otherwise, and for the first head after a reset. */
   /* A turn started only by another conversation's message or a scheduled prompt ends without a chime (`byMessage`), as
@@ -1235,5 +1248,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
 }));

@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
 const HOME = require('../../media/codex-home.js');
+const C = require('../../media/composer.js');
 const ENGINE = require('../../../src/engines/codex/effort-pick.js');
 const sidebarMod = require('../../src/host/chat-sidebar');
 
@@ -84,18 +85,30 @@ test('the home page: IDE context only while it is on, and "/" with Goal, IDE con
 
 test('the home page\'s information and chime buttons, after the approval mode, as a conversation\'s page has them', () => {
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
-  assert.match(html, /<button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"><\/button><button id="homeInfo" class="home-tool" type="button" title="About this conversation" aria-label="About this conversation" hidden>&#8505;<\/button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;<\/button>/);
+  const tag = `<button id="homeInfo" class="home-tool" type="button" title="${C.INFO_TITLE}" aria-label="${C.INFO_TITLE}" hidden>&#8505;</button>`;
+  assert.ok(html.includes(`<button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button>${tag}<button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button>`),
+    "Claude Code Plus's words on the information button");
   assert.match(html, /<div id="homeInfoBox" role="dialog" hidden><\/div><\/form>/);
   assert.match(html, /#homeSound\.muted \{ opacity: 0\.45; text-decoration: line-through; \}/);
   const kit = fs.readFileSync(path.join(ROOT, 'media', 'kit.js'), 'utf8');
   assert.ok(html.includes(`<script nonce="n0nce">${kit}</script>`), 'the kit, whose chime the chime button plays as the chimes come back on');
   assert.match(html, /kit: \(\) => window\.agentTowerKit \}\)/);
-  assert.deepEqual(HOME.INFO_ROWS, [{ label: 'Thread', value: 'no conversation started in this page yet' }], 'no conversation is started on the home page yet');
+  assert.deepEqual(HOME.INFO_ROWS, [{ label: 'Session', value: 'no session id yet' }], "no conversation is started on the home page yet: Claude Code Plus's words for it");
+  assert.equal(HOME.INFO_TITLE, C.INFO_TITLE);
   assert.deepEqual([HOME.chimeTitle(true), HOME.chimeTitle(false)], ['Chimes when a turn ends or Codex waits for you. Click to mute.', 'Chimes are muted. Click to turn them on.']);
+  for (const [b, f, w, v] of [[{ left: 100, top: 860 }, { left: 20, bottom: 900 }, 422, 1200], [{ left: 200, top: 700 }, { left: 10, bottom: 760 }, 422, 300]]) {
+    assert.deepEqual(HOME.infoPlace(b, f, w, v), C.infoPlace(b, f, w, v), "placed as a conversation's box");
+  }
+  assert.match(html, /#homeInfoBox \{ position: absolute; bottom: calc\(100% \+ 6px\); z-index: 10; width: 400px; max-width: calc\(100vw - 32px\); box-sizing: content-box; padding: 8px 10px; font-size: 11px; line-height: 1\.5;/);
+  assert.match(html, /\.home-info-label \{ flex: 0 0 72px;/);
+  assert.match(html, /\.home-info-value\.copied \{ opacity: 0\.6; \}/);
+  assert.doesNotMatch(html, /home-info-all/, 'no Copy all');
   const own = read('media', 'codex-home.js');
   assert.match(own, /api\.postMessage\(\{ type: 'homeSound', on: s\.on \}\);/);
   assert.match(own, /if \(s\.on && kit && typeof kit\.chime === 'function'\) \{ try \{ kit\.chime\('done'\); \}/);
-  assert.match(own, /api\.postMessage\(\{ type: 'homeCopy', text \}\);/);
+  assert.match(own, /api\.postMessage\(\{ type: 'homeCopy', text \}\);\n\s*b\.textContent = 'copied';\n\s*b\.classList\.add\('copied'\);\n\s*setTimeout\(\(\) => \{ b\.classList\.remove\('copied'\); b\.textContent = text; \}, INFO_COPIED_MS\);/,
+    "a copied value says so in its place, as a conversation's box");
+  assert.equal(HOME.INFO_COPIED_MS, C.INFO_COPIED_MS);
   assert.match(own, /if \(m\.type === 'homeTools' && H\.codex\) \{ toolsFrom\(m\); paint\(\); return true; \}/);
 });
 

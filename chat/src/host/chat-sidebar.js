@@ -75,7 +75,8 @@ const SETTINGS = 'Settings';
 const ADD = 'Add files and more';
 const CLEAR_GOAL = 'Clear goal';
 const GOAL_WORD = 'Goal';
-const INFO = 'About this conversation';
+/* The information button's name, as on a conversation's page. */
+const INFO = require('../../media/composer.js').INFO_TITLE;
 /* The page files Codex's home page runs, embedded in the page: it loads no file of its own. */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 let embedded = null;
@@ -274,13 +275,11 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #homeToolsLine[hidden] { display: none; }
 #home.codex.home-two-lines #homeTools { padding-bottom: 0; }
 #home.codex.home-two-lines #start { bottom: 35px; }
-#homeInfoBox { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 10; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; padding: 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 6px; background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--vscode-foreground)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0,0,0,.35)); }
-.home-info-row { display: flex; gap: 8px; text-align: left; border: 1px solid transparent; border-radius: 3px; padding: 2px 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
-.home-info-row:hover { background: var(--vscode-list-hoverBackground); }
-.home-info-row.copied { border-color: var(--vscode-focusBorder); }
-.home-info-label { flex: none; width: 6em; color: var(--vscode-descriptionForeground); }
-.home-info-value { min-width: 0; overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family, monospace); font-size: 0.92em; }
-.home-info-all { align-self: flex-end; margin-top: 4px; border: none; border-radius: 2px; padding: 2px 8px; font: inherit; cursor: pointer; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+#homeInfoBox { position: absolute; bottom: calc(100% + 6px); z-index: 10; width: 400px; max-width: calc(100vw - 32px); box-sizing: content-box; padding: 8px 10px; font-size: 11px; line-height: 1.5; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 5px; background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--vscode-foreground)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0,0,0,.35)); }
+.home-info-row { display: flex; align-items: baseline; gap: 10px; padding: 2px 0; }
+.home-info-label { flex: 0 0 72px; color: var(--vscode-descriptionForeground); }
+.home-info-value { flex: 1 1 auto; min-width: 0; padding: 0; border: none; border-radius: 0; background: none; color: inherit; font: inherit; font-family: var(--vscode-editor-font-family, monospace); text-align: left; word-break: break-all; cursor: pointer; }
+.home-info-value.copied { opacity: 0.6; }
 /* As Codex's composer: the model and IDE context each in a box that keeps the room its words need while the row has it,
    and gives it up once it has not, when the button shows only its icon (its 1px slot then has none of its own); the
    approval mode only its icon while the page is no wider than 472px, where the footer of Codex's home page composer is

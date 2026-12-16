@@ -8701,25 +8701,27 @@
 
   /* ---------- the info box ---------- */
 
+  /* As Claude Code Plus's box, on every page: a line for each row, its label and its value, the value copied with a
+     click and saying "copied" in its place for a moment; 6px above the ℹ button (C.infoPlace). */
   function closeInfo() { infoBox.hidden = true; infoBox.replaceChildren(); }
   function showInfo(m) {
-    const rows = CH ? CH.infoRows(m.rows) : Array.isArray(m.rows) ? m.rows : [];
+    const rows = Array.isArray(m.rows) ? m.rows : [];
     const box = [];
     if (m.error) box.push(el('div', 'info-error', m.error));
     for (const r of rows) {
-      const row = el('button', 'info-row');
-      row.type = 'button';
-      row.title = 'Click to copy';
-      row.dataset.copy = r.value;
-      row.append(el('span', 'info-label', r.label), el('span', 'info-value', r.value || '-'));
+      const value = el('button', 'info-value', r.value || '-');
+      value.type = 'button';
+      value.title = 'Click to copy';
+      value.dataset.copy = r.value;
+      const row = el('div', 'info-row');
+      row.append(el('span', 'info-label', r.label), value);
       box.push(row);
     }
-    const all = el('button', 'secondary info-all', 'Copy all');
-    all.type = 'button';
-    all.dataset.copy = rows.map((r) => `${r.label}: ${r.value}`).join('\n');
-    box.push(all);
     infoBox.replaceChildren(...box);
     infoBox.hidden = false;
+    const at = C.infoPlace(infoBtn.getBoundingClientRect(), dock.getBoundingClientRect(), infoBox.offsetWidth, window.innerWidth);
+    infoBox.style.bottom = `${at.bottom}px`;
+    infoBox.style.left = `${at.left}px`;
   }
   infoBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -8731,10 +8733,9 @@
     const b = e.target.closest('button[data-copy]');
     if (!b) return;
     api.postMessage({ type: 'copy', text: b.dataset.copy });
-    const was = b.classList.contains('info-all') ? b.textContent : null;
+    b.textContent = 'copied';
     b.classList.add('copied');
-    if (was) b.textContent = 'Copied';
-    setTimeout(() => { b.classList.remove('copied'); if (was) b.textContent = was; }, 1200);
+    setTimeout(() => { b.classList.remove('copied'); b.textContent = b.dataset.copy || '-'; }, C.INFO_COPIED_MS);
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();

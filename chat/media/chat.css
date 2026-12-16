@@ -4656,56 +4656,48 @@ body.vscode-high-contrast .menu-item.active {
   padding: 0;
 }
 
+/* Claude Code Plus's box: 400px of 11px text, 6px above the ℹ button (the page sets its bottom and left as it opens). */
 #infoBox {
   position: absolute;
   bottom: calc(100% + 6px);
   z-index: 20;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 8px;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  box-sizing: content-box;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.5;
   background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   border: 1px solid var(--at-float-border);
-  border-radius: 6px;
+  border-radius: 5px;
   box-shadow: var(--at-float-shadow);
-}
-#infoBox {
-  right: 0;
-  width: min(560px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 .info-error {
   color: var(--vscode-errorForeground);
 }
 .info-row {
   display: flex;
-  gap: 8px;
-  text-align: left;
-  border: 1px solid transparent;
-  padding: 2px 4px;
-}
-.info-row:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-.info-row.copied {
-  border-color: var(--vscode-focusBorder);
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 0;
 }
 .info-label {
-  flex: none;
-  width: 9em;
+  flex: 0 0 72px;
   color: var(--muted);
 }
 .info-value {
+  flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
+  padding: 0;
+  border-radius: 0;
+  text-align: left;
+  word-break: break-all;
   font-family: var(--mono);
-  font-size: 0.92em;
+  cursor: pointer;
 }
-.info-all {
-  align-self: flex-end;
-  margin-top: 4px;
+.info-value.copied {
+  opacity: 0.6;
 }
 
 /* The subagent filter's menu, drawn as the model popup, 4px above its pill and with its right edge at the pill's (the
