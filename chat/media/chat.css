@@ -267,7 +267,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 /* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's mark and
    its name in large serif letters, in the text's colour, on a Claude Code page the mark in Claude's orange. */
 #welcome .wordmark {
-  --wordmark: 26px;
+  --wordmark: 24px;
   display: flex;
   align-items: center;
   gap: calc(var(--wordmark) * 0.3);
@@ -298,7 +298,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 #welcome:has(> #learn:not([hidden])) .wordmark {
-  --wordmark: 18px;
+  --wordmark: 17px;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
    not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on

@@ -115,5 +115,5 @@ test('a click on a row opens that conversation', () => {
 
 test("Learn Claude Code, while it shows, takes the place of the line and the list under a smaller wordmark, as on the Claude Code panel", () => {
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
-  assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.wordmark \{\n\s*--wordmark: 18px;\n\}/);
+  assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.wordmark \{\n\s*--wordmark: 17px;\n\}/);
 });
