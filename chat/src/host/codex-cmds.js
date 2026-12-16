@@ -435,14 +435,16 @@ function createCodexCmds(deps) {
    * OpenAI sign-in: Codex's own sign-in with ChatGPT or a device code, whose page opens in the browser, or with an API
    * key, which Codex keeps (src/engines/codex/sign-in.js). Its 'envKey' gets the key OPENAI_API_KEY holds, as Codex's
    * page fills its box with it; 'accepted' keeps that the step after a sign-in was seen, for each way of signing in,
-   * as Codex's page shows it once.
+   * as Codex's page shows it once. The ChatGPT sign-in's pending state carries its URL, which the page shows to copy;
+   * a sign-in that fails comes back to the page as an idle state with the reason in `error`, which the page shows over
+   * its question, and in no note besides.
    */
   const SIGNED_KEY = `${brand.prefix}.codexSignInSeen`;
   const seenKinds = () => { try { const v = deps.memo && typeof deps.memo.get === 'function' ? deps.memo.get(SIGNED_KEY, []) : []; return Array.isArray(v) ? v.filter((k) => k === 'chatgpt' || k === 'apiKey') : []; } catch (_) { return []; } };
   /* The sign-in begun here and not ended: { loginId, kind }. */
   let signing = null;
   const openUrl = (url) => { if (/^https:\/\/\S+$/i.test(url) && url.length <= 8000) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch((err) => log(`codex commands: opening ${url.split('?')[0]}: ${(err && err.message) || err}`)); };
-  const failedSay = (err) => ({ type: 'homeToast', text: `Sign-in failed: ${String((err && err.message) || err || 'Unknown error').slice(0, 300)}` });
+  const failedState = (err) => ({ type: 'homeSignInState', state: 'idle', error: `Sign-in failed: ${String((err && err.message) || err || 'Unknown error').slice(0, 300)}` });
   async function homeSignIn(m) {
     const e = codexEngine();
     const how = String((m && m.how) || '');
@@ -475,8 +477,7 @@ function createCodexCmds(deps) {
         signing = null;
         return { type: 'homeSignInState', state: 'done', kind: 'apiKey', accepted: seenKinds() };
       } catch (err) {
-        homeSays({ type: 'homeSignInState', state: 'idle' });
-        return failedSay(err);
+        return failedState(err);
       }
     }
     if (how === 'chatgpt' || how === 'deviceCode') {
@@ -484,12 +485,11 @@ function createCodexCmds(deps) {
         const r = await e.signInStart({ how });
         signing = { loginId: String(r.loginId || ''), kind: 'chatgpt' };
         openUrl(String(r.url || ''));
-        return how === 'chatgpt' ? { type: 'homeSignInState', state: 'pending', loginId: signing.loginId }
+        return how === 'chatgpt' ? { type: 'homeSignInState', state: 'pending', loginId: signing.loginId, url: String(r.url || '') }
           : { type: 'homeSignInState', state: 'device', loginId: signing.loginId, userCode: String(r.userCode || ''), url: String(r.url || '') };
       } catch (err) {
         signing = null;
-        homeSays({ type: 'homeSignInState', state: 'idle' });
-        return failedSay(err);
+        return failedState(err);
       }
     }
     return null;
@@ -507,7 +507,7 @@ function createCodexCmds(deps) {
         if (mine) {
           signing = null;
           if (c.success) homeSays({ type: 'homeSignInState', state: 'done', kind: 'chatgpt', accepted: seenKinds() });
-          else { homeSays({ type: 'homeSignInState', state: 'idle' }); if (c.error) homeSays(failedSay(c.error)); }
+          else homeSays(c.error ? failedState(c.error) : { type: 'homeSignInState', state: 'idle' });
         } else if (c && c.success && !signing && deps.sidebar && typeof deps.sidebar.refreshHome === 'function') deps.sidebar.refreshHome();
       });
       if (signSub && typeof signSub.dispose === 'function') subs.push(signSub);

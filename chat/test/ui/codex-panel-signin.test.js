@@ -253,3 +253,82 @@ test('the page shows only while the host says Codex wants a sign-in', () => {
   part.onMessage({ type: 'homeCodex', on: false });
   assert.equal(box().hidden, true, 'another agent\'s home page has none');
 });
+
+/* ---- the host's side (src/host/codex-cmds.js homeAsk's homeSignIn) ---- */
+
+const cmds = require('../../src/host/codex-cmds');
+class Emitter {
+  constructor() { this.fns = new Set(); this.event = (fn) => { this.fns.add(fn); return { dispose: () => this.fns.delete(fn) }; }; }
+  fire(v) { for (const fn of [...this.fns]) fn(v); }
+  dispose() { this.fns.clear(); }
+}
+/* A Codex engine that wants a sign-in; `startFails` makes its sign-in fail to start. */
+function engineFor({ startFails = '' } = {}) {
+  const ends = new Emitter();
+  return {
+    ends,
+    newConversationMode: async () => ({ mode: 'ask', modes: [{ value: 'ask', name: 'Ask for approval', description: '' }] }),
+    signInState: async () => ({ needed: true, channel: 'Codex' }),
+    signInStart: async (o) => {
+      if (startFails) throw new Error(startFails);
+      return o.how === 'chatgpt' ? { loginId: 'l1', url: 'https://auth.openai.com/oauth/authorize?x=1' } : { loginId: 'l2', url: 'https://auth.openai.com/codex/device', userCode: 'ABCD-1234' };
+    },
+    signInCancel: async () => true,
+    signInApiKey: async (o) => { if (o.apiKey === 'sk-bad') throw new Error('invalid key'); return {}; },
+    onDidChangeSignIn: ends.event,
+  };
+}
+function hostWith(engine) {
+  const told = [];
+  const vscode = {
+    EventEmitter: Emitter, Uri: { file: (p) => ({ fsPath: p }), parse: (s) => s },
+    env: { openExternal: async () => true, clipboard: { writeText: async () => {} } },
+    commands: { registerCommand: () => ({ dispose() {} }), executeCommand: async () => {} },
+    window: { tabGroups: { activeTabGroup: { activeTab: undefined }, onDidChangeTabs: () => ({ dispose() {} }) } },
+    workspace: { isTrusted: true, workspaceFolders: [{ uri: { fsPath: '/w' } }], getConfiguration: () => ({ get: (k, d) => d }), onDidChangeConfiguration: () => ({ dispose() {} }) },
+  };
+  const memo = new Map();
+  const c = cmds.createCodexCmds({
+    vscode, log: () => {}, sidebar: { current: () => '', onDidChangeLook: () => ({ dispose() {} }), tellHomePage: (m) => { told.push(m); return true; }, refreshHome: () => {} },
+    newConversationId: async () => 'cx-1', manager: { has: () => false, onDidChange: new Emitter().event },
+    deliver: () => {}, toFrontChat: async () => true, refsOfFiles: () => ({ refs: [], note: '' }),
+    isChatTab: () => false, sessionOfUri: () => '', engineOf: () => 'codex', codexFound: () => true,
+    newEngine: () => 'codex', codexEngine: () => engine, conversationOf: () => null,
+    memo: { get: (k, d) => (memo.has(k) ? memo.get(k) : d), update: async (k, v) => { memo.set(k, v); } },
+  });
+  return { c, told };
+}
+
+test('the host gives the page the ChatGPT sign-in\'s URL with its pending state, so the page shows "Continue in browser"', async () => {
+  const h = hostWith(engineFor());
+  assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'chatgpt' }),
+    { type: 'homeSignInState', state: 'pending', loginId: 'l1', url: 'https://auth.openai.com/oauth/authorize?x=1' });
+  h.c.dispose();
+});
+
+test('a sign-in begun on the page that fails tells the page why in its state, and no note says it again', async () => {
+  const e = engineFor();
+  const h = hostWith(e);
+  await h.c.home();
+  await h.c.homeAsk({ type: 'homeSignIn', how: 'chatgpt' });
+  const before = h.told.length;
+  e.ends.fire({ channel: 'Codex', loginId: 'l1', success: false, error: 'access_denied' });
+  assert.deepEqual(h.told.slice(before), [{ type: 'homeSignInState', state: 'idle', error: 'Sign-in failed: access_denied' }], 'Codex ending it unsuccessfully');
+  await h.c.homeAsk({ type: 'homeSignIn', how: 'chatgpt' });
+  const again = h.told.length;
+  e.ends.fire({ channel: 'Codex', loginId: 'l1', success: false, error: '' });
+  assert.deepEqual(h.told.slice(again), [{ type: 'homeSignInState', state: 'idle' }], 'no reason, nothing to say');
+  const told = h.told.length;
+  assert.deepEqual(await h.c.homeAsk({ type: 'homeSignIn', how: 'apiKey', apiKey: 'sk-bad' }),
+    { type: 'homeSignInState', state: 'idle', error: 'Sign-in failed: invalid key' }, 'a key Codex turns down');
+  assert.deepEqual(h.told.slice(told), [], 'and nothing else told');
+  h.c.dispose();
+
+  const stuck = hostWith(engineFor({ startFails: 'port 1455 is in use' }));
+  for (const how of ['chatgpt', 'deviceCode']) {
+    assert.deepEqual(await stuck.c.homeAsk({ type: 'homeSignIn', how }),
+      { type: 'homeSignInState', state: 'idle', error: 'Sign-in failed: port 1455 is in use' }, `${how} that cannot start`);
+  }
+  assert.deepEqual(stuck.told, [], 'and nothing else told');
+  stuck.c.dispose();
+});
