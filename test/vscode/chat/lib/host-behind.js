@@ -66,21 +66,23 @@ async function run(t) {
   await list.show();
   const red = await list.wait((r) => (list.find(r, id) || {}).dot === 'red', 30000);
   check(!!red, 'its row in the session list has the red dot of a conversation that waits for the user', red && list.find(red, id));
-  await list.sl.locator('.sl-chip[data-chip="needs"]').click();
+  await list.choose('needs');
   const needs = await list.wait((r) => r.some((x) => x.id === id && x.shown && x.section !== 'closed'), 10000);
-  const count = await list.sl.evaluate(() => Number((document.querySelector('.sl-chip[data-chip="needs"] .sl-chip-n') || {}).textContent || 0)).catch(() => 0);
-  check(!!needs && count >= 1, 'the Needs you chip keeps it, and counts it', { count, rows: needs && needs.filter((x) => x.shown).map((x) => x.title) });
+  const count = await list.count('needs');
+  await list.done();
+  check(!!needs && count >= 1, 'Needs input in the filter menu keeps it, and counts it', { count, rows: needs && needs.filter((x) => x.shown).map((x) => x.title) });
   /* The number Agent Tower's status bar entry gives for the conversations that need the user, 0 without the entry. */
   const needing = () => page.evaluate(() => {
     const item = [...document.querySelectorAll('.statusbar-item')].find((e) => /\d+ conversations? needs? you/.test(e.textContent));
     return item ? Number((/(\d+)/.exec(item.textContent) || [])[1]) : 0;
   });
   const n = await until(async () => (await needing()) || null, 20000) || 0;
-  check(n >= 1, 'the status bar says conversations need the user', { status: n, chip: count });
+  check(n >= 1, 'the status bar says conversations need the user', { status: n, menu: count });
   await list.away();
   await shot('hb1-behind-needs-you', { features: ['restored tab waiting'],
-    expect: `The session list in the side bar with the Needs you chip chosen: the row "${FIRST}" with a red dot, among any other conversation that needs the user. In the editor area the chat tab in front shows another conversation's empty page (the logo, "What to do first? Ask about this codebase or we can start writing code." and its recent conversations); the tab of "${FIRST}" is beside it, not in front, named after its resource (it may read "New conversation" with its id). The status bar at the bottom has an entry "<n> conversation(s) need(s) you", n being 1 or more.` });
-  await list.sl.locator('.sl-chip[data-chip="all"]').click();
+    expect: `The session list in the side bar with Needs input ticked in its filter menu: the row "${FIRST}" with a red dot, among any other conversation that needs the user. In the editor area the chat tab in front shows another conversation's empty page (the logo, "What to do first? Ask about this codebase or we can start writing code." and its recent conversations); the tab of "${FIRST}" is beside it, not in front, named after its resource (it may read "New conversation" with its id). The status bar at the bottom has an entry "<n> conversation(s) need(s) you", n being 1 or more.` });
+  await list.choose('needs');
+  await list.done();
 
   // B5. Clicked, its tab shows the request, and answering it ends the turn.
   await front(`agenttowerchat-session:/${id}`);

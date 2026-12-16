@@ -2603,6 +2603,25 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      is left. */
   const slClose = async () => { for (let i = 0; i < 4 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape'); };
   const slItem = (label, sub = false) => sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
+  /* The filter button's menu. slChoose() opens it unless it is open, then ticks or unticks each choice named: 'active',
+     'needs', 'working', 'completed', 'open', 'closed' or 'pinned'. slChoices() reads each choice's count and tick while it
+     is open. slUnfilter() unticks them all and closes it. slFilterCounts() gives the counts the menu shows with every
+     agent shown, from the page's own filterCounts() over the rows drawn, without opening it. */
+  const slChoose = async (...ks) => {
+    if (!await sl.evaluate(() => !!document.querySelector('.sl-ctx-filter'))) await sl.locator('.sl-tools .sl-tool').click();
+    for (const k of ks) await sl.locator(`.sl-ctx-filter [data-filter="${k}"]`).click();
+  };
+  const slChoices = () => until(() => sl.evaluate(() => {
+    const items = [...document.querySelectorAll('.sl-ctx-filter [data-filter]')];
+    return items.length ? Object.fromEntries(items.map((b) => [b.dataset.filter, { n: Number(b.querySelector('.sl-ctx-count').textContent), on: b.getAttribute('aria-checked') === 'true' }])) : null;
+  }), 5000, 200);
+  const slUnfilter = async () => {
+    await slChoose();
+    const on = Object.entries(await slChoices() || {}).filter(([, c]) => c.on).map(([k]) => k);
+    if (on.length) await slChoose(...on);
+    await slClose();
+  };
+  const slFilterCounts = () => sl.evaluate(() => filterCounts([...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].map((r) => r._row), () => true));
   const slAct = async (title, act, section) => { const r = slRowLoc(title, section); await r.hover(); await r.locator(`.sl-act[data-act="${act}"]`).click(); await page.mouse.move(5, 5); };
   const slHover = () => sl.evaluate(() => { const h = document.querySelector('.sl-hover'); return h && !h.classList.contains('sl-hidden') ? h.textContent : ''; });
   /* Compares each solid dot's ring with what lies under the dot, top layer first: the row's own background, its
@@ -2670,7 +2689,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   }, [SESSIONS_ENTRY, PLAN_ENTRY]);
   const barShown = () => until(barEntries, 15000, 200);
   /* The four places that count the conversations needing the user: the status bar entry, the Conversations tab's badge in
-     the panel, the session list's Needs you chip and its container's badge in the activity bar. */
+     the panel, the session list's Needs input count in its filter menu (`chip`, read without opening the menu, see
+     slFilterCounts) and its container's badge in the activity bar. */
   const needCounts = async () => {
     const badges = await page.evaluate((re) => {
       const tab = [...document.querySelectorAll('.part.panel .composite-bar .action-item')].find((x) => /Conversations/.test(x.innerText || x.getAttribute('aria-label') || ''));
@@ -2678,7 +2698,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const n = (a) => { const b = a && a.querySelector('.badge-content'); return b && b.offsetParent ? Number(b.innerText.trim()) || 0 : 0; };
       return { tab: n(tab), bar: n(bar) };
     }, SESSIONS_ENTRY);
-    const chip = sl ? await sl.evaluate(() => { const c = document.querySelector('.sl-chip[data-chip="needs"]'); return c ? Number(c.lastChild.textContent) : -1; }).catch(() => -1) : -1;
+    const chip = sl ? await slFilterCounts().then((c) => c.needs).catch(() => -1) : -1;
     return { status: await bell(), tab: badges.tab, chip, bar: badges.bar };
   };
   const sameCount = (c) => !!c && c.status === c.chip && c.tab === c.chip && c.bar === c.chip;
@@ -2771,9 +2791,22 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const ungrouped = rows.filter((r) => r.section === 'ungrouped').map((r) => r.title);
     check(sameList(ungrouped, [SLT.run, SLT.ocTerm, SLT.other, SLT.cc, SLT.bg, SLT.oc, SLT.perm, SLT.ask, SLT.askrun, SLT.unread, SLT.quiet, SLT.ccStop, SLT.weeks, SLT.month]),
       'Ungrouped lists the conversations open here, in a terminal and in another window first, then the closed ones by last message, whatever their agent and whether they run', ungrouped);
-    const chips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
-    check(chips.needs === 3 && chips.running === 5 && chips.open === 1 && chips.pinned === 0,
-      'the chips count both red dots for Needs you, the five running for Running, the one open here for Open, and none for Pinned', chips);
+    /* What the menu should count, from the rows as drawn: each conversation once, out of Recently closed and Archived. */
+    const drawn = await sl.evaluate(() => {
+      const rows = new Map();
+      for (const r of document.querySelectorAll('.sl-section:not([data-key="closed"]):not([data-key="archived"]) .sl-row')) rows.set(r.dataset.key, r);
+      const list = [...rows.values()];
+      return { all: list.length, dots: list.filter((r) => r.dataset.dot !== 'none').length,
+        quietUnread: list.filter((r) => r.dataset.dot === 'none' && !!r.querySelector('.sl-mail .sl-unread')).length };
+    });
+    await slChoose();
+    const menu = await slChoices();
+    await slClose();
+    check(!!menu && menu.needs.n === 3 && menu.working.n === 4 && menu.needs.n + menu.working.n + menu.completed.n === drawn.all
+      && menu.open.n === 1 && menu.open.n + menu.closed.n === drawn.all && menu.pinned.n === 0 && menu.active.n === drawn.dots + drawn.quietUnread
+      && Object.values(menu).every((x) => !x.on),
+    'the filter menu counts both red dots for Needs input, the other four running for Working, the rest for Completed, the one open here for Open and the rest for Closed, none for Pinned, and for Active every row with a dot or an envelope; nothing is ticked',
+    { menu, drawn });
     /* The Conversations tab's badge is read from the panel's tab bar. The tab is in that bar only while the panel is open,
        and other tabs can push it into the bar's overflow unless it is the tab shown. A run that starts with these steps
        has not shown it yet. */
@@ -2781,7 +2814,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(500);
     await showSessions('agentTower.sessions');
     const four = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
-    check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, the same as the Needs you chip', four);
+    check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, the same as Needs input in the list\'s filter menu', four);
     /* The attention file of a window of another project: a conversation its session list counts, and a wait that no
        session list has. Both add to the status bar and the Conversations tab's badge only. */
     const awayFile = path.join(profile.shared, 'attention', `${Date.now().toString(36)}-0f0f0f0f.json`);
@@ -2793,7 +2826,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         unseen: false, lastActiveAt: Date.now() - 60e3, waitingFor: { kind: 'permission', tool: 'Bash' } }] }));
     const more = await until(async () => { const c = await needCounts(); return c.status === 5 && c.tab === 5 && c.chip === 3 && c.bar === 3 && c; }, 15000, 300) || await needCounts();
     check(more.status === 5 && more.tab === 5 && more.chip === 3 && more.bar === 3,
-      'another project\'s conversations needing the user make the status bar and the Conversations tab\'s badge say 5, and Needs you and its badge stay at 3', more);
+      'another project\'s conversations needing the user make the status bar and the Conversations tab\'s badge say 5, and Needs input in the list\'s filter menu and the list\'s badge stay at 3', more);
     await toastWith('Approve the schema migration', 8000);
     await clearToasts();
     const awayTip = await hoverText(entryLoc('conversations'));
@@ -2815,7 +2848,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
@@ -2846,7 +2879,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'the envelopes of unread rows stand in one column right before the times, whatever the title, and the times of all rows end at the same place at the right', mails);
     check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
       'and the icons of the two rows open somewhere else stay in one column, whether or not the row has an envelope', mails);
-    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips partly or wholly out of view. No row is hovered or picked from the keyboard (the blue-tinted row is the one open in this window). ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope just before the time, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal is right above that two-windows icon. Every row's time ends at the same place at the right.` },
+    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the filter button partly or wholly out of view. No row is hovered or picked from the keyboard (the blue-tinted row is the one open in this window). ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope just before the time, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal is right above that two-windows icon. Every row's time ends at the same place at the right.` },
       sidebarBox());
     await Promise.all([patch('sl-other', { unseen: false }), patch('sl-bg', { unseen: false })]);
     await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
@@ -2875,7 +2908,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const crownMarks = (await slMarkStates()).filter((s) => [SLT.run, SLT.cc, SLT.oc].includes(s.title));
     check(crownMarks.length === 3 && !slMarkFaults(crownMarks).length,
       'and a title before a crown is cut short only where the title and the crown together do not fit beside the time', crownMarks);
-    await look('sessions-supervisors', { expect: 'The list in the side bar, scrolled back to the top, with the New bar and the chips in view. Three rows have a small yellow crown (a filled crown with three points over a short line) right after the title: Fix the sessions page filter with the Codex logo, A Claude Code conversation with the Claude Code logo and An OpenCode conversation with the OpenCode logo. No other row has a crown. Each crown sits on its title\'s line, does not cover the title or the time, and is easy to see against the row. Where a title is cut short, its ellipsis is followed by a small gap, no wider than a letter or two, and then the crown; the gap between the crown and the time is kept for the time\'s longest form, as on the rows without a crown.' },
+    await look('sessions-supervisors', { expect: 'The list in the side bar, scrolled back to the top, with the New bar and the filter button in view. Three rows have a small yellow crown (a filled crown with three points over a short line) right after the title: Fix the sessions page filter with the Codex logo, A Claude Code conversation with the Claude Code logo and An OpenCode conversation with the OpenCode logo. No other row has a crown. Each crown sits on its title\'s line, does not cover the title or the time, and is easy to see against the row. Where a title is cut short, its ellipsis is followed by a small gap, no wider than a letter or two, and then the crown; the gap between the crown and the time is kept for the time\'s longest form, as on the rows without a crown.' },
       sidebarBox());
     await crowned(false);
     check(!!await until(async () => (await crowns()).length === 0, 15000, 300), 'and once the sources report steward false again, no row has a crown', await crowns());
@@ -3468,15 +3501,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await until(() => sl.evaluate((ts) => [...document.querySelectorAll('.sl-row')].filter((x) => ts.includes(x.querySelector('.sl-title').textContent))
       .every((r) => getComputedStyle(r.querySelector('.sl-mail')).display === 'none'), [SLT.quiet, SLT.month, SLT.weeks]), 8000, 300),
     'and once it is read, no pinned row keeps room for an envelope');
-    await sl.locator('.sl-chip[data-chip="pinned"]').click();
+    await slChoose('pinned');
     const pinnedOnly = await slWait((r) => sameList(r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(), [SLT.quiet, SLT.month, SLT.weeks].sort()) && r);
-    const pinChip = await sl.evaluate(() => { const c = [...document.querySelectorAll('.sl-chip')]; const p = c.find((x) => x.dataset.chip === 'pinned');
-      return { last: c[c.length - 1] === p, after: c.indexOf(p) === c.findIndex((x) => x.dataset.chip === 'needs') + 1, n: p ? Number(p.lastChild.textContent) : -1, on: !!p && p.classList.contains('sl-on') }; });
-    check(!!pinnedOnly && pinChip.last && pinChip.after && pinChip.n === 3 && pinChip.on,
-      'the Pinned chip, after Needs you, keeps only the pinned conversations and counts 3', { pinChip, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
+    const pinChoice = await slChoices();
+    const pinLast = await sl.evaluate(() => { const b = [...document.querySelectorAll('.sl-ctx-filter [data-filter]')]; return b.length > 0 && b[b.length - 1].dataset.filter === 'pinned'; });
+    check(!!pinnedOnly && pinLast && !!pinChoice && pinChoice.pinned.n === 3 && pinChoice.pinned.on && Object.entries(pinChoice).every(([k, c]) => c.on === (k === 'pinned')),
+      'Pinned, the last choice of the filter menu, keeps only the pinned conversations and counts 3', { pinChoice, pinLast, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
     await slAway();
-    await look('sessions-pinned-filter', { expect: 'Under the New bar the chips All, Open, Running, Needs you and Pinned, each with its count; Pinned is chosen: it has the button colour and reads 3. The list below holds only these three, in any order: Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
-    await sl.locator('.sl-chip[data-chip="all"]').click();
+    await look('sessions-pinned-filter', { expect: 'The filter menu open at the top right of the list, under the filter button: Active, a line, the heading Status over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned. Each choice has a square box at its start and its count at its end. Only Pinned is ticked: its box is filled in the button colour with a light tick, and its count reads 3. Beside and below the menu the list holds only these three, in any order: Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
+    await slUnfilter();
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });
     await slAct(SLT.unread, 'rename');
@@ -3741,7 +3774,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const edges = await slLabelEdges();
     check(inLine(edges) && edges.some((e) => e.icon && e.key === slGroup) && edges.some((e) => !e.icon && e.key === 'ungrouped') && edges.some((e) => !e.icon && e.key === 'archived'),
       'the label of each section header starts at the same place, after a group\'s folder icon and after a blank of the same width on Ungrouped and Archived', edges);
-    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the chips and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it and perhaps ARCHIVED below that; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so PLUGINS, UNGROUPED and ARCHIVED begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
+    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the filter button and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it and perhaps ARCHIVED below that; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so PLUGINS, UNGROUPED and ARCHIVED begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
@@ -3998,59 +4031,102 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await page.keyboard.type('archive');
     const found = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length >= 2 && s.every((x) => /archive/i.test(x.title)); });
     check(!!found, 'Search keeps only the conversations whose title matches', found && found.filter((x) => x.shown).map((x) => x.title));
-    const searchChips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
-    check(searchChips.all === 2, 'while the search is on, the chip All counts the two conversations left', searchChips);
     const kept = (found || []).find((x) => x.shown && x.section === 'ungrouped');
-    await look('sessions-search', { expect: `A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED, which is open. The chip All reads 2, and the other chips count only those two conversations.` }, sidebarBox());
+    await look('sessions-search', { expect: `A search box under the filter button holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED, which is open.` }, sidebarBox());
+    await slChoose();
+    const searching = await slChoices();
+    await slClose();
+    const unsearched = await slFilterCounts();
+    check(!!searching && Object.keys(unsearched).every((k) => searching[k].n === unsearched[k]),
+      'while the search is on, the filter menu still counts every conversation, as Claude Code\'s view does', { searching, unsearched });
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     if (!archivedWasOpen) await slHead('Archived').click();
     const closed = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-search'); return !!b && b.classList.contains('sl-hidden') && !b.offsetParent; }), 5000, 200);
     check(!!closed, 'the first Escape empties the search box, and the second closes it');
-    await sl.locator('.sl-chip[data-chip="needs"]').click();
-    const needsYou = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(); return sameList(s, [SLT.askrun, SLT.ask, SLT.perm].sort()); });
-    await sl.locator('.sl-chip[data-chip="running"]').click();
-    const running = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title); return s.length && s.every((t) => [SLT.run, SLT.bg, SLT.askrun, SLT.cc, SLT.ocTerm].includes(t)); });
-    check(!!running, 'Running keeps the conversations running a turn or background work', running && running.filter((x) => x.shown).map((x) => x.title));
-    const chipsDrawn = async () => {
+    const shownNow = (r) => r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title);
+    await slChoose('needs');
+    const needsYou = await slWait((r) => sameList(shownNow(r).sort(), [SLT.askrun, SLT.ask, SLT.perm].sort()));
+    await slChoose('needs', 'working');
+    const working = await slWait((r) => { const s = shownNow(r); return s.length && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm].includes(t)); });
+    check(!!working, 'Working keeps the conversations running a turn or background work, but not the one of them that waits on the user', working && shownNow(working));
+    await slChoose('needs');
+    const either = await slWait((r) => { const s = shownNow(r); return s.includes(SLT.perm) && s.includes(SLT.run) && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm, SLT.askrun, SLT.ask, SLT.perm].includes(t)); });
+    check(!!either, 'with Needs input ticked as well, the list keeps the conversations of either', either && shownNow(either));
+    /* A ticked box against an empty one, three pixels in from its corner, clear of the tick; the filter button, with a
+       choice on, against the list beside it. */
+    const filterDrawn = async () => {
+      await slChoose();
       await slAway();
-      const on = await pixelOf(sl.locator('.sl-chip.sl-on'), 4), off = await pixelOf(sl.locator('.sl-chip[data-chip="all"]'), 4);
-      return { on, off, contrast: on && off ? contrast(on, off) : 0, grey: off ? Math.max(...off) - Math.min(...off) : 99 };
+      const ticked = await pixelOf(sl.locator('.sl-ctx-filter [data-filter="working"] .sl-check'), 3, 3);
+      const empty = await pixelOf(sl.locator('.sl-ctx-filter [data-filter="completed"] .sl-check'), 3, 3);
+      const menu = await pixelOf(sl.locator('.sl-ctx-filter [data-filter="completed"]'), 2, 0.5);
+      const button = await pixelOf(sl.locator('.sl-tools .sl-tool'), 3, 3), list = await pixelOf(sl.locator('.sl-tools'), 2, 0.5);
+      const apart = (a, b) => (a && b ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : -1);
+      return { ticked, empty, menu, button, list, contrast: ticked && empty ? contrast(ticked, empty) : 0, emptyOff: apart(empty, menu), buttonOff: apart(button, list) };
     };
-    const CHIPS_LOOK = 'under the New bar, the chips All, Open, Running, Needs you and Pinned with their counts. Running, the chosen chip, has the button colour and light text; the other four are a neutral grey with ordinary text.';
-    let c = await chipsDrawn();
-    check(c.contrast >= 1.5 && c.grey <= 12, 'dark: the chips not chosen are grey, and the chosen one stands out against them', c);
-    await look('sessions-chips-dark', { expect: `The top of the list in a dark theme: ${CHIPS_LOOK}` }, sl.locator('.sl-top'));
+    const FILTER_LOOK = 'the filter menu open under the filter button at the top right: Active, a line, the heading Status in smaller grey letters over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned. Each choice has a square box at its start and its count at its end, in a quieter colour than its name; Needs input has a small red dot before its count and Working a small green one. Needs input and Working are ticked: their boxes are filled in the button colour with a light tick. The other boxes are empty squares with a thin border. The filter button has a filled funnel on a tinted square with a border, as a toggle that is on.';
+    let c = await filterDrawn();
+    check(c.contrast >= 1.5 && c.emptyOff <= 10 && c.buttonOff >= 20, 'dark: a ticked box is filled and stands out from an empty one, and the filter button with a choice on stands out from the list', c);
+    await look('sessions-status-filter-dark', { expect: `The top of the list in a dark theme: ${FILTER_LOOK}` }, sidebarBox());
     await slTheme(THEMES.light);
-    c = await chipsDrawn();
-    check(c.contrast >= 1.5 && c.grey <= 12, 'light: the chips not chosen are grey, and the chosen one stands out against them', c);
-    await look('sessions-chips-light', { expect: `The top of the list in a light theme: ${CHIPS_LOOK}` }, sl.locator('.sl-top'));
+    c = await filterDrawn();
+    check(c.contrast >= 1.5 && c.emptyOff <= 10 && c.buttonOff >= 20, 'light: a ticked box is filled and stands out from an empty one, and the filter button with a choice on stands out from the list', c);
+    await look('sessions-status-filter-light', { expect: `The top of the list in a light theme: ${FILTER_LOOK}` }, sidebarBox());
+    await slClose();
     await slTheme(THEMES.dark);
-    check(!!needsYou, 'Needs you keeps the three waiting on the user', (needsYou || await slRows()).filter((x) => x.shown).map((x) => [x.title, x.section, x.dot]));
+    check(!!needsYou, 'Needs input keeps the three waiting on the user', (needsYou || await slRows()).filter((x) => x.shown).map((x) => [x.title, x.section, x.dot]));
     const listBar = await sl.evaluate(() => [getComputedStyle(document.getElementById('root')).scrollbarColor, getComputedStyle(document.body).scrollbarColor]);
     check(listBar.every((x) => x === 'auto'), 'the list has the thin scroll bar of VS Code\'s views, without arrows', listBar);
-    await sl.locator('.sl-chip[data-chip="all"]').click();
-    const chipsNow = () => sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
-    const allChips = await chipsNow();
+    await slUnfilter();
+    const choicesNow = async () => { await slChoose(); const got = await slChoices(); await slClose(); return got; };
+    const allChoices = await choicesNow();
+    const total = (m) => (m ? m.needs.n + m.working.n + m.completed.n : -1);
     await exec('agentTower.filterSessions');
     const agents = await slMenu();
     check(!!agents && ['Codex', 'Claude Code', 'OpenCode'].every((x) => agents.includes(x)), 'Choose the Agents Shown lists the three agents', agents);
     await slItem('OpenCode').click();
     const noOc = await slWait((r) => !r.some((x) => x.shown && (x.title === SLT.oc || x.title === SLT.ocTerm)) && r.some((x) => x.shown && x.title === SLT.cc));
     check(!!noOc, 'and unticking one hides its conversations');
-    /* Of the OpenCode conversations only oc-term runs, and none needs the user. */
-    const fewer = await chipsNow();
-    const left = await sl.evaluate(() => new Set([...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row:not(.sl-hidden)')].map((r) => r.dataset.key)).size);
-    const badgeNow = await needCounts();
-    check(fewer.all === left && fewer.all < allChips.all && fewer.running === allChips.running - 1 && fewer.needs === allChips.needs && badgeNow.bar === allChips.needs,
-      'the chips then count only the conversations left in the list, one fewer running, while the list\'s badge in the activity bar still counts all that need the user',
-      { allChips, fewer, left, bar: badgeNow.bar });
     await look('sessions-filter', { pointer: true, expect: 'A small menu at the top right of the list with Codex and Claude Code ticked and OpenCode unticked, each with its logo; no OpenCode row is in view.' }, sidebarBox());
+    await slClose();
+    /* Of the OpenCode conversations only oc-term runs, and none needs the user. */
+    const fewer = await choicesNow();
+    const left = await sl.evaluate(() => new Set([...document.querySelectorAll('.sl-section:not([data-key="closed"]):not([data-key="archived"]) .sl-row:not(.sl-hidden)')].map((r) => r.dataset.key)).size);
+    const badgeNow = await needCounts();
+    check(total(fewer) === left && total(fewer) < total(allChoices) && fewer.working.n === allChoices.working.n - 1 && fewer.needs.n === allChoices.needs.n && badgeNow.bar === allChoices.needs.n,
+      'the filter menu then counts only the conversations left in the list, one fewer working, while the list\'s badge in the activity bar still counts all that need the user',
+      { allChoices, fewer, left, bar: badgeNow.bar });
+    await exec('agentTower.filterSessions');
     await slItem('OpenCode').click();
     await slClose();
     check(!!await slWait((r) => r.some((x) => x.shown && x.title === SLT.oc)), 'ticking it again shows them again');
-    const backChips = await chipsNow();
-    check(JSON.stringify(backChips) === JSON.stringify(allChips), 'with OpenCode shown again, the chips have their first counts back', { allChips, backChips });
+    const backChoices = await choicesNow();
+    check(JSON.stringify(backChoices) === JSON.stringify(allChoices), 'with OpenCode shown again, the filter menu has its first counts back', { allChoices, backChoices });
+    /* A search that leaves one stopped conversation, and Working ticked: the filter leaves out all the search left. */
+    await exec('agentTower.searchSessions');
+    await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
+    await page.keyboard.type(SLT.ccStop);
+    check(!!await slWait((r) => sameList(shownNow(r), [SLT.ccStop])), 'the search leaves the one stopped Claude Code conversation');
+    await slChoose('working');
+    await slClose();
+    const unmatched = await until(() => sl.evaluate(() => {
+      const u = document.querySelector('.sl-unmatched');
+      return u && !u.classList.contains('sl-hidden') && !document.querySelector('.sl-row:not(.sl-hidden)') ? { words: u.querySelector('.sl-empty').textContent,
+        button: (u.querySelector('[data-tool="clearFilter"]') || {}).textContent, others: [...document.querySelectorAll('.sl-root > .sl-empty')].filter((e) => !e.classList.contains('sl-hidden')).length } : null;
+    }), 5000, 200);
+    check(!!unmatched && unmatched.words === 'No conversations match the filter' && unmatched.button === 'Clear filter' && unmatched.others === 0,
+      'the list says No conversations match the filter, with a Clear filter button under it, and nothing else', unmatched);
+    await slAway();
+    await look('sessions-filter-none', { expect: 'The list with a search box holding "Claude Code, stopped" and no rows: under the bands, the grey words No conversations match the filter, centred, and under them a small Clear filter button. The filter button above has a filled funnel on a tinted square, as a toggle that is on.' }, sidebarBox());
+    await sl.locator('[data-tool="clearFilter"]').click();
+    const cleared = await slWait((r) => sameList(shownNow(r), [SLT.ccStop]));
+    const afterClear = await sl.evaluate(() => ({ on: document.querySelector('.sl-tools .sl-tool').classList.contains('sl-on'), label: document.querySelector('.sl-tools .sl-tool').getAttribute('aria-label'),
+      focus: document.activeElement && document.activeElement.dataset.tool, search: document.querySelector('.sl-search input').value }));
+    check(!!cleared && !afterClear.on && afterClear.label === 'Filter by status' && afterClear.focus === 'statusFilter' && afterClear.search === SLT.ccStop,
+      'Clear filter unticks every choice and leaves the search: the conversation is back, and the focus is on the filter button', afterClear);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await viaUi('agentTower.findConversation', () => start('agentTower.findConversation'));
     await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.quick-input-widget'))), 10000, 100);
     await page.keyboard.type('sl-ask');
@@ -4166,9 +4242,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const on = await pixelOf(half, 3, 3);
       return { off, on, hover, contrast: off && on ? contrast(off, on) : 0 };
     };
-    /* The pictures compare the button's colour with the chip All, which the button's hover box would cover. The page
-       puts the box away when its window loses focus; the pointer stays on the button, so the button keeps its hover
-       colour. */
+    /* The button's hover box would cover the bar in the pictures. The page puts the box away when its window loses
+       focus; the pointer stays on the button, so the button keeps its hover colour. */
     const tipAway = async () => {
       await sl.evaluate(() => window.dispatchEvent(new Event('blur')));
       await until(() => sl.evaluate(() => document.querySelector('.sl-hover').classList.contains('sl-hidden')), 3000, 100);
@@ -4176,7 +4251,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     let h = await hovered();
     check(h.contrast >= 1.25, 'dark: New in tab plainly changes colour under the pointer', h);
     await tipAway();
-    await look('sessions-new-hover-dark', { pointer: true, expect: 'The New bar in a dark theme with the pointer on New in tab: its blue is plainly darker than the button blue VS Code draws elsewhere, such as the chosen chip All under it; the white text on it is still easy to read.' },
+    await look('sessions-new-hover-dark', { pointer: true, expect: 'The New bar in a dark theme with the pointer on New in tab: its blue is a shade darker than the button blue VS Code draws elsewhere; the white text on it is still easy to read.' },
       sl.locator('.sl-top'));
     /* The theme's button colour and button hover colour both set to one purple, not the default blue, so that the
        picture shows the customization took effect. */
@@ -4186,14 +4261,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     h = await hovered();
     check(h.contrast >= 1.25, 'and also in a theme whose button hover colour is the button colour itself', Object.assign({ hoverBackground: hex }, h));
     await tipAway();
-    await look('sessions-new-hover-same', { pointer: true, expect: 'The New bar in a dark theme with purple buttons that keep the same purple under the pointer. The chosen chip All, under the bar, is that purple; New in tab, with the pointer on it, is plainly a darker purple, its text white and readable.' },
+    await look('sessions-new-hover-same', { pointer: true, expect: 'The New bar in a dark theme with purple buttons that keep the same purple under the pointer. New in tab, with the pointer on it, is a dark purple, its text white and readable.' },
       sl.locator('.sl-top'));
     await setting('workbench.colorCustomizations', null);
     await slTheme(THEMES.light);
     h = await hovered();
     check(h.contrast >= 1.25, 'light: New in tab plainly changes colour under the pointer', h);
     await tipAway();
-    await look('sessions-new-hover-light', { pointer: true, expect: 'The same in a light theme: New in tab, under the pointer, is a darker blue than the chip All below it, and its white text is still readable.' },
+    await look('sessions-new-hover-light', { pointer: true, expect: 'The same in a light theme: New in tab, under the pointer, is a shade darker than the button blue VS Code draws elsewhere, and its white text is still readable.' },
       sl.locator('.sl-top'));
     await slTheme(THEMES.dark);
     await page.mouse.move(5, 5);
@@ -4437,7 +4512,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const empty = await until(() => sl.evaluate(() => { const e = [...document.querySelectorAll('.sl-empty')].find((x) => !x.classList.contains('sl-hidden')); const n = document.querySelector('.sl-notice'); return e && n && { empty: e.textContent, note: n.innerText }; }), 10000, 300);
     check(!!empty && empty.empty === 'No conversations yet' && /Codex was not found on this machine\./.test(empty.note) && /Install Codex/.test(empty.note),
       'with no conversation the list says so, and an agent\'s note is shown above it with its button', empty);
-    await look('sessions-empty', { expect: 'The list with no conversations: the New bar, the chips all at 0, a note with the Codex logo saying "Codex was not found on this machine." with an Install Codex button, and No conversations yet below.' }, sidebarBox());
+    await look('sessions-empty', { expect: 'The list with no conversations: the New bar and no filter button under it, a note with the Codex logo saying "Codex was not found on this machine." with an Install Codex button, and No conversations yet below.' }, sidebarBox());
     await src('return src.configure(arg);', { sessionsNotice: null, ran: [] });
     await sl.locator('.sl-note-btn').filter({ hasText: 'Install Codex' }).click().catch(() => {});
     await src('return src.configure(arg);', { sessionsNotice: null });
@@ -4525,7 +4600,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!foldedAfter && foldedAfter.account === 'collapsed' && foldedAfter.ungrouped === 'collapsed',
       'after a reload Account & usage and Ungrouped are still collapsed', foldedAfter || await folds());
     await slAway();
-    await look('sessions-folds-reload', { expect: 'The list after a reload of the window. Under the chips, with no search box, the ACCOUNT & USAGE band is collapsed, its chevron pointing right, as it was before the reload, and the UNGROUPED band is collapsed too, with no rows under it. Any other section is a band of its own.' }, sidebarBox());
+    await look('sessions-folds-reload', { expect: 'The list after a reload of the window. Under the filter button, with no search box, the ACCOUNT & USAGE band is collapsed, its chevron pointing right, as it was before the reload, and the UNGROUPED band is collapsed too, with no rows under it. Any other section is a band of its own.' }, sidebarBox());
     await slHead('Ungrouped').click();
     await slWait((r) => r.some((x) => x.shown && /archive/i.test(x.title)) && r.some((x) => x.shown && !/archive/i.test(x.title)));
     const after = await searchNow();
