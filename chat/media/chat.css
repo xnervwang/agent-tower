@@ -8914,7 +8914,7 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
 }
 /* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
    the model's name goes over them first (below), then is cut short, and only in a box narrower than a side bar ever is
-   do the changes, history and context buttons give way; the send button stays at the end. */
+   do the changes and history buttons give way; the send button stays at the end. */
 body[data-agent] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
@@ -8977,27 +8977,34 @@ body[data-agent] #composer {
 /* Where the buttons do not fit on their line even so, as in a side bar, composer-fit.js takes parts of it up to the
    model's line one at a time (#tools data-lowered), as the Claude Code panel's new look fits its footer: the prompt
    cache's minutes are left out while it is warm; the context ring and the cache's watch go after the model's name,
-   before the selection's pill; the pill says "3 lines" for "3 lines selected", whole; and the / button goes up after
-   the model's name as well. The model's name then takes the room its words need before the pill grows, and gives way
-   down to 40px before anything leaves the line. */
+   before the selection's pill; the pill says "3 lines" for "3 lines selected"; and the / button goes up after the
+   model's name as well, with the information, history, Focus view, sound and sub-agent buttons, as the buttons beside
+   the panel's / button go up with it. The lines are then drawn from the bottom, the buttons' line lowest, so that
+   what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps its words
+   before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the line. */
 @container composer (max-width: 400px) {
+  body[data-agent] #tools[data-lowered] {
+    flex-wrap: wrap-reverse;
+  }
+  body[data-agent] #tools[data-lowered]::before {
+    order: 1;
+  }
+  body[data-agent] #tools[data-lowered] .model-pill {
+    order: 2;
+  }
+  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
+  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn) {
+    order: 3;
+  }
+  body[data-agent] #tools[data-lowered] .ctx-pill {
+    order: 4;
+    box-sizing: border-box;
+  }
   body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
     display: none;
   }
-  body[data-agent] #tools:is([data-lowered~="readings"], [data-lowered~="menu"]) .model-pill {
-    order: -4;
-    flex: 999999 1 40px;
-    max-width: max-content;
-  }
-  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent] #tools[data-lowered~="menu"] #slashBtn {
-    order: -3;
-  }
   body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
     display: none;
-  }
-  body[data-agent] #tools[data-lowered~="word"] .ctx-pill {
-    flex: none;
   }
 }
 @container tools (max-width: 290px) {
@@ -9007,11 +9014,6 @@ body[data-agent] #composer {
 }
 @container tools (max-width: 240px) {
   body[data-agent] #tools #historyBtn {
-    display: none;
-  }
-}
-@container tools (max-width: 200px) {
-  body[data-agent] #tools #ring {
     display: none;
   }
 }
