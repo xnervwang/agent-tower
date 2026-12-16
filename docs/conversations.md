@@ -14,19 +14,19 @@ Hover over the icon to see the count as text, for example `3 conversations need 
 
 Agent Tower lists Claude Code, Codex and OpenCode conversations whose folder is inside one of this window's workspace folders or in another worktree of the same Git repository. Other extensions decide which of their conversations to add to the list. The list keeps its own records per project and shares them across VS Code windows on this machine.
 
-The project is identified by the saved workspace file or, if there isn't one, by the first workspace folder. Groups, archive marks, pins, title colours and read marks apply across agents. A change in one window shows up at once in the other windows for the same project.
+The project is identified by the saved workspace file or, if there isn't one, by the first workspace folder. Groups, archive marks, pins, title colours and read marks apply across agents. If you change one of these in one window, every other window for the same project updates at once.
 
-If an agent takes too long to respond, its previous rows stay in the list with `<Agent> did not list its conversations in time` above them. An empty list shows `No conversations yet`. A note above the list tells you when Agent Tower can't find an agent's program or list its conversations. The note can have up to three buttons. If Agent Tower can't find Codex, the note appears only if you've opened or started a Codex conversation in this window, chosen Codex for new conversations, or kept Codex conversations on this machine. It reads `Codex was not found. Install OpenAI's Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.` and has **Show Codex Extension** and **Open Settings** buttons. To set up Codex, see [Codex conversations](codex.md).
+An empty list shows `No conversations yet`. If an agent takes too long to respond, its previous rows stay in the list with `<Agent> did not list its conversations in time` above them. When Agent Tower can't find an agent's program or list its conversations, it shows a note above the list with up to three buttons. A missing Codex program prompts a note only if you've used Codex to open or start a conversation in this window, chosen it for new conversations, or kept any of its conversations on this machine. It reads `Codex was not found. Install OpenAI's Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.` and has **Show Codex Extension** and **Open Settings** buttons. To set up Codex, see [Codex conversations](codex.md).
 
-If Agent Tower can't find OpenCode, you see a note only after you start or open an OpenCode conversation in the current VS Code window. The note reads `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, or download it with the button here.` and has **Download OpenCode** and **Show Logs** buttons. This keeps the missing-OpenCode note out of windows where you don't use OpenCode. If no download is published for your machine, the note ends with `or set the path of the one you have in agentTower.chat.opencode.path.` and shows only **Show Logs**.
+If Agent Tower can't find OpenCode, you see a note only after you start or open an OpenCode conversation in the current VS Code window. The note reads `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, or download it with the button here.` Its buttons are **Download OpenCode** and **Show Logs**. If no download is published for your machine, the note ends with `or set the path of the one you have in agentTower.chat.opencode.path.` and shows only **Show Logs**.
 
-If Agent Tower finds an OpenCode version older than 1.19.6, a note tells you the version is too old and how to update it, even if you haven't used OpenCode in this window. The note has a **Show Logs** button and also shows **Download OpenCode** if `agentTower.chat.opencode.path` is empty and a download is published for your machine.
+The note for OpenCode versions older than 1.19.6 explains that you need to update OpenCode and how to do it. You'll see it even if you haven't used OpenCode in this window. It has a **Show Logs** button, plus **Download OpenCode** when `agentTower.chat.opencode.path` is empty and a download is published for your machine.
 
 [Temporary conversations](temporary-conversations.md) stay out of the list. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
 
 ## Start a conversation
 
-The logo beside the small arrow in the New bar at the top shows which agent you'll use. On the split button beside the logo, choose `New in tab` for an editor tab or `New in sidebar` for the sidebar. Click the hourglass beside these buttons to make your next conversation [temporary](temporary-conversations.md). By default, Agent Tower deletes it 10 minutes after you close it (`agentTower.temporaryConversations.deleteAfterMinutes`).
+At the top of the sidebar, the New bar starts with the logo of the agent you'll use for new conversations. A small arrow sits beside the logo. Choose where the conversation opens with the two halves of the split button next to the logo, `New in tab` and `New in sidebar`. Click the hourglass next to the split button to make your next conversation [temporary](temporary-conversations.md). By default, Agent Tower deletes it 10 minutes after you close it (`agentTower.temporaryConversations.deleteAfterMinutes`).
 
 ![The New bar at the top of the Conversations sidebar, with the agent's logo, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
@@ -62,7 +62,7 @@ Each header shows how many rows match your [current filter](#narrow-the-list). C
 | Envelope | It has a reply you have not read |
 | Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`; in Recently closed, how long ago it closed: `closed 5m`. In Archived, the time left before the list deletes it, such as `23d left`, or `5h left` in its last day. At `7d left` or less, the time is in the theme's warning colour. [Archive and delete conversations](archive-and-delete.md#see-when-a-conversation-is-deleted) says which archived rows show the time since their last message instead |
 
-A conversation counts as read only after it stays in front for 1.5 seconds while its VS Code window has focus. When you point at a row or highlight it with the arrow keys, buttons replace the time and icons at the end of the row: **Pin** or **Unpin**, **Rename** if you can rename the conversation, and **Archive** or **Unarchive**. The one in the Agent Tower Chat view counts the same way while the view is open, whichever tab is in front. A row is dimmed if the conversation is open somewhere else. If the conversation is open only in a terminal or another program, the pointer changes to a circle with a slash through it when you hover over the row.
+A conversation counts as read only after it stays in front for 1.5 seconds while its VS Code window has focus. While the Agent Tower Chat view is open, the conversation it shows counts as read the same way, whichever editor tab is in front. A dimmed row means the conversation is open somewhere else. For conversations open only in a terminal or another program, the pointer over the row is a circle with a slash through it. When you point at a row or highlight it with the arrow keys, buttons replace the time and icons at the end of the row: **Pin** or **Unpin**, **Rename** if the agent supports it, and **Archive** or **Unarchive**.
 
 ![A row under the pointer in the Conversations sidebar, with its buttons at the end and its details box below](../images/shots/conversations-hover.png)
 
@@ -113,9 +113,9 @@ Click a row or press Enter on a highlighted row to open its conversation. If it'
 | Open only in a terminal or another program | If the official Claude Code or Codex extension has the conversation open in this window, its tab comes to the front with an offer to move the conversation to Agent Tower ([Claude Code conversations](claude.md), [Codex conversations](codex.md)). Otherwise nothing opens. A notification asks you to close the conversation there first so that two programs do not write to the same conversation |
 | Not open | It opens in this window, where you last had it, else where its agent opens conversations first: for the conversations of Agent Tower's chat pages, where `agentTower.chat.preferredLocation` says, a tab by default |
 
-To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu. For a Claude Code or Codex conversation that isn't open in this window, the menu also has `Open in Agent Tower Chat`. Like `Open in Tab`, it opens the conversation on its [chat page](chat.md) in a tab. Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`. In a trusted workspace, sending it a message from an Agent Tower tab or another program moves it to **Ungrouped**.
+To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu. For a Claude Code or Codex conversation that isn't open in this window, the menu also has `Open in Agent Tower Chat`, which has the same effect as `Open in Tab`: the conversation's [chat page](chat.md) comes up in an editor tab. Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`. In a trusted workspace, sending it a message from an Agent Tower tab or another program moves it to **Ungrouped**.
 
-When you select one row and its conversation is open in this or another VS Code window, the right-click menu starts with `Switch to Session`, which brings the conversation to the front in that window. When no VS Code window has the conversation open, the menu starts with `Resume Session`, even if a terminal or another program has it open. Choosing `Resume Session` does the same thing as clicking the row.
+When you select one row and its conversation is open in this or another VS Code window, the right-click menu starts with `Switch to Session`, which brings the conversation to the front in that window. You'll see `Resume Session` first if no VS Code window has the conversation open and its agent can open it. A terminal or another program may still have it open. Choosing `Resume Session` does the same thing as clicking the row.
 
 ## Narrow the list
 
@@ -165,7 +165,7 @@ Both commands skip a conversation that has no message yet, such as the new conve
 
 ## Reopen a closed conversation
 
-`Recently closed` lists conversations you close in this window. If the last thing you closed in this window was a conversation, Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens it. Otherwise the shortcut keeps its usual VS Code action. Turn off `agentTower.chat.reopenClosedSessionShortcut` to use the shortcut for VS Code's **Reopen Closed Editor** everywhere.
+`Recently closed` lists conversations you close in this window. If the last thing you closed in this window was a conversation, Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens it. Otherwise the shortcut runs VS Code's **Reopen Closed Editor**, which you can use everywhere with the same shortcut by turning off `agentTower.chat.reopenClosedSessionShortcut` (on by default).
 
 `agentTower.sessions.recentlyClosed` sets how many conversations appear here. The default is 10; set it to 0 to hide the section. The section lists only conversations that aren't open in this window. The most recently closed conversation comes first, and each row shows `closed <age>`. In their own sections, a grey stripe marks the last 50 conversations you closed. Reloading the window keeps the history behind both `Recently closed` and the grey stripes. Temporary conversations don't appear in it.
 
@@ -173,7 +173,9 @@ Run **Agent Tower: Reopen Closed Conversation** from the view's `...` menu or th
 
 ## Organize, archive and delete conversations
 
-You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand. By default, the list archives it after 14 days without a message. You can delete a conversation whether it is archived or not.
+See [Organize conversations](organize-conversations.md) for how to pin, rename, colour or group conversations and mark them as read or unread.
+
+By default, the list archives a conversation after 14 days without a message. [Archive and delete conversations](archive-and-delete.md) explains which conversations it leaves alone, how to archive one by hand and how to delete one, archived or not.
 
 ## Account & usage
 
@@ -193,7 +195,7 @@ The crown appears whichever agent the [supervisor](supervisor.md) runs in.
 
 ## Restricted Mode
 
-Agent Tower's chat pages start only after you trust the workspace. Until then, the list has no Claude Code, Codex or OpenCode conversations. You can view and open conversations that other extensions add without changing those conversations. You can use the filter menu, search, the agent filter and **Agent Tower: Find Conversation by Title or ID...**. `Mark as Unread` and `Mark as Read` apply in this window; the marks are saved once you trust the workspace.
+Until you trust the workspace, the Conversations list shows none of Agent Tower's Claude Code, Codex or OpenCode conversations because their chat pages can't run there yet. You can view and open conversations that other extensions add, but you can't change them. The filter menu, search, the agent filter and **Agent Tower: Find Conversation by Title or ID...** all work in Restricted Mode. `Mark as Unread` and `Mark as Read` take effect only in this window. When the workspace becomes trusted, Agent Tower saves the marks to the list's records.
 
 You don't see the New bar, the hourglass or the row buttons. You also see the `New Session` and `New Group` buttons disabled in the view's title bar. You can't drag or rename conversations. The row menu offers only `Switch to Session`, `Resume Session`, `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`. No conversations are archived or deleted automatically.
 
@@ -213,7 +215,7 @@ The settings for archiving and deleting are in [Archive and delete conversations
 
 - The list is in English in every display language, except the supervisors line of a row's details, which follows VS Code's display language in Simplified or Traditional Chinese.
 - The `Started` and `Last active` times in a row's details are in the time zone of the machine the extension runs on; in a remote window, the remote machine's.
-- You can start Claude Code, Codex and OpenCode conversations in a tab or in the sidebar, and you can delete them. You can rename Claude Code and Codex conversations. Renaming an OpenCode conversation requires OpenCode 2. A temporary Claude Code conversation starts only in a tab. For conversations another extension adds through the [protocol](protocol.md), that extension decides which of these actions you can take, whether you see account and usage information, and which items it adds to the row menu.
+- Claude Code, Codex and OpenCode conversations start in a tab or in the sidebar, except that a temporary Claude Code conversation starts only in a tab. All three support deleting and renaming conversations, though renaming in OpenCode requires OpenCode 2. When another extension adds a conversation through the [protocol](protocol.md), it decides which actions it offers and whether to show account and usage information. It also chooses which of its own items to add to the row menu.
 - The list's records are kept in `~/.agent-work-plan/session-list/` on the machine the extension runs on, so windows connected to another machine keep their own.
 
 ## See also
