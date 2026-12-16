@@ -15,21 +15,44 @@
  * right after the conversation starts. The other calls that start a turn (editing a message, Retry, a review) come
  * from clicks on the page, and the dialog keeps the page from being clicked until it is answered.
  *
- *   gateTurns(conv, before)    wraps conv.send and conv.sendNotice, where present, so that each awaits before() first,
- *                              going on whether it resolves or rejects; returns conv
+ * While such a message waits for the question's dialog, the user may be looking at another window or program, and the
+ * conversation's page would show nothing of it. Its page says what it waits for instead, over its message box
+ * (chat/media/codex-composer.js), for as long as the dialog waits for its answer: not while nothing waits on a dialog,
+ * and not while only the reading of config.toml is waited for.
+ *
+ *   gateTurns(conv, before, wait)
+ *                              wraps conv.send and conv.sendNotice, where present, so that each awaits before() first,
+ *                              going on whether it resolves or rejects; returns conv. `wait`, optional, is a trust wait
+ *                              (below) told while each call waits
  *   createTrustReload(reload, { ms })
  *                              { run, settled }: run() starts reload() and keeps its promise; settled() resolves once
  *                              the latest one has settled, or after ms
+ *   createTrustWait()          what the pages say while messages wait:
+ *     from(plan)               takes the dialog's question from plan.asking() and plan.onDidChangeAsking
+ *                              (codex-work-plan.js); returns a disposable
+ *     hold(conv)               a message to conv waits from now; returns the function that ends that wait
+ *     line(conv)               the question while a message to conv waits and the dialog waits for its answer, else ''
+ *     page(conv, { post, webview })
+ *                              posts WAIT_MESSAGE { question } to a page of conv each time line(conv) changes, at once
+ *                              when it is not '', and again once the page says it has loaded ('codexReady' from
+ *                              webview); returns the function that stops
  */
 const GATED = Object.freeze(['send', 'sendNotice']);
 const RELOAD_MS = 10 * 1000;
+/* What a Codex page hears while its message waits for the trust dialog: the dialog's question, or '' once it need not
+   say anything. */
+const WAIT_MESSAGE = 'codexTrustWait';
+/* The page's word that it has loaded (chat/media/codex-composer.js). */
+const PAGE_READY = 'codexReady';
+const MAX_QUESTION = 300;
 
-function gateTurns(conv, before) {
+function gateTurns(conv, before, wait = null) {
   for (const name of GATED) {
     if (!conv || typeof conv[name] !== 'function') continue;
     const call = conv[name].bind(conv);
     conv[name] = async (...args) => {
-      try { await before(); } catch (_) { /* a failed wait does not keep the message back */ }
+      const done = wait && typeof wait.hold === 'function' ? wait.hold(conv) : null;
+      try { await before(); } catch (_) { /* a failed wait does not keep the message back */ } finally { if (done) done(); }
       return call(...args);
     };
   }
@@ -50,4 +73,53 @@ function createTrustReload(reload, { ms = RELOAD_MS } = {}) {
   };
 }
 
-module.exports = { gateTurns, createTrustReload, GATED, RELOAD_MS };
+function createTrustWait() {
+  let plan = null;
+  /* How many messages to each conversation wait. */
+  const held = new WeakMap();
+  const pages = new Set();
+  const question = () => {
+    let q = '';
+    try { q = plan ? plan.asking() : ''; } catch (_) { q = ''; }
+    return typeof q === 'string' ? q.slice(0, MAX_QUESTION) : '';
+  };
+  const line = (conv) => ((held.get(conv) || 0) > 0 ? question() : '');
+  const paint = () => { for (const p of [...pages]) p.paint(); };
+  return {
+    from(source) {
+      plan = source || null;
+      let sub = null;
+      try { sub = source && typeof source.onDidChangeAsking === 'function' ? source.onDidChangeAsking(paint) : null; } catch (_) { sub = null; }
+      paint();
+      return { dispose() { if (sub && typeof sub.dispose === 'function') sub.dispose(); if (plan === source) { plan = null; paint(); } } };
+    },
+    hold(conv) {
+      held.set(conv, (held.get(conv) || 0) + 1);
+      paint();
+      let ended = false;
+      return () => {
+        if (ended) return;
+        ended = true;
+        const n = (held.get(conv) || 1) - 1;
+        if (n > 0) held.set(conv, n); else held.delete(conv);
+        paint();
+      };
+    },
+    line,
+    page(conv, { post, webview } = {}) {
+      let said = '';
+      const say = (q) => { said = q; try { post({ type: WAIT_MESSAGE, question: q }); } catch (_) { /* the page has gone */ } };
+      const p = { paint: () => { const q = line(conv); if (q !== said) say(q); } };
+      pages.add(p);
+      p.paint();
+      let heard = null;
+      try {
+        heard = webview && typeof webview.onDidReceiveMessage === 'function'
+          ? webview.onDidReceiveMessage((m) => { if (m && m.type === PAGE_READY && pages.has(p)) say(line(conv)); }) : null;
+      } catch (_) { heard = null; }
+      return () => { pages.delete(p); if (heard && typeof heard.dispose === 'function') heard.dispose(); };
+    },
+  };
+}
+
+module.exports = { gateTurns, createTrustReload, createTrustWait, GATED, RELOAD_MS, WAIT_MESSAGE };
