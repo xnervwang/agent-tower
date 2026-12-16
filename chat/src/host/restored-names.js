@@ -39,6 +39,9 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
   let off = false;
   let running = null;
   let again = false;
+  /* Conversation -> the title its tab was last opened again under here: a tab whose name still differs after that, as
+     where VS Code names it otherwise than its resource reads, is not opened again for the same title. */
+  const done = new Map();
 
   /* The name a tab should have, or '' when it is not one to rename. */
   const wanted = (tab, group) => {
@@ -49,7 +52,7 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     let title = '';
     try { title = id ? String(deps.titleOf(id) || '') : ''; } catch (_) { title = ''; }
     const name = title ? deps.tabName(title) : '';
-    return name && deps.nameOf(uri) !== name ? title : '';
+    return name && deps.nameOf(uri) !== name && done.get(id) !== title ? title : '';
   };
   const find = (group, k) => (group.tabs || []).find((t) => t && t.input && t.input.uri && key(t.input.uri) === k) || null;
 
@@ -59,6 +62,7 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     const uri = deps.uriOf(id, title);
     const k = key(uri);
     if (!Number.isInteger(group.viewColumn) || group.viewColumn < 1) return false;
+    done.set(id, title);
     await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType,
       [group.viewColumn - 1, { inactive: true, preserveFocus: true, pinned: true, index, sticky: tab.isPinned === true }]);
     let made = find(group, k);

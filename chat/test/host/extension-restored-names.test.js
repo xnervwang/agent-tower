@@ -124,4 +124,10 @@ test('restored-names: a tab put elsewhere or in front is taken back, and no othe
   const names3 = createRestoredNames(deps, { settleMs: 0 });
   assert.strictEqual(await names3.run(), 2);
   assert.deepStrictEqual(group.tabs.map((t) => t.input.uri.path), ['/f/file', '/a/Title a', '/b/Title b']);
+
+  /* A tab VS Code names otherwise than its resource reads is opened again once for a title, not on every look. */
+  group.tabs = [tabOf('f', 'file', true), tabOf('a', 'New conversation')];
+  const odd = createRestoredNames({ ...deps, nameOf: () => 'not what it reads' }, { settleMs: 0 });
+  assert.strictEqual(await odd.run(), 1);
+  assert.deepStrictEqual([await odd.run(), odd.pending(), group.tabs.length], [0, false, 2], 'the second look renames nothing');
 });
