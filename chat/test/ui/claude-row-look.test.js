@@ -77,15 +77,17 @@ test('the column\'s least margin is 16px, the panel\'s, at the log, the message 
   assert.equal(quit['margin-right'], quit['margin-left']);
 });
 
-test('an open request stays as wide as the message box: the log\'s 35px right padding less the margin, over the log\'s column', () => {
-  assert.equal(decls(PAGE)['--ask-w'], 'min(var(--dock), calc(100% + 35px - var(--chat-edge) + var(--sb, 0px)))');
-  /* chat.css's own value is the same sum for its page side, and its log's right padding is that 35px. */
+test('an open request stays as wide as the message box: wider than the log\'s column by what the rail\'s room takes past the margin', () => {
+  assert.equal(decls(PAGE)['--ask-w'], 'min(var(--dock), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))))');
+  /* chat.css's own value, a Codex page's, is the same sum for its log's right padding of 35px and the scrollbar. */
   assert.match(CHAT_CSS, /\nbody \{\n\s*--dock: 1280px;\n\s*--ask-w: min\(var\(--dock\), calc\(100% \+ 35px - var\(--page-side\) \+ var\(--sb, 0px\)\)\);/);
   assert.match(CHAT_CSS, /\n#log \{[^}]*\n\s*padding: 12px 35px var\(--float-h, var\(--fade\)\) var\(--page-side\);/);
-  /* For a page 393px wide with no scrollbar's room: the message box and the request both 361px. */
-  const page = 393, edge = 16, right = 35, bar = 10;
-  const column = page - edge - right - bar;
-  assert.equal(Math.min(1280, column + right - edge + bar), page - 2 * edge);
+  /* The rail's room is its 35px beside the scrollbar. For a page 393px wide whose log keeps it at its right, the
+     scrollbar 10px: the message box and the request both 361px. */
+  assert.equal(decls(PAGE)['--rail-room'], 'calc(35px + var(--sb, 0px))');
+  const page = 393, edge = 16, room = 35 + 10;
+  const column = page - edge - room;
+  assert.equal(Math.min(1280, column + Math.max(0, room - edge)), page - 2 * edge);
 });
 
 test('a call\'s row reaches 4px past its words at either side, as the panel\'s row', () => {

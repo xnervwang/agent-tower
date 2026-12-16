@@ -26,7 +26,9 @@ const CHAT = css.rulesOf(read('chat.css'));
 
 const HC = 'body.vscode-high-contrast';
 const BOX_RING = `${HC} #composer:focus-within`;
-const WITH_LINE = `${HC} #composer:focus-within:has(> .cl-mode-line)`;
+const WITH_LINE = `${HC} #composer:has(> .cl-mode-line):focus-within`;
+/* The ring under the line, drawn while the focus is in the box and not in the line itself. */
+const UNDER = `${WITH_LINE}:not(:has(> .cl-mode-line:focus-within))::after`;
 
 test("chat.css rings a focused box 2px in the mode's colour, 1px inside its edge, in a high contrast theme", () => {
   const r = css.of(CHAT, BOX_RING);
@@ -42,14 +44,15 @@ test('with the auto mode line in the box, the box itself has no ring, and its ru
 
 test("the ring goes round the part of the box under the line, its top on the line's bottom edge", () => {
   assert.equal(css.of(MODE, `${HC} #composer > .cl-mode-line`)['anchor-name'], '--cl-mode-line');
-  const r = css.of(MODE, `${WITH_LINE}::after`);
+  const r = css.of(MODE, UNDER);
   assert.equal(r.content, '""');
   assert.equal(r.position, 'absolute');
-  assert.equal(r.top, 'calc(anchor(--cl-mode-line bottom) - 1px)', "on the line's bottom edge, which is the box's edge under it");
+  assert.equal(r.top, 'calc(anchor(--cl-mode-line bottom, 0px) - 1px)', "on the line's bottom edge, which is the box's edge under it");
   assert.deepEqual([r.left, r.right, r.bottom], ['-1px', '-1px', '-1px'], "the box's outer edges, inside which the box's ring is drawn");
   assert.equal(r.outline, '2px solid var(--box-mode)');
   assert.equal(r['outline-offset'], '-1px');
-  assert.equal(r['border-radius'], '0 0 12px 12px', "the box's corners at its foot, square under the line");
+  assert.deepEqual([r['border-radius'], r['border-bottom-left-radius'], r['border-bottom-right-radius']], ['0', 'inherit', 'inherit'],
+    "the box's corners at its foot, square under the line");
   assert.equal(css.of(CHAT, '#composer')['border-radius'], '12px');
   assert.equal(r['pointer-events'], 'none');
   /* The box places it, not the dock round it: a box with the line is positioned, the menus over it staying over it. */

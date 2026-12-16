@@ -21,6 +21,12 @@
  *                   in the edge at rest, the panel's error red with permissions bypassed; on an OpenCode page its build
  *                   mode with edits allowed as edits accepted
  *   no shadow, corners of 12px, on every page.
+ *
+ * And the context ring with 6% of the window in use: on a Claude Code or OpenCode page as the panel's new look draws its
+ * ring, strokes of 1.75px on a circle 6px across, the track the text colour at 16% (the contrast border 0.75px in high
+ * contrast), the share 6 hundredths of the circle from the top with flat ends in the panel's working mark: Claude's
+ * orange (its clay in a light theme) half into the faint light that lifts a middling dark page, the box's own edge
+ * colour on an OpenCode page. A Codex page's ring, which Codex Plus draws, is not told of any use here.
  */
 const fs = require('fs');
 const os = require('os');
@@ -87,6 +93,23 @@ function readBox(arg) {
   return out;
 }
 
+/* The context ring after the page is told that `arg` (a head) holds: its circles' strokes, as 8-bit sRGB with alpha, their
+   widths and radius, the share's dash, and the page's own ground, which the faint light that lifts a middling dark page
+   is worked out from. */
+function readRing(arg) {
+  const paint4 = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
+    x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
+  const ring = document.getElementById('ring');
+  if (!ring) return null;
+  if (arg && arg.head) window.postMessage({ type: 'update', items: [], head: arg.head }, '*');
+  const track = ring.querySelector('.track'), fill = ring.querySelector('.fill');
+  const t = getComputedStyle(track), s = getComputedStyle(fill), root = getComputedStyle(document.documentElement);
+  return { track: paint4(t.stroke), trackWidth: t.strokeWidth, r: t.r, fill: paint4(s.stroke), fillWidth: s.strokeWidth, cap: s.strokeLinecap,
+    dash: fill.getAttribute('stroke-dasharray'), pathLength: fill.getAttribute('pathLength'), shown: s.visibility !== 'hidden', full: ring.classList.contains('full'),
+    page: paint4(getComputedStyle(document.body).getPropertyValue('--at-bg').trim() || root.getPropertyValue('--vscode-editor-background').trim()).slice(0, 3),
+    label: ring.getAttribute('aria-label') || '' };
+}
+
 /* 8-bit sRGB to Oklab and back (Bjorn Ottosson's matrices). */
 const toLinear = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const toByte = (v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055)));
@@ -111,23 +134,57 @@ const mix = (top, a, ground) => top.map((c, i) => Math.round(a * c + (1 - a) * g
  * The box the Claude Code panel's new look draws on page `v` (readBox's), in theme `which`, on `agent`'s page, in mode
  * `mode` (default, accept, plan): its ground, its edge at rest, its edge with the focus in it.
  */
+/* The panel's text colour (the theme's, at a lightness of at least .79 in a dark theme and at most .5 in a light one) and
+   its accent, from page `v`'s theme colours. */
+function boxParts(v, which) {
+  const F = oklab(v.fg);
+  const primary = which === 'hc' ? v.fg : srgb([which === 'light' ? Math.min(F[0], Math.max(0.5, (F[0] - 0.73) * 1000)) : Math.max(F[0], clamp(0, (F[0] - 0.45) * 1000, 0.79)), F[1], F[2]]);
+  const A = oklab(v.focusBorder);
+  const accent = which === 'hc' ? v.focusBorder : srgb([which === 'light' ? clamp(0.4, A[0], 0.56) : clamp(0.64, A[0], 0.8), A[1], A[2]]);
+  return { primary, accent };
+}
 function boxWant(v, which, agent, mode = 'default') {
   const G = v.page;
   let raised;
   if (which === 'hc') raised = G;
   else if (which === 'light') raised = mix([255, 255, 255], 0.4, G);
   else { const P = oklab(G); raised = srgb([Math.max(P[0] + 0.05, 0.195), P[1], P[2]]); }
-  /* The panel's text colour: the theme's, at a lightness of at least .79 in a dark theme and at most .5 in a light one. */
-  const F = oklab(v.fg);
-  const primary = which === 'hc' ? v.fg : srgb([which === 'light' ? Math.min(F[0], Math.max(0.5, (F[0] - 0.73) * 1000)) : Math.max(F[0], clamp(0, (F[0] - 0.45) * 1000, 0.79)), F[1], F[2]]);
+  const { primary, accent } = boxParts(v, which);
   const hairline = which === 'hc' ? v.contrast : mix(primary, 0.19, raised);
-  const A = oklab(v.focusBorder);
-  const accent = which === 'hc' ? v.focusBorder : srgb([which === 'light' ? clamp(0.4, A[0], 0.56) : clamp(0.64, A[0], 0.8), A[1], A[2]]);
   const brand = agent === 'claude' && which !== 'hc' ? (which === 'light' ? CLAY : ORANGE) : accent;
   const focus = mode === 'accept' ? (which === 'hc' ? accent : primary) : mode === 'plan' ? accent : brand;
   const rest = mode === 'plan' && which !== 'hc' ? mix(accent, 0.3, raised) : hairline;
   return { raised, rest, focus };
 }
+/*
+ * The ring the panel's new look draws on page `v` (readBox's) in theme `which` on `agent`'s page, its share from `r`
+ * (readRing's page ground): the track's colour and alpha, the share's colour, the widths.
+ */
+function ringWant(v, r, which, agent) {
+  const { accent, primary } = boxParts(v, which);
+  /* The faint light that lifts a middling dark page: white at an alpha from the page's lightness. */
+  const L = oklab(r.page)[0];
+  const lift = clamp(0, (L - 0.245) * 8, 0.3) * clamp(0, (0.6 - L) * 20, 1);
+  const brand = agent === 'claude' ? (which === 'light' ? CLAY : ORANGE) : accent;
+  /* Half the brand into the light, as sRGB mixes a colour with a see-through one, made opaque. */
+  const mark = which === 'hc' ? brand : brand.map((c) => Math.round((0.5 * c + 0.5 * lift * 255) / (0.5 + 0.5 * lift)));
+  return which === 'hc' ? { track: v.contrast, alpha: 255, trackWidth: '0.75px', fill: mark } : { track: primary, alpha: Math.round(0.16 * 255), trackWidth: '1.75px', fill: mark };
+}
+/* How ring `r` differs from `want`, as lines. */
+function ringOff(r, want, agent) {
+  if (!r) return ['no ring'];
+  const off = [];
+  const near = (a, b, d = 2) => !!a && !!b && a.every((c, i) => Math.abs(c - b[i]) <= d);
+  if (!r.shown || r.dash !== '6 100' || r.pathLength !== '100') off.push(`the share's dash ${r.dash} of ${r.pathLength}${r.shown ? '' : ' hidden'}, the panel's 6 of 100`);
+  if (r.cap !== 'butt') off.push(`the share's ends ${r.cap}, the panel's flat`);
+  if (r.fillWidth !== '1.75px' || r.r !== '6px') off.push(`strokes of ${r.fillWidth} on a circle of ${r.r}, the panel's 1.75px on 6px`);
+  if (r.fill[3] !== 255 || !near(r.fill.slice(0, 3), want.fill)) off.push(`the share rgba(${r.fill}), the panel's rgb(${want.fill})`);
+  if (r.trackWidth !== want.trackWidth) off.push(`the track ${r.trackWidth} wide, the panel's ${want.trackWidth}`);
+  if (Math.abs(r.track[3] - want.alpha) > 2 || !near(r.track.slice(0, 3), want.track, want.alpha < 255 ? 8 : 2)) off.push(`the track rgba(${r.track}), the panel's rgb(${want.track}) at ${want.alpha}`);
+  if (r.full) off.push('marked full');
+  return off;
+}
+
 /* How box `v` differs from `want`, as lines; none when it does not. `focused` says which edge is the one to compare. */
 function boxOff(v, want, which, focused) {
   if (!v) return ['no message box'];
@@ -284,12 +341,23 @@ async function run(t) {
             { edge: fo && fo.edge, want: fo && fo.probe, modes: fo && fo.modes });
         }
 
+        /* The ring with 6% of a 200,000-token window in use, told to the page as a head with that use. */
+        const head = { status: 'idle', title: 'New conversation', contextUsed: 12000, contextWindow: 200000, contextPct: 6, contextText: '12.0k of 200.0k tokens', queued: [], background: [] };
+        let ringSeen = null;
+        const ringGot = rest && agent !== 'codex' && await until(async () => {
+          ringSeen = await f.evaluate(readRing, ringSeen ? null : { head }).catch(() => null);
+          return ringSeen && !ringOff(ringSeen, ringWant(rest, ringSeen, which, agent), agent).length ? ringSeen : null;
+        }, 8000, 300);
+        const ringW = rest && ringSeen && ringWant(rest, ringSeen, which, agent);
+        if (agent !== 'codex') check(!!ringGot, `composer look, ${where}: with 6% of the window in use the context ring is the panel's: 1.75px strokes on a 6px circle, the track ${which === 'hc' ? 'the contrast border 0.75px wide' : 'the text colour at 16%'}, and 6 hundredths of it from the top with flat ends in ${agent === 'claude' ? (which === 'light' ? "Claude's clay" : "Claude's orange") : "the box's own edge colour"}`,
+        { off: ringSeen ? ringOff(ringSeen, ringW, agent) : ['not read'], seen: ringSeen, want: ringW });
+
         /* The pictures: each page in each theme with the focus in the box; on a Claude Code page in Dark Modern the box
            at rest and in plan mode too. */
         const edgeWords = agent === 'claude' && which !== 'hc' ? `a thin ${which === 'light' ? 'darker, clay-coloured orange' : 'orange'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
         const ground = which === 'hc' ? 'black like the page, with' : which === 'light' ? 'white like the page, with' : 'a dark grey a little lighter than the page, with';
         await f.evaluate(readBox, { focus: true }).catch(() => null);
-        await picture(`${agent} ${which}`, `A new ${NAMES[agent]} conversation's chat tab in ${THEME_NAMES[which]}, a little under 400 pixels wide, empty, beside an empty editor group. At the bottom the message box with the caret in it: ${ground} ${edgeWords} all round, its corners clearly rounded, and no shadow or glow around it. The row of buttons under the text is inside the box. No dialog covers or dims the page.`);
+        await picture(`${agent} ${which}`, `A new ${NAMES[agent]} conversation's chat tab in ${THEME_NAMES[which]}, a little under 400 pixels wide, empty, beside an empty editor group. At the bottom the message box with the caret in it: ${ground} ${edgeWords} all round, its corners clearly rounded, and no shadow or glow around it. The row of buttons under the text is inside the box. ${agent === 'codex' ? '' : `The small context ring among the buttons is a thin circle with a short ${agent === 'claude' ? (which === 'light' ? 'clay-coloured' : 'orange') : 'coloured'} stroke at its top, the rest of it faint. `}No dialog covers or dims the page.`);
         if (agent === 'claude' && which === 'dark') {
           await f.evaluate(readBox, { focus: false }).catch(() => null);
           await picture('claude dark rest', 'The same Claude Code chat tab in Dark Modern with the focus out of the message box: the box a dark grey a little lighter than the page, its edge a faint thin grey line all round with no orange in it (the send button keeps its faint orange), no shadow around it.');
@@ -309,4 +377,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readBox, boxWant, boxOff };
+module.exports = { run, readBox, boxWant, boxOff, readRing, ringWant, ringOff };

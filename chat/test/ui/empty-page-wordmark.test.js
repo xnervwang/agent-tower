@@ -31,7 +31,7 @@ test("every agent's empty page has a wordmark of its own mark and its name, and 
   for (const [engine, name, piece] of [['claude', 'Claude Code', '<path d="M4.709 15.955'],
     ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z']]) {
     const w = welcomeOf(pageHtml(engine));
-    const mark = /^<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">([^<]*)<\/span><\/div><p>/.exec(w);
+    const mark = /^<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">([^<]*)<\/span><\/div><p>/.exec(w);
     assert.ok(mark, `${engine}: the wordmark first, then the line: ${w.slice(0, 200)}`);
     assert.ok(mark[1].includes(piece), `${engine}: its own mark`);
     assert.equal(mark[2], name, `${engine}: its own name`);
@@ -114,7 +114,7 @@ test('a click on a row opens that conversation', () => {
 });
 
 test("Learn Claude Code, while it shows, takes the place of the line and the list under a smaller wordmark, as on the Claude Code panel", () => {
-  assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
+  assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.welcome-words > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.wordmark \{\n\s*--wordmark: 17px;\n\}/);
 });
 

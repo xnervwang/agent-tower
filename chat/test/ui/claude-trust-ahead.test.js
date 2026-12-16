@@ -190,7 +190,7 @@ test("the line's sheet: the box's edge without a bottom one, the amber tray, 12/
     return SHEET.slice(i, SHEET.indexOf('}', i));
   };
   const line = rule('body:not([data-agent="Codex"]) #dock > .trust-line');
-  for (const d of ['border: 1px solid var(--vscode-input-border, var(--rule));', 'border-bottom: none;', 'border-radius: 12px 12px 0 0;',
+  for (const d of ['border: 1px solid var(--at-hairline-strong);', 'border-bottom: none;', 'border-radius: 12px 12px 0 0;',
     'background: var(--cc-amber-tray);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);', 'line-height: 1.65;',
     'padding: 8px 6px 8px 11px;', 'gap: 7px;', 'min-height: calc(1lh + 17px);']) assert.ok(line.includes(d), d);
   assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--cc-edge\);/);
@@ -200,6 +200,6 @@ test("the line's sheet: the box's edge without a bottom one, the amber tray, 12/
   assert.match(SHEET, /--cc-amber-tray: oklch\(from rgb\(from var\(--at-bg\) r g b \/ 1\) calc\(l \+ \.07\) \.028 80\);/);
   assert.match(SHEET, /--cc-amber-tray: oklch\(from var\(--at-raised\) calc\(l - \.03\) \.03 80\);/);
   assert.match(rule('body:not([data-agent="Codex"]) #dock > .trust-line .trust-review'), /float: inline-end;[\s\S]*border: 1px solid var\(--at-hairline-strong\);[\s\S]*border-radius: 4px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #welcome[data-stop-notice] > :is(p, #recent)'), /visibility: hidden;/);
+  assert.match(rule('body:not([data-agent="Codex"]) #welcome[data-stop-notice] .welcome-words > :is(p, #recent)'), /visibility: hidden;/);
   assert.doesNotMatch(SHEET, /body\[data-agent="Codex"\]/, 'a Codex page keeps its own');
 });

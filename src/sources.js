@@ -18,7 +18,7 @@ const waitReason = require('./wait-reason');
 
 /* The protocol major this build implements, the source majors it accepts, and the optional host capabilities it offers.
    package.json repeats the first two under "agentTower" so they can be read without running this code; the tests hold the
-   two together. The extension's marketplace major is PROTOCOL. */
+   two together. */
 const PROTOCOL = 1;
 const ACCEPTS = [1];
 /* With 'allConversations' the interface has allConversations() and onDidChangeAllConversations (docs/protocol.md). With

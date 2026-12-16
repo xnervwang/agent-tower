@@ -32,12 +32,12 @@
    --cc-theme-accent   the page's accent with no see-through left in it, the ring round an answer with the focus
    --cc-success-mark   Claude's green for what went well: lighter in a dark theme, darker in a light one, darker still
                   in a light high contrast one
-   --cc-error-mark     its red for what went wrong: the panel's error colour (--cc-error, claude-error-ink.css) at a
-                  lightness of .7 to .78 and a chroma of at least .14, .65 to .68 and at least .19 in a dark theme, at
-                  most .55 light in a light one
    --at-hairline, --at-hairline-strong   the page's thin lines (chat.css), worked out again from the panel's text
                   colour rather than the theme's: 11% and 19% of it, the contrast border in a high contrast theme; and
                   a quiet button's edge, the strong one, again from them
+   --cc-error-mark     its red for what went wrong: the panel's error colour (--cc-error, claude-error-ink.css) at a
+                  lightness of .7 to .78 and a chroma of at least .14, .65 to .68 and at least .19 in a dark theme, at
+                  most .55 light in a light one
    --cc-icon      the size of a mark drawn in lines: the words' size and 3px, down to an even number, from 16 to 20px */
 body:not([data-agent="Codex"]) {
   --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
@@ -354,8 +354,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
   color: var(--at-ink-read);
   box-shadow: inset 0 0 0 1px transparent;
 }
+/* The number stands at the top of the answer, level with its first line when the words wrap, as the panel places it
+   at the button's top padding; the words, Esc and the arrow keep to the middle. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]::before {
   flex: none;
+  align-self: flex-start;
   width: 16px;
   min-width: 16px;
   text-align: center;
@@ -474,6 +477,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-ke
   opacity: .8;
   color: var(--at-ink-read);
 }
+/* With the focus in the box its number is hidden and keeps its room, so the words do not move, as the panel's new look
+   hides the number it draws before the box. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within .perm-key {
+  visibility: hidden;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny {
   padding: 0;
   line-height: inherit;
@@ -490,14 +498,21 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-de
 body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-other-row .q-other:placeholder-shown {
   text-overflow: ellipsis;
 }
+/* With the focus on Other, its last answer, or in Other's box, none of the question's answers shows its number, each
+   number keeping its room, as the panel hides them while its last answer has the focus. */
+body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-field:has(> .q-other-row:focus-within) > .q-option > .q-num {
+  visibility: hidden;
+}
 
 /* ---------- the menu of places ---------- */
 
 /* As the panel's context menu: the raised surface 5px over and under its rows inside a hairline, corners of 8px and the
    floating shadow; each row 26px high, 5px in from the menu's sides, 7px round its words in the read ink, the check
    12px after the words in the strong ink, corners of 6px; the row with the focus on the faint fill inside a ring of the
-   page's accent. Once the pointer moves over the menu (data-roving, claude-request-card.js rovePlaceMenu) the row under
-   it is the one on the faint fill, and the row with the focus loses its fill and ring. */
+   page's accent, or, where the keys put the focus, framed by a 1px line of the accent 2px inside its edge in place of
+   the ring. Once the pointer moves over the menu (data-roving="pointer", claude-request-card.js rovePlaceMenu) the row
+   under it is the one on the faint fill, and the row with the focus loses its fill and ring; once a key moves the focus
+   (data-roving="keys") the row with the focus is on the faint fill again, and the row under the pointer is not. */
 body:not([data-agent="Codex"]) .cc-place-menu {
   padding: 5px 0;
   border: 1px solid var(--at-float-border);
@@ -527,11 +542,17 @@ body:not([data-agent="Codex"]) .cc-place-item:focus {
   background: var(--at-fill);
   box-shadow: inset 0 0 0 1px var(--at-accent);
 }
+body:not([data-agent="Codex"]) .cc-place-item:focus-visible {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
 body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:focus {
   background: transparent;
   box-shadow: none;
 }
-body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving="pointer"] .cc-place-item:hover,
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving="keys"] .cc-place-item:focus {
   background: var(--at-fill);
 }
 body:not([data-agent="Codex"]) .cc-place-item[aria-checked="true"] :is(.cc-place-label, .cc-place-check) {
@@ -720,12 +741,12 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-s
 
 /* ---------- the model menu ---------- */
 
-/* 8px over the message box with its left edge on the model button's (chat.js openModels), under the menu's shadow, its
-   rows in the menu's ink: each row 5px in from the menu's sides, 7px round its words, corners of 4px; the lit one on
-   the faint fill, its name in the strong ink and its line a step over the quiet one; "Model", the lines under the
-   names and the level in use after Effort in the menu's quiet ink. The list fades out over its last 16px (1.75em on a
-   wide page) while there is more under it, and over its first 16px once it is scrolled. Its switches are drawn as the
-   command menu's are (below); Effort's slider is drawn by effort-slider.css. */
+/* 8px over the inside of the message box's edge (chat.js floatH) with its left edge on the model button's (chat.js
+   openModels), under the menu's shadow, its rows in the menu's ink: each row 5px in from the menu's sides, 7px round
+   its words, corners of 4px; the lit one on the faint fill, its name in the strong ink and its line a step over the
+   quiet one; "Model", the lines under the names and the level in use after Effort in the menu's quiet ink. The list
+   fades out over its last 16px (1.75em on a wide page) while there is more under it, and over its first 16px once it is
+   scrolled. Its switches are drawn as the command menu's are (below); Effort's slider is drawn by effort-slider.css. */
 /* The menu is 29em wide over a message box 35em wide or more inside its edges, and as wide as the box under that: the
    panel's own formula, with the box's width inside its 1px edges for the panel's 100% (here 100% is the box's whole
    width). */
@@ -846,6 +867,19 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) .switch-track:not(.on)
 body:not([data-agent="Codex"]) .switch-track.on > .switch-thumb {
   background: var(--vscode-button-foreground);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-bg) 60%, transparent);
+}
+/* A switch that is on, here and in the command menu, filled as the effort slider's fill (effort-slider.css), as the
+   panel's new look fills both: the page's accent at a lightness of at most .66 with a tenth of the theme's colour for
+   an active option in it, the accent alone in a light theme, the colour for an active option alone in a high contrast
+   one. Ultracode's keeps Ultracode's colour (chat.css). */
+body:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
+  background: color-mix(in oklab, var(--vscode-inputOption-activeBorder, var(--at-accent)) 10%, oklab(from var(--at-accent) min(l, .66) a b / 1));
+}
+body.vscode-light:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
+  background: oklab(from var(--at-accent) min(l, .66) a b / 1);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
+  background: var(--vscode-inputOption-activeBorder, var(--at-accent));
 }
 /* With the system's forced colours, which would draw the track and the knob in the page's own colour, the panel's
    system colours: the track framed in the text colour and the knob in the text colour; on, the track filled in the
@@ -1023,17 +1057,28 @@ body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choi
 body:not(.vscode-high-contrast):not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary:hover:not(:disabled) {
   box-shadow: inset 0 0 0 1px var(--at-main-button-hover);
 }
-/* Slash commands: 600px wide as the panel's; its filter in the page's well, 29px in for the glass, an accent edge with
-   the focus; each command 4px over and under, its name in a medium weight in the read ink, its line at 12/13 of the
-   words on lines 1.4 high in the dialog's quiet ink. */
+/* Slash commands: 600px wide as the panel's, on its raised surface, which a light theme works out from the editor's
+   background in the side bar too; its filter 26px high, 3px over and under its words, however long the list under it,
+   filled with nothing but the dialog's own well in a dark theme (the panel's scrim at .19) rather than the page's, an
+   accent edge with the focus; each command 4px over and under, its name in a medium weight in the read ink, its line
+   at 12/13 of the words on lines 1.4 high in the dialog's quiet ink. */
 body:not([data-agent="Codex"]) .cl-dialog-box.cl-slash-box {
   width: min(600px, calc(100vw - 32px));
 }
+body.vscode-light:not([data-agent="Codex"]) .cl-dialog-box.cl-slash-box {
+  --at-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background));
+}
 body:not([data-agent="Codex"]) .cl-slash-box .cl-search {
-  background: var(--cc-well);
+  flex-shrink: 0;
+  min-height: 26px;
+  padding-block: 3px;
+  background: transparent;
   border-color: var(--at-hairline-strong);
   color: var(--at-ink-strong);
   line-height: 1.4;
+}
+body.vscode-dark:not([data-agent="Codex"]) .cl-slash-box .cl-search {
+  background: rgb(from var(--cc-scrim) r g b / .19);
 }
 body:not([data-agent="Codex"]) .cl-slash-box .cl-search:focus {
   border-color: var(--at-accent);
@@ -1107,9 +1152,13 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title
   color: var(--cc-quiet);
   font-weight: 600;
 }
-/* The row of the menu of places with the focus on the list's hover fill, inside its ring of the accent. */
+/* The row of the menu of places with the focus on the list's hover fill, inside its ring of the accent, or framed by a
+   2px line of it where the keys put the focus there. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:focus {
   background: var(--vscode-list-hoverBackground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:focus-visible {
+  outline-width: 2px;
 }
 /* The question card's answers 2px apart, 5px over and under each, the round button 18px at the usual size and framed by
    the control's edge until it is picked; the answer with the focus inside a 2px ring of the focus colour. */
@@ -1128,9 +1177,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not
   outline-offset: -2px;
 }
 /* Under the pointer: the row of the menu of places on the list's hover fill once the pointer has moved over the menu,
-   framed by a dashed 1px line of the accent inside its edge unless the keys put the focus on it; an answer of the
-   question card framed so while the focus is not on it, on the list's hover fill in a light high contrast theme. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+   as the row with the focus is once a key has moved it, framed by a dashed 1px line of the accent inside its edge
+   unless the keys put the focus on it; an answer of the question card framed so while the focus is not on it, on the
+   list's hover fill in a light high contrast theme. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving="pointer"] .cc-place-item:hover,
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving="keys"] .cc-place-item:focus {
   background: var(--vscode-list-hoverBackground);
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:hover:not(:focus-visible),

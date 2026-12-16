@@ -219,13 +219,11 @@ test('the command\'s box scrolls with an 8px gutter at its right and no padding 
 });
 
 test('the box is held to 40% of the view and 1.85 lines more, 40% once it scrolls, and gives way first on the card', () => {
-  const card = declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`);
-  assert.equal(card['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
-  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win. */
-  const base = declOf(CAP, CARD);
-  assert.deepEqual([base['--view'], base['--rows'], base['--around']], ['100vh', '36', '118px']);
-  assert.equal(card['--rows'], undefined);
-  assert.equal(card['--around'], undefined);
+  assert.equal(declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`)['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
+  /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win; the room is
+     every open card's, whatever it asks. */
+  const card = declOf(CAP, CARD);
+  assert.deepEqual([card['--view'], card['--rows'], card['--around']], ['100vh', '36', '118px']);
   assert.equal(card['--room'], 'max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)))');
   assert.equal(card['max-height'], 'calc(var(--room) + 2 * 10px + 2 * 1px)', 'the room inside the card\'s 10px padding and 1px edge');
   assert.equal(card['overflow-y'], 'auto');

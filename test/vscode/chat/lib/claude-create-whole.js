@@ -10,6 +10,7 @@
  * whose result's type is 'create', the whole file, each line with its number in the file at the right of a column two
  * characters wide in the panel's quiet ink, the place of the sign one and a half characters wide and empty, the line
  * starting 10px in with no fill and no edge, in one column, the row's count the file's lines added and none removed.
+ * The row shows the file's first 6 lines, with a button for the rest (chat/media/claude-diff-fold.js).
  * Read in a dark, a light and a high contrast theme. The theme and the tabs are put back.
  */
 const fs = require('fs');
@@ -48,6 +49,7 @@ async function run(t) {
   const lines = WRITE.after.split('\n').slice(0, -1);
   const digits = Math.max(2, String(lines.length).length);
   const first = lines[0];
+  const shown = lines.slice(0, 6);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(DARK);
@@ -64,11 +66,11 @@ async function run(t) {
   }, 20000, 300)) || read();
   const near = (a, b) => Math.abs(a - b) <= 0.5;
   const judge = (tag, v) => {
-    const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, fontSize: v.fontSize, rows: v.rows.slice(0, 3) };
-    check(!!v && v.whole && v.digits === String(digits) && !v.split && v.rows.length === lines.length && v.rows.every((r) => r.k === 'add')
-      && v.rows.map((r) => r.t).join('\n') === lines.join('\n'),
-    `${tag}: the Write that made the file is drawn as the whole file, its ${lines.length} lines in one column, though its result gives them as a hunk`, brief);
-    check(!!v && v.rows.map((r) => r.n).join(',') === lines.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === v.quiet),
+    const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, fontSize: v.fontSize, rows: v.rows.slice(0, 3), n: v.rows.length };
+    check(!!v && v.whole && v.digits === String(digits) && !v.split && v.rows.length === shown.length && v.rows.every((r) => r.k === 'add')
+      && v.rows.map((r) => r.t).join('\n') === shown.join('\n'),
+    `${tag}: the Write that made the file is drawn as the whole file, the first ${shown.length} of its ${lines.length} lines in one column, though its result gives them as a hunk`, brief);
+    check(!!v && v.rows.map((r) => r.n).join(',') === shown.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === v.quiet),
       `${tag}: each line has its number in the file, at the right of its column, in the panel's quiet ink`,
       v && { quiet: v.quiet, numbers: v.rows.map((r) => [r.n, r.nColor, r.nAlign]) });
     check(!!v && v.rows.every((r) => r.bg === CLEAR && r.padLeft === '10px' && r.border.startsWith('0px ')),
@@ -91,7 +93,7 @@ async function run(t) {
     judge('the row, dark', await readIn('dark'));
     await page.mouse.move(5, 5);
     await shot('create-whole-01-row-dark', { features: ['claude-create-whole'], part: C.EDITOR,
-      expect: 'In the conversation the row "Write summary.js created" with "+13" at its right, open: its thirteen lines in one column, each with its number, 1 to 13, at the left in grey, right-aligned, and its code in colour on the background of the box, the text of every line starting at the same place. Not: a green line background, a + before any line, a coloured bar at the left of the lines, or two columns.' });
+      expect: 'In the conversation the row "Write summary.js created" with "+13" at its right, open: its first six lines in one column, each with its number, 1 to 6, at the left in grey, right-aligned, and its code in colour on the background of the box, the text of every line starting at the same place; under them, small and grey, "7 more lines" with a chevron down. Not: a green line background, a + before any line, a coloured bar at the left of the lines, or two columns.' });
 
     // CW2. The same row in a light theme.
     await theme(LIGHT);
@@ -99,7 +101,7 @@ async function run(t) {
     judge('the row, light', await readIn('light'));
     await page.mouse.move(5, 5);
     await shot('create-whole-02-row-light', { features: ['claude-create-whole'], part: C.EDITOR,
-      expect: 'The window in a light theme. The row "Write summary.js", open: its thirteen lines with their numbers 1 to 13 in a mid grey at the left, the code in the light theme\'s colours on the white of the box. Not: a green line background or a + before any line.' });
+      expect: 'The window in a light theme. The row "Write summary.js", open: its first six lines with their numbers 1 to 6 in a mid grey at the left, the code in the light theme\'s colours on the white of the box, and "7 more lines" under them. Not: a green line background or a + before any line.' });
 
     // CW3. The same row in the high contrast theme.
     await theme(HC);
@@ -107,7 +109,7 @@ async function run(t) {
     judge('the row, high contrast', await readIn('hc'));
     await page.mouse.move(5, 5);
     await shot('create-whole-03-row-high-contrast', { features: ['claude-create-whole'], part: C.EDITOR,
-      expect: 'The window in the high contrast theme, black with white edges. The row "Write summary.js", open: its thirteen lines with their numbers 1 to 13 at the left, the code on black. Not: a coloured line background, a coloured bar at the left of the lines, or a + before any line.' });
+      expect: 'The window in the high contrast theme, black with white edges. The row "Write summary.js", open: its first six lines with their numbers 1 to 6 at the left, the code on black, and "7 more lines" underlined under them. Not: a coloured line background, a coloured bar at the left of the lines, or a + before any line.' });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await conv.close();

@@ -144,28 +144,34 @@ body.vscode-high-contrast .cl-mode-line {
 body.vscode-high-contrast .cl-mode-line-link {
   text-decoration-color: currentColor;
 }
-/* With the focus in the box a high contrast theme's panel rings its message box 2px in the focus colour, 1px inside its
-   edge, and not the line over it, so that the edge between them is 2px of that colour. The line is inside this page's
-   box, so the box's own ring (chat.css) gives way to one round the part under the line: its top on the line's bottom
-   edge, which the line places as its anchor, its sides and foot on the box's outer edge, its corners the box's at the
-   foot and square at the top. The box holds it; the menus over the box (z-index 20) stay over it. */
+/* The focus ring of a high contrast theme goes round the message box under the line only, as the panel rings its input
+   under a notice: 2px of the focus colour over the box's edge, one inside it and one outside, its top on the edge
+   between the two, so the line keeps its own edge and the two meet in 2px of the focus colour. The ring is drawn on a
+   box laid over that part, from the line's bottom edge, which is the box's top edge there, to the box's outer edge,
+   with the box's bottom corners. While the focus is in the line itself the box has no ring and its edges at rest. */
 body.vscode-high-contrast #composer:has(> .cl-mode-line) {
   position: relative;
 }
 body.vscode-high-contrast #composer > .cl-mode-line {
   anchor-name: --cl-mode-line;
 }
-body.vscode-high-contrast #composer:focus-within:has(> .cl-mode-line) {
+body.vscode-high-contrast #composer:has(> .cl-mode-line):focus-within {
   outline: none;
 }
-body.vscode-high-contrast #composer:focus-within:has(> .cl-mode-line)::after {
+body.vscode-high-contrast #composer:has(> .cl-mode-line:focus-within) {
+  border-color: var(--box-at-rest, var(--at-hairline-strong));
+}
+body.vscode-high-contrast #composer:has(> .cl-mode-line):focus-within:not(:has(> .cl-mode-line:focus-within))::after {
   content: "";
   position: absolute;
-  top: calc(anchor(--cl-mode-line bottom) - 1px);
-  left: -1px;
+  /* Out over the box's 1px edge on the three other sides. */
+  top: calc(anchor(--cl-mode-line bottom, 0px) - 1px);
   right: -1px;
   bottom: -1px;
-  border-radius: 0 0 12px 12px;
+  left: -1px;
+  border-radius: 0;
+  border-bottom-right-radius: inherit;
+  border-bottom-left-radius: inherit;
   outline: 2px solid var(--box-mode);
   outline-offset: -1px;
   pointer-events: none;

@@ -65,7 +65,8 @@ test('a Codex conversation takes no /compact while a turn runs: the note says so
 
 test('a Codex conversation\'s ring: Codex Plus\'s label, no warning colour, an outline from 80% of the window, 1px out with corners of 4px', () => {
   assert.match(PAGE, /`Context: \$\{pct\}% of the window in use\.\$\{caps\.compact === true \? ' Click to compact this conversation now\.' : ''\}`/);
-  assert.match(PAGE, /ring\.classList\.toggle\('high', AGENT !== 'Codex' && pct != null && pct >= 85\);/);
+  /* Only the other pages' ring changes colour, once the window is full, as the Claude Code panel's new look draws its ring. */
+  assert.match(PAGE, /ring\.classList\.toggle\('full', AGENT !== 'Codex' && pct != null && Math\.round\(pct\) >= 100\);/);
   assert.match(PAGE, /const early = AGENT === 'Codex' \? R\.lowAt\(pct\) : R\.lowBeforeCompact\(h\);/);
   assert.equal(R.lowAt(79), false);
   assert.equal(R.lowAt(80), true);
