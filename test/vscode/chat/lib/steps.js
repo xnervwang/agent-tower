@@ -68,8 +68,10 @@ const NEEDS = {
   'codex-route': [],
   'plan-preview': [],
   'first-turn': [],
+  'tab-icons': [],
   'restored-reveal': [],
   'slow-reload': [],
+  'outside-run': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

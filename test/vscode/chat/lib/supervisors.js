@@ -9,7 +9,8 @@
  * in Agent Tower's folder of this window makes OpenCode lead Docs pass's lead, in the form the Supervisor panel writes
  * it. Agent Tower lists the source's conversations with `supervises`, and OpenCode lead also with `steward`. OpenCode
  * lead's title has a crown in Agent Tower's list, on its tab and on its session list row until the table no longer
- * names it. With a reply not read yet, the envelope comes after the crown on both.
+ * names it. With a reply not read yet, the envelope comes after the crown on both; a later turn whose whole reply is
+ * [[quiet]] brings no envelope.
  *
  * OpenCode lead calls supervise_list and supervise_relay; for each, the fake backend runs the plugin's own
  * supervise-tool.py, which lists its conversations and writes the request through the shared Python. Agent Tower in
@@ -319,6 +320,26 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('sv3-supervisor-crown-and-envelope', { features: ['supervisor crown', 'unread envelope'],
       expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab shows its title, then a crown, then an envelope. In the side bar\'s session list, the "OpenCode lead" row has a crown and then an envelope after its title. No other tab or row has a crown. No error notice.' });
+
+    // V7c. Once it has been seen, a turn of OpenCode lead's whose whole reply is [[quiet]] leaves its tab and its session
+    // list row without the envelope: there is nothing in it to read.
+    await frameOf(X);
+    const read = await until(async () => { const tab = await tabLabel(X), row = await rowMarks(); return !tab.includes(ENVELOPE) && row && row.join() === 'sl-crown' ? { tab, row } : null; }, 30000)
+      || { tab: await tabLabel(X), row: await rowMarks() };
+    check(!read.tab.includes(ENVELOPE) && !!read.row && read.row.join() === 'sl-crown', 'once OpenCode lead has been in front a moment, its tab and row have no envelope', read);
+    await frameOf(Y);
+    const quietFrom = await listed(X);
+    await call(`${CORE} return ap.deliver({ sourceId: "opencode", sessionId: arg.id, text: arg.text });`,
+      { id: X, text: 'Reply with exactly this line and nothing else: [[quiet]]' }, 60000);
+    const ended = await until(async () => { const r = await listed(X); return r && r.activity === 'stopped' && r.lastActiveAt > quietFrom.lastActiveAt ? r : null; }, 30000);
+    /* Longer than the list takes to read its rows again and to count a reply unread. */
+    await sleep(8000);
+    const hushed = { ended: !!ended, tab: await tabLabel(X), row: await rowMarks() };
+    check(hushed.ended && !hushed.tab.includes(ENVELOPE) && !!hushed.row && hushed.row.join() === 'sl-crown',
+      "after a turn of OpenCode lead's whose whole reply is [[quiet]], its tab and session list row still have no envelope", hushed);
+    await page.mouse.move(2, 450);
+    await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor crown', 'unread envelope'],
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab shows its title and then a crown, and no envelope. In the side bar\'s session list, the "OpenCode lead" row has a crown after its title and no envelope. No error notice.' });
 
     // V8. Taken off the table, as the Supervisor panel writes it once nothing is ticked.
     writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });

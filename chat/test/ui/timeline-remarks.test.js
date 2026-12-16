@@ -43,8 +43,11 @@ test('a remark is one line of at most 240 characters that starts no block, as th
 test("a reply's text is a remark once a call of its turn follows it, on a Claude Code or OpenCode page only", () => {
   const fn = PAGE.slice(PAGE.indexOf('function remarkRows('), PAGE.indexOf('function remarkRows(') + 1400);
   assert.ok(fn.startsWith('function remarkRows('), 'the page finds them');
-  assert.match(fn, /n\.matches\('\.tool, \.question'\) && turnOf\(n\) === turnOf\(reply\)/, 'a call or a question of the same turn right after it');
-  assert.match(fn, /!streaming\(e\) && P\.remarkShape\(e\.item\.text\)/, 'written out, and of the shape');
+  assert.match(fn, /call: n\.matches\('\.tool, \.question'\), reply: \(item && item\.replyId\) \|\| '', turn: item \? item\.turn : undefined,/, 'calls and questions, with their reply and turn');
+  assert.match(fn, /!streaming\(e\) && P\.remarkShape\(item\.text\)/, 'written out, and of the shape');
+  assert.match(fn, /return new Set\(P\.remarkPicks\(rows\)\.map\(\(i\) => list\[i\]\)\);/, 'picked as P.remarkPicks reads them');
+  assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't1' }]), [0], 'a call of its turn right after it');
+  assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't2' }]), [], 'a call of another turn');
   assert.match(PAGE, /const remarks = AGENT === 'Codex' \? new Set\(\) : remarkRows\(shown\);/, "a Codex page's timeline is its own");
   assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark', remark\);/);
   assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
@@ -62,14 +65,14 @@ test("a remark has a grey dot at its time and its words where a call's are, on t
   assert.match(rule('body .msg.reply.tl::before,\nbody .msg.reply.tl::after'), /display: none;/, 'any other reply stays at the edge without one');
 });
 
-test("a row of text has the turn's model with its effort, unless it follows the turn's thinking row, which has it", () => {
+test("a row of text has the turn's model with its effort, the row right after the turn's thinking row too", () => {
   const start = [{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'medium' }];
   let st = vm.reduceAll([...start, { type: 'text', delta: 'Checking the samples folder now.', at: 1100 }], vm.initialState(), 1200);
   assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium');
   st = vm.reduceAll([...start, { type: 'text', delta: 'Checking', at: 1100 }, { type: 'text', delta: ' now.', at: 1150 }], vm.initialState(), 1200);
   assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium', 'taken once');
   st = vm.reduceAll([...start, { type: 'reasoning', delta: 'Let me see.', at: 1050 }, { type: 'text', delta: 'Done.', at: 1100 }], vm.initialState(), 1200);
-  assert.equal(st.items.find((it) => it.kind === 'text').rowModel, '', 'the same answer of the model as the thinking row');
+  assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium', 'as Claude Code Plus writes it on each row of the panel');
   const oc = [{ type: 'ui.agent', engine: 'opencode' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0', effort: 'high' }];
   const said = vm.reduceAll([...oc, { type: 'text', delta: 'Reading it.', at: 1100 }], vm.initialState(), 1200).items.find((it) => it.kind === 'text');
   const thought = vm.reduceAll([...oc, { type: 'reasoning', delta: 'Hm.', at: 1100 }], vm.initialState(), 1200).items.find((it) => it.kind === 'reasoning');

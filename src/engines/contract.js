@@ -761,7 +761,14 @@
  *                    thought in that thinking block (a positive whole number of milliseconds), when the program says,
  *                    live and replayed. A Claude Code reasoning with an empty `delta` is a thinking block of a signature
  *                    and no words (as Amazon Bedrock gives them), or, live, just after the words of a block that
- *                    streamed, how long that block thought (`durationMs`), its words not given again.
+ *                    streamed, how long that block thought (`durationMs`), its words not given again. A live one carries
+ *                    the time it came as `at` (see `at`).
+ *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
+ *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
+ *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
+ *                    an OpenCode call named after another call of its turn ended. A page tells by it whether a short
+ *                    text is a remark on a call of the same reply and writes the model on each reply's first row; an
+ *                    event without it is judged by its turn.
  *   thinkingTokens   (Claude Code) `estimate`, a whole number, says the model call is in a thinking block that shows
  *                    no thinking text yet, and how many tokens Claude Code estimates the block has used: 0 as the block
  *                    starts, then each time it changes, from the program's running count (a thinking_tokens system
@@ -771,7 +778,9 @@
  *                    and when the turn ends. Only while a turn runs, for the conversation's own model calls and not a
  *                    subagent's; a replay has none.
  *   at               in a replayed event, 0 says the engine does not know when it happened, and its row shows no time;
- *                    without `at`, a replayed event takes the time of the one before it.
+ *                    without `at`, a replayed event takes the time of the one before it. A window that attaches to the
+ *                    conversation host later is given the live events the host kept as such a replay, so a live event
+ *                    a row is drawn from carries `at` too: one without it would then show the time of the event before.
  *   permission       `toolId` names the call that asked. `permissionSettled.choice` is the id of the request's choice
  *                    it was answered with, when it was one, and `decision` then the decision closest to it.
  *                    `permissionSettled.backToPlan`, from Claude Code, says that a plan the user kept planning on
@@ -953,10 +962,11 @@
  *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
- *   { type: 'text', delta: string, at?: number, phase?: string } |
- *   { type: 'reasoning', delta: string, at?: number, durationMs?: number } |
+ *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
+ *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
- *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string } } |
+ *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
+ *     replyId?: string } |
  *   { type: 'toolOutput', id: string, delta: string, at: number, skipped?: number } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,

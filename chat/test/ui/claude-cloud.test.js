@@ -219,3 +219,13 @@ test('chat.js makes the part for a Claude Code page and uses it as it paints a r
   assert.match(PAGE, /\.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
   assert.match(CSS, /\.cc-project-message \{[^}]*max-height: 40vh;/);
 });
+
+test("the part chat.js makes names a call's row as the module does, for every call a Claude Code page draws", () => {
+  /* chat.js names each call's row through the part it created (CLOUD.ownRow), so the part must carry ownRow: without
+     it every call of a Claude Code page fails to draw. */
+  const part = K.create({ el: () => ({}) });
+  assert.equal(typeof part.ownRow, 'function');
+  assert.deepEqual(part.ownRow({ name: 'SendToProject' }), { name: K.ROW_NAME, summary: '' });
+  for (const name of ['Bash', 'Read', 'Agent', 'Edit']) assert.equal(part.ownRow({ name }), null, name);
+  assert.match(PAGE, /CLOUD \? CLOUD\.ownRow\(item\) : null/);
+});

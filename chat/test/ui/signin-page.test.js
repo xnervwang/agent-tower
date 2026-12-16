@@ -294,8 +294,17 @@ test('a Codex page draws none of Claude Code\'s sign-in page: only a Claude Code
 /* ---- the host's side ---- */
 
 const settle = () => new Promise((r) => setImmediate(r));
-function host({ channel = 'Work', opens = true, account = null } = {}) {
+/* The host's part of a Claude Code page; `config()` gives the settings by "<section>.<key>", each as the user's value,
+   and changed(key) tells the host one of them changed. */
+function host({ channel = 'Work', opens = true, account = null, env = {}, config = () => ({}) } = {}) {
   const vscode = createFakeVscode();
+  const has = (k) => Object.prototype.hasOwnProperty.call(config(), k);
+  vscode.workspace.getConfiguration = (section) => ({
+    get: (k, d) => (has(`${section}.${k}`) ? config()[`${section}.${k}`] : d),
+    inspect: (k) => (has(`${section}.${k}`) ? { globalValue: config()[`${section}.${k}`] } : undefined),
+  });
+  const changes = new Set();
+  vscode.workspace.onDidChangeConfiguration = (fn) => { changes.add(fn); return { dispose: () => changes.delete(fn) }; };
   vscode.commands.executeCommand = async (...args) => {
     vscode.rec.commands.push(args);
     if (opens instanceof Error) throw opens;
@@ -307,8 +316,9 @@ function host({ channel = 'Work', opens = true, account = null } = {}) {
   const listeners = new Set();
   const e = account ? { accountInfo: () => account(), onDidChangeAccountInfo: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } } : null;
   const posted = [];
-  const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: (m) => posted.push(m), passesWords: true });
+  const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: (m) => posted.push(m), passesWords: true, env });
   return { vscode, x, posted, read: () => { for (const fn of [...listeners]) fn(); }, of: (type) => posted.filter((m) => m.type === type),
+    changed: (key) => { for (const fn of [...changes]) fn({ affectsConfiguration: (k) => k === key }); },
     signIns: () => vscode.rec.commands.filter((a) => a[0] === 'agentTower.chat.signIn') };
 }
 const SIGN_IN_LINK = Object.freeze([{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['claude'] }]);
@@ -374,6 +384,28 @@ test('after Cancel the page stays away until a turn is refused for want of a sig
   t.x.onMessage({ type: 'claudeReady' });
   assert.equal(t.of('claudeSignIn').length, 5, 'a page opened again shows it');
   t.x.dispose();
+});
+
+test('with CLAUDE_CODE_SKIP_AUTH_LOGIN on, in the environment or among the variables set for Claude Code\'s own extension, the page never shows, as the panel shows none', () => {
+  const refused = { type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } };
+  const off = host({ env: { CLAUDE_CODE_SKIP_AUTH_LOGIN: '1' }, account: () => ({ rows: [], links: SIGN_IN_LINK }) });
+  off.x.onMessage({ type: 'claudeReady' });
+  off.x.onEvent(refused);
+  assert.deepEqual(off.of('claudeSignIn'), [], 'neither for no sign-in found nor after a refused turn');
+  let vars = [{ name: 'CLAUDE_CODE_SKIP_AUTH_LOGIN', value: 'true' }];
+  const t = host({ account: () => ({ rows: [], links: SIGN_IN_LINK }), config: () => ({ 'claudeCode.environmentVariables': vars }) });
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(t.of('claudeSignIn'), [], 'nor with it among the official extension\'s variables');
+  vars = [];
+  t.changed('claudeCode.environmentVariables');
+  assert.deepEqual(t.of('claudeSignIn'), [{ type: 'claudeSignIn', needed: true }], 'the variable taken away, the page shows at once');
+  vars = [{ name: 'CLAUDE_CODE_SKIP_AUTH_LOGIN', value: '1' }];
+  t.changed('claudeCode.environmentVariables');
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'and goes when it is set again');
+  const zero = host({ env: { CLAUDE_CODE_SKIP_AUTH_LOGIN: '0' }, account: () => ({ rows: [], links: SIGN_IN_LINK }) });
+  zero.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(zero.of('claudeSignIn'), [{ type: 'claudeSignIn', needed: true }], 'a variable set to 0 leaves the page');
+  for (const h of [off, t, zero]) h.x.dispose();
 });
 
 /* ---- the command ---- */

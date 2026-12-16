@@ -11,7 +11,8 @@
  *   an AgentEvent            emitted as is; `at` is filled in where the event has one and the step has none
  *   { wait: ms }             pauses
  *   a 'permission' event     pauses until respond(requestId, decision), then emits permissionSettled
- *   a 'question' event       pauses until respondQuestion(requestId, answer), then emits questionSettled
+ *   a 'question' event       pauses until respondQuestion(requestId, answer), then emits questionSettled, with the
+ *                            answer's content when it was accepted
  *   a function               called with the answers to this conversation's requests, by request id (a
  *                            permission's decision, a question's answer, null when the turn was stopped); the step or
  *                            array of steps it returns, or resolves to when it returns a Promise, plays in its place
@@ -257,7 +258,9 @@ function createFakeConversation(opts = {}) {
         fake.emit(step);
         const answer = await asked;
         answered[step.requestId] = answer;
-        if (answer) fake.emit({ type: 'questionSettled', requestId: step.requestId, action: answer.action === 'accept' ? 'accept' : 'cancel' });
+        /* An accepted form's answer goes with it, as OpenCode's engine gives it. */
+        const given = answer && answer.action === 'accept' && answer.content && typeof answer.content === 'object' ? { answer: { ...answer.content } } : {};
+        if (answer) fake.emit({ type: 'questionSettled', requestId: step.requestId, action: answer.action === 'accept' ? 'accept' : 'cancel', ...given });
         continue;
       }
       /* A turn of its own that gives the message itself gives it under the id it was held by. */

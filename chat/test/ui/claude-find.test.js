@@ -478,10 +478,8 @@ test('only a Claude Code page turns the bar on; the page loads it before chat.js
 });
 
 test('a Codex page still opens nothing for Ctrl+F, and an OpenCode page keeps VS Code\'s find box', () => {
-  /* Codex: Find in Conversation is the key on a Codex tab once its page says it has a find of its own, and the page
-     lets the message go by. */
-  assert.match(CODEX, /api\.postMessage\(\{ type: 'ownFind' \}\);/);
-  assert.match(CODEX, /if \(m\.type === 'find'\) return;/);
+  /* Codex: the page says it has no find of its own, so Ctrl+F stays VS Code's there. */
+  assert.doesNotMatch(CODEX, /type: 'ownFind'/);
   const binding = PKG.contributes.keybindings.find((b) => b.command === 'agentTower.chat.findInConversation');
   assert.equal(binding.key, 'ctrl+f');
   assert.match(binding.when, /agentTower\.chat\.codexTabInFront && agentTower\.chat\.codexOwnFind/);

@@ -34,8 +34,9 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
- *               savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes }.
+ *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
+ *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
+ *               openPasted { text }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -965,6 +966,33 @@
   function remarkShape(text) {
     if (typeof text !== 'string' || !text.trim() || text.length > REMARK_MAX) return false;
     return !text.trim().includes('\n') && !REMARK_BLOCK.test(text);
+  }
+  /* Which of `rows`, the rows of a page shown in order, are remarks: their indexes. Each row is { call, reply, turn,
+     remark }: `call` for a call or a question, `reply` the reply of the model it came from (view-model replyId) or '',
+     `remark` for a reply's text written out and of a remark's shape. As the Claude Code panel's new look reads one, such
+     a text is a remark when the same reply goes on to call a tool: a call or a question of its reply comes after it,
+     with only that reply's other words and thinking between them. A row of no reply goes by its turn instead: a text is
+     a remark when the next row is a call or a question of its turn. */
+  function remarkPicks(rows) {
+    const out = [];
+    let open = [];
+    rows.forEach((r, i) => {
+      if (open.length) {
+        const first = rows[open[0]];
+        if (first.reply && r.reply) {
+          if (r.reply !== first.reply) open = [];
+          else if (r.call) { out.push(...open); open = []; }
+        } else {
+          if (r.call && r.turn === first.turn) out.push(...open);
+          open = [];
+        }
+      }
+      if (r.remark) {
+        if (!(open.length && r.reply && rows[open[0]].reply === r.reply)) open = [];
+        open.push(i);
+      }
+    });
+    return out;
   }
 
   /* A map that holds at most `count` entries and `chars` characters of keys and values together, `sizeOf` giving a
@@ -2102,7 +2130,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, readFindings, findingsView, findingsInto, foldFindings, findingPath, reviewResult, codeReview, webAddress, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress };
 }));
 
 (function () {
@@ -2349,6 +2377,9 @@
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
     adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
     pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
+    /* The ids of the models the model list has, for a banner's button that switches to one; none while the page is
+       still being set up, before the list exists. */
+    models: () => { try { return models.list.map((x) => x && x.id).filter(Boolean); } catch (_) { return []; } },
     pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); }, lines: () => markLines() }) : null;
   /* As Codex's own + button, whose key is @. */
   if (CX) { attachBtn.title = 'Add files and more (@)'; attachBtn.setAttribute('aria-label', 'Add files and more'); }
@@ -2938,21 +2969,20 @@
      ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
      (remarkRows). */
   const NEW_LOOK = !CH;
-  const turnOf = (n) => { const e = nodes.get(n.dataset.id); return e && e.item ? e.item.turn : undefined; };
   /* The replies' texts that are remarks on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
-     one with a dot on the line of the calls: written out, of a remark's shape (P.remarkShape), and right before a call
-     or a question of their turn among the rows shown, where the model went on in the same answer to call a tool. */
+     one with a dot on the line of the calls (P.remarkPicks of the rows shown). */
   function remarkRows(shown) {
-    const out = new Set();
-    let reply = null;
+    const list = [];
+    const rows = [];
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
-      if (reply && n.matches('.tool, .question') && turnOf(n) === turnOf(reply)) out.add(reply);
-      reply = null;
-      const e = n.classList.contains('reply') ? nodes.get(n.dataset.id) : null;
-      if (e && e.item && e.item.kind === 'text' && e.item.quiet !== true && !streaming(e) && P.remarkShape(e.item.text)) reply = n;
+      const e = nodes.get(n.dataset.id);
+      const item = e && e.item;
+      list.push(n);
+      rows.push({ call: n.matches('.tool, .question'), reply: (item && item.replyId) || '', turn: item ? item.turn : undefined,
+        remark: !!item && n.classList.contains('reply') && item.kind === 'text' && item.quiet !== true && !streaming(e) && P.remarkShape(item.text) });
     }
-    return out;
+    return new Set(P.remarkPicks(rows).map((i) => list[i]));
   }
   function markLines() {
     const b = document.body.classList;
@@ -3599,16 +3629,9 @@
     noteAsks();
   }
 
+  /* The form filled in as `item.answer` says (A.answeredInput). */
   function restoreAnswer(entry, item) {
-    const prefix = `${item.requestId}:`;
-    for (const i of entry.inputs || []) {
-      const v = item.answer[i.name.slice(prefix.length)];
-      /* Claude Code's Other row is picked when the answer has words of the user's own. */
-      const own = i.dataset.other ? item.answer[i.dataset.other] : undefined;
-      if (i.dataset.other) i.checked = typeof own === 'string' && !!own.trim();
-      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : i.dataset.yesNo ? String(v) === i.value && typeof v === 'boolean' : Array.isArray(v) ? v.includes(i.value) : v === i.value;
-      else i.value = v == null ? '' : String(v);
-    }
+    for (const i of entry.inputs || []) Object.assign(i, A.answeredInput(i, item.answer, item.requestId));
   }
 
   /* P.inputText(raw) for a tool row, cached on the entry until the raw input changes. */
@@ -6529,7 +6552,7 @@
   }
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
-     latest of your own then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
+     latest message then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
      menu holds them both; it shows while a turn runs too, with what its menu offers then (msgMenuRows). */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
@@ -6542,9 +6565,12 @@
       if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
       if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
     }
+    /* Only the latest message can be edited, as on Codex's panel: one another conversation sent, a supervisor passed
+       on or a wake-up began is a message of the conversation like yours, so with one of them latest it offers Edit
+       message and none of yours does, whose edit would take it back too. One withdrawn or not sent is none. */
     if (entry.editBtn) {
-      const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
-      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
+      const all = userEntries.filter((u) => u.item && u.item.hidden !== true);
+      entry.editBtn.hidden = !(caps.editMessage && idle && all[all.length - 1] === entry && !entry.editing);
     }
   }
   /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
@@ -6595,12 +6621,16 @@
     put(entry.editing.note, String(m.error || 'Failed to edit message'));
     entry.editing.note.hidden = false;
   }
-  /* The idle state and caps the user messages' buttons were last set for. */
+  /* The idle state and caps the user messages' buttons were last set for, and the latest message then: a view drawn
+     again whole has rows of its own, each of which was the latest as it was drawn. */
   let rewindKey = '';
+  let rewindLast = null;
   function showRewinds() {
     const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${caps.codeRewind} ${(caps.rewindModes || []).join()} ${userEntries.length}`;
-    if (key === rewindKey) return;
+    const last = userEntries[userEntries.length - 1] || null;
+    if (key === rewindKey && last === rewindLast) return;
     rewindKey = key;
+    rewindLast = last;
     for (const entry of userEntries) showRewind(entry);
     /* An open menu closes once what it offers changes, as when a turn starts or ends. */
     if (msgMenu && !msgMenu.hidden && (NEW_LOOK ? menuActs(msgMenu.entry) !== msgMenu.acts : !(caps.codeRewind === 'menu' && !!head && head.status === 'idle'))) closeMsgMenu();
@@ -10558,7 +10588,9 @@
     if (!id) return;
     planAnswered.add(id);
     keep({ planAnswered: [...planAnswered].slice(-50) });
-    if (yes) api.postMessage({ type: 'implementPlan' });
+    /* The plan goes with the answer, so that the plan's tab showing it closes (ChatPanel.implementPlan). */
+    const row = yes ? nodes.get(id) : null;
+    if (yes) api.postMessage({ type: 'implementPlan', plan: (row && row.item && row.item.text) || '' });
     paintImplement();
   }
   implementBox.querySelector('.implement-yes').addEventListener('click', () => answerPlan(true));
@@ -10720,6 +10752,14 @@
       chip.title = doc.name;
       chip.append(icon('file'), el('span', 'att-name', doc.name), x);
       if (doc.editor) chip.dataset.open = String(doc.id);
+      /* A Pasted text card opens its words (openPasted), named for a screen reader as Claude Code's panel names it. */
+      if (doc.pasted) {
+        chip.classList.add('att-pasted', 'opens');
+        chip.setAttribute('role', 'button');
+        chip.setAttribute('aria-label', doc.name);
+        chip.tabIndex = 0;
+        chip.dataset.pasted = String(doc.id);
+      }
       chips.push(chip);
     }
     for (const sel of selections) {
@@ -10862,9 +10902,21 @@
     const [kind, id] = x.dataset.remove.split(':');
     const list = kind === 'img' ? images : kind === 'doc' ? documents : selections;
     const i = list.findIndex((a) => String(a.id) === id);
+    if (i >= 0 && list[i].pasted) sayToReader(`Removed ${list[i].name}`);
     if (i >= 0) list.splice(i, 1);
     renderAttachments();
     input.focus();
+  });
+  /* A Pasted text card, clicked anywhere but on its ×, or Enter or Space on it, opens its words (openPasted). */
+  attachEl.addEventListener('click', (e) => {
+    const pasted = !e.target.closest('button[data-remove]') && e.target.closest('.att-pasted');
+    if (pasted) openPasted(pasted.dataset.pasted);
+  });
+  attachEl.addEventListener('keydown', (e) => {
+    const pasted = e.target && e.target.classList && e.target.classList.contains('att-pasted') ? e.target : null;
+    if (!pasted || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    openPasted(pasted.dataset.pasted);
   });
   /* On a Codex page "+" opens its menu, as Codex's own page does: images, then the plugins to mention; on the others
      Claude Code's panel's: Attach file and Mention file (C.addMenu). */
@@ -10945,6 +10997,45 @@
     if (added) renderAttachments();
     if (refused.tooMany.length || refused.tooLarge.length || refused.overTotal.length) showLeftOut(C.attachRefusal(refused, takes()));
   }
+  /* A paste of words that goes with the message as a Pasted text attachment, as on Claude Code's panel (C.pasteAttaches),
+     on a page other than Codex's, whose box takes every paste as Codex's own does, for an agent that takes text files:
+     the words, their line breaks as \n, become a card of the box (a document named Pasted text, pasted: true, which
+     goes as the agent takes a text file), in place of the selection, and a screen reader hears it. One that would take
+     the message past its limit (C.pasteTooLarge), or one the message has no room for, adds nothing and says why in the
+     banner. True when the page took the paste. */
+  function pasteText(e) {
+    if (AGENT === 'Codex' || !caps.text) return false;
+    const words = (e && e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    const from = input.selectionStart;
+    const to = input.selectionEnd;
+    if (!words || !C.pasteAttaches({ box: input.value.length, selected: to - from, text: words })) return false;
+    const enc = new TextEncoder();
+    const held = documents.filter((d) => d.pasted).reduce((n, d) => n + d.size, 0);
+    const bytes = enc.encode(input.value).length + held + enc.encode(words).length - enc.encode(input.value.slice(from, to)).length;
+    const over = C.pasteTooLarge(bytes, head && head.contextWindow);
+    if (over) { showLeftOut(over); return true; }
+    const text = words.replace(/\r\n?/g, '\n');
+    const utf8 = enc.encode(text);
+    const fits = C.documentFits(utf8.length, heldDocuments());
+    if (fits) { showLeftOut(C.attachRefusal({ [fits]: [C.PASTE_NAME] }, takes())); return true; }
+    if (to > from) { input.setRangeText('', from, to, 'end'); input.dispatchEvent(new Event('input')); }
+    documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
+    renderAttachments();
+    sayToReader(`Attached ${C.PASTE_NAME}`);
+    return true;
+  }
+  /* The base64 of `bytes`, a Uint8Array, a run at a time. */
+  function base64Of(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  /* A Pasted text card opens its words in an editor tab, as on Claude Code's panel: a click on it, or Enter or Space
+     while it has the focus. */
+  function openPasted(id) {
+    const doc = documents.find((d) => d.pasted && String(d.id) === String(id));
+    if (doc) api.postMessage({ type: 'openPasted', text: doc.text });
+  }
   attachFile.addEventListener('change', () => {
     addFiles([...(attachFile.files || [])]);
     attachFile.value = '';
@@ -10954,12 +11045,13 @@
   input.addEventListener('paste', (e) => {
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
-    if (!files.length) return;
+    if (!files.length) { if (pasteText(e)) e.preventDefault(); return; }
     /* Pictures pasted with words (an office program gives a picture of what it copied) go with the words, and of them
        only the images the page sends; any other file goes as a dropped one does, in place of the words. */
     const withWords = files.every((f) => /^image\//.test(f.type)) && !!e.clipboardData.getData('text/plain');
     if (!withWords) e.preventDefault();
     addFiles(withWords ? files.filter((f) => C.attachKind(f.type, f.name) === 'image') : files);
+    if (withWords && pasteText(e)) e.preventDefault();
   });
   /* A drop anywhere on the page goes with the message, as on the Claude Code panel: files VS Code drags (from the
      Explorer or an editor tab) as @ references, which the extension makes, and image files from the system as attachments.
@@ -11708,7 +11800,7 @@
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
-    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data, ...(d.editor ? { context: 'editor' } : {}) }));
+    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data, ...(d.editor ? { context: 'editor' } : {}), ...(d.pasted ? { pasted: true } : {}) }));
     if (images.length && !CM) keepSentPictures(msg.text, images.map((i) => i.url));
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;
@@ -12253,7 +12345,19 @@
      own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). */
   let heldBar = null;
   let childNote = '';
+  /* 'readOnly' { clear: true }: the program outside this window that wrote the open conversation is done; the banner
+     goes and the message box is in use again. */
+  function releaseReadOnly() {
+    if (heldBar) { heldBar.remove(); heldBar = null; }
+    document.body.classList.remove('read-only');
+    form.inert = false;
+    form.removeAttribute('aria-disabled');
+    form.title = '';
+    childNote = '';
+    placeholder();
+  }
   function applyReadOnly(m) {
+    if (m.clear === true) { releaseReadOnly(); return; }
     if (!heldBar) {
       heldBar = el('div', 'held-bar');
       heldBar.id = 'heldBar';
