@@ -87,7 +87,8 @@
  *     neither is offered, /login and /logout typed in full say "/<name> isn't available in this environment." in the
  *     page's note, as the panel says it, and go nowhere else (`unlisted` page commands, which the menu leaves out);
  *   - the sign-in page over the conversation while Claude Code finds no sign-in, or after a turn it ended for want of
- *     one ('claudeSignIn' { needed, failed }), never while the variables say the sign-in is left to something else
+ *     one ('claudeSignIn' { needed, failed, forced }, `forced` the way in a forceLoginMethod of the managed settings
+ *     leaves, the engine's accountInfo() forcedLogin), never while the variables say the sign-in is left to something else
  *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
  *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's
  *     sign-in; the page hears 'claudeSignInState' { state: 'pending' } while that terminal runs and { state: 'idle' } once
@@ -400,10 +401,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     followAccount();
     signInShown = false;
     signInShownFailed = false;
+    signInShownForced = '';
     signInClosed = false;
     signingIn = false;
     signInAsked = false;
-    if (signInWanted()) { signInShown = true; signInShownFailed = failedNow(); say({ type: 'claudeSignIn', needed: true, ...(signInShownFailed ? { failed: true } : {}) }); }
+    if (signInWanted()) { signInShown = true; signInShownFailed = failedNow(); signInShownForced = forcedNow(); say(signInSays(true, signInShownFailed, signInShownForced)); }
   }
   /* Answers held message `holdId` with `choice`, as the engine's answerHeldMessage(): an "always" one the page sent
      without `confirmed` is asked here, each of the engine's confirmations in VS Code's modal, and answered again with
@@ -809,6 +811,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* Whether the page shown says the last turn failed for want of a sign-in: a page shown while none was found takes that
      line once a turn fails so. */
   let signInShownFailed = false;
+  /* The way in the page shown offers alone ('claudeai' or 'console'), '' for all of them (forcedNow). */
+  let signInShownForced = '';
   let signInFailed = false;
   let signInFailedAt = 0;
   /* The page's Cancel put the page away ('claudeSignInClose'): it is not shown again until a turn fails for want of a
@@ -835,15 +839,25 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (signInSkipped(accountVars())) return false;
     return signInAsked || (!loginPromptOff(vscode) && (failedNow() || signInMissing()));
   }
+  /* The way in a forceLoginMethod of the managed settings leaves for this conversation (the engine's forcedLogin), as
+     Claude Code's panel takes it: 'claudeai' or 'console', else ''. */
+  function forcedNow() {
+    const info = accountNow();
+    const f = info && typeof info.forcedLogin === 'string' ? info.forcedLogin : '';
+    return f === 'claudeai' || f === 'console' ? f : '';
+  }
+  const signInSays = (needed, failed, forced) => ({ type: 'claudeSignIn', needed, ...(failed ? { failed: true } : {}), ...(needed && forced ? { forced } : {}) });
   function paintSignIn() {
     const want = signInWanted();
     const failed = want && failedNow();
-    if (want === signInShown && failed === signInShownFailed) return;
+    const forced = want ? forcedNow() : '';
+    if (want === signInShown && failed === signInShownFailed && forced === signInShownForced) return;
     signInShown = want;
     signInShownFailed = failed;
+    signInShownForced = forced;
     if (signInClosed && want) return;
     signInClosed = false;
-    say({ type: 'claudeSignIn', needed: want, ...(failed ? { failed: true } : {}) });
+    say(signInSays(want, failed, forced));
   }
   /* A sign-in from the page's terminal ended: the page goes back to its ways in, unless a sign-in is found, which puts
      away the page Switch account showed. */
