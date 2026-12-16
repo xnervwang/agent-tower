@@ -72,6 +72,8 @@ async function startAppServer(launch, opts = {}) {
     /* initialize's result: { userAgent, codexHome, platformFamily, platformOs }. */
     info: init || {},
     get exited() { return exited; },
+    /* How many requests sent to it have had no answer yet (rpc.js). */
+    get pending() { return rpc.pending; },
     request: (method, params, o) => rpc.request(method, params, o),
     notify: (method, params) => rpc.notify(method, params),
     stderr: () => stderr,
