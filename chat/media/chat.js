@@ -6894,6 +6894,8 @@
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
      large on a click, a file or selection opens in the editor. It is the Claude Code panel's chip on every agent's
      page: a picture's is its thumbnail and Image, or with nothing to draw it from an image's icon as wide. */
+  /* The words of each sent Pasted text's card (attachmentEl), for a click on it. */
+  const sentPastes = new WeakMap();
   function attachmentEl(a) {
     /* Claude Code's panel names the file and the selection's lines on the card, not the file's type. */
     const c = P.attachmentCard(a, { type: false });
@@ -6912,6 +6914,14 @@
       }
     }
     if (c.path) { card.dataset.path = c.path; if (c.line) card.dataset.line = String(c.line); card.classList.add('opens'); }
+    /* A Pasted text a message carried opens its words in an editor, as its card in the message box does (openPasted). */
+    if (a.kind === 'document' && typeof a.text === 'string' && a.text) {
+      sentPastes.set(card, a.text);
+      card.classList.add('att-pasted', 'opens');
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.postMessage({ type: 'openPasted', text: a.text }); } });
+    }
     /* A picture you sent is drawn small whatever agentTower.chat.replyImages says: from its data: URL as it came, or read
        from its file. */
     if (c.dataUrl) {
@@ -11871,6 +11881,7 @@
       const pic = att.querySelector('img.att-img');
       if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
       if (att.dataset.path) { api.postMessage({ type: 'openFile', path: att.dataset.path, line: Number(att.dataset.line) || 0, col: 0 }); return; }
+      if (sentPastes.has(att)) { api.postMessage({ type: 'openPasted', text: sentPastes.get(att) }); return; }
     }
     /* A file of a turn's changes opens the turn's diff, as on Codex's page; with Ctrl or Cmd, the file itself. */
     const changed = target.closest('button.changes-file');
