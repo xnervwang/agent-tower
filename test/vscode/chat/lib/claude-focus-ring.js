@@ -133,6 +133,8 @@ async function run(t) {
         check(ringed(p, want, tag, out), `${name}: with the keys on it, ${words} has ${ring}, ${Math.abs(out)}px ${out < 0 ? 'inside' : 'outside'} it`, { part: p, want: want.ring });
         if (what === 'link') check(!!p && p.radius === '4px', `${name}: the link's ring has corners of 4px`, p && p.radius);
       }
+      if (name === 'Dark 2026') await shot('claude-focus-ring-04-link-dark-2026', { features: ['claude-focus-ring'], part: common.EDITOR,
+        expect: 'A Claude Code chat tab in Dark 2026 (a dark grey ground): in the reply "See the notes before the command runs." the link "notes" has the keyboard\'s ring, a thin solid blue line just outside the word and its arrow with slightly rounded corners, as bright as the blue of the link itself, not a dim or see-through one; under it the request card "Allow this bash command?".' });
       /* The keys moved to a row of the mode menu, then the pointer on another row. */
       await c.f.locator('.send-group .mode-pick').first().click();
       await until(() => c.f.evaluate(() => !!document.querySelector('.mode-menu:not([hidden]) .mode-row')), 5000, 100);
