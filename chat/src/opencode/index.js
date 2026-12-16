@@ -181,7 +181,9 @@ function documentBlocks(documents, embedded) {
   if (!embedded) return { prompt, shown };
   for (const d of Array.isArray(documents) ? documents : []) {
     if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || typeof d.data !== 'string' || !d.data) continue;
-    const name = String(d.name || '').split(/[\\/]/).pop() || 'Document';
+    /* A text an editor command attached (`context` 'editor') keeps its whole name, as its card shows it: a slash there
+       is part of a problem's message, not a folder. */
+    const name = (d.kind === 'text' && d.context === 'editor' ? String(d.name || '').trim() : String(d.name || '').split(/[\\/]/).pop()) || 'Document';
     const bytes = Buffer.from(d.data, 'base64');
     if (!bytes.length) continue;
     const mimeType = d.kind === 'pdf' ? 'application/pdf' : 'text/plain';
