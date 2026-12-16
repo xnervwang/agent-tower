@@ -318,7 +318,7 @@ test("the page wires the rows to what the turn in progress does and to the host'
   assert.match(CSS, /\.focus-bg-note:empty \{\n\s*display: none;/);
 });
 
-test("the panel answers Focus view's Run in background with each call's outcome, and the card's with a note", async () => {
+test("the panel answers Run in background with each call's outcome, Focus view's and the card's alike", async () => {
   const conv = fakeConversation();
   const answers = { c1: 'notFound', c2: 'moved' };
   conv.runInBackground = async (toolId) => { if (toolId === 'boom') throw new Error('gone'); return answers[toolId] || 'failed'; };
@@ -335,9 +335,10 @@ test("the panel answers Focus view's Run in background with each call's outcome,
     const got = panel.posted.slice(before).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => [m.type, m.toolId, m.outcome]);
     assert.deepEqual(got, [['runInBackground', 'c1', 'notFound'], ['runInBackground', 'c2', 'moved'], ['runInBackground', 'boom', 'failed']]);
     const mid = panel.posted.length;
-    panel.fromPage({ type: 'runInBackground', toolId: 'c1' });
+    panel.fromPage({ type: 'runInBackground', toolId: 'c1', from: 'card' });
     await settle();
-    assert.deepEqual(panel.posted.slice(mid).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => m.type), ['note'], "the card's button gets the note it had");
+    assert.deepEqual(panel.posted.slice(mid).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => [m.type, m.toolId, m.outcome]), [['runInBackground', 'c1', 'notFound']],
+      "the card's button gets the outcome too, and no note");
   } finally {
     chat.dispose();
   }

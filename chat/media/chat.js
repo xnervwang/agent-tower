@@ -4828,10 +4828,11 @@
         entry.bgBtn.hidden = true;
         entry.bgBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (!entry.item || !entry.item.toolId) return;
-          entry.bgBtn.disabled = true;
-          api.postMessage({ type: 'runInBackground', toolId: entry.item.toolId });
+          askCardBg(entry);
         });
+        /* Why the call did not move, on a line of its own under the row's head, in the grey of Focus view's words. */
+        entry.bgNote = el('div', 'tool-bg-note focus-bg-note');
+        entry.bgNote.setAttribute('role', 'status');
         /* Open diff on an edit's or a write's row, as Claude Code's panel has it: that change in VS Code's diff. */
         entry.diffAct = el('button', 'tool-act tool-open-diff');
         entry.diffAct.type = 'button';
@@ -4896,6 +4897,7 @@
         entry.madeBox = el('div', 'md tool-image');
         entry.madeBox.hidden = true;
         entry.el.append(meta, entry.head, entry.madeBox, entry.bodyBox);
+        entry.head.after(entry.bgNote);
         break;
       }
       case 'permission': {
@@ -5039,6 +5041,52 @@
     entry.el.dataset.id = item.id;
     return entry;
   }
+
+  /* ---------- Run in background on a call's card ---------- */
+
+  /* Run in background on a call's card, as Claude Code's panel has it on the card's own line, which shares its words and
+     its rules with the line Focus view keeps under its folded row (media/focus-view.js NOT_MOVED): a click asks the host
+     (src/ui/chat-panel.js) to move the call, and the engine's answer for that call comes back. A call that moved loses
+     the button; one that did not says why under the row's head, and keeps the button only after 'failed'. Once the
+     engine answers 'disabled' for a call still on the page, a card with no answer of its own shows no button, as the
+     panel shows none for the rest of the session. `entry.bgAsk` is the call last asked about, { toolId, outcome },
+     `outcome` '' until the host answers. */
+  let bgRefusedBy = null;
+  const bgRefused = () => !!bgRefusedBy && !!bgRefusedBy.item && nodes.get(bgRefusedBy.item.id) === bgRefusedBy;
+  function paintCardBg(entry, it = entry.item || {}) {
+    const can = it.movable === true && it.state === 'running' && !!it.toolId;
+    if (entry.bgAsk && (!can || entry.bgAsk.toolId !== it.toolId)) entry.bgAsk = null;
+    const said = entry.bgAsk ? entry.bgAsk.outcome : '';
+    const words = (window.FocusView && window.FocusView.NOT_MOVED) || {};
+    const why = said && said !== 'moved' ? (words[said] ? said : 'failed') : '';
+    /* Written only when it changes: the row is drawn again with each piece of a command's output. */
+    const note = (why && words[why]) || '';
+    if (entry.bgNote.textContent !== note) entry.bgNote.textContent = note;
+    entry.bgBtn.hidden = !can || said === 'moved' || (!!why && why !== 'failed') || (!said && bgRefused());
+    entry.bgBtn.disabled = !!entry.bgAsk && !said;
+  }
+  function askCardBg(entry) {
+    const it = entry.item;
+    if (!it || !it.toolId || entry.bgBtn.disabled) return;
+    entry.bgAsk = { toolId: it.toolId, outcome: '' };
+    paintCardBg(entry);
+    api.postMessage({ type: 'runInBackground', toolId: it.toolId, from: 'card' });
+  }
+  /* The host's answer for a call, asked by its card or by Focus view: the card that asked says it, and a 'disabled'
+     from either takes the button off the cards that have no answer of their own. */
+  window.addEventListener('message', (e) => {
+    const m = e && e.data;
+    if (!m || m.type !== 'runInBackground' || !m.toolId) return;
+    const said = typeof m.outcome === 'string' && m.outcome ? m.outcome : 'failed';
+    let card = null;
+    for (const x of nodes.values()) if (x.bgBtn && x.item && x.item.toolId === m.toolId) { card = x; break; }
+    if (!card) return;
+    if (card.bgAsk && card.bgAsk.toolId === m.toolId && !card.bgAsk.outcome) card.bgAsk.outcome = said;
+    if (said === 'disabled' && !bgRefused()) {
+      bgRefusedBy = card;
+      for (const x of nodes.values()) if (x.bgBtn) paintCardBg(x);
+    } else paintCardBg(card);
+  });
 
   /* The reply's last row of text in the same turn, which carries the turn's figures after its time; null when the turn
      ended with something else. */
@@ -5678,10 +5726,7 @@
           if (href) { entry.artifactAct.href = href; entry.artifactAct.title = href; }
         }
         if (learn()) learn().noteCall(item);
-        if (entry.bgBtn) {
-          entry.bgBtn.hidden = !(item.movable && item.state === 'running');
-          if (entry.bgBtn.hidden) entry.bgBtn.disabled = false;
-        }
+        if (entry.bgBtn) paintCardBg(entry, item);
         /* A change that went through shows only its lines, as the Claude Code panel's new look draws an edit, without the
            sentence the call told the model. */
         entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')

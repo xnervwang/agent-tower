@@ -152,12 +152,6 @@
  */
 const path = require('path');
 const fs = require('fs');
-/* What the page is told when Run in background did not move the call (src/engines/contract.js runInBackground). */
-const BACKGROUND_NOTES = Object.freeze({
-  notFound: 'That call no longer runs in the foreground.',
-  disabled: 'This conversation runs nothing in the background.',
-  failed: 'Claude Code did not answer. Try again.',
-});
 /* The most commands kept for an agent's slash menu before its program lists them. */
 const KNOWN_COMMANDS = 300;
 /* The type a folder named in a message goes with (FileRef.mimeType), as OpenCode lists a folder link of it. */
@@ -2890,18 +2884,16 @@ ${hl}<script src="${media('kit.js')}"></script>
             .catch((err) => this.showError(err));
         }
         break;
-      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. Focus view's (`from: 'focus'`)
-         gets the engine's answer for each call back, { type: 'runInBackground', toolId, outcome }, and says why beside
-         its button, as the Claude Code panel does there. */
+      /* Run in background on a call's card (`from: 'card'`) or under Focus view's folded row (`from: 'focus'`), offered
+         while the call can move (view-model.js `movable`), as Claude Code's own. Either gets the engine's answer for
+         each call back, { type: 'runInBackground', toolId, outcome }, and says why beside its button, as the Claude
+         Code panel does in both places; a conversation that cannot move calls answers 'notFound'. */
       case 'runInBackground': {
         const toolId = String(msg.toolId || '').slice(0, 200);
-        if (!toolId || typeof this.conversation.runInBackground !== 'function') break;
-        const focus = msg.from === 'focus';
-        Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then((r) => {
-          if (focus) { this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' ? r : 'failed' }); return; }
-          const why = BACKGROUND_NOTES[r];
-          if (why) this.post({ type: 'note', text: why });
-        }, (err) => (focus ? this.post({ type: 'runInBackground', toolId, outcome: 'failed' }) : this.showError(err)));
+        if (!toolId) break;
+        const answer = (r) => this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' && r ? r : 'failed' });
+        if (typeof this.conversation.runInBackground !== 'function') { answer('notFound'); break; }
+        Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then(answer, () => answer('failed'));
         break;
       }
       case 'openToolDiff':
