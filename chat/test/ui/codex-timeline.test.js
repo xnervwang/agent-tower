@@ -337,7 +337,7 @@ test("a command still running once its turn was stopped ends its card with Stopp
   f.paint();
   assert.deepEqual([row.endLine.classList.contains('cx-stopped'), row.endLine.hidden], [false, true]);
   assert.equal(CT.STOPPED_END, 'Stopped');
-  assert.match(CSS, /body\.cx-tl #log \.tool-end\.cx-stopped \{\n  justify-content: flex-start;\n  padding: 2px 10px 4px;\n  border-top: 0;/, 'on the left, as Codex\'s page writes it');
+  assert.match(CSS, /body\.cx-tl #log \.tool-end\.cx-stopped \{\n  justify-content: flex-end;\n  padding: 2px 10px 4px;\n  border-top: 0;/, 'on the right, where Codex\'s page writes it');
   assert.match(CSS, /body\.cx-tl #log \.tool-out\.no-output pre \{\n  font-family: var\(--vscode-editor-font-family, monospace\);\n  font-weight: 500;/, "No output in the card's own type");
 });
 
