@@ -3933,6 +3933,10 @@ async function main() {
        onto, its short hyphenated words and steps whole until the box is too wide, as the Claude Code panel wraps it, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-command-wrap.js). */
     if (!real && step('claude-command-wrap')) await require('./lib/claude-command-wrap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code conversation that names no channel keeps the one it started on once another channel, with no sign-in
+       and a Claude Code folder of its own, is put first: no sign-in page, and the next message answered by the program
+       it started on; a new conversation then starts on the first channel (lib/claude-channel-pin.js). */
+    if (!real && step('claude-channel-pin')) await require('./lib/claude-channel-pin').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
