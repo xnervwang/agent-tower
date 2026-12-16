@@ -3411,9 +3411,15 @@
     /* Submit looks idle, as Claude Code draws it, until a choice is picked or a box has text; a yes-or-no counts as answered. */
     const filled = (list) => !list.length || list.some((i) => (i.dataset.bool ? true : i.type === 'radio' || i.type === 'checkbox' ? i.checked && !(i.otherBox && !i.otherBox.value.trim()) : !!i.value.trim()));
     const answered = () => filled(inputs);
+    entry.askAnswered = answered;
     if (cc && boxes.length > 1) pageQuestions(entry, boxes, (item.fields || []).map((f, n) => askedWords(f).header || `Q${n + 1}`), (n) => filled([...boxes[n].querySelectorAll('input')]));
     else if (cc && entry.ccTabs && boxes.length === 1) oneQuestionTab(entry, askedWords((item.fields || [])[0] || {}).header);
-    const paint = () => { entry.submit.classList.toggle('idle', !answered()); if (entry.paintPages) entry.paintPages(); };
+    const paint = () => {
+      entry.submit.classList.toggle('idle', !answered());
+      /* The Claude Code panel's new look cannot send one question unanswered: Submit answer waits for its answer. */
+      if (entry.ccTabs && !entry.paintPages) entry.submit.disabled = !!entry.sent || !answered();
+      if (entry.paintPages) entry.paintPages();
+    };
     entry.form.addEventListener('input', paint);
     entry.form.addEventListener('change', paint);
     paint();
@@ -3487,10 +3493,16 @@
       const next = entry.nextQuestion();
       put(entry.submit, next >= 0 ? 'Next question' : 'Submit answers');
       put(entry.qCount, done > 0 && done < boxes.length ? `${done} of ${boxes.length} answered` : '');
-      /* The Claude Code panel's new look writes how many are answered inside the main button, at its right end. */
-      if (entry.ccTabs && entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
+      /* The Claude Code panel's new look writes how many are answered inside the main button, at its right end, and
+         only lets the button (and Enter) go on once the question shown is answered, or send once all of them are. */
+      const ready = next >= 0 ? isAnswered(entry.qPage) : done === boxes.length;
+      if (entry.ccTabs) {
+        if (entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
+        entry.submit.disabled = !!entry.sent || !ready;
+      }
       if (entry.hint && !(entry.item && entry.item.decision)) {
-        put(entry.hint, next >= 0 ? (isAnswered(entry.qPage) ? 'Enter to continue · Esc to cancel' : 'Esc to cancel') : done ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
+        const sends = entry.ccTabs ? ready : done > 0;
+        put(entry.hint, next >= 0 ? (isAnswered(entry.qPage) ? 'Enter to continue · Esc to cancel' : 'Esc to cancel') : sends ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
       }
     }
     entry.paintPages = paintPages;
@@ -3590,7 +3602,14 @@
     entry.cancel.hidden = true;
     put(entry.hint, 'Esc to cancel');
     /* Once an answer is picked, the line says Enter sends it, as the Claude Code panel's new look writes it. */
-    if ((NEW_LOOK || AGENT === 'Codex') && entry.form) entry.form.addEventListener('change', () => { if (!entry.paintPages) put(entry.hint, entry.form.querySelector('input:checked') ? 'Enter to submit · Esc to cancel' : 'Esc to cancel'); });
+    /* On the new look Other picked with nothing in its box is no answer yet, and words typed into it are one. */
+    const sayEnter = () => {
+      if (entry.paintPages) return;
+      const has = entry.ccTabs && entry.askAnswered ? entry.askAnswered() : !!entry.form.querySelector('input:checked');
+      put(entry.hint, has ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
+    };
+    if ((NEW_LOOK || AGENT === 'Codex') && entry.form) entry.form.addEventListener('change', sayEnter);
+    if (entry.ccTabs && entry.form) entry.form.addEventListener('input', sayEnter);
     /* Out of the log the log's own click handling does not see its buttons. */
     entry.el.addEventListener('click', (e) => {
       if (entry.el.parentElement !== dock) return;
@@ -3624,6 +3643,7 @@
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it. */
   function answerAsk(entry, accepting) {
     if (!entry || !entry.values || !entry.item) return;
+    if (accepting && entry.ccTabs && entry.submit.disabled) return;
     /* With another question unanswered, the main button and Enter go on to it. */
     if (accepting && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
     entry.submit.disabled = true;
@@ -6606,7 +6626,11 @@
         if (!entry.inputs) {
           const from = el('span', 'from-sub');
           fromSubagent(from, item.subagent);
-          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from, ...(entry.askState ? [entry.askState] : []));
+          /* Several questions are "N questions" on their row once answered too, as the Claude Code panel's new look
+             names the call whatever its state. */
+          const asks = (item.fields || []).length;
+          const label = entry.ccTabs && asks > 1 ? `${asks} questions` : 'Question';
+          entry.heading.replaceChildren(el('span', 'perm-label', label), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from, ...(entry.askState ? [entry.askState] : []));
           questionForm(entry, item);
           entry.submit.dataset.request = item.requestId;
           entry.cancel.dataset.request = item.requestId;
@@ -6629,6 +6653,8 @@
           const many = (item.fields || []).length > 1;
           put(entry.askTitle, many ? item.summary || 'Questions' : askedWords((item.fields || [])[0] || {}).question || item.message || 'Question');
           entry.el.classList.add('cc-ask');
+          /* The class line above starts over on every fill, so the new look's own class goes back on with cc-ask. */
+          entry.el.classList.toggle('cc-tabs', !!entry.ccTabs);
           entry.el.classList.toggle('q-one', !many);
           entry.el.classList.toggle('q-paged', !!entry.paintPages && !decided);
           entry.el.classList.toggle('q-folded', !decided && !!entry.askFolded);
@@ -9970,7 +9996,9 @@
       const at = document.activeElement;
       const ask = openPermission() ? null : dockedAsk();
       const typing = !!at && at.matches('input[type="text"], textarea, [contenteditable]');
-      if (ask && !typing && (at === document.body || ask.el.contains(at)) && ask.form.querySelector('input:checked')) { e.preventDefault(); answerAsk(ask, true); return; }
+      /* On the new look's card Enter does what its main button does, and nothing while that button cannot be pressed. */
+      const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));
+      if (ask && !typing && (at === document.body || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
