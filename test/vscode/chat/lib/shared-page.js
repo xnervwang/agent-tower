@@ -172,6 +172,12 @@ async function run(t) {
   await part('the Pasted text checks', async () => {
     const { f } = await openNew();
     if (!f) return;
+    /* The conversation of the part before was never sent a message; as the Claude Code panel's new look lists only the
+       sessions that have a summary, the empty page's Recent sessions leaves it out, and names no row "(untitled)". */
+    const recent = await until(() => f.evaluate(() => { const r = [...document.querySelectorAll('#recent .recent-title')].map((e) => e.textContent); return r.length ? r : null; }), 5000)
+      || await f.evaluate(() => [...document.querySelectorAll('#recent .recent-title')].map((e) => e.textContent));
+    check(!recent.includes('(untitled)') && !recent.includes('New conversation'),
+      'the empty page\'s Recent sessions lists no conversation that was never sent a message, as the Claude Code panel lists only the sessions that have a summary', recent);
     const tooLarge = await paste(f, { text: LONG });
     const banner = await until(() => f.evaluate(() => { const b = document.querySelector('.att-banner'); return b && !b.hidden ? b.textContent : null; }), 5000);
     const none = await chips(f);
@@ -207,8 +213,8 @@ async function run(t) {
     const img = (both || []).find((c) => c.kind === 'image') || {};
     check(img.name === 'Image' && img.xTitle === 'Remove attachment' && img.xLabel === 'Remove attachment Image' && img.xShown,
       'a pasted image\'s × too is hovered Remove attachment, named with the card, and shows with the pointer away', both);
-    await shot('pt02-pasted-cards', { features: ['pasted text card', 'attachment card remove'], part: EDITOR,
-      expect: 'A conversation with no messages yet: the empty page with the OpenCode wordmark and a list of recent sessions. Inside the message box, above the empty text area, two small cards on a light fill: "Image" with a red thumbnail, then "Pasted text" with a file icon; each card ends with a × that shows although the pointer is away. The model under the box is Fake Large.' });
+    await shot('pt02-pasted-cards', { features: ['pasted text card', 'attachment card remove', 'recent sessions'], part: EDITOR,
+      expect: 'A conversation with no messages yet: the empty page with the OpenCode wordmark and a list of recent sessions, each row a title and how long ago, none of them "(untitled)" or "New conversation". Inside the message box, above the empty text area, two small cards on a light fill: "Image" with a red thumbnail, then "Pasted text" with a file icon; each card ends with a × that shows although the pointer is away. The model under the box is Fake Large.' });
     await f.click('#attachments .att-chip.att-image .att-remove');
     await until(async () => ((await chips(f)).length === 1 ? true : null), 5000);
     const went = await send(f, 'Here is the build log.');
@@ -348,8 +354,10 @@ async function run(t) {
     const context = await f.evaluate(() => document.body.dataset.vscodeContext || '');
     const onWords = await menuWith('Quote Reply Text');
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
-    /* The item is taken as a keyboard user takes it: the pointer over it gives it the menu's focus, and Enter runs it. */
-    if (await onWords.hit.count()) await viaUi('agentTower.chat.quoteSelection', async () => { await onWords.hit.hover(); await sleep(300); await page.keyboard.press('Enter'); });
+    /* The item is clicked as a person clicks it, once the menu has been up a moment: VS Code's menu takes a press on one
+       of its items only from 100ms after it is drawn, so that letting go of the right button that opened it picks
+       nothing. */
+    if (await onWords.hit.count()) await viaUi('agentTower.chat.quoteSelection', async () => { await sleep(300); await onWords.hit.click(); });
     else await page.keyboard.press('Escape');
     const quoted = await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /^> describes the project/.test(v) ? v : null; }), 10000);
     let straight = null;

@@ -40,7 +40,7 @@ test("a thinking row's dot is 29.25px below your message's box, as on the panel"
 });
 
 test("over a call's open box or a reply's words, a thinking row comes as close as the panel's", () => {
-  assert.equal(px(rule(`${PAGE} ${OPEN_CALL} + details.reasoning.tl,\n${PAGE} ${OPEN_CALL} + [hidden] + details.reasoning.tl`), 'margin-top'), -2.4,
+  assert.equal(px(rule(`${PAGE} ${OPEN_CALL}:has(+ details.reasoning.tl, + [hidden] + details.reasoning.tl)`), 'padding-bottom'), 9.6,
     "24px from the box to its dot, where the call's 12px of room would leave 26.5px; past a request answered on the call");
   assert.equal(px(rule(`${PAGE} .msg.reply:not(.remark) + details.reasoning.tl`), 'margin-top'), 7.8,
     "30.25px from the words to its dot, where the reply's 8px of room would leave 22.5px");
