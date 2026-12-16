@@ -82,8 +82,10 @@
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
  * ends. `processes` counts the processes that have the conversation open, this engine's own among them, when that is
- * more than one, and `procs` lists each of them, oldest first, with its pid, when it started and where it runs
- * (sessions.js processRow), for the supervisors. The Claude Code folders' sessions folders are watched (sessions.js
+ * more than one, and `procs` lists each of them, oldest first, with its pid, when it started, where it runs and
+ * whether it is idle (sessions.js processRow; idleProcess, ownIdle), for the supervisors, which stop one of them with
+ * stopProcess() (process-stop.js). Where the conversation host runs the engine, its own process is in the window the
+ * host says shows the conversation (setShownIn). The Claude Code folders' sessions folders are watched (sessions.js
  * watchOpen): when the processes in them change, the list is read again, and each conversation open here that runs
  * no turn gets the turns another process added to its transcript (conversation.js catchUp).
  *
@@ -154,6 +156,8 @@ const LIST_MAX = 200;
 const LEFT_ROW_MS = 60000;
 const HOVER_MAX = 6;
 const HOVER_LINE_MAX = 200;
+/* How long a process that has a conversation open has to be idle before its row says so (idleProcess, ownIdle). */
+const PROC_IDLE_MS = 2 * 60000;
 const MODELS_FILE = 'claude-models.json';
 const WINDOWS_FILE = 'claude-windows.json';
 /* The window of a model named with the [1m] mark. */
@@ -208,6 +212,11 @@ function createEngine(ctx = {}) {
   const typedAt = new WeakMap();
   /* When a message was first sent here in each conversation open here, by conversation. */
   const firstSentAt = new WeakMap();
+  /* Where the conversation host runs the engine: the extension hosts of the windows that show each conversation open
+     here, in the order they took it up, by conversation (setShownIn). */
+  const shownIn = new WeakMap();
+  /* The clock of the processes' idle times (idleProcess, ownIdle); ctx.now for the checks. */
+  const clock = typeof ctx.now === 'function' ? ctx.now : Date.now;
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   const sent = createSentIds({ dir: ctx.storageDir, log });
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
@@ -416,6 +425,9 @@ function createEngine(ctx = {}) {
       peerOf: (pid, start) => launches.peerOf(pid, start),
     });
     open.set(c.id, c);
+    /* The conversation host says which windows show the conversation, each by its extension host's pid, in the order
+       they took it up (src/agent-host/host.js noteState); its row's own process is then in the last of them. */
+    c.setShownIn = (pids) => { shownIn.set(c, (Array.isArray(pids) ? pids : []).map(Number).filter((n) => Number.isInteger(n) && n > 1)); };
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
     /* When the conversation last had a message: its transcript's last one (`o.since`), or a later one sent or answered
        here. A host that opens the conversation without sending takes this for its last activity, not the moment it
@@ -576,7 +588,7 @@ function createEngine(ctx = {}) {
           const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, hostPids, descends: snap.descendsFrom, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
-          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap) })));
+          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap), idle: idleProcess(id, p, h.env) })));
           return e;
         });
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
@@ -586,13 +598,36 @@ function createEngine(ctx = {}) {
   };
   /* The extension host that started process `pid`, as the engine's processes file names it (as `snap` tells), or 0. */
   const hostOf = (pid, snap = processes) => { try { const e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; return e ? e.host : 0; } catch (_) { return 0; } };
-  /* The `procs` entry of the process conversation `c` runs in here, or null when none runs. */
+  /*
+   * Whether process `p` (an openProcesses() entry of conversation `id`, in the Claude Code folder of `env`) is idle, as
+   * Claude Code Plus tells one (its src/duplicates.js): its record has said `idle` for PROC_IDLE_MS, and the transcript
+   * it writes, the copy in its own folder, has not changed for as long. One of another machine is not. For the
+   * supervisors' stop of an idle process whose window is gone (src/supervisors/window.js).
+   */
+  const idleProcess = (id, p, env) => {
+    if (!p || p.machine || p.status !== 'idle' || !(clock() - (Number(p.statusUpdatedAt) || 0) > PROC_IDLE_MS)) return false;
+    let written = 0;
+    try { const file = sessions.transcriptOf(id, { cwd: p.cwd || undefined, env }); written = file ? fs.statSync(file).mtimeMs : 0; } catch (_) { written = 0; }
+    return clock() - written > PROC_IDLE_MS;
+  };
+  /* Whether conversation `c`, whose program here started at `startedAt` (0 when not known), is idle: it runs no turn
+     and waits for nothing, and for PROC_IDLE_MS no turn has ended in it, no message has been sent to it, and its program
+     has not started. */
+  const ownIdle = (c, startedAt) => c.status === 'idle'
+    && clock() - Math.max(Number(c.lastActiveAt) || 0, Number(c.lastReplyAt) || 0, Number(startedAt) || 0) > PROC_IDLE_MS;
+  /* The `procs` entry of the process conversation `c` runs in here, or null when none runs. Its `host` is the extension
+     host of the window it is shown in where the conversation host runs the engine (setShownIn), the last to take it up,
+     and none while no window shows it: the conversation host's own pid names no window. In a window it is the
+     extension host that started the process, this one when the processes file does not say. */
   const ownProcess = (c, snap = processes) => {
     const pid = c && c.running() ? c.pid() : 0;
     if (!pid) return null;
     let e = null;
     try { e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; } catch (_) { e = null; }
-    return sessions.processRow({ pid, startedAt: e ? e.at : 0 }, sessions.HERE, { hostOf: () => (e && e.host) || process.pid });
+    const shown = shownIn.get(c);
+    const host = shown ? shown[shown.length - 1] || 0 : (e && e.host) || process.pid;
+    const startedAt = e ? e.at : 0;
+    return sessions.processRow({ pid, startedAt }, sessions.HERE, { hostOf: () => host, idle: ownIdle(c, startedAt) });
   };
   const elsewhereOf = (id) => {
     const p = (placesOf(new Set([id]), { tty: () => '' }).get(id) || [])[0];
@@ -1354,6 +1389,12 @@ function createEngine(ctx = {}) {
      host. */
   Object.assign(engine, folders.engine);
   engine.remoteCalls = [...engine.remoteCalls, ...folders.callNames];
+  /* Stops one of the processes that have conversation `id` open, the one a session list row's `procs` entry `proc`
+     names, for the supervisors' Stop the old process; a window calls it through the conversation host. Promise of
+     { stopped, work } (process-stop.js). */
+  engine.stopProcess = (id, proc) => require('./process-stop').stopProcess(id, proc, { homes: homes(), conversations: open.values(),
+    transcript: (sid) => fileOf(sid, open.has(sid) ? open.get(sid).cwd : undefined), log });
+  engine.remoteCalls.push('stopProcess');
   return engine;
 }
 

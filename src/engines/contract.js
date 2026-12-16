@@ -236,6 +236,15 @@
  *                              error }] }: each app-server the engine has started reads config.toml again, so that the
  *                              conversations it has loaded run the hooks trusted since from their next turn
  *                              (src/engines/codex/config-reload.js)
+ *   stopProcess(sessionId, proc)   optional (Claude Code, among its remoteCalls; src/engines/claude/process-stop.js): stops
+ *                              one of the processes that have the conversation open, the one `proc` names (an entry of a
+ *                              session row's `procs`: { pid, startedAt, kind, ... }), for the Supervisor panel's Stop the
+ *                              old process and the supervisors' stop of an idle one whose window is gone
+ *                              (src/supervisors/process-stop.js). Only once it is that process: the engine's own program
+ *                              of the conversation, stopped as the conversation stops it, or one whose session record still
+ *                              names the conversation with the row's start and the start its pid has now. Never rejects:
+ *                              Promise of { stopped: true, work } or { stopped: false, reason, work: [] }, `work` the
+ *                              background work that ran in it and stopped with it, [{ id, type, description, command }]
  *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
  *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
  *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files
@@ -1151,6 +1160,11 @@
  *                    Code conversation with none stops its program once it has had nothing to do for five minutes (no
  *                    turn, no message waiting, no prompt waiting, an empty `pending` list) and stays open: the next
  *                    message resumes it in a program started anew.
+ *   setShownIn       optional (Claude Code): setShownIn(pids), the conversation host telling the conversation which
+ *                    windows are attached to it now, by their extension hosts' pids in the order they attached, with
+ *                    setShown(); its session row's own process (`procs`, kind 'here') then names the last of them as its
+ *                    `host`, and none while none is attached. Never told, as in a window, the row names the extension
+ *                    host that started the process.
  *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
  *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
  *                    conversation host it is a call, a Promise of the same.
