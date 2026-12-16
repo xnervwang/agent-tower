@@ -3922,6 +3922,11 @@ async function main() {
     /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
        resolves to, on the stand-in claude program (lib/claude-default-label.js). */
     if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a screen reader calls a change's lines on Claude Code's request cards and on the calls' rows: the card's box
+       "Proposed change" and its lines named for the file, each row's change named for its file with "Not applied: " or
+       "Stopped: " before it for a call that did not make it, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-diff-name.js). */
+    if (!real && step('claude-diff-name')) await require('./lib/claude-diff-name').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
