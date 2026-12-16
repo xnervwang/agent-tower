@@ -118,7 +118,8 @@ test("an unchanged line of the card's change stays on one row, cut with an ellip
 
 test("a file's request names the file in the editor's font in bold, its question mark in the title's", () => {
   const doc = fakeDocument();
-  const head = new Function('el', 'document', 'lines', `${slice('        const named = !!lines.file', '        entry.heading.replaceChildren(')}\nreturn toolName;`);
+  const toolNameOf = new Function('el', 'document', `${slice('  function toolNameOf(lines) {', '  /* How Claude Code')}\nreturn toolNameOf;`);
+  const head = (e, d, lines) => toolNameOf(e, d)(lines);
   const file = head(el, doc, { label: 'Allow write to', tool: 'pyproject.toml?', file: 'pyproject.toml' });
   assert.deepEqual([file.className, file.children.map((c) => [c.className, c.textContent]), file.textContent],
     ['tool-name', [['perm-file', 'pyproject.toml'], ['', '?']], 'pyproject.toml?']);
@@ -127,6 +128,7 @@ test("a file's request names the file in the editor's font in bold, its question
   assert.equal(head(el, doc, { label: 'Allow this bash command?', tool: '' }).textContent, '');
   assert.match(PAGE, /label: tool === 'Write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{P\.pathParts\(req\.path\)\.name\}\?`, file: P\.pathParts\(req\.path\)\.name \}/,
     'on a Claude Code page in the new look');
+  assert.match(PAGE, /entry\.heading\.replaceChildren\(el\('span', lines\.headed \? 'perm-label perm-heading' : 'perm-label', lines\.label\), toolNameOf\(lines\),/, 'the title is drawn with it');
   assert.match(CSS, /\n\.perm-title \.perm-file \{\n\s*font-family: var\(--mono\);\n\s*font-size: inherit;\n\}/);
   assert.match(CSS, /\n\.perm-title \.tool-name \{\n\s*font-weight: 700;\n\}/, 'in bold, as the name is');
 });

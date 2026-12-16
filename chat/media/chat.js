@@ -6081,6 +6081,14 @@
     entry.boxes.hidden = !parts.length;
   }
 
+  /* The tool a request's title names (`lines`, P.requestLines'), or the file it asks about: in the editor's font, its
+     question mark not, as on the Claude Code panel. */
+  function toolNameOf(lines) {
+    const named = !!lines.file && lines.tool === `${lines.file}?`;
+    const toolName = el('span', 'tool-name', named ? null : lines.tool);
+    if (named) toolName.append(el('span', 'perm-file', lines.file), document.createTextNode('?'));
+    return toolName;
+  }
   /* How Claude Code's edit or write request `entry` shows its change (RC.fileCard), worked out again only when the
      request, its change, the review of its diff tab or Show Claude's version changed. An Edit shows the change of its
      own strings (the item's editChange). */
@@ -6538,11 +6546,7 @@
         const boxes = AGENT === 'Claude Code' && !decided ? P.askedBoxes(req, NEW_LOOK) : null;
         if (boxes) Object.assign(lines, { what: '', detail: '' });
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
-        /* The file it asks about is named in the editor's font, its question mark not, as on the Claude Code panel. */
-        const named = !!lines.file && lines.tool === `${lines.file}?`;
-        const toolName = el('span', 'tool-name', named ? null : lines.tool);
-        if (named) toolName.append(el('span', 'perm-file', lines.file), document.createTextNode('?'));
-        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolName, el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolNameOf(lines), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
         entry.heading.querySelector('.perm-label').classList.toggle('warns', AGENT === 'Claude Code' && !decided && req.outsideSandbox === true);
         paintAskedBoxes(entry, boxes);
