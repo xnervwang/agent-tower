@@ -121,6 +121,7 @@ const { filesOf, legacyFilesOf } = require('./edit-files');
 const permissionPicks = require('./permission-picks');
 const { withEnd } = require('../../../chat/src/notices');
 const turnFigures = require('./turn-figures');
+const { createLiveOutput } = require('./live-output');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -374,7 +375,8 @@ function markAsks(events) {
  * standsBy); memories ({ useMemories,
  * generateMemories }, the memory switches its thread runs with) and keepMemories(m) (the switches picked before its
  * first message, for the next new conversation); codexHome() (the CODEX_HOME of its app-server, under which a
- * message's text documents are written: documents.js).
+ * message's text documents are written: documents.js); outputSchedule(fn, ms) (in place of setTimeout for the waits of
+ * live-output.js, for checks).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -649,6 +651,9 @@ function createConversation(opts) {
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
   };
+  /* What the commands running print, passed on as toolOutput events, merged (live-output.js); opts.outputSchedule in
+     place of setTimeout for its waits. */
+  const liveOutput = createLiveOutput({ emit, now, schedule: opts.outputSchedule });
   /* The model and effort picked here, kept in the conversation's own settings, which Codex records with it: a pick
      made before the next message is not lost when the window reloads, and Codex's own panel shows it too. Each
      turn/start carries them as well. */
@@ -701,12 +706,13 @@ function createConversation(opts) {
       turnId = '';
       turnStatus = 'idle';
       settleAll('cancel');
-      /* A command whose item is still open is one Codex runs on after the turn, unless the app-server has exited, which
-         stops them all. */
+      /* A command whose item is still open is one Codex runs on after the turn, and what it prints goes on to its row,
+         unless the app-server has exited, which stops them all. */
       const still = [...commands.values()];
       commands.clear();
       noteInTurn();
       if (!server.exited) for (const c of still) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
+      if (server.exited) for (const c of still) liveOutput.end(c.id);
       emit(ev);
       noteCommands();
       const done = waiters;
@@ -749,6 +755,7 @@ function createConversation(opts) {
     for (const [itemId, c] of [...left]) {
       if (listed.has(itemId)) continue;
       left.delete(itemId);
+      liveOutput.end(itemId);
       emit(backgroundEvent(c, 'done'));
     }
     /* The processes Codex runs for this conversation, read once for the commands it names no process for. */
@@ -774,7 +781,7 @@ function createConversation(opts) {
 
   /* Every command left running is over, as after its app-server exited. */
   function settleLeft() {
-    for (const c of [...left.values()]) { left.delete(c.id); emit(backgroundEvent(c, 'done')); }
+    for (const c of [...left.values()]) { left.delete(c.id); liveOutput.end(c.id); emit(backgroundEvent(c, 'done')); }
   }
 
   async function stopBackground(itemId) {
@@ -815,6 +822,8 @@ function createConversation(opts) {
     const item = p.item || {};
     const key = String(item.id || '');
     if (method !== 'item/completed') return;
+    /* Its result gives all it printed. */
+    liveOutput.end(key);
     const at = posMs(p.completedAtMs) || now();
     /* A sub-agent's report a late wait call brings comes as it does in the turn (mapper.js createReports). */
     for (const ev of subagentEventsOf(item)) { mapper.reports.note(ev); emit({ ...ev, at }); }
@@ -829,7 +838,7 @@ function createConversation(opts) {
   function noteCommand(method, p) {
     const item = p.item || {};
     const key = String(item.id || '');
-    if (method === 'item/completed') { commands.delete(key); noteGone(key); noteInTurn(); return; }
+    if (method === 'item/completed') { commands.delete(key); liveOutput.end(key); noteGone(key); noteInTurn(); return; }
     commands.set(key, { id: key, title: scriptOf(item.command), processId: String(item.processId || ''), cwd: String(item.cwd || ''),
       startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup' });
     noteInTurn();
@@ -1859,6 +1868,13 @@ function createConversation(opts) {
 
   function onNotification(method, p) {
     if (method === 'thread/queue/changed') { refreshQueue(); return; }
+    /* A piece of what a command prints, for a command of the running turn or one Codex runs on after its turn: on to
+       the call's row as it comes (live-output.js). A replay has none; Codex's stored item has all of it. */
+    if (method === 'item/commandExecution/outputDelta') {
+      const key = String((p && p.itemId) || '');
+      if (commands.has(key) || left.has(key)) liveOutput.add(key, p.delta);
+      return;
+    }
     /* The name a move to another channel gives a conversation sent no message yet is not its title (first-title.js). */
     if (method === 'thread/name/updated' && !persisted && p && p.threadName === firstTitle.UNSENT_NAME) return;
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'userMessage' && p.item.clientId) {
@@ -2265,6 +2281,7 @@ function createConversation(opts) {
       if (disposed) return;
       disposed = true;
       settleAll('cancel');
+      liveOutput.clear();
       /* The messages waiting for their turn, in Codex's queue or this conversation's own, were not taken: each send()
          resolves with null. */
       for (const [c, entry] of [...mine]) { mine.delete(c); entry.resolve(null); }

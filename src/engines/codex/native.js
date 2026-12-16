@@ -205,11 +205,11 @@ function skillOf(p) {
 
 /*
  * Turn-level notifications that show nothing: deltas and progress, and what other parts of the engine already handle
- * (goals, settings, status, a command's input). Any other notification that names a turn and that the mapper does not
- * handle becomes a row with its method.
+ * (goals, settings, status, a command's input, and what a command prints, conversation.js). Any other notification that
+ * names a turn and that the mapper does not handle becomes a row with its method.
  */
 const QUIET_NOTICES = new Set([
-  'item/plan/delta', 'item/commandExecution/outputDelta', 'item/commandExecution/terminalInteraction', 'item/fileChange/outputDelta',
+  'item/plan/delta', 'item/commandExecution/terminalInteraction', 'item/fileChange/outputDelta',
   'item/fileChange/patchUpdated', 'item/mcpToolCall/progress', 'thread/sample/textDelta', 'turn/moderationMetadata',
   'thread/goal/updated', 'thread/goal/cleared', 'thread/status/changed', 'thread/settings/updated', 'thread/queue/changed',
   'thread/readState/changed', 'serverRequest/resolved', 'hook/started',

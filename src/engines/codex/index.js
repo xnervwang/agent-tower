@@ -272,7 +272,8 @@ function modelInfoOf(m) {
  * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
  * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of QUIET_LIST_MS), initTimeoutMs (how long
- * an app-server has to answer initialize: app-server.js), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
+ * an app-server has to answer initialize: app-server.js), outputSchedule(fn, ms) (in place of setTimeout for the waits
+ * after which what a running command printed is passed on, returning a function that calls one off: live-output.js), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
  * process.platform and process.arch, for finding the program; platform also for whether /proc is read for commands
  * left running, src/engines/codex/background.js).
  */
@@ -732,6 +733,7 @@ function createEngine(ctx = {}) {
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
+      outputSchedule: ctx.outputSchedule,
       windowSent: windowSentOf(extra.config),
       keepMode,
       keptMode: readMode,
