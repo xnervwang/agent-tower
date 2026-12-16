@@ -2159,12 +2159,14 @@
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
   const codeCache = P.boundedCache(120, 4e6, (html) => html.length);
+  /* On a Claude Code page, what colours a code block in the kinds and colours of a change's lines (set with CD). */
+  let blockKinds = null;
   function codeHtml(str, lang) {
     if (!HL || !lang) return '';
     const key = `${lang}\n${str}`;
     let html = codeCache.get(key);
     if (html === undefined) {
-      html = P.highlightCode(HL, str, lang);
+      html = blockKinds ? blockKinds(str, lang) : P.highlightCode(HL, str, lang);
       codeCache.set(key, html);
     }
     return html;
@@ -2583,17 +2585,28 @@
   const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
-     (claude-card-diff.js); the theme's colours are asked for once the first such card is drawn. */
-  const CD = RC && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
+     (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
+     (rowPainter) and a Claude Code reply's code blocks; the theme's colours are asked for once the first of them is
+     drawn. */
+  const CD = AGENT !== 'Codex' && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
   let codeColors = null;
-  function cardPainter(path) {
-    if (!CD) return null;
+  function themeColors() {
     if (!codeColors) {
       codeColors = CD.followThemeColors({ doc: document, post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)),
         Observer: window.MutationObserver }) || {};
     }
+  }
+  function cardPainter(path) {
+    if (!CD) return null;
+    themeColors();
     return CD.painter(HL, path, document);
   }
+  function rowPainter(change) {
+    if (!CD || !change) return null;
+    themeColors();
+    return CD.changePainter(HL, change, document);
+  }
+  if (CD && AGENT === 'Claude Code') blockKinds = (str, lang) => { themeColors(); return CD.blockHtml(HL, str, lang); };
   if (RC) {
     window.addEventListener('message', (e) => {
       const r = RC.reviewOf(e.data);
@@ -3904,11 +3917,14 @@
     if (link && link.to === 'file') { s.classList.add('file-link'); s.dataset.path = link.path; }
     if (link) s.title = link.tip;
   }
-  function diffCell(r, side, numbered) {
+  /* `paint`, where given, fills the text of row `i` of the change (drawChange's painter). */
+  function diffCell(r, side, numbered, paint, i) {
     const c = el('div', `diff-row diff-cell ${!r ? 'd-none' : r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
     if (!r) return c;
     if (numbered) c.append(el('span', 'diff-n', String((side === 'left' ? r.o : r.n) || '')));
-    c.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
+    const text = el('span', 'diff-text', r.t);
+    if (paint) paint(i, text);
+    c.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), text);
     return c;
   }
   /* The row naming a file of a change of several files ("Update <path>"), its path written as the Claude Code panel
@@ -3920,25 +3936,27 @@
     if (row.textContent !== text) row.title = text;
     return row;
   }
-  function splitRows(change, numbered) {
+  /* `paint` as diffCell's, by the index of each row in the change. */
+  function splitRows(change, numbered, paint = null) {
     const out = [];
-    const pair = (left, right) => { const row = el('div', 'diff-split'); row.append(diffCell(left, 'left', numbered), diffCell(right, 'right', numbered)); out.push(row); };
+    const cell = (r, side, i) => diffCell(r, side, numbered, r ? paint : null, i);
+    const pair = (left, li, right, ri) => { const row = el('div', 'diff-split'); row.append(cell(left, 'left', li), cell(right, 'right', ri)); out.push(row); };
     const rows = change.rows;
     for (let i = 0; i < rows.length;) {
       const r = rows[i];
       if (r.k === '-' || r.k === '+') {
         const dels = [];
         const adds = [];
-        while (i < rows.length && rows[i].k === '-') dels.push(rows[i++]);
-        while (i < rows.length && rows[i].k === '+') adds.push(rows[i++]);
-        for (let j = 0; j < Math.max(dels.length, adds.length); j++) pair(dels[j] || null, adds[j] || null);
+        while (i < rows.length && rows[i].k === '-') dels.push(i++);
+        while (i < rows.length && rows[i].k === '+') adds.push(i++);
+        for (let j = 0; j < Math.max(dels.length, adds.length); j++) pair(rows[dels[j]] || null, dels[j], rows[adds[j]] || null, adds[j]);
         continue;
       }
       i++;
       if (r.k === '~') out.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`));
       else if (r.k === 'f') out.push(fileHead(r));
       else if (r.k === '@') out.push(el('div', 'diff-row d-hunk', r.t || ''));
-      else pair(r, r);
+      else pair(r, i - 1, r, i - 1);
     }
     return out;
   }
@@ -3948,8 +3966,8 @@
     if (!change) { box.replaceChildren(); return; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
-    const paint = !split && painter ? painter(change.rows) : null;
-    if (split) rows.push(...splitRows(change, numbered));
+    const paint = painter ? painter(change.rows) : null;
+    if (split) rows.push(...splitRows(change, numbered, paint));
     else for (const [i, r] of change.rows.entries()) {
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
       if (r.k === 'f') { rows.push(fileHead(r)); continue; }
@@ -6478,7 +6496,11 @@
            pointed at; the problems' box has no OUT, as the Claude Code panel's new look draws them. */
         entry.el.classList.toggle('diag-row', !!problems && AGENT !== 'Codex');
         entry.el.classList.toggle('tool-card', AGENT !== 'Codex' && ((!!problems && problems.rows.length > 0) || (!!review && !!review.view)));
-        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, !!change && change.rows.some((r) => r.k === '-')); }
+        /* Its lines in the colours of their code, the characters a changed line changed marked, as the request card draws
+           them; none of it for a call that ended in an error (claude-card-diff.js). */
+        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, !!change && change.rows.some((r) => r.k === '-'), null, rowPainter(change)); }
+        entry.diffBox.classList.toggle('cc-row', !!CD);
+        entry.diffBox.classList.toggle('not-applied', !!CD && !!change && CD.rowNotApplied(item));
         entry.diffBox.hidden = !change;
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
