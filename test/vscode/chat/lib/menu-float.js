@@ -13,8 +13,8 @@
  */
 
 /* In the page: the menu with id `id` (its box while it is open), the message box with the top of its panel and the top
-   of its inside as the page lays it out (`inner`: the inside's foot less its height in whole pixels), the bottom bar and
-   the log's room under its last row. */
+   of its inside as a menu standing 100% of it over its foot finds it (`inner`: the inside's foot less its height, or
+   less the whole pixels it is laid out at where those are more), the bottom bar and the log's room under its last row. */
 function readFloat(id) {
   const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }; };
   const m = document.getElementById(id);
@@ -26,7 +26,10 @@ function readFloat(id) {
     if (n.getClientRects().length) top = n;
   }
   const panel = form ? { ...box(form), top: top.getBoundingClientRect().top, joined: top === form ? '' : top.className,
-    inner: form.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(form).borderBottomWidth) || 0) - form.clientHeight } : null;
+    inner: (() => {
+      const r = form.getBoundingClientRect(), cs = getComputedStyle(form), bb = parseFloat(cs.borderBottomWidth) || 0;
+      return r.bottom - bb - Math.max(r.height - (parseFloat(cs.borderTopWidth) || 0) - bb, form.clientHeight);
+    })() } : null;
   return { open, menu: open ? box(m) : null, position: m ? getComputedStyle(m).position : '', box: panel,
     bar: box(document.getElementById('bottom')), room: log ? log.style.paddingBottom : '' };
 }

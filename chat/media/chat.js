@@ -13057,11 +13057,13 @@
        #modelMenu): their bottom is as high over the dock's foot as the panel's top. */
     if (f.height) putVar(dock, '--over-box', `${dock.getBoundingClientRect().bottom - boxPanelTop(form).getBoundingClientRect().top}px`);
     /* A Claude Code or OpenCode page's model menu stands on the inside of the box's edge, as the Claude Code panel's
-       popup stands 100% of its box's padding box over that box's foot: the padding box as high as the page lays it
-       out, in whole pixels (clientHeight), 7px or 7.5px under the box's top. */
+       popup stands 100% of its box's padding box over that box's foot: the padding box as high as the browser takes
+       that 100%, its height, or the whole pixels it is laid out at (clientHeight) where those are more. */
     if (f.height && AGENT !== 'Codex') {
-      const inner = f.bottom - (parseFloat(getComputedStyle(form).borderBottomWidth) || 0) - form.clientHeight;
-      putVar(modelMenu, '--over-box', `${dock.getBoundingClientRect().bottom - inner}px`);
+      const cs = getComputedStyle(form);
+      const edge = parseFloat(cs.borderBottomWidth) || 0;
+      const inside = Math.max(f.height - (parseFloat(cs.borderTopWidth) || 0) - edge, form.clientHeight);
+      putVar(modelMenu, '--over-box', `${dock.getBoundingClientRect().bottom - (f.bottom - edge - inside)}px`);
     }
     /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
        the empty page's words keep their place on the page clear of (chat.css #welcome::before). */

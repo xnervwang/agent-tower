@@ -64,7 +64,10 @@ function readModels() {
   const lit = list.querySelector('.menu-item.model-row.active'), plain = list.querySelector('.menu-item.model-row:not(.active) .menu-desc');
   const look = { left: menu.getBoundingClientRect().left, bottom: menu.getBoundingClientRect().bottom, pill: pill ? pill.getBoundingClientRect().left : null,
     box: composer ? composer.getBoundingClientRect().top : null,
-    inner: composer ? composer.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(composer).borderBottomWidth) || 0) - composer.clientHeight : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, width: menu.getBoundingClientRect().width,
+    inner: composer ? (() => {
+      const r = composer.getBoundingClientRect(), c = getComputedStyle(composer), bb = parseFloat(c.borderBottomWidth) || 0;
+      return r.bottom - bb - Math.max(r.height - (parseFloat(c.borderTopWidth) || 0) - bb, composer.clientHeight);
+    })() : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, width: menu.getBoundingClientRect().width,
     listLeft: list.getBoundingClientRect().left, listRight: list.getBoundingClientRect().right, shadow: cs.boxShadow,
     title: title ? rgba(getComputedStyle(title).color) : null, desc: plain ? rgba(getComputedStyle(plain).color) : null,
     lit: lit ? { left: lit.getBoundingClientRect().left, right: lit.getBoundingClientRect().right, bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
