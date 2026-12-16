@@ -72,6 +72,7 @@ function makeDocument() {
   }
   const doc = {
     createElement: (t) => new Node(t),
+    createElementNS: (ns, t) => new Node(t),
     createTextNode: (t) => { const n = new Node('#text'); n._text = String(t); return n; },
     addEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; (m[k] = m[k] || []).push(fn); },
     removeEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; m[k] = (m[k] || []).filter((x) => x !== fn); },

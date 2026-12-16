@@ -1,0 +1,95 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rows of a Claude Code or OpenCode page's list of files (the @ list), as the Claude Code panel's new look draws
+   its own. The list keeps 5px (--inset) over its first row and under its last; each row starts 5px in from its left
+   edge with 7px of padding before the file's mark and 5px after the folder, corners of 4px, in the menu's ink. The
+   mark stands in a column 20px wide and the name starts 8px after it; the folder after the name is in the menu's
+   quiet ink at 12/13 of the name's size. While the list has fewer than 17 rows its bar only takes room when the list
+   overflows and each row ends 5px from the list's right edge (--row-end); from 17 rows on the bar's room is kept and
+   the rows run on up to it. The bar is 8px wide and 6px more (--bar-reach), the thumb inset 2px from its ends and
+   right edge and 2px and the reach from its left, corners of 4px; VS Code's standard scrollbar-color on the page would
+   draw its own bar in place of this one.
+   The lit row is in the strong ink, its mark 80% of the quiet ink into the strong one and its folder the quiet ink a
+   step lighter in a dark theme (.11) or darker in a light one (.08). The letters typed are in the strong ink, made
+   heavier by a shadow rather than a bold face, so the name is as wide as it is unmarked; a high contrast theme
+   underlines them too, rings the lit row 2px inside its edge, fills it with the theme's selection (none in the dark
+   one) and draws its mark and folder in the row's own ink.
+   The sheet comes after chat.css and claude-look.css, whose rules for the list's rows it replaces and whose inks it
+   uses. A Codex page keeps its own rows. */
+body:not([data-agent="Codex"]) #menu[data-kind="at"] {
+  --inset: 5px;
+  --bar-reach: 6px;
+  padding-block: var(--inset);
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"]:not(:has(> :nth-child(17))) {
+  --row-end: var(--inset);
+  scrollbar-gutter: auto;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item {
+  margin-inline: var(--inset) var(--row-end, 0px);
+  padding-inline: 7px 5px;
+  border-radius: 4px;
+  color: var(--cc-menu-ink);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .codicon {
+  width: 20px;
+  text-align: center;
+  color: var(--cc-menu-quiet);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .menu-desc {
+  font-size: calc(1em * 12 / 13);
+  color: var(--cc-menu-quiet);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-match {
+  font-weight: inherit;
+  color: var(--cc-menu-strong);
+  text-shadow: .03em 0 var(--cc-menu-strong), -.015em 0 var(--cc-menu-strong);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"] .menu-item.active {
+  color: var(--cc-menu-strong);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"] .menu-item.active > .codicon {
+  color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"] .menu-item.active > .menu-desc {
+  color: oklab(from var(--cc-quiet) calc(l + .11) a b);
+}
+body.vscode-light:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item.active > .menu-desc {
+  color: oklab(from var(--cc-quiet) calc(l - .08) a b);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item.active {
+  background: var(--vscode-list-activeSelectionBackground, transparent);
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item.active > :is(.codicon, .menu-desc) {
+  color: inherit;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-match {
+  text-decoration: underline 2px var(--cc-menu-strong);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 2px;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"]::-webkit-scrollbar {
+  width: calc(8px + var(--bar-reach, 0px));
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"]::-webkit-scrollbar-track {
+  margin-block: 8px;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"]::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-left-width: calc(2px + var(--bar-reach, 0px));
+  border-radius: calc(4px + var(--bar-reach, 0px)) 4px 4px calc(4px + var(--bar-reach, 0px)) / 4px;
+  background-clip: padding-box;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) #menu[data-kind="at"]::-webkit-scrollbar-thumb {
+    background-color: CanvasText;
+    border-color: Canvas;
+  }
+}

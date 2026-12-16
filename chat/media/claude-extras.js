@@ -14,7 +14,8 @@
  * not be loaded and what of it is not running, and the state of its MCP servers, read again while one connects; the
  * card that offers auto mode as the default permission mode; the Continue / Stop card of auto mode's built-in
  * classifier; and the words of a call auto mode's classifier refused. The host's side is chat/src/host/claude-extras.js.
- * The page loads it as window.ClaudeExtras; chat.js creates it for a Claude Code page only.
+ * The page loads it as window.ClaudeExtras, after claude-signs.js, whose cross a dialog's close button draws; chat.js
+ * creates it for a Claude Code page only.
  *
  * Messages in:  claudeChanges { count, added, removed }, claudeCache { record }, claudeAuto { auto, mode },
  *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error, again },
@@ -29,10 +30,11 @@
  *               kind, ... } (src/host/claude-extras.js), copy { text } for Copy error.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns);
+  if (node) module.exports = api;
   else root.ClaudeExtras = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (Signs) => {
   /* ---------- the prompt cache, as Claude Code's panel reads its record ---------- */
 
   const TTL_MS = Object.freeze({ '5m': 300000, '1h': 3600000 });
@@ -227,6 +229,23 @@
     return { supported, reason, notice, modes, modeLocked: ed ? str(locked.mode) : none, fallback, excludeLocked: ed ? str(locked.excludeCommand) : none,
       excluded: list(s.excludedCommands), dependencies: deps, depsFirst: supported && !s.locked && deps.errors.length > 0, restrictions,
       managedDomains: !!x.networkManaged && !list(x.allowedDomains).length };
+  }
+
+  /* ---------- the dialogs that scroll inside (Status, Sandbox) ---------- */
+
+  /* How far key `e` (a keydown's key and modifiers) scrolls what is in such a dialog while the focus is on the box itself
+     or a button of its head, as the panel's do: an arrow 40px, Page Up and Page Down 7/8 of the height that shows
+     (`shown`), Home and End to either end (`total`, the height of all of it), the space bar a page down, or up with
+     Shift, unless the focus is on a button (`onButton`), which the space bar presses. { top } or { left } for
+     Element.scrollBy; null for any other key, with Ctrl, Alt or Meta held, or with Shift held on a key but the space
+     bar. */
+  function insideScroll(e, shown, total, onButton) {
+    if (!e || e.metaKey || e.ctrlKey || e.altKey || (e.shiftKey && e.key !== ' ')) return null;
+    const page = shown * 0.875;
+    const by = { ArrowUp: { top: -40 }, ArrowDown: { top: 40 }, ArrowLeft: { left: -40 }, ArrowRight: { left: 40 },
+      PageUp: { top: -page }, PageDown: { top: page }, Home: { top: -total }, End: { top: total },
+      ' ': onButton ? null : { top: e.shiftKey ? -page : page } };
+    return Object.prototype.hasOwnProperty.call(by, e.key) ? by[e.key] : null;
   }
 
   /* ---------- the Skills list ---------- */
@@ -1811,8 +1830,10 @@
         return b;
       });
       list.append(...buttons);
-      content.append(el('p', 'cl-dialog-message', BYPASS_SWITCH_TEXT), list);
-      box.append(head, content);
+      content.append(el('p', 'cl-dialog-message', BYPASS_SWITCH_TEXT));
+      /* The answers after the words, not in the part that scrolls, as the panel's dialogs hold their answers: nothing
+         then cuts off the ring round the one with the focus at its sides (claude-extras.css). */
+      box.append(head, content, list);
       cover.append(box);
       const onKey = (e) => {
         if (e.isComposing) return;
@@ -2112,6 +2133,17 @@
       if (backInDialog()) { paintDialog(); return; }
       closeDialog();
     };
+    /* Status and Sandbox scroll inside, not the box: a key pressed on the box or a button of its head scrolls what is in
+       it (insideScroll), where the browser would scroll nothing; a key pressed inside it is left to the browser. */
+    const scrollInsideOnKey = (e) => {
+      if (!dialog || e.defaultPrevented || e.isComposing) return;
+      const t = e.target, content = dialog.content;
+      if (!t || typeof t.matches !== 'function' || content.contains(t) || !t.matches('button, [tabindex="-1"]') || t.closest('[role="dialog"]') !== dialog.box) return;
+      const by = insideScroll(e, content.clientHeight, content.scrollHeight, t.matches('button'));
+      if (!by) return;
+      e.preventDefault();
+      content.scrollBy(by);
+    };
     function backInDialog() {
       const r = dialog.rules;
       if (r && r.view !== 'list' && !r.busy) { r.view = 'list'; r.entry = null; r.error = ''; r.problem = ''; return true; }
@@ -2161,7 +2193,7 @@
       x.type = 'button';
       x.title = 'Close';
       x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
+      x.append(Signs.sign('close'));
       x.addEventListener('click', closeDialog);
       /* In place of the title, a page's back button and name (stepHead); beside the close button, what the page shown
          puts in the title bar (the Hooks list's Add hook). */
@@ -2192,6 +2224,9 @@
       if (kind === 'usage') box.classList.add('cl-usage-box');
       if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
+      /* Sandbox scrolls inside, as Status does (media/claude-look.css). */
+      if (kind === 'sandbox') box.classList.add('cl-sandbox-box');
+      if (kind === 'sandbox' || (kind === 'status' && !dialog.mcp)) box.addEventListener('keydown', scrollInsideOnKey);
       post({ type: 'claudeDialog', kind, seq: dialog.seq, ...(dialog.mcp ? { page: 'mcp' } : {}) });
     }
 
@@ -4872,7 +4907,7 @@
   }
 
   return { bypassSwitchChoices, BYPASS_SWITCH_TEXT, cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
-    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
+    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, insideScroll, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,

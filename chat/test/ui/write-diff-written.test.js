@@ -28,7 +28,8 @@ const P = require(path.join(ROOT, 'src', 'engines', 'claude', 'edit-patch.js'));
 const T = 1700000000000;
 const SID = 'fa4efa4e-0000-4000-8000-000000000017';
 const turnOver = () => new Promise((r) => setImmediate(r));
-const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await turnOver(); };
+/* Waits for `done` up to 10 s rather than a number of turns, which a busy machine can use up before a file read ends. */
+const until = async (done, ms = 10000) => { const end = Date.now() + ms; while (!done() && Date.now() < end) await turnOver(); };
 
 const FILE = '/w/proj/settings.ini';
 const BEFORE = '[server]\nhost = localhost\nport = 8080\ntimeout = 30\nretries = 3\nlog = info\ncache = on\nmode = dev\n';

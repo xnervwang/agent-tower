@@ -41,7 +41,7 @@ function scripted({ efforts = { 'claude-fake-1': 'medium', 'claude-fake-2': 'hig
         buf = buf.slice(i + 1);
         seen.push(m);
         const sub = m.type === 'control_request' ? m.request.subtype : '';
-        if (sub === 'initialize') answer(m.request_id, { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1' }, { value: 'claude-fake-2', resolvedModel: 'claude-fake-2' }], current_permission_mode: 'default' });
+        if (sub === 'initialize') answer(m.request_id, { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1', supportsEffort: true }, { value: 'claude-fake-2', resolvedModel: 'claude-fake-2', supportsEffort: true }], current_permission_mode: 'default' });
         else if (sub === 'get_settings') answer(m.request_id, { applied: { model, effort: efforts[model] || null }, effective: {} });
         else if (sub === 'set_model') {
           model = m.request.model;
@@ -183,7 +183,7 @@ module.exports = async ({ eq, tmp, root }) => {
             buf = buf.slice(i + 1);
             seen.push(m);
             const sub = m.type === 'control_request' ? m.request.subtype : '';
-            if (sub === 'initialize') answer(m.request_id, { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1' }], current_permission_mode: 'default' });
+            if (sub === 'initialize') answer(m.request_id, { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1', supportsEffort: true }], current_permission_mode: 'default' });
             else if (sub === 'get_settings') answer(m.request_id, { applied: { model: 'claude-fake-1', effort: 'medium' }, effective: {} });
             else if (sub === 'cancel_async_message') {
               const at = queue.findIndex((q) => q.uuid === m.request.message_uuid);

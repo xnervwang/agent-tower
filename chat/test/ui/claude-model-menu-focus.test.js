@@ -175,24 +175,20 @@ test('each row an id by its place; while open the holder of the keys names the l
   assert.deepEqual(['aria-activedescendant', 'aria-controls'].map((k) => p.pill.hasAttribute(k)).concat(p.list.hasAttribute('aria-owns')), [false, false, false], 'shut: none of them');
 });
 
-test('the pointer over the menu and a press in the message box mark the menu until the next key', () => {
+test('a press in the message box marks the menu until the next key or a press elsewhere; the pointer over it is claude-pointer-leads.js\'s mark', () => {
   const p = page();
   MF.watchPointer({ doc: p.doc, menu: p.menu, area: p.dock });
-  p.doc.fire('mousemove', { target: p.list });
-  assert.equal(p.menu.hasAttribute('data-pointer-leads'), true);
-  p.doc.fire('mousemove', { target: p.head });
-  assert.equal(p.menu.hasAttribute('data-pointer-leads'), false, 'moved off the menu');
-  p.doc.fire('mousemove', { target: p.list });
   p.doc.fire('pointerdown', { target: p.pill });
   assert.equal(p.menu.hasAttribute('data-pressed-last'), true, 'a press on the model button');
   p.doc.fire('keydown', { key: 'ArrowDown', target: p.pill });
-  assert.deepEqual([p.menu.hasAttribute('data-pointer-leads'), p.menu.hasAttribute('data-pressed-last')], [false, false], 'a key takes both off');
+  assert.equal(p.menu.hasAttribute('data-pressed-last'), false, 'a key takes it off');
+  p.doc.fire('pointerdown', { target: p.list });
+  assert.equal(p.menu.hasAttribute('data-pressed-last'), true, 'a press in the menu');
   p.doc.fire('pointerdown', { target: p.head });
   assert.equal(p.menu.hasAttribute('data-pressed-last'), false, 'a press outside the message box');
-  const leave = (p.doc.documentElement.listeners || {}).mouseleave || [];
   p.doc.fire('mousemove', { target: p.list });
-  leave.forEach((fn) => fn({}));
-  assert.equal(p.menu.hasAttribute('data-pointer-leads'), false, 'the pointer off the page');
+  assert.equal(p.menu.hasAttribute('data-pointer-leads'), false, 'not this file\'s mark');
+  assert.equal(require('../../media/claude-pointer-leads.js').MARK, 'data-pointer-leads', 'the mark the look reads');
 });
 
 test('wired, Tab moves the keys only while the menu is open, and the focus leaving closes it', () => {
@@ -233,7 +229,9 @@ test('on a Claude Code page the model button keeps the keys as a combobox named 
 test('the keys go on from the models to the Effort row and the switches, which are rows of the list and no stops of Tab', () => {
   assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-row, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-row, \.model-variant';/);
   const mark = partOf('  function markModel() {', '    const a = rows[modelIndex];');
-  assert.match(mark, /if \(MF\) MF\.mark\(\{ rows, index: modelIndex, holder: keyHolder\(\), list: modelList, open: !modelMenu\.hidden \}\);/);
+  assert.match(mark, /\n\s*nameLit\(rows\);/);
+  assert.match(PAGE, /const nameLit = \(rows = modelRows\(\)\) => \{ if \(MF\) MF\.mark\(\{ rows, index: modelIndex, holder: keyHolder\(\), list: modelList, open: !modelMenu\.hidden \}\); \};/);
+  assert.match(PAGE, /el: modelMenu, rows: modelRows, pick: \(row\) => \{ modelIndex = modelRows\(\)\.indexOf\(row\); nameLit\(\); \}/, 'a row the pointer lit named too');
   assert.match(partOf('  function closeModels(refocus) {', '    if (refocus) input.focus();'), /if \(MF\) markModel\(\);/, 'shut, the button names none');
   assert.match(partOf('  function renderEffort() {', '    effortBox.title = '), /if \(ES\) label\.setAttribute\('role', 'option'\);/);
   assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on the pages MF wires, not on a Codex page');
@@ -291,6 +289,8 @@ test('the lit row has the focus\'s ring while the keys moved it, none under the 
   assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active'), /outline-color: var\(--vscode-contrastBorder\);/);
   assert.match(CSS, /@media \(forced-colors: none\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.model-pill #model\[aria-activedescendant\]:focus-visible \{\n\s*outline: none;/, 'the button no ring of its own');
   assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model[aria-activedescendant]:focus-visible'), /outline: 1px dashed var\(--at-accent\);\s*outline-offset: -1px;/);
+  assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu[data-pointer-leads] .model-switch.active'), /outline: 1px dashed var\(--at-accent\);\s*outline-offset: -1px;/,
+    'under the pointer in high contrast the Effort and switch rows dashed, as claude-menu-hover.css draws the rows of models');
   assert.match(rule('#modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {'), /inset: 5px 5px 0;[\s\S]*z-index: -1;[\s\S]*border-radius: 4px;/, 'the Effort row inset as the list\'s rows');
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\) #modelMenu \.model-switch\.active,\n[^{]*\{\n\s*background: var\(--at-fill\);/, 'lit on the list\'s fill');
   assert.ok(pageAt('model-menu-focus.css') > pageAt('claude-model-pill.css') && pageAt('claude-model-pill.css') > pageAt('effort-slider.css') && pageAt('effort-slider.css') > pageAt('claude-look.css'),

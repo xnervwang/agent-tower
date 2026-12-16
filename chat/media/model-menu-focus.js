@@ -20,7 +20,8 @@
  * menuKey(e, how)             whether a key pressed in the menu is the menu's: not one pressed on its own control `own`
  *                             (the effort slider's row), which takes its keys itself, but for Escape
  * mark(how)                   the ids of the menu's rows and the attributes that name the lit one for a screen reader
- * wire(how)                   the listeners for Tab, the focus leaving and the pointer over the menu
+ * watchPointer(how)           the mark of a press in the message box, until the next key
+ * wire(how)                   the listeners for Tab, the focus leaving and a press
  */
 (function (root, factory) {
   const api = factory();
@@ -89,15 +90,14 @@
     else list.removeAttribute('aria-owns');
   }
 
-  /* As the panel marks its menus: data-pointer-leads on `menu` while the pointer last moved over it, and
-     data-pressed-last after a press in `area` (the message box under it), each taken off by the next key; the lit row
-     has the focus's ring only while the keys moved it last (model-menu-focus.css). */
+  /* As the panel marks its menus: data-pressed-last on `menu` after a press in `area` (the message box under it), taken
+     off by the next key or a press elsewhere. With data-pointer-leads, which media/claude-pointer-leads.js puts on the
+     menu while the pointer last moved over it, the lit row has the focus's ring only while the keys moved it last
+     (model-menu-focus.css). */
   function watchPointer({ doc, menu, area }) {
-    const set = (name, on) => { if (menu.hasAttribute(name) !== on) { if (on) menu.setAttribute(name, ''); else menu.removeAttribute(name); } };
-    doc.addEventListener('mousemove', (e) => set('data-pointer-leads', menu.contains(e.target)), true);
-    if (doc.documentElement) doc.documentElement.addEventListener('mouseleave', () => set('data-pointer-leads', false));
-    doc.addEventListener('pointerdown', (e) => set('data-pressed-last', !!area && area.contains(e.target)), true);
-    doc.addEventListener('keydown', () => { set('data-pointer-leads', false); set('data-pressed-last', false); }, true);
+    const set = (on) => { if (menu.hasAttribute('data-pressed-last') !== on) { if (on) menu.setAttribute('data-pressed-last', ''); else menu.removeAttribute('data-pressed-last'); } };
+    doc.addEventListener('pointerdown', (e) => set(!!area && area.contains(e.target)), true);
+    doc.addEventListener('keydown', () => set(false), true);
   }
 
   /* how: { doc, pill, menu, area, isOpen, close, keep }; close() shuts the menu leaving the focus where it went. */
