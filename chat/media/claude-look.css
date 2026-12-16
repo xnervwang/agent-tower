@@ -214,9 +214,14 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-added-text: oklab(from var(--cc-diff-add) min(l, .48) a b / 1);
   --cc-removed-text: color-mix(in srgb, var(--cc-diff-del) 85%, var(--cc-primary));
 }
+/* In a dark high contrast theme the red is the panel's error ink: the theme's error colour .01 lighter at a chroma of
+   at least .17, a hue under 61 held at 20 at most (17 at least for a grey), then kept between a lightness of .76 and .82
+   at a chroma of at least .12. */
 body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) {
+  --cc-error-fg: oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
+  --cc-error-text: oklch(from var(--cc-error-fg) clamp(.76, l, .82) max(c, .12) h / 1);
   --cc-added-text: oklch(from var(--cc-diff-add) min(l, .82) max(c, .15) h / 1);
-  --cc-removed-text: oklch(from var(--vscode-errorForeground) clamp(.76, l, .82) max(c, .12) h / 1);
+  --cc-removed-text: var(--cc-error-text);
 }
 /* A command in the card's dark well 2px under the title, at .99 of the card's words on lines 1.5 high, in the strong
    ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. */
@@ -500,6 +505,18 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked .prompt-hint {
   line-height: 1.5;
   color: var(--cc-quiet);
 }
+/* The answer with the focus, where a click on it leaves the focus, is the one ringed: 1px inside its edge in the quiet
+   ink, in the page's accent once the keys moved the focus there; its round button draws no ring of its own. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other):focus {
+  outline: none;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(> input:not(.q-other):focus) {
+  outline: 1px solid var(--cc-quiet);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(> input:not(.q-other):focus-visible) {
+  outline-color: var(--at-accent);
+}
 
 /* ---------- the model menu ---------- */
 
@@ -719,6 +736,26 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title
 body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-effort-steps {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
+}
+/* The row of the menu of places with the focus on the list's hover fill, inside its ring of the accent. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:focus {
+  background: var(--vscode-list-hoverBackground);
+}
+/* The question card's answers 2px apart, 5px over and under each, the round button 18px at the usual size and framed by
+   the control's edge until it is picked; the answer with the focus inside a 2px ring of the focus colour. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option {
+  --q-mark: max(18px, round(calc(var(--vscode-chat-font-size, 13px) * 1.1), 2px));
+  padding-block: 5px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option + .q-option {
+  margin-top: 2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other):not(:checked) {
+  border-color: var(--cc-control-border);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(> input:not(.q-other):focus) {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: -2px;
 }
 
 /* ---------- the sign-in page ---------- */

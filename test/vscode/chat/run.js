@@ -3852,6 +3852,10 @@ async function main() {
        one not applied, and a reply's code block in the same colours, in a dark and a light theme, on the stand-in claude
        program (lib/claude-row-diff.js). */
     if (!real && step('claude-row-diff')) await require('./lib/claude-row-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's cards in the two high contrast themes, where the panel's new look differs from a dark or light theme:
+       an Edit's −N, the menu of places' row with the focus, the question card's answers and their round buttons, and the
+       ring of the answer with the focus, which a click leaves there, on the stand-in claude program (lib/claude-hc.js). */
+    if (!real && step('claude-hc')) await require('./lib/claude-hc').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
