@@ -6,7 +6,8 @@
 /*
  * The grey of a page's quieter words (--at-ink-quiet, media/chat.css): the Claude Code panel's quiet foreground, worked
  * out of the theme's text colour and the page's ground by the formulas of the panel's new look, in a dark, a light
- * and a high contrast theme, on the pages of all three agents.
+ * and a high contrast theme, on the pages of all three agents; and the grey words of a getDiagnostics box and of a
+ * folded output in it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -82,4 +83,15 @@ test('a Codex page takes the same quiet ink: no rule of the page\'s sheets sets 
   assert.deepEqual(codex, [], 'no rule naming a Codex page sets the quiet ink');
   assert.deepEqual(setters.filter((s) => s.startsWith('chat.css: ')), ['chat.css: :root', 'chat.css: body.vscode-light', 'chat.css: body.vscode-high-contrast'],
     'chat.css sets it for the three kinds of theme only');
+});
+
+test("a getDiagnostics box draws a problem's place and source, and the count of the rows left out, in the quiet ink", () => {
+  assert.equal(declsOf(CSS, '.tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more').color, 'var(--at-ink-quiet)');
+});
+
+test('under a folded output the count and Open in editor are in the quiet ink; a high contrast theme draws Open in editor in its text colour', () => {
+  assert.equal(declsOf(CSS, '.out-more').color, 'var(--at-ink-quiet)', "the count, as the panel's new look counts the lines under a long output");
+  assert.equal(declsOf(CSS, '.out-open').color, 'var(--at-ink-quiet)', 'Open in editor beside it');
+  assert.equal(declsOf(CSS, 'body.vscode-high-contrast .out-open').color, 'var(--at-fg)', 'in a high contrast theme the text colour, as the new look has it there');
+  assert.equal(declsOf(CSS, '.out-open:hover, .out-open:focus-visible').color, 'var(--vscode-foreground)', 'the text colour under the pointer');
 });

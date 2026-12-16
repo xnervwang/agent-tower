@@ -1469,8 +1469,8 @@ body.vscode-high-contrast .exit-code {
   background: var(--vscode-textCodeBlock-background);
 }
 /* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: a file's path in the
-   text's own colour, the position and the source in grey, the severity in its colour, and the lines a long problem
-   wraps onto set in by two characters. */
+   text's own colour, the position and the source in the quiet ink, the severity in its colour, and the lines a long
+   problem wraps onto set in by two characters. */
 .tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
   white-space: pre-wrap;
 }
@@ -1482,7 +1482,7 @@ body.vscode-high-contrast .exit-code {
   margin-left: 0.6em;
 }
 .tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more {
-  color: var(--muted);
+  color: var(--at-ink-quiet);
 }
 .tool-out .sev-error { color: var(--vscode-errorForeground); }
 .tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
@@ -1516,7 +1516,7 @@ body.vscode-high-contrast .exit-code {
   padding: 0 4px;
   font-size: var(--small);
   line-height: 20px;
-  color: var(--muted);
+  color: var(--at-ink-quiet);
   border-radius: 6px;
 }
 .out-more::after {
@@ -8612,7 +8612,9 @@ body .tool.tl.open + [hidden] + .msg.user,
 body .tool.tl.open + [hidden] + [hidden] + .msg.user {
   margin-top: 32px;
 }
-/* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput). */
+/* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput), both in the
+   quiet ink, as the Claude Code panel's new look draws them; a high contrast theme draws Open in editor in its text
+   colour. */
 body .out-foot {
   display: flex;
   align-items: center;
@@ -8623,7 +8625,7 @@ body .out-foot {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--at-ink-quiet);
   font: inherit;
   font-size: var(--small);
   line-height: 20px;
@@ -8632,6 +8634,9 @@ body .out-foot {
 }
 .out-open:hover, .out-open:focus-visible {
   color: var(--vscode-foreground);
+}
+body.vscode-high-contrast .out-open {
+  color: var(--at-fg);
 }
 /* The words at the end of a row that open something, underlined as the Claude Code panel's new look has them: a web
    fetch's Fetched the page it got (chat.js openFetched), "No problems reported" the call's result and No findings its
