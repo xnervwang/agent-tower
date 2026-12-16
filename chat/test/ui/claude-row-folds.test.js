@@ -145,8 +145,8 @@ test("its style: a freed row's arrow is given back after its words, always shown
     "claude-open-diff.css hides a waiting change's arrow; a freed row's is shown, its selector one class more than that one's");
   assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev \{\s*width: auto;\s*margin: 0 -2px 0 -3px;\s*direction: ltr;\s*\}/,
     "after a write's count of lines the arrow is in the row's flow, as after a change's counts");
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev::before \{\s*content: '\\eab6';\s*padding: 0;\s*background: none;\s*box-shadow: none;\s*opacity: 1;\s*\}/,
-    'always shown, pointing right while the row is shut');
+  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev::before \{\s*content: '\\eab6';\s*padding: 0;\s*background: none;\s*box-shadow: none;\s*opacity: 1;\s*color: var\(--cc-quiet, var\(--muted\)\);\s*\}/,
+    'always shown, pointing right while the row is shut, in the quiet ink of the count before it');
   assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded\.open > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev::before \{\s*content: '\\eab4';\s*\}/,
     'and down once it is open');
   const OPEN_DIFF = fs.readFileSync(path.join(ROOT, 'media', 'claude-open-diff.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

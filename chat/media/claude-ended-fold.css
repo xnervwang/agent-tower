@@ -3,8 +3,9 @@
    All rights reserved. */
 
 /* How a call ended and the arrow after it, on an edit's or a write's row whose change that button folds, on a Claude Code
-   or OpenCode page, as the Claude Code panel's new look draws that row (claude-ended-fold.js). After
-   claude-row-look.css, whose pill it keeps and whose arrows of the row it replaces there.
+   or OpenCode page, as the Claude Code panel's new look draws that row (claude-ended-fold.js); the change's count with
+   the arrow after it is that button too (below). After claude-row-look.css, whose pill it keeps and whose arrows of the
+   row it replaces there.
    The arrow is the panel's small icon, 1px less than the chat's text rounded down to an even size, 3px after the pill
    and its right edge 2px past the words' column, in the row's quiet ink, pointing down while the change shows; the
    pill stands that much further in. Held by the keyboard, the button has the page's focus ring (--at-focus-outline,
@@ -47,4 +48,34 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible
   outline-offset: -1px;
   background: none;
   box-shadow: none;
+}
+
+/* A change's count, or a write's count of its lines, that folds the change is that button too (count-fold), as the
+   panel draws its count with the caret after it. Its words are underlined 2px under them: in no colour at rest, in 75%
+   of their ink while the keyboard holds the button and always in a high contrast theme; pointed at, its words, the
+   underline and the caret are in the text's colour (the figures keep their own). The box that takes the pointer is the
+   focus ring's. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold {
+  text-decoration: underline transparent;
+  text-underline-offset: 2px;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: calc(-4px - var(--cc-fold-room));
+  left: -4px;
+  height: max(24px, 1lh + 4px);
+  translate: 0 -50%;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:focus-visible,
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state.count-fold {
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:hover {
+  color: var(--cc-primary, var(--vscode-foreground));
+  text-decoration-color: currentColor;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:hover > .ended-caret {
+  stroke: currentColor;
 }

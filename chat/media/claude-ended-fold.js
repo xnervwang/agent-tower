@@ -12,6 +12,11 @@
  *   is the lines of its change, the pill and an arrow after it are one button that folds that box: named by the words
  *   and "diff" ("Declined, diff"), expanded while the box shows, reached with Tab, Enter or Space folding the box as a
  *   click on the row does. The arrow is the new look's caret, pointing right, down while the box shows.
+ * - A change's count at a row's end ("+1 −1"), and a write's count of its lines while its request waits with its card
+ *   folded ("2 lines"), are the same button with the same caret after them, as the panel draws its count: named by what
+ *   a screen reader says for the count and "diff" ("1 line added, 1 removed, diff"), the count no image of its own
+ *   then (counts). Pointed at, its words and its caret are in the text's colour, its words underlined
+ *   (claude-ended-fold.css).
  * - The row's own arrow (.chev) is not drawn then: the one in the button takes its place, so that the row has one.
  * - Any other row's state is left as chat.js paints it; what this file gave a state it takes back once the state no
  *   longer folds a change, and only that.
@@ -23,6 +28,8 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const ON = 'ended-fold';
+  /* The class of such a button that is a count, as well as ON. */
+  const COUNT = 'count-fold';
   const CARET = 'ended-caret';
 
   /* Whether the row of call `item` ends in a pill that folds its change: its state's words `words` are how the call
@@ -34,6 +41,16 @@
     const ended = (!!o.declined && it.state !== 'done') || it.state === 'aborted';
     const change = o.change && typeof o.change === 'object' ? o.change : null;
     return ended && !!change && Array.isArray(change.rows) && change.rows.length > 0;
+  }
+
+  /* Whether the row's state is a count that folds the row's change `change`, which has lines to show: the state shows the
+     change's figures (`counted`, chat.js changeLabel), or a write's count of its lines (`lines`, claude-whole-file.js
+     linesWord) while the call's request waits with its card folded (`freed`, claude-row-waits.js), which is when such a
+     row opens on its change. */
+  function counts(o = {}) {
+    const change = o.change && typeof o.change === 'object' ? o.change : null;
+    if (!change || !Array.isArray(change.rows) || change.rows.length === 0) return false;
+    return !!o.counted || (!!o.lines && !!o.freed);
   }
 
   /* What a screen reader calls that button, as the panel names it: the words and what they fold. */
@@ -60,17 +77,24 @@
   }
   /* The caret in `state`, null for none. */
   const caretIn = (state) => [...(state.children || [])].find((c) => c.getAttribute && c.getAttribute('class') === CARET) || null;
+  /* Whether `state` shows a count: a change's figures (chat.js changeLabel) or a write's count of its lines. */
+  const isCount = (state) => state.classList.contains('write-lines')
+    || [...(state.children || [])].some((c) => c.classList && (c.classList.contains('n-add') || c.classList.contains('n-del')));
+  /* What a screen reader says for the words of `state`: a change's figures by the name chat.js countRole gives them as
+     an image each time it writes them; any other words as they read. */
+  const spoken = (state) => (state.getAttribute('role') === 'img' && state.getAttribute('aria-label')) || state.textContent;
 
-  /* State `state`, a row's .tool-state whose words chat.js has just written: the button with the caret after them
-     while `on` (folds), expanded while `open`; else what an earlier paint gave it taken back. `doc` makes the caret,
-     the state's own document by default. */
+  /* State `state`, a row's .tool-state whose words chat.js has just written (and named, where they are a count): the
+     button with the caret after them while `on` (folds or counts), expanded while `open`; else what an earlier paint
+     gave it taken back. `doc` makes the caret, the state's own document by default. */
   function paint(state, on, open, doc = state && state.ownerDocument) {
     if (!state || !state.classList) return;
     const was = state.classList.contains(ON);
     const arrow = rowArrow(state);
     if (on) {
-      const name = label(state.textContent);
+      const name = label(spoken(state));
       state.classList.add(ON);
+      state.classList.toggle(COUNT, isCount(state));
       if (state.getAttribute('role') !== 'button') state.setAttribute('role', 'button');
       if (state.getAttribute('tabindex') !== '0') state.setAttribute('tabindex', '0');
       if (state.getAttribute('aria-label') !== name) state.setAttribute('aria-label', name);
@@ -81,7 +105,7 @@
       return;
     }
     if (!was) return;
-    state.classList.remove(ON);
+    state.classList.remove(ON, COUNT);
     if (state.getAttribute('role') === 'button') state.removeAttribute('role');
     if (!state.dataset.opens) state.removeAttribute('tabindex');
     if (state.getAttribute('aria-label') === state.dataset.foldName) state.removeAttribute('aria-label');
@@ -98,5 +122,5 @@
     if (state.getAttribute('aria-expanded') !== v) state.setAttribute('aria-expanded', v);
   }
 
-  return { folds, label, caret, paint, expand, ON, CARET };
+  return { folds, counts, label, caret, paint, expand, ON, COUNT, CARET };
 }));
