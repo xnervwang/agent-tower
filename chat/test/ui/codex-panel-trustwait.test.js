@@ -225,6 +225,7 @@ function fakeEl(tag = 'div') {
     replaceChildren(...kids) { this.children = []; this._text = ''; this.append(...kids); },
     insertBefore(k, ref) { if (k.parent) k.remove(); k.parent = this; const i = this.children.indexOf(ref); if (i < 0) this.children.push(k); else this.children.splice(i, 0, k); },
     before(k) { if (this.parent) this.parent.insertBefore(k, this); },
+    get previousElementSibling() { if (!this.parent) return null; const kids = this.parent.children.filter((c) => c && typeof c === 'object'); return kids[kids.indexOf(this) - 1] || null; },
     remove() { if (this.parent) { this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; } },
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
@@ -265,6 +266,24 @@ test('the page says it over its message box, in the words of its other waiting l
   assert.equal(line(), null, 'put away once the dialog is answered');
   part.onMessage({ type: 'codexTrustWait', question: { not: 'a question' } });
   assert.equal(line(), null, 'what is not a question says nothing');
+
+  /* The goal's row and Work locally, joined to the top of the box as one panel (goal-bar.js, codex-chrome.js). */
+  const banner = el('div', 'cx-upgrade-wrap');
+  const goal = el('div', 'goal-bar');
+  const where = el('div', 'cx-where');
+  dock.insertBefore(banner, form);
+  dock.insertBefore(goal, form);
+  dock.insertBefore(where, form);
+  part.onMessage({ type: 'codexTrustWait', question: QUESTION });
+  const order = () => dock.children.map((c) => (c === line() ? 'line' : c.className));
+  assert.deepEqual(order(), ['cx-upgrade-wrap', 'line', 'goal-bar', 'cx-where', 'form'], 'over the panel joined to the top of the box, not between it and the box');
+  part.onMessage({ type: 'codexTrustWait', question: 'Trust the 2 hooks listed in "Work plan hooks"?' });
+  assert.deepEqual(order(), ['cx-upgrade-wrap', 'line', 'goal-bar', 'cx-where', 'form'], 'and stays there when it names another question');
+  goal.remove();
+  part.onMessage({ type: 'codexTrustWait', question: '' });
+  part.onMessage({ type: 'codexTrustWait', question: QUESTION });
+  assert.deepEqual(order(), ['cx-upgrade-wrap', 'line', 'cx-where', 'form'], 'with Work locally alone, over it');
+  part.onMessage({ type: 'codexTrustWait', question: '' });
 
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
   const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.:()]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); return m ? m[2] : ''; };

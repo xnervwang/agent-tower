@@ -1052,7 +1052,12 @@
         trustWaitLine.setAttribute('aria-live', 'polite');
       }
       trustWaitLine.textContent = `Waiting for your answer to \u201c${words}\u201d`;
-      deps.dock.insertBefore(trustWaitLine, overBox());
+      /* Over the panel joined to the top of the box, the goal's row and Work locally (goal-bar.js, codex-chrome.js), not
+         between that panel and the box. */
+      let at = overBox();
+      const joined = (n) => !!n && !!n.classList && (n.classList.contains('cx-where') || n.classList.contains('goal-bar'));
+      while (at && joined(at.previousElementSibling)) at = at.previousElementSibling;
+      deps.dock.insertBefore(trustWaitLine, at);
     }
 
     /* ---- the banner of Codex's Windows sandbox setup ---- */
