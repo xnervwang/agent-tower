@@ -10,7 +10,8 @@
  *   - /help in a conversation whose program has not started (the folder not trusted for Claude Code, its question
  *     answered with Cancel) opens the Slash commands dialog, its filter box and the commands, and starts no program;
  *   - with nothing running in the background, /workflows and /tasks open the Agent map with this conversation's card
- *     alone, and leave no pill under the box once it closes;
+ *     alone, and leave no pill under the box, while it is open (the pill's element takes no room there) and once it
+ *     closes;
  *   - Open Claude in Terminal, the Customize section's last row, opens a terminal named Claude Code that runs the
  *     channel's program with the channel's arguments alone (no --resume) in the conversation's folder;
  *   - Clear session, while a turn runs, first asks "Start a new session?", and Cancel leaves the tab and its turn as they
@@ -40,13 +41,17 @@ function readHelp() {
     message: text(box.querySelector('.cl-dialog-message')) };
 }
 
-/* What the page shows of its agent map: whether it is open, its title, its sections and cards, and its pill. */
+/* What the page shows of its agent map: whether it is open, its title, its sections and cards, its pill, and the box the
+   pill's element itself takes under the message box (its size, its colour and whether it is laid out there). */
 function readMap() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const bg = document.getElementById('background');
   const dlg = bg ? bg.querySelector('.map-dialog') : null;
   const sum = bg ? bg.querySelector('summary') : null;
+  const r = bg ? bg.getBoundingClientRect() : null;
+  const cs = bg ? getComputedStyle(bg) : null;
   return { shown: !!bg && !bg.hidden, open: !!bg && !bg.hidden && bg.open && !!dlg && dlg.getClientRects().length > 0,
+    box: r ? { width: r.width, height: r.height, background: cs.backgroundColor, position: cs.position, padding: cs.padding } : null,
     title: text(dlg && dlg.querySelector('.map-title')),
     sections: dlg ? [...dlg.querySelectorAll('.map-section')].map((s) => ({ cls: [...s.classList].filter((c) => c !== 'map-section').join(' '), label: text(s.querySelector('.map-label')),
       cards: [...s.querySelectorAll('.map-card')].map((c) => text(c)),
@@ -119,9 +124,12 @@ async function run(t) {
       check(!!map && map.title === 'Agent map' && map.sections.length === 1 && /\bmap-me\b/.test(map.sections[0].cls) && map.sections[0].cards.length === 1
         && /Main agent/.test(map.sections[0].cards[0]) && map.sections[0].dots[0] === 'dot-stopped' && !map.pill,
       `/${name} with nothing in the background opens the Agent map with this conversation's card alone, "Main agent" on it, its dot that of an idle conversation, and no pill`, got);
+      /* The pill's element holds the dialog, so it stays shown; it takes no room in the row under the box and draws nothing. */
+      check(!!map && !!map.box && map.box.position === 'absolute' && (map.box.width === 0 || map.box.height === 0) && /^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(map.box.background),
+        `and while it is open the pill's element takes no room under the box and draws nothing there, no empty circle beside the context ring`, got.box);
       if (map && name === 'workflows') {
         await shot('t1-menu-session-02-map', { features: ['claude-menu-session'], part: EDITOR,
-          expect: 'A Claude Code chat tab, dimmed, with the message "[turn:echo] Ready." and the reply "Ready.", and in the middle of the page a dialog titled "Agent map" with a close button. It has one section, headed "THIS CONVERSATION", holding one card: the conversation\'s title "[turn:echo] Ready." with an empty space at its left where a dot would show the conversation working or waiting, and under it the grey lines "Main agent · claude-stand-in-1" and the tokens in context. No other section (no background tasks, no sessions), no "Nothing is running" text, and no pill under the message box.' });
+          expect: 'A Claude Code chat tab, dimmed, with the message "[turn:echo] Ready." and the reply "Ready.", and in the middle of the page a dialog titled "Agent map" with a close button. It has one section, headed "THIS CONVERSATION", holding one card: the conversation\'s title "[turn:echo] Ready." with an empty space at its left where a dot would show the conversation working or waiting, and under it the grey lines "Main agent · claude-stand-in-1" and the tokens in context. No other section (no background tasks, no sessions), no "Nothing is running" text, and no pill under the message box: nothing between the context ring and the model\'s name.' });
       }
       await f.locator('#background .map-close').first().click({ timeout: 5000 }).catch(() => f.press('#input', 'Escape'));
       const shut = await until(async () => { const x = await f.evaluate(readMap); return !x.shown ? x : null; }, 5000);
