@@ -16,7 +16,7 @@ Run **Agent Tower: Stop Background Conversations** to see which conversations ar
 
 ## After you update Agent Tower
 
-Reload the window. The background conversations move to the new version. A status bar message tells you when the move is complete or if it's waiting.
+Reload the window to let the background process hand its conversations over to the new version of Agent Tower. The status bar tells you whether the conversations now run on this version or will move to it once none of them is busy.
 
 Agent Tower postpones the move while a Codex conversation is busy. A conversation waiting for your answer still counts as busy.
 
@@ -24,9 +24,9 @@ To restart the background process at once, run **Agent Tower: Restart Background
 
 ## If the background process stops
 
-If the background process stops unexpectedly, the next window that needs it starts a new one. Any Claude Code or Codex turn in progress stops. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
+The next window that needs the background process starts a new one. Any Claude Code or Codex turn in progress stops. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
 
-In an OpenCode tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. If you queued a message behind the turn, send it again because the queued message is lost.
+In an OpenCode tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. A message you queued behind the turn is lost, so send it again.
 
 ## Settings
 

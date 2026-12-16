@@ -19,11 +19,11 @@
 - [Organize conversations](organize-conversations.md): pins, title colours, read marks and groups
 - [Archive and delete conversations](archive-and-delete.md): archiving, restoring, and the automatic clean-up
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them
-- [Work plan](work-plan.md): the Work plan view, plan rows and their states
-- [Plan bar](plan-bar.md): the bar above the message box
+- [Work plan](work-plan.md): the Work plan view, its rows and their states
+- [Plan bar](plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](conversations-panel.md): questions from your plans, the Answer view, and briefs
 - [Notifications and the status bar](notifications.md): when Agent Tower tells you a conversation needs you
-- [Messages between conversations](messages.md): conversations messaging each other, and the limit on messages in a row
+- [Messages between conversations](messages.md): how a message arrives, who can be messaged, and the limit on messages in a row
 - [Supervisor panel](supervisor.md): letting one conversation look after others
 - [Skill search](skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](request-limit.md): why a webview tab can stay blank, and the fix
@@ -34,7 +34,7 @@
 - [Token costs](token-costs.md): the token mode and what each feature adds to the agent's context
 - [Known limits](known-limits.md): Restricted Mode, display languages, and other limits that cut across features
 - [Uninstall](uninstall.md): the steps before you uninstall and the folders Agent Tower leaves behind
-- [FAQ](faq.md): why a conversation is missing, why a tab stays blank, and other common questions
+- [FAQ](faq.md): common questions, such as why a conversation is missing or a tab stays blank
 
 ## For extension authors
 

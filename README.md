@@ -24,14 +24,14 @@ The **Conversations** sidebar lists conversations from all three agents in your 
 With Remote-SSH, install Agent Tower on the remote machine, where the agent programs also run.
 
 1. Make sure you have VS Code 1.96 or later. Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower).
-2. Make sure the program for each agent you want to use is on your machine. Install `claude` for Claude Code or `codex` for Codex yourself. The first time you start or open an OpenCode conversation in a window, if Agent Tower cannot find OpenCode, you can select **Download OpenCode** in the notification to download OpenCode 2.4.1 from GitHub. See [What you need](docs/getting-started.md#what-you-need).
+2. Install `claude` for Claude Code or `codex` for Codex yourself if you use those agents. The first time you start or open an OpenCode conversation in a window, if Agent Tower cannot find OpenCode, you can select **Download OpenCode** in the notification to get OpenCode 2.4.1 from GitHub. See [What you need](docs/getting-started.md#what-you-need).
 3. Click **Agent Tower - Conversations** in the activity bar, then select **New in tab** or **New in sidebar** in the **New** bar at the top of the list to start a conversation. For a walkthrough, see [Getting started](docs/getting-started.md).
 
 ## Coming from another extension
 
 Agent Tower replaces four extensions by the same author: Claude Code Plus, Codex Plus, OpenCode Agent Plus, and Agent Plus, which the other three depend on. The first time Agent Tower starts on a machine with data from those extensions, it makes a backup, copies their work plans and other data, carries over settings you changed, and asks whether to uninstall the extensions.
 
-If you used the Claude Code or Codex extension, you can keep it installed and continue its conversations by opening them from the **Conversations** sidebar in Agent Tower's chat pages, as described in [Coming from another extension](docs/migrate.md).
+If you used the Claude Code or Codex extension, you can keep it installed and continue its conversations by opening them from the **Conversations** sidebar in Agent Tower's chat pages, as described in [Coming from the Claude Code and Codex extensions](docs/migrate.md#coming-from-the-claude-code-and-codex-extensions).
 
 ## Handbook
 
