@@ -4843,20 +4843,6 @@ button.pill:hover, .pill:hover {
 .model-switch:hover, .model-switch:focus-visible {
   background: var(--vscode-list-hoverBackground, var(--pill));
 }
-/* On a Claude Code or OpenCode page a switch's row in the model menu or the command menu, under the pointer or with the
-   keys on it, is on the menu's fill as the Claude Code panel draws its menus' rows: the control's light fill, none in a
-   high contrast theme, which rings the row under the pointer with a dashed line of the focus colour 1px inside it; the
-   row with the keys on it is ringed 2px inside it. */
-body:not([data-agent="Codex"]) :is(#modelMenu .model-switch, #menu .menu-item.menu-switch):is(:hover, :focus-visible) {
-  background: var(--at-fill);
-}
-body:not([data-agent="Codex"]) #modelMenu .model-switch:focus-visible {
-  outline-offset: -2px;
-}
-body.vscode-high-contrast:not([data-agent="Codex"]) :is(#modelMenu .model-switch, #menu .menu-item.menu-switch):hover:not(:focus-visible) {
-  outline: 1px dashed var(--at-accent);
-  outline-offset: -1px;
-}
 .model-switch-words {
   display: flex;
   flex-direction: column;

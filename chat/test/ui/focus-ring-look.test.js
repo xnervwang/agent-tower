@@ -117,9 +117,9 @@ test("no ring on a Claude Code or OpenCode page's sheets is drawn in the theme's
 
 test("a switch's row in the model menu or the command menu is on the menu's fill under the pointer, dashed in the focus colour in high contrast", () => {
   const ROW = ':is(#modelMenu .model-switch, #menu .menu-item.menu-switch)';
-  assert.equal(value(only(`body:not([data-agent="Codex"]) ${ROW}:is(:hover, :focus-visible)`), 'background'), 'var(--at-fill)',
+  assert.equal(value(only(`body:not([data-agent="Codex"]) ${ROW}:is(:hover, :focus-visible)`, LOOK), 'background'), 'var(--at-fill)',
     "the control's light fill, none in a high contrast theme (where --at-fill is clear), as the panel fills its menus' rows");
-  const dashed = only(`body.vscode-high-contrast:not([data-agent="Codex"]) ${ROW}:hover:not(:focus-visible)`);
+  const dashed = only(`body.vscode-high-contrast:not([data-agent="Codex"]) ${ROW}:hover:not(:focus-visible)`, LOOK);
   assert.deepEqual([value(dashed, 'outline'), value(dashed, 'outline-offset')], ['1px dashed var(--at-accent)', '-1px']);
-  assert.equal(value(only('body:not([data-agent="Codex"]) #modelMenu .model-switch:focus-visible'), 'outline-offset'), '-2px', "with the keys on it ringed 2px inside it, as a menu's row");
+  assert.equal(value(only('body:not([data-agent="Codex"]) #modelMenu .model-switch:focus-visible', LOOK), 'outline-offset'), '-2px', "with the keys on it ringed 2px inside it, as a menu's row");
 });
