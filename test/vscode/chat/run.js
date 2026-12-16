@@ -3922,6 +3922,10 @@ async function main() {
     /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
        resolves to, on the stand-in claude program (lib/claude-default-label.js). */
     if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The room between a call's name and the file's name on a Read's and an Edit's row, a space of the name's font and
+       3px as the Claude Code panel leaves it, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-name-gap.js). */
+    if (!real && step('claude-name-gap')) await require('./lib/claude-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

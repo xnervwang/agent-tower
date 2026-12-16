@@ -156,7 +156,7 @@ async function run(t) {
           `${tag}: ${r.tool}'s folder is one 18px line of 12px words in the panel's quiet ink, the folder its hover`, { dir: r.dir, quiet: got.quiet, title: r.title });
       }
       const ll = long && long.fileName.lines;
-      check(!!long && ll.length >= 2 && Math.abs(ll[0].left - (long.name.box.right + 6)) <= 1.5 && ll.slice(1).every((l) => Math.abs(l.left - long.name.box.left) <= 1.5)
+      check(!!long && ll.length >= 2 && Math.abs(ll[0].left - (long.name.box.right + 3)) <= 1.5 && ll.slice(1).every((l) => Math.abs(l.left - long.name.box.left) <= 1.5)
         && long.lead.scrollH <= long.lead.clientH + 1 && long.dir.box.top >= ll[ll.length - 1].top + 10 && Math.abs(long.dir.box.left - long.name.box.left) <= 1.5,
       `${tag}: a file's name longer than the row is whole, wrapping under the tool's name, and its folder is on the line under it`, long && { name: long.name.box, file: ll, dir: long.dir.box, lead: long.lead });
       check(!!odd && norm(odd.folder) === dirOf(ODD.file) && odd.words.lines.length === 1 && odd.words.natural <= odd.cut.box.width && odd.words.first < odd.words.last
