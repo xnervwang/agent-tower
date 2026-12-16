@@ -7,7 +7,8 @@
  * A conversation the Agent Tower background process still has open, opened in a window that runs its conversations
  * itself (src/host/host-let-go.js): the window asks that process to let go of it first, opens it once it has, and while
  * it waits its tab (src/host/chat-editor.js) says what the conversation does in that process, shows its history as that
- * process has it (src/host/held-page.js read), and opens it once that process lets go of it.
+ * process has it (src/host/held-page.js read), answers there a permission prompt or a question it puts meanwhile
+ * (answer(), held-page.js `answer`), and opens it once that process lets go of it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +16,7 @@ const fake = require('./fake-vscode');
 
 const { vscode, control } = fake.create();
 fake.install(vscode);
-const { createHostLetGo, WORDS } = require('../../src/host/host-let-go');
+const { createHostLetGo, WORDS, NO_HOST, NO_KEY } = require('../../src/host/host-let-go');
 const { ChatEditorProvider } = require('../../src/host/chat-editor');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { uriOf } = require('../../src/host/agenttower-source');
@@ -25,15 +26,17 @@ const tick = () => new Promise((r) => setImmediate(r));
 const refusal = (where = 'another VS Code window') => Object.assign(new Error(`This conversation is open in ${where}. Close it there to continue it here.`),
   { code: 'elsewhere', where, retryable: true, engine: 'claude' });
 
-/* A host with `row` for A (null: none), answering letGo with `answer`. */
-function hostOf({ row = { sessionId: A, engine: 'claude', state: 'stopped', attached: 0, lastActiveAt: 1 }, answer = { outcome: 'released' }, events = null } = {}) {
-  const h = { row, answer, asked: [], events };
+/* A host with `row` for A (null: none), answering letGo with `answer`, peek with `events` under `key` (none when
+   null), and each other method in `replies` with its reply there. */
+function hostOf({ row = { sessionId: A, engine: 'claude', state: 'stopped', attached: 0, lastActiveAt: 1 }, answer = { outcome: 'released' }, events = null, key = null, replies = {} } = {}) {
+  const h = { row, answer, asked: [], events, key, replies };
   h.deps = {
     rows: () => (h.row ? [h.row] : []),
     ask: async (method, params) => {
       h.asked.push([method, params]);
       if (method === 'letGo') { if (h.answer instanceof Error) throw h.answer; return h.answer; }
-      if (method === 'peek') return h.events ? { events: h.events, state: h.row ? h.row.state : 'stopped' } : null;
+      if (method === 'peek') return h.events ? { ...(h.key ? { key: h.key } : {}), events: h.events, state: h.row ? h.row.state : 'stopped' } : null;
+      if (Object.prototype.hasOwnProperty.call(h.replies, method)) return h.replies[method];
       return null;
     },
     sleep: async () => {}, waitMs: 1000, stepMs: 1, everyMs: 5, leaveRetryMs: 30, log: () => {},
@@ -67,7 +70,31 @@ test("one that runs a turn or waits for an answer there fails as busy in the bac
     assert.match(err.message, /Agent Tower background process/);
     assert.doesNotMatch(err.message, /another VS Code window/);
   }
-  assert.match(WORDS.waiting, /To answer it, turn that setting on again and reload the window\./);
+  assert.match(WORDS.waiting, /Answer it below; this tab opens it here once it is done there\./);
+  assert.doesNotMatch(WORDS.waiting, /turn that setting on again/, 'waiting for an answer there, it is answered in the tab');
+});
+
+test('a prompt of a conversation the background process has is answered there under the key its peek gave, without attaching to it', async () => {
+  const key = `claude:${A}`;
+  const events = [{ type: 'permission', requestId: 'p1', request: { kind: 'execute', tool: 'Bash', command: 'make' } }];
+  const h = hostOf({ answer: { outcome: 'later', state: 'waiting' }, events, key, replies: { respondPermission: true, respondQuestion: true } });
+  const lg = createHostLetGo(h.deps);
+  assert.equal(await lg.answer(A, 'respondPermission', { requestId: 'p1', decision: 'allowSession', destination: 'localSettings', other: 'x' }), true);
+  assert.equal(await lg.answer(A, 'respondQuestion', { requestId: 'q1', answer: { action: 'accept', content: { a: 'b' } } }), true);
+  assert.deepEqual(h.asked, [['peek', { id: A }], ['respondPermission', { key, requestId: 'p1', decision: 'allowSession', destination: 'localSettings' }],
+    ['respondQuestion', { key, requestId: 'q1', answer: { action: 'accept', content: { a: 'b' } } }]],
+  'the key is read once from its peek, only the fields the host takes go with each answer, and nothing attaches to the conversation');
+  h.replies.respondPermission = false;
+  assert.equal(await lg.answer(A, 'respondPermission', { requestId: 'p1', decision: 'deny', message: 'no' }), false, 'a prompt no longer open there is answered false');
+  await assert.rejects(lg.answer(A, 'stopTurn', { requestId: 'p1' }), /no such answer/, 'only the two answers are taken');
+  h.replies.respondPermission = null;
+  await assert.rejects(lg.answer(A, 'respondPermission', { requestId: 'p1', decision: 'allow' }), (e) => e.message === NO_HOST, 'with no host to take it, the answer fails and says so');
+});
+
+test('a background process whose peek gives no key takes no answer from the tab, which says what to do instead', async () => {
+  const h = hostOf({ answer: { outcome: 'later', state: 'waiting' }, events: [{ type: 'permission', requestId: 'p1', request: {} }], replies: { respondPermission: true } });
+  await assert.rejects(createHostLetGo(h.deps).answer(A, 'respondPermission', { requestId: 'p1', decision: 'allow' }), (e) => e.message === NO_KEY);
+  assert.deepEqual(h.asked.map((x) => x[0]), ['peek'], 'it reads the peek for the key, and answers nothing without one');
 });
 
 test('one whose program still holds it after the wait fails as being let go of; an older process that knows no letGo leaves it to the engine', async () => {
@@ -152,7 +179,7 @@ test('after the process let go, a refusal that names somewhere else than the bac
 });
 
 /* A chat tab of A in a window whose conversations open through `letGo` (createHostLetGo with `h`). */
-function tabSetup(h, { page = true } = {}) {
+function tabSetup(h, { page = true, iconFor = null } = {}) {
   const letGo = createHostLetGo(h.deps);
   const state = { refusing: false };
   const manager = createSessionManager({
@@ -175,7 +202,9 @@ function tabSetup(h, { page = true } = {}) {
     } : () => null,
     watchBackground: (id, on) => { const w = { id, on, disposed: false, dispose() { w.disposed = true; } }; watches.push(w); return w; },
     backgroundHistory: (id) => letGo.history(id),
+    backgroundAnswer: (id, method, params) => letGo.answer(id, method, params),
     onReleased: () => ({ dispose() {} }),
+    ...(iconFor ? { iconFor } : {}),
   });
   return { provider, manager, views, shown, watches, state };
 }
@@ -191,6 +220,7 @@ test("a restored tab of a conversation running in the background process shows i
   assert.deepEqual(s.views[0].banners[0], { text: WORDS.working, retry: true, busy: false });
   assert.equal(s.views[0].held.engine, 'claude');
   assert.deepEqual(await s.views[0].held.read(), events, 'its history is what the background process has');
+  assert.equal(typeof s.views[0].held.answer, 'function', 'and its prompts are answered there');
   assert.equal(s.watches.length, 1, 'it watches the background process');
 
   s.watches[0].on.changed({ state: 'waiting', words: WORDS.waiting });
@@ -204,6 +234,28 @@ test("a restored tab of a conversation running in the background process shows i
   assert.equal(s.shown[0].panel, panel);
   assert.equal(s.watches[0].disposed, true, 'and stops watching');
   assert.ok(!s.views[0].banners.some((b) => /another VS Code window/.test(b.text)), 'no banner names another window');
+});
+
+test("the tab's icon has the dot of what the conversation does in the background process, follows it, and once it opens here has its own", async () => {
+  const icons = { working: { dot: 'green' }, waiting: { dot: 'red' }, background: { dot: 'greenRing' }, stopped: { dot: 'none' } };
+  const asked = [];
+  const iconFor = (activity, snap) => { asked.push([activity, snap && snap.sessionId]); return icons[activity] || icons.stopped; };
+  const h = hostOf({ answer: { outcome: 'later', state: 'background' }, events: [], row: { sessionId: A, engine: 'claude', state: 'background', attached: 0, lastActiveAt: 1 } });
+  const s = tabSetup(h, { iconFor });
+  const panel = control.panel();
+  await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  assert.deepEqual([s.shown.length, panel.iconPath, asked[0]], [0, icons.background, ['background', A]], 'while it runs work in the background there, the green ring');
+  s.watches[0].on.changed({ state: 'working', words: WORDS.working });
+  assert.equal(panel.iconPath, icons.working, 'a turn there: the green dot');
+  s.watches[0].on.changed({ state: 'waiting', words: WORDS.waiting });
+  assert.equal(panel.iconPath, icons.waiting, 'a wait for an answer there: red');
+  s.watches[0].on.changed({ state: 'stopped', words: '' });
+  assert.equal(panel.iconPath, icons.stopped, 'nothing running there: no dot');
+  h.row = null;
+  h.answer = { outcome: 'notOpen' };
+  await s.watches[0].on.gone();
+  for (let i = 0; i < 5 && !s.shown.length; i++) await tick();
+  assert.deepEqual([s.shown.length, panel.iconPath, asked.at(-1)[0]], [1, icons.stopped, 'stopped'], 'opened here, the icon is that of its own state here');
 });
 
 test('without a history page the tab still says where it runs, and opens once that process lets go of it', async () => {
@@ -244,4 +296,37 @@ test('the history page reads its history with `read` when it is given, whatever 
   assert.equal(made[0].replaced.length, 1);
   assert.equal(made[0].replaced[0][0].text, 'hi');
   assert.equal(heldPage(panel, { sessionId: A, engine: 'claude', banner: { text: 'x' } }), null, 'and none without `read`');
+});
+
+test('the history page given `answer` sends the page\'s answers to a permission prompt and a question there, and reads its history again', async () => {
+  const { createHeldPage, REFUSED } = require('../../src/host/held-page');
+  const made = [];
+  const heldPage = createHeldPage({ backend: { engine: () => ({}), engineOf: () => 'claude' }, makePanel: (opts) => {
+    const c = { opts, replaced: [], disposed: false, replaceHistory(e) { c.replaced.push(e); }, setReadOnly() {}, dispose() {} };
+    made.push(c);
+    return c;
+  } });
+  const answers = [];
+  let reads = 0;
+  const read = async () => { reads++; return [{ type: 'userMessage', text: 'hi', at: 5 }]; };
+  heldPage(control.panel(), { sessionId: A, engine: 'claude', banner: { text: 'x' }, read, answer: async (method, params) => { answers.push([method, params]); return method === 'respondPermission'; } });
+  await tick(); await tick();
+  const p = made[0].opts;
+  assert.equal(await p.respond('p1', 'allowSession', { destination: 'localSettings', readToEnd: true, other: 1 }), true);
+  assert.equal(await p.respond('p2', 'deny', { message: 'not that' }), true);
+  assert.equal(await p.respond('p3', 'allow'), true);
+  assert.equal(await p.conversation.respondQuestion('q1', { action: 'accept', content: { db: 'sqlite' } }), false, "the host's false comes back to the page");
+  await tick(); await tick();
+  assert.deepEqual(answers, [
+    ['respondPermission', { requestId: 'p1', decision: 'allowSession', destination: 'localSettings', readToEnd: true }],
+    ['respondPermission', { requestId: 'p2', decision: 'deny', message: 'not that' }],
+    ['respondPermission', { requestId: 'p3', decision: 'allow' }],
+    ['respondQuestion', { requestId: 'q1', answer: { action: 'accept', content: { db: 'sqlite' } } }],
+  ]);
+  assert.equal(reads, 5, 'its history is read once to begin with and again after each answer');
+
+  heldPage(control.panel(), { sessionId: A, engine: 'claude', banner: { text: 'x' }, read });
+  const q = made[1].opts;
+  await assert.rejects(q.respond('p1', 'allow'), (e) => e.message === REFUSED, 'without `answer` the page answers nothing');
+  assert.equal(typeof q.conversation.respondQuestion, 'undefined');
 });

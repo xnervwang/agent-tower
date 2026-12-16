@@ -73,7 +73,7 @@ async function run(t) {
     return { composer: document.getElementById('composer').clientWidth, lines, label: btn && !btn.hidden ? btn.textContent : '',
       whole: !!btn && btn.scrollWidth <= btn.clientWidth + 1, model: box(document.querySelector('#tools .model-pill')), pill: box(document.getElementById('ctxPill')),
       send: box(document.getElementById('send')), first: box(shown.find((e) => !e.matches('.model-pill, .ctx-pill')) || null),
-      fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', rows: document.getElementById('composer').style.getPropertyValue('--composer-rows'),
+      fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', rows: document.getElementById('composer').dataset.fit || '',
       modelCut: (() => { const m = document.getElementById('model'); return !!m && m.scrollWidth > m.clientWidth + 1; })(),
       words: btn && !btn.hidden ? btn.innerText.trim() : '' };
   });
@@ -107,7 +107,7 @@ async function run(t) {
       const one = r.lines === 1 && same(r.pill, r.model) && same(r.model, r.send) && !r.modelCut;
       const squeezed = one && r.fit === '1' && r.words === '3 lines' && r.whole;
       const whole = one && !r.fit && r.words === '3 lines selected' && r.whole;
-      const two = r.lines === 2 && (r.rows === '2' || r.composer <= 400) && !r.fit && same(r.pill, r.model) && r.pill.bottom <= r.first.top && same(r.send, r.first) && r.whole;
+      const two = r.lines === 2 && (r.rows === 'lines' || r.composer <= 400) && !r.fit && same(r.pill, r.model) && r.pill.bottom <= r.first.top && same(r.send, r.first) && r.whole;
       return squeezed || whole || two ? { ...r, kind: squeezed ? 'squeezed' : whole ? 'whole' : 'two lines' } : null;
     }, 15000) : null;
     const r = settled || (chat ? await rowNow() : null);

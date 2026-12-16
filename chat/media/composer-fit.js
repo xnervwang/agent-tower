@@ -28,8 +28,10 @@
  * as it is where its parts fit on its line; else squeezed (#tools data-fit="1", claude-composer-footer.css: no gaps,
  * the selection's pill without its mark and its last word, and cut short down to its least width), and where even
  * that does not fit, taking the squeezes the row has one at a time (data-squeeze): the warm cache's watch without its
- * mark, then without its minutes; else the narrow box's lines (--composer-rows on the box, to which chat.css's rules
- * for the narrow box answer too), with the steps above. A Codex page keeps its own row there (codex-chrome.css).
+ * mark, then without its minutes; else the narrow box's lines (#composer data-fit="lines", to which chat.css's rules
+ * for the narrow box answer too), with the steps above. Each is read from stage 0, with no mark, each time. The parts
+ * fit where none of them is cut short and the last ends inside the row, to the fraction of a pixel. A Codex page keeps
+ * Codex's footer and is never marked (codex-chrome.css).
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -131,8 +133,6 @@
   const overflow = (e) => { const d = e ? e.scrollWidth - e.clientWidth : 0; return d > 1 ? d : 0; };
   /* The narrow box's rules are on: they put a break before the buttons' line. */
   const narrow = () => getComputedStyle(tools, '::before').content !== 'none';
-  /* The box's variable that gives a wider box the narrow box's lines (chat.css). */
-  const ROWS = '--composer-rows';
   /* A Codex page keeps its own row in a wider box (codex-chrome.css). */
   const squeezes = document.body.dataset.agent !== 'Codex';
   const stageAt = (stage, squeeze) => {
@@ -162,26 +162,22 @@
     }
     return most;
   }
-  /* Whether the row's shown parts fit on its line with the gaps between them, none of them cut short: at stage 1 the
-     pill counts at its least width, which it is cut short down to. */
+  /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but the pill at stage 1,
+     which is cut short down to its least width there, and the last of them, with its margin, ending inside the row's
+     padding, by its real edge rather than a whole pixel of slack. */
   function lineFits(stage) {
     const s = getComputedStyle(tools);
-    const gap = px(s.columnGap);
-    const room = tools.clientWidth - px(s.paddingLeft) - px(s.paddingRight);
+    const edge = tools.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
     const pill = document.getElementById('ctxPill');
-    let sum = 0, n = 0;
+    let end = -Infinity;
     for (const e of tools.children) {
       if (!shown(e)) continue;
       const c = getComputedStyle(e);
-      if (c.position === 'absolute' || c.position === 'fixed') continue;
-      n++;
-      if (e.classList.contains('spacer')) continue;
-      const margins = px(c.marginLeft) + px(c.marginRight);
-      if (stage === 1 && e === pill) { sum += px(c.minWidth) + margins; continue; }
-      if (cutBy(e) > 0) return false;
-      sum += e.getBoundingClientRect().width + margins;
+      if (c.position === 'absolute' || c.position === 'fixed' || e.classList.contains('spacer')) continue;
+      if (!(stage === 1 && e === pill) && cutBy(e) > 0) return false;
+      end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
     }
-    return sum + Math.max(0, n - 1) * gap <= room + 1;
+    return end <= edge;
   }
   const warmClock = () => shown(tools.querySelector('.cl-cache[data-cache-window="warm"]'));
 
@@ -240,15 +236,15 @@
   let queued = false;
   function fit() {
     queued = false;
-    if (composer.style.getPropertyValue(ROWS)) composer.style.removeProperty(ROWS);
     stageAt(0, []);
+    if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
     if (narrow()) { set(F.lower(look)); return; }
     set([]);
     if (!squeezes) return;
     const got = F.wide((stage, squeeze) => { stageAt(stage, squeeze); return lineFits(stage); }, warmClock);
     stageAt(got.stage, got.squeeze);
     if (got.stage === 2) {
-      composer.style.setProperty(ROWS, '2');
+      composer.dataset.fit = 'lines';
       set(F.lower(look));
     }
   }

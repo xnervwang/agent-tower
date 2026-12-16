@@ -23,6 +23,8 @@
  *   stamp()        optional: Promise of the stamp of OpenCode's database (session-index.js stamp())
  *   records()      optional: Promise of OpenCode's records of its sessions (session-index.js all())
  *   busy(id)       optional: whether a turn of the conversation runs here, or waits for an answer
+ *   began(id, place) optional: told once when a run is first seen writing conversation `id`, before its pages are
+ *                  held, so that the session list reads the processes again with them rather than at its next scan
  *   ended(id, place) optional: told once when the run that wrote conversation `id` is seen to have ended, before its
  *                  pages are released, so that the session list reads the processes again with them
  *   platform       process.platform by default; a reading of the processes starts programs off Linux, so a held
@@ -100,6 +102,7 @@ function createOutside(deps) {
       c.place = place;
       if (place && (!was || was.label !== place.label || was.pid !== place.pid)) {
         log(`${id} is written by ${place.label} (process ${place.pid}): its pages are held`);
+        call(deps.began, id, place);
         for (const f of [...c.followers]) call(f.held, place);
       } else if (!place && was) {
         /* The record's end of what that run did is read with the history. */

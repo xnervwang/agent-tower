@@ -23,10 +23,10 @@ const CSS = read('media', 'chat.css');
 const SCRIPT = read('media', 'composer-fit.js');
 const { at: pageAt } = require('./page-order');
 
-/* chat.css's second set of rules for the narrow box: the steps'. Both sets answer to --composer-rows too, which a wider box
-   whose row does not fit gets (wide(), below). */
+/* chat.css's second set of rules for the narrow box: the steps'. Both sets answer to --fit-lines too, which a wider box
+   whose row does not fit gets (composer-fit-wide.test.js). */
 const STEP_RULES = (() => {
-  const at = CSS.indexOf('@container composer (max-width: 400px) or style(--composer-rows: 2) {', CSS.indexOf('@container composer (max-width: 400px) or style(--composer-rows: 2) {') + 1);
+  const at = CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {', CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {') + 1);
   return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
 })();
 
@@ -208,5 +208,6 @@ test('the pill keeps its last word apart, and the page loads the script after ch
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/);
   assert.match(SCRIPT, /const narrow = \(\) => getComputedStyle\(tools, '::before'\)\.content !== 'none';/, 'only where the narrow box\'s break is drawn');
   /* A wider box takes none of the steps, unless its row goes to the narrow box's lines (composer-fit-wide.test.js). */
+  assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;/, 'each fit starts from stage 0 with no mark');
   assert.match(SCRIPT, /if \(narrow\(\)\) \{ set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);/, 'a wide box has none');
 });

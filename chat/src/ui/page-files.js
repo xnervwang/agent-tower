@@ -93,6 +93,8 @@ const STYLES = Object.freeze([
   ['media', 'effort-slider.css'],
   /* What opened the menu of places marked while it is open, after claude-look.css, whose arrow it lights. */
   ['media', 'claude-place-menu.css'],
+  /* A place's tip beside the menu of places, in claude-look.css's inks. */
+  ['media', 'claude-place-tip.css'],
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
@@ -104,12 +106,17 @@ const STYLES = Object.freeze([
   /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
      rules for a row's ends it replaces. */
   ['media', 'claude-command-rows.css'],
+  /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
+  ['media', 'claude-trust-line.css'],
   /* The context ring, the editor's pill and the squeezed row under the message box of a Claude Code or OpenCode page,
      after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-composer-footer.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
+  /* The ground of a page whose theme has its editor or side bar background on the other side of its kind, first, so
+     that the scripts after it start on the body it gives the page. */
+  ['media', 'page-ground.js'],
   ['media', 'codex-agents.js'],
   ['media', 'codex-ask.js'],
   ['media', 'codex-hooks.js'],

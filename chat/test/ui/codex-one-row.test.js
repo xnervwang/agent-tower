@@ -26,10 +26,8 @@ test("a Codex page's toolbar is the other pages' row, the model going over its b
   assert.match(css, /\nbody\[data-agent\] #tools \.send-group \{\n\s*flex: none;/);
   assert.doesNotMatch(css, /body\[data-agent="Codex"\] #tools \.model-pill \{/, 'the model cut short as on the other pages');
   assert.match(css, /\nbody\[data-agent\] #composer \{\n\s*container: composer \/ inline-size;\n\}/);
-  /* The narrow box's rules answer to --composer-rows too, which composer-fit.js sets on a wider box whose row does not fit
-     on its line even squeezed. */
-  const narrow = css.slice(css.indexOf('@container composer (max-width: 400px) or style(--composer-rows: 2) {'));
-  assert.match(narrow, /^@container composer \(max-width: 400px\) or style\(--composer-rows: 2\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
+  const narrow = css.slice(css.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {'));
+  assert.match(narrow, /^@container composer \(max-width: 400px\) or style\(--fit-lines: 1\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
   for (const [w, sel] of [[290, '\\.cl-review'], [250, '#historyBtn']]) {
     assert.match(css, new RegExp(`@container tools \\(max-width: ${w}px\\) \\{\\n\\s*body\\[data-agent\\] #tools ${sel} \\{\\n\\s*display: none;`), `${w}`);
   }

@@ -92,17 +92,18 @@ test("the page lays a squeezed row out as the panel's footer at fit stage 1, and
   assert.deepEqual(of(`${FIT}[data-squeeze~="countdown"] .cl-cache[data-cache-window="warm"]`), { display: 'none' });
   /* Over chat.css's wide pill, which takes the room left over. */
   assert.ok(css.compare(css.specificity(`${FIT} #ctxPill`), css.specificity('#tools .ctx-pill')) > 0);
-  /* Both of chat.css's sets of rules for the narrow box answer to the box's --composer-rows. */
-  assert.equal(CHAT_CSS.split('@container composer (max-width: 400px) or style(--composer-rows: 2) {').length - 1, 2);
-  assert.doesNotMatch(CHAT_CSS, /@container composer \(max-width: 400px\) \{/);
+  /* Both of chat.css's sets of rules for the narrow box answer to the box's mark, through --fit-lines. */
+  assert.equal(CHAT_CSS.split('@container composer (max-width: 400px) or style(--fit-lines: 1) {').length - 1, 2);
+  assert.match(CHAT_CSS, /body:not\(\[data-agent="Codex"\]\) #composer\[data-fit="lines"\] \{\n\s*--fit-lines: 1;/);
 });
 
-test('the script fits a wider box\'s row from stage 0 each time, but on a Codex page, and puts the variable on the box only for the narrow box\'s lines', () => {
-  assert.match(SCRIPT, /const ROWS = '--composer-rows';/);
+test('the script fits a wider box\'s row from stage 0 each time, but on a Codex page, and marks the box only for the narrow box\'s lines', () => {
   assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.agent !== 'Codex';/);
-  assert.match(SCRIPT, /if \(composer\.style\.getPropertyValue\(ROWS\)\) composer\.style\.removeProperty\(ROWS\);\n\s*stageAt\(0, \[\]\);\n\s*if \(narrow\(\)\) \{ set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
-  assert.match(SCRIPT, /const got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, warmClock\);\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.style\.setProperty\(ROWS, '2'\);\n\s*set\(F\.lower\(look\)\);/);
-  assert.match(SCRIPT, /if \(stage === 1 && e === pill\) \{ sum \+= px\(c\.minWidth\) \+ margins; continue; \}/, 'the pill at its least width');
-  assert.match(SCRIPT, /if \(cutBy\(e\) > 0\) return false;/, 'a part cut short does not fit');
+  assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n\s*if \(narrow\(\)\) \{ set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
+  assert.match(SCRIPT, /const got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, warmClock\);\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
+  /* The parts as they are laid out: the pill at stage 1 may be cut short down to its 52px, the others not; the last ends
+     inside the row's padding, to the fraction of a pixel. */
+  assert.match(SCRIPT, /if \(!\(stage === 1 && e === pill\) && cutBy\(e\) > 0\) return false;/, 'a part cut short does not fit');
+  assert.match(SCRIPT, /return end <= edge;/);
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/, 'data-fit and data-squeeze are not watched: setting them starts no new fitting');
 });

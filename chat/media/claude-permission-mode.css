@@ -6,7 +6,8 @@
    draws its notice lines there: an info sign in the panel's blue, the words with their title in the strong ink, a × on
    the right, and Learn more a small bordered button floated to the right end of the words' last line, or of a line of
    its own where that line has no room for it. With the longer description the link goes under the words, Show less at
-   its right. In a high contrast theme the line is a box of its own over the message box (see the end). */
+   its right. In a high contrast theme the line is a box of its own over the message box, which the focus ring leaves
+   out (see the end). */
 .cl-mode-line {
   /* The panel's info sign: its banner tint, at a lightness of .72 in a dark theme. */
   --cl-info-mark: oklab(from #4a63af .72 a b);
@@ -142,4 +143,30 @@ body.vscode-high-contrast .cl-mode-line {
 }
 body.vscode-high-contrast .cl-mode-line-link {
   text-decoration-color: currentColor;
+}
+/* With the focus in the box a high contrast theme's panel rings its message box 2px in the focus colour, 1px inside its
+   edge, and not the line over it, so that the edge between them is 2px of that colour. The line is inside this page's
+   box, so the box's own ring (chat.css) gives way to one round the part under the line: its top on the line's bottom
+   edge, which the line places as its anchor, its sides and foot on the box's outer edge, its corners the box's at the
+   foot and square at the top. The box holds it; the menus over the box (z-index 20) stay over it. */
+body.vscode-high-contrast #composer:has(> .cl-mode-line) {
+  position: relative;
+}
+body.vscode-high-contrast #composer > .cl-mode-line {
+  anchor-name: --cl-mode-line;
+}
+body.vscode-high-contrast #composer:focus-within:has(> .cl-mode-line) {
+  outline: none;
+}
+body.vscode-high-contrast #composer:focus-within:has(> .cl-mode-line)::after {
+  content: "";
+  position: absolute;
+  top: calc(anchor(--cl-mode-line bottom) - 1px);
+  left: -1px;
+  right: -1px;
+  bottom: -1px;
+  border-radius: 0 0 12px 12px;
+  outline: 2px solid var(--box-mode);
+  outline-offset: -1px;
+  pointer-events: none;
 }
