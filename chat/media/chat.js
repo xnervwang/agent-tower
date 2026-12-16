@@ -2330,6 +2330,9 @@
   const RING = 2 * Math.PI * 6;
   /* The fill's round caps reach half its 2.5px stroke past each end of the dash. */
   const RING_CAPS = 2.5;
+  /* The least share a ring that has anything in use draws, in hundredths of its circle, as the Claude Code panel's new
+     look draws its ring. */
+  const RING_LEAST = 6;
   const MAX_IMAGES = 8;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
@@ -9107,12 +9110,19 @@
        the window the agent's own account names where it gives one (context-usage.js ringShare), which its name and the
        head line of its box say too. */
     const pct = AGENT !== 'Codex' && CU ? CU.ringShare(h) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
-    /* RING_CAPS comes off the dash, or the caps would close the gap of a nearly full window. Even a dash of length 0
-       draws its caps as a dot, hence the hidden fill while nothing is used. */
-    ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
+    /* A Codex conversation's dash, as Codex Plus draws its meter, has RING_CAPS off it, or the caps would close the gap
+       of a nearly full window. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of
+       the circle, flat at its ends, RING_LEAST of them at least. Even a dash of length 0 draws a cap as a dot, hence
+       the hidden fill while nothing is used. */
+    if (AGENT === 'Codex') ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
+    else {
+      ringFill.setAttribute('pathLength', '100');
+      ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(pct, RING_LEAST) : 0} 100`);
+    }
     ringFill.style.visibility = pct ? '' : 'hidden';
-    /* Codex Plus keeps a Codex conversation's ring in the text's colour however full it is. */
-    ring.classList.toggle('high', AGENT !== 'Codex' && pct != null && pct >= 85);
+    /* The panel's new look draws a full window's ring in its error red; Codex Plus keeps a Codex conversation's ring in
+       the text's colour however full it is. */
+    ring.classList.toggle('full', AGENT !== 'Codex' && pct != null && Math.round(pct) >= 100);
     /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter; for an agent that says
        where it compacts, from 15% of the window before that point; for Codex from 80% of the window in use, as Codex
        Plus draws its own. */

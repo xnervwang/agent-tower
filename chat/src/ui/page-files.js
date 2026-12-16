@@ -115,6 +115,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-rows.css'],
   /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
   ['media', 'claude-trust-line.css'],
+  /* The context ring, the editor's pill and the squeezed row under the message box of a Claude Code or OpenCode page,
+     after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-composer-footer.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

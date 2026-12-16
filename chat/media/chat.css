@@ -5294,20 +5294,18 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
 .ring .track {
   stroke: var(--rule);
 }
-/* Grey like the ring itself: blue would read as a spinner. */
+/* Grey like the ring itself: blue would read as a spinner. A Claude Code or OpenCode page draws its ring as the Claude
+   Code panel's new look does (claude-composer-footer.css). */
 .ring .fill {
   stroke: var(--muted);
   stroke-linecap: round;
-}
-.ring.high .fill {
-  stroke: var(--vscode-editorWarning-foreground);
 }
 /* High contrast themes draw the widget border in their bright contrast colour, which would make the track brighter
    than the arc; there the track is a faint mix of the text colour and the arc is the text colour. */
 body.vscode-high-contrast .ring .track {
   stroke: color-mix(in srgb, var(--vscode-foreground) 25%, var(--page-bg));
 }
-body.vscode-high-contrast .ring:not(.high) .fill {
+body.vscode-high-contrast .ring .fill {
   stroke: var(--vscode-foreground);
 }
 /* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
@@ -7246,7 +7244,8 @@ button.fork.msg-actions.open {
   background: var(--at-hairline);
 }
 
-/* The context pill under the box: lit while its item goes with the message, struck through once left out. */
+/* The context pill under the box: lit while its item goes with the message, struck through once left out. A Claude Code or
+   OpenCode page draws it as the Claude Code panel's selection chip (claude-composer-footer.css). */
 .ctx-pill {
   gap: 2px;
   padding: 0 4px 0 8px;
@@ -9240,9 +9239,9 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
    its chip there: whole where the line has room, cut short down to 52px where it has not. The mode and the send button
    stay at the end of the buttons' line, as the panel keeps its mode there: the mode's words whole where the line has
    room, cut short where it has not, down to its icon and the send button (54px). A box wider than 400px whose row has
-   no room on one line even with its parts cut short, as with a long mode and the selection's pill, takes these lines
-   too on a Claude Code or OpenCode page, as the panel puts its model's name on a line of its own wherever its footer
-   has no room for one row: composer-fit.js marks it (#composer data-fit), which sets --fit-lines. */
+   no room on one line even squeezed (composer-fit.js), as with a long mode and the selection's pill, takes these lines
+   too on a Claude Code or OpenCode page, as the panel goes to them at its footer's fit stage 2 at whatever width:
+   composer-fit.js marks it (#composer data-fit), which sets --fit-lines. */
 body[data-agent] #composer {
   container: composer / inline-size;
 }

@@ -559,9 +559,10 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(CSS, /body\.vscode-high-contrast \.ring \.track \{\s*stroke: color-mix\(in srgb, var\(--vscode-foreground\) 25%, var\(--page-bg\)\);/,
     'the track is a faint mix, not the bright contrast border');
-  assert.match(CSS, /body\.vscode-high-contrast \.ring:not\(\.high\) \.fill \{\s*stroke: var\(--vscode-foreground\);/, 'the arc is the text colour');
+  /* A Codex page's ring, which keeps these; a Claude Code or OpenCode page's is the panel's (claude-composer-ring.test.js). */
+  assert.match(CSS, /body\.vscode-high-contrast \.ring \.fill \{\s*stroke: var\(--vscode-foreground\);/, 'the arc is the text colour');
   assert.match(PAGE, /const RING_CAPS = 2\.5;/);
-  assert.match(PAGE, /ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
     "the dash is shorter than the share by its round caps");
   assert.match(PAGE, /ringFill\.style\.visibility = pct \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
   assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor, [^{]*\{[^}]*--sup-own-bg: rgba\(192, 132, 252, \.24\);\s*--sup-own-fg: #e9d5ff;/,
