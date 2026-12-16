@@ -60,7 +60,8 @@
  * What a running conversation gives besides (mapper.js) is replayed the same way: each thinking block as a reasoning
  * event, one of a signature and no words too, with how long the model thought; a turn whose last reply is the one the
  * program made up for a model call that failed as a turn that ended in that error, its words the error; ExitPlanMode's
- * plan card, what became of a declined or stopped call, the lines an Edit changed numbered as in the file
+ * plan card, an answered AskUserQuestion call's question with the answers given (question-answer.js), what became of
+ * a declined or stopped call, the lines an Edit changed numbered as in the file
  * (`display.patch`), a local command's output as a line in its command's turn, a message a hook blocked as a turn of
  * its own, and a compaction with its trigger, size and summary, put after the /compact that asked for it. The line of
  * an informational record Claude Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while
@@ -95,6 +96,7 @@ const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
+const { ASK_TOOL, answeredQuestion } = require('./question-answer');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -731,6 +733,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
+  /* The AskUserQuestion calls without a result yet, by id: { input, at }. */
+  const asks = new Map();
   /* What a record that is a local command's output shows: a line in the turn of the command. */
   const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
 
@@ -899,6 +903,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
           tools.set(String(b.id), String(b.name));
+          if (b.name === ASK_TOOL) asks.set(String(b.id), { input, at });
           if (b.name === PLAN_TOOL) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
           if (AGENT_TOOLS.has(b.name)) {
             if (!agents) agents = await subagentsOf(file);
@@ -939,6 +944,14 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         }
         const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult);
         if (patch) ev.display = { patch };
+        /* An AskUserQuestion call answered: its question, filled in as the transcript's account of the call says, in
+           its place from when it was asked, as while it ran. */
+        const ask = asks.get(id);
+        if (ask) {
+          asks.delete(id);
+          const asked = !ev.isError && single ? answeredQuestion(id, ask.input, r.toolUseResult, ask.at) : null;
+          if (asked) out.push(asked);
+        }
         out.push(ev);
         const c = callsOpen.get(id);
         if (c) {
