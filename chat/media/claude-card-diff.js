@@ -409,9 +409,10 @@
   const headPath = (r) => textOf(r).replace(FILE_HEAD, '').trim();
 
   /* What draws the rows of change `change` ({ path, rows }) on a call's row (media/chat.js drawChange), as painter
-     does those of one file: the rows are taken in stretches, a row naming a file or starting a hunk ending one, and
-     each stretch is coloured and marked by itself, in the language of the file the change names or, after a row naming
-     another, of that one. */
+     does those of one file: the rows are taken in stretches, a row naming a file, starting a hunk or standing for
+     unchanged lines left out ending one, as the Claude Code panel's new look colours each stretch between those of a
+     diff by itself, and each stretch is coloured and marked by itself, in the language of the file the change names or,
+     after a row naming another, of that one. */
   function changePainter(hl, change, doc) {
     const path = change && typeof change.path === 'string' ? change.path : '';
     return (rows) => {
@@ -427,7 +428,7 @@
         start = end + 1;
       };
       list.forEach((r, i) => {
-        if (!r || (r.k !== 'f' && r.k !== '@')) return;
+        if (!r || (r.k !== 'f' && r.k !== '@' && r.k !== '~')) return;
         close(i);
         if (r.k === 'f' && headPath(r)) file = headPath(r);
       });

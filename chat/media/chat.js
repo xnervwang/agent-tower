@@ -2643,6 +2643,9 @@
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
+  /* The unchanged lines an edit's or a write's row shows around its change on a Claude Code or OpenCode page, as the
+     Claude Code panel's new look keeps them (claude-row-context.js). */
+  const RX = AGENT !== 'Codex' && window.ClaudeRowContext ? window.ClaudeRowContext : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -6581,7 +6584,7 @@
         /* The editor's problems say "No problems reported" when there are none, and nothing when they are listed under the
            row, as on the Claude Code panel. */
         const label = problems && problems.label ? (problems.none ? problems.label : '') : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
-        const change = item.change || null;
+        const change = RX ? RX.rowContext(item.change || null) : item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
         /* A command that printed nothing says No output at the right of its row, with no output box, as the Claude Code
