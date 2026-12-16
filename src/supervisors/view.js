@@ -237,7 +237,7 @@ function body(m) {
     lines.push(`<p class="away">${m.closed} ticked conversation${m.closed === 1 ? ' is' : 's are'} not open, so ${m.closed === 1 ? 'it is' : 'they are'} not listed below. `
       + wrap(lockWhy, `<button data-act="untickClosed"${locked ? ' disabled' : ''}>Untick ${m.closed === 1 ? 'it' : 'them'}</button>`) + '</p>');
   }
-  lines.push(m.groups.length ? m.groups.map(group).join('') : '<p class="empty">No other conversation is open.</p>');
+  lines.push(m.groups.length ? m.groups.map(group).join('') : '<p class="empty">No other conversation is open in a VS Code window or running in the background.</p>');
   return lines.join('\n');
 }
 

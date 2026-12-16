@@ -107,8 +107,10 @@ module.exports = async ({ eq, tmp, root }) => {
     'a full list says so, with what counts as in use');
 
   /* ── Empty states ── */
-  eq([view.body(view.model(svc({}), null)), /No other conversation is open\./.test(view.body(view.model({ ...svc({}), sessions: () => [list[0]] }, front)))],
-    ['<p class="empty">Open a conversation. The conversations ticked here are the ones it manages.</p>', true], 'with nothing in front, and with no other open conversation');
+  const alone = { ...svc({}), sessions: () => [list[0]] };
+  eq([view.body(view.model({ ...svc({}), sessions: () => [] }, null)), view.body(view.model(alone, front)).includes('<p class="empty">No other conversation is open in a VS Code window or running in the background.</p>')],
+    ['<p class="empty">Open a conversation. The conversations ticked here are the ones it manages.</p>', true],
+    'with nothing in front, and with no other open conversation, which counts the ones that run in the background with no window');
   eq(/<span class="t">this new conversation<\/span>/.test(view.body(view.model({ ...svc({}), sessions: () => [{ ...list[0], title: '' }], titleOf: () => '' }, front))), true,
     'a conversation in front with no title yet is "this new conversation"');
 
