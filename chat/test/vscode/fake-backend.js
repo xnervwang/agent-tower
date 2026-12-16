@@ -18,7 +18,10 @@
  * the real backend gives it (src/opencode/index.js documentBlocks), and a Pasted text with its words, as an engine that
  * gives them does (src/engines/contract.js Attachment `text`). Prompts that a window test would send to a real model get scripted answers like
  * a model's (PROMPTS below): a turn may write files in the folder, start a subagent, move a
- * command to the background, ask a question, or start a turn of its own when its background work ends.
+ * command to the background, ask a question, or start a turn of its own when its background work ends. A command
+ * started "in the background for <n> seconds" ends on its own between turns, and the turn for its end begins a moment
+ * later, as Claude Code's does; the conversation host's program then holds that session for a few seconds after the
+ * host lets go of it, as a Claude Code program does until it exits (runningElsewhere() in a window says so).
  * A message a supervisor sent for the user, or one another conversation sent through Agent Tower, names its sender on
  * its first line. It is answered by the prompt or the "Demo: <name>" on its last line, or else with a short reply of
  * its own, never with the script's next turn. A supervisor's notice or hand-off gets a
@@ -225,6 +228,15 @@ const ofReply = (replyId, steps) => steps.map((s) => ({ ...s, replyId }));
 
 /* How long a backgrounded command runs before it ends and the agent starts a turn of its own. */
 const BACKGROUND_MS = 8000;
+/* How long after a command started "in the background for <n> seconds" ends the agent begins its turn for that end, as
+   Claude Code tells the model of it a moment after the command's end. */
+const NOTICE_GAP_MS = 200;
+/* How long the conversation host's program still holds such a session once the host let go of it, as a Claude Code
+   program exits within the 3 s its engine waits once its input closed (src/engines/claude/conversation.js endInput). */
+const HOLD_MS = 3000;
+/* Where a window's engine says such a session is open meanwhile, as the router words a Claude Code one
+   (src/engines/claude/sessions.js TOWER_HOST_PLACE). */
+const HOST_PLACE = 'the Agent Tower background process';
 
 /* The colour of a PNG's first pixel by name, for 8-bit RGB or RGBA; '' for anything else. Every PNG filter stores the
    first pixel of the first row as it is. */
@@ -553,6 +565,18 @@ const PROMPTS = [
       () => t.later(BACKGROUND_MS, [{ ...bg, status: 'done' }, ...streamText(`The background command has ended: ${m[1].split(/;\s*echo\s+/).pop()}`, 12)]),
     ];
   }],
+  [/^Use the shell tool to start the command "([^"]+)" in the background for (\d{1,3}) seconds, and once it has ended reply on your own with only the word (\w+)\.$/, (m, t) => {
+    const call = t.id('bg');
+    const bg = { type: 'background', id: call, kind: 'shell', title: m[1], pid: 0 };
+    t.lingers();
+    return [
+      { type: 'toolCall', id: call, name: 'bash', input: { command: m[1], description: 'Start the command in the background', run_in_background: true } },
+      { type: 'toolResult', id: call, content: 'Started in the background.', isError: false },
+      { ...bg, status: 'running' },
+      ...streamText('started', 12),
+      () => t.ends(Number(m[2]) * 1000, { ...bg, status: 'done', outcome: 'completed' }, streamText(m[3], 12)),
+    ];
+  }],
   [/^Use the shell tool to run the command "([^"]+)" in the foreground/, (m, t) => [
     { type: 'toolCall', id: t.id('bash'), name: 'bash', input: { command: m[1], description: 'Run the command and wait for it' } },
     { wait: 600000 },
@@ -606,7 +630,9 @@ function eventsBefore(s, messageId) {
   return s.events.slice(0, Math.max(0, from));
 }
 
-function createOpenCode() {
+/* opts.spawn is there in the conversation host (src/engines/opencode/index.js gives it the host's runners). */
+function createOpenCode(opts = {}) {
+  const inHost = typeof (opts && opts.spawn) === 'function';
   const file = path.join(process.env.AGENT_TOWER_CHAT_HOME || '/tmp', 'fake-backend.json');
   const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
   const write = (db) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(db)); retried(() => fs.renameSync(`${file}.tmp`, file)); };
@@ -750,6 +776,16 @@ function createOpenCode() {
       write: (file, text) => writeFile(saved.id, current, file, text),
       child: (title) => addChild(saved, title),
       later: (ms, steps) => { setTimeout(() => { if (!c.disposed) c.start(steps); }, ms); },
+      /* Event `ev` after `ms`, between turns, and NOTICE_GAP_MS later a turn of the agent's own with `steps`. */
+      ends: (ms, ev, steps) => {
+        setTimeout(() => {
+          if (c.disposed) return;
+          c.emit({ ...ev, at: Date.now() });
+          setTimeout(() => { if (!c.disposed) c.start(steps); }, NOTICE_GAP_MS);
+        }, ms);
+      },
+      /* The session is held by the conversation host's program for HOLD_MS once the host lets go of it. */
+      lingers: () => { const db = read(); if (db.sessions[saved.id]) { db.sessions[saved.id].lingers = true; write(db); } },
       /* Writes (or, with `edit`, edits) each file in the folder once its permission request is allowed, then says `reply`. */
       writes(list, reply) {
         const steps = [];
@@ -882,7 +918,11 @@ function createOpenCode() {
       return Promise.resolve();
     };
     const dispose = c.dispose;
-    c.dispose = () => { live.delete(saved.id); dispose.call(c); };
+    c.dispose = () => {
+      live.delete(saved.id);
+      if (inHost) { const db = read(); const s = db.sessions[saved.id]; if (s && s.lingers) { s.heldUntil = Date.now() + HOLD_MS; write(db); } }
+      dispose.call(c);
+    };
     live.set(saved.id, c);
     return c;
   }
@@ -908,6 +948,8 @@ function createOpenCode() {
     detect: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, line: 2 }),
     listSessions: async () => Object.values(read().sessions).filter((s) => !s.parent).map(row).sort((a, b) => b.lastActiveAt - a.lastActiveAt),
     isChild: (id) => !!(read().sessions[id] || {}).parent,
+    /* In a window: where a session the conversation host's program still holds is open, else ''. */
+    runningElsewhere: (id) => (!inHost && Number((read().sessions[id] || {}).heldUntil) > Date.now() ? HOST_PLACE : ''),
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     /* `temporary` and `engine` are kept in the record, for checks of what the window asked for. */
     async createSession(cwd, { model, temporary, engine } = {}) {
