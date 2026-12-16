@@ -1,6 +1,6 @@
 # Settings and commands
 
-Every Agent Tower setting and command, with the chapter that explains it. In VS Code's Settings editor, search for `agentTower` to find the settings under **Agent Tower**.
+Every Agent Tower setting and command, with the chapter that explains it. Search for `agentTower` in VS Code's Settings editor and look under **Agent Tower**.
 
 ## Settings
 
@@ -229,4 +229,4 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Accept this change** | no | The bar under a change in the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Reject this change** | no | The bar under a change in the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
 
-In the Command Palette, every title starts with `Agent Tower: `.
+Every command's title in the Command Palette starts with `Agent Tower: `.
