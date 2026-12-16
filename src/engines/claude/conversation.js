@@ -707,6 +707,9 @@ function createConversation(opts) {
   let appliedTold = false;
   /* The applied model as the settings name it, with its context window (readApplied). */
   let appliedName = '';
+  /* The model the settings name, as get_settings last gave it ('' for none), else as modelSelection() read them; null
+     until either. */
+  let settingsNamed = null;
   /* The model the running program says it runs on in place of the one it was started with or switched to, which the
      organization's settings refused; '' while it runs the one it was given. */
   let ranOn = '';
@@ -1131,6 +1134,7 @@ function createConversation(opts) {
         ultracode: a.ultracode === true, ultracodeAvailable: a.ultracodeAvailable === true, switchModelsOnFlag: eff.switchModelsOnFlag !== false };
       /* The applied model has no context-window suffix; the settings' one ([1m]) is the same model with its window. */
       const e = r && r.effective && typeof r.effective.model === 'string' ? r.effective.model : '';
+      settingsNamed = e;
       appliedName = e && applied.model && e.replace(/\[[^\]]*\]$/, '') === applied.model ? e : applied.model;
       /* A model chosen here by its full name that the program does not apply: another model stands in for it. A name
          with its provider's prefix applies as it is, the [1m] mark apart; one without may apply with a prefix or a date
@@ -1939,6 +1943,19 @@ function createConversation(opts) {
   /* The model the conversation runs on as its turns' [1m] mark goes by (pickNow()): unlike getModel(), it names the
      model its settings start it with, mark and all, which the program's own names leave out. */
   conv.pickedModel = () => modelName(pickNow());
+  /* The model the conversation's model list checks, as Claude Code's panel checks it: the one chosen here, kept for it
+     or started with, else the one its settings name, else the program's Default; as `claude/<model>`. Unlike
+     getModel(), Default stays Default when the model it resolves to has a row of its own in the list. Before a program
+     has said, the settings are read once (a folder Claude Code does not trust has its own unread). */
+  conv.modelSelection = () => {
+    if (model) return `${PROVIDER}/${model}`;
+    if (settingsNamed === null) {
+      let projectOk = true;
+      try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+      settingsNamed = settingsModel(projectOk ? cwd : '', sessions.homeOf(here()));
+    }
+    return `${PROVIDER}/${settingsNamed || 'default'}`;
+  };
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];

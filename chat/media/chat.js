@@ -10724,7 +10724,7 @@
   const modelFilter = modelMenu.querySelector('.model-filter');
   const modelActions = modelMenu.querySelector('.model-actions');
   const modelList = modelMenu.querySelector('.model-list');
-  let models = { list: [], free: false, error: '' };
+  let models = { list: [], free: false, error: '', selection: '' };
   const modelOpen = new Set();
   let modelIndex = 0;
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
@@ -10737,11 +10737,11 @@
   /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
   const modelTitle = el('div', 'model-menu-title', 'Model');
   const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
-  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
-     (composer.js claudeCurrent). */
+  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is, or
+     when Default is the conversation's choice (composer.js claudeCurrent). */
   const menuCurrent = () => {
     const given = modelSel.dataset.current || '';
-    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given) : C.listedCurrent(models.list, given)) || given;
+    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given, models.selection) : C.listedCurrent(models.list, given)) || given;
   };
 
   /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
@@ -10898,7 +10898,8 @@
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
     const free = C.onlyFreeModels(list);
-    models = { list, free, error: m.error ? String(m.error) : '' };
+    /* `selection`: the model a Claude Code conversation's list checks while it is Default (menuCurrent). */
+    models = { list, free, error: m.error ? String(m.error) : '', selection: typeof m.selection === 'string' ? m.selection : '' };
     modelSel.dataset.current = (head && head.model && head.model.id) || m.current || '';
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
@@ -11064,6 +11065,8 @@
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
     } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
+      /* The pick is the conversation's choice from now on; a pick that fails has the list told again. */
+      models.selection = row.dataset.modelId;
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }
