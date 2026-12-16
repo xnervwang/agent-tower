@@ -2543,6 +2543,10 @@ function createConversation(opts) {
     conv.stop(RELAUNCH);
     return true;
   };
+  /* The window's channels changed (index.js): the options say again which channels there are and the one the
+     conversation runs on now (channel-pin.js current), so that a page that shows it draws its channel button as the
+     list now stands: there with two channels or more, gone with one. */
+  conv.channelsChanged = () => { emit({ type: 'options', options: conv.options() }); };
 
   /* Closes the process's input; `reason`, what stops it, goes to the log with the process id, as does its exit (onExit).
      With `kill`, a process that has not exited after the exit wait is killed. */

@@ -4038,6 +4038,10 @@ async function main() {
        its count of lines in the quiet ink, while its request waits and once declined, in a dark, a light and a high
        contrast theme; once allowed, the lines it changed, on the stand-in claude program (lib/claude-write-own-text.js). */
     if (!real && step('claude-write-own-text')) await require('./lib/claude-write-own-text').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The channel button of a Claude Code conversation left open while agentTower.chat.claude.channels changes: it comes
+       up, lists the channels now set on the one the conversation runs on, and goes with one channel left, whose program
+       the next message starts, on the stand-in claude program (lib/claude-channel-options.js). */
+    if (!real && step('claude-channel-options')) await require('./lib/claude-channel-options').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
