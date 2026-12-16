@@ -124,7 +124,7 @@ body.vscode-high-contrast .signin-method:hover { border-color: var(--vscode-focu
 }
 /* The whole card takes the click, and shows the focus. */
 .signin-way::after { content: ""; position: absolute; z-index: 1; inset: -1px; border-radius: inherit; }
-.signin-way:focus-visible::after { border-radius: 6px; outline: 1px solid var(--vscode-focusBorder); outline-offset: -2px; }
+.signin-way:focus-visible::after { border-radius: 6px; outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder)); outline-offset: -2px; }
 .signin-method.main .signin-way:focus-visible::after { outline-offset: 2px; }
 .signin-note {
   grid-row: 2;
@@ -191,7 +191,7 @@ body.vscode-high-contrast .signin-method:hover { border-color: var(--vscode-focu
 .signin-button.primary:hover:not(:disabled) { background-color: var(--vscode-button-hoverBackground); color: var(--vscode-button-foreground); }
 .signin-button.primary:disabled { border-color: transparent; background-color: var(--signin-disabled-fill); color: var(--signin-disabled-text); font-weight: 400; cursor: default; }
 .signin-button.busy { cursor: progress; }
-.signin-button:focus-visible, .signin-copy:focus-visible, .signin-link:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.signin-button:focus-visible, .signin-copy:focus-visible, .signin-link:focus-visible { outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder)); outline-offset: 1px; }
 .signin-signing > .signin-button, .signin-field + .signin-button, .signin-actions { margin-top: 16px; }
 .signin-actions > .signin-button { margin-top: 0; }
 /* "Signing in…" and "Continue in browser": the strong ink, after a turning ring. */
@@ -238,7 +238,7 @@ body.vscode-high-contrast .signin-method:hover { border-color: var(--vscode-focu
   font-size: var(--signin-meta);
   text-overflow: ellipsis;
 }
-.signin-url:focus { border-color: var(--vscode-focusBorder); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.signin-url:focus { border-color: var(--vscode-focusBorder); outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder)); outline-offset: -1px; }
 .signin-usercode {
   box-sizing: border-box;
   flex: 1;

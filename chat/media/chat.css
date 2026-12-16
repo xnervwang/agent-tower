@@ -132,7 +132,9 @@ body.vscode-high-contrast {
   --at-quiet-button-text: var(--vscode-button-secondaryForeground, var(--at-fg));
   --at-quiet-button-hover: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
   --at-quiet-button-border: var(--at-hairline-strong);
-  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha));
+  /* The accent lets nothing through whatever the alpha of the theme's focus colour, as the Claude Code panel's does. */
+  --at-accent-alpha: 1;
   --at-slider-fill: oklab(from var(--vscode-button-background) max(l, 0.5) a b);
   /* An added line on the theme's inserted text, turned from yellow towards green when its hue is in between, at .6 of
      its alpha; a removed line on the theme's removed text, at .45 of its alpha or more where that would be faint. */
@@ -154,7 +156,7 @@ body.vscode-light {
   --at-ink-read: oklab(from var(--at-fg) min(l, max(calc(l - 0.04), 0.24)) a b);
   --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--at-bg));
   --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
-  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b / var(--at-accent-alpha));
   --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
   --at-well: var(--vscode-textCodeBlock-background, var(--at-fill));
   /* A light theme's lines take its inserted and removed lines' fills, the added one at .7 of its alpha. */
@@ -183,6 +185,15 @@ body.vscode-high-contrast {
   --at-diff-del-bg: transparent;
   --at-well: transparent;
 }
+/* A high contrast theme gives a quiet button no fill under the pointer, as the Claude Code panel does (the theme has no
+   hover colour of its own for one there); a light one fills what else is under the pointer with the list's hover
+   fill. A Codex page keeps its own (codex-*.css). */
+body.vscode-high-contrast:not([data-agent="Codex"]) {
+  --at-quiet-button-hover: transparent;
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --at-fill-hover: var(--vscode-list-hoverBackground);
+}
 /* The lines and fills the page's rules already use, from the tokens. */
 body:not([data-agent="Codex"]) {
   --line: var(--at-hairline);
@@ -190,6 +201,11 @@ body:not([data-agent="Codex"]) {
   --box-edge: var(--at-box-border);
   --pill: var(--at-fill-control);
   --pill-hover: var(--at-fill-hover);
+  /* The keyboard's focus ring, as the Claude Code panel draws it: 1px of the accent, 2px in a high contrast theme. */
+  --at-focus-outline: 1px solid var(--at-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) {
+  --at-focus-outline: 2px solid var(--at-accent);
 }
 /* A Codex page follows Codex's own panel (codex-*.css): the tokens give the colours its rules had before. */
 body[data-agent="Codex"] {
@@ -199,6 +215,10 @@ body[data-agent="Codex"] {
   --at-quiet-button-border: var(--vscode-button-border, transparent);
   --at-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
   --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+}
+/* A Codex page's accent keeps the alpha of the theme's focus colour, which Codex's panel uses as it is. */
+:root:has(> body[data-agent="Codex"]) {
+  --at-accent-alpha: alpha;
 }
 
 html, body {
@@ -255,9 +275,16 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+/* The keyboard's focus ring 1px outside a control: on a Claude Code or OpenCode page the Claude Code panel's
+   (--at-focus-outline), on a Codex page the theme's focus colour. A link's ring has small corners too. */
 button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
+}
+:where(body:not([data-agent="Codex"])) a:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: 1px;
+  border-radius: 4px;
 }
 .codicon {
   font-size: 16px;
@@ -621,7 +648,7 @@ a.relay-name:hover {
   text-decoration: underline;
 }
 a.relay-name:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 /* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them. */
@@ -739,7 +766,7 @@ a.peer-name:not([href]):hover {
   text-decoration: none;
 }
 a.peer-name:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .outline-from {
@@ -1097,7 +1124,7 @@ body.vscode-high-contrast .md table {
   outline: none;
 }
 .md-table > .table-scroll:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
 }
 .md-table > .table-scroll table {
   margin: 0;
@@ -1868,7 +1895,7 @@ body.vscode-high-contrast .exit-code {
   color: var(--vscode-input-placeholderForeground);
 }
 .perm-deny:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 /* Not one of the numbered answers: no frame until hovered, so only the highlighted answer looks picked. */
@@ -3352,7 +3379,7 @@ body.vscode-light .msg.user .mention-chip {
   background-image: linear-gradient(var(--at-fill-hover) 0 0);
 }
 .msg.user .mention-chip:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 body.vscode-high-contrast .msg.user .mention-chip {
@@ -4240,7 +4267,7 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   background: var(--vscode-toolbar-hoverBackground);
 }
 .goal-edit-close:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .goal-edit-title {
@@ -4259,7 +4286,7 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   border-radius: 6px;
 }
 .goal-edit-text:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 /* agentTower.chat.turnFigures off hides the tool in front and the calls still running from the working line too. */
@@ -5033,9 +5060,18 @@ button.pill:hover, .pill:hover {
   text-align: left;
   font: inherit;
 }
+/* A row under the pointer or the keys on the menu's fill, as the Claude Code panel fills a menu's row: the control's
+   light fill, the list's hover fill in a high contrast theme; the row the keys are on is ringed 2px inside it too. */
 .mode-menu .mode-row:hover, .mode-menu .mode-row:focus-visible {
-  background: var(--at-fill-hover);
+  background: var(--at-fill);
   outline: none;
+}
+.mode-menu .mode-row:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+body.vscode-high-contrast .mode-menu .mode-row:not(.off):is(:hover, :focus-visible) {
+  background: var(--vscode-list-hoverBackground);
 }
 .mode-row .mode-icon, .mode-row > .codicon:first-child {
   flex: none;
@@ -5243,7 +5279,7 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
   background: none;
 }
 .ring.compactable:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .ring svg {
@@ -5342,7 +5378,7 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   touch-action: none;
 }
 .model-effort-steps[role="slider"]:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 /* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
@@ -5405,7 +5441,7 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   border-radius: 6px;
 }
 .model-filter:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .model-actions {
@@ -5711,7 +5747,7 @@ body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
   outline: none;
 }
 .att-chip.att-pasted:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 
@@ -6812,7 +6848,7 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
   opacity: 0.8;
 }
 .focus-line:focus-visible, .focus-end:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
   border-radius: 6px;
 }
@@ -7501,7 +7537,7 @@ button.fork.msg-actions.open {
   background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
 }
 #pageHead .head-btn:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 #pageHead .head-btn:disabled {
@@ -7992,7 +8028,7 @@ body[data-agent="Codex"] #tools #planToggle.turn-toggle.on {
   box-shadow: none;
 }
 #tools .turn-toggle:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 
@@ -8592,7 +8628,7 @@ body .tool-head > .tool-request:hover > .tool-request-words {
   text-decoration: underline;
 }
 body .tool-head > .tool-request:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 body .tool-head > .tool-request .thought-caret {
@@ -9011,7 +9047,7 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   margin-left: -4px;
   padding-left: 4px;
   border-radius: 4px;
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -2px;
 }
 .cc-file-dir::-webkit-scrollbar {
@@ -9164,7 +9200,7 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   outline: none;
 }
 .perm-deny-row:focus-within {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 /* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
@@ -9507,7 +9543,7 @@ body.vscode-high-contrast .page-ask .ask-info {
   background: var(--at-fill-hover);
 }
 .page-ask .ask-choice:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .page-ask .ask-choice.picked {

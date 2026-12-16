@@ -213,7 +213,7 @@ test("a folder's box shows four lines at most, the three quarters of a line abov
   const open = declOf('.cc-file-dir[data-open]');
   assert.deepEqual([open['overflow-y'], open['mask-image'], open['align-items']], ['auto', 'none', 'flex-start'], 'open, it scrolls from its start with nothing faded');
   const ring = declOf('.cc-file-dir:focus-visible');
-  assert.equal(ring.outline, '1px solid var(--vscode-focusBorder)');
+  assert.equal(ring.outline, 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))');
   assert.equal(ring['margin-left'], '-4px');
   assert.equal(ring['padding-left'], '4px');
   assert.match(PAGE, /RC\.paintFolder\(entry\.fileDir, file\.folder, document\);/, 'the card draws its folder through paintFolder');

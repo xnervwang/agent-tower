@@ -4189,6 +4189,13 @@ async function main() {
        time lines wrapping inside the column, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-log-height.js). */
     if (!real && step('claude-log-height')) await require('./lib/claude-log-height').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The keyboard focus ring and the hover fill of a Claude Code and an OpenCode page's buttons, answers, links and mode
+       menu rows, in a dark, a light, the two high contrast themes and a theme whose focus colour lets light through, on
+       the stand-in claude program (lib/claude-focus-ring.js). */
+    if (!real && step('claude-focus-ring')) await require('./lib/claude-focus-ring').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Ultracode's row in the model menu and the command menu under the pointer, after a press and with the keys on it,
+       in a dark, a light and the two high contrast themes, on the stand-in claude program (lib/claude-menu-switch-ring.js). */
+    if (!real && step('claude-menu-switch-ring')) await require('./lib/claude-menu-switch-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

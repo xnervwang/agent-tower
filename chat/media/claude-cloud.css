@@ -24,6 +24,6 @@
   max-height: 40vh;
 }
 .cc-project-message:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
