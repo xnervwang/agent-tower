@@ -298,7 +298,7 @@ Three settings apply to the ring on every chat page:
 
 Type `/mcp` or choose **MCP servers** in the `/` menu to open Claude Code's MCP servers dialog. This starts `claude` if it is not running. The dialog lists each server and its state under its scope: `Project`, `Local`, `User`, `claude.ai` or `Plugin`. If more than one claude.ai connector has never connected, expand **Show unused** to see them.
 
-Click a server to see its scope or source, its address, any error and its tools. From there you can choose **Reconnect**, **Disable**, **Enable** or **Remove**. When you choose **Remove**, Agent Tower runs `claude mcp remove` in the conversation's folder. It uses the program, arguments and environment from that conversation's channel. Servers that come with a plugin have no **Remove** button.
+Click a server to see its scope or source, its address, any error and its tools. From there you can choose **Reconnect**, **Disable**, **Enable** or **Remove**. For **Remove**, Agent Tower runs `claude mcp remove` in the conversation's folder. It uses the program, arguments and environment from that conversation's channel. Servers that come with a plugin have no **Remove** button.
 
 If a remote server has a **Sign in** button, choose it to open the server's sign-in page in your browser. The dialog offers **Check connection** while it waits for you to finish in the browser. In a remote window, your browser may not reach the server's sign-in address. The dialog gives you a box where you can paste the address your browser ends on. Choose **Sign out** to clear your saved credentials for the server.
 
@@ -354,7 +354,7 @@ If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input 
 
 ## Focus view
 
-Focus view keeps your messages and the last reply of each turn visible. It folds each turn's tool calls into one line, but you still see requests that need your input. It works the same way on every agent's chat page.
+Focus view keeps your messages and the last reply of each turn visible. It folds each turn's tool calls into one line, but you still see requests that need your input. You get the same Focus view on every agent's chat page.
 
 `agentTower.chat.focusView` is off by default. To toggle Focus view, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
 
