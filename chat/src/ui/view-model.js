@@ -2193,9 +2193,11 @@ function reduce(s, ev, now) {
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
       const numbered = patch.state !== 'error' ? changeOfPatch(ev.display) : null;
       if (numbered) patch.change = numbered;
-      /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave. */
+      /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave;
+         a call stopped while its request waited is stopped before it ran (`beforeRun`). */
       if (TOOL_OUTCOMES.includes(ev.outcome)) {
         patch.outcome = ev.outcome;
+        if (ev.outcome === 'interrupted' && ev.beforeRun === true) patch.beforeRun = true;
         if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
       }
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
