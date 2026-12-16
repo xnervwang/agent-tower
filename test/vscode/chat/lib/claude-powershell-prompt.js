@@ -17,6 +17,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PROMPT } = require('../helper/stand-in-turns/claude-powershell-prompt');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-powershell-prompt] List the notes with PowerShell, then with bash.';
@@ -63,7 +64,9 @@ function readPrompt() {
     quiet: resolve('--at-ink-quiet'), theme: ['vscode-high-contrast', 'vscode-light', 'vscode-dark'].find((k) => document.body.classList.contains(k)) || '' };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const sameColour = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 4 && a.every((v, i) => Math.abs(v - b[i]) <= 1);
 const r2 = (n) => Math.round(n * 100) / 100;
 /* The sign of a computed `content` with alternative text, '">" / ""', and its alternative text. */
@@ -71,6 +74,7 @@ const signOf = (content) => { const m = /^"(.*)"\s*\/\s*"(.*)"$/.exec(String(con
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

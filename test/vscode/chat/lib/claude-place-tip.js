@@ -29,6 +29,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PLACE } = require('../helper/stand-in-turns/claude-place-menu');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
@@ -132,10 +133,13 @@ function tipRule(menu, label, size, view) {
   return { side, room: side === 'right' ? right : left, left: side === 'right' ? menu.right + 6 : menu.left - 6 - size.width, top };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -210,7 +214,7 @@ async function run(t) {
         const s = p.tip.style;
         const col = await f.evaluate(sameColours, [[s.bg, p.wanted.bg], [s.edge, p.wanted.edge], [s.ink, p.wanted.ink]]);
         check(col.every((v) => v.same), `${tag}: the tip's fill, edge and words in the panel's colours for the theme`, col);
-        check(s.shadow === p.wanted.shadow && s.edgeWidth === '1px' && s.edgeStyle === 'solid' && s.radius === '8px' && s.padding === '5px 10px' && near(s.size, p.wanted.size) && near(s.line, p.wanted.size * 1.4, 0.05)
+        check(s.shadow === p.wanted.shadow && SP.isEdge(s.edgeWidth, 1, PX) && s.edgeStyle === 'solid' && s.radius === '8px' && s.padding === '5px 10px' && near(s.size, p.wanted.size) && near(s.line, p.wanted.size * 1.4, 0.05)
           && s.pointer === 'none' && s.wrap === 'pre-wrap' && p.tip.hiddenToReaders === 'true',
           `${tag}: a menu's shadow, a 1px edge, corners of 8px, 5px by 10px round words at 12/13 of the chat's text, lines 1.4 high; no pointer, hidden from the screen reader`, { style: s, want: p.wanted });
         const look = { features: ['claude-place-tip'], part: EDITOR,

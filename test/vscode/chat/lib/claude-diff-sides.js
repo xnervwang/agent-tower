@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-diff-sides] Raise the limit and keep ALPHA alone.';
 /* How far two lengths that should be the same may differ, in pixels; how far two colour channels, out of 1. */
@@ -86,7 +87,9 @@ function rgba(s) {
   return null;
 }
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
-const near = (a, b) => Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* A computed box-shadow of one shadow as { color, x, y, blur, spread }; null for none or for several. */
 function shadowOf(s) {
   const m = /^([a-z-]+\([^()]*\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px$/.exec(String(s || '').trim());
@@ -145,6 +148,7 @@ function drawnAs(check, r, what, tag, empty) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { FILE, BEFORE, GROW, SHRINK, REPLY } = C.turnOf('claude-diff-sides');
   C.putFiles(folder, { [FILE]: BEFORE });

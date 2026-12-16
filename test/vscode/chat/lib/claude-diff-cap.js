@@ -29,10 +29,15 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-diff-cap] Write the list, grow the plan and fetch the page.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
-const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+/* Whether a computed outline is a solid one of `w` pixels in colour `color`, its width as the screen draws it. */
+const outlineIs = (o, w, color) => { const m = /^([0-9.]+)px solid (.+)$/.exec(String(o || '')); return !!m && SP.isEdge(Number(m[1]), w, PX) && m[2] === color; };
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const NARROW = 393;
 
@@ -42,7 +47,9 @@ function readCard() {
   const card = [...document.querySelectorAll('#log .permission:not(.settled)')].find((c) => !c.hidden && c.getClientRects().length > 0);
   if (!card) return null;
   const r2 = (n) => Math.round(n * 100) / 100;
-  const near = (a, b) => Math.abs(a - b) <= 0.5;
+  /* Within one screen pixel where the window is zoomed out (screen-px.js), else half a pixel. */
+  const onePx = 1 / window.devicePixelRatio;
+  const near = (a, b) => Math.abs(a - b) <= (onePx > 1 ? onePx : 0.5);
   const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r2(r.left), top: r2(r.top), right: r2(r.right), bottom: r2(r.bottom), width: r2(r.width), height: r2(r.height) }; };
   const ink = (prop, expr) => { const p = document.createElement('span'); p.style[prop] = expr; card.appendChild(p); const v = getComputedStyle(p)[prop]; p.remove(); return v; };
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -136,6 +143,7 @@ function bringIn(has) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { CAP, DONE } = C.turnOf('claude-diff-cap');
   fs.rmSync(path.join(folder, CAP.list), { force: true });
@@ -183,7 +191,7 @@ async function run(t) {
        height on that line; with some systems' fonts (Segoe UI on Windows) its baseline sits low enough to make the
        line up to a pixel and a half taller. */
     const line = v ? v.chat * 1.1 * 1.5 : 0;
-    const inside = r ? r.rect.height - 2 : 0;
+    const inside = r ? r.rect.height - 2 * SP.edge(1, PX) : 0;
     check(!!r && inside >= line - 0.5 && inside <= line + 1.5 && near(r.more.rect.left - r.rect.left, 3),
       `${tag}: the row one line of 1.1 of the chat's size high inside its edges, the button 2px in`, r && { row: r.rect, more: r.more.rect, line });
   };
@@ -204,7 +212,7 @@ async function run(t) {
     const focused = await C.key(f, `${CARD} .box-more`, 'Shift+Tab');
     v = await cardIn('dark', (x) => isList(x) && x.active && x.diff.focusVisible);
     const d0 = v && v.diff;
-    check(focused && !!d0 && d0.focusVisible && d0.border === v.inks.accent && d0.outline === `1px solid ${v.inks.accent}` && d0.outlineOffset === '-1px',
+    check(focused && !!d0 && d0.focusVisible && d0.border === v.inks.accent && outlineIs(d0.outline, 1, v.inks.accent) && SP.isEdge(-parseFloat(d0.outlineOffset), 1, PX),
       'the box, focused from the keyboard, has the focus ring for its edge and a 1px outline of it inside', d0 && { border: d0.border, outline: d0.outline, offset: d0.outlineOffset, accent: v.inks.accent });
     check(!!v && !!v.row && v.row.shadow.includes(v.inks.accent) && v.row.top === 'rgba(0, 0, 0, 0)', 'the ring goes on down the row\'s sides and foot, its top edge clear', v && v.row && { shadow: v.row.shadow, top: v.row.top });
     const was = d0 ? d0.scroll.top : 0;
@@ -224,7 +232,7 @@ async function run(t) {
       presses.push({ by: next.diff.scroll.top - before, shown, lineAtTop: next.diff.lineAtTop, end: next.diff.scroll.top + next.diff.scroll.client >= next.diff.scroll.height - 1 });
       at = next;
     }
-    check(presses.length > 0 && presses.every((p) => p.by > 0 && p.by <= p.shown + 0.5 && (p.end || p.lineAtTop)),
+    check(presses.length > 0 && presses.every((p) => p.by > 0 && p.by <= p.shown + Math.max(0.5, PX > 1 ? PX : 0) && (p.end || p.lineAtTop)),
       'the row\'s button pages the box down by what shows over the row at most, stopping at the start of a line, to its end', presses);
     const up = at && at.row;
     check(!!up && !up.below && /codicon-arrow-up/.test(up.arrow) && up.words === `${at.diff.above} more ${at.diff.above === 1 ? 'line' : 'lines'}` && up.label.endsWith(' above'),
@@ -239,7 +247,7 @@ async function run(t) {
       if (kind === 'hc') {
         await C.key(f, `${CARD} .box-more`, 'Shift+Tab');
         const h = await cardIn('hc', (y) => isList(y) && y.active && y.diff.focusVisible);
-        check(!!h && h.diff.border === h.inks.contrast && h.diff.outline === `2px solid ${h.inks.accent}`, 'in high contrast the focused box keeps the contrast border, the outline 2px of the ring',
+        check(!!h && h.diff.border === h.inks.contrast && outlineIs(h.diff.outline, 2, h.inks.accent), 'in high contrast the focused box keeps the contrast border, the outline 2px of the ring',
           h && { border: h.diff.border, outline: h.diff.outline, inks: h.inks });
         await page.mouse.move(5, 5);
         await shot('claude-diff-cap-02-card-focus-hc', { features: ['claude-diff-cap'], part: C.EDITOR,

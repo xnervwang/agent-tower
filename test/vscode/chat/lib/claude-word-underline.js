@@ -18,6 +18,7 @@
  * off by two at most; lengths within half a pixel. The theme is put back.
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-word-underline] Rename the plan and hand it to finance.';
 /* The panel's green and red of a change, from the theme's colours; the green as the theme gives it, for the check that
@@ -60,12 +61,15 @@ function readWords(where) {
 
 /* Whether colours `a` and `b` are the same within two of a channel and .01 of alpha. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((x, i) => Math.abs(x - b[i]) <= 2) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const HIGH = ['hc', 'hcLight'];
 const NAMES = { dark: 'Dark Modern', light: 'Light Modern', hc: 'Default High Contrast', hcLight: 'High Contrast Light' };
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorTheme").globalValue;');
   const setTheme = (id) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',

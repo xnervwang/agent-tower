@@ -16,6 +16,7 @@
  * with what the page's own names for them resolve to there, lengths within half a pixel. The card is then declined.
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-card-fold] Raise the rate and the limit of the plan.';
 
@@ -63,7 +64,9 @@ function bringIn() {
   return !!card;
 }
 
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const said = (rows) => rows.map((r) => `${r.k}:${r.t}`);
 /* The row of lines left out drawn as the panel's: not slanted, on one line, at 0.85 of the chat's size in the chat's
    font, between a hairline of at most 12px and one that runs on, 8px from each, 10px in, its words at 30px on a card
@@ -78,6 +81,7 @@ const inks = (x) => !!x && x.color === x.quiet && x.before.color === x.hairline 
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { PLAN, DONE } = C.turnOf('claude-card-fold');
   C.putFiles(folder, { [PLAN.file]: PLAN.before });

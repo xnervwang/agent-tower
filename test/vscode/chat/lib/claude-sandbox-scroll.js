@@ -31,6 +31,7 @@ const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const { readStatus } = require('./claude-status-scroll');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const BOX = '.cl-cover > .cl-dialog-box.cl-sandbox-box';
@@ -42,7 +43,9 @@ const THEMES = Object.freeze([
   ['light', 'Default Light Modern', 'vscode-light', { P: EXPECT.light.P, raised: EXPECT.light.raised, hairline: 'color-mix(in srgb, $P 11%, transparent)' }],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast', { P: 'var(--vscode-foreground)', raised: 'var(--vscode-editor-background)', hairline: 'var(--vscode-contrastBorder)' }],
 ]);
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
@@ -91,6 +94,7 @@ function focusOn({ sel, on }) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

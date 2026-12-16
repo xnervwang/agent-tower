@@ -22,6 +22,7 @@
 const common = require('./t3-replies-common');
 const { WRAP } = require('../helper/stand-in-turns/claude-mcp-wrap');
 const { ASK } = require('../helper/stand-in-turns/claude-other-box');
+const SP = require('./screen-px');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 const DENY_BOX = '.permission:not(.settled) .perm-deny-row .perm-deny';
@@ -65,7 +66,9 @@ function readNumbers(which) {
     quiet: ink(card, 'var(--at-ink-quiet, var(--muted))') };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 /* Whether the numbers of `x` are where those of `was` are, and their words too. */
 const kept = (x, was) => x.numbers.length === was.numbers.length && x.numbers.every((n, i) => near(n.x, was.numbers[i].x) && near(n.y, was.numbers[i].y) && near(n.w, was.numbers[i].w))
@@ -74,6 +77,7 @@ const place = (x) => x && { numbers: x.numbers.map((n) => ({ text: n.text, shown
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);

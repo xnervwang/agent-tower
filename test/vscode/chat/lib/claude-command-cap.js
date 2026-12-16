@@ -25,6 +25,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -95,12 +96,15 @@ function press(key) {
   return true;
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* How far into its line box `x`'s top is: a line box of the box's text starts at the top of its padding. */
 const intoLine = (x) => { const v = (x.scroll.top - x.pad[0]) % x.line; return Math.min(Math.abs(v), Math.abs(x.line - Math.abs(v))); };
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

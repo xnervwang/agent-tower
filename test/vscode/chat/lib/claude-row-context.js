@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-row-context] Raise the version, the rate and the limit, update the notes and rename the plan.';
 
@@ -81,11 +82,14 @@ function bringIn(arg) {
   return !!tool;
 }
 
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const said = (rows) => rows.map((r) => `${r.k}:${r.n}:${r.t}`);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { CONFIG, PLAN, NOTES, DENIED } = C.turnOf('claude-row-context');
   C.putFiles(folder, { [CONFIG.file]: CONFIG.before, [PLAN.file]: PLAN.before, [NOTES.file]: NOTES.before });

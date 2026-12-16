@@ -27,6 +27,7 @@ const C = require('./t2-cards');
 const { inks } = require('./claude-styleset');
 const pixels = require('../../lib/pixels');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
+const SP = require('./screen-px');
 
 const WIDTH = 393;
 const THEMES = Object.freeze([['dark', 'Default High Contrast'], ['light', 'Default High Contrast Light']]);
@@ -55,7 +56,9 @@ function readRing() {
 }
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1);
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const round = (n) => Math.round(n * 10) / 10;
 
 /* The pixels round the message box: px(x, y) at page coordinates of the chat's page, [r, g, b]. */
@@ -75,6 +78,7 @@ async function grab(page, f, v) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);

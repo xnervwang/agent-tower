@@ -24,6 +24,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
 const { helpers } = require('./window');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-column] Give the limit a floor and a ceiling, then list some fruit.';
 /* The question an earlier step's Codex conversation can leave for later in the run, a dialog over the window that keeps
@@ -38,7 +39,9 @@ const COLUMN = 1280;
 const RAIL_ROOM = 35;
 /* How far two lengths that should be the same may differ, in pixels. */
 const NEAR = 0.5;
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* Where the page puts the parts of its column, in the page's pixels from its left: the page's width (to a fraction of
    a pixel, as a zoomed page has it), the log's column
@@ -107,6 +110,7 @@ function columnAs(check, v, tag) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, frameWith, folder } = t;
   const { FILE, BEFORE, EDIT, REPLY } = C.turnOf('claude-column');
   /* The reply's last line, without the number a list draws before it. */
