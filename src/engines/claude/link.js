@@ -38,10 +38,13 @@ const { windowsLaunch } = require('./shim');
 
 const DRAIN_MS = 500;
 
-/* platform and resolve (shim.js windowsLaunch's second argument: readFile, exists) are for the checks. */
+/* platform and resolve (shim.js windowsLaunch's second argument: readFile, exists) are for the checks. On Windows the
+   program is started detached: Node puts every other child in a job object that ends it when the extension host exits
+   (a window reloads or closes), while the program is to go on with the turn it is in (processes.js). windowsHide keeps
+   it without a console window. */
 function startLink(launch, { cwd, spawn = childProcess.spawn, platform = process.platform, resolve } = {}) {
   const run = platform === 'win32' ? windowsLaunch(launch, resolve) : launch;
-  return linkOf(spawn(run.command, run.args, { cwd, env: launch.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }));
+  return linkOf(spawn(run.command, run.args, { cwd, env: launch.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(platform === 'win32' ? { detached: true } : {}) }));
 }
 
 /* The link of a program a later host took on (see above). */
