@@ -4299,6 +4299,10 @@ async function main() {
        also for a file not written yet, which a click says cannot be found; in a dark, a light and a high contrast theme,
        on the stand-in claude program (lib/claude-write-name-link.js). */
     if (!real && step('claude-write-name-link')) await require('./lib/claude-write-name-link').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Ultracode's switch in a Claude Code page's command menu: on, its track in Ultracode's colour with the fill's edge
+       inside it, as in the model popup; off, as every switch that is off; in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-slash-ultracode.js). */
+    if (!real && step('claude-slash-ultracode')) await require('./lib/claude-slash-ultracode').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

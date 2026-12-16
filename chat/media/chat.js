@@ -12268,6 +12268,7 @@
     const q = menu.token.query;
     if (typeof it.toggle === 'boolean') {
       /* Ultracode's switch in Ultracode's colour, as the panel's command menu draws it. */
+      /* Ultracode's switch is on in Ultracode's colour, as in the model menu (renderSwitches). */
       const track = el('span', `switch-track${it.toggle ? ' on' : ''}${it.name === 'ultracode' ? ' ultracode' : ''}`);
       track.append(el('span', 'switch-thumb'));
       row.classList.add('menu-switch');
