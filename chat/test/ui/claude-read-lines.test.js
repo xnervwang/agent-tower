@@ -88,7 +88,7 @@ test('the words at a Read row\'s right: the lines it got, when they are all its 
   assert.equal(RL.endWords(item({ limit: 5 }, { from: 1, count: 5, cut: false }, 'error')), '', 'a failed call');
   assert.equal(RL.endWords({ ...item({ limit: 5 }, { from: 1, count: 5, cut: false }), name: 'Grep' }), '', 'another tool');
   assert.equal(RL.headWords(item({ offset: 10, limit: 4 }, null, 'running')), ' (lines 10-13)', 'the range shows while the call runs');
-  assert.equal(RL.headWords({ ...item({ offset: 10, limit: 4 }, null), name: 'read' }), '', 'another tool\'s read, whose offset counts from 0');
+  assert.equal(RL.headWords({ ...item({ offset: 10, limit: 4 }, null), name: 'read' }), '', 'another agent\'s read tool, whose input is its own');
 });
 
 const callRecord = (id, input) => ({ type: 'assistant', message: { id: `msg-${id}`, role: 'assistant', model: 'claude-x', content: [{ type: 'tool_use', id, name: 'Read', input: { file_path: FILE, ...input } }] },
@@ -142,11 +142,11 @@ test('a conversation opened again reads the same lines from its transcript', asy
 });
 
 test('the page writes the range after the file\'s name and the lines at the row\'s right, on a Claude Code page only', () => {
-  assert.match(PAGE, /const RL = AGENT === 'Claude Code' && window\.ClaudeReadLines \? window\.ClaudeReadLines : null;/, 'only a Claude Code page: another agent\'s read counts its offset otherwise');
+  assert.match(PAGE, /const RL = AGENT === 'Claude Code' && window\.ClaudeReadLines \? window\.ClaudeReadLines : null;/, 'only a Claude Code page, whose Read input and result the engine reads');
   assert.match(PAGE, /if \(RL\) \{ entry\.range = el\('span', 'tool-range'\); entry\.range\.hidden = true; entry\.summary\.after\(entry\.range\); \}/, 'the range\'s box right after the file\'s name');
   assert.match(PAGE, /if \(entry\.range\) \{ const range = RL\.headWords\(item\); put\(entry\.range, range\); entry\.range\.hidden = !range; \}/);
-  assert.match(PAGE, /const readLines = RL \? RL\.endWords\(item\) : '';\n\s*entry\.state\.classList\.toggle\('read-lines', !!readLines\);/);
-  assert.match(PAGE, /else if \(item\.state === 'running'\) entry\.state\.textContent = '';\n\s*else if \(readLines\) entry\.state\.textContent = readLines;/,
+  assert.match(PAGE, /entry\.readLines = RL \? RL\.endWords\(item\) : '';\n\s*entry\.state\.classList\.toggle\('read-lines', !!entry\.readLines\);/);
+  assert.match(PAGE, /else if \(item\.state === 'running'\) entry\.state\.textContent = '';\n\s*else if \(entry\.readLines\) entry\.state\.textContent = entry\.readLines;/,
     'the lines are the row\'s state words, where a done call\'s words go');
 });
 

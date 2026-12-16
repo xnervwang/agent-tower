@@ -5702,9 +5702,9 @@
           entry.state.after(entry.reqFold);
         }
         if (FR) FR.lead(entry.name, entry.summary, document);
-        /* A Read's range after its file's name (claude-read-lines.js). */
-        if (RL) { entry.range = el('span', 'tool-range'); entry.range.hidden = true; entry.summary.after(entry.range); }
         entry.bodyBox = el('div', 'tool-body');
+        /* A Read's range after its file's name, in the lead with it (claude-read-lines.js). */
+        if (RL) { entry.range = el('span', 'tool-range'); entry.range.hidden = true; entry.summary.after(entry.range); }
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
         entry.inBox = inRow.row;
@@ -6737,8 +6737,8 @@
         const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
         entry.state.classList.toggle('write-lines', !!lines);
         /* A Read's lines at its row's right (claude-read-lines.js). */
-        const readLines = RL ? RL.endWords(item) : '';
-        entry.state.classList.toggle('read-lines', !!readLines);
+        entry.readLines = RL ? RL.endWords(item) : '';
+        entry.state.classList.toggle('read-lines', !!entry.readLines);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
@@ -6752,7 +6752,7 @@
         /* A call that runs has no word on any agent's page, as the Claude Code panel's new look draws one: its dot says
            it. */
         else if (item.state === 'running') entry.state.textContent = '';
-        else if (readLines) entry.state.textContent = readLines;
+        else if (entry.readLines) entry.state.textContent = entry.readLines;
         /* A call that ended says what its result is called, where it has a name for it; the new look's rows do not count
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
