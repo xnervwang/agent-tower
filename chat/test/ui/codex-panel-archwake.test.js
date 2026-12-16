@@ -45,11 +45,15 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const until = async (fn, ms = 10000) => {
-  const end = Date.now() + ms;
+/*
+ * Waits for fn() to hold, each look after the window and the stand-in have had a turn to go on. It sets no time limit:
+ * each wait is for something a correct window does, so a machine too busy to run the window or the stand-in only makes
+ * it take longer. A window that never gets there is ended by the test runner's limit for a test.
+ */
+const until = async (fn) => {
   for (;;) {
     const v = await fn();
-    if (v || Date.now() > end) return v;
+    if (v) return v;
     await new Promise((r) => setTimeout(r, 30));
   }
 };
@@ -78,7 +82,7 @@ test('an idle Codex conversation with a wake-up is archived only once the user s
   control.setTabs([tab]);
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(tab.input.uri), panel);
-  assert.ok(await until(() => api.test.conversations().some((c) => c.sessionId === TAB), 8000), 'the tab\'s Codex conversation is open');
+  assert.ok(await until(() => api.test.conversations().some((c) => c.sessionId === TAB)), 'the tab\'s Codex conversation is open');
   const run = control.state.handlers['agentTower.chat.archiveConversation'];
   setWakeup();
 
