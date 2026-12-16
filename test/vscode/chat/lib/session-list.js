@@ -106,6 +106,19 @@ function create({ page, call, until, sleep }) {
   h.themed = (light) => until(() => h.sl.evaluate((l) => document.body.classList.contains(l ? 'vscode-light' : 'vscode-dark'), light), 15000);
   h.frontId = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
   h.close = (id) => call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', id).catch(() => false);
+  /* Waits until the chat page of conversation `id` has loaded: its scripts ran and it shows the conversation's state
+     (body[data-status]). VS Code's webview service worker serves at most 32 resource requests of every chat page at
+     once (maxActiveHostResourceResponseBodies), and a request of a page closed before its answer came holds its place
+     for 30 s, the requests queued behind it with it; a tab closed as soon as it is in front leaves every chat page
+     opened after it, in this window and after a reload, without its scripts and styles for minutes. So a tab these
+     steps open is closed once its page has loaded, as a user would close it. */
+  h.loaded = (id) => until(async () => {
+    for (const f of page.frames()) {
+      if (await f.evaluate((x) => !!document.body && document.body.dataset.conversation === x && !!document.body.dataset.status, id).catch(() => false)) return true;
+    }
+    return null;
+  }, 30000);
+  h.closeLoaded = async (id) => { await h.loaded(id); return h.close(id); };
   /* The side bar's width, dragged by its edge. */
   h.width = async (want) => {
     const edge = await page.evaluate(() => {
@@ -163,7 +176,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       await ext('return api.test.send(arg[0], arg[1]);', [id, `Say: ${title}`]);
       await until(async () => { const s = await ext('return api.test.snapshot(arg);', id); return s && s.activity === 'stopped' && s.lastReplyAt; }, 20000);
       await ext('return api.test.source.runSessionAction("rename", [arg[0]], { title: arg[1] });', [id, title]);
-      await h.close(id);
+      await h.closeLoaded(id);
       await until(async () => !(await ext('return !!api.test.snapshot(arg);', id)), 10000);
     }
     check(made.length === 5, 'five more conversations are made and closed', made);
@@ -268,7 +281,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.item('Fork Conversation').click();
     const fork = await until(async () => { const f = await h.frontId(); return f && f !== before && !made.includes(f) ? f : null; }, 20000);
     check(!!fork && (await opencode()).some((s) => s.id === fork), 'Fork Conversation makes a copy in OpenCode and opens it in a tab', fork);
-    if (fork) { made.push(fork); await h.close(fork); }
+    if (fork) { made.push(fork); await h.closeLoaded(fork); }
     await h.show();
     await h.act(ring, 'archive');
     check(!!await h.wait((r) => h.find(r, ring, 'archived') && !h.find(r, ring, 'ungrouped')), 'Archive moves it to Archived');
@@ -337,7 +350,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.row(permission, 'closed').click();
     await h.away();
     check(!!await until(async () => ((await h.frontId()) === permission) || null, 15000), 'a row of Recently closed opens that conversation again in a tab');
-    await h.close(permission);
+    await h.closeLoaded(permission);
     await sleep(500);
     await call('vscode.commands.executeCommand("agentTower.findConversation"); return true;');
     await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 15000 }).catch(() => {});
@@ -351,7 +364,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       part: '.quick-input-widget' });
     await page.keyboard.press('Enter');
     check(!!picks && !!await until(async () => ((await h.frontId()) === red) || null, 15000), "Agent Tower's Find Conversation matches part of an OpenCode session id and opens the conversation", picks);
-    await h.close(red);
+    await h.closeLoaded(red);
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
     await until(async () => ((await h.frontId()) === sessionId) || null, 15000);
 
@@ -406,7 +419,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.sl.locator('.sl-new-half[data-where="tab"]').click();
     const fresh = await until(async () => { const f = await h.frontId(); return f && f !== was && /^ses_/.test(f) ? f : null; }, 20000);
     check(!!fresh, "New in tab, with the chat's source picked, opens a new conversation in an editor tab", fresh);
-    if (fresh) { made.push(fresh); await h.close(fresh); }
+    if (fresh) { made.push(fresh); await h.closeLoaded(fresh); }
   } finally {
     for (const f of [winState, winEntry]) { try { fs.unlinkSync(f); } catch (_) { /* not there */ } }
     for (const id of made) {

@@ -50,10 +50,13 @@ function readBar() {
     focused: document.hasFocus(), placeholder: field ? field.placeholder : '' };
 }
 
-/* t: { page, call, check, shot, until, sleep, frameWith } */
+/* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, frameWith } = t;
+  const { page, call, ext, check, shot, until, sleep, frameWith } = t;
   const { viaUi } = helpers(call);
+  /* The step before may have just reloaded the window: a moment after it starts, Agent Tower opens again the chat tabs
+     VS Code did not restore, which would put one of them in front of the conversation this step opens. */
+  if (ext) await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
   const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
   await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
