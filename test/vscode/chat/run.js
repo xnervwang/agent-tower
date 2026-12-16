@@ -4064,6 +4064,10 @@ async function main() {
        the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-powershell-prompt.js). */
     if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The menu of places once the keys move its focus as Claude Code's panel draws it: marked "keys", the row with the
+       focus on the fill and framed by a line of the accent in place of its ring, in two high contrast themes, Dark Modern
+       and Light Modern, on the stand-in claude program (lib/claude-place-keys.js). */
+    if (!real && step('claude-place-keys')) await require('./lib/claude-place-keys').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
