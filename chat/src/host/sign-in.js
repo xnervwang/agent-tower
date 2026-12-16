@@ -8,10 +8,11 @@
  * this window, with the channel's program, arguments and environment, so the program keeps the account where it always
  * does and the extension never sees its tokens.
  *
- * signIn(engineId, channelName) resolves to whether a terminal opened. Both are optional: a link that names the engine,
- * as an engine's Account & usage does with ['codex'], signs in to that one without asking which, and a channel name
- * picks that channel without asking which. Without them the user picks among the engines, then among its channels,
- * whenever there is more than one.
+ * signIn(engineId, channelName, how) resolves to whether a terminal opened. All are optional: a link that names the
+ * engine, as an engine's Account & usage does with ['codex'], signs in to that one without asking which, and a channel
+ * name picks that channel without asking which. Without them the user picks among the engines, then among its
+ * channels, whenever there is more than one. `how` { method: 'console' } signs in to Claude Code with an Anthropic
+ * Console account (the program's `auth login --console`) in place of its default, a Claude subscription.
  *
  *   vscode
  *   engines()   the engines that can sign in: { id, label, channels(), program(), loginArgs }
@@ -22,11 +23,18 @@ const noticeTime = require('../shared/notice-time');
 const { pick: pickChannel, launchOf } = require('../../../src/engines/channels');
 
 const LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex' });
+/* The arguments after an engine's loginArgs for each way of signing in it is asked for by name. */
+const METHOD_ARGS = Object.freeze({ claude: Object.freeze({ console: Object.freeze(['--console']) }) });
 const named = (v) => (typeof v === 'string' ? v.trim() : '');
+const methodArgs = (engineId, how) => {
+  const method = how && typeof how === 'object' ? named(how.method) : '';
+  const ways = METHOD_ARGS[engineId];
+  return method && ways && Object.prototype.hasOwnProperty.call(ways, method) ? ways[method] : [];
+};
 
 function createSignIn({ vscode, engines, log = () => {}, onClosed = null }) {
   const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
-  return async function signIn(engineId, channelName) {
+  return async function signIn(engineId, channelName, how) {
     const list = (engines() || []).filter((x) => x && x.id !== 'opencode');
     const asked = named(engineId);
     let e;
@@ -50,7 +58,7 @@ function createSignIn({ vscode, engines, log = () => {}, onClosed = null }) {
       if (!p) return false;
       c = pickChannel(channels, p.label);
     }
-    const l = launchOf(c, { program: await e.program(), args: e.loginArgs, baseEnv: {} });
+    const l = launchOf(c, { program: await e.program(), args: [...e.loginArgs, ...methodArgs(e.id, how)], baseEnv: {} });
     if (!l) return warn(`${e.label} was not found. Set the program of the channel in the settings.`);
     const t = vscode.window.createTerminal({ name: `${e.label}: Sign In (${c.name})`, shellPath: l.command, shellArgs: l.args, env: l.env, isTransient: true });
     t.show(false);

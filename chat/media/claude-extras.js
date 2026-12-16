@@ -19,13 +19,14 @@
  * Messages in:  claudeChanges { count, added, removed }, claudeCache { record }, claudeAuto { auto, mode },
  *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error, again },
  *               claudeOpDone { seq, kind, ok, data, error: { message, code, failure } }, claudeHeld { held },
- *               claudeHeldMessages { cards }, claudeAlwaysDeliver { scope, paused }, claudeSignIn { needed, failed },
- *               and claudeAnswerHeldDone, claudeStopAlwaysDeliverDone, claudeBypassSwitchDone { seq, ok, data, error }.
+ *               claudeHeldMessages { cards }, claudeAlwaysDeliver { scope, paused }, claudeSignIn { needed, failed } and
+ *               claudeSignInState { state } for the sign-in page (media/claude-signin.js), and claudeAnswerHeldDone,
+ *               claudeStopAlwaysDeliverDone, claudeBypassSwitchDone { seq, ok, data, error }.
  * Messages out: claudeReady, claudeReview, claudeDialog { kind, seq, again? }, claudeAutoAnswer { choice },
  *               claudeBypassSwitch { seq, answer } for "Switch to bypass permissions?", claudeAnswerHeld { seq, holdId,
- *               choice }, claudeStopAlwaysDeliver { seq }, claudeOpenUserSettings, claudeSignIn { method? },
- *               claudeRespondDialog { requestId, choice }, claudeOp { seq, kind, ... } (src/host/claude-extras.js),
- *               copy { text } for Copy error.
+ *               choice }, claudeStopAlwaysDeliver { seq }, claudeOpenUserSettings, claudeSignIn { method? } and
+ *               claudeSignInClose from the sign-in page, claudeRespondDialog { requestId, choice }, claudeOp { seq,
+ *               kind, ... } (src/host/claude-extras.js), copy { text } for Copy error.
  */
 (function (root, factory) {
   const api = factory();
@@ -1448,22 +1449,6 @@
     return { account, usage, manage: claudeAi };
   }
 
-  /* ---------- the sign-in card ---------- */
-
-  /* The card's words, as the Claude Code panel's sign-in asks: its question while none is found, and the line over it
-     after a turn Claude Code ended for want of one. */
-  const SIGN_IN_TEXT = Object.freeze({
-    missing: 'How do you want to sign in?',
-    failed: 'The last request was refused. If your sign-in expired, sign in again.',
-  });
-  /* The ways the panel lists, in its order, each with the line under it: a Claude subscription and Anthropic Console sign
-     in through Claude Code in a terminal (`method` the Console's), the cloud providers are set up as its guide says. */
-  const SIGN_IN_WAYS = Object.freeze([
-    Object.freeze({ id: 'claudeai', label: 'Claude.ai subscription', note: 'Individual, Team, or Enterprise', primary: true }),
-    Object.freeze({ id: 'console', label: 'Anthropic Console', note: 'Pay for API usage. Creates an API key in your organization’s Claude Code workspace.', method: 'console' }),
-    Object.freeze({ id: 'cloud', label: 'Bedrock, Foundry, or Vertex', note: 'Setup guide', url: 'https://code.claude.com/docs/en/vs-code#use-third-party-providers' }),
-  ]);
-
   /* What Claude Code's panel says in "Switch to bypass permissions?". */
   const BYPASS_SWITCH_TEXT = 'In bypass permissions mode, Claude Code will not ask for your approval before running potentially dangerous commands.';
   /* The answers "Switch to bypass permissions?" lists (autoMode().bypassSwitch's choices, each { id, label, mode?,
@@ -2192,45 +2177,14 @@
       });
     }
 
-    /* ---------- the sign-in card ---------- */
+    /* ---------- the sign-in page ---------- */
 
-    let signInBox = null;
-    /* The card over the message box while Claude Code has no sign-in ('claudeSignIn' { needed, failed }), with the
-       Claude Code panel's ways to sign in (SIGN_IN_WAYS): Claude.ai subscription and Anthropic Console go to the host,
-       which signs in in a terminal, and Bedrock, Foundry, or Vertex opens the guide to setting them up; the close
-       button puts the card away until the host shows it again. */
-    function paintSignIn(m) {
-      if (signInBox) { signInBox.remove(); signInBox = null; }
-      if (!m || m.needed !== true) return;
-      const title = 'Sign in to Claude Code';
-      const box = el('div', 'cl-offer cl-sign-in');
-      box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', title);
-      const head = el('div', 'cl-offer-head');
-      const x = el('button', 'cl-icon-btn');
-      x.type = 'button';
-      x.title = 'Close';
-      x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
-      x.addEventListener('click', () => paintSignIn(null));
-      head.append(icon('account'), el('span', 'cl-offer-title', title), el('span', 'cl-grow'), x);
-      const actions = el('div', 'perm-actions');
-      for (const w of SIGN_IN_WAYS) {
-        const b = el('button', w.primary ? 'primary' : '', w.label);
-        b.type = 'button';
-        if (w.url) {
-          b.append(icon('link-external'));
-          b.title = w.url;
-          b.addEventListener('click', () => { if (typeof deps.openLink === 'function') deps.openLink(w.url); });
-        } else b.addEventListener('click', () => post(w.method ? { type: 'claudeSignIn', method: w.method } : { type: 'claudeSignIn' }));
-        actions.append(b, el('p', 'cl-help cl-sign-in-way', w.note));
-      }
-      const lines = m.failed === true ? [el('p', 'cl-offer-text cl-sign-in-failed', SIGN_IN_TEXT.failed)] : [];
-      if (lines.length) lines[0].setAttribute('role', 'alert');
-      box.append(head, ...lines, el('p', 'cl-offer-text', SIGN_IN_TEXT.missing), actions);
-      if (deps.dock && deps.form) deps.dock.insertBefore(box, deps.form);
-      signInBox = box;
-    }
+    /* The whole page over the conversation while Claude Code has no sign-in, as the Claude Code panel shows its own
+       (media/claude-signin.js, which takes 'claudeSignIn' and 'claudeSignInState'). */
+    const signInPart = typeof module === 'object' && module.exports ? require('./claude-signin.js') : (typeof self !== 'undefined' ? self.ClaudeSignIn : null);
+    const signInPage = signInPart && typeof document !== 'undefined'
+      ? signInPart.create({ api: { postMessage: post }, doc: document, openLink: (u) => { if (typeof deps.openLink === 'function') deps.openLink(u); }, input: deps.input })
+      : null;
 
     /* ---------- Rewind to before… ---------- */
 
@@ -4342,7 +4296,7 @@
     /* The kinds the host opens that are the page's own boxes, not a dialog of this part's, by the hook that opens each. */
     const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext' });
     const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldMessages',
-      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn']);
+      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -4368,7 +4322,7 @@
           const opener = OPENERS[kind];
           if (opener) { if (typeof deps[opener] === 'function') deps[opener](page); } else openDialog(kind, page, m);
         }
-        else if (m.type === 'claudeSignIn') paintSignIn(m);
+        else if (m.type === 'claudeSignIn' || m.type === 'claudeSignInState') { if (signInPage) signInPage.onMessage(m); }
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
         else if (m.type === 'claudeHeld') {
@@ -4420,5 +4374,5 @@
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, SIGN_IN_TEXT, SIGN_IN_WAYS, create };
+    durationText, costText, countText, tokensLine, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
 }));

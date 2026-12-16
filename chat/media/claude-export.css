@@ -31,13 +31,3 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-
-/* The sign-in card's ways to sign in (claude-extras.js), as the Claude Code panel lists them: each button with a line
-   under it that says what it is. */
-.cl-sign-in .cl-sign-in-way {
-  margin: -2px 0 4px;
-  font-size: var(--small);
-}
-.cl-sign-in .cl-sign-in-failed {
-  color: var(--vscode-errorForeground);
-}

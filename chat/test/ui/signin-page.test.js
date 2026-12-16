@@ -1,0 +1,395 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The sign-in page the kinds of conversation share (media/signin-page.js, media/signin-page.css), laid out as the
+ * Claude Code panel's new look lays out its own, on both pages that draw it: Codex's over the sidebar's home page
+ * (media/codex-signin.js, whose steps chat/test/ui/codex-panel-signin.test.js checks in full) and Claude Code's over a
+ * conversation's page (media/claude-signin.js), with its host's side (chat/src/host/claude-extras.js) and the command it
+ * signs in with (chat/src/host/sign-in.js).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const Page = require('../../media/signin-page.js');
+const Codex = require('../../media/codex-signin.js');
+const Claude = require('../../media/claude-signin.js');
+const X = require('../../media/claude-extras.js');
+const H = require('../../src/host/claude-extras');
+const { createSignIn } = require('../../src/host/sign-in');
+const { createFakeVscode } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const CSS = read('media', 'signin-page.css');
+
+/* ---- a stand-in DOM ---- */
+
+class Node {
+  constructor(doc, tag, text) {
+    this.doc = doc; this.tagName = String(tag).toUpperCase(); this.className = ''; this.children = []; this.parentNode = null; this.dataset = {};
+    this.hidden = false; this.disabled = false; this.inert = false; this.title = ''; this.type = ''; this.id = ''; this.href = ''; this.attrs = {}; this.listeners = {};
+    this.ownText = text == null ? '' : String(text); this.html = ''; this.tabIndex = 0; this.style = {}; this.value = '';
+    const self = this;
+    const has = (c) => self.className.split(/\s+/).includes(c);
+    this.classList = {
+      add: (c) => { if (!has(c)) self.className = `${self.className} ${c}`.trim(); },
+      remove: (c) => { self.className = self.className.split(/\s+/).filter((x) => x && x !== c).join(' '); },
+      toggle: (c, on) => { const want = on === undefined ? !has(c) : !!on; if (want) self.classList.add(c); else self.classList.remove(c); },
+      contains: has,
+    };
+  }
+  set textContent(t) { this.children = []; this.ownText = String(t); }
+  get textContent() { return this.ownText + this.children.map((c) => c.textContent).join(''); }
+  get childNodes() { return this.children; }
+  set innerHTML(h) { this.children = []; this.html = String(h); }
+  get innerHTML() { return this.html; }
+  insertAdjacentHTML(_w, h) { this.html += String(h); }
+  append(...n) { for (const x of n) { const c = typeof x === 'string' ? this.doc.createTextNode(x) : x; c.remove(); c.parentNode = this; this.children.push(c); } }
+  insertBefore(n, ref) { n.remove(); const i = this.children.indexOf(ref); n.parentNode = this; this.children.splice(i < 0 ? this.children.length : i, 0, n); return n; }
+  after(...n) { const p = this.parentNode; let i = p.children.indexOf(this) + 1; for (const c of n) { c.remove(); c.parentNode = p; p.children.splice(i++, 0, c); } }
+  replaceChildren(...n) { for (const c of this.children) c.parentNode = null; this.children = []; this.append(...n); }
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((x) => x !== this); this.parentNode = null; }
+  querySelectorAll(sel) { return this.all((n) => n !== this && (sel.startsWith('.') ? cls(n, sel.slice(1)) : n.tagName === sel.toUpperCase())); }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  closest() { return null; }
+  contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+  getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
+  addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  focus() { this.doc.activeElement = this; }
+  select() {}
+  click() { if (this.disabled) return; for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this }); }
+  key(key) { const ev = { key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} }; for (let n = this; n; n = n.parentNode) for (const fn of n.listeners.keydown || []) fn(ev); return ev; }
+  get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n.tagName === 'BODY'; }
+  all(t, out = []) { if (t(this)) out.push(this); for (const c of this.children) c.all(t, out); return out; }
+  find(t) { return this.all(t)[0] || null; }
+}
+function domOf() {
+  const doc = { activeElement: null, addEventListener() {}, removeEventListener() {} };
+  doc.createElement = (tag) => new Node(doc, tag);
+  doc.createTextNode = (t) => new Node(doc, '#text', t);
+  doc.body = new Node(doc, 'body');
+  return doc;
+}
+const texts = (root) => root.all((n) => !!n.ownText).map((n) => n.ownText);
+const button = (root, words) => root.find((n) => n.tagName === 'BUTTON' && n.ownText === words);
+const cls = (n, c) => n.className.split(/\s+/).includes(c);
+const byCls = (root, c) => root.find((n) => cls(n, c));
+
+/* ---- the shared parts ---- */
+
+test('the shared page sets the first sentence of a reason apart, as the panel does: a sentence on a line of its own, a lead that ends in a colon run on', () => {
+  assert.deepEqual(Page.leadOf('The last request was refused. Select Cancel to see why.'), { lead: 'The last request was refused.', rest: ' Select Cancel to see why.', sentence: true });
+  assert.deepEqual(Page.leadOf('Sign-in failed: access_denied'), { lead: 'Sign-in failed:', rest: ' access_denied', sentence: false });
+  assert.deepEqual(Page.leadOf('Timed out.'), { lead: 'Timed out.', rest: '', sentence: true }, 'a reason of one sentence is all lead');
+  assert.equal(Page.leadOf('v1.2 is out of date').lead, 'v1.2 is out of date', 'a full stop no space follows starts no sentence');
+});
+
+test('the shared ways in: a card each with its line beneath, the first the main one, a way that opens a page outside marked so, a click giving the way', () => {
+  const doc = domOf();
+  const K = Page.kit(doc);
+  const picked = [];
+  const list = K.methods([{ id: 'a', label: 'A', note: 'a note', primary: true }, { id: 'b', label: 'B', note: 'b note', external: true }], (m) => picked.push(m.id), 'way');
+  assert.deepEqual(list.children.map((n) => n.className), ['signin-method main', 'signin-method']);
+  for (const [i, card] of list.children.entries()) {
+    assert.deepEqual(card.children.map((n) => n.tagName), ['BUTTON', 'P']);
+    assert.equal(card.children[0].getAttribute('aria-describedby'), `way${i}`);
+    assert.equal(card.children[1].id, `way${i}`);
+  }
+  assert.equal(byCls(list.children[0], 'signin-external'), null);
+  assert.ok(byCls(list.children[1].children[0], 'signin-external'), 'the mark is in the card\'s button');
+  list.children[1].children[0].click();
+  assert.deepEqual(picked, ['b']);
+});
+
+test('the shared look: over the whole page, under the page\'s dialogs; Cancel after the cards; the outside mark at the card\'s right end; the reason\'s first sentence in the strong ink', () => {
+  const rule = (sel) => { const m = CSS.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)); assert.ok(m, sel); return m[1]; };
+  assert.match(rule('.signin-root'), /position:\s*fixed;[\s\S]*inset:\s*0;[\s\S]*z-index:\s*60;/);
+  assert.match(rule('.signin-root'), /justify-content:\s*safe center/);
+  assert.match(rule('.signin-head, .signin-page'), /max-width:\s*31em/);
+  assert.match(rule('.signin-method + .signin-button'), /margin-top:\s*16px/);
+  assert.match(rule('.signin-methods > .signin-button'), /align-self:\s*start/);
+  assert.match(rule('.signin-external'), /position:\s*absolute;[\s\S]*right:\s*11px;/);
+  assert.match(rule('.signin-error-lead'), /font-weight:\s*500/);
+  assert.match(rule('.signin-error-lead.sentence, .signin-error > .signin-link'), /display:\s*block/);
+  assert.match(CSS, /\.signin-method:last-of-type, \.signin-method\.main \{ border-bottom-left-radius: 6px;/, 'the last card is rounded with Cancel after it');
+  assert.doesNotMatch(CSS, /cx-signin|cl-signin/, 'nothing of one agent\'s page');
+});
+
+/* ---- Codex's page ---- */
+
+test('Codex\'s page is the shared page with Codex\'s name and ways in, and asks the host as it did', () => {
+  const doc = domOf();
+  const sent = [];
+  const part = Codex.create({ api: { postMessage: (m) => sent.push(m) }, doc, setTimeout() {} });
+  part.onMessage({ type: 'homeCodex', on: true, signIn: true });
+  const box = doc.body.find((n) => n.id === 'cxSignIn');
+  assert.ok(cls(box, 'signin-root') && cls(box, 'cx-signin'), 'the shared page, Codex\'s over the home page');
+  assert.equal(byCls(box, 'signin-logo').ownText, 'Codex');
+  assert.equal(byCls(box, 'signin-question').ownText, 'How do you want to sign in?');
+  assert.deepEqual(byCls(box, 'signin-methods').children.map((c) => c.children[0].ownText), ['Sign in with ChatGPT', 'Use API Key', 'Use device code']);
+  assert.equal(button(box, 'Cancel'), null, 'no Cancel: the home page has nothing under it to go back to');
+  button(box, 'Sign in with ChatGPT').click();
+  assert.deepEqual(sent.pop(), { type: 'homeSignIn', how: 'chatgpt' });
+  assert.deepEqual(texts(box), ['Codex', 'Signing in…', 'Back']);
+});
+
+test('the sidebar\'s home page embeds the shared page before Codex\'s, its script and its look, so Codex\'s page sits under the home page\'s notes', () => {
+  const sidebar = require('../../src/host/chat-sidebar');
+  const html = sidebar.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
+  const at = (s) => { const i = html.indexOf(s); assert.ok(i >= 0, s); return i; };
+  assert.ok(at('root.SignInPage = api') < at('root.CodexSignIn = api'), 'the script');
+  assert.ok(at('.signin-root {') < at('.cx-signin { z-index: 20; }'), 'the look, Codex\'s after it');
+});
+
+/* ---- Claude Code's page ---- */
+
+function claudePage() {
+  const doc = domOf();
+  const middle = new Node(doc, 'div');
+  const input = new Node(doc, 'textarea');
+  middle.append(input);
+  doc.body.append(middle);
+  const sent = [];
+  const links = [];
+  const part = Claude.create({ api: { postMessage: (m) => sent.push(m) }, doc, openLink: (u) => links.push(u), input });
+  return { doc, part, sent, links, middle, input, box: () => doc.body.find((n) => n.id === 'clSignIn') };
+}
+
+test('Claude Code\'s page covers the conversation with the panel\'s name, question and ways in, each with its line, then Cancel', () => {
+  const p = claudePage();
+  assert.equal(p.box().hidden, true, 'nothing before the host says');
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  const box = p.box();
+  assert.equal(box.hidden, false);
+  assert.ok(cls(box, 'signin-root'));
+  assert.deepEqual(texts(box), ['Claude Code', 'How do you want to sign in?',
+    'Claude.ai subscription', 'Individual, Team, or Enterprise',
+    'Anthropic Console', 'Pay for API usage. Creates an API key in your organization’s Claude Code workspace.',
+    'Bedrock, Foundry, or Vertex', 'Setup guide', 'Cancel']);
+  const logo = byCls(box, 'signin-logo');
+  assert.deepEqual([logo.getAttribute('role'), logo.getAttribute('aria-level'), logo.getAttribute('aria-label')], ['heading', '2', 'Sign in to Claude Code']);
+  assert.equal(p.doc.activeElement, logo, 'the heading has the focus');
+  const cards = byCls(box, 'signin-methods').children.filter((n) => cls(n, 'signin-method'));
+  assert.deepEqual(cards.map((n) => n.className), ['signin-method main', 'signin-method', 'signin-method']);
+  assert.ok(byCls(cards[2], 'signin-external'), 'the guide is marked as opening outside');
+  assert.equal(p.middle.inert, true, 'the conversation under it takes no focus');
+});
+
+test('Claude.ai subscription and Anthropic Console ask the host and say "Signing in…", then where to finish once the terminal is open; Bedrock, Foundry, or Vertex opens the guide', () => {
+  const p = claudePage();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  button(p.box(), 'Claude.ai subscription').click();
+  assert.deepEqual(p.sent.pop(), { type: 'claudeSignIn' });
+  assert.deepEqual(texts(p.box()), ['Claude Code', 'Signing in…', 'Back']);
+  p.part.onMessage({ type: 'claudeSignInState', state: 'pending' });
+  assert.deepEqual(texts(p.box()), ['Claude Code', 'Signing in…', 'Complete the sign-in in the terminal.', 'Back']);
+  p.part.onMessage({ type: 'claudeSignInState', state: 'idle' });
+  assert.ok(button(p.box(), 'Anthropic Console'), 'a sign-in that ended without one goes back to the ways in');
+  button(p.box(), 'Anthropic Console').click();
+  assert.deepEqual(p.sent.pop(), { type: 'claudeSignIn', method: 'console' });
+  button(p.box(), 'Back').click();
+  p.part.onMessage({ type: 'claudeSignInState', state: 'pending' });
+  assert.ok(button(p.box(), 'Claude.ai subscription'), 'a terminal that opens after Back leaves the page on the ways in');
+  button(p.box(), 'Bedrock, Foundry, or Vertex').click();
+  assert.deepEqual(p.links, ['https://code.claude.com/docs/en/vs-code#use-third-party-providers']);
+  assert.equal(p.sent.length, 0, 'the guide asks the host for no sign-in');
+  assert.ok(button(p.box(), 'Claude.ai subscription'), 'and the page stays');
+});
+
+test('after a turn refused for want of a sign-in the page says so over the question, as the panel does, with Troubleshooting', () => {
+  const p = claudePage();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  const alert = byCls(p.box(), 'signin-error');
+  assert.equal(alert.getAttribute('role'), 'alert');
+  assert.deepEqual(alert.children.filter((n) => n.ownText).map((n) => [n.className, n.ownText]), [
+    ['signin-error-lead sentence', 'The last request was refused.'], ['', 'Select Cancel to see why. If your sign-in expired, sign in again.'], ['signin-link', 'Troubleshooting']]);
+  const t = texts(p.box());
+  assert.ok(t.indexOf('Troubleshooting') < t.indexOf('How do you want to sign in?'), 'over the question');
+  button(p.box(), 'Claude.ai subscription').click();
+  p.part.onMessage({ type: 'claudeSignInState', state: 'idle' });
+  byCls(p.box(), 'signin-link').click();
+  assert.deepEqual(p.links, ['https://code.claude.com/docs/en/vs-code#troubleshooting']);
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  assert.equal(byCls(p.box(), 'signin-error'), null, 'gone once the host no longer says so');
+});
+
+test('Cancel, or Esc on the ways in, shows the conversation and tells the host; Esc while signing in is Back; the host showing it again brings it back', () => {
+  const p = claudePage();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  button(p.box(), 'Cancel').click();
+  assert.equal(p.box().hidden, true);
+  assert.deepEqual(p.sent.pop(), { type: 'claudeSignInClose' });
+  assert.equal(p.middle.inert, false, 'the conversation takes the focus again');
+  assert.equal(p.doc.activeElement, p.input, 'in the message box');
+  p.part.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  assert.equal(p.box().hidden, false, 'shown again when the host says so');
+  button(p.box(), 'Claude.ai subscription').click();
+  const ev = byCls(p.box(), 'signin-logo').key('Escape');
+  assert.equal(ev.defaultPrevented, true);
+  assert.ok(button(p.box(), 'Claude.ai subscription'), 'Esc while signing in goes back to the ways in');
+  byCls(p.box(), 'signin-logo').key('Escape');
+  assert.equal(p.box().hidden, true, 'Esc on the ways in is Cancel');
+  assert.deepEqual(p.sent.pop(), { type: 'claudeSignInClose' });
+});
+
+test('once a sign-in is found the page goes and the message box has the focus; a later page starts on the ways in', () => {
+  const p = claudePage();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  button(p.box(), 'Claude.ai subscription').click();
+  p.part.onMessage({ type: 'claudeSignInState', state: 'pending' });
+  p.part.onMessage({ type: 'claudeSignIn', needed: false });
+  assert.equal(p.box().hidden, true);
+  assert.equal(p.middle.inert, false);
+  assert.equal(p.doc.activeElement, p.input);
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  assert.ok(button(p.box(), 'Claude.ai subscription'));
+});
+
+test('a Claude Code conversation\'s page draws the sign-in page, not a card over its message box, and loads the shared page', () => {
+  const doc = domOf();
+  global.document = doc;
+  try {
+    const el = (tag, c, text) => { const e = doc.createElement(tag); if (c) e.className = c; if (text != null) e.textContent = text; return e; };
+    const tools = el('div');
+    const spacer = el('span', 'spacer');
+    tools.append(spacer);
+    const dock = el('div');
+    const form = el('form');
+    dock.append(form);
+    doc.body.append(dock);
+    const input = el('textarea');
+    const posted = [];
+    const cl = X.create({ api: { postMessage: (m) => posted.push(m) }, el, icon: (n) => el('i', `codicon codicon-${n}`), tools, spacer, dock, form, input,
+      modelBtn: el('button'), now: () => 0, mode: () => 'default', openLink: () => {}, notice: () => {} });
+    assert.equal(cl.handles('claudeSignIn') && cl.handles('claudeSignInState'), true);
+    cl.onMessage({ type: 'claudeSignIn', needed: true });
+    const box = doc.body.find((n) => n.id === 'clSignIn');
+    assert.equal(box.hidden, false);
+    assert.equal(dock.children.length, 1, 'nothing over the message box');
+    button(box, 'Claude.ai subscription').click();
+    assert.deepEqual(posted.pop(), { type: 'claudeSignIn' });
+    cl.onMessage({ type: 'claudeSignInState', state: 'pending' });
+    assert.ok(texts(box).includes('Complete the sign-in in the terminal.'));
+  } finally { delete global.document; }
+  const PANEL = read('src', 'ui', 'chat-panel.js');
+  for (const f of ["media('signin-page.css')", "media('signin-page.js')", "media('claude-signin.js')"]) assert.ok(PANEL.includes(f), f);
+  assert.doesNotMatch(read('media', 'claude-export.css'), /cl-sign-in/, 'the card\'s look is gone');
+  assert.doesNotMatch(read('media', 'claude-extras.js'), /cl-sign-in|SIGN_IN_WAYS/, 'and so is the card');
+});
+
+test('a Codex page draws none of Claude Code\'s sign-in page: only a Claude Code page has this part, and Codex keeps its own sign-in', () => {
+  const PAGE_JS = read('media', 'chat.js');
+  assert.match(PAGE_JS, /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \? window\.ClaudeExtras\.create\(/);
+  const HOST = read('index.js');
+  assert.match(HOST, /const clExtras = conv\.engine === 'claude' \? require\('\.\/src\/host\/claude-extras'\)/, 'nor does a Codex conversation\'s host');
+});
+
+/* ---- the host's side ---- */
+
+const settle = () => new Promise((r) => setImmediate(r));
+function host({ channel = 'Work', opens = true, account = null } = {}) {
+  const vscode = createFakeVscode();
+  vscode.commands.executeCommand = async (...args) => {
+    vscode.rec.commands.push(args);
+    if (opens instanceof Error) throw opens;
+    return opens;
+  };
+  const c = createFakeConversation();
+  Object.assign(c, { engine: 'claude', id: 'conv-sign', cwd: '/w', readSessionChanges: async () => ({ files: [] }) });
+  c.options = () => [{ id: 'mode', value: 'default' }, ...(channel ? [{ id: 'channel', value: channel }] : [])];
+  const listeners = new Set();
+  const e = account ? { accountInfo: () => account(), onDidChangeAccountInfo: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } } : null;
+  const posted = [];
+  const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: (m) => posted.push(m), passesWords: true });
+  return { vscode, x, posted, read: () => { for (const fn of [...listeners]) fn(); }, of: (type) => posted.filter((m) => m.type === type),
+    signIns: () => vscode.rec.commands.filter((a) => a[0] === 'agentTower.chat.signIn') };
+}
+const SIGN_IN_LINK = Object.freeze([{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['claude'] }]);
+
+test('the host signs in on the conversation\'s channel, Anthropic Console with its own sign-in, and tells the page whether a terminal opened', async () => {
+  const t = host();
+  t.x.onMessage({ type: 'claudeSignIn' });
+  t.x.onMessage({ type: 'claudeSignIn', method: 'console' });
+  t.x.onMessage({ type: 'claudeSignIn', method: 'something-else' });
+  await settle();
+  assert.deepEqual(t.signIns(), [['agentTower.chat.signIn', 'claude', 'Work'], ['agentTower.chat.signIn', 'claude', 'Work', { method: 'console' }],
+    ['agentTower.chat.signIn', 'claude', 'Work']]);
+  assert.deepEqual(t.of('claudeSignInState'), [1, 2, 3].map(() => ({ type: 'claudeSignInState', state: 'pending' })));
+  const lone = host({ channel: '', opens: false });
+  lone.x.onMessage({ type: 'claudeSignIn', method: 'console' });
+  lone.x.onMessage({ type: 'claudeSignIn' });
+  await settle();
+  assert.deepEqual(lone.signIns(), [['agentTower.chat.signIn', 'claude', undefined, { method: 'console' }], ['agentTower.chat.signIn', 'claude']]);
+  assert.deepEqual(lone.of('claudeSignInState').pop(), { type: 'claudeSignInState', state: 'idle' }, 'no terminal opened');
+  const broken = host({ opens: new Error('no terminal') });
+  broken.x.onMessage({ type: 'claudeSignIn' });
+  await settle();
+  assert.deepEqual(broken.of('claudeSignInState'), [{ type: 'claudeSignInState', state: 'idle' }], 'nor when the command failed');
+  for (const h of [t, lone, broken]) h.x.dispose();
+});
+
+test('the account read again after the terminal\'s sign-in takes the page away when one was found, and sends it back to its ways in when none was', async () => {
+  let links = SIGN_IN_LINK;
+  const t = host({ account: () => ({ rows: [], links }) });
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(t.of('claudeSignIn'), [{ type: 'claudeSignIn', needed: true }]);
+  t.read();
+  assert.deepEqual(t.of('claudeSignInState'), [], 'a sign-in the page did not start says nothing of one');
+  t.x.onMessage({ type: 'claudeSignIn' });
+  await settle();
+  t.read();
+  assert.deepEqual(t.of('claudeSignInState').slice(-2), [{ type: 'claudeSignInState', state: 'pending' }, { type: 'claudeSignInState', state: 'idle' }], 'none found');
+  assert.equal(t.of('claudeSignIn').length, 1, 'and the page stays');
+  t.x.onMessage({ type: 'claudeSignIn' });
+  await settle();
+  links = [];
+  t.read();
+  assert.deepEqual(t.posted.slice(-2), [{ type: 'claudeSignIn', needed: false }, { type: 'claudeSignInState', state: 'idle' }], 'one found: the page goes');
+  t.x.dispose();
+});
+
+test('after Cancel the page stays away until a turn is refused for want of a sign-in, even one refused as the last was', () => {
+  const t = host({ account: () => ({ rows: [], links: SIGN_IN_LINK }) });
+  t.x.onMessage({ type: 'claudeReady' });
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true });
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'again' } });
+  assert.equal(t.of('claudeSignIn').length, 2, 'said once while it shows');
+  t.x.onMessage({ type: 'claudeSignInClose' });
+  t.x.onEvent({ type: 'turnEnd', reason: 'end' });
+  assert.equal(t.of('claudeSignIn').length, 2, 'a turn that went through leaves it away, though no sign-in is found');
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true }, 'a refused one brings it back');
+  t.x.onMessage({ type: 'claudeSignInClose' });
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.equal(t.of('claudeSignIn').length, 4, 'and the next refused one, though the page would say the same');
+  t.x.onMessage({ type: 'claudeSignInClose' });
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.equal(t.of('claudeSignIn').length, 5, 'a page opened again shows it');
+  t.x.dispose();
+});
+
+/* ---- the command ---- */
+
+test('Sign In to Claude Code takes the way of signing in: Anthropic Console adds the program\'s --console, nothing else adds anything', async () => {
+  const fake = require('../host/fake-vscode');
+  const { vscode } = fake.create();
+  const terminals = [];
+  vscode.window.createTerminal = (o) => { terminals.push(o); return { show() {} }; };
+  const engine = (id, loginArgs) => ({ id, label: id, loginArgs, program: async () => `/bin/${id}`, channels: () => [{ name: 'Default', program: '', args: [], env: {} }] });
+  const signIn = createSignIn({ vscode, engines: () => [engine('claude', ['auth', 'login']), engine('codex', ['login'])] });
+  assert.equal(await signIn('claude', 'Default', { method: 'console' }), true);
+  assert.equal(await signIn('claude', 'Default'), true);
+  assert.equal(await signIn('claude', 'Default', { method: 'toString' }), true);
+  assert.equal(await signIn('codex', 'Default', { method: 'console' }), true);
+  assert.deepEqual(terminals.map((x) => [x.shellPath, x.shellArgs]), [
+    ['/bin/claude', ['auth', 'login', '--console']], ['/bin/claude', ['auth', 'login']], ['/bin/claude', ['auth', 'login']], ['/bin/codex', ['login']]]);
+  assert.match(read('index.js'), /registerCommand\(`\$\{brand\.prefix\}\.signIn`, \(engineId, channelName, how\) => signIn\(engineId, channelName, how\)\)/, 'the command passes the way on');
+});
