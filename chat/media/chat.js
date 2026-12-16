@@ -7463,6 +7463,7 @@
       return;
     }
     if (brokenTurns.has(brokenKey(item))) hideTurn(brokenKey(item));
+    refillChildCalls(item);
     if (thinking.size) paintThinking(item.at);
   }
 
@@ -9036,6 +9037,18 @@
   function childWaits(childId) {
     return !!childId && [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
       && n.item.subagent && n.item.subagent.childId === childId);
+  }
+  /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
+     drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
+     row before the request's, which is shown below it. */
+  function refillChildCalls(item) {
+    const childId = AGENT === 'Claude Code' && item && (item.kind === 'permission' || item.kind === 'question') && item.subagent ? item.subagent.childId : '';
+    if (!childId) return;
+    for (const entry of nodes.values()) {
+      const it = entry.item;
+      if (!it || it.kind !== 'tool' || !it.child || it.child.childId !== childId) continue;
+      try { fill(entry, it); } catch (err) { turnBroke(it, err); }
+    }
   }
   /* Whether subagent `e` waits on a request of its own that is not answered yet (a request's `subagent`). */
   const subWaiting = (e) => [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
