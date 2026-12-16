@@ -12,8 +12,9 @@
  *                          the font and 2px; the popup 60% of the view high, at least 34em and at most 44em, within the
  *                          room over the box; the list, "Model" at its top in 12px and weight 500, scrolling in what
  *                          Effort and Ultracode under it leave, 62px at that size, the line over them set in by 12px;
- *                          its left edge on the model button's, 8px over the message box, 29em wide over a box 35em
- *                          wide or more and as wide as a narrower one, floating over the conversation with the
+ *                          its left edge on the model button's, 8px over the inside of the message box's edge, 29em
+ *                          wide over a box 35em wide or more and as wide as a narrower one, floating over the
+ *                          conversation with the
  *                          bottom bar as high as before (lib/menu-float.js), under the panel's menu
  *                          shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint fill
  *                          with corners of 4px and 5px in, 5px from the list's scroll bar 9px wide, the list fading out
@@ -62,7 +63,8 @@ function readModels() {
   const pill = document.querySelector('#tools .model-pill'), composer = document.getElementById('composer');
   const lit = list.querySelector('.menu-item.model-row.active'), plain = list.querySelector('.menu-item.model-row:not(.active) .menu-desc');
   const look = { left: menu.getBoundingClientRect().left, bottom: menu.getBoundingClientRect().bottom, pill: pill ? pill.getBoundingClientRect().left : null,
-    box: composer ? composer.getBoundingClientRect().top : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, width: menu.getBoundingClientRect().width,
+    box: composer ? composer.getBoundingClientRect().top : null,
+    inner: composer ? composer.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(composer).borderBottomWidth) || 0) - composer.clientHeight : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, width: menu.getBoundingClientRect().width,
     listLeft: list.getBoundingClientRect().left, listRight: list.getBoundingClientRect().right, shadow: cs.boxShadow,
     title: title ? rgba(getComputedStyle(title).color) : null, desc: plain ? rgba(getComputedStyle(plain).color) : null,
     lit: lit ? { left: lit.getBoundingClientRect().left, right: lit.getBoundingClientRect().right, bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
@@ -184,8 +186,8 @@ async function run(t) {
       const want = await f.evaluate(inks, { ...EXPECT.dark, menuQuiet: 'oklab(from $QUIET calc(l + .03) a b)', fill: 'color-mix(in srgb, $P 8%, transparent)' });
       const L = m.look;
       check(L.pill !== null && Math.abs(L.left - L.pill) <= 0.5, 'the popup\'s left edge is on the model button\'s, as the panel puts its model menu', L);
-      check(L.box !== null && Math.abs(L.box - L.bottom - 8) <= 0.5, 'and its foot 8px over the message box', L);
-      checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model popup', gap: 8 });
+      check(L.inner !== null && Math.abs(L.inner - L.bottom - 8) <= 0.5, 'and its foot 8px over the inside of the message box\'s edge, as the panel\'s popup stands over its box\'s padding box', L);
+      checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model popup', gap: 8, inside: true });
       /* 29em over a box 35em wide or more inside its 1px edges, the box's width under that. */
       const wide = L.boxWidth - 2 >= 35 * m.em;
       check(Math.abs(L.width - (wide ? 29 * m.em : L.boxWidth)) <= 0.5, `and ${wide ? '29em wide over a wide message box' : 'as wide as a narrow message box'}, as the panel's`, { width: L.width, box: L.boxWidth, em: m.em });
