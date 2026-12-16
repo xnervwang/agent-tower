@@ -152,7 +152,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **New Codex Conversation in a Tab** | yes, in a trusted workspace | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
 | **New Chat in ChatGPT Sidebar** | yes, in a trusted workspace | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
 | **Open Codex** | yes, in a trusted workspace |  | [Codex](codex.md#start-a-codex-conversation) |
-| **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Codex](codex.md#start-a-codex-conversation) |
+| **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex in Side Bar** | [Codex](codex.md#start-a-codex-conversation) |
+| **Agent Tower: Open Codex in Side Bar** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found, with `agentTower.chat.tabBarButton` set to `sidebar`; it does what **Open Codex Sidebar** does | [Codex](codex.md#start-a-codex-conversation) |
 | **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last, in a trusted workspace | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Codex](codex.md#start-a-codex-conversation) |
 | **Session History** | yes, in a trusted workspace | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
