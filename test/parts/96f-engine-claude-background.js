@@ -315,7 +315,7 @@ module.exports = async ({ eq, tmp, root }) => {
     ]);
     const evs = m.processEnded();
     eq([of(evs, 'background').map((e) => [e.id, e.status, e.outcome]), evs.filter((e) => e.type === 'subagent').map((e) => [e.childId, e.status]), pendings(evs)],
-      [[['tu7', 'done', 'stopped']], [['ag7', 'stopped']], [[]]], 'what ran in the process ends with it, stopped, and its prompts go too');
+      [[['tu7', 'done', undefined]], [['ag7', 'stopped']], [[]]], 'what ran in the process ends with it, a command with no outcome since the program said none, a subagent stopped, and its prompts go too');
   }
 
   /* Durable prompts the program takes up again */
