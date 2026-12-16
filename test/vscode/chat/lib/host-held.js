@@ -13,6 +13,14 @@
  * has run to its end in the host, its tab opens by itself with the turn's reply, the host has let go of it, and a
  * message typed there is answered. No page and no notice says it is open in another VS Code window. The setting stays
  * off, as the run has it.
+ *
+ * Two more run a command in the background across the reload, one for 40 seconds (Held notice) and one for 150 (Held
+ * long), each ending between turns and the agent beginning a turn of its own for that end a moment later, as Claude
+ * Code does; the fake backend's program in the host then holds the session for a few seconds once the host has let go
+ * of it, as a Claude Code program does until it exits. Their restored tabs say they run work in the background there.
+ * Held notice's tab opens by itself with the reply of the turn the agent began for the end: the host did not let go
+ * of it before that turn began. Held long's does too, with its work having run on for more than 90 seconds after the
+ * reload, without Retry being pressed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +30,9 @@ const SCHEME = 'agenttowerchat-session:/';
 const EDITOR = '#workbench\\.parts\\.editor';
 const BUSY_TEXT = 'Wait 45 seconds, then reply with only the word heldlate.';
 const RUNS_THERE = 'Running in the Agent Tower background process';
+const RUNS_WORK = 'Running work in the background in the Agent Tower background process';
+const NOTICE_TEXT = 'Use the shell tool to start the command "sleep 40" in the background for 40 seconds, and once it has ended reply on your own with only the word heldnoticed.';
+const LONG_TEXT = 'Use the shell tool to start the command "sleep 150" in the background for 150 seconds, and once it has ended reply on your own with only the word heldlong.';
 const OTHER_WINDOW = /another VS Code window/;
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, front } */
@@ -73,11 +84,23 @@ async function run(t) {
     await reloaded();
     check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, the chat pages use the conversation host');
 
-    // HH2. Held idle, its turn over, and Held busy, a turn running in the host.
+    // HH2. Held idle, its turn over, Held busy, a turn running in the host, and Held notice and Held long, each with a
+    // command running in the background.
     const idle = await fresh('Held idle');
     const busy = await fresh('Held busy');
-    ids.push(idle.id, busy.id);
-    if (!check(!!idle.f && !!busy.f && idle.id !== busy.id, 'two conversations open in the host, Held idle and Held busy', { idle: idle.id, busy: busy.id })) return;
+    const notice = await fresh('Held notice');
+    const long = await fresh('Held long');
+    ids.push(idle.id, busy.id, notice.id, long.id);
+    if (!check(!!idle.f && !!busy.f && !!notice.f && !!long.f && new Set([idle.id, busy.id, notice.id, long.id]).size === 4,
+      'four conversations open in the host, Held idle, Held busy, Held notice and Held long', { idle: idle.id, busy: busy.id, notice: notice.id, long: long.id })) return;
+    const inBackground = async (c, text) => {
+      await say(c.f, text);
+      await answered(c.f, 'started');
+      return until(async () => { const h = await held(c.id); return h.length === 1 && h[0].state === 'background' ? h : null; }, 15000);
+    };
+    const longStarted = Date.now();
+    const bgRunning = [await inBackground(long, LONG_TEXT), await inBackground(notice, NOTICE_TEXT)];
+    check(bgRunning.every(Boolean), 'Held long and Held notice each run a command in the background in the host', { long: await held(long.id), notice: await held(notice.id) });
     await say(busy.f, BUSY_TEXT);
     const running = await until(async () => { const h = await held(busy.id); return h.length === 1 && h[0].state === 'working' ? h : null; }, 15000);
     check(!!running, "Held busy's turn runs in the host", await held(busy.id));
@@ -85,6 +108,7 @@ async function run(t) {
     // HH3. The setting off, and the window reloads while that turn runs.
     await setting('agentTower.chat.runInBackground', false);
     await reloaded();
+    const reloadedAt = Date.now();
     check(await ext('return api.test.usesHost();') === false, 'with the setting off, after a reload the chat pages run their engines in the window');
 
     // HH4. Held busy's tab: its history under the banner, its message box out of use, and the host going on with it.
@@ -98,6 +122,17 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('hh1-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
       expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and takes no input. Nothing says "another VS Code window" or "could not be opened".` });
+
+    // HH4b. Held notice's and Held long's tabs, opened right after the reload: their history under a banner that says
+    // they run work in the background there, the host going on with that work.
+    for (const c of [notice, long]) {
+      const g = await pageOf(c.id);
+      const s = g ? await until(async () => { const x = await look(g); return x.banner && x.log.includes(c === notice ? NOTICE_TEXT : LONG_TEXT) ? x : null; }, 30000) : null;
+      const h = await held(c.id);
+      check(!!s && s.banner.startsWith(RUNS_WORK) && s.inert && h.length === 1 && h[0].state === 'background',
+        `${c === notice ? 'Held notice' : 'Held long'}'s restored tab shows its history under a banner saying it runs work in the background in the Agent Tower background process, and the host goes on with it`,
+        { page: s || (g && await look(g)), host: h });
+    }
 
     // HH5. Held idle's tab opens at once, the host having let go of it, and a message there is answered.
     await front(`${SCHEME}${idle.id}`);
@@ -124,6 +159,37 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('hh2-held-opened', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
       expect: `The chat tab "Held busy" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", "${BUSY_TEXT}" and the reply "heldlate", then "Reply with only the word heldnext." and the reply "heldnext". The message box is in use (not dimmed). No notice says "another VS Code window".` });
+
+    // HH7. Held notice's tab opens by itself with the reply of the turn the agent began once its command had ended.
+    await front(`${SCHEME}${notice.id}`);
+    const noticed = await settled(notice.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /heldnoticed/.test(s.log.replace(NOTICE_TEXT, '')), 90000);
+    const noticeHeld = await held(notice.id);
+    check(!!noticed && noticeHeld.length === 0,
+      "once its command has ended there, Held notice's tab opens it here by itself with the reply of the turn the agent began for that end, and the host has let go of it",
+      { page: (noticed && noticed.s) || await lookAt(notice.id), host: noticeHeld, recorded: recorded(notice.id) });
+    await page.mouse.move(2, 450);
+    await shot('hh3-held-noticed', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
+      expect: `The chat tab "Held notice" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${NOTICE_TEXT}", a row for the command "sleep 40" and the reply "started", then the line "OpenCode started this turn on its own, for a background subagent or command." in italics and under it the reply "heldnoticed". The message box is in use (not dimmed).` });
+
+    // HH8. Held long's tab opens by itself once its command, which ran on for more than 90 seconds after the reload,
+    // has ended there; Retry is not pressed.
+    await front(`${SCHEME}${long.id}`);
+    const longDone = await settled(long.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /heldlong/.test(s.log.replace(LONG_TEXT, '')),
+      Math.max(60000, 150000 - (Date.now() - longStarted) + 90000));
+    const ranOn = Date.now() - reloadedAt;
+    const longHeld = await held(long.id);
+    check(!!longDone && longHeld.length === 0 && ranOn > 90000,
+      "Held long's tab, whose command ran on there for more than 90 seconds after the reload, opens it here by itself once that is done, with the reply of the turn the agent began for its end, and the host has let go of it",
+      { page: (longDone && longDone.s) || await lookAt(long.id), host: longHeld, sinceReloadMs: ranOn, recorded: recorded(long.id) });
+    if (longDone) {
+      await say(longDone.f, 'Reply with only the word heldlonger.');
+      check(!!(await answered(longDone.f, 'heldlonger')), 'and a message typed there is answered');
+    }
+    await page.mouse.move(2, 450);
+    await shot('hh4-held-long-opened', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
+      expect: `The chat tab "Held long" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${LONG_TEXT}", a row for the command "sleep 150" and the reply "started", the line "OpenCode started this turn on its own, for a background subagent or command." in italics and under it the reply "heldlong", then "Reply with only the word heldlonger." and the reply "heldlonger". The message box is in use (not dimmed).` });
+    const toldLater = (await toasts()).filter((x) => OTHER_WINDOW.test(x));
+    check(!toldLater.length, 'nor does one after Held notice and Held long opened', toldLater);
   } finally {
     for (const id of ids.filter(Boolean)) {
       await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', id).catch(() => {});

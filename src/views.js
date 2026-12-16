@@ -568,6 +568,20 @@ function create(host, opts = {}) {
       return !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId));
     } catch (_) { return false; }
   };
+  /* Why a link to a conversation of a source that can open one here does not open it here at once, for the log: the
+     window then tries its own tab and asks the other windows, which takes up to openWaitMs when none answers. */
+  const notAtOnce = (sourceId, sessionId) => {
+    const source = registry.get(sourceId);
+    if (source && drawnHere(sourceId, source)) {
+      if (sources.call(source, 'isFocused', [sessionId], false) === true) return 'this window has it in front';
+      const shows = sources.optional(source, 'shows');
+      try { if (shows && shows(sessionId) === true) return 'this window has a page of it'; } catch (_) { /* no page */ }
+      if (inTabs(sourceId, source).has(sessionId)) return 'this window has a tab of it';
+    }
+    let alive = false;
+    try { alive = typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { alive = false; }
+    return alive ? 'another VS Code window shows it' : 'the conversation host does not hold it';
+  };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
      window or the window that shows it. When no window has it, it opens here if its source can (openHere), as a link
      to a conversation does in Claude Code Plus; otherwise, or when that fails, it says so. */
@@ -580,7 +594,7 @@ function create(host, opts = {}) {
        opens again here at once, without first asking the other windows, none of which shows it. */
     if (openHere && !showsHere(target.sourceId, target.sessionId) && aliveUnshown(target.sourceId, target.sessionId)) {
       try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
-    }
+    } else if (openHere) say(`open ${target.sourceId}/${target.sessionId}: not opened here at once, as ${notAtOnce(target.sourceId, target.sessionId)}`);
     let r;
     if (typeof sources.get(source, 'open') === 'function') {
       try { r = await sources.call(source, 'open', [target.sessionId, row], 'nowhere'); } catch (_) { r = 'nowhere'; }

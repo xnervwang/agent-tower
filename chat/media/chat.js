@@ -2005,9 +2005,14 @@
      null for one outside it or a page with no folder. */
   function findingPath(file, inFolder, hasFolder) {
     if (!hasFolder) return null;
-    const abs = /^(?:\/|[A-Za-z]:[\\/])/;
+    const abs = /^(?:\/|\\\\|[A-Za-z]:[\\/])/;
     const rel = abs.test(file) && typeof inFolder === 'function' ? inFolder(file) : file;
     return abs.test(rel) || /^\.\.(?:[\\/]|$)/.test(rel) ? null : rel;
+  }
+  /* The path a finding's link opens, `inside` the conversation's folder: for a Windows file with forward slashes, as the
+     Claude Code panel links it. */
+  function linkPath(file, inside) {
+    return /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(file) ? inside.replace(/\\/g, '/') : inside;
   }
   /* A ReportFindings call's findings as the Claude Code panel's card draws them (findingsInto): { label, findings,
      output }. `label` is what the row says at its right, "2 findings", or "No findings". Each finding has its number,
@@ -2038,7 +2043,7 @@
       const at = masked.search(/\sFix: /);
       const category = f.category && !(open(f) && kind) ? `${categoryWords(f.category)}:` : '';
       return {
-        number: i + 1, place: `${name || file}${line ? `:${line}` : ''}`, path: inside != null && name ? inside : '', line,
+        number: i + 1, place: `${name || file}${line ? `:${line}` : ''}`, path: inside != null && name ? linkPath(file, inside) : '', line,
         folder: name && dir ? dir : '',
         severity: words.length ? { word: words[0], also: words.slice(1).map((w) => w.toLowerCase()), kind: open(f) ? (graded === 'Security' ? 'important' : '') : f.outcome } : null,
         said: { label: category, text: at < 0 ? f.summary : f.summary.slice(0, at) },
@@ -2337,13 +2342,15 @@
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
-     A Windows folder (one with a drive letter, or \\server\share) matches whatever the case of its letters and with
-     either slash between its parts, as Windows names the same folder so and as the Claude Code panel compares a path
-     with it: the editor's getDiagnostics names d:/w/src/a.ts in the folder D:\w. */
+     A Windows folder, a drive's or a share's, is found as the Claude Code panel compares a Windows path: whatever the
+     case of its names and with either slash between them; what follows it stays as written. */
   const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
-  const winFolder = (d) => /^(?:[A-Za-z]:|[\\/]{2})/.test(d);
-  const folderRes = [CWDS.filter((d) => !winFolder(d)), CWDS.filter(winFolder)].map((ds, win) => (ds.length ? new RegExp(`(^|[\\s'"(=])(?:${ds.map((d) => (win ? d.split(/[\\/]+/) : [d]).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]+')).join('|')})[\\\\/]`, win ? 'gi' : 'g') : null)).filter(Boolean);
-  const inFolder = (text) => (text ? folderRes.reduce((t, re) => t.replace(re, '$1'), text) : text);
+  const winFolder = (d) => /^(?:[A-Za-z]:(?:[\\/]|$)|[\\/]{2}[^\\/])/.test(d);
+  const posixCwds = CWDS.filter((d) => !winFolder(d));
+  const winCwds = CWDS.filter(winFolder);
+  const folderRe = posixCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${posixCwds.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
+  const winRe = winCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${winCwds.map((d) => [...d].map((c) => (c === '\\' || c === '/' ? '[\\\\/]' : c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')).join('|')})[\\\\/]+`, 'gi') : null;
+  const inFolder = (text) => (text ? [folderRe, winRe].reduce((t, re) => (re ? t.replace(re, '$1') : t), text) : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
@@ -12979,6 +12986,15 @@
      custom property on the body or the log is inherited by every row, and each change to it, a status line showing or
      the message box growing by a line, would have the browser lay all of a long conversation out again. */
   const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);
+  /* The top part of the message box's panel: the box, or on a Codex page Work locally and the goal bar over it while
+     they show, which make one panel with it (codex-chrome.css .cx-where, goal-bar.js). */
+  function boxPanelTop(box) {
+    let top = box;
+    for (let n = box.previousElementSibling; n && n.classList && (n.classList.contains('cx-where') || n.classList.contains('goal-bar')); n = n.previousElementSibling) {
+      if (n.getClientRects().length) top = n;
+    }
+    return top;
+  }
   const floatH = () => {
     const h = `${bottom.offsetHeight}px`;
     /* From the top of the message box to the bottom of the page: what the empty page's words are centred above, which a
@@ -12993,6 +13009,15 @@
       putVar(e, '--float-h', h);
       if (b.height && f.height) putVar(e, '--box-h', `${Math.round(b.bottom - f.top)}px`);
       if (midTop) putVar(e, '--mid-top', midTop);
+    }
+    /* The / and @ lists and the model menu stand over the box's panel, out of the bar's flow (chat.css #menu,
+       #modelMenu): their bottom is as high over the dock's foot as the panel's top. */
+    if (f.height) putVar(dock, '--over-box', `${dock.getBoundingClientRect().bottom - boxPanelTop(form).getBoundingClientRect().top}px`);
+    /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
+       the empty page's words keep their place on the page clear of (chat.css #welcome::before). */
+    if (welcomeEl && mid) {
+      const head = ['pageHead', 'cxHead'].reduce((n, id) => { const e = $(id); return n + (e ? e.offsetHeight : 0); }, 0);
+      putVar(welcomeEl, '--above-start', `${Math.max(0, mid.offsetTop - head)}px`);
     }
   };
   floatH();

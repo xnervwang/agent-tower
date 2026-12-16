@@ -16,7 +16,9 @@
  * The placing goes through VS Code's own _workbench.openWith, which vscode.openWith calls but which, unlike it, takes
  * the place in the group. Should a VS Code open the new tab elsewhere in the group, it is closed and the old one kept;
  * should it open it in front, where it has a page and its title, it takes the old one's place; and either way, or when
- * no tab opens, no other tab is renamed in this window.
+ * no tab opens, no other tab is renamed in this window. An old tab shown while the new one is placed, which then is in
+ * front or has its page, stays, so that the tab the user brought up is not closed under them; the new one is closed,
+ * and the page names the tab in front (chat/index.js retitleTab).
  *
  * deps:
  *   vscode               the API: window.tabGroups (all, close), commands.executeCommand
@@ -77,6 +79,11 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
       if (!front) return false;
     }
     const was = find(group, old);
+    if (!front && was && (was.isActive || group.activeTab === was || deps.resolved(was.input.uri))) {
+      await vscode.window.tabGroups.close(made, true);
+      log(`the restored tab of ${id} was shown while it was named after its title: it stays, and its page names it`);
+      return false;
+    }
     if (was) await vscode.window.tabGroups.close(was, true);
     if (!front) log(`named the restored tab of ${id} after its title`);
     return !front;
