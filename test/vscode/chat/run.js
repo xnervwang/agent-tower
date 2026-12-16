@@ -4389,6 +4389,10 @@ async function main() {
     /* How an edit's or a write's call ended and the caret after it as one button that folds the row's change, "Declined,
        diff", in a dark, a light and both high contrast themes, on the stand-in claude program (lib/claude-ended-fold.js). */
     if (!real && step('claude-ended-fold')) await require('./lib/claude-ended-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The arrow at the end of the second answer of Claude Code's request card, drawn in lines as the panel's small
+       icon, 12px square, in the answer's colour, in a dark, a light and a high contrast theme, on the stand-in claude
+       program (lib/claude-answer-arrow.js). */
+    if (!real && step('claude-answer-arrow')) await require('./lib/claude-answer-arrow').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

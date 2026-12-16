@@ -278,6 +278,7 @@ const NEEDS = {
   'claude-read-lines': [],
   'claude-command-view': [],
   'claude-ended-fold': [],
+  'claude-answer-arrow': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
