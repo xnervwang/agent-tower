@@ -4453,6 +4453,10 @@ async function main() {
        "11 more removed lines" and 6 on one 566 pixels wide, the row's button showing them all, in a dark, a light and a
        high contrast theme, on the stand-in claude program (lib/claude-removed-fold.js). */
     if (!real && step('claude-removed-fold')) await require('./lib/claude-removed-fold').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The ring round the request card's box for other words and the question card's box for an answer of one's own
+       while the focus is in them: the edge in the focus colour inside a 2px ring of it in both high contrast themes,
+       the page's accent 1px in a dark and a light one, on the stand-in claude program (lib/claude-hc-box-ring.js). */
+    if (!real && step('claude-hc-box-ring')) await require('./lib/claude-hc-box-ring').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
