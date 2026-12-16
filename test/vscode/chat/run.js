@@ -4440,6 +4440,10 @@ async function main() {
        folded title on one line cut with an ellipsis, as the Claude Code panel's new look draws them, in Dark 2026, Light
        2026 and both high contrast themes, on the stand-in claude program (lib/claude-folded-dot.js). */
     if (!real && step('claude-folded-dot')) await require('./lib/claude-folded-dot').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The line across the log where the model switched between turns, its words between two wavy lines in the quiet
+       ink, as the Claude Code panel's new look draws it, with no pointer and no tooltip, in a dark, a light and both
+       high contrast themes, on the stand-in claude program (lib/claude-switch-line.js). */
+    if (!real && step('claude-switch-line')) await require('./lib/claude-switch-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

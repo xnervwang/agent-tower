@@ -40,8 +40,8 @@ function readLines() {
     theme: (document.body.className.match(/vscode-(dark|light|high-contrast)/) || [])[1] || '',
     current: b ? b.dataset.current || '' : '', open,
     rows: open ? [...menu.querySelectorAll('.model-row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.modelId || '') : [],
-    lines: [...document.querySelectorAll('#log .day-line.model-switch')].filter((e) => e.getClientRects().length).map((e) => {
-      const label = e.querySelector('.day-label') || e;
+    lines: [...document.querySelectorAll('#log .switch-line')].filter((e) => e.getClientRects().length).map((e) => {
+      const label = e.querySelector('.switch-label') || e;
       const cs = getComputedStyle(label);
       return { words: label.textContent.trim(), color: cs.color, size: parseFloat(cs.fontSize) };
     }),
@@ -109,7 +109,7 @@ async function run(t) {
     check(!!before, `dark: before the reload the two lines read "${WANT.join('" and "')}"`, before || await read());
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; });
     await shot('claude-switch-reload-01-before-dark', { features: ['claude-switch-reload'], part: common.EDITOR,
-      expect: `A Claude Code chat tab in a dark theme: the first message and its one-word reply READY, then two lines across the log, each a short name between two thin rules: "${WANT[0]}" and under it "${WANT[1]}". The message box at the foot is empty and no menu is open.` });
+      expect: `A Claude Code chat tab in a dark theme: the first message and its one-word reply READY, then two lines across the log, each a short grey name between two grey wavy lines: "${WANT[0]}" and under it "${WANT[1]}". The message box at the foot is empty and no menu is open.` });
 
     // SR2. The window reloads: the page drawn again from the events the host kept.
     await reloaded();
@@ -123,7 +123,7 @@ async function run(t) {
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; });
     await shot('claude-switch-reload-02-after-dark', { features: ['claude-switch-reload'], part: common.EDITOR,
       unchanged: 'The two lines across the log and their words, which must read the same as before the reload.',
-      expect: `The same chat tab after a window reload, in a dark theme: READY, then the two lines "${WANT[0]}" and "${WANT[1]}", each between two thin rules, as before the reload. Not: a line that reads "Switched to sonnet" with the model's alias in lower case.` });
+      expect: `The same chat tab after a window reload, in a dark theme: READY, then the two lines "${WANT[0]}" and "${WANT[1]}", each between two wavy lines, as before the reload. Not: a line that reads "Switched to sonnet" with the model's alias in lower case.` });
 
     // SR3. The page alone reloads, in a light theme.
     await theme(LIGHT);
@@ -143,7 +143,7 @@ async function run(t) {
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; });
     await shot('claude-switch-reload-03-after-light', { features: ['claude-switch-reload'], part: common.EDITOR,
       unchanged: 'The two lines across the log and their words, which must read the same as before the page reloaded.',
-      expect: `The same chat tab in a light theme after its page reloaded: READY, then the two lines "${WANT[0]}" and "${WANT[1]}" in grey between thin rules. Not: "Switched to sonnet".` });
+      expect: `The same chat tab in a light theme after its page reloaded: READY, then the two lines "${WANT[0]}" and "${WANT[1]}" in grey between wavy lines. Not: "Switched to sonnet".` });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     if (c) await c.close();
