@@ -506,11 +506,13 @@ function createMapper({ now = Date.now } = {}) {
         if (text) summaries.set(cid, (summaries.get(cid) || '') + text);
         return out;
       }
+      /* Live, a reply's text and reasoning carry the time they came, which a page drawn again from the conversation's
+         events shows them at; a replay's take theirs from the export (times.js). */
       case 'agent_message_chunk':
-        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), { type: 'text', delta: String(u.content.text) });
+        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), { type: 'text', delta: String(u.content.text), ...(replaying ? {} : { at: now() }) });
         return out;
       case 'agent_thought_chunk':
-        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), { type: 'reasoning', delta: String(u.content.text) });
+        if (u.content && u.content.type === 'text' && u.content.text) out.push(...agentOutput(), { type: 'reasoning', delta: String(u.content.text), ...(replaying ? {} : { at: now() }) });
         return out;
       case 'tool_call':
       case 'tool_call_update':
