@@ -50,9 +50,10 @@ const ERROR_RED = {
 };
 
 /* What the page shows of its message box, the focus put in it (`arg.focus`) or taken out of it first, and the mode
-   select holding `arg.mode` (its value put back after) when the page offers that mode: the theme's colours, the page's
-   ground under the box, the box's ground, its edge as it shows over the ground, its corners, shadow and ring, and the
-   colour `arg.probe` works out in the page. */
+   select holding `arg.mode` (its value put back after) when the page offers that mode, or when `arg.offer` adds it for
+   the reading, as the page offers it once the setting allows it (an option taken out again after): the theme's colours,
+   the page's ground under the box, the box's ground, its edge as it shows over the ground, its corners, shadow and ring,
+   and the colour `arg.probe` works out in the page. */
 function readBox(arg) {
   const paint4 = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
     x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
@@ -60,7 +61,10 @@ function readBox(arg) {
     x.fillStyle = ground; x.fillRect(0, 0, 1, 1); x.fillStyle = top; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const box = document.getElementById('composer'), input = document.getElementById('input'), select = document.getElementById('mode');
   if (!box || !input) return null;
-  let modeWas = null, modeSet = false;
+  let modeWas = null, modeSet = false, added = null;
+  if (arg.mode && arg.offer && select && ![...select.options].some((o) => o.value === arg.mode)) {
+    added = document.createElement('option'); added.value = arg.mode; added.textContent = arg.mode; select.append(added);
+  }
   if (arg.mode && select && [...select.options].some((o) => o.value === arg.mode)) { modeWas = select.value; select.value = arg.mode; modeSet = true; }
   if (arg.focus) input.focus(); else if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();
   const root = getComputedStyle(document.documentElement);
@@ -79,6 +83,7 @@ function readBox(arg) {
     outline: cs.outlineStyle === 'none' ? 'none' : { width: cs.outlineWidth, style: cs.outlineStyle, color: paint4(cs.outlineColor).slice(0, 3), offset: cs.outlineOffset },
     probe };
   if (modeSet) select.value = modeWas;
+  if (added) added.remove();
   return out;
 }
 
@@ -271,9 +276,9 @@ async function run(t) {
         }
         if (agent === 'claude') {
           const fo = await until(async () => {
-            const x = await f.evaluate(readBox, { focus: true, mode: 'bypassPermissions', probe: ERROR_RED[which] }).catch(() => null);
+            const x = await f.evaluate(readBox, { focus: true, mode: 'bypassPermissions', offer: true, probe: ERROR_RED[which] }).catch(() => null);
             return x && x.modeSet && x.probe && x.edge.every((c, i) => Math.abs(c - x.probe[i]) <= 2) ? x : null;
-          }, 8000, 300) || await f.evaluate(readBox, { focus: true, mode: 'bypassPermissions', probe: ERROR_RED[which] }).catch(() => null);
+          }, 8000, 300) || await f.evaluate(readBox, { focus: true, mode: 'bypassPermissions', offer: true, probe: ERROR_RED[which] }).catch(() => null);
           check(!!fo && fo.modeSet && !!fo.probe && fo.edge.every((c, i) => Math.abs(c - fo.probe[i]) <= 2) && fo.probe[0] > fo.probe[1] + 40,
             `composer look, ${where}, permissions bypassed: with the focus in the box its edge is the panel's error red worked out from the theme's error colour`,
             { edge: fo && fo.edge, want: fo && fo.probe, modes: fo && fo.modes });
