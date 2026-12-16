@@ -648,6 +648,10 @@
      before this file; null on a page without it. */
   const ruleNamer = () => (typeof module === 'object' && module.exports ? require('./claude-rule-name.js')
     : typeof self !== 'undefined' && self.ClaudeRuleName ? self.ClaudeRuleName : null);
+  /* How it writes the characters that turn the direction of the text in what the second answer allows
+     (claude-grant-shown.js), loaded the same way. */
+  const grantShower = () => (typeof module === 'object' && module.exports ? require('./claude-grant-shown.js')
+    : typeof self !== 'undefined' && self.ClaudeGrantShown ? self.ClaudeGrantShown : null);
   /* The words of Claude Code's grant in pieces [{ t, k?, title? }], as the Claude Code panel's new look sets them: each
      rule by its content, shortened as the panel shortens it with the content in full for a tooltip, and each folder by
      its last two names in bold (k 'b'), where it is kept underlined (k 'u') with its settings file for a tooltip. */
@@ -705,7 +709,11 @@
         where = CLAUDE_PLACES[chosen];
         file = PLACE_TIPS[chosen];
       }
-      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, file || where].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${label}`, rules, folders, where, file) };
+      /* A character that turns the direction of the text around it is written out, as the panel writes it there
+         (claude-grant-shown.js). */
+      const GS = grantShower();
+      const s = GS ? GS.grant(label, rules, folders, oneRow) : { label, rules, folders };
+      if (label) return { text: `Yes, allow ${cut(s.label, 120)}`, title: [...s.rules, ...s.folders, file || where].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${s.label}`, s.rules, s.folders, where, file) };
     }
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
