@@ -10860,7 +10860,10 @@
       const typing = !!at && at.matches('input[type="text"], textarea, [contenteditable]');
       /* On the new look's card Enter does what its main button does, and nothing while that button cannot be pressed. */
       const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));
-      if (ask && !typing && (at === document.body || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
+      /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
+         button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
+      const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
+      if (ask && !typing && !ownButton && (at === document.body || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
