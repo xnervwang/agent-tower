@@ -1877,6 +1877,9 @@ function createConversation(opts) {
     const m = ranOn || model || mapper.state.model;
     return m ? `${PROVIDER}/${m}` : '';
   };
+  /* The model the conversation runs on as its turns' [1m] mark goes by (pickNow()): unlike getModel(), it names the
+     model its settings start it with, mark and all, which the program's own names leave out. */
+  conv.pickedModel = () => modelName(pickNow());
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];
@@ -2688,7 +2691,8 @@ function createConversation(opts) {
       }
     }
     const f = newestKept;
-    const kept = f && f.contextUsed > 0 && !(f.contextWindow > 0) && f.model ? windowOf(f.model) : 0;
+    /* Its model with the mark of the pick, as the replay showed it (ownReplay()). */
+    const kept = f && f.contextUsed > 0 && !(f.contextWindow > 0) && f.model ? windowOf(withMillionMark(f.model, modelName(pickNow()))) : 0;
     if (kept > 0) { newestKept = null; keepFigure({ ...f, contextWindow: kept }); }
   };
   /* The program's get_usage answer: under `session`, the session's cost (total_cost_usd), time in API calls and in all

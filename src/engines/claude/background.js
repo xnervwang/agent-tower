@@ -66,6 +66,12 @@
  * backgroundOutputPath), once that is known: a page shows the end of that file in the task's details. A result that
  * names the file after the task was said to run says it runs again, with the file.
  *
+ * Its event once it has ended (status 'done') has `outcome`, how it ended as the program said: 'completed', 'failed' or
+ * 'stopped', from the status of its task_notification, or of its last task_updated when the list dropped it before any
+ * notice ('killed' there is 'stopped'). A task the program said nothing of has none: one the list dropped with no
+ * status, and one that ended with the process (ended()). Claude Code's panel draws the row of such a task as of unknown
+ * end, a quiet dot, apart from the hollow grey ring of a stopped one and the red dot of a failed one.
+ *
  * The `claude --bg` sessions a conversation started in an earlier process are found again in its transcript as it
  * starts: a Bash call whose command ran `--bg` and whose result has the program's launch line or hints.
  *
@@ -96,6 +102,9 @@ const TAIL_BYTES = 256 * 1024;
 const AGENT_TYPES = /agent/;
 /* The job states after which a `claude --bg` session's work is over, though its process may stay. */
 const ENDED_STATES = new Set(['done', 'failed', 'stopped']);
+/* How a task ended, from the status its task_notification or its last task_updated gave (the update says 'killed'
+   where the notification says 'stopped'). */
+const TASK_OUTCOMES = Object.freeze({ completed: 'completed', failed: 'failed', stopped: 'stopped', killed: 'stopped' });
 const AUTONOMOUS = /^<<autonomous-loop(?:-dynamic)?>>$/;
 /* What is kept of a tool call's input, and how many calls and ended tasks are kept. */
 const KEPT_INPUT = ['command', 'description', 'cron', 'prompt', 'recurring', 'durable', 'reason', 'stop', 'id'];
@@ -151,6 +160,23 @@ function workerIdsIn(command, text = '') {
 
 /* A report or a result keeps its lines. */
 const cut = (s, n = MAX_SUMMARY) => { const t = String(s || '').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+
+/* The `background` event `ev` of a command or a monitor that ended, with what its end says: `outcome` when the program's
+   `status` gives one (TASK_OUTCOMES), `summary` unless it only repeats the title, and `exitCode` when the summary names
+   the code it completed with. The replay of a transcript (history.js) gives the same. */
+function withEnding(ev, status, summary) {
+  const said = TASK_OUTCOMES[status];
+  if (said) ev.outcome = said;
+  const s = cut(summary);
+  if (s && s !== ev.title) ev.summary = s;
+  const code = /\(exit code (-?\d+)\)/.exec(String(summary || ''));
+  if (code) ev.exitCode = Number(code[1]);
+  return ev;
+}
+
+/* The kind of a background task by the tool call that started it, for a replay that has no task_type: a Monitor's is
+   'monitor', a command's 'shell' (kindOf() in createWork). */
+const TASK_TOOLS = Object.freeze({ Bash: 'shell', PowerShell: 'shell', Monitor: 'monitor' });
 const time = (v) => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
 
 /* ---------- cron ---------- */
@@ -631,9 +657,11 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     fill(t);
     out.push(taskEvent(t, 'running'));
   };
-  const end = (t, status, summary, out, { force = false } = {}) => {
+  /* `exited`: the task ended with the process, which said nothing of how it ended. */
+  const end = (t, status, summary, out, { force = false, exited = false } = {}) => {
     if (t.ended) return;
     const outcome = status === 'killed' ? 'stopped' : status || 'completed';
+    const said = exited ? '' : status;
     /* A subagent that hands back while its own background command runs is started again once that command ends. */
     if (kindOf(t) === 'agent' && !force && outcome === 'completed' && waitsOnOwn(t)) {
       const was = !!t.held;
@@ -655,12 +683,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     }
     fill(t);
     if (!was) { t.started = true; out.push(taskEvent(t, 'running')); }
-    const ev = { ...taskEvent(t, 'done'), outcome };
-    const s = cut(summary);
-    if (s && s !== t.title) ev.summary = s;
-    const code = /\(exit code (-?\d+)\)/.exec(String(summary || ''));
-    if (code) ev.exitCode = Number(code[1]);
-    out.push(ev);
+    out.push(withEnding(taskEvent(t, 'done'), said, summary));
   };
 
   /* Prompts the conversation scheduled. */
@@ -912,7 +935,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
           const k = kindOf(t);
           gone.push({ id: t.taskId, type: k === 'agent' ? 'subagent' : k === 'monitor' ? 'monitor' : 'command', description: t.title, command: t.command });
         }
-        end(t, 'stopped', '', out, { force: true });
+        end(t, 'stopped', '', out, { force: true, exited: true });
       }
       lost = gone;
       for (const [k, t] of timers) if (!t.durable) timers.delete(k);
@@ -977,5 +1000,5 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, EARLY_MS, STALE_MS,
-  DEAD_AFTER_MS, ENDED_STATES };
+module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
+  DEAD_AFTER_MS, ENDED_STATES, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL };
