@@ -291,6 +291,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions {
   gap: 4px;
   margin-top: 8px;
 }
+/* In a high contrast theme the answers keep the card's usual 8px apart: the panel narrows the gap only outside one. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions {
+  gap: 8px;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] {
   position: relative;
   gap: 6px;
