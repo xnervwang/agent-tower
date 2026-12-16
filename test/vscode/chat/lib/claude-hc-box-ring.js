@@ -1,0 +1,174 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The ring round the request card's box for other words and round the question card's box for an answer of one's own
+ * while the focus is in them, as the Claude Code panel's new look draws it (media/claude-look.css), for
+ * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-hc-box-ring.js), in Default High
+ * Contrast and Default High Contrast Light, with Dark Modern and Light Modern alongside:
+ *   rest     the focus elsewhere: in a high contrast theme each box framed by the theme's contrast border, no ring
+ *   focus    the focus in the box, empty and holding words: its 1px edge in the focus colour inside a 2px ring of it
+ *            1px over its edge, so that the window draws the focus colour from 1px outside the box to 1px inside it
+ *            and not further in; the box keeps its place and size. In Dark Modern and Light Modern the edge and a 1px
+ *            ring over it in the page's accent, nothing drawn outside the box
+ * then the request is allowed and the words written in the question card's box are the answer the turn gets. Colours
+ * are compared as the card resolves the theme's variables, a channel off by one at most (by 24 for a pixel of the
+ * window); lengths within half a pixel. The theme and the channel setting are put back as they were.
+ */
+const common = require('./t3-replies-common');
+const pixels = require('../../lib/pixels');
+const { RING } = require('../helper/stand-in-turns/claude-hc-box-ring');
+
+/* [name, theme, the class the page's body takes, high contrast] */
+const THEMES = Object.freeze([
+  ['hc', 'Default High Contrast', 'vscode-high-contrast', true],
+  ['hcl', 'Default High Contrast Light', 'vscode-high-contrast-light', true],
+  ['dark', 'Default Dark Modern', 'vscode-dark', false],
+  ['light', 'Default Light Modern', 'vscode-light', false],
+]);
+const CARD = '.permission:not(.settled)';
+const DENY = `${CARD} .perm-deny-row`;
+const DENY_INPUT = `${DENY} .perm-deny`;
+const ASK = '.question.cc-ask.docked:not(.settled)';
+const OTHER = `${ASK} .q-field:not([hidden]) .q-other-row .q-other`;
+const WORDS = 'Mango';
+
+/* In the page: the box `sel` finds (the element that draws its edge), its edge, ring and place, and the colours the
+   theme gives the focus, the contrast border and the page's accent as the box's card resolves them; null when no box. */
+function readBox(sel) {
+  const box = document.querySelector(sel);
+  if (!box || !box.getClientRects().length) return null;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const card = box.closest('.permission, .question') || document.body;
+  const ink = (value) => { const p = document.createElement('span'); p.style.color = value; card.appendChild(p); const v = getComputedStyle(p).color; p.remove(); return rgba(v); };
+  const s = getComputedStyle(box), b = box.getBoundingClientRect();
+  return {
+    focused: box.matches(':focus-within'), lit: box.hasAttribute('data-lit'),
+    value: (box.querySelector('input') || box).value,
+    edge: [s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftColor].map(rgba), edgeW: parseFloat(s.borderTopWidth), edgeStyle: s.borderTopStyle,
+    ring: { style: s.outlineStyle, w: parseFloat(s.outlineWidth), color: rgba(s.outlineColor), offset: parseFloat(s.outlineOffset) },
+    rect: { x: b.left, y: b.top, w: b.width, h: b.height },
+    want: { focus: ink('var(--vscode-focusBorder)'), contrast: ink('var(--vscode-contrastBorder)'), accent: ink('var(--at-accent)') },
+  };
+}
+
+const same = (a, b, d = 1) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= d) && (a.length < 4 || b.length < 4 || Math.abs(a[3] - b[3]) <= 0.01);
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const sameRect = (a, b) => !!a && !!b && near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h);
+
+/* t: { page, call, check, shot, until, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const c = await common.open(t, 'hc-box-ring');
+  if (!c) return;
+  const EDITOR = common.EDITOR;
+  try {
+    const follow = (id, kind, hc) => theme(id).then(() => until(async () => (await c.f.evaluate(([k, h]) => document.body.classList.contains(k)
+      && (h || !document.body.classList.contains('vscode-high-contrast')) && (k === 'vscode-high-contrast-light' || !document.body.classList.contains('vscode-high-contrast-light')), [kind, hc])) || null, 15000, 200));
+    const read = (sel, want, ms = 20000) => until(async () => { const r = await c.f.evaluate(readBox, sel); return r && want(r) ? r : null; }, ms, 150);
+    const blur = () => c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+    /* The pointer onto the page's left margin, away from the cards, once the page has seen it leave them: a move out of
+       the page leaves the page's last hover standing, Other's row framed as if under the pointer. */
+    const away = async () => {
+      const bb = await c.f.locator('body').boundingBox();
+      await page.mouse.move(bb.x + 6, bb.y + bb.height * 0.3);
+      await until(async () => (await c.f.evaluate(() => !document.querySelector('.permission:hover, .question:hover'))) || null, 3000, 50);
+    };
+    /* The window's pixels about the box `sel`: just outside, on and just inside its left edge at its middle height and
+       its top edge at its middle width. */
+    const edgePixels = async (sel) => {
+      const bb = await c.f.locator(sel).first().boundingBox();
+      const img = pixels.decode(await page.screenshot());
+      const at = (px, py) => { const i = (Math.floor(py) * img.width + Math.floor(px)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+      const midX = bb.x + bb.width / 2, midY = bb.y + bb.height / 2;
+      return { outside: [at(bb.x - 0.5, midY), at(midX, bb.y - 0.5)], on: [at(bb.x + 0.5, midY), at(midX, bb.y + 0.5)], inside: [at(bb.x + 1.5, midY), at(midX, bb.y + 1.5)] };
+    };
+    /* Checks the box `sel` at rest and with the focus in it, `what` naming it, `focus()` putting the focus in it,
+       `fill(words)` writing in it; `look` a screenshot to take with words in it. */
+    const box = async (name, hc, what, sel, focus, fill, look) => {
+      await fill('');
+      await blur();
+      await away();
+      const rest = await read(sel, (r) => !r.focused && !r.lit);
+      if (!check(!!rest, `${name}: ${what} with the focus elsewhere`, rest)) return;
+      if (hc) {
+        check(rest.edge.every((e) => same(e, rest.want.contrast)) && rest.edgeW === 1 && (rest.ring.style === 'none' || rest.ring.w === 0),
+          `${name}: with the focus elsewhere, ${what} is framed by the contrast border, no ring`, { edge: rest.edge, ring: rest.ring, want: rest.want.contrast });
+      }
+      await focus();
+      await away();
+      const lit = await read(sel, (r) => r.focused);
+      if (!check(!!lit, `${name}: a click puts the focus in ${what}`, lit)) return;
+      const colour = hc ? lit.want.focus : lit.want.accent;
+      const ringed = (x) => x.edge.every((e) => same(e, colour)) && x.edgeW === 1 && x.edgeStyle === 'solid'
+        && x.ring.style === 'solid' && near(x.ring.w, hc ? 2 : 1) && same(x.ring.color, colour) && near(x.ring.offset, -1);
+      check(ringed(lit), `${name}: with the focus in ${what}, its edge in the ${hc ? 'focus colour' : "page's accent"} inside a ${hc ? 2 : 1}px ring of it 1px over the edge`,
+        { edge: lit.edge, edgeW: lit.edgeW, ring: lit.ring, want: colour });
+      check(sameRect(lit.rect, rest.rect), `${name}: ${what} keeps its place and size with the focus`, { focus: lit.rect, rest: rest.rect });
+      const px = await edgePixels(sel);
+      const ink = colour.slice(0, 3);
+      const drawn = (p) => same(p, ink, 24);
+      check(px.on.every(drawn) && px.inside.every((p) => !drawn(p)) && (hc ? px.outside.every(drawn) : px.outside.every((p) => !drawn(p))),
+        `${name}: the window draws the ${hc ? 'focus colour from 1px outside' : "accent on the edge of"} ${what}${hc ? ' to 1px inside it' : ', not outside it'}, and not further in`, { px, ink });
+      await fill(WORDS);
+      await away();
+      const words = await read(sel, (r) => r.focused && r.value === WORDS);
+      if (check(!!words, `${name}: the words go into ${what}`, words && { focused: words.focused, value: words.value })) {
+        check(ringed(words), `${name}: holding words, ${what} keeps that edge and ring`, { edge: words.edge, ring: words.ring, want: colour });
+        if (look) await look();
+      }
+      await fill('');
+    };
+
+    await page.mouse.move(2, 2);
+    await c.send('[turn:claude-hc-box-ring] Read the problems.');
+    const asked = await read(DENY, () => true, 30000);
+    if (!check(!!asked, `the turn asks to call ${RING.tool}, its card with the box for other words`, asked || await c.f.evaluate(() => document.body.innerText.slice(-400)))) return;
+    const denyBox = c.f.locator(DENY_INPUT).first();
+    for (const [name, id, kind, hc] of THEMES) {
+      if (!check(!!(await follow(id, kind, hc)), `the page follows ${id}`, await c.f.evaluate(() => document.body.className))) continue;
+      const look = name === 'hc' ? () => shot('claude-hc-box-ring-01-deny-high-contrast', { features: ['claude-hc-box-ring'], part: EDITOR,
+        expect: `A Claude Code chat tab in Default High Contrast on a black page, its request card for getDiagnostics: the answers "1 Yes", "2 Yes, allow ..." and "3 No" each framed by a thin light blue line, and under them the box for other words holding "${WORDS}" framed by an orange ring as thick as two of those lines, the box's own edge orange too. Not: a light blue line inside the orange ring, or a ring no thicker than the answers' frames.` })
+        : name === 'hcl' ? () => shot('claude-hc-box-ring-02-deny-high-contrast-light', { features: ['claude-hc-box-ring'], part: EDITOR,
+          expect: `The same card in Default High Contrast Light on a white page: the answers framed by a thin dark blue line, the box for other words holding "${WORDS}" framed by a brighter blue ring as thick as two of those lines. Not: a dark blue line inside the bright blue ring, or a ring no thicker than the answers' frames.` }) : null;
+      await box(name, hc, 'the box for other words', DENY, () => denyBox.click(), (w) => c.f.fill(DENY_INPUT, w), look);
+    }
+
+    /* Allowed, the turn asks its question; Other picked opens its box. */
+    await blur();
+    await c.f.locator(`${CARD} .perm-actions > button[data-decision="allowOnce"]`).first().click();
+    const question = await until(async () => (await c.f.evaluate((s) => !!document.querySelector(s), ASK)) || null, 30000, 200);
+    if (!check(!!question, `the request allowed, the turn asks ${RING.questions[0].question}`, await c.f.evaluate(() => document.body.innerText.slice(-400)))) return;
+    await c.f.locator(`${ASK} .q-field:not([hidden]) label.q-other-row`).first().click();
+    const opened = await read(OTHER, (r) => r.focused);
+    if (!check(!!opened, 'picking Other opens its box with the focus in it', opened)) return;
+    const otherBox = c.f.locator(OTHER).first();
+    for (const [name, id, kind, hc] of THEMES) {
+      if (!check(!!(await follow(id, kind, hc)), `the page follows ${id}`, await c.f.evaluate(() => document.body.className))) continue;
+      const look = name === 'hcl' ? () => shot('claude-hc-box-ring-03-other-high-contrast-light', { features: ['claude-hc-box-ring'], part: EDITOR,
+        expect: `A Claude Code chat tab in Default High Contrast Light, the question card asking "Which fruit?" with "Apple", "Banana" and "Other", Other picked and "${WORDS}" written in its box, which is framed by a bright blue ring two lines thick; Other's row not filled and not framed by a dashed line. Not: a thin dark blue edge round the box, or no ring.` }) : null;
+      await box(name, hc, "Other's box", OTHER, () => otherBox.click(), (w) => c.f.fill(OTHER, w), look);
+    }
+
+    /* The words written in Other's box are the answer the turn gets. */
+    await follow('Default Dark Modern', 'vscode-dark', false);
+    await c.f.fill(OTHER, WORDS);
+    await read(OTHER, (r) => r.value === WORDS);
+    await c.f.locator(`${ASK} .perm-actions button.q-submit`).first().click();
+    const ended = await c.ended(`${RING.done} ${WORDS}`);
+    check(!!ended, `submitting sends "${WORDS}" as the answer and the turn ends`, ended && ended.log.slice(-300));
+    common.drewCleanly(check, ended, 'the boxes ringed with the focus');
+  } finally {
+    await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readBox };

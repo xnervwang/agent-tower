@@ -1205,6 +1205,12 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) .permission:not(.settl
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row) {
   border-color: var(--vscode-contrastBorder);
 }
+/* With the focus in the box for other words its edge is the focus colour again, inside a 2px ring of it, as the panel's
+   new look rings that box in a high contrast theme; the rule above frames it only while the focus is elsewhere. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within {
+  border-color: var(--at-accent);
+  outline-width: 2px;
+}
 body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled) {
   border-color: transparent;
   background: var(--cc-main-fill);
