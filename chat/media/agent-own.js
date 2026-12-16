@@ -284,12 +284,15 @@
   /* A Claude Code call of the editor's getDiagnostics tool (mcp__ide__getDiagnostics, or
      mcp__claude-vscode__getDiagnostics as Claude Code's panel names it), read for its row as that panel draws it:
      { head: { name, summary }, label, rows, more }, or null for any other call. The head is the server's name with
-     "MCP", then "get diagnostics" and the file asked about. Once the call is done and its result is the tool's JSON,
-     `label` is "No problems reported" for a file or a whole editor without any, else the count, and `rows` the
-     problems at most PROBLEMS_SHOWN: { line, column, severity, message, source } after a { file } row for each file
-     other than the one asked about; `more` is how many are left out. */
+     "MCP", then "get diagnostics" and the file asked about, which the page sets after a dot. Once the call is done and
+     its result is the tool's JSON, `label` is "No problems reported" for a file or a whole editor without any, else the
+     count, and `rows` the problems at most PROBLEMS_SHOWN: { line, column, severity, message, source } after a { file }
+     row for each file other than the one asked about; `more` is how many are left out. `none` is whether the label is
+     "No problems reported", which the page draws as a link at the end of a row with nothing under it. */
   const DIAGNOSTICS = /^mcp__(ide|claude-vscode)__getDiagnostics$/;
-  const SERVER_NAMES = Object.freeze({ ide: 'IDE', 'claude-vscode': 'Claude-vscode' });
+  /* A server's name as Claude Code's panel writes it on a row: the first letter of each part between underscores in
+     capitals, so the editor server this extension gives the program, `ide`, is "Ide". */
+  const SERVER_NAMES = Object.freeze({ ide: 'Ide', 'claude-vscode': 'Claude-vscode' });
   const SEVERITY_WORDS = new Set(['Error', 'Warning', 'Information', 'Hint']);
   const PROBLEMS_SHOWN = 60;
   const pathOfUri = (u) => {
@@ -305,7 +308,7 @@
     try { input = typeof it.input === 'string' && it.input.trim() ? JSON.parse(it.input) : (it.input && typeof it.input === 'object' ? it.input : {}); } catch (_) { input = {}; }
     if (!input || typeof input !== 'object' || Array.isArray(input)) input = {};
     const asked = typeof input.uri === 'string' ? pathOfUri(input.uri) : '';
-    const view = { head: { name: `${SERVER_NAMES[m[1]]} MCP`, summary: asked ? `get diagnostics ${asked}` : 'get diagnostics' }, label: '', rows: [], more: 0 };
+    const view = { head: { name: `${SERVER_NAMES[m[1]]} MCP`, summary: asked ? `get diagnostics ${asked}` : 'get diagnostics' }, label: '', rows: [], more: 0, none: false };
     if (it.state !== 'done') return view;
     let files = null;
     try { files = JSON.parse(String(it.result || '')); } catch (_) { files = null; }
@@ -323,7 +326,8 @@
     }
     const count = all.filter((r) => !r.file).length;
     const onlyUri = Object.keys(input).every((k) => k === 'uri');
-    view.label = !count && onlyUri ? 'No problems reported' : `${count} problem${count === 1 ? '' : 's'}`;
+    view.none = !count && onlyUri;
+    view.label = view.none ? 'No problems reported' : `${count} problem${count === 1 ? '' : 's'}`;
     view.rows = all.slice(0, PROBLEMS_SHOWN);
     view.more = all.length - view.rows.length;
     return view;

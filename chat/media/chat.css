@@ -5736,14 +5736,166 @@ body[data-agent="Codex"] .map-full-wrap > .map-full {
   border-top: 0.5px solid var(--box-edge);
 }
 
-/* ---------- a Claude Code ReportFindings call's findings (the Code review card) ---------- */
+/* ---------- a Claude Code ReportFindings call's findings (the Report findings card, chat.js P.findingsInto) ---------- */
 
-.md.code-review {
+/* As the Claude Code panel's new look draws them: an item each, parted by a hairline, its number in a column of its
+   own; a click on them opens the call's input in an editor. */
+.review-findings {
   padding: 6px 10px;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.md.code-review > :first-child { margin-top: 0; }
-.md.code-review > :last-child { margin-bottom: 0; }
+.review-findings .findings {
+  --number-room: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+.review-findings .findings:not([data-digits="1"]) {
+  --number-room: calc(18px + 1ch);
+}
+.review-findings .findings > li {
+  padding: 8px 0 8px var(--number-room);
+  border-top: 1px solid var(--at-hairline, var(--line));
+}
+.review-findings .findings > li:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.review-findings .findings > li:last-child {
+  padding-bottom: 2px;
+}
+/* Its number, its place, the folder after it, and its severity at the right. */
+.review-findings .finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 0 calc(-1 * var(--number-room));
+}
+.review-findings .finding-number {
+  flex: 0 0 var(--number-room);
+}
+.review-findings .finding-number,
+.review-findings .finding-label,
+.review-findings .finding-folder {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-folder {
+  font-size: var(--small);
+}
+.review-findings .finding-place {
+  flex: 8em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-findings .finding-place > .file-link {
+  margin-right: 2px;
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+.review-findings .finding-place > .file-link:hover,
+.review-findings .finding-place > .file-link:focus-visible {
+  text-decoration: underline;
+}
+/* A dot before the severity's words where it has a colour: red for a security finding, green for one fixed, grey for
+   one that needed no change; other words are grey, with no dot. */
+.review-findings .finding-severity {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: var(--small);
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.review-findings .finding-severity::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--dot);
+}
+.review-findings .finding-severity[data-kind="important"] {
+  --dot: var(--fail);
+}
+.review-findings .finding-severity[data-kind="fixed"] {
+  --dot: var(--ok);
+}
+.review-findings .finding-severity[data-kind="no_change_needed"] {
+  --dot: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-severity[data-kind=""] {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-severity[data-kind=""]::before {
+  content: none;
+}
+@media (forced-colors: active) {
+  .review-findings .finding-severity::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+.review-findings .finding-text {
+  margin: 3px 0 0;
+}
+.review-findings .finding-text code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+/* What folds: the findings past the first ones and the failure scenarios, and each paragraph past three lines, until
+   the button under them unfolds them. */
+.review-findings.folds:not(.unfolded) .finding-folded {
+  display: none;
+}
+.review-findings.folds:not(.unfolded) .finding-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+/* A result that is not the program's answer for the findings shows under them, a line between (chat.js reviewed). */
+.review-findings:not([hidden]) ~ .tool-row:not([hidden]) {
+  border-top: 0.5px solid var(--box-edge);
+}
+.review-findings .findings-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.review-findings .findings-more,
+.review-findings .findings-open {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--small);
+  line-height: 20px;
+  cursor: pointer;
+}
+.review-findings .findings-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.review-findings .findings-more .codicon {
+  font-size: 12px;
+}
+.review-findings .findings-open {
+  margin: 0 0 0 auto;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.review-findings .findings-more:hover, .review-findings .findings-more:focus-visible,
+.review-findings .findings-open:hover, .review-findings .findings-open:focus-visible {
+  color: var(--vscode-foreground);
+}
 
 /* ---------- a todowrite call's list ---------- */
 
@@ -7544,13 +7696,56 @@ body .out-foot {
 .out-open:hover, .out-open:focus-visible {
   color: var(--vscode-foreground);
 }
-/* A web fetch's Fetched opens the page it got (chat.js openFetched). */
-.tool-head .tool-state.fetched-open {
+/* The words at the end of a row that open something, underlined as the Claude Code panel's new look has them: a web
+   fetch's Fetched the page it got (chat.js openFetched), "No problems reported" the call's result and No findings its
+   input (chat.js dataset.opens). */
+.tool-head .tool-state.fetched-open,
+.tool-head .tool-state[data-opens] {
   cursor: pointer;
-}
-.tool-head .tool-state.fetched-open:hover {
   text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tool-head .tool-state.fetched-open:hover,
+.tool-head .tool-state[data-opens]:hover,
+.tool-head .tool-state[data-opens]:focus-visible {
   color: var(--at-ink-strong);
+}
+/* A web fetch's address is a link, in the colour of links (chat.js P.webAddress). */
+body .tool-head .tool-summary > a.web-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+body .tool-head .tool-summary > a.web-link:hover,
+body .tool-head .tool-summary > a.web-link:focus-visible {
+  text-decoration: underline;
+}
+/* A row that is a line with nothing to open, its words at the right end (chat.js tool-line). */
+body .tool.tool-line > .tool-head {
+  cursor: default;
+}
+body .tool.tool-line > .tool-head .chev,
+body .tool.tool-line > .tool-body {
+  display: none;
+}
+/* The editor's problems and a card of findings are open from the start, their arrow only while the row is pointed at
+   (chat.js tool-card). */
+body .tool.tool-card.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
+  opacity: 0;
+}
+/* The editor's problems: the tool's words after a dot, and a box without OUT, which a screen reader still reads
+   (chat.js diag-row). */
+body .tool.diag-row > .tool-head .tool-summary::before {
+  content: '\00b7\00a0';
+  color: var(--at-ink-quiet, var(--muted));
+}
+body .tool.diag-row .tool-out > .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
 body .tool.shut-row:not(.open) > .tool-head .chev::before {
