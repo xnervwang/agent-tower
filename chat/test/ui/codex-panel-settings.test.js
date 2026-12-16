@@ -53,17 +53,26 @@ test('General has Codex\'s Speed row under Review delivery while Codex offers a 
   assert.equal(speed.querySelector('.row-desc').textContent, 'Choose how quickly ChatGPT runs across chats, subagents, and compaction');
   const titles = p.main.querySelectorAll('.row-title').map((t) => t.textContent);
   assert.deepEqual(titles.slice(0, 3), ['App language', 'Review delivery', 'Speed'], 'after Review delivery, before the Composer group');
-  const pick = speed.querySelector('select');
-  const options = pick.querySelectorAll('option');
-  assert.deepEqual(options.map((o) => [o.textContent, o.value, o.title]), [['Standard', '', 'Default speed'], ['Fast', 'priority', 'faster speed, increased usage']],
-    'Standard first, then each speed with the words Codex\'s Speed menu gives it');
-  assert.deepEqual(options.map((o) => !!o.selected), [true, false], 'standard speed in use');
-  pick.value = 'priority';
-  pick.dispatchEvent(p.doc.event('change'));
+  const pick = speed.querySelector('button.pick');
+  assert.deepEqual([pick.textContent, pick.getAttribute('aria-label'), pick.getAttribute('aria-haspopup')], ['Standard', 'Speed: Standard', 'menu'], 'a small button with the speed in use');
+  pick.click();
+  const items = () => p.main.querySelectorAll('.menu .choice');
+  assert.deepEqual(items().map((i) => [i.querySelector('.choice-name').textContent, (i.querySelector('.choice-desc') || { textContent: '' }).textContent, i.getAttribute('aria-checked')]),
+    [['Standard', 'Default speed', 'true'], ['Fast', 'faster speed, increased usage', 'false']], 'Standard first, then each speed with the words Codex\'s Speed menu gives it');
+  assert.equal(pick.getAttribute('aria-expanded'), 'true');
+  items()[1].click();
   assert.deepEqual(p.posted.filter((m) => m.type === 'setGeneral').pop(), { type: 'setGeneral', key: 'speed', value: 'priority' });
+  assert.equal(p.main.querySelector('.menu'), null, 'the list closes on a pick');
 
   p.say({ type: 'section', section: 'general', data: { ...GENERAL, speed: { tiers: [{ id: 'priority', name: 'Fast', kind: 'fast' }, { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest', kind: 'ultrafast' }], selected: 'ultrafast' } } });
-  assert.deepEqual(p.rowOf('Speed').querySelectorAll('option').map((o) => [o.textContent, !!o.selected]), [['Standard', false], ['Fast', false], ['Ultrafast', true]]);
+  const again = p.rowOf('Speed').querySelector('button.pick');
+  assert.equal(again.textContent, 'Ultrafast');
+  again.click();
+  assert.deepEqual(items().map((i) => i.getAttribute('aria-checked')), ['false', 'false', 'true']);
+  p.main.querySelector('.menu').dispatchEvent(p.doc.event('keydown', { key: 'Escape' }));
+  assert.equal(p.main.querySelector('.menu'), null, 'Escape closes the list');
+  const send = p.rowOf('Send message').querySelector('button.pick');
+  assert.equal(send.textContent, 'Enter', 'Send message too is a small button with the way in use');
   for (const speedless of [null, { tiers: [], selected: null }, undefined]) {
     p.say({ type: 'section', section: 'general', data: { ...GENERAL, ...(speedless === undefined ? {} : { speed: speedless }) } });
     assert.equal(p.rowOf('Speed'), null, `no Speed row for ${JSON.stringify(speedless)}`);
@@ -90,6 +99,28 @@ function host(tiers, { available = true, selected = null, fail = '' } = {}) {
   const general = () => posts.filter((m) => m.type === 'section' && m.section === 'general').pop();
   return { s, posts, written, asked, general, notice: () => posts.filter((m) => m.type === 'notice').pop() };
 }
+
+test('the sections are listed with their names, as Codex\'s page lists them, and the button above folds them to their icons', () => {
+  const p = page();
+  const nav = p.doc.getElementById('nav');
+  const fold = () => nav.querySelector('.nav-fold');
+  const names = () => nav.querySelectorAll('.nav-item').map((b) => b.textContent);
+  assert.deepEqual(names(), ['General', 'Configuration', 'Personalization', 'MCP servers', 'Hooks', 'Plugins']);
+  assert.deepEqual([fold().getAttribute('aria-label'), fold().title], ['Collapse settings navigation', 'Collapse settings navigation']);
+  assert.equal(nav.querySelectorAll('.nav-item')[0].title, '', 'no tooltip while the name shows');
+  fold().click();
+  assert.deepEqual(names(), ['', '', '', '', '', ''], 'folded: only the icons');
+  assert.deepEqual([fold().getAttribute('aria-label'), nav.classList.contains('folded'), nav.querySelectorAll('.nav-item')[2].title], ['Expand settings navigation', true, 'Personalization']);
+  fold().click();
+  assert.equal(names()[0], 'General');
+});
+
+test('only Hooks has a reload button in its heading, Codex\'s Reload hooks', () => {
+  const p = page();
+  const reloads = (section) => { p.say({ type: 'show', section }); return p.main.querySelectorAll('.head .icon-btn').map((b) => b.getAttribute('aria-label')); };
+  assert.deepEqual(reloads('hooks'), ['Reload hooks']);
+  for (const section of ['configuration', 'personalization', 'mcp', 'plugins']) assert.deepEqual(reloads(section), [], section);
+});
 
 test('the host gives General the speeds Codex offers the tab\'s Codex, and Speed writes the one picked through Codex', async () => {
   const t = host([{ id: 'priority', name: 'Fast', description: '1.5x speed, increased usage', kind: 'fast' }]);

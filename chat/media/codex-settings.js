@@ -370,7 +370,7 @@
     const nav = doc.getElementById('nav');
     const main = doc.getElementById('main');
     const state = { section: 'general', pluginView: 'installed', query: { mcp: '', plugins: '' }, open: {}, peeked: {}, target: { channels: [], channel: '', conversation: '' }, data: {}, error: {}, notice: {}, busy: {}, draft: null,
-      confirming: '', resetKeys: {}, nav: { usage: false, plugins: true }, form: null, market: null };
+      confirming: '', resetKeys: {}, nav: { usage: false, plugins: true }, navFolded: false, form: null, market: null };
     /* AGENTS.md's edits, sent to be saved; they stay until Codex took them, so a save that failed can be tried again. */
     const saveDraft = () => {
       const ins = (state.data.personalization || {}).instructions || {};
@@ -430,12 +430,22 @@
       return g;
     };
 
+    /* The sections down the left as Codex's page lists them: each its icon and name, and above them the button that
+       folds the list to the icons, the names then their tooltips. The list is unfolded each time the tab opens, as
+       there. */
     function drawNav() {
-      nav.replaceChildren(...visibleSections(state.nav).map((s) => {
-        /* Only the icon, as on Codex's page; the name is the tooltip and what a screen reader says. */
-        const b = button(`nav-item${s.id === state.section ? ' on' : ''}`, '', () => show(s.id), s.label);
+      const folded = state.navFolded === true;
+      nav.classList.toggle('folded', folded);
+      const words = folded ? 'Expand settings navigation' : 'Collapse settings navigation';
+      const fold = button('nav-fold', '', () => { state.navFolded = !folded; drawNav(); }, words);
+      fold.setAttribute('aria-label', words);
+      fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
+      fold.append(icon(folded ? 'layout-sidebar-left-off' : 'layout-sidebar-left'));
+      nav.replaceChildren(fold, ...visibleSections(state.nav).map((s) => {
+        const b = button(`nav-item${s.id === state.section ? ' on' : ''}`, '', () => show(s.id), folded ? s.label : '');
         b.setAttribute('aria-label', s.label);
         b.append(icon(s.icon));
+        if (!folded) b.append(el('span', 'nav-name', s.label));
         if (s.id === state.section) b.setAttribute('aria-current', 'page');
         return b;
       }));
@@ -484,12 +494,14 @@
         pick.addEventListener('change', () => send({ type: 'channel', name: pick.value }));
         side.append(pick);
       }
-      /* Hooks' is Codex's Reload hooks, which says when it has read them again. */
-      const hooks = s.id === 'hooks';
-      const again = button('icon-btn', '', () => send({ type: 'read', section: s.id, ...(hooks ? { refresh: true } : {}) }), hooks ? 'Reload hooks' : `Read the ${s.label.toLowerCase()} again`);
-      again.setAttribute('aria-label', hooks ? 'Reload hooks' : 'Reload');
-      again.append(icon('refresh'));
-      side.append(again);
+      /* Codex's Reload hooks, which says when it has read them again; Codex's page has no such button in the other
+         sections, which are read each time they are shown. */
+      if (s.id === 'hooks') {
+        const again = button('icon-btn', '', () => send({ type: 'read', section: 'hooks', refresh: true }), 'Reload hooks');
+        again.setAttribute('aria-label', 'Reload hooks');
+        again.append(icon('refresh'));
+        side.append(again);
+      }
       h.append(titles, side);
       return h;
     }
@@ -522,20 +534,64 @@
       }
       return box;
     };
+    /* A row's choice of a list as Codex's page draws it: a small button with the choice in use and a chevron, the list
+       opening under it at its right, each choice with its words and the one in use checked. */
     const picker = (label, choices, now, onPick, { disabled = [] } = {}) => {
-      const sel = el('select', 'pick');
-      sel.setAttribute('aria-label', label);
-      for (const c of choices) {
-        const o = el('option', '', c.label);
-        o.value = c.value;
-        if (c.description) o.title = c.description;
-        if (c.value === now) o.selected = true;
-        if (disabled.includes(c.value)) o.disabled = true;
-        sel.append(o);
-      }
-      sel.addEventListener('change', () => onPick(sel.value));
-      return sel;
+      const cur = choices.find((c) => c.value === now) || choices[0];
+      const b = button('pick', '', () => openChoices(b, label, choices, cur.value, onPick, disabled));
+      b.setAttribute('aria-haspopup', 'menu');
+      b.setAttribute('aria-expanded', 'false');
+      b.setAttribute('aria-label', `${label}: ${cur.label}`);
+      b.append(el('span', 'pick-now', cur.label), icon('chevron-down'));
+      return b;
     };
+    function openChoices(anchor, label, choices, now, onPick, disabled) {
+      const was = doc.querySelector('.menu');
+      if (was) {
+        const same = was.parentNode === anchor.parentNode;
+        was.remove();
+        anchor.setAttribute('aria-expanded', 'false');
+        if (same) return;
+      }
+      const m = el('div', 'menu choices');
+      m.setAttribute('role', 'menu');
+      m.setAttribute('aria-label', label);
+      let off = null;
+      const close = (refocus) => {
+        m.remove();
+        anchor.setAttribute('aria-expanded', 'false');
+        if (off) doc.removeEventListener('mousedown', off, true);
+        if (refocus) anchor.focus();
+      };
+      const items = choices.map((c) => {
+        const it = button('menu-item choice', '', () => { close(true); if (c.value !== now) onPick(c.value); });
+        it.setAttribute('role', 'menuitemradio');
+        it.setAttribute('aria-checked', c.value === now ? 'true' : 'false');
+        it.disabled = disabled.includes(c.value);
+        const words = el('span', 'choice-words');
+        words.append(el('span', 'choice-name', c.label), c.description ? el('span', 'choice-desc', c.description) : '');
+        it.append(words, c.value === now ? icon('check') : el('span', 'choice-mark'));
+        return it;
+      });
+      m.append(...items);
+      /* The arrows go up and down the choices, Escape closes the list and Tab leaves it. */
+      m.addEventListener('keydown', (e) => {
+        const live = items.filter((i) => !i.disabled);
+        const at = live.indexOf(doc.activeElement);
+        const down = e.key === 'ArrowDown';
+        if (e.key === 'Escape') { e.preventDefault(); close(true); }
+        else if ((down || e.key === 'ArrowUp') && live.length) {
+          e.preventDefault();
+          live[at < 0 ? (down ? 0 : live.length - 1) : (at + (down ? 1 : live.length - 1)) % live.length].focus();
+        } else if (e.key === 'Tab') close(false);
+      });
+      anchor.parentNode.append(m);
+      anchor.setAttribute('aria-expanded', 'true');
+      off = (e) => { if (!m.contains(e.target) && !anchor.contains(e.target)) close(false); };
+      doc.addEventListener('mousedown', off, true);
+      const first = items.find((i) => i.getAttribute('aria-checked') === 'true' && !i.disabled) || items.find((i) => !i.disabled);
+      if (first) first.focus();
+    }
     /* The tabs over MCP servers and Plugins, with their counts, and the section's search field. */
     function tabsRow(id) {
       const counts = tabCounts(state.data.mcp, state.data.plugins, state.data.skills);

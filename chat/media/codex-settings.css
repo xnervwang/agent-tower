@@ -21,9 +21,10 @@ body {
   color: var(--vscode-foreground);
   background: var(--vscode-editor-background);
 }
-/* The sections stay in view while the page scrolls, as Codex's navigation does. */
+/* The sections stay in view while the page scrolls, as Codex's navigation does; folded, only their icons. */
 #nav {
   flex: none;
+  width: 148px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -33,14 +34,19 @@ body {
   max-height: calc(100vh - 48px);
   overflow-y: auto;
 }
-/* Each section is its icon, as on Codex's page. */
-.nav-item {
+#nav.folded {
+  width: 28px;
+}
+/* Each section is its icon and name, as on Codex's page; the button above folds the list. */
+.nav-item, .nav-fold {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
+  justify-content: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
   height: 28px;
-  padding: 0;
+  padding: 0 8px;
   border: none;
   border-radius: 6px;
   background: transparent;
@@ -49,10 +55,26 @@ body {
   text-align: left;
   cursor: pointer;
 }
-.nav-item .codicon {
+.nav-fold {
+  width: 28px;
+  justify-content: center;
+  padding: 0;
+  margin-bottom: 4px;
+}
+#nav.folded .nav-item {
+  justify-content: center;
+  padding: 0;
+}
+.nav-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-item .codicon, .nav-fold .codicon {
   color: var(--muted);
 }
-.nav-item:hover {
+.nav-item:hover, .nav-fold:hover {
   background: var(--vscode-list-hoverBackground);
 }
 .nav-item.on {
@@ -163,6 +185,7 @@ h1 {
   color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
 }
 .row-ctrl {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -364,17 +387,54 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   background: var(--vscode-list-hoverBackground);
   color: var(--vscode-foreground);
 }
+/* A choice of a list: the choice in use and a chevron, its list under it at the right. */
 .pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex: 0 1 auto;
-  width: auto;
   min-width: 0;
   max-width: min(260px, 100%);
-  padding: 3px 6px;
+  padding: 3px 8px;
   border: 1px solid var(--vscode-dropdown-border, var(--rule));
   border-radius: 6px;
   background: var(--vscode-dropdown-background);
   color: var(--vscode-dropdown-foreground);
   font: inherit;
+  cursor: pointer;
+}
+.pick-now {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu.choices {
+  min-width: 220px;
+  max-width: 320px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.choice:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.choice-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.choice-desc {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+.choice-mark {
+  width: 16px;
 }
 
 /* The tabs over MCP servers and Plugins, with their counts, and the search field at their right. */
