@@ -63,7 +63,34 @@ const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-async function run({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }) {
+/*
+ * The request limit in service-worker.js as VS Code ships it, and as first-start's Raise it this time sets it. A run
+ * that stopped between first-start and request-limit, which puts it back, or one that took first-start alone, would
+ * leave the VS Code it used with the limit raised, and the next run's first-start finds no question to ask. So a run
+ * puts it back as it ends, however it ends, and before its main window opens, for a VS Code left so by a run that was
+ * killed. Only the raised value is put back: any other number is VS Code's own, which first-start checks.
+ */
+const SHIPPED_LIMIT = 32, RAISED_LIMIT = 1000000;
+const LIMIT = /maxActiveHostResourceResponseBodies=(\d+),/;
+function putBackLimit(appRoot, note, when) {
+  if (!appRoot) return false;
+  const file = path.join(appRoot, SW);
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return false; }
+  const m = LIMIT.exec(text);
+  if (!m || Number(m[1]) !== RAISED_LIMIT) return false;
+  fs.writeFileSync(file, text.replace(LIMIT, `maxActiveHostResourceResponseBodies=${SHIPPED_LIMIT},`));
+  note(`VS Code's service-worker.js had the request limit at ${RAISED_LIMIT} ${when}; put back to ${SHIPPED_LIMIT}`);
+  return true;
+}
+
+/* Runs the windows (windows() below); `used.appRoot` is the VS Code they ran, whose request limit is put back after. */
+async function run(o) {
+  const used = { appRoot: '' };
+  try { return await windows(o, used); } finally { putBackLimit(used.appRoot, o.note, 'when this run ended'); }
+}
+
+async function windows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
   let failedChecks = 0;
   const check = (cond, what, detail) => { const ok = report(cond, what, detail); if (!ok) failedChecks++; return ok; };
   const shotsDir = path.join(out, 'shots');
@@ -441,6 +468,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      that question is checked, once per VS Code build. */
   writeSettings({ 'agentTower.webviewRequestLimit': 'leave' });
   await open('alone', []);
+  appRoot = used.appRoot = await call('return vscode.env.appRoot;');
+  putBackLimit(appRoot, note, 'from an earlier run');
   await step('alone', async () => {
     /* Both notices would come a few seconds after the start, and VS Code takes an information notification off the
        screen 10 seconds after it shows, buttons or not. So the token mode notice is looked for while the 15 seconds in
@@ -477,7 +506,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      register none of them when they start, here and after every reload, so that the stand-in of Codex Plus, which
      registers as it activates, never finds the id taken. */
   await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1' } });
-  appRoot = await call('return vscode.env.appRoot;');
+  appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   quietChat = true;
   await chatSources('dispose');
 
@@ -6174,4 +6203,4 @@ exports.handle = (method, p, fake) => {
   await shut();
 }
 
-module.exports = { run, LOOK_SETTINGS };
+module.exports = { run, putBackLimit, LOOK_SETTINGS };

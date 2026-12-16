@@ -8,7 +8,7 @@
  * before its summary line, whatever its exit status, and names the step it was in; a step pattern that picks none of
  * ui.js's steps runs nothing and passes, with its summary line. Also that ui.js's run does not end the window stage's
  * Node before that line, by waiting on nothing but an unreferenced timer once its last window has closed (lib/window.js
- * every()).
+ * every()), and that it puts VS Code's request limit back when first-start left it raised.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -70,4 +70,21 @@ module.exports = ({ eq, tmp, root }) => {
   eq([/const agentHostWatch = win\.every\(clearAgentHostNotice, \d+\);/.test(ui), /\n  await agentHostWatch\.stop\(\);\n/.test(ui), /agentHostWatching/.test(ui)], [true, true, false],
     'ui.js clears VS Code\'s Agent Host notice in such a loop and stops it at the end of the run, after its last window has closed');
 
+  /* putBackLimit(): the request limit first-start raises, put back as VS Code ships it. */
+  const { putBackLimit } = require(path.join(vscode, 'ui.js'));
+  const app = tmp('app-root');
+  const sw = path.join(app, 'out', 'vs', 'workbench', 'contrib', 'webview', 'browser', 'pre', 'service-worker.js');
+  fs.mkdirSync(path.dirname(sw), { recursive: true });
+  const limited = (n) => `a,maxActiveHostResourceResponseBodies=${n},b`;
+  const said = [];
+  const back = (n) => { fs.writeFileSync(sw, limited(n)); const r = putBackLimit(app, (m) => said.push(m), 'when this run ended'); return [r, fs.readFileSync(sw, 'utf8')]; };
+  eq([back(1000000), said], [[true, limited(32)], ['VS Code\'s service-worker.js had the request limit at 1000000 when this run ended; put back to 32']],
+    'a request limit left at 1000000 is put back to 32, with a note');
+  said.length = 0;
+  eq([back(32), back(64), putBackLimit(path.join(app, 'none'), (m) => said.push(m), 'x'), putBackLimit('', (m) => said.push(m), 'x'), said],
+    [[false, limited(32)], [false, limited(64)], false, false, []], 'any other limit, a missing file and an unknown VS Code are left alone');
+  const at = (s) => ui.indexOf(s);
+  eq([at("await open('alone', []);") < at("putBackLimit(appRoot, note, 'from an earlier run');"), at("putBackLimit(appRoot, note, 'from an earlier run');") < at("await open('main', [SOURCE]"),
+    /try \{ return await windows\(o, used\); \} finally \{ putBackLimit\(used\.appRoot, o\.note, 'when this run ended'\); \}/.test(ui)], [true, true, true],
+    'ui.js puts it back before its main window opens, for a VS Code a killed run left raised, and as its run ends, however that ends');
 };
