@@ -8933,6 +8933,10 @@ body .tool.diag-row .tool-out > .tool-row-label {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Its problems on the call's box itself, as the panel lists them, without a code block's fill under them. */
+body .tool.diag-row .tool-out pre {
+  background: transparent;
+}
 /* The box of a Claude Code call of an MCP tool, the editor's problems' too, in 12px at the usual font size, where any
    other call's box is in .85em, as the Claude Code panel's new look sizes an MCP call's box (chat.js mcp-call). */
 body .tool.mcp-call .tool-row-label,
