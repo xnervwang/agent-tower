@@ -163,6 +163,9 @@
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
+    /* Listed while the host offers its 'chrome' command, which it does while the program offers Claude in Chrome to the
+       account (src/host/claude-chrome.js); it opens the Claude in Chrome dialog. */
+    chrome: { id: 'chrome-settings', label: 'Claude in Chrome', description: 'Open Claude in Chrome settings', section: 'Settings', place: 3 },
     usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },

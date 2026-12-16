@@ -14,6 +14,8 @@
  *   - Focus view's folded row: "Thinking…" while the model thinks between two calls, "Started a command" or "Started an
  *     agent" while what a call started runs on in the background, and why Run in background did not move a call beside
  *     its button (media/focus-view.js, media/chat.js, src/ui/chat-panel.js);
+ *   - the command menu's Claude in Chrome row under Settings, there while the host offers its /chrome command, which
+ *     opens the Claude in Chrome dialog (media/composer.js, src/host/claude-chrome.js).
  * The ids and paths are made up.
  */
 const test = require('node:test');
@@ -338,5 +340,43 @@ test("the panel answers Focus view's Run in background with each call's outcome,
     assert.deepEqual(panel.posted.slice(mid).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => m.type), ['note'], "the card's button gets the note it had");
   } finally {
     chat.dispose();
+  }
+});
+
+/* ---------- the command menu's Claude in Chrome ---------- */
+
+test('the command menu lists Claude in Chrome under Settings while the page has /chrome, as the panel lists it', () => {
+  const how = { agentName: 'Claude Code' };
+  const chrome = { name: 'chrome', description: 'Open Claude in Chrome settings', icon: 'globe', over: true };
+  const page = [{ name: 'extension-settings', description: "Open Agent Tower's settings" }, { name: 'focus', label: 'Focus view', toggle: false, description: 'Show only your messages' }, chrome];
+  const agent = [{ name: 'chrome', description: 'Claude in Chrome (Beta) settings' }, { name: 'compact', description: 'Clear conversation history but keep a summary in context' }];
+  const shown = (q, p = page) => C.slashItems(agent, p, q, how).map((c) => `${c.section}:${c.action ? c.label : `/${c.name}`}`);
+  assert.deepEqual(shown('').filter((x) => x.startsWith('Settings:')), ['Settings:Extension settings', 'Settings:Focus view', 'Settings:Claude in Chrome']);
+  assert.equal(shown('').includes('Slash Commands:/chrome'), false, 'the program\'s own /chrome gives way to it');
+  const row = C.slashItems(agent, page, '', how).find((c) => c.action === 'chrome-settings');
+  assert.deepEqual([row.name, row.page, row.label, row.description], ['chrome', true, 'Claude in Chrome', 'Open Claude in Chrome settings']);
+  assert.ok(shown('chrome').includes('Settings:Claude in Chrome'), 'words find it');
+  const typed = C.slashItems(agent, page, 'chrome', how);
+  assert.equal(typed[C.slashEnter({ items: typed, index: 0, query: 'chrome', moved: false }).pick].action, 'chrome-settings', '/chrome typed in full picks it');
+  assert.equal(shown('', page.slice(0, 2)).some((x) => /Chrome/.test(x)), false, 'without /chrome on the page there is no row');
+  assert.deepEqual(shown('', page.slice(0, 2)).filter((x) => x.startsWith('Slash Commands:')), ['Slash Commands:/chrome', 'Slash Commands:/compact'], 'and the program\'s own stays');
+});
+
+test("the host offers /chrome only while the program offers Claude in Chrome, and running it opens the page's dialog", () => {
+  const H = require('../../src/host/claude-chrome');
+  let st = { supported: false, offered: false, status: 'disconnected', error: '', noBrowsers: false, bySetting: false };
+  const posted = [];
+  const conv = { chromeState: () => st, chromeProbe: async () => st, chromeInfo: async () => ({ dialog: null, browsers: null }), setChromeSetting: async () => ({}),
+    selectChromeBrowser: async () => ({}), disconnectChrome: async () => st, connectChrome: async () => st };
+  const vscode = { Uri: { parse: (u) => ({ toString: () => u }) }, env: { openExternal: async () => true }, window: { showInformationMessage: async () => undefined } };
+  const part = H.createClaudeChrome({ vscode, conversation: conv, post: (m) => posted.push(m), memo: { get: (k, d) => d, update: async () => {} } });
+  try {
+    assert.deepEqual([part.pageCommands(), part.runs('chrome')], [[], false], 'not with Bedrock, an API key or no claude.ai sign-in');
+    st = { ...st, supported: true };
+    assert.deepEqual(part.pageCommands().map((c) => c.name), ['chrome']);
+    assert.equal(part.run('chrome'), true);
+    assert.deepEqual(posted.pop(), { type: 'claudeChromeOpen' });
+  } finally {
+    part.dispose();
   }
 });
