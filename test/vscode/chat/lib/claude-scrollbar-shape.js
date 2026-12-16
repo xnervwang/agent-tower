@@ -102,6 +102,8 @@ async function run(t) {
       }, [ZOOM, outer && { x: outer.x, y: outer.y, width: outer.width }]);
     };
 
+    const pictures = { dark: (o) => shot('scrollbar-shape-01-dark', o), light: (o) => shot('scrollbar-shape-02-light', o) };
+
     for (const [name, idOf, kind] of THEMES) {
       await setting('workbench.colorTheme', idOf);
       const shown = await until(async () => (await f.evaluate((k1) => document.body.classList.contains(k1), kind)) || null, 15000, 200);
@@ -121,7 +123,7 @@ async function run(t) {
       const want = top && top.found ? C.over(col.rest, top.ground) : null;
       check(!!want && C.close(top.pixel, want, 2), `(${name}) the middle of the log's thumb is drawn in the slider colour at rest over its ground`, { top, want, rest: col.rest });
       await zoom(true);
-      await shot(`scrollbar-shape-0${name === 'dark' ? 1 : 2}-${name}`, { features: ['claude-scrollbar-shape'], part: ZOOM,
+      await pictures[name]({ features: ['claude-scrollbar-shape'], part: ZOOM,
         expect: `A close-up of the top right corner of a Claude Code conversation in ${idOf}. At the right edge, a few pixels under the top, a narrow thumb with rounded ends in a ${name === 'dark' ? 'mid grey on the dark page' : 'mid grey on the white page'}, with a clear gap of about 4 pixels between it and the right edge and about 6 pixels above it. Not a square block running to the right edge and the top.` });
       await zoom(false);
       const atEnd = long && !!(await until(async () => (await f.evaluate(logTo, true)) || null, 15000, 100));
