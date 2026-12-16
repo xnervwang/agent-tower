@@ -103,5 +103,5 @@ test("what only Codex has on a call's row stays: Copy output, a stopped command'
 });
 
 test("a call that waits for your answer has the blue ringed dot of the Claude Code panel on a Codex page too", () => {
-  assert.match(CSS, /body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--vscode-focusBorder\);/);
+  assert.match(CSS, /body\[data-agent="Codex"\] \.tl\.state-running\.waiting::before, body\[data-agent="Codex"\] \.tool\.asking::before \{\n\s*background: var\(--vscode-focusBorder\);/);
 });

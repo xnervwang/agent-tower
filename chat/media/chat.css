@@ -992,11 +992,24 @@ body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
   box-shadow: none;
   animation: none;
 }
-/* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
-   panel. */
-body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tl.state-running.waiting::before, body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool.asking::before {
+/* In a Codex conversation, a call that waits for your answer has a blue ringed dot, after Claude Code's panel. */
+body[data-agent="Codex"] .tl.state-running.waiting::before, body[data-agent="Codex"] .tool.asking::before {
   background: var(--vscode-focusBorder);
   box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
+}
+/* In a Claude Code conversation it has the dot the Claude Code panel's new look gives a call that needs input: the
+   panel's pending blue made lighter in a dark theme (lightness .7, chroma .16) and darker in a light one (lightness
+   .55), high contrast ones too, with a ring of the same blue 1px wide, 1.5px off the dot, the page showing between. */
+body[data-agent="Claude Code"] {
+  --cc-status-pending: #3b82f6;
+  --cc-waiting-mark: oklch(from var(--cc-status-pending) .7 .16 h);
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Claude Code"] {
+  --cc-waiting-mark: oklab(from var(--cc-status-pending) .55 a b);
+}
+body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
+  background: var(--cc-waiting-mark);
+  box-shadow: 0 0 0 1.5px var(--at-bg), 0 0 0 2.5px var(--cc-waiting-mark);
 }
 /* Its calls' names are in the text's weight, and a shell call opens as Claude Code's panel shows one: "$ " and the
    command, the output under it, in one box without the IN and OUT labels. */
