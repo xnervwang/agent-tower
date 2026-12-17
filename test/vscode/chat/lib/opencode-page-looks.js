@@ -148,8 +148,10 @@ async function run(t) {
       'Show less drawn as on a Claude Code page: no fill, the quiet ink at 0.85 of the chat\'s size, 6px corners', { less: f1.fold.less, quiet: f1.fold.quiet, size: want });
     check(f1.fold.less.some((b) => b.float === 'right'), 'the top one at the box\'s top right, the lines going round it', f1.fold.less);
     check(f1.fold.maxHeight === 'none', 'the box grows with what it shows, not scrolling in itself', f1.fold.maxHeight);
+    await page.mouse.move(2, 2).catch(() => {});
+    await chat.evaluate(() => { const r = document.querySelector('#log .tool .tool-out .out-midrow'); if (r) r.scrollIntoView({ block: 'center' }); });
     await shot('opencode-page-looks-02-fold', { features: ['opencode-page-looks'], part: EDITOR,
-      expect: 'The OpenCode page\'s bash row of "seq 1 60" after its count was pressed: the numbers 1 to 43 with a small grey "Show less ⌃" at the box\'s top right, then a row "12 more lines ⌄" with "Show less ⌃" beside it, a hairline across and Open in editor at the right, then 56 to 60. Not: a grey filled button, a scroll bar inside the box, or a Show less in the text\'s own colour and size.' });
+      expect: 'The OpenCode page\'s bash row of "seq 1 60" after its count was pressed, scrolled to the middle of its output: the numbers up to 43, then a row "12 more lines ⌄" with a small grey "Show less ⌃" beside it, a hairline across and Open in editor at the right, then 56 to 60 under the row. Not: a grey filled button, a scroll bar inside the box, the row with no lines under it, or a Show less in the text\'s own colour and size.' });
 
     // The compaction, running and done.
     await post('compacting');
