@@ -98,7 +98,7 @@ async function run(t) {
     check(!!over.question && over.question.state === 'over' && !over.question.folded && over.box.shown && over.box.value === DRAFT,
       'with a question answered since the box last changed, the next question comes in over the box\'s unchanged draft, not folded', { question: over.question, box: over.box });
     await shot('claude-ask-over-keys-01-over-dark', { features: ['claude-ask-over-keys'], part: EDITOR,
-      expect: `A Claude Code chat tab in Dark Modern: the question card "Colours" with "Which colour is the base?" and the answers Red, Blue and Other, Submit answer under them, over the message box, which holds "${DRAFT}". Not: the card folded to one row, or the message box gone or empty.` });
+      expect: `A Claude Code chat tab in Dark Modern: the question card "Which colour is the base?" with the answers Red, Blue and Other, Submit answer under them, over the message box, which holds "${DRAFT}". Not: the card folded to one row, or the message box gone or empty.` });
 
     /* The box emptied: Down and Up in it go into the question's answers, as the panel's card takes them. */
     await box.fill('');
@@ -107,7 +107,7 @@ async function run(t) {
     check(down.active === 'answer-1' && !!down.question && down.question.picked === -1 && down.question.state === 'over',
       'Down in the empty box goes to the question\'s second answer, picking none', { active: down.active, question: down.question });
     await shot('claude-ask-over-keys-02-down-dark', { features: ['claude-ask-over-keys'], part: EDITOR,
-      expect: 'The same Claude Code chat tab in Dark Modern: the question card "Colours" over the empty message box, the focus ring on its second answer, Blue, and no answer picked. Not: Red or Blue picked, or the ring on the message box.' });
+      expect: 'The same Claude Code chat tab in Dark Modern: the question card "Which colour is the base?" over the empty message box, the focus ring on its second answer, Blue, and no answer picked. Not: Red or Blue picked, or the ring on the message box.' });
     await page.keyboard.press('ArrowDown');
     const down2 = await once((y) => y.active === 'answer-2');
     check(down2.active === 'answer-2' && !!down2.question && down2.question.picked === -1, 'Down again goes on to Other, the question\'s third answer, picking none', { active: down2.active, question: down2.question });
@@ -136,7 +136,7 @@ async function run(t) {
     const upSubmit = await once((y) => y.active === 'submit');
     check(upSubmit.active === 'submit', 'and Up in the empty box goes to Submit answer too', upSubmit.active);
     await shot('claude-ask-over-keys-03-submit-light', { features: ['claude-ask-over-keys'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Light Modern: the question card "Colours" over the empty message box, Red picked and the focus ring on Submit answer. Not: the ring on an answer or on the message box, or Blue picked.' });
+      expect: 'A Claude Code chat tab in Light Modern: the question card "Which colour is the base?" over the empty message box, Red picked and the focus ring on Submit answer. Not: the ring on an answer or on the message box, or Blue picked.' });
 
     /* Esc in the empty box cancels the question as Esc on its card does, and the turn stops with it. */
     await box.click();
