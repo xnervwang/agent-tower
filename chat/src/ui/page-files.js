@@ -203,6 +203,9 @@ const STYLES = Object.freeze([
   /* A Claude Code row's folder written whole from the root and the words at the row's right, after tool-file-row.css,
      claude-row-look.css, claude-ended-fold.css and claude-edit-failure.css, whose rules for these parts it replaces. */
   ['media', 'claude-whole-folder.css'],
+  /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
+     header it replaces there. */
+  ['media', 'claude-page-head.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -294,6 +297,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-ended-fold.js'],
   /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
   ['media', 'claude-edit-search.js'],
+  /* The title button of a Claude Code conversation's header, which chat.js reads as window.ClaudePageHead. */
+  ['media', 'claude-page-head.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
