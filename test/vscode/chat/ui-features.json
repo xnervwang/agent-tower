@@ -1318,4 +1318,7 @@
 ,{ "id": "claude-clear-empty", "what": "/clear with words after it in a Claude Code conversation that has had no reply yet, as the Claude Code panel's new look has it: a new conversation opens in its tab, none of the words is sent, and its page says only 'The text after /clear wasn't sent.', not that the earlier session is named after them, in Dark Modern and in Light Modern",
   "steps": ["claude-clear-empty"], "looks": ["claude-clear-empty-01-dark", "claude-clear-empty-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-side-fork", "what": "/fork on a Claude Code page in the side bar, as the Claude Code panel forks there: the side bar shows the copy in place of the original and no editor tab opens; the copy still has the line a /rename typed after the reply printed (Session renamed to: ...), its reply copied from the original shows no context share and no cost under it, and its first message shows the time the original's shows",
+  "steps": ["claude-side-fork"], "looks": ["claude-side-fork-01-copy-dark", "claude-side-fork-02-copy-light"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newConversationInSidebar", "agentTower.chat.closeSidebarConversation"], "views": ["agentTower.chat.sidebarSecondary"] }
 ]

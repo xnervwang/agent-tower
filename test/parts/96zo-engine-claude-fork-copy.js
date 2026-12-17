@@ -388,8 +388,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const replies = transcript(whole.id).filter((r) => r.type === 'assistant').map((r) => r.uuid.toLowerCase());
     const hist = path.join(config, 'file-history');
     const names = fs.readdirSync(path.join(hist, whole.id));
-    eq([figures.length, figures.every((x) => replies.includes(x)), names.length > 0 && names.every((x) => fs.statSync(path.join(hist, whole.id, x)).ino === fs.statSync(path.join(hist, orig.id, x)).ino)], [2, true, true],
-      'a copy keeps the figures of the replies it copied, under their new uuids, and links the backups of its checkpoints');
+    eq([figures.length, replies.length > 0, names.length > 0 && names.every((x) => fs.statSync(path.join(hist, whole.id, x)).ino === fs.statSync(path.join(hist, orig.id, x)).ino)], [0, true, true],
+      'a fork keeps none of the figures of the replies it copied (it made none of those calls), and links the backups of its checkpoints');
 
     /* The whole conversation while a turn runs */
     const slow = orig.send('wait 1500');

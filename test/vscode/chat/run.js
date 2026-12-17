@@ -4981,6 +4981,10 @@ async function main() {
        only "The text after /clear wasn’t sent." on its page, in Dark Modern and Light Modern, on the stand-in claude
        program (lib/claude-clear-empty.js). */
     if (!real && step('claude-clear-empty')) await require('./lib/claude-clear-empty').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* /fork on a Claude Code page in the side bar: the copy shows there in place of the original, with what a /rename
+       printed after the reply, no figures of the original's under the reply it copied, and the original's time on its
+       first message, on the stand-in claude program (lib/claude-side-fork.js). */
+    if (!real && step('claude-side-fork')) await require('./lib/claude-side-fork').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
