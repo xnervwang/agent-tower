@@ -9,9 +9,9 @@
  *   ring box     hovered, the box over the context ring names OpenCode's model whole, wrapping a long name rather than
  *                cutting it, starts with "N% of context remaining." and has no line saying the usage could not load
  *   pressed fold a long output of a command that does not only list ("seq 1 60") shows its first 3 lines, a row with
- *                "52 more lines" and its last 5; its count pressed, 40 more of the middle with Show less at the box's
- *                top right and beside the count, drawn as a Claude Code page draws them (no fill, the quiet ink at 0.85
- *                of the chat's size), the box growing with what it shows
+ *                "52 more lines" and its last 5; its count pressed, 40 more of the middle, its last 5 still under the
+ *                row, with Show less at the box's top right and beside the count, drawn as a Claude Code page draws
+ *                them (no fill, the quiet ink at 0.85 of the chat's size), the box growing with what it shows
  *   compaction   while it runs no line across the log, the working line saying Compacting…; once done the line between
  *                two wavy lines 7px high
  * Each part is a made-up conversation posted to the page of a new conversation of the run's OpenCode, the way the
@@ -68,7 +68,8 @@ function readLooks() {
     figures: (box.querySelector('.ctx-figures') || {}).textContent || '',
     status: (box.querySelector('.ctx-status') || {}).textContent || '',
   } : null;
-  const out = [...document.querySelectorAll('#log .tool .tool-out')].find((o) => o.textContent.includes('60'));
+  const tool = [...document.querySelectorAll('#log .tool')].find((t) => (t.querySelector('.tool-in') || t).textContent.includes('seq 1 60'));
+  const out = tool && tool.querySelector('.tool-out');
   const lessOf = (b) => { const c = getComputedStyle(b); return { text: b.textContent.trim(), bg: c.backgroundColor, color: c.color, size: parseFloat(c.fontSize), display: c.display, float: c.cssFloat, radius: c.borderTopLeftRadius }; };
   const fold = out ? {
     tailed: out.classList.contains('out-tailed'),
@@ -137,6 +138,9 @@ async function run(t) {
     await chat.click('#log .tool .tool-out .out-fold button.out-more');
     const f1 = await when((x) => !!x.fold && x.fold.tailed && x.fold.less.length > 0);
     if (!check(!!f1.fold, 'its count pressed, the long output is still drawn', { tools: f1.tools, log: f1.log })) return;
+    const lines1 = f1.fold.text.split('\n').map((l) => l.trim()).filter(Boolean);
+    check(['1', '43', '56', '57', '58', '59', '60'].every((n) => lines1.includes(n)) && !lines1.includes('44') && !lines1.includes('55'),
+      'pressed, lines 1 to 43 over the row and its last lines, 56 to 60, still under it', lines1);
     const want = f1.chat * 0.85;
     check(f1.fold.tailed && f1.fold.count[0] === '12 more lines' && f1.fold.top && f1.fold.less.length === 2,
       'its count pressed, 40 more of the middle show, with Show less at the box\'s top right and beside "12 more lines"', f1.fold);
