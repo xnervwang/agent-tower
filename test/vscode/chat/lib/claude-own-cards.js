@@ -69,7 +69,7 @@ function readCards() {
         return { text: e.textContent, color: s.color, size: parseFloat(s.fontSize), line: parseFloat(s.lineHeight), height: e.getBoundingClientRect().height, gap: parseFloat(s.marginBottom) };
       }),
       box: bs ? { cls: box.className, rect: rect(box), font: bs.fontFamily, size: parseFloat(bs.fontSize), line: parseFloat(bs.lineHeight), footRadius: bs.borderBottomLeftRadius,
-        rows: [...box.querySelectorAll('.cc-input-row, .cc-input-rows')].map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent.slice(0, 60)]) } : null,
+        rows: [...box.querySelectorAll('.cc-input-row, .cc-input-rows')].map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent]) } : null,
       row: vis(row) ? (() => {
         const more = row.querySelector('.box-more');
         const label = row.querySelector('.cmd-end-label');
@@ -120,13 +120,16 @@ async function run(t) {
       return c.ended(DONE, 20000);
     };
     const outside = require('path').join(require('path').dirname(folder), OUTSIDE);
+    /* The folder as the program names it: on Windows the working folder VS Code gives it may have its drive letter in
+       the other case, which names the same folder. */
+    const outsides = process.platform === 'win32' ? [outside, outside[0].toLowerCase() + outside.slice(1), outside[0].toUpperCase() + outside.slice(1)] : [outside];
 
     /* ---------- searches ---------- */
     for (const key of ['dark', 'light']) {
       await inTheme(key);
       let x = await ask('grep', (y) => !!y.card && !!y.card.box);
       const card = x && x.card;
-      check(!!card && squash(card.title) === squash(`Allow grep in ${outside}?`) && !!card.file && card.file.text === outside, `${key}: a grep outside the folder reads "Allow grep in <folder>?"`, card && { title: card.title, file: card.file });
+      check(!!card && !!card.file && outsides.includes(card.file.text) && squash(card.title) === squash(`Allow grep in ${card.file.text}?`), `${key}: a grep outside the folder reads "Allow grep in <folder>?"`, card && { title: card.title, file: card.file });
       check(!!card && card.file.font === x.vars.mono && card.file.weight === '700' && card.file.breaks > 0, `${key}: the folder in the editor's font in bold, with places to wrap`, card && { file: card.file, mono: x.vars.mono });
       check(!!card && card.box.rows.map((r) => r.join('=')).join('|') === 'Pattern=^total|Glob=*.txt|Type=txt' && !card.path && !card.what,
         `${key}: the box with its search terms, Pattern, Glob and Type, and no folder line or JSON`, card && { rows: card.box.rows, path: card.path, what: card.what });
@@ -138,7 +141,7 @@ async function run(t) {
     }
     await inTheme('dark');
     let x = await ask('glob', (y) => !!y.card && !!y.card.box);
-    check(!!x && squash(x.card.title) === squash(`Allow glob search in ${outside}?`) && x.card.box.rows.map((r) => r.join('=')).join('|') === `Pattern=${outside}/*.txt`,
+    check(!!x && outsides.some((o) => squash(x.card.title) === squash(`Allow glob search in ${o}?`) && x.card.box.rows.map((r) => r.join('=')).join('|') === `Pattern=${o}/*.txt`),
       'a glob of an absolute pattern reads "Allow glob search in <its folder>?" with its Pattern alone', x && x.card && { title: x.card.title, rows: x.card.box.rows });
     check(!!(await answer('deny')), 'No ends the turn');
 

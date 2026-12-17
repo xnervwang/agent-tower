@@ -66,6 +66,7 @@ function readCard() {
       meta: parseFloat(probe('fontSize', 'calc(var(--vscode-chat-font-size, 13px) * .85)')), line: parseFloat(probe('lineHeight', 'calc(var(--vscode-chat-font-size, 13px) + 5px)')) },
     wide: middle.getBoundingClientRect().width > 35 * parseFloat(getComputedStyle(middle).fontSize),
     input: document.getElementById('input').value,
+    hasFocus: document.hasFocus(),
   };
 }
 
@@ -89,7 +90,7 @@ const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - 
 const ESC = (content) => content === '"Esc"' || content === 'attr(data-esc)';
 const ENTER = (wide) => (wide ? '"Enter to send" / "Enter to send"' : '"Enter" / "Enter to send"');
 /* The state without the colours wanted, for a check's details. */
-const brief = (x) => x && (x.settled ? x : { at: x.at, lit: x.lit, rowLit: x.rowLit, num: x.num, value: x.value, after: x.after.content, padRight: x.padRight, no: x.no.content, border: x.border });
+const brief = (x) => x && (x.settled ? x : { at: x.at, hasFocus: x.hasFocus, lit: x.lit, rowLit: x.rowLit, num: x.num, value: x.value, after: x.after.content, padRight: x.padRight, no: x.no.content, border: x.border });
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {

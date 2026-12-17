@@ -56,9 +56,11 @@ body:not([data-agent="Codex"]) .cl-cover .cl-status-box:not(.cl-mcp-box) .cl-row
 body:not([data-agent="Codex"]) .cl-cover:has(.cl-dialog-head-slot > .cl-hook-add) {
   container-type: inline-size;
 }
+/* The right margins count the 2px the slot keeps after it, the head's 4px gap and the close button's -3px
+   (claude-extras.css): 0 leaves 3px to the close button, -3px none. */
 body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add {
   gap: 2px;
-  margin: calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) -4px 0 0;
+  margin: calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) 0 0 0;
   padding: 3px 6px 3px 3px;
   border-radius: 6px;
   color: var(--cc-primary);
@@ -81,7 +83,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-h
   /* The MCP servers dialog's too, over the padding claude-extras.css gives its Add server at any width. */
   body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add,
   body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add {
-    margin: calc((max(24px, 1lh + 3px) - 28px) / 2) -7px -2px 0;
+    margin: calc((max(24px, 1lh + 3px) - 28px) / 2) -3px -2px 0;
     padding: calc(14px - var(--cc-icon) / 2);
   }
   body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add > span {
