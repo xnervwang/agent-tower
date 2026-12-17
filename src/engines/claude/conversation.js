@@ -699,6 +699,8 @@ function createConversation(opts) {
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
   /* The permission mode the program's init message gives, for runsUnasked() while none was asked for here. */
   let initMode = '';
+  /* Whether the mode the program starts in is still the engine's to decide (holdMode()), until a mode is picked. */
+  let modeHeld = false;
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
@@ -2091,7 +2093,8 @@ function createConversation(opts) {
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    const shown = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
+    const named = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here()));
+    const shown = named || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
        `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it. */
@@ -2099,7 +2102,11 @@ function createConversation(opts) {
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
     const offered = MODES.filter((m) => (m !== 'bypassPermissions' || shown === m || allowBypass()) && (m !== 'dontAsk' || shown === m) && (m !== 'auto' || !autoOff));
+    /* `pending` while nothing names the mode (no pick, no program that said, no settings file) and while the engine
+       is still to decide it (holdMode()): the program may yet run in another, so the page shows none, as Claude Code's
+       panel shows "Mode" until its program has said. */
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
+      ...(named && !modeHeld ? {} : { pending: true }),
       ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
@@ -2148,6 +2155,7 @@ function createConversation(opts) {
         if (proto && !proto.closed) await proto.request('set_permission_mode', { mode: value });
         mode = value;
       }
+      modeHeld = false;
     } else if (optionId === 'ultracode' || optionId === 'thinking' || optionId === 'switchModelsOnFlag') {
       if (value !== 'on' && value !== 'off') throw new Error(`${SWITCHES[optionId].name} is on or off, not ${value}`);
       const on = value === 'on';
@@ -2185,6 +2193,13 @@ function createConversation(opts) {
 
   /* The permission mode the conversation is in, '' before it is known. */
   conv.permissionMode = () => mode || initMode || '';
+  /* With `on`, the mode option stays pending (options()) while the engine decides which mode the program is to run in
+     once it has started (index.js startInAuto); a mode picked meanwhile ends it. Ended, the options are sent again. */
+  conv.holdMode = (on) => {
+    const was = modeHeld;
+    modeHeld = on === true;
+    if (was && !modeHeld) emit({ type: 'options', options: conv.options() });
+  };
   /* Whether "Switch to bypass permissions?" was answered by switching back (answerBypassSwitch()): it is not asked
      again in this conversation. */
   let switchAnswered = false;

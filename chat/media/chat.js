@@ -12260,6 +12260,7 @@
   /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
      alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
+  const SP = AGENT === 'Claude Code' && window.ClaudeStartPills ? window.ClaudeStartPills : null;
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
@@ -12269,10 +12270,14 @@
     if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
     const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
     const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
-    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
-    const effort = loading ? null : effortNow();
+    /* Before a Claude Code conversation runs a model, the one its pick names (media/claude-start-pills.js). */
+    const unset = !loading && !current && !models.error && MN && SP ? SP.unsetName(models.list, models.selection, { pill: MN.pillName, listed: listedName }) : null;
+    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const effort = loading || (unset && unset.unknown) ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
-    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
+    const nameEl = el('span', 'model-name', name);
+    if (unset && unset.unknown) nameEl.dataset.modelUnknown = '';
+    modelSel.replaceChildren(nameEl, ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
@@ -12767,6 +12772,8 @@
       const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
       sel.value = value;
       sel.dataset.current = value;
+      /* A Claude Code conversation's mode no one has named yet shows none (media/claude-start-pills.js). */
+      if (id === 'mode' && SP && o.pending === true) { SP.placeholder(sel, document); sel.dataset.current = ''; sel.title = SP.PENDING_TIP; continue; }
       const shown = values.find((v) => v.value === value);
       sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}${shown && shown.description && AGENT === 'Claude Code' ? `. ${shown.description}` : ''}`;
       if (id === 'mode' && modePolicy) sel.title = X.modeTitle(sel.title, modePolicy);
@@ -12839,19 +12846,25 @@
     const value = modeSelect.value || '';
     /* The mode in use, for the sheets that colour the stop button by it (claude-plan-states.css). */
     document.body.dataset.clMode = value;
-    if (at && at !== modeSelect && at.dataset.mode !== value) {
-      const next = modeIcon(value);
-      next.dataset.mode = value;
+    /* A pending mode keeps Manual's icon, hidden, for its room (claude-start-pills.css). */
+    const pending = !!SP && !value;
+    modePick.toggleAttribute('data-pending', pending);
+    const drawn = pending ? 'default' : value;
+    if (at && at !== modeSelect && at.dataset.mode !== drawn) {
+      const next = modeIcon(drawn);
+      next.dataset.mode = drawn;
       at.replaceWith(next);
     }
     const now = modeList().find((m) => m.value === value);
-    if (now && now.description) modeSelect.title = `${now.description} (Shift+Tab)`;
+    if (pending) modeSelect.title = SP.PENDING_TIP;
+    else if (now && now.description) modeSelect.title = `${now.description} (Shift+Tab)`;
   }
   function renderModeMenu() {
     const head = el('div', 'mode-menu-head');
     const keys = el('span', 'mode-menu-keys');
     keys.append(el('kbd', null, 'Shift'), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
-    head.append(el('span', 'mode-menu-title', 'Mode'), keys);
+    /* No keys to move on with while the mode is pending: there is no mode to move on from. */
+    head.append(el('span', 'mode-menu-title', 'Mode'), ...(SP && !modeSelect.value ? [] : [keys]));
     const rows = modeList().map((m) => {
       const row = el('button', `menu-item mode-row${m.value === modeSelect.value ? ' current' : ''}`);
       row.type = 'button';
