@@ -1733,3 +1733,27 @@ body[data-agent="Codex"] #log {
 body[data-agent="Codex"] #pinned {
   right: calc(var(--cx-rail-room) + var(--sb, 0px));
 }
+/* The checks and icons of the menus other than the approval mode's, as Codex draws them (codex-chrome.js): Work in's
+   Local row has Codex's laptop and its large check (LOCAL_MARK, TICK_MARK), 16px, at three quarters until the row is
+   under the pointer or has the focus, as Codex's menu items draw their icons; the check of the effort in use in
+   Reasoning's list is Codex's medium one (REASONING_TICK), 16px and as bright as the row's words, as Codex's slash menu
+   draws a submenu row's check. */
+.cx-pop.cx-where-pop .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-tick, .cx-pop.cx-reasoning .cx-pop-tick {
+  flex: none;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+.cx-pop.cx-where-pop .cx-pop-mark svg, .cx-pop.cx-where-pop .cx-pop-tick svg, .cx-pop.cx-reasoning .cx-pop-tick svg {
+  display: block;
+}
+.cx-pop.cx-where-pop .cx-pop-tick, .cx-pop.cx-reasoning .cx-pop-tick {
+  margin-left: auto;
+}
+.cx-pop.cx-where-pop .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-tick {
+  opacity: 0.75;
+}
+.cx-pop.cx-where-pop .cx-pop-item:hover:not(:disabled) .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-item:hover:not(:disabled) .cx-pop-tick,
+.cx-pop.cx-where-pop .cx-pop-item:focus-visible .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-item:focus-visible .cx-pop-tick {
+  opacity: 1;
+}
