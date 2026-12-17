@@ -191,5 +191,29 @@ test('an answer shows its lines without the spaces they start with, as the panel
   assert.equal(CN.shown('answer', 'Usage by model:\n    claude-x:  1.0k input\nTotal:   3s'), 'Usage by model:\nclaude-x:  1.0k input\nTotal:   3s');
   assert.equal(CN.shown('note', '  Session renamed to: x'), '  Session renamed to: x');
   assert.equal(CN.shown('', '  x'), '  x');
-  assert.match(PAGE, /else entry\.lineBody\.replaceChildren\(\.\.\.spans\(CN \? CN\.shown\(noted, said\) : said\)\);/);
+  assert.match(PAGE, /else entry\.lineBody\.replaceChildren\(\.\.\.\(CN \? CN\.words\(noted, item, said, spans, el\) : spans\(said\)\)\);/);
+});
+
+test('a note_and_more splits its first paragraph at its first " · ": the words before it end in a no-break space and "· ", the rest of the paragraph is its more', () => {
+  assert.deepEqual(X.noteMoreParts('Set model to Sonnet · it is cheaper\nfor this session\n\nUse /model to change it'),
+    { head: 'Set model to Sonnet · ', more: 'it is cheaper\nfor this session', rest: '\n\nUse /model to change it' });
+  assert.deepEqual(X.noteMoreParts('One · two · three'), { head: 'One · ', more: 'two · three', rest: '' }, 'at the first one');
+  assert.equal(X.noteMoreParts('No separator here'), null);
+  assert.equal(X.noteMoreParts('First paragraph\n\nlater · not this one'), null, 'only in the first paragraph');
+  assert.equal(X.noteMoreParts('Tight·dot'), null, 'only with a space either side');
+});
+
+test('the page draws a note_and_more\'s more in a span of its own in the reading ink; other notes and answers as they are', () => {
+  const CN = require('../../media/claude-command-note.js');
+  const { el } = dom();
+  const spans = (t) => [{ text: t }];
+  const item = { otherKind: 'localCommand', noteForm: 'note_and_more', state: 'done' };
+  const out = CN.words('note', item, 'Done · and more words', spans, el);
+  assert.equal(out.length, 2);
+  assert.deepEqual(out[0], { text: 'Done · ' });
+  assert.ok(out[1].classList.contains('note-more'));
+  assert.deepEqual(out[1].children.map((c) => c.text), ['and more words']);
+  assert.deepEqual(CN.words('note', { ...item, noteForm: 'note' }, 'Done · and more', spans, el), [{ text: 'Done · and more' }], 'a note in the form note keeps its separator');
+  assert.deepEqual(CN.words('answer', { otherKind: 'localCommand', commandAnswer: true }, '  a · b', spans, el), [{ text: 'a · b' }], 'an answer is not split');
+  assert.equal(rule('body:not([data-agent="Codex"]) .notice.note-form[data-note-form="note_and_more"] .note-more'), 'color: var(--at-ink-read);');
 });

@@ -19,6 +19,8 @@
  *   N4 a command's answer in no form of a note is a reply of its own: after the same dash, its words in a reply's size,
  *      on its lines and in its reading ink, 20px in and 22.5px under your message, its turn with no figures, and its
  *      time and Copy message as a note's.
+ *   N5 a note in the form note_and_more draws the words before its first " · " with the "· " in the quiet ink and the
+ *      more after it in a span of its own in the reading ink.
  * Sizes within half a pixel, colours as the page resolves the theme's variables. The channel setting, the theme and the
  * tabs are put back.
  */
@@ -153,6 +155,27 @@ async function run(t) {
     await shot('claude-p9-notes-05-answer-dark', { features: ['claude-p9-notes'], part: EDITOR,
       expect: `Under the message "[turn:claude-p9-notes] answer" a short grey dash and, after it, two lines in the reply's text colour and size: "${ans.words.split('\n')[0]}" and "${ans.words.split('\n')[1]}"; under them a small copy button at their left and a time at the right.`,
       avoid: 'No small grey line with a time and "0s" in front, no line of figures (ctx, cost, model) under the answer, and no red error card.' });
+
+    // N5. A note in the form note_and_more: its more, after the first " · ", in a span of its own in the reading ink.
+    const mo = P9_NOTES.more;
+    check(await k.send(f, log, '[turn:claude-p9-notes] more'), 'a message for a command answered in the form note_and_more goes to the stand-in program', sentIn(log));
+    const readMore = (w) => {
+      const n = [...document.querySelectorAll('#log .notice.note-form')].find((x) => (x.querySelector('.notice-text') || x).textContent.startsWith(w));
+      if (!n) return null;
+      const span = n.querySelector('.notice-text > .note-more');
+      const head = n.querySelector('.notice-text').firstChild;
+      const probe = (css) => { const e = document.createElement('span'); e.style.cssText = css; document.getElementById('log').append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+      return { form: n.dataset.noteForm, words: n.querySelector('.notice-text').textContent, head: head && head.nodeType === 3 ? head.textContent : '', more: span ? span.textContent : '',
+        moreColor: span ? getComputedStyle(span).color : '', color: getComputedStyle(n).color, read: probe('color:var(--at-ink-read)'), quiet: probe('color:var(--at-ink-quiet)') };
+    };
+    const m1 = await until(async () => { const x = await f.evaluate(readMore, mo.head); return x && (await f.evaluate(() => document.body.dataset.status)) === 'idle' ? x : null; }, 30000, 300)
+      || await f.evaluate(readMore, mo.head);
+    check(!!m1 && m1.form === 'note_and_more' && m1.head === `${mo.head}\u00a0\u00b7 ` && m1.more === mo.more && m1.words === `${mo.head}\u00a0\u00b7 ${mo.more}`,
+      `a note in the form note_and_more draws "${mo.head}" and "· " before its more, "${mo.more}", in a span of its own`, m1);
+    check(!!m1 && m1.color === m1.quiet && m1.moreColor === m1.read && m1.read !== m1.quiet, 'its words in the quiet ink and its more in the reading ink', m1);
+    await shot('claude-p9-notes-06-more-dark', { features: ['claude-p9-notes'], part: EDITOR,
+      expect: `A short grey dash and the small line "${mo.head} · ${mo.more}", where "${mo.head} ·" is grey and "${mo.more}" is brighter, the colour of a reply's words.`,
+      avoid: 'The whole line in one grey, a time before it, or a line of figures under it.' });
 
     // N2. The copy, read from its transcript.
     const tabsBefore = ((await k.tabs()) || []).map((x) => x.id);

@@ -5138,7 +5138,7 @@
           entry.el.replaceChildren(entry.lineTime, skipped ? icon('warning') : el('span', 'cr-dash', '–'), words);
           entry.el.classList.add('code-rewind');
           entry.el.classList.toggle('code-rewind-skipped', !!skipped);
-        } else if (warned) { warningLine(entry, said, spans); } else entry.lineBody.replaceChildren(...spans(CN ? CN.shown(noted, said) : said));
+        } else if (warned) { warningLine(entry, said, spans); } else entry.lineBody.replaceChildren(...(CN ? CN.words(noted, item, said, spans, el) : spans(said)));
       }
       entry.el.classList.toggle('line-warning', warned);
       entry.el.classList.toggle('failed', item.state === 'error');

@@ -102,3 +102,9 @@ body:not([data-agent="Codex"]) .notice.level-local.command-answer::before {
   height: 0;
   border-top: 1.5px solid var(--at-ink-quiet);
 }
+
+/* A note the program gives in the form note_and_more: the more of its first paragraph, after the " · " the note's words
+   end in, in the reading ink of a reply, as the panel draws it (claude-command-note.js words). */
+body:not([data-agent="Codex"]) .notice.note-form[data-note-form="note_and_more"] .note-more {
+  color: var(--at-ink-read);
+}

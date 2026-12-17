@@ -22,6 +22,8 @@
  *
  *   shown(kind, said)      the words a line of `kind` shows of what the command said: an answer's lines without the
  *                          spaces they start with, as the panel's Markdown draws a paragraph
+ *   words(kind, item, said, spans, el)
+ *                          those words as nodes, a note_and_more's more in a span of its own (`note-more`)
  *
  * The tests require this file; the page loads it as window.ClaudeCommandNote before chat.js.
  */
@@ -86,5 +88,17 @@
     return kind === 'answer' ? s.replace(/^[ \t]+/gm, '') : s;
   }
 
-  return { kindOf, paint, shown, COPY, COPY_NAME };
+  /* The words a line of `kind` draws of what the command said, `said`, as nodes: those of shown() as `spans(text)` of
+     chat.js gives them, inline code and all; a note the program gives in the form note_and_more with the more of its
+     first paragraph (page-extras.js noteMoreParts) in a span of its own, as the panel draws it. */
+  function words(kind, item, said, spans, el) {
+    const text = shown(kind, said);
+    const parts = kind === 'note' && item && item.noteForm === 'note_and_more' && X ? X.noteMoreParts(text) : null;
+    if (!parts) return spans(text);
+    const more = el('span', 'note-more');
+    more.append(...spans(parts.more));
+    return [...spans(parts.head), more, ...(parts.rest ? spans(parts.rest) : [])];
+  }
+
+  return { kindOf, paint, shown, words, COPY, COPY_NAME };
 }));
