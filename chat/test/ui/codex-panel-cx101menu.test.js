@@ -213,3 +213,106 @@ test('the opened /mcp list draws each server\'s name first in its row, with no i
     }
   } finally { p.restore(); }
 });
+
+/* ---- the dialog before Full access, in the page ---- */
+
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const HOME = require('../../media/codex-home.js');
+
+const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+function codexConversation({ model = 'gpt-5.5' } = {}) {
+  let opts = [{ id: 'mode', name: 'Mode', value: 'ask', values: [{ value: 'ask', name: 'Ask for approval' }, { value: 'auto-review', name: 'Approve for me' },
+    { value: 'full-access', name: 'Full access' }] }];
+  const c = {
+    engine: 'codex', set: [],
+    on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, getModel: () => ({ id: model }),
+    async setOption(id, value) { c.set.push([id, value]); opts = opts.map((o) => (o.id === id ? { ...o, value } : o)); },
+    options: () => opts, dispose() {},
+  };
+  return c;
+}
+async function askFromPage({ answer, model, inPage = true }) {
+  const conv = codexConversation({ model });
+  const vscode = createFakeVscode({ warning: 'Confirm' });
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  panel.fromPage({ type: 'setOption', id: 'mode', value: 'full-access', ...(inPage ? { inPage: true } : {}) });
+  await settle();
+  const ask = panel.posted.find((m) => m.type === 'cxChromeFullAccess');
+  if (ask && answer !== undefined) { panel.fromPage({ type: 'fullAccessAnswer', id: ask.id, ok: answer }); await settle(); }
+  const out = { conv, vscode, panel, ask, chat };
+  return out;
+}
+
+test('a Codex page that draws the dialog before Full access is given Codex\'s words for it, and VS Code\'s warning does not ask', async () => {
+  const yes = await askFromPage({ answer: true });
+  assert.ok(yes.ask, 'the page is asked (cxChromeFullAccess)');
+  assert.deepEqual(yes.ask.words, JSON.parse(JSON.stringify(HOME.FULL_ACCESS_WORDS)), 'in the words of media/codex-home.js FULL_ACCESS_WORDS');
+  assert.equal(yes.ask.cyber, false);
+  assert.deepEqual(yes.vscode.rec.warnings, [], 'no modal');
+  assert.deepEqual(yes.conv.set, [['mode', 'full-access']], 'Confirm sets it');
+  yes.chat.dispose();
+  const no = await askFromPage({ answer: false });
+  assert.deepEqual(no.conv.set, [], 'Cancel leaves it');
+  assert.equal(no.panel.posted.filter((m) => m.type === 'options').pop().options[0].value, 'ask', 'the page is put back on the mode it had');
+  no.chat.dispose();
+  const cyber = await askFromPage({ answer: false, model: 'gpt-5.5-cyber' });
+  assert.equal(cyber.ask.cyber, true, 'a Cyber model\'s dialog');
+  cyber.chat.dispose();
+  const closed = await askFromPage({});
+  closed.chat.dispose();
+  await settle();
+  assert.deepEqual(closed.conv.set, [], 'a page closed while it asks answers no');
+  const elsewhere = await askFromPage({ inPage: false });
+  assert.equal(elsewhere.ask, undefined, 'asked from anywhere else, the page is not asked');
+  assert.equal(elsewhere.vscode.rec.warnings[0][0], 'Turn on Full Access?', 'VS Code\'s warning asks there');
+  elsewhere.chat.dispose();
+});
+
+test('picking Full access in the approval menu asks the host and leaves the button on the mode in use; the page draws Codex\'s dialog when asked', () => {
+  const p = page();
+  try {
+    const doc = global.document;
+    const mode = doc.getElementById('mode');
+    const MODES = [['ask', 'Ask for approval'], ['auto-review', 'Approve for me'], ['full-access', 'Full access']];
+    for (const [value, name] of MODES) { const o = doc.createElement('option'); o.tagName = 'OPTION'; o.value = value; o.textContent = name; mode.append(o); }
+    mode.value = 'ask';
+    p.chrome.paint();
+    doc.body.querySelector('.cx-mode').click();
+    const menu = p.pops()[0];
+    assert.ok(menu && menu.classList.contains('cx-modes'), 'the approval menu is open');
+    const full = menu.querySelectorAll('.cx-pop-item').find((b) => b.textContent.includes('Full access'));
+    full.click();
+    assert.deepEqual(p.posted.filter((m) => m.type === 'setOption'), [{ type: 'setOption', id: 'mode', value: 'full-access', inPage: true }]);
+    assert.equal(mode.value, 'ask', 'the select keeps the mode in use');
+    assert.match(doc.body.querySelector('.cx-mode').textContent, /Ask for approval/, 'and so does the button, until Confirm');
+    p.hear({ type: 'cxChromeFullAccess', id: 'f1', words: HOME.FULL_ACCESS_WORDS, cyber: false });
+    const d = doc.body.querySelector('.cx-fa');
+    assert.ok(d, 'the dialog is in the page');
+    assert.ok(doc.body.querySelector('.cx-fa-cover'), 'over the page dimmed');
+    assert.equal(d.querySelector('.cx-fa-title').textContent, 'Turn on Full Access?');
+    const caps = d.querySelectorAll('.cx-fa-cap');
+    assert.deepEqual(caps.map((c) => c.querySelector('.cx-fa-cap-title').textContent), ['Files and folders', 'Terminal commands', 'Internet and connected apps']);
+    assert.ok(caps.every((c) => /<svg/.test(c.querySelector('.cx-fa-cap-ico').innerHTML)), 'each with its coloured icon');
+    assert.match(d.querySelector('.cx-fa-risk').textContent, /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/);
+    assert.equal(d.querySelector('.cx-fa-cancel').textContent, 'Cancel');
+    const ok = d.querySelector('.cx-fa-confirm');
+    assert.ok(/<svg/.test(ok.querySelector('.cx-fa-ok-mark').innerHTML) && ok.textContent === 'Confirm', 'Confirm with its warning');
+    d.querySelector('.cx-fa-learn').click();
+    assert.equal(p.posted.filter((m) => m.type === 'codexOpenUrl').pop().url, CH.FULL_ACCESS_LEARN.plain);
+    ok.click();
+    assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer'), [{ type: 'fullAccessAnswer', id: 'f1', ok: true }]);
+    assert.equal(doc.body.querySelector('.cx-fa'), null, 'gone once answered');
+    p.hear({ type: 'cxChromeFullAccess', id: 'f2', words: HOME.FULL_ACCESS_WORDS, cyber: true });
+    assert.equal(doc.body.querySelector('.cx-fa-title').textContent, 'Enable Full Access for Cyber model?');
+    assert.ok(doc.body.querySelector('.cx-fa-danger'), 'with its red line');
+    doc.body.querySelector('.cx-fa-cancel').click();
+    assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f2', ok: false });
+    p.hear({ type: 'cxChromeFullAccess', id: 'f3', words: { title: 'x' }, cyber: false });
+    assert.equal(doc.body.querySelector('.cx-fa'), null, 'words that are not a dialog\'s draw none');
+    assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f3', ok: false }, 'and answer no');
+  } finally { p.restore(); }
+});

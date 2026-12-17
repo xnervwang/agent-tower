@@ -683,6 +683,28 @@
   }
   const APPROVAL_TITLE = 'How should Codex actions be approved?';
   const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
+  /* Where Learn more in the dialog before Full access goes: the sandboxing page the menu's goes to, and for a Cyber
+     model the auto-review configuration, as Codex's dialog links them. */
+  const FULL_ACCESS_LEARN = Object.freeze({ plain: APPROVAL_LEARN, cyber: 'https://learn.chatgpt.com/docs/sandboxing/auto-review#configuration' });
+  /* The dialog's marks, Codex's drawings: its capabilities' coloured icons and the warning before its title and on
+     Confirm (the home page's, media/codex-home.js, draws the same). */
+  const FULL_ACCESS_MARKS = Object.freeze({
+    files: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.3l2 2h7.7A2.5 2.5 0 0 1 21 9.5V10H3z" fill="#2E9EFF"/><path d="M3 10h18v6.5A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z" fill="#68C4FF"/></svg>',
+    terminal: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#8A8A8A"/><path d="M8 9.5l2.5 2.5L8 14.5M12.5 15h3.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    internet: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#34C759"/><path d="M3.5 12h17M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" fill="none" stroke="#fff" stroke-width="1.3"/></svg>',
+    warning: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.1 2.6a1 1 0 0 1 1.8 0l5.6 9.8a1 1 0 0 1-.9 1.5H2.4a1 1 0 0 1-.9-1.5zM8 6v3.2M8 11.2v.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  });
+  /* The words the host gives for that dialog ('cxChromeFullAccess' words, media/codex-home.js FULL_ACCESS_WORDS), each
+     a string kept to 400 characters and its capabilities to three of a known icon; null where they are not that. */
+  function fullAccessWords(w) {
+    if (!w || typeof w !== 'object') return null;
+    const str = (v) => (typeof v === 'string' ? v.slice(0, 400) : '');
+    const out = {};
+    for (const k of ['title', 'cyberTitle', 'cyberRisk', 'text', 'risk', 'canTurnOff', 'cyberAdvice', 'learn', 'cancel', 'confirm']) out[k] = str(w[k]);
+    out.caps = (Array.isArray(w.caps) ? w.caps : []).filter((c) => c && typeof c === 'object' && FULL_ACCESS_MARKS[c.icon] && c.icon !== 'warning').slice(0, 3)
+      .map((c) => ({ icon: c.icon, title: str(c.title), description: str(c.description) }));
+    return out.title && out.confirm && out.cancel ? out : null;
+  }
   const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
   /* The same hover as Codex's conversation page lays it out: centred over the button, 4px from it, its first line
      broken after "such as", and /ide as a key under it. */
@@ -2308,6 +2330,14 @@
       modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
+    /* Full access asks first, in the page as Codex's does: the host is asked to set it from a page that draws the dialog
+       (`inPage`), gives the dialog's words ('cxChromeFullAccess', askFullAccess), and the button keeps the mode in use
+       until Confirm. True for Full access, which this has asked for. */
+    function asksFirst(value) {
+      if (value !== 'full-access') return false;
+      api.postMessage({ type: 'setOption', id: 'mode', value, inPage: true });
+      return true;
+    }
     /* Opened by the pointer, the menu holds the focus itself and lights no row, as Codex's dropdown opens on a click,
        its arrows then going to its first or last row; opened by the keyboard, its first row has the focus. */
     modeBtn.addEventListener('click', (ev) => {
@@ -2319,7 +2349,7 @@
       head.append(el('span', '', APPROVAL_TITLE), learn);
       const rows = approvalRows(modeOptions(), modeSel.value).map((r) => ({ ...r, id: r.value, label: r.name }));
       openPop(modeBtn, [{ kind: 'title', el: head }, ...rows], (r) => {
-        if (!modeSel || r.value === modeSel.value) return;
+        if (!modeSel || r.value === modeSel.value || asksFirst(r.value)) return;
         modeSel.value = r.value;
         modeSel.dispatchEvent(new Event('change'));
         paintMode();
@@ -2881,9 +2911,81 @@
         if (paths.length) api.postMessage({ type: 'dropFiles', paths });
         for (const img of Array.isArray(m.images) ? m.images : []) addImage(img);
       } else if (m.type === 'cxChromeMcp') showMcp(m);
+      else if (m.type === 'cxChromeFullAccess') askFullAccess(m);
       else if (m.type === 'cxChromeCompacted') compacted(m);
       else if (m.type === 'cxChromeWhere') whereFrom(m);
       else if (m.type === 'cxChromeRecent') showRecent(m);
+    }
+    /*
+     * Codex's dialog before Full access, drawn in the page as Codex's own page draws it, in the Share feedback dialog's
+     * box (codex-composer.css): its warning and title (a Cyber model's, `m.cyber`, with its red line), what Codex will
+     * be able to do and its three kinds with their coloured icons, the risk with Learn more, then Cancel and Confirm
+     * with its warning, over the page dimmed. The host's 'cxChromeFullAccess' ({ id, words, cyber }) asks; Confirm
+     * answers yes ('fullAccessAnswer'), Cancel, Esc and a click beside it no, the focus back on the approval mode. One
+     * at a time: a second ask answers the first no.
+     */
+    let fullAccess = null;
+    function askFullAccess(m) {
+      const W = fullAccessWords(m.words);
+      const id = typeof m.id === 'string' ? m.id.slice(0, 40) : '';
+      if (fullAccess) fullAccess.close(false);
+      if (!W || !id) { if (id) api.postMessage({ type: 'fullAccessAnswer', id, ok: false }); return; }
+      const cyber = m.cyber === true;
+      closePop(false);
+      hideTip();
+      const mark = (name, cls) => { const s = el('span', cls); s.innerHTML = FULL_ACCESS_MARKS[name] || ''; return s; };
+      const cover = el('div', 'cx-fb-cover cx-fa-cover');
+      const d = el('div', 'cx-fb cx-fa');
+      d.setAttribute('role', 'dialog');
+      d.setAttribute('aria-modal', 'true');
+      const title = el('h2', 'cx-fb-title cx-fa-title');
+      title.id = `cx-fa-title-${++tipSeq}`;
+      title.append(mark('warning', 'cx-fa-mark'), el('span', '', cyber && W.cyberTitle ? W.cyberTitle : W.title));
+      d.setAttribute('aria-labelledby', title.id);
+      d.append(title);
+      if (cyber && W.cyberRisk) d.append(el('p', 'cx-fa-danger', W.cyberRisk));
+      if (W.text) d.append(el('p', 'cx-fa-text', W.text));
+      const caps = el('div', 'cx-fa-caps');
+      for (const c of W.caps) {
+        const row = el('div', 'cx-fa-cap');
+        const words = el('div', 'cx-fa-cap-words');
+        words.append(el('div', 'cx-fa-cap-title', c.title), el('div', 'cx-fa-cap-desc', c.description));
+        row.append(mark(c.icon, 'cx-fa-cap-ico'), words);
+        caps.append(row);
+      }
+      if (W.caps.length) d.append(caps);
+      const risk = el('p', 'cx-fa-text cx-fa-risk', `${W.risk} ${cyber ? W.cyberAdvice : W.canTurnOff} `);
+      const learn = el('button', 'cx-fa-learn', W.learn || 'Learn more');
+      learn.type = 'button';
+      learn.addEventListener('click', () => api.postMessage({ type: 'codexOpenUrl', url: cyber ? FULL_ACCESS_LEARN.cyber : FULL_ACCESS_LEARN.plain }));
+      risk.append(learn);
+      d.append(risk);
+      const foot = el('div', 'cx-fb-foot cx-fa-foot');
+      const cancel = el('button', 'cx-fa-cancel', W.cancel);
+      cancel.type = 'button';
+      const ok = el('button', 'cx-fa-confirm');
+      ok.type = 'button';
+      ok.append(mark('warning', 'cx-fa-ok-mark'), el('span', '', W.confirm));
+      foot.append(cancel, ok);
+      d.append(foot);
+      cover.append(d);
+      const handle = {
+        close(yes) {
+          if (fullAccess !== handle) return;
+          fullAccess = null;
+          cover.remove();
+          api.postMessage({ type: 'fullAccessAnswer', id, ok: yes === true });
+          if (!yes && modeBtn && modeBtn.isConnected) modeBtn.focus();
+        },
+      };
+      fullAccess = handle;
+      cancel.addEventListener('click', () => handle.close(false));
+      ok.addEventListener('click', () => handle.close(true));
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
+      d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); handle.close(false); } });
+      document.body.append(cover);
+      /* The first of its controls has the focus, as in Codex's: Learn more. */
+      learn.focus();
     }
     /* The page's content security policy lets it fetch nothing, so the data: URL is decoded here. */
     function addImage(img) {
@@ -3072,7 +3174,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
