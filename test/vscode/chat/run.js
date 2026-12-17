@@ -5539,6 +5539,9 @@ async function main() {
     /* The Output styles menu over the message box, as Claude Code's panel's new look opens it from Customize's Output
        styles, its keys and Build a custom style, on the stand-in claude program (lib/claude-output-style-menu.js). */
     if (!real && step('claude-output-style-menu')) await require('./lib/claude-output-style-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model button keeps its words while Claude Code turns name the model with the [1m] mark of its window and the
+       program applies it without, on the stand-in claude program (lib/model-name-steady.js). */
+    if (!real && step('model-name-steady')) await require('./lib/model-name-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

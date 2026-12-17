@@ -510,6 +510,7 @@ const NEEDS = {
   'claude-long-word-marks': [],
   'claude-mcp-stopped': [],
   'claude-output-style-menu': [],
+  'model-name-steady': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

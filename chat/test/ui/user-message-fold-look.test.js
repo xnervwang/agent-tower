@@ -7,10 +7,12 @@
  * Tests for your messages' first line and fold, as the Claude Code panel draws them with Claude Code Plus: on every
  * agent's page the time is a box of its type on the words' baseline, which makes the first line a little taller than
  * the others (chat.css, a box of no width in that type before the time and the words); a message folds only when it
- * is more than half a line taller than agentTower.chat.foldedMessageLines lines (chat.js folds), so one of exactly
- * that many lines is still shown whole; a folded one fades out over its last 1.2em, and Show more is under its words
- * at the right, at least 24px high, a pixel over them and 3px out at the right and the bottom, as the panel's new look
- * draws its fold.
+ * is more than half a line taller than agentTower.chat.foldedMessageLines lines (chat.js folds, eight by default),
+ * so one of exactly that many lines is still shown whole; a folded one fades out over its last 1.2em, and Show more is
+ * under its words at the right, at least 24px high, a pixel over them and 3px out at the right and the bottom, as the
+ * panel's new look draws its fold. Its runs of blank lines are in spans of their own (chat.js blankRuns,
+ * blankLinesApart), which a folded message hides, counted in its lines all the same, and one whose words all show
+ * without them does not fade out (chat.js applyFold, chat.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +42,40 @@ test('a message folds when it is more than its slack taller than its lines', () 
 });
 
 test('the page folds with half a line of slack on every agent\'s page, whose first line the time makes taller', () => {
-  assert.match(PAGE, /const long = P\.folds\(height, line, foldAt, line \/ 2\);/);
+  assert.match(PAGE, /const long = P\.folds\(full, line, foldAt, line \/ 2\);/);
+});
+
+test('the runs of blank lines a folded message hides are found as the panel finds them', () => {
+  assert.deepEqual(P.blankRuns('a\n\nb\n\n\n\nc'), [[2, 3], [5, 8]], 'one blank line, then three');
+  assert.deepEqual(P.blankRuns('\n\nx'), [[0, 2]], 'blank lines that start the message');
+  assert.deepEqual(P.blankRuns('\n\nx', false), [[1, 2]], 'after words earlier on its line, its first line break ends that line');
+  assert.deepEqual(P.blankRuns('a\n  \n\t\nb'), [[2, 7]], 'lines of spaces or a tab are blank');
+  assert.deepEqual(P.blankRuns('a\n    x\nb'), [], 'a line with words is not');
+  assert.deepEqual(P.blankRuns('a\n\u3000\u3000\u3000\u3000\nb'), [], 'nor one of four wide spaces');
+  assert.equal(P.blankRuns('a\n\nb\n\nc\n\nd\n\ne\n\nf').length, 4, 'at most four');
+  assert.deepEqual(P.blankRuns('a\n\nb\n\nc', true, 1), [[2, 3]], 'and no more than are left');
+  assert.equal(P.BLANK_RUNS_MAX, 4);
+});
+
+test('on a Claude Code or OpenCode page your words have their blank lines in spans a fold hides, counted in its lines', () => {
+  assert.match(PAGE, /return AGENT === 'Codex' \? out : blankLinesApart\(out\);/, 'not on a Codex page');
+  const apart = /function blankLinesApart\(nodes\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(apart, /let left = P\.BLANK_RUNS_MAX;/);
+  assert.match(apart, /n\.nodeType !== 3 \|\| left <= 0/, 'only text outside a chip or code');
+  assert.match(apart, /P\.blankRuns\(s, i === 0, left\)/, 'the first part starts the message');
+  assert.match(apart, /run\.dataset\.emptyLines = '';/);
+  const measure = /function measureFold\(entry\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(measure, /if \(getComputedStyle\(n\)\.display === 'none'\) hidden \+= k;/);
+  assert.match(measure, /return \{ line: [^\n]*, height: entry\.clip\.scrollHeight, blank, hidden \};/);
+  const apply = /function applyFold\(entry, \{ line, height, blank = 0, hidden = 0 \}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(apply, /const full = height \+ hidden \* line;/, 'the hidden ones counted in');
+  assert.match(apply, /entry\.clip\.classList\.toggle\('all-shown', folded && blank > 0 && !P\.folds\(full - blank \* line, line, foldAt, line \/ 2\)\);/);
+  assert.ok(CSS.includes('.msg.user .fold-clip.folded [data-empty-lines]:not([data-copied]) {\n  display: none;\n}'));
+  const shown = block('body .msg.user .fold-clip.folded.all-shown');
+  assert.match(shown, /-webkit-mask-image: none;\n\s*mask-image: none;/);
+  assert.ok(CSS.indexOf(shown) > CSS.indexOf('body .msg.user .fold-clip.folded {\n'), 'after the fade it takes away');
+  assert.match(PAGE, /log\.querySelectorAll\('\.fold-clip\.folded \[data-empty-lines\]'\)\]\.filter\(\(n\) => range\.intersectsNode\(n\)\);\n\s*if \(!hit\.length\) return;\n\s*for \(const n of hit\) n\.dataset\.copied = '';\n\s*requestAnimationFrame/,
+    'a copy over them takes them, for that copy alone');
 });
 
 test('the first line has a box of no width in the time\'s type before the time and the words, with the times shown', () => {

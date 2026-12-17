@@ -47,7 +47,8 @@ function pageOf(agent) {
   const at = PAGE.indexOf('  function applyModels(m) {');
   const apply = PAGE.slice(at, PAGE.indexOf('\n  }\n', at) + 4);
   const listed = /const listedName = \(m\) => .*;/.exec(PAGE)[0];
-  assert.ok(branch.length > 0 && apply.length > 0 && listed, 'the page holds the switch branch, applyModels and listedName');
+  const keeps = /\n  const keepsModelName = \(id\) => [\s\S]*?;\n/.exec(PAGE)[0];
+  assert.ok(branch.length > 0 && apply.length > 0 && listed && keeps, 'the page holds the switch branch, applyModels, listedName and keepsModelName');
   // eslint-disable-next-line no-new-func
   return new Function('C', 'P', 'N', 'AGENT', `
     let models = { list: [], free: false, error: '', selection: '' };
@@ -58,6 +59,8 @@ function pageOf(agent) {
     const put = (node, text) => { node.textContent = text; };
     function paintModelBtn() {}
     function renderModelMenu() {}
+    let modelPicked = '';
+    ${keeps}
     ${listed}
     function fillOther(entry, item) {
       ${branch}

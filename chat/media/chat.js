@@ -1293,6 +1293,23 @@
   function folds(height, lineHeight, lines, slack = 1) {
     return height > lines * lineHeight + slack;
   }
+  /* The runs of blank lines in `s`, words of your message, that a folded message hides, as the Claude Code panel's new
+     look finds them: whole lines of at most 24 spaces, or of one to three spaces, tabs or wide spaces, each run as
+     [start, end] of `s` from the first of its lines to the line break that ends its last; at most `max` of them. Where
+     `s` does not start the message (`first` false), what it starts with ends a line begun before it, so a line break
+     at its start is not a blank line. */
+  const BLANK_RUNS = /(^|\n)((?:(?: {0,24}|[ \t\u00a0\u3000]{1,3})\r?\n)+)/g;
+  const BLANK_RUNS_MAX = 4;
+  function blankRuns(s, first = true, max = BLANK_RUNS_MAX) {
+    const out = [];
+    for (const m of String(s || '').matchAll(BLANK_RUNS)) {
+      if (out.length >= max) break;
+      const lead = m[1] || (first ? '' : m[0].slice(0, m[0].indexOf('\n') + 1));
+      const start = m.index + lead.length, end = m.index + m[0].length;
+      if (start < end) out.push([start, end]);
+    }
+    return out;
+  }
 
   /* Whether the focused element `el` takes typed text. Answering a request does not take the focus away from one. */
   function inTextField(el) {
@@ -2300,6 +2317,15 @@
   /* The name the model button gives model `id` when the model list has none for it: a Claude model by its family and
      version, as the Claude Code panel names it (global.anthropic.claude-opus-5-5[1m] is Opus 5.5), else the id without
      the agent's prefix. */
+  /* Whether two model ids `a` and `b` that differ name one model: alike without the provider's "claude/", the [1m]
+     mark of a million-token window and the region of an Amazon Bedrock inference profile ("global.anthropic.",
+     "us.anthropic."), as a Claude Code turn names the model it runs with the mark and the program applies it in full
+     without. */
+  const bareModelId = (id) => String(id || '').replace(/^claude\//, '').replace(/\[1m\]$/i, '').replace(/^(?:[a-z]{2,6}\.)?anthropic\./i, '');
+  function namesOneModel(a, b) {
+    const x = String(a || ''), y = String(b || '');
+    return !!x && !!y && x !== y && bareModelId(x) === bareModelId(y);
+  }
   function modelLabel(id) {
     const s = String(id || '').replace(/^(claude|codex)\//, '');
     const cap = (w) => w[0].toUpperCase() + w.slice(1).toLowerCase();
@@ -2687,7 +2713,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -5562,8 +5588,17 @@
     });
     return b;
   }
+  /* A message's line, its height, and its blank lines (userWords): how many, and how many its fold hides now, which its
+     height leaves out. */
   function measureFold(entry) {
-    return entry.clip ? { line: parseFloat(getComputedStyle(entry.body).lineHeight) || 19.5, height: entry.clip.scrollHeight } : null;
+    if (!entry.clip) return null;
+    let blank = 0, hidden = 0;
+    for (const n of entry.body.querySelectorAll('[data-empty-lines]')) {
+      const k = n.textContent.split('\n').length - 1;
+      blank += k;
+      if (getComputedStyle(n).display === 'none') hidden += k;
+    }
+    return { line: parseFloat(getComputedStyle(entry.body).lineHeight) || 19.5, height: entry.clip.scrollHeight, blank, hidden };
   }
   function paintFold(entry) {
     const m = measureFold(entry);
@@ -5574,10 +5609,15 @@
     const sizes = entries.map(measureFold);
     entries.forEach((e, i) => { if (sizes[i]) applyFold(e, sizes[i]); });
   }
-  function applyFold(entry, { line, height }) {
-    const long = P.folds(height, line, foldAt, line / 2);
+  /* A message is long by all its lines, the blank ones its fold hides counted in, so that hiding them leaves it folded,
+     as the Claude Code panel's new look counts them; folded, one whose words all show without its blank lines does
+     not fade out (`all-shown`). */
+  function applyFold(entry, { line, height, blank = 0, hidden = 0 }) {
+    const full = height + hidden * line;
+    const long = P.folds(full, line, foldAt, line / 2);
     const folded = long && !entry.unfolded;
     entry.clip.classList.toggle('folded', folded);
+    entry.clip.classList.toggle('all-shown', folded && blank > 0 && !P.folds(full - blank * line, line, foldAt, line / 2));
     const max = folded ? `${foldAt * line}px` : '';
     if (entry.clip.style.maxHeight !== max) entry.clip.style.maxHeight = max;
     entry.more.hidden = !folded;
@@ -9557,8 +9597,42 @@
       at = m.end;
     }
     if (at < s.length) out.push(document.createTextNode(s.slice(at)));
-    return out;
+    return AGENT === 'Codex' ? out : blankLinesApart(out);
   }
+  /* Your words' nodes `nodes` (userWords) with the runs of blank lines in their text outside code in spans of their own
+     (P.blankRuns), at most four in all, which a folded message hides (chat.css), as the Claude Code panel's new look
+     folds one. */
+  function blankLinesApart(nodes) {
+    let left = P.BLANK_RUNS_MAX;
+    return nodes.flatMap((n, i) => {
+      if (n.nodeType !== 3 || left <= 0) return [n];
+      const s = n.textContent, runs = P.blankRuns(s, i === 0, left);
+      if (!runs.length) return [n];
+      left -= runs.length;
+      const parts = [];
+      let at = 0;
+      for (const [a, b] of runs) {
+        if (a > at) parts.push(document.createTextNode(s.slice(at, a)));
+        const run = el('span', '', s.slice(a, b));
+        run.dataset.emptyLines = '';
+        parts.push(run);
+        at = b;
+      }
+      if (at < s.length) parts.push(document.createTextNode(s.slice(at)));
+      return parts;
+    });
+  }
+  /* A selection copied over a folded message's hidden blank lines takes them, as on the Claude Code panel: they show
+     for the copy alone, until the next frame. */
+  document.addEventListener('copy', () => {
+    const sel = document.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    const hit = [...log.querySelectorAll('.fold-clip.folded [data-empty-lines]')].filter((n) => range.intersectsNode(n));
+    if (!hit.length) return;
+    for (const n of hit) n.dataset.copied = '';
+    requestAnimationFrame(() => { for (const n of hit) delete n.dataset.copied; });
+  }, true);
   /* Fenced code `m` of your words `s` (userWords): a block of the code from its first line that is not blank to its
      last, the chips `chips` in it, with its fences in marks that take no room and the language its fence names after
      the first backquotes at its top right; the whole of it as typed for a selection to copy. */
@@ -11200,7 +11274,10 @@
     askAccount(h);
     paintRing();
 
-    if (h.model && modelSel.dataset.current !== h.model.id) {
+    /* A turn has begun since a model was picked on the page, whose change has come by then. */
+    if (running()) modelPicked = '';
+    if (h.model && modelSel.dataset.current !== h.model.id && !keepsModelName(h.model.id)) {
+      modelPicked = '';
       modelSel.dataset.current = h.model.id;
       paintModelBtn(false);
       if (!modelMenu.hidden) renderModelMenu();
@@ -13245,6 +13322,15 @@
   /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
      alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
+  /* The model a row of the model list picked on the page names, until the conversation names it or a turn begins
+     (applyHead). */
+  let modelPicked = '';
+  /* Whether the model button keeps the model it names when the conversation names model `id`: on a Claude Code page,
+     the same model by another id (P.namesOneModel), as a turn names its model with the [1m] mark of its window and the
+     program applies it in full without once the turn has ended, so that the button's words do not change back and
+     forth with each turn; not once a row of that model was picked on the page. */
+  const keepsModelName = (id) => AGENT === 'Claude Code' && P.namesOneModel(modelSel.dataset.current, id)
+    && !(modelPicked && (modelPicked === id || P.namesOneModel(modelPicked, id)));
   const SP = AGENT === 'Claude Code' && window.ClaudeStartPills ? window.ClaudeStartPills : null;
 
   /* Whether the model's pill has a line of its own over the buttons: in a narrow box (chat.css, @container composer,
@@ -13442,7 +13528,8 @@
     const free = C.onlyFreeModels(list);
     /* `selection`: the model a Claude Code conversation's list checks while it is Default (menuCurrent). */
     models = { list, free, error: m.error ? String(m.error) : '', selection: typeof m.selection === 'string' ? m.selection : '' };
-    modelSel.dataset.current = (head && head.model && head.model.id) || m.current || '';
+    const named = (head && head.model && head.model.id) || m.current || '';
+    if (!keepsModelName(named)) modelSel.dataset.current = named;
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
     renderModelMenu();
@@ -13663,6 +13750,7 @@
     } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
       /* The pick is the conversation's choice from now on; a pick that fails has the list told again. */
       models.selection = row.dataset.modelId;
+      modelPicked = row.dataset.modelId;
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }

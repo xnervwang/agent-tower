@@ -780,6 +780,16 @@ body .msg.user .fold-clip.folded {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
 }
+/* Folded, a message hides its runs of blank lines (chat.js userWords), but for a copy of a selection over them
+   (`data-copied`), and does not fade out when its words all show without them (`all-shown`, chat.js applyFold), as the
+   Claude Code panel's new look folds one. */
+.msg.user .fold-clip.folded [data-empty-lines]:not([data-copied]) {
+  display: none;
+}
+body .msg.user .fold-clip.folded.all-shown {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 body .msg.user .fold-more {
   position: static;
   box-sizing: border-box;

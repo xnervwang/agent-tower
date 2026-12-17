@@ -95,7 +95,7 @@ function page(agent, reader = false) {
   const document = { createElement: (t) => new FakeElement(t), createTextNode: textNode,
     body: { classList: { contains: (c) => reader && c === 'vscode-using-screen-reader' } } };
   const make = new Function('document', 'AGENT', 'P', 'X', 'UM', 'commands', 'hostCommands',
-    `${fn('el')}${fn('userWords')}${fn('codeBlock')}${fn('mentionChip')}return userWords;`);
+    `${fn('el')}${fn('userWords')}${fn('blankLinesApart')}${fn('codeBlock')}${fn('mentionChip')}return userWords;`);
   return make(document, agent, P, X, UM, [{ name: 'compact' }], []);
 }
 /* Each node as tag.class(words), its children inside []. */
@@ -115,6 +115,22 @@ test('on a Claude Code page a list item\'s mark is a span of its own, and fenced
     'a fence with no language is all in the first mark, and the blank lines round the code are in the marks');
   for (const t of ['Steps:\n- one\n* two', '```py\nx = 1\n```', 'Run:\n```\n\nls -l\n\n```\ndone', 'a `b` and\n- c\n```ts\nlet d\n```'])
     assert.equal(typed(words, t), t.replace(/`b`/, 'b'), `every character is kept: ${JSON.stringify(t)}`);
+});
+
+test('on a Claude Code or OpenCode page the runs of blank lines outside code are spans of their own, which a fold hides; not on a Codex page', () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const words = page(agent);
+    assert.deepEqual(draw(words, 'one\n\ntwo\n\n\nthree'), ['"one\\n"', 'span[emptyLines]("\\n")', '"two\\n"', 'span[emptyLines]("\\n\\n")', '"three"'], agent);
+    assert.deepEqual(draw(words, 'Run:\n```\n\nls -l\n\n```\n\ndone'),
+      ['"Run:\\n"', 'span.user-code-block[span.user-code-mark("```\\n\\n") "ls -l\\n" span.user-code-mark("\\n```")]', '"\\n"', 'span[emptyLines]("\\n")', '"done"'],
+      'not those in a block of code; after the block, its line break ends the block\'s line');
+    assert.deepEqual(draw(words, '/compact\n\nnow'), ['span.sent-cmd[commandName]("/compact")', '"\\n"', 'span[emptyLines]("\\n")', '"now"'],
+      'after a command\'s name, the line break that ends its line');
+    for (const t of ['one\n\ntwo\n\n\nthree', '\n\nfirst', 'a\n\nb\n\nc\n\nd\n\ne\n\nf'])
+      assert.equal(typed(words, t), t, `every character is kept: ${JSON.stringify(t)}`);
+    assert.equal(words('a\n\nb\n\nc\n\nd\n\ne\n\nf').filter((n) => n.dataset && 'emptyLines' in n.dataset).length, 4, 'at most four runs');
+  }
+  assert.deepEqual(draw(page('Codex'), 'one\n\ntwo'), ['"one\\n\\ntwo"'], 'a Codex page keeps them as typed');
 });
 
 test('in a block, backquotes are code as typed and a file named with an @ is its chip', () => {
