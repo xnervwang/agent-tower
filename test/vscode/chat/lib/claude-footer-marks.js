@@ -54,7 +54,13 @@ function readFocus() {
     offset: s ? s.outlineOffset : '', edge: getComputedStyle(document.getElementById('composer')).borderTopColor };
 }
 
-const rgb = (v) => (String(v).match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+/* A computed colour's red, green and blue from 0 to 255: rgb() gives them so, color(srgb …), what color-mix() resolves
+   to, from 0 to 1. */
+const rgb = (v) => {
+  const s = String(v);
+  const n = (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  return /^color\(srgb/.test(s) ? n.map((x) => x * 255) : n;
+};
 const close = (a, b, d = 1) => a.length === 3 && b.length === 3 && a.every((x, i) => Math.abs(x - b[i]) <= d);
 
 /* t: { page, call, check, shot, until, folder, root } */
