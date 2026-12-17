@@ -2750,6 +2750,9 @@
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
+  /* Show less under a command's whole output on a Claude Code page, as the panel's new look has it, and what a press of
+     the box's button does there (claude-out-fold.js). */
+  const OF = AGENT === 'Claude Code' && window.ClaudeOutFold ? window.ClaudeOutFold : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -4108,6 +4111,7 @@
       entry.outMore.title = 'Show the whole output';
     }
     if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold, !!entry.outAll);
+    if (OF && shell) OF.foot(entry, !!entry.outAll);
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -4414,7 +4418,7 @@
   function partOpens(entry, box, part) {
     /* Not a command still running on a Codex page: Codex's page does not open its output box. */
     const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
-      && P.partCut([...box.querySelectorAll('pre, .out-line')], part === 'output' && !!entry.outMore && !entry.outMore.hidden);
+      && P.partCut([...box.querySelectorAll('pre, .out-line')], part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');
@@ -5886,6 +5890,7 @@
         entry.outMore = el('button', 'out-more');
         entry.outMore.type = 'button';
         entry.outMore.hidden = true;
+        if (OF) OF.holds(entry.outMore);
         /* Open in editor at the right of that button's line, on a Claude Code or OpenCode page, as the Claude Code panel's
            new look puts it under a long output: the whole output in an editor. */
         entry.outOpen = el('button', 'out-open', 'Open in editor');
@@ -13625,9 +13630,14 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        entry.outAll = true;
-        const declined = P.outcomeOf(AGENT, entry.item);
-        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        const show = (all) => {
+          entry.outAll = all;
+          const declined = P.outcomeOf(AGENT, entry.item);
+          showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        };
+        /* On a Claude Code page, under the whole output it is Show less, which folds the box again. */
+        if (OF) OF.press(entry, more, e.detail === 0, show, log);
+        else show(true);
       }
       return;
     }
