@@ -97,8 +97,10 @@ async function run(t) {
       if (check(!!onRow, `${name}: Tab from the typing goes to a button of the row`, await c.f.evaluate(readFocus))) {
         check(onRow.outline === 'solid' && onRow.width === '1px' && onRow.offset === '-2px', `${name}: its focus ring is 1px solid, 2px inside it`, onRow);
         check(onRow.edge !== typing.edge, `${name}: the box's edge leaves the mode's colour while the row has the focus`, { typing: typing.edge, row: onRow.edge });
-        await shot(`claude-footer-marks-0${tag === 'dark' ? 1 : 2}-${tag}`, { features: ['claude-footer-marks'], part: common.EDITOR,
-          expect: `${name}. A new Claude Code conversation, nothing sent. Under the message box, at the left a thin plus and a slash in a small box with round corners, drawn in thin lines of one weight, not font glyphs; at the right end the send button, a ${tag === 'dark' ? 'faint orange' : 'pale orange'} square holding an up arrow drawn in lines about 1.5px thick with a straight shaft and an open head, not a thin folded glyph. The first button of the row has a 1px ring drawn inside it, not around it, and the message box's edge is the plain grey of a box at rest, not orange. No red error card.` });
+        const opts = { features: ['claude-footer-marks'], part: common.EDITOR,
+          expect: `${name}. A new Claude Code conversation, nothing sent. Under the message box, at the left a thin plus and a slash in a small box with round corners, drawn in thin lines of one weight, not font glyphs; at the right end the send button, a ${tag === 'dark' ? 'faint orange' : 'pale orange'} square holding an up arrow drawn in lines about 1.5px thick with a straight shaft and an open head, not a thin folded glyph. The first button of the row has a 1px ring drawn inside it, not around it, and the message box's edge is the plain grey of a box at rest, not orange. No red error card.` };
+        if (tag === 'dark') await shot('claude-footer-marks-01-dark', opts);
+        else await shot('claude-footer-marks-02-light', opts);
       }
       await c.f.focus('#input', { timeout: 5000 });
       const back = await until(async () => { const v = await c.f.evaluate(readFocus); return v.id === 'input' ? v : null; }, 5000, 100);
