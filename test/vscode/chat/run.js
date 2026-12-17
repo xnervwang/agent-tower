@@ -4522,6 +4522,11 @@ async function main() {
        diff", in the row's quiet ink and, pointed at, the text's colour, in a dark, a light and both high contrast themes,
        on the stand-in claude program (lib/claude-count-fold.js). */
     if (!real && step('claude-count-fold')) await require('./lib/claude-count-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The context share and the model on a Claude Code call's and reply's lines: of the model's whole window, not the one
+       the program lowers to compact sooner, and the model without the [1m] mark where the pick resolves without it, in
+       the row's ink at the stamp's size and opacity, in a dark, a light and a high contrast theme, on the stand-in
+       claude program (lib/claude-figures-window.js). */
+    if (!real && step('claude-figures-window')) await require('./lib/claude-figures-window').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
