@@ -4803,6 +4803,15 @@ async function main() {
        without OUT, Request in 12px, and rows too narrow for their words wrapping them, in a dark, a light and a high
        contrast theme, on the stand-in claude program (lib/claude-call-box.js). */
     if (!real && step('claude-call-box')) await require('./lib/claude-call-box').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code reply's Copy and Bookmark (24px, 16px icon, no gap, 5px left of the words, quiet ink), its time line
+       at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
+       4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
+    if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
+    if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
+       stand-in program (lib/claude-ask-room.js). */
+    if (!real && step('claude-ask-room')) await require('./lib/claude-ask-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The marks on a Claude Code call's row: a failed command's exit code pill, its last output line in the error ink and
        its box's edge in high contrast, a wrapped command's arrows and a shell call's name before what it does, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-call-marks.js). */

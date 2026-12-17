@@ -197,6 +197,10 @@ const STYLES = Object.freeze([
   /* A Claude Code page's request card 6px over the message box, after chat.css, whose rules for the card's place, the
      bar's fade and the button to the latest message it replaces. */
   ['media', 'claude-card-gap.css'],
+  /* A Claude Code question's card over the message box: its room, its questions scrolling in their own box and the row
+     under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
+     questions it replaces there. */
+  ['media', 'claude-ask-room.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
@@ -217,6 +221,9 @@ const STYLES = Object.freeze([
   /* The room Copy and Bookmark keep under a Claude Code reply that is not the last one, after chat.css, whose rules for
      the reply's room and your message's it replaces there. */
   ['media', 'claude-reply-room.css'],
+  /* A Claude Code reply's image corner, its Copy and Bookmark and its time line, after chat.css and
+     claude-reply-room.css, whose rules for these parts it replaces there. */
+  ['media', 'claude-reply-tail.css'],
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
@@ -336,6 +343,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-box-cap.js'],
   /* After claude-command-cap.js, whose view it uses. */
   ['media', 'claude-perch.js'],
+  /* After claude-command-cap.js, whose view of a card it uses; chat.js reads it as window.ClaudeAskRoom. */
+  ['media', 'claude-ask-room.js'],
   ['media', 'claude-pointer-leads.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],
