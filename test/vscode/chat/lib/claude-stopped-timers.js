@@ -67,12 +67,12 @@ async function run(t) {
     await f.fill('#input', '[turn:claude-stopped-timers] schedule two reminders');
     await f.press('#input', 'Enter');
     const both = [[TIMERS.session.id, true], [TIMERS.durable.id, true]];
-    const armed = await until(async () => { const s = await scheduled(id); return same(s, both) ? s : null; }, 30000, 250);
+    const armed = await until(async () => { const s = await scheduled(id); return s && same([...s].sort(), [...both].sort()) ? s : null; }, 30000, 250);
     if (!check(!!armed, 'the turn\'s two scheduled prompts are on the Agent map, both to be delivered', await scheduled(id))) return;
     const cards = () => f.evaluate(readCards).catch(() => null);
     await f.fill('#input', '/tasks');
     await f.press('#input', 'Enter');
-    const shown = await until(async () => { const c = await cards(); return c && same(c.map((x) => x.slice(0, 2)), [[TIMERS.session.prompt, 'timer'], [TIMERS.durable.prompt, 'timer']]) ? c : null; }, 15000, 250);
+    const shown = await until(async () => { const c = await cards(); return c && same(c.map((x) => x.slice(0, 2)).sort(), [[TIMERS.durable.prompt, 'timer'], [TIMERS.session.prompt, 'timer']].sort()) ? c : null; }, 15000, 250);
     check(!!shown, '/tasks opens the map with both prompts, each with the orange timer dot', await cards());
 
     // ST3. Stop Background Conversations stops the host; the open page's map then has only the durable prompt, not
