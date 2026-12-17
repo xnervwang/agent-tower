@@ -785,11 +785,13 @@
 
   /* Whether a call's row has Open diff: an edit or a write it made, on a page other than Codex's, whose own turn has
      its change card; not while its permission request waits, when the Claude Code panel's row has no such button
-     until the request's card is folded (claude-row-waits.js opensDiff). A call that ended in an error has it only where
-     your answer ended it (Declined, Stopped, Interrupted: outcomeOf), as the panel's row of such a call keeps its change
-     and that button; one that failed changed nothing. */
+     until the request's card is folded (claude-row-waits.js opensDiff). An edit that ended in an error has it too, one
+     that failed as one your answer ended (Declined, Stopped, Interrupted: outcomeOf), as the panel's row of such an edit
+     keeps its change and that button, which opens what it asked to change; a write that ended in an error has it only
+     where your answer ended it, the panel's row of one that failed opening its text in an editor instead. */
   function opensDiff(item, agent) {
-    return agent !== 'Codex' && !!item && item.kind === 'tool' && (item.state !== 'error' || !!outcomeOf(agent, item)) && !item.permissionItem && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
+    return agent !== 'Codex' && !!item && item.kind === 'tool' && !item.permissionItem && !!item.change
+      && (item.change.kind === 'edit' || (item.change.kind === 'write' && (item.state !== 'error' || !!outcomeOf(agent, item))));
   }
 
   /* The pages a WebSearch call found, [{ title, url, host }], from the "Links: [...]" line Claude Code's search gives

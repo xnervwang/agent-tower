@@ -105,7 +105,7 @@ function editEnded(decision, result) {
 }
 const DECLINED_TEXT = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 
-test("on a Claude Code page an edit you declined or stopped keeps Open diff, as the panel's row of it does; one that failed has none", () => {
+test("on a Claude Code page an edit you declined or stopped keeps Open diff, as the panel's row of it does, and so does one that failed", () => {
   const declined = editEnded('deny', { isError: true, content: DECLINED_TEXT });
   assert.equal(declined.state, 'error', 'the call ended in an error');
   assert.equal(P.outcomeOf('Claude Code', declined).label, 'Declined');
@@ -116,7 +116,7 @@ test("on a Claude Code page an edit you declined or stopped keeps Open diff, as 
   assert.equal(P.opensDiff(stopped, 'Claude Code'), true, 'Open diff on the Stopped row');
   const failed = editEnded('allow', { isError: true, content: 'String to replace not found in file.' });
   assert.equal(P.outcomeOf('Claude Code', failed), null);
-  assert.equal(P.opensDiff(failed, 'Claude Code'), false, 'an edit that failed changed nothing');
+  assert.equal(P.opensDiff(failed, 'Claude Code'), true, 'an edit that failed opens what it asked to change');
 });
 
 test('the sheet comes after claude-row-look.css, whose placing of the button it adds to, and is for a Claude Code or OpenCode page only', () => {
