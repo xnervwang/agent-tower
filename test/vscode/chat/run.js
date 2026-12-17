@@ -4959,8 +4959,11 @@ async function main() {
        light theme, and Tab through the row in the order it is seen with the model's name over the buttons, on the
        stand-in claude program (lib/claude-footer-marks.js). */
     if (!real && step('claude-footer-marks')) await require('./lib/claude-footer-marks').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
-       at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
+    /* A Codex conversation's agent map pill for a paused and a blocked goal at widths from 262 to 786px: after the
+       context ring on the one line at 786, after it at the right end of the line under the row from 440 to 566, at the
+       right end of the model's line at 346 and 393, and on a line of its own under the buttons at 262; then the goal
+       cleared, its button's fill under the pointer read first, so that a later step starts without it
+       (lib/cx-goalpill.js). */
     if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex sub-agent that asks to run a command once its parent's turn is over: answered, the background agents panel
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs

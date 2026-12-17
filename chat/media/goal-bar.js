@@ -122,7 +122,8 @@
      bar it takes no top edge or corners and the room of Codex's row under another, 2px over it and 18px under it. The
      bar's room is Codex's row's:
      10px inside the edges, the target 8px before the words, which stand in a box 28px high that the figure is cut
-     short in too, 8px before the buttons, 24px each and 4px apart.
+     short in too, 8px before the buttons, 24px each and 4px apart. A button under the pointer takes the theme's list
+     hover fill, as Codex's ghost buttons take their hover fill from it in VS Code, and none while it is disabled.
      Goal achieved, at the end of a reply's row of buttons, is in the colour of descriptions after a rule of 8% of the
      text's colour, as Codex's row of actions draws it. Where the row has no room for it after the buttons it takes a
      line of its own under them, from the row's start, as Codex's row wraps: the room between the buttons and it is the
@@ -148,7 +149,7 @@
   border: none; border-radius: 10px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer;
   font-size: 14px; }
 .goal-bar button.codicon::before { font-size: 14px; }
-.goal-bar button:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent); }
+.goal-bar button:not(:disabled):hover { background: var(--vscode-list-hoverBackground); }
 .goal-bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .goal-bar button:disabled { opacity: 0.5; cursor: default; }
 .goal-bar button.codicon-loading { display: inline-flex; }
