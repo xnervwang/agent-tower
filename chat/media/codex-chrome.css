@@ -341,8 +341,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 /* The approval mode's menu as Codex's permissions dropdown draws it. The 8px blur keeps what it covers, such as the
    plan bar's capsules, from showing through sharp. Its edge is two 0.5px rings (Codex's ring-[0.5px] ring-border and
    shadow-xl-spread) over an extra large shadow, so that the menu stands off the page in light and high contrast themes
-   too. A mode's name and description wrap where the menu is narrow. Full access is in Codex's warning colour
-   (below). */
+   too. Full access is in Codex's warning colour (below). */
 .cx-pop.cx-modes {
   border: 0;
   border-radius: 16px;
@@ -364,7 +363,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   padding: 4px 8px;
 }
 /* Each mode's icon (codex-chrome.js MODE_MARKS) sits 11px in from the menu's edge and is dimmed to 75% until its row is
-   hovered or focused, as Codex dims its menu icons; a disabled row's icon stays dimmed. */
+   hovered or focused, as Codex dims its menu icons. */
 .cx-pop.cx-modes .cx-pop-mark {
   flex: none;
   display: inline-flex;
@@ -379,7 +378,6 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop.cx-modes .cx-pop-item:hover:not(:disabled) .cx-pop-mark, .cx-pop.cx-modes .cx-pop-item:focus-visible .cx-pop-mark {
   opacity: 1;
 }
-/* The mode in use is marked with Codex's checkmark (codex-chrome.js TICK_MARK), dimmed like the icon. */
 .cx-pop.cx-modes .cx-pop-tick {
   flex: none;
   display: inline-flex;
@@ -415,8 +413,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop.cx-modes .cx-pop-item.warn .cx-pop-desc {
   color: inherit;
 }
-/* Codex's warning colour is the theme's chart orange (VS Code's default for it is the minimap's find match colour),
-   mixed halfway with white in dark themes and to 52% with black in light ones, high contrast included. */
+/* Codex's warning colour is the theme's chart orange (VS Code's default for it is the minimap's find match colour). */
 body.vscode-dark .cx-pop.cx-modes .cx-pop-item.warn {
   color: color-mix(in srgb, var(--vscode-charts-orange, #d18616) 50%, white);
 }
@@ -579,9 +576,8 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
 }
 
 /* The approval mode's button, in the place of the Claude Code panel's mode picker (chat.css .mode-pick), drawn as
-   Codex's permissions button: a pill with a transparent 1px border and a fill only on hover. It shows the mode's name
-   when the row has room for all of it and Codex's footer would show it at this width; otherwise it shows only Codex's
-   icon for the mode (below) and is 30px wide. The select it stands for is hidden. */
+   Codex's permissions button: a pill with a transparent 1px border and a fill only on hover. The select it stands for
+   is hidden. */
 .cx-mode {
   flex: 0 1 auto;
   min-width: 0;
@@ -720,9 +716,9 @@ body.cx-chrome #tools > .goal-chip > .goal-off > .codicon {
 body.cx-chrome #tools[data-cx-icons~="plan"] > .goal-chip > .goal-chip-text {
   display: none;
 }
-/* Like Codex's, the message box's placeholder stays on one line and ends in an ellipsis. The page draws it as a layer
-   over the empty box (codex-chrome.js paintHint), where the box's text starts. A textarea cannot truncate its own
-   placeholder, so that one is made transparent and kept for screen readers. */
+/* The page draws the message box's placeholder as a layer over the empty box (codex-chrome.js paintHint), where the
+   box's text starts. A textarea cannot truncate its own placeholder, so that one is made transparent and kept for
+   screen readers. */
 body.cx-chrome .cx-input-hint {
   display: none;
 }
@@ -751,8 +747,7 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   white-space: nowrap;
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
-   permissions and Plan buttons, the approval mode and Plan (or Goal, which takes Plan's place) show only their icons,
-   the approval mode showing Codex's icon for it. */
+   permissions and Plan buttons, the approval mode and Plan (or Goal, which takes Plan's place) show only their icons. */
 @container tools (max-width: 440px) {
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
@@ -774,8 +769,6 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
     display: none;
   }
 }
-/* At that width, as when its label is hidden for lack of room (data-cx-icons, below), IDE context is a 28px icon
-   button. */
 @container tools (max-width: 325px) {
   body.cx-chrome #tools #ideCtx {
     justify-content: center;

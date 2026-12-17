@@ -69,7 +69,6 @@ body {
   justify-content: center;
   padding: 0;
 }
-/* A section's button clips its icon and name when it is too narrow for them. */
 .nav-item {
   overflow: hidden;
 }
@@ -108,7 +107,6 @@ body {
   gap: 16px;
   margin-bottom: 24px;
 }
-/* A one-word title wider than a narrow column, such as Personalization, breaks so that it stays inside the page. */
 h1 {
   margin: 0 0 4px;
   font-size: 1.85em;
@@ -158,7 +156,7 @@ h1 {
   color: var(--vscode-dropdown-foreground);
   font: inherit;
 }
-/* A group's name and its buttons, which go under it where the column has no room for them beside it. */
+/* A group's name and its buttons; the buttons go under the name when the column has no room beside it. */
 .group-head {
   display: flex;
   flex-wrap: wrap;
@@ -229,7 +227,6 @@ h1 {
 .row-desc.warn {
   color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
 }
-/* A row's buttons sit on one line, which wraps when the row is too narrow for them. */
 .row-ctrl {
   position: relative;
   flex: none;
@@ -467,7 +464,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   white-space: nowrap;
 }
 
-/* General's choices: two or three side by side, or a list; side by side ones wrap where the row is narrower. */
+/* General's choices: two or three side by side, which wrap where the row is narrower, or a list. */
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
@@ -512,7 +509,6 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* In a narrow page the choices menu is kept 40px narrower than the page. */
 .menu.choices {
   min-width: min(220px, 100vw - 40px);
   max-width: min(320px, 100vw - 40px);

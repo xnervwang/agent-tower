@@ -121,8 +121,7 @@
   const needsReview = (h) => !!h && !h.isManaged && (h.trustStatus === 'untrusted' || h.trustStatus === 'modified');
   const reviewReason = (h) => (h.trustStatus === 'modified' ? 'Hook changed since last trusted' : h.trustStatus === 'untrusted' ? 'New hook' : '');
 
-  /* Which layer of Codex's configuration a hook's source belongs to, as Codex's settings page groups hooks: a plugin's,
-     the user's, the admin's (the system's and the managed ones), a project's, the session's flags, or unknown. */
+  /* Which layer of Codex's configuration a hook's source belongs to, as Codex's settings page groups hooks. */
   const HOOK_LAYERS = Object.freeze({ plugin: 'plugin', user: 'user', admin: 'admin', system: 'admin', mdm: 'admin', cloudRequirements: 'admin',
     cloudManagedConfig: 'admin', legacyManagedConfigFile: 'admin', legacyManagedConfigMdm: 'admin', project: 'project', sessionFlags: 'sessionFlags',
     unknown: 'unknown' });
@@ -133,7 +132,6 @@
     const layers = new Set((Array.isArray(sources) ? sources : []).filter((x) => typeof x === 'string' && x).map(layerOf));
     return layers.size === 1 ? [...layers][0] : '';
   }
-  /* A hook's layer, from its source (layerOf), except that a plugin's hook is always in the plugin layer. */
   const hookLayer = (h) => (h && (h.pluginId || h.source === 'plugin') ? 'plugin' : layerOf(h && h.source));
 
   /* The hooks by where they come from, in Codex's order: each plugin's, the user's config, the projects', the rest. */

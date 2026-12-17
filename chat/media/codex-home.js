@@ -78,14 +78,11 @@
   const MAX_PICKED = 50;
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings' }, { id: 'shortcuts', label: 'Keyboard shortcuts' }]);
   const PLACEHOLDER = 'Do anything';
-  /* Codex's icon for the approval mode, which shows in place of its name when the toolbar has no room for text, the
-     same icon a conversation's page uses (codex-chrome.js modeButtonMark): a hand for Ask for approval and the icon of
-     its menu row for each other mode. */
+  /* Codex's icon for the approval mode, which shows in place of its name when the toolbar has no room for text: a hand
+     for Ask for approval and the icon of its menu row for each other mode. */
   const modeMark = (mode) => chromeOf().modeButtonMark(mode);
-  /* These rules copy the approval menu's look from codex-chrome.css (.cx-pop.cx-modes): Codex's icon for each mode and
-     its check for the one in use, both dimmed until the row is hovered or focused, a row Codex rules out greyed, and
-     Full access in Codex's warning colour. The sidebar's page draws the rest of its menus
-     (chat/src/host/chat-sidebar.js); these rules go into it with the first such menu (modesStyle). */
+  /* These rules copy the approval menu's look from codex-chrome.css (.cx-pop.cx-modes). The sidebar's page draws the
+     rest of its menus (chat/src/host/chat-sidebar.js); these rules go into it with the first such menu (modesStyle). */
   const MODES_STYLE = [
     '.home-pop.home-modes .home-item { gap: 5px; align-items: center; }',
     '.home-pop.home-modes .home-item:disabled { opacity: 0.55; cursor: default; }',
@@ -1116,7 +1113,6 @@
     gear.addEventListener('click', () => openList(gear, SETTINGS_ROWS, (r) => api.postMessage({ type: 'homeSettings', id: r.id })));
     addBtn.addEventListener('click', openPlus);
     /* Full access only once Codex's dialog is confirmed, as its composer asks on the home page too. */
-    /* The approval menu's rows as codex-chrome.js approvalRows builds them for a conversation's page. */
     const modeRows = () => CH.approvalRows((H.codex && H.codex.modes) || [], H.mode)
       .map((r) => ({ id: r.value, label: r.name, description: r.description, current: r.current, mark: r.mark, tick: r.tick, warn: r.warn, disabled: r.disabled }));
     modeBtn.addEventListener('click', () => { modesStyle(); openList(modeBtn, modeRows(),

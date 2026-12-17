@@ -315,8 +315,7 @@ body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
   font-size: 10px;
 }
 /* The paste's card over the message box takes the look of Codex's panel's attachment card, as a selection's card
-   does. Its × shows only on hover or focus (always on a device that cannot hover) and lets clicks through until it
-   shows. Once the paste's file is written a click opens it, and on hover the card turns a shade lighter. */
+   does. Once the paste's file is written a click opens it, and on hover the card turns a shade lighter. */
 body[data-agent="Codex"] #attachments .att-card.att-paste {
   position: relative;
   gap: 10px;
@@ -340,7 +339,8 @@ body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon {
   color: var(--vscode-descriptionForeground, var(--muted));
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 92%, #000);
 }
-/* The mark is Codex's pasted text, drawn over the card's codicon: four corners round two lines, its 20px frame at 24px. */
+/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon, its 20px frame drawn at
+   24px. */
 body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon-note::before {
   content: '';
   display: block;
@@ -653,8 +653,7 @@ body[data-agent="Codex"] .msg.user .cx-reply-q {
 
 /* Replies' tables follow Codex's page (its Markdown table wrapper and table): at least as wide as the reply, a wider
    one scrolling in its box (chat.js wrapTables), with no border, rounded corners or fill, a stronger line under the
-   head and a light one between rows, and the head in the table's text size. The cell padding is Codex's, in em so that
-   it follows the text size. */
+   head and a light one between rows, and the head in the table's text size. */
 body[data-agent="Codex"] .md .md-table > .table-scroll > table {
   display: table;
   width: fit-content;
