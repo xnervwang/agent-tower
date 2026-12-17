@@ -86,7 +86,7 @@ test('a Codex conversation\'s meter box opens after the pointer rests 300 ms, en
   assert.match(PAGE, /const CTX_OPEN_MS = 300;/);
   assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ openCtxBox\(false\); return; \}[\s\S]{0,200}ctxOpenTimer = setTimeout\(\(\) => \{ ctxOpenTimer = 0; if \(ring\.matches\(':hover'\)\) openCtxBox\(false\); \}, CTX_OPEN_MS\);/);
   assert.match(PAGE, /ring\.addEventListener\('mouseleave', \(\) => \{ clearTimeout\(ctxOpenTimer\); ctxOpenTimer = 0; leaveCtxBox\(\); \}\);/);
-  assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, \$\('composer'\)\.getBoundingClientRect\(\)\.top - 7\);\n\s*ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - over\)\}px`;\n\s*const left = codex \? r\.right - d\.left - ctxBox\.offsetWidth : r\.left - d\.left;/);
+  assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, c\.top - \(window\.innerWidth < 340 \? 6 : 8\)\);\n\s*ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - over\)\}px`;\n\s*if \(codex\) \{\n\s*ctxBox\.style\.left = `\$\{Math\.round\(Math\.max\(0, Math\.min\(r\.right - d\.left - ctxBox\.offsetWidth, d\.width - ctxBox\.offsetWidth\)\)\)\}px`;/);
   assert.match(PAGE, /const METER_INFO_MS = AGENT === 'Codex' \? 15000 : 30000;/);
 });
 

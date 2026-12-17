@@ -132,3 +132,36 @@ test('the box over the ring starts at the message box in a view under 520px and 
   assert.match(body, /Math\.max\(8, tip \+ Math\.min\(286, d\.width\) - ctxBox\.offsetWidth\)/);
   assert.match(body, /c\.top - \(window\.innerWidth < 340 \? 6 : 8\)/);
 });
+
+test('Status adds no section of MCP servers where a section of the program\'s already has a row of them', () => {
+  const X = require('../../media/claude-extras.js');
+  const mcpServers = [{ name: 'ledger', status: 'connected', scope: 'user', tools: 2 }];
+  const env = { title: 'Environment', rows: [{ label: 'Model', value: 'opus' }, { label: 'MCP servers', value: '1 connected · /mcp' }] };
+  assert.deepEqual(X.statusSections({ sections: [env], mcpServers }).map((s) => s.title), ['Environment'], 'only the program\'s line, as the panel\'s Status has it');
+  assert.deepEqual(X.statusSections({ sections: [{ title: 'Session', rows: [{ label: 'cwd', value: '/w' }] }], mcpServers }).map((s) => s.title), ['Session', 'MCP servers'], 'still added where the program says nothing of them');
+});
+
+test('MCP servers\' list: headings in the chat\'s size at 600, names from the same edge, a dot or a crossed circle, a "›"', () => {
+  const head = rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-scope`);
+  assert.deepEqual([head['font-size'], head['font-weight'], head.color], ['var(--vscode-chat-font-size, 13px)', '600', 'var(--at-ink-strong)']);
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-row`)['padding-inline'], '0');
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-row::after`).content, '"\\203A" / ""');
+  const dot = rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-badge[data-state="connected"] > .cl-mcp-badge-mark`);
+  assert.deepEqual([dot.width, dot.height, dot['border-radius']], ['6px', '6px', '50%']);
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-badge[data-state="failed"] > .cl-mcp-badge-mark`).mask, 'var(--cl-sign-error) center / contain no-repeat');
+  assert.match(rule(EX, `${SCOPE}.cl-mcp-box`)['--cl-sign-error'], /^url\("data:image\/svg\+xml,/);
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-badge`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)');
+});
+
+test('a server\'s page: the title 2px over the chat\'s size, Scope\'s value beside its name, Remove at the right end, its error under the buttons', () => {
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-step-title`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) + 2px)');
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-facts`)['grid-template-columns'], 'max-content minmax(0, 1fr)');
+  const remove = rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-detail-actions > .cl-mcp-remove`);
+  assert.deepEqual([remove['margin-left'], remove.color], ['auto', 'var(--at-quiet-button-text)']);
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle::after`).content, '" \\2304" / ""');
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-tool`)['line-height'], '1.6');
+  const src = read('claude-extras.js');
+  const at = src.indexOf('function drawMcpServer(');
+  const body = src.slice(at, src.indexOf('\n    }\n', at));
+  assert.ok(body.indexOf('if (error) out.push(error);') > body.indexOf('if (acts.childNodes.length) out.push(acts);'), 'the error comes after the buttons');
+});

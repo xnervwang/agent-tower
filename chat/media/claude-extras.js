@@ -169,8 +169,10 @@
       title: str(s.title), rows: s.rows.filter((r) => r && r.label).map((r) => ({ label: STATUS_LABELS[r.label] || str(r.label), value: str(r.value) })),
     }));
     const mcp = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
-    /* Not a second time where the program's own sections have its MCP servers. */
-    if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title))) {
+    /* Not a second time where the program's own sections have its MCP servers: a section of them, or a row of them in
+       another section (Environment's "MCP servers  1 connected · /mcp"), which is all Claude Code's panel shows of
+       them in Status; what is done to a server is on /mcp's pages. */
+    if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title) || x.rows.some((r) => /^MCP\b/i.test(r.label)))) {
       out.push({ title: 'MCP servers', rows: mcp.map((m) => ({
         label: str(m.name),
         value: [MCP_STATES[m.status] || str(m.status), m.scope ? str(m.scope) : '', Number(m.tools) > 0 ? plural(Number(m.tools), 'tool') : '', m.error ? str(m.error) : ''].filter(Boolean).join(' · '),
@@ -2797,7 +2799,8 @@
     function drawMcpServer(d, v, s) {
       const out = [stepHead(bidiSafe(mcpShownName(s)), () => { if (!v.busy) { mcpBack(v); paintDialog(); } }, !!v.busy)];
       out.push(...mcpLines(v, s));
-      if (!(dialog.mcpResult && dialog.mcpResult.warn && v.errorAt !== 'reading') && s.error) out.push(el('div', 'cl-dialog-message warn cl-mcp-error', bidiSafe(mcpErrorLine(s.error))));
+      /* Its error under its buttons, in the box with a crossed circle the panel's new look draws a failure in. */
+      const error = !(dialog.mcpResult && dialog.mcpResult.warn && v.errorAt !== 'reading') && s.error ? el('div', 'cl-dialog-message warn cl-mcp-error', bidiSafe(mcpErrorLine(s.error))) : null;
       const head = el('div', 'cl-mcp-detail-head');
       head.append(mcpBadge(s));
       out.push(head);
@@ -2825,6 +2828,7 @@
       /* A plugin's server comes and goes with its plugin, not from a scope's settings. */
       if (d.mcpRemove === true && MCP_REMOVABLE.includes(s.scope) && s.source !== 'plugin' && !waiting) acts.append(mcpRemoveOf(v, s));
       if (acts.childNodes.length) out.push(acts);
+      if (error) out.push(error);
       if (s.status === 'connected' && s.tools.length) {
         const t = button('cl-text-btn cl-mcp-tools-toggle', `Tools (${s.tools.length})`, () => { v.toolsOpen = !v.toolsOpen; paintDialog(); });
         t.setAttribute('aria-expanded', v.toolsOpen ? 'true' : 'false');

@@ -1817,9 +1817,8 @@ body:not([data-agent="Codex"]) .cl-usage-counts > span {
   white-space: nowrap;
 }
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
-  margin-bottom: 12px;
+  margin-bottom: 0;
   padding-block: 24px;
-  border-bottom: 1px solid var(--at-hairline);
   color: var(--at-ink-quiet);
   text-align: center;
 }
@@ -1838,8 +1837,133 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add:h
   background: var(--at-fill-hover);
   text-decoration: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add) {
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add, .cl-text-btn.cl-mcp-tools-toggle) {
   text-decoration: underline;
+}
+/* The list of servers as the panel's new look draws it: each scope's heading in the chat's size at 600 in the strong
+   ink, the names under it from the same edge in the strong ink, a server's state at the row's end in the quiet ink a
+   step smaller after a mark of it, then a "›"; no fill under the pointer; a hairline 12px over Learn more on every
+   page of the dialog, under No MCP servers configured too. The marks: a
+   green dot for a connected server, the panel's crossed circle in its error mark for a failed one (whose word is in
+   the error's ink); the mark's own character stays for what reads the page. */
+body:not([data-agent="Codex"]) .cl-mcp-box {
+  --cl-sign-error: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.377'/%3E%3Cpath d='M5.947 5.95L10.053 10.05M10.053 5.95L5.947 10.05'/%3E%3C/svg%3E");
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-scope {
+  color: var(--at-ink-strong);
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row {
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row:hover {
+  background: none;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row > .cl-mcp-name {
+  color: var(--at-ink-strong);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row > .cl-mcp-badge {
+  margin-left: auto;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row::after {
+  content: "\203A" / "";
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge {
+  gap: 6px;
+  color: var(--at-ink-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="failed"] {
+  color: var(--cc-error-text, var(--vscode-errorForeground));
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge:is([data-state="connected"], [data-state="failed"]) > .cl-mcp-badge-mark {
+  flex: none;
+  overflow: hidden;
+  font-size: 0;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="connected"] > .cl-mcp-badge-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cc-success-mark, var(--ok));
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="failed"] > .cl-mcp-badge-mark {
+  width: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  height: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  background: var(--cc-error-mark, var(--vscode-errorForeground));
+  mask: var(--cl-sign-error) center / contain no-repeat;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--at-hairline);
+}
+/* A server's page as the panel's new look draws it: its name 2px over the chat's size; Scope's value right after its
+   name with the words about it a step smaller beside it, or under it where there is no room; Reconnect and Disable at
+   the left and Remove at the right end, all three the same quiet buttons, none filled under the pointer; its error
+   under them in a box of the error's mark with the crossed circle; Tools (N) in the quiet ink with a "⌄", the tools'
+   names in the reading ink on lines 1.6 high. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-step-title {
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts > .cl-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts .cl-help {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-actions.cl-mcp-detail-actions {
+  flex-wrap: wrap;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-detail-actions > .cl-mcp-remove {
+  margin-left: auto;
+  border-color: var(--at-quiet-button-border);
+  background: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-detail-actions > .cl-action:not(.primary):hover:not(:disabled) {
+  background: var(--at-quiet-button-fill);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error {
+  position: relative;
+  margin: 0 0 12px;
+  padding: 8px 10px 8px calc(var(--vscode-chat-font-size, 13px) + 20px);
+  border: 1px solid color-mix(in srgb, var(--cc-error-mark, var(--vscode-errorForeground)) 50%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cc-error-mark, var(--vscode-errorForeground)) 12%, transparent);
+  color: var(--at-ink-read);
+  line-height: 1.45;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  width: calc(var(--vscode-chat-font-size, 13px) + 3px);
+  height: calc(var(--vscode-chat-font-size, 13px) + 3px);
+  background: var(--cc-error-mark, var(--vscode-errorForeground));
+  mask: var(--cl-sign-error) center / contain no-repeat;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle {
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle::after {
+  content: " \2304" / "";
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool {
+  line-height: 1.6;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool-name {
+  color: var(--at-ink-read);
 }
 .cl-mcp-list {
   display: flex;

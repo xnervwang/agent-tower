@@ -45,6 +45,23 @@ function readMcp() {
     actions: [...box.querySelectorAll('.cl-mcp-detail-actions button')].map(text),
     tools: [...box.querySelectorAll('.cl-mcp-tool')].map(text),
     text: text(box),
+    /* How the panel's new look draws the list and a server's page: a scope's heading's size and weight, the first
+       name's offset from that heading, the connected dot, and how far Remove ends from the buttons' right end. */
+    look: (() => {
+      const head = box.querySelector('.cl-mcp-scope');
+      const name = box.querySelector('.cl-mcp-row .cl-mcp-name');
+      const dot = box.querySelector('.cl-mcp-badge[data-state="connected"] > .cl-mcp-badge-mark');
+      const acts = box.querySelector('.cl-mcp-detail-actions');
+      const remove = box.querySelector('.cl-mcp-detail-actions > .cl-mcp-remove');
+      return {
+        chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+        headSize: head ? parseFloat(getComputedStyle(head).fontSize) : 0,
+        headWeight: head ? Number(getComputedStyle(head).fontWeight) : 0,
+        nameOff: head && name ? name.getBoundingClientRect().left - head.getBoundingClientRect().left : null,
+        dot: dot ? { width: dot.getBoundingClientRect().width, height: dot.getBoundingClientRect().height, radius: getComputedStyle(dot).borderTopLeftRadius } : null,
+        removeGap: acts && remove ? acts.getBoundingClientRect().right - remove.getBoundingClientRect().right : null,
+      };
+    })(),
   };
 }
 
@@ -82,8 +99,12 @@ async function run(t) {
     check(!!list.filter && list.filter.placeholder === 'Filter servers…' && list.filter.focused, 'Filter servers… is over the list, with the keyboard in it', list.filter);
     check(!list.groups.some((g) => g.rows.some((r) => r.name === 'claude-vscode')) && !/claude-vscode/.test(list.text),
       "the editor's server the engine gives the program itself (claude-vscode) is not listed", list.text.slice(0, 600));
+    const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 0.5;
+    check(near(list.look.headSize, list.look.chat) && list.look.headWeight >= 600, 'a scope\'s heading is in the chat\'s size at 600, as the panel\'s new look draws it', list.look);
+    check(near(list.look.nameOff, 0), 'a server\'s name starts at the same edge as its scope\'s heading', list.look);
+    check(!!list.look.dot && near(list.look.dot.width, 6) && near(list.look.dot.height, 6) && list.look.dot.radius === '50%', 'a connected server\'s mark is a round dot 6px wide', list.look.dot);
     await shot('t1-menu-mcp-01-list', { features: ['claude-mcp-dialog'], part: EDITOR,
-      expect: 'A Claude Code chat tab with a dialog near its top titled "MCP servers", with "+ Add server" and a close button at the right of the title. Under the title a box "Filter servers…" with a blue focus border, then the small bold headings "Project (1)" over the row "docs" with a green "✓ Connected" at its right, "Local (1)" over "tracker" with a yellow "⚠ Needs sign-in", "User (1)" over "builds" with a red "✗ Failed", and "claude.ai" over a blue "Show unused (2)" link; no row named "claude-vscode". "Learn more about MCP" in blue at the bottom. The page behind it is dimmed.' });
+      expect: 'A Claude Code chat tab with a dialog near its top titled "MCP servers", with "+ Add server" and a close button at the right of the title. Under the title a box "Filter servers…" with a blue focus border, then bold headings in the usual text size, "Project (1)" over the row "docs" starting at the same left edge, with a small green dot and a grey "Connected" then a "›" at its right, "Local (1)" over "tracker" with "⚠ Needs sign-in", "User (1)" over "builds" with a red crossed circle and a red "Failed", and "claude.ai" over a blue "Show unused (2)" link; no row named "claude-vscode". A thin line over "Learn more about MCP" at the bottom. The page behind it is dimmed.' });
 
     // TC2. The filter.
     await f.fill('.cl-mcp-filter', 'zzz');
@@ -108,10 +129,11 @@ async function run(t) {
     const scope = (page2.facts || []).find((x) => x.label === 'Scope');
     check(!!scope && /^Project\b/.test(scope.value) && /Shared via \.mcp\.json in this project/.test(scope.value), 'its scope is Project, "Shared via .mcp.json in this project"', page2.facts);
     check(['Reconnect', 'Disable'].every((a) => (page2.actions || []).includes(a)), 'its buttons have Reconnect and Disable', page2.actions);
+    check(!!page2.look && near(page2.look.removeGap, 0), 'Remove is at the right end of the buttons\' row, as the panel\'s new look puts it', page2.look);
     check((page2.tools || []).length === 2 && /search_pages.*read-only/.test(page2.tools[0]) && /delete_page.*destructive/.test(page2.tools[1]),
       'its two tools are listed open, search_pages read-only and delete_page destructive', page2.tools);
     await shot('t1-menu-mcp-02-server', { features: ['claude-mcp-dialog'], part: EDITOR,
-      expect: 'The same dialog now showing the page of the server docs: in its title bar a back arrow, "docs" in bold and the close button; under it a green "✓ Connected", then the label "Scope" with "Project" and the grey words "Shared via .mcp.json in this project" at the right, the buttons "Reconnect", "Disable" and a red "Remove", a blue "Tools (2)" over "search_pages" with a grey "read-only" tag and "delete_page" with a red "destructive" tag, and "Learn more about MCP" at the bottom. No filter box and no list of servers.' });
+      expect: 'The same dialog now showing the page of the server docs: in its title bar a back arrow, "docs" in bold and the close button; under it a small green dot and a grey "Connected", then the label "Scope" with "Project" right after it and the smaller grey words "Shared via .mcp.json in this project" beside it, the buttons "Reconnect" and "Disable" at the left and "Remove" at the right end, all three alike with a grey edge and no red, a grey "Tools (2) ⌄" over "search_pages" with a grey "read-only" tag and "delete_page" with a red "destructive" tag, and "Learn more about MCP" under a thin line at the bottom. No filter box and no list of servers.' });
 
     // TC4. Esc goes back to the list, then closes the dialog.
     await t.page.keyboard.press('Escape');
