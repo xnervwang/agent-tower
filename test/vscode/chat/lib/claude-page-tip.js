@@ -127,6 +127,11 @@ function readTip(sel) {
 /* In the page: the answer `sel` is in, its arrow, and the fold button, as the pointer leaves them. */
 function readParts() {
   const s = (e) => (e ? getComputedStyle(e) : null);
+  /* The fill the button stands on: the first one of its own over the page under it. */
+  const underOf = (e) => {
+    for (let n = e.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; }
+    return 'rgba(0, 0, 0, 0)';
+  };
   const place = [...document.querySelectorAll('.permission:not(.settled) .perm-actions > button[data-decision] .perm-place-at > .perm-place')].pop();
   const answer = place ? place.closest('button') : null;
   const arrow = answer ? answer.querySelector(':scope > .perm-more') : null;
@@ -134,7 +139,8 @@ function readParts() {
   const probe = (c) => { const p = document.createElement('div'); p.style.color = getComputedStyle(arrow).color; p.style.backgroundColor = c; document.body.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v; };
   const accent = (() => { const p = document.createElement('div'); p.style.color = 'var(--at-accent)'; document.body.append(p); const v = getComputedStyle(p).color; p.remove(); return v; })();
   return { answer: answer ? { bg: s(answer).backgroundColor } : null, arrow: arrow ? { bg: s(arrow).backgroundColor, lit: probe('color-mix(in srgb, currentColor 12%, transparent)') } : null,
-    fold: fold ? { bg: s(fold).backgroundColor, outline: `${s(fold).outlineWidth} ${s(fold).outlineStyle}`, outlineColor: s(fold).outlineColor, offset: s(fold).outlineOffset, over: fold.matches(':hover') } : null,
+    fold: fold ? { bg: s(fold).backgroundColor, outline: `${s(fold).outlineWidth} ${s(fold).outlineStyle}`, outlineColor: s(fold).outlineColor, offset: s(fold).outlineOffset, over: fold.matches(':hover'),
+      under: underOf(fold), raised: (() => { const p = document.createElement('div'); p.style.backgroundColor = 'var(--at-raised)'; fold.parentElement.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v; })() } : null,
     accent };
 }
 
@@ -294,8 +300,9 @@ async function run(t) {
     await pointerAway(page, c.f, until);
     await c.f.locator(FOLD).last().hover();
     const hc = await until(async () => { const x = await c.f.evaluate(readParts); return x.fold && x.fold.over ? x : null; }, 5000, 50) || await c.f.evaluate(readParts);
-    check(!!hc.fold && hc.fold.outline === '1px dashed' && hc.fold.outlineColor === hc.accent && hc.fold.offset === '-1px' && hc.fold.bg === 'rgba(0, 0, 0, 0)',
-      `Default High Contrast: the fold button under the pointer ringed by a dashed 1px line of the accent 1px inside it, with no fill (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor}`})`, hc);
+    /* No fill to be seen: none, or the very fill it stands on, the card's raised black (claude-card-states.css). */
+    check(!!hc.fold && hc.fold.outline === '1px dashed' && hc.fold.outlineColor === hc.accent && hc.fold.offset === '-1px' && (hc.fold.bg === 'rgba(0, 0, 0, 0)' || hc.fold.bg === hc.fold.under || hc.fold.bg === hc.fold.raised),
+      `Default High Contrast: the fold button under the pointer ringed by a dashed 1px line of the accent 1px inside it, with no fill of its own (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor}`})`, hc);
     const hcTip = await tipOf(c.f, FOLD);
     looks(hcTip, 'Default High Contrast: the fold button\'s tip');
     await shot('claude-page-tip-07-fold-hc', { features: ['claude-page-tip'], part: common.EDITOR,

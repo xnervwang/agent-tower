@@ -168,6 +168,8 @@ test('the mode menu\'s head, keys and rows are laid out as the panel\'s, the mod
     'each row 5px in from the menu\'s sides, 7px inside it, 8px between its parts, corners of 4px');
   assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row > :first-child \{\n\s*margin-inline: 2px;\n\}/, 'the icon in a 20px place');
   assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row\.current \.menu-desc \{\n\s*margin-inline-end: -24px;\n\}/, 'the line under the check: its 16px and the 8px gap');
+  assert.equal((inks.match(/\.mode-menu \.mode-row\.current \.menu-desc \{[^}]*margin/g) || []).length, 1,
+    'no other margin for that line, which would take it past the row\'s padding');
   assert.match(PAGE, /row\.append\(modeIcon\(m\.value\), words, \.\.\.\(m\.value === modeSelect\.value \? \[drawnCheck\(\)\] : \[\]\)\);/, 'the model menu\'s drawn check');
   assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row > \.model-check \{[^}]*width: 16px;[^}]*height: 16px;[^}]*color: var\(--cc-menu-strong\);/);
 });

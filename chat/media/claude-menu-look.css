@@ -128,10 +128,14 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu
 }
 /* The / and @ lists fade 16px at an end they can still scroll past, as the panel's menus fade (and as the model list
    does, claude-look.css): a layer of the list's own fill at either end, faded through a mask and shown by the list's
-   scroll position; none in a high contrast theme, none while the list does not scroll. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]::before,
+   scroll position; none in a high contrast theme, none while the list does not scroll. Under the / button's field
+   (claude-command-filter.css) the list scrolls and the menu does not: the layers are the list's, as the menu's would
+   be items of its column, shrunk while their -16px margins are not, pulling the field up out of the menu. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::before,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::before,
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::before,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]::after,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::after,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::after,
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::after {
   content: "";
   position: sticky;
@@ -147,14 +151,16 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]:
   animation-fill-mode: none;
   animation-timeline: scroll(nearest);
 }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]::before,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::before,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::before,
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::before {
   top: 0;
   margin-bottom: -16px;
   mask-image: linear-gradient(black, transparent);
   animation-range: 1px calc(100% + 1px);
 }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]::after,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::after,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::after,
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::after {
   bottom: 0;
   margin-top: -16px;
