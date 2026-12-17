@@ -75,6 +75,9 @@ async function run(t) {
   const c = await common.open(t, 'prose');
   if (!c) return;
   const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 0.5;
+  /* The look's picture, its name written out for each theme. */
+  const take = (key, opts) => (key === 'dark' ? shot('claude-reply-prose-dark', opts)
+    : key === 'light' ? shot('claude-reply-prose-light', opts) : shot('claude-reply-prose-hc', opts));
   try {
     await theme('Default Dark Modern');
     await c.send('[turn:claude-reply-prose]');
@@ -101,7 +104,7 @@ async function run(t) {
       check(!!r.pre && near(r.pre.edge, r.hair) && r.pre.style === 'solid' && near(r.pre.padLeft, 10), `${name}: a code block has a 1px edge and its code 10px in`, r.pre);
       check(!!r.copy && near(r.copy.top, 3) && near(r.copy.right, 6) && r.copy.name === 'Copy code to clipboard' && r.copy.color === r.primary, `${name}: the copy button 3px down and 6px in, in the panel's text colour, named Copy code to clipboard`, r.copy);
       await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'start' }); });
-      await shot(`claude-reply-prose-${key}`, { features: ['claude-reply-prose'], part: common.EDITOR,
+      await take(key, { features: ['claude-reply-prose'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name} with one reply: three headings, "Prose heading one" largest, "Prose heading two" smaller, "Prose heading three" a little larger than the text, all semi-bold and a touch brighter (darker in a light theme) than the text, close together; a paragraph with "strong words" in semi-bold, "inline code" in a small rounded fill and "a link" in the link colour${key === 'hc' ? ' underlined' : ' with no underline'}, followed by an arrow-out-of-a-box mark; a bulleted list a little under it with a nested item, a numbered list, a small table in a rounded box, a code block in a rounded box with a thin edge${key === 'light' ? '' : key === 'hc' ? ' in the contrast colour' : ' that may be hard to see'}, "Python" at its top left and "print("PROSE-CODE")" under it, then the line "${LAST_LINE}". No heading as large as twice the text, no gap between blocks taller than a line, no red error card.` });
     }
   } finally {
