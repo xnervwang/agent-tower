@@ -235,6 +235,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
   if (label) change({ type: 'label', label });
   change({ type: 'since', since: now() });
 
+  const stamped = (op, at) => (Number.isFinite(at) && at > 0 ? Object.assign(op, { at }) : op);
   const keysOf = (list) => [...new Set((list || []).map((x) => (Array.isArray(x) ? storeKey(x[0], x[1]) : storeKeyOf(String(x)))))];
 
   return {
@@ -242,9 +243,12 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     record(sourceId, sessionId) {
       const r = read().s[storeKey(sourceId, sessionId)] || {};
       const v = (f, i = 0, d = null) => (Array.isArray(r[f]) ? r[f][i] : d);
-      /* `archiveSetAt`: when it was last archived or unarchived, 0 when neither has happened. */
-      return { group: v('g'), archived: !!v('a'), archivedAt: v('a') ? v('a', 1, 0) : 0, archiveSetAt: Array.isArray(r.a) ? +r.a[r.a.length - 1] || 0 : 0,
-        pinned: !!v('p'), color: v('c'), seenAt: +r.r || 0, unreadMark: !!v('u'), temp: tempOf(v('t')) };
+      /* `archiveSetAt`: when it was last archived or unarchived, 0 when neither has happened; `setAt` the same for the
+         group, the pin and the colour, 0 for a field never set, even to nothing. */
+      const at = (f) => (Array.isArray(r[f]) ? +r[f][r[f].length - 1] || 0 : 0);
+      return { group: v('g'), archived: !!v('a'), archivedAt: v('a') ? v('a', 1, 0) : 0, archiveSetAt: at('a'),
+        pinned: !!v('p'), color: v('c'), seenAt: +r.r || 0, unreadMark: !!v('u'), temp: tempOf(v('t')),
+        setAt: { group: at('g'), pin: at('p'), color: at('c') } };
     },
     /* Every temporary record, as [sourceId, sessionId, temp]. */
     temps() {
@@ -273,11 +277,13 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
        conversation as unread. */
     since: () => +read().since || 0,
     noteSince: (at) => change({ type: 'since', since: +at || 0 }),
-    setGroup: (list, group) => change({ type: 'group', keys: keysOf(list), group: group || null }),
+    /* `at`, given only by the import from another list, stamps the change with that time instead of now: an import is
+       stamped as older than any change, so that it fills only what was never set. */
+    setGroup: (list, group, { at } = {}) => change(stamped({ type: 'group', keys: keysOf(list), group: group || null }, at)),
     /* Archiving takes it out of its group and unpins it unless `keepPin`; `since`, when known, is when it was archived. */
-    archive: (list, on, { since = 0, keepPin = false } = {}) => change({ type: 'archive', keys: keysOf(list), on: !!on, since: +since || 0, keepPin: !!keepPin }),
-    pin: (list, on) => change({ type: 'pin', keys: keysOf(list), on: !!on }),
-    color: (list, color) => change({ type: 'color', keys: keysOf(list), color: color || null }),
+    archive: (list, on, { since = 0, keepPin = false, at } = {}) => change(stamped({ type: 'archive', keys: keysOf(list), on: !!on, since: +since || 0, keepPin: !!keepPin }, at)),
+    pin: (list, on, { at } = {}) => change(stamped({ type: 'pin', keys: keysOf(list), on: !!on }, at)),
+    color: (list, color, { at } = {}) => change(stamped({ type: 'color', keys: keysOf(list), color: color || null }, at)),
     /* Conversation `to` ([sourceId, sessionId]) goes on in the place of `from`: its group, pin and title colour. */
     takePlace: (from, to) => change({ type: 'takePlace', from: keysOf([from])[0], to: keysOf([to])[0] }),
     seen: (sourceId, sessionId, replyAt) => change({ type: 'seen', key: storeKey(sourceId, sessionId), replyAt: +replyAt || 0 }),

@@ -1156,11 +1156,17 @@ function createEngineSource(agent, deps) {
         for (const x of Array.isArray(r) ? r : []) if (x && x.outcome === 'failed') log(`read mark of ${x.sessionId}: ${x.reason}`);
       }, (err) => log(`read marks: ${(err && err.message) || err}`));
     };
-    /* null while the engine is not running yet: Agent Tower asks again after the next change of the list. */
+  }
+  /* What the agent's own list kept, Codex's or Claude Code's and Claude Code Plus's (importSessions()). null while the
+     engine is not running yet: Agent Tower asks again after the next change of the list. A Claude Code engine without
+     the call, as in a conversation host of an earlier build, answers null too, so that the import waits for one that
+     has it. */
+  if (deps.backend && typeof deps.backend.engine === 'function' && (agent.engine === 'codex' || agent.engine === 'claude')) {
     source.importSessions = (args) => {
-      const e = engine();
+      let e = null;
+      try { e = deps.backend.engine(agent.engine); } catch (_) { e = null; }
       if (!e) return Promise.resolve(null);
-      if (typeof e.importSessions !== 'function') return Promise.resolve({ archived: [], groups: [], pinned: [], colors: {} });
+      if (typeof e.importSessions !== 'function') return Promise.resolve(agent.engine === 'claude' ? null : { archived: [], groups: [], pinned: [], colors: {} });
       const folders = args && Array.isArray(args.folders) ? args.folders : (deps.folders ? deps.folders() : []);
       return Promise.resolve().then(() => e.importSessions({ folders })).catch(() => null);
     };

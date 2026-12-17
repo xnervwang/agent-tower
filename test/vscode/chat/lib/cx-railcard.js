@@ -12,9 +12,9 @@
  * pixels high. The rail stays on the log's part of the page over the request, as the rail beside Codex's own page
  * stays over Codex's message box with the approval in its place: no button of the card (its fold button, its counts,
  * its ×, its lists) is under the rail, the point in the middle of each is the button's own, and so is the point in
- * the middle of each of the rail's buttons (document.elementFromPoint); a card in the message box's place is no wider
- * than the box, and where the rail reaches into the bottom bar past its fading strip the bar's ground ends short of the
- * rail.
+ * the middle of each of the rail's buttons (document.elementFromPoint). A card in the message box's place is as wide
+ * as the box, as Codex's question in its box's place is, no button of any card runs past the page's sides, and where
+ * the rail reaches into the bottom bar past its fading strip the bar's ground ends short of the rail.
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
@@ -142,6 +142,8 @@ function readRailCard() {
     dock: dock ? box(dock) : null, bottom: bottom ? box(bottom) : null, railButtons, railCovered: railButtons.filter((b) => !b.own),
     overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
     under: parts.filter((p) => p.underRail || (p.inCard && !p.own)), parts: parts.length,
+    /* The card's buttons that run past the page's left or right side, cut off where the page ends. */
+    past: parts.filter((p) => p.box.left < -0.5 || p.box.right > innerWidth + 0.5).map((p) => ({ what: p.what, text: p.text, box: p.box })),
   };
 }
 
@@ -191,7 +193,11 @@ async function run(t) {
     if (r.fold) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
     check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
     check(!r.railCovered.length, `${at}: the point in the middle of each of the rail's buttons is the button's own, nothing of the page over it`, { covered: r.railCovered, card: r.card, rail: r.rail, where: r.where, bottom: r.bottom });
-    if (r.where === 'dock') check(r.card.left >= r.dock.left - 0.5 && r.card.right <= r.dock.right + 0.5, `${at}: the card in the message box's place is no wider than the box`, { card: r.card, dock: r.dock });
+    if (r.where === 'dock') {
+      check(!!r.dock && Math.abs(r.card.left - r.dock.left) <= 0.5 && Math.abs(r.card.right - r.dock.right) <= 0.5,
+        `${at}: the card in the message box's place is as wide as the box, its right side at the box's`, { card: r.card, dock: r.dock, page: r.page });
+    }
+    check(!r.past.length, `${at}: no button of the card runs past the page's sides`, { past: r.past, card: r.card, page: r.page });
     const reaches = !!r.ground && !!r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5;
     if (reaches) check(r.ground.right <= r.rail.left + 0.5, `${at}: where the rail reaches into the bottom bar past its fading strip, the bar's ground ends short of the rail`, { ground: r.ground, rail: r.rail, bottom: r.bottom });
     if (where === 'tab' && width === TAB_WIDTHS[0] && c.name === 'edit') {
@@ -291,7 +297,7 @@ async function run(t) {
       }
     }
     console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
-      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground,
+      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground, past: x.r && x.r.past,
       railCovered: x.r && x.r.railCovered.map((b) => ({ id: b.id, at: b.at, top: b.top, bottom: b.bottom })),
       under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {
