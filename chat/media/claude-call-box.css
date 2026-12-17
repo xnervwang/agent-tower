@@ -26,7 +26,8 @@ body:not([data-agent="Codex"]) .tool:where(:not(.has-prompt)) > .tool-body {
 /* What an MCP call got, while its Request is folded, and the editor's problems: no OUT column and no code block fill,
    6px above and below and 10px at the sides inside the edge, and no line over it where the call's folded input is
    before it in the box. The MCP call's result is in the page's font at the text's size, its lines 1.5 high, as the panel
-   writes it; the problems keep their 12px (chat.css). OUT is still read out. */
+   writes it; the problems keep their 12px (chat.css). OUT is still read out. With its Request open, the result stays in
+   that font on the box's own fill, as the panel's result box does while the call's input shows. */
 body:not([data-agent="Codex"]) .tool.mcp-call:not(.req-open) > .tool-body > .tool-out {
   padding: 6px 10px;
   border-top: none;
@@ -42,9 +43,11 @@ body:not([data-agent="Codex"]) .tool.mcp-call:not(.req-open) > .tool-body > .too
 }
 body:not([data-agent="Codex"]) .tool.mcp-call:not(.req-open) > .tool-body > .tool-out pre {
   padding: 0;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call > .tool-body > .tool-out pre {
   background: transparent;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call:not(.diag-row):not(.req-open) > .tool-body > .tool-out pre {
+body:not([data-agent="Codex"]) .tool.mcp-call:not(.diag-row) > .tool-body > .tool-out pre {
   font-family: var(--at-page-font);
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.5;
@@ -69,4 +72,18 @@ body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-sum
 }
 body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code {
   align-self: baseline;
+}
+/* The editor's problems' row has nothing at its end while it lists problems, so its arrow takes no place among the
+   head's parts: a lead whose words wrap fills the head's width, and the arrow after it would have a line to itself. It
+   is drawn at the end of the head's first line instead, over the end of the words there, as any row's arrow is. */
+body:not([data-agent="Codex"]) .tool.diag-row > .tool-head:has(> .tool-state:empty) > .chev {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  margin: 0;
+}
+/* A problem's source and code go to the next line where its message leaves no room for them, as the panel's list breaks
+   between them: the page writes them as spans side by side, with no space between to break at. */
+body:not([data-agent="Codex"]) .tool-out .problem > .problem-src::before {
+  content: '\200b';
 }
