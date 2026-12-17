@@ -238,7 +238,8 @@
       picked = s;
       const box = holder.getBoundingClientRect();
       btn.style.top = `${Math.max(0, s.rect.bottom - box.top + 4)}px`;
-      btn.style.left = `${Math.max(0, Math.min(s.rect.left - box.left, box.width - 110))}px`;
+      /* Kept inside the holder by its own width, which the new look's larger button takes more of. */
+      btn.style.left = `${Math.max(0, Math.min(s.rect.left - box.left, box.width - Math.max(110, btn.offsetWidth)))}px`;
     };
     const later = () => win.setTimeout(pick, 0);
     body.addEventListener('mouseup', later);
