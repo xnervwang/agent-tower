@@ -6042,6 +6042,33 @@ exports.handle = (method, p, fake) => {
       if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
       await showSessions('agentTower.sessions');
       setWakeup(id, 60, Date.now());
+      /* The pill under the box of a conversation that only a wake-up is left in: the theme's orange, as on the other
+         pages, not the Codex page's green, which is for work that runs; and the theme's grey at 0.4 for a pill with
+         nothing left (data-dot set to idle for that reading, the page's own value put back after it). */
+      const tab = await cxPage('editor', id).catch(() => null);
+      const pillDot = () => tab.evaluate(() => {
+        const b = document.getElementById('background');
+        const s = b && b.querySelector('summary');
+        if (!s || b.hidden) return null;
+        const probe = document.createElement('i');
+        document.body.append(probe);
+        const tone = (v) => { probe.style.background = v; return getComputedStyle(probe).backgroundColor; };
+        const orange = tone('var(--vscode-charts-orange)');
+        const grey = tone('var(--vscode-descriptionForeground)');
+        probe.remove();
+        const read = () => { const c = getComputedStyle(s, '::before'); return { color: c.backgroundColor, opacity: c.opacity }; };
+        const r = { dot: b.dataset.dot, text: s.textContent.trim(), ...read(), orange, grey };
+        const was = b.dataset.dot;
+        b.dataset.dot = 'idle';
+        r.idle = read();
+        b.dataset.dot = was;
+        return r;
+      });
+      const timer = tab ? await until(async () => { const r = await pillDot(); return r && r.dot === 'timer' && /\b1 timer\b/.test(r.text) ? r : null; }, 15000, 250) : null;
+      check(!!timer && timer.color === timer.orange && timer.color !== 'rgb(34, 197, 94)',
+        'the pill of the conversation with only its wake-up left says 1 timer and its dot is the theme\'s orange, not green', timer || (tab && await pillDot()));
+      check(!!timer && timer.idle.color === timer.grey && timer.idle.opacity === '0.4',
+        'with nothing left its dot is the theme\'s grey at 0.4, not green', timer && timer.idle);
       await clearToasts();
       await start('agentTower.chat.archiveConversation', id);
       const ask = await dialogWith(ARCHIVE_ASK);
