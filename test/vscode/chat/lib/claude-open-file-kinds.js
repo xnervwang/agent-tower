@@ -7,7 +7,8 @@
  * The editor in front that is not a text editor of a file on disk, on a Claude Code page with the stand-in claude
  * program (helper/claude-stand-in.js): an image in VS Code's image preview, a notebook in its notebook editor and an
  * untitled document. As in the Claude Code panel, each is the open file: the pill under the message box names it, lit,
- * and the message goes with the engine's <ide_opened_file> naming it, the untitled one by its name (Untitled-1). Each
+ * and the message goes with the engine's <ide_opened_file> naming it, the untitled one by its name (Untitled-1, the path
+ * of its URI), not by the first words its tab shows. Each
  * is opened beside the chat, the user moves back into the chat, and the next one opened takes its place; once they are
  * closed the pill is gone. The tab in front is checked to be of the kind it stands for, a custom editor or a notebook,
  * so a run where VS Code opened the file as text does not pass for one.
@@ -39,10 +40,11 @@ async function run(t) {
   fs.mkdirSync(path.dirname(image), { recursive: true });
   fs.writeFileSync(image, PNG);
   fs.writeFileSync(notebook, IPYNB);
-  /* The kind of the tab in front of the second group and its name: custom, notebook, text or other. */
+  /* The kind of the tab in front of the second group (custom, notebook, text or other), its label, and its URI's scheme
+     and path. */
   const front = () => call(`const g = vscode.window.tabGroups.all[1]; const t = g && g.activeTab; if (!t) return null;
     const i = t.input; const kind = i instanceof vscode.TabInputCustom ? "custom" : i instanceof vscode.TabInputNotebook ? "notebook" : i instanceof vscode.TabInputText ? "text" : "other";
-    return { kind, label: t.label, scheme: i && i.uri ? i.uri.scheme : "" };`);
+    return { kind, label: t.label, scheme: i && i.uri ? i.uri.scheme : "", path: i && i.uri ? i.uri.path : "" };`);
   /* Every tab of the second group closed, an untitled one reverted first so that VS Code does not ask to save it, and
      the editor area put back to one group: how many tabs there were. */
   const closeBeside = () => call(`const g = vscode.window.tabGroups.all[1]; if (!g) return 0; const n = g.tabs.length;
@@ -96,10 +98,11 @@ async function run(t) {
 
     // OK3. An untitled document, named as the Claude Code panel names it.
     await call('const d = await vscode.workspace.openTextDocument({ content: "an untitled note\\n" }); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Beside, preview: false, preserveFocus: false }); return true;');
-    const un = await until(async () => { const x = await front(); return x && /^Untitled-\d+$/.test(x.label) ? x : null; }, 15000, 200);
-    check(!!un && un.kind === 'text' && un.scheme === 'untitled', 'an untitled document is in front beside the chat', un || await front());
-    const u = await goes('the untitled document', /^Untitled-\d+$/, 'UNTITLED', (p) => !!un && p === un.label);
-    check(!!u.pill && !!un && u.pill.label === un.label && u.opened === un.label, 'the pill and the message name it as its tab does, with no folder', { pill: u.pill, opened: u.opened, tab: un });
+    const un = await until(async () => { const x = await front(); return x && x.scheme === 'untitled' && /^Untitled-\d+$/.test(x.path) ? x : null; }, 15000, 200);
+    check(!!un && un.kind === 'text', 'an untitled document is in front beside the chat, its URI untitled:Untitled-<n>', un || await front());
+    const u = await goes('the untitled document', /^Untitled-\d+$/, 'UNTITLED', (p) => !!un && p === un.path);
+    check(!!u.pill && !!un && u.pill.label === un.path && u.opened === un.path, 'the pill and the message name it Untitled-<n>, its URI\'s path, with no folder, not by the words its tab shows',
+      { pill: u.pill, opened: u.opened, tab: un });
 
     // OK4. All closed: no pill.
     const closed = await closeBeside();
