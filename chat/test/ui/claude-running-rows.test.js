@@ -281,7 +281,7 @@ test('the page draws these rows with the file, after the sheets it replaces rule
   assert.ok(at('claude-running-rows.css') > at('claude-look.css'));
   assert.ok(at('claude-running-rows.css') > at('chat.css'));
   assert.match(PAGE, /const CLR = AGENT === 'Claude Code' && window\.ClaudeRunningRows \? window\.ClaudeRunningRows : null;/);
-  assert.match(PAGE, /if \(showBgStarted\(entry, it, result\)\) return;/);
+  assert.match(PAGE, /if \(window\.ClaudeRunningRows && showBgStarted\(entry, it, result\)\) return;/);
   assert.match(PAGE, /if \(CLR && NEW_LOOK\) \{ CLR\.paintBg\(entry, item\); paintAgentRow\(entry, item\); \}/);
   assert.match(PAGE, /CLR\.paintAgent\(entry, item, \{/);
   assert.match(PAGE, /LINE\.paint\(entry\.outPre, \{ taskId: '', note: began\.note, words: began\.words \}/);

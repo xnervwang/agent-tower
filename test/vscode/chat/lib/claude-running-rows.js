@@ -53,7 +53,7 @@ function readRows() {
   const out = { theme, status: document.body.dataset.status || '' };
   if (bash) {
     const head = bash.querySelector(':scope > .tool-head');
-    const pill = head.querySelector(':scope > .bg-word');
+    const pill = head.querySelector('.bg-word');
     const hs = s(head);
     const pre = bash.querySelector('.tool-out.started-line pre');
     const words = pre && pre.querySelector('.opens-said');

@@ -107,8 +107,10 @@ test('no sheet the page loads after tool-file-row.css lays out the lead again or
   for (const f of later) {
     for (const r of rules(read(f))) {
       for (const s of r.selectors) {
-        /* An MCP call's row (claude-call-box.css) is not a file's row: its lead wraps the tool's words under its name. */
-        if (/\.tool-lead$/.test(s) && !/\.mcp-row\b/.test(s) && ['display', 'gap', 'column-gap', 'flex'].some((p) => declared(r.body, p) !== null)) found.push(`${f}: ${s}`);
+        /* An MCP call's row (claude-call-box.css) is not a file's row: its lead wraps the tool's words under its name. Nor
+           are a subagent's call row and a background command's row while it runs (claude-running-rows.css), whose lead
+           wraps the title under its name as the Claude Code panel's does. */
+        if (/\.tool-lead$/.test(s) && !/\.(mcp-row|agent-row|bg-runs)\b/.test(s) && ['display', 'gap', 'column-gap', 'flex'].some((p) => declared(r.body, p) !== null)) found.push(`${f}: ${s}`);
         if (/\.tool-head[^,]*\.tool-name/.test(s) && (/::after\b/.test(s) || declared(r.body, 'margin-right') !== null || declared(r.body, 'margin') !== null)) found.push(`${f}: ${s}`);
       }
     }

@@ -41,11 +41,9 @@ body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead {
   flex: 1 1 auto;
   min-width: 0;
 }
-body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead > .tool-name {
-  margin-right: 6px;
-}
 body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead > .tool-summary {
   display: inline;
+  margin-left: 3px;
 }
 body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
   display: block;
@@ -62,14 +60,18 @@ body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
   line-height: normal;
   white-space: nowrap;
 }
-/* Copy command, which shows at the row's end while the row is pointed at, comes before the pill
-   (claude-row-look.css places it before the anchor --row-end). */
+/* Copy command, which shows at the row's end while the row is pointed at, comes before the pill: claude-row-look.css
+   places it before the anchor --row-end, which the pill is then, the head's arrow taking a name of its own; the names
+   are kept to the row, as that sheet keeps them. */
 @supports (anchor-scope: all) {
+  body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head {
+    anchor-scope: --row-end, --row-name, --row-folder, --row-arrow;
+  }
   body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
     anchor-name: --row-end;
   }
   body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .chev {
-    anchor-name: none;
+    anchor-name: --row-arrow;
   }
 }
 /* The line in the OUT box has no room above and below it of its own, as the panel's notice has none. */
@@ -98,18 +100,15 @@ body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .tool-lead {
   min-width: 0;
   max-width: calc(100% - var(--cc-row-small) * 7 - 28px);
 }
-body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .tool-lead > .tool-name {
-  margin-right: 7px;
-}
-/* The title is the row's button, as the panel's (claude-running-rows.js): 3px of room at its sides and 4.2px above and
-   below it for the keyboard's ring, which take no room in the line. */
+/* The title is the row's button, as the panel's (claude-running-rows.js), 7px after Agent: 3px of room at its sides and
+   4.2px above and below it for the keyboard's ring, which take no room in the line. */
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary {
   display: inline;
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
   overflow-wrap: anywhere;
-  margin-inline: -3px;
+  margin-inline: 4px -3px;
   padding: 4.2px 3px;
   border-radius: 4px;
   outline-offset: -2px;

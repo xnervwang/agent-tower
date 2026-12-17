@@ -4492,7 +4492,7 @@
   function showOutput(entry, result) {
     const it = entry.item || {};
     /* A command that went to the background shows the panel's one line for it in place of the program's sentence (CLR). */
-    if (showBgStarted(entry, it, result)) return;
+    if (window.ClaudeRunningRows && showBgStarted(entry, it, result)) return;
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
     if (began) result = MR.startedLine(began);
