@@ -102,9 +102,10 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expand
   outline-offset: -1px;
 }
 
-/* The Slash commands dialog's rows (claude-slash-dialog.js) as the panel's: where the list is 40em wide or more, each
-   command's name in a column 12.5em wide with its line and source beside it, the name and its line on one baseline;
-   narrower, the name on a line of its own and its line under it across the row. */
+/* The Slash commands dialog's rows (claude-slash-dialog.js), laid out as on the panel: where the list is 40em wide or
+   more, each command's name in a column 12.5em wide with its description and source beside it, the name and its
+   description on one baseline; in a narrower list, the name on a line of its own with its description under it across
+   the row. */
 body:not([data-agent="Codex"]) .cl-slash-box > .cl-dialog-content {
   container-type: inline-size;
 }
@@ -115,11 +116,10 @@ body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
 body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
   grid-row: auto;
 }
-/* A command's row as tight as the panel's: 4px over and under its words, 8px at its sides, the rows one under the
-   other with no room between them, the name on lines 1.5 high and 12px clear of the line beside it inside its column,
-   so that the line starts where the column ends. The name keeps to the first of the row's lines: spanning the line
-   and the source under it as well, it would make the grid share its height out over both and the row grow by half a
-   line. */
+/* A command's row as tight as the panel's. The name's 12px of padding inside its column keeps it clear of the line
+   beside it, so that the line starts where the column ends. The name keeps to the first of the row's lines: spanning
+   the line and the source under it as well, it would make the grid share its height out over both and the row grow by
+   half a line. */
 body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-list:has(> .cl-skill > .cl-option) {
   gap: 0;
 }
@@ -141,8 +141,8 @@ body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words.cl-option .cl-skill
   }
 }
 
-/* The Slash commands dialog's filter as the panel's: a 16px magnifier in the dialog's quiet ink 8px in from the field's
-   left, the words 29px in. */
+/* The Slash commands dialog's filter, drawn as on the panel: a 16px magnifier in the dialog's quiet ink 8px in from the
+   field's left, the words 29px in. */
 body:not([data-agent="Codex"]) .cl-slash-box > .cl-search-field {
   position: relative;
   flex-shrink: 0;

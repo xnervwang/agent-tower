@@ -13,12 +13,12 @@
  * - follow: marks the bar (#bottom) with HOLDS while the log holds such a card, and gives the button to the latest
  *   message (#toBottom) the card's height as HEIGHT, which the sheet stands the button over the card with; again as the
  *   log gains or loses a row, as a card there changes its classes or is hidden or shown, and as the held card is
- *   resized. The height is the one the resize observer gives (the card's border box), so no layout is read here.
- *   It also gives the held card and the button REST: the bar's height less the whole pixels of it that the page made
- *   the log's bottom padding of (media/chat.js floatH, the bar's offsetHeight), which the card stands on. The bar's
- *   box and the lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so without it
- *   the card would stand up to half a pixel off its 6px. Both are read as the resize observer reports the bar, when
- *   the page is already laid out.
+ *   resized. The height is the one the resize observer gives (the card's border box), so no layout is read here. It
+ *   also gives the held card and the button REST: the fraction of a pixel by which the bar's height exceeds the whole
+ *   pixels the page made the log's bottom padding (media/chat.js floatH, the bar's offsetHeight); the card stands on
+ *   it. The bar's box and the lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so
+ *   without it the card would stand up to half a pixel off its 6px. Both are read as the resize observer reports the
+ *   bar, when the page is already laid out.
  */
 (function (root, factory) {
   const api = factory();
@@ -49,8 +49,8 @@
     return size && typeof size.blockSize === 'number' ? size.blockSize : null;
   }
 
-  /* What the bar of `height` (its border box) has over `whole`, the whole pixels it is laid out at, as a length, '' for
-     none or for a height not known. */
+  /* The fraction of a pixel by which the bar's `height` (its border box) exceeds `whole`, the whole pixels it is laid
+     out at, as a length; '' for none or for an unknown height. */
   function restOf(height, whole) {
     if (typeof height !== 'number' || typeof whole !== 'number' || !Number.isFinite(height - whole)) return '';
     const r = Math.round((height - whole) * 1000) / 1000;

@@ -3,11 +3,11 @@
    All rights reserved. */
 
 /* The pointer on parts of a Claude Code or OpenCode request card, as the Claude Code panel's new look draws them:
-   - the second answer gives up its hover fill while the pointer is on where it is kept or on the arrow at its end,
-     unless it has the focus or is the lit one, and the arrow is lit (the text colour at 12%) while the pointer is on
-     the place, as it is under the pointer itself (claude-look.css), so that only what a click there opens looks lit;
-   - in a high contrast theme, which has no fills, the fold button in the card's corner is ringed under the pointer by
-     a dashed line of the accent 1px inside its edge instead, as the panel rings a hovered button there.
+   - the second answer drops its hover fill while the pointer is on the place it saves the rule to or on the arrow at
+     its end, unless it has the focus or is the highlighted one; while the pointer is on the place, the arrow gets the
+     fill it has under the pointer itself (claude-look.css), so only the part a click would open looks lit;
+   - in a high contrast theme, which has no fills, the fold button in the card's corner gets, under the pointer, the
+     dashed accent outline the panel gives a hovered button there.
    The sheet comes after claude-look.css and claude-place-menu.css, whose rules for the answers and the arrow these
    follow. A Codex page draws its cards its own way. */
 

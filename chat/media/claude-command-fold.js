@@ -115,10 +115,10 @@
   const lifted = (entry) => !!entry && !!entry.el && !!entry.el.classList && entry.el.classList.contains('waiting') && entry.held === false;
 
   /*
-   * What a folded command of one line of `rows` rows shows, Show more pressed or not (`presses` over 0), `least` rows
-   * shown before a press (ROWS, or LIFTED_ROWS over a folded card): { spare, more, less }. One row past what it shows
-   * is shown with it (`spare`); more rows than that hidden give Show more; once pressed, Show less. `rows` 0 is a box
-   * not laid out, which shows nothing under it.
+   * What a folded one-line command that wraps to `rows` rows shows: { spare, more, less }. `presses` over 0 means Show
+   * more was pressed, and `least` is how many rows show before a press (ROWS, or LIFTED_ROWS over a folded card). One
+   * row past what it shows is shown with it (`spare`); more rows than that hidden give Show more; once pressed, Show
+   * less. `rows` 0 is a box not laid out, which shows nothing under it.
    */
   function footOf(rows, presses, least = ROWS) {
     if (Number(presses) > 0) return { spare: false, more: false, less: true };

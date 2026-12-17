@@ -18,8 +18,8 @@
  *   list's cap.
  * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
  * - Under a view of 330px a card at least 868px wide has its answers' words beside their names (`data-notes-beside`),
- *   takes its room with what the chat's lines leave unused (`data-takes-room`), and with more than one question keeps
- *   its questions' box at one height (`data-holds-height`), besideMarks.
+ *   gains the room the chat's lines leave unused (`data-takes-room`), and with more than one question keeps its
+ *   questions' box at one height (`data-holds-height`); besideMarks sets the three.
  * - Under a view of 330px a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the
  *   card leaves out while that makes the box taller.
  * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from
@@ -43,7 +43,7 @@
   const VIEW_STEP = 1.5;
   /* The card's mark while its hint is left out for its questions' box. */
   const NO_HINT = 'data-no-hint';
-  /* The card's marks on a low view when it is wide (besideMarks): the view under which and the width from which. */
+  /* The marks besideMarks puts on a card at least WIDE px wide in a view under BESIDE_VIEW px. */
   const BESIDE = 'data-notes-beside';
   const TAKES = 'data-takes-room';
   const HOLDS_HEIGHT = 'data-holds-height';
@@ -207,9 +207,9 @@
     paintEdges(s);
     paintMore(s);
   }
-  /* Under a view of 330px on a card at least WIDE wide, as the panel's: the answers' words beside their names
-     (BESIDE), the card taking its room with the room the chat's lines leave unused (TAKES), and with more than one
-     question the questions' box holding its height from one question to the next (HOLDS_HEIGHT). */
+  /* In a view under 330px, on a card at least WIDE px wide, as on the panel: the answers' words beside their names
+     (BESIDE), the card gaining the room the chat's lines leave unused (TAKES), and with more than one question the
+     questions' box holding its height from one question to the next (HOLDS_HEIGHT). */
   function besideMarks(s, view) {
     const { card } = s;
     const tabs = card.querySelectorAll('.q-card-head .q-tab').length;

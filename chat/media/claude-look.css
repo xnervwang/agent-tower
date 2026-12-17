@@ -7,10 +7,10 @@
    answers, its menu of places and its box for other words), the question card, the model menu, the dialogs and the
    sign-in page's ground in a tab. The sheet comes after the page's others, so that these rules win over theirs for the
    same parts. A Codex page keeps its own (codex-*.css), but for a shell call's row and a request card's frame, title,
-   fold button, command box, the words under its question, its file's line, its change's box and the fills of its
-   change's lines, drawn as here: the tokens below are given to that row and that card on a Codex page, so that the rest
-   of a Codex page keeps its own. A request card's answers are drawn as here on every page too, Codex's words on them,
-   but for the side by side answers of a Codex card that opens a link (.cx-link, codex-timeline.css). */
+   fold button, command box, the text under its question, the line naming its file, the box of its change and the fills
+   of the change's lines, drawn as here: the tokens below are given to that row and that card on a Codex page, so that
+   the rest of a Codex page keeps its own. A request card's answers are drawn as here on every page too, Codex's words
+   on them, but for the side by side answers of a Codex card that opens a link (.cx-link, codex-timeline.css). */
 
 /* ---------- tokens ---------- */
 
@@ -423,11 +423,9 @@ body[data-agent] .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-de
 body[data-agent] .permission:not(.settled) .perm-what.mono ~ .perm-desc {
   min-height: 1.5em;
 }
-/* The answers 4px apart, 8px under what the card asks: each 28px high, 30px in to its words after its number in the
-   first 16px past 8px, its words in a medium weight and the read ink, corners of 6px; the lit one in the main button's
-   colours inside a 1px ring of the page's accent, the one under the pointer on the hover fill. On every page, a Codex
-   page's answers being the ones Codex lists (chat.js paintChoices); not on a Codex card that opens a link, whose
-   answers stand side by side unnumbered (codex-timeline.css). */
+/* The answers 4px apart, 8px under what the card asks, each with its number in a column before its words; the lit one
+   in the main button's colours inside a 1px ring of the page's accent, the one under the pointer on the hover fill. On
+   every page; a Codex page's answers are the ones Codex lists (chat.js paintChoices). */
 body[data-agent] .permission:not(.settled, .cx-link) .perm-actions {
   gap: 4px;
   margin-top: 8px;
@@ -867,8 +865,8 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field l
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option .q-hint {
   text-wrap: pretty;
 }
-/* In a high contrast theme the answers start 1px further under the question, as the panel's new look does not pull
-   its list of answers up by 1px there. */
+/* In a high contrast theme the answers start 1px lower, because the panel's new look does not pull its list of answers
+   up by 1px there. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend {
   margin-bottom: 8px;
 }
@@ -1289,9 +1287,7 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-account > .cl-value {
   text-align: start;
   text-wrap: wrap;
 }
-/* Each row 3px over and under its line 1.4 high with no gap between the rows; the account's rows 4px up into the
-   section; the parts 16px either side of the line between them, with 4px more above it; Session 2px over its rows and
-   the models 12px under them; Usage by model in the reading ink, as Session. */
+/* The usage dialog's rows and parts spaced as on the panel; Usage by model in the reading ink, like Session. */
 body:not([data-agent="Codex"]) .cl-usage-box .cl-rows {
   row-gap: 0;
 }

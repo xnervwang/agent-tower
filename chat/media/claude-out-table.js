@@ -28,7 +28,7 @@
   const NAME_AT = 49;
   const GAP = 7;
   const NAME_MOST = 60;
-  /* The columns before a name: the mode, the time it was last written, the length. */
+  /* The columns before a name. */
   const COLUMNS = /^(.{7})( .{26})(.{15}) \S/;
   const MODE = /^(?:[dl-][a-z-]{3,5}|Mode) +$/;
   const WRITTEN = /^ +(?:\d[\d ./-]{4,12} +\d?\d[:.]\d\d[\w .\u00a0\u202f]{0,6}|LastWriteTime|-+)$/;
@@ -43,7 +43,8 @@
   /* Characters as wide as two. */
   const WIDE = /[\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]/g;
 
-  /* `line` as a line of the listing: { mode, written, length, name, rest }, or undefined for a line of no column. */
+  /* `line` parsed as a line of the listing: { mode, written, length, name, rest }, or undefined for a line of no
+     column. */
   function rowOf(line) {
     const [, mode = '', written = '', length = ''] = COLUMNS.exec(line) || [];
     const name = line.slice(NAME_AT).trimEnd();
@@ -52,7 +53,8 @@
   }
 
   /* `lines` as a listing: { rows, all, written, lengths }, a row for each line (rowOf) and the widths of the columns in
-     characters, or null when no row has a time or a line that starts as a listed one is no row. */
+     characters, or null when no row has a time, or when a line that starts like a listed entry does not parse as a row.
+     */
   function table(lines) {
     const rows = lines.map(rowOf);
     const listed = rows.filter(Boolean);

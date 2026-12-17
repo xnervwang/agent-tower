@@ -21,8 +21,8 @@ body[data-agent="Claude Code"] #log > .permission[data-card-state="opened"]:not(
   margin-bottom: -1px;
 }
 /* While a request waits over the message box or folded to its title over it (claude-card-states.js marks the box
-   data-under-fold), the stop button standing alone at the end of the box's row, the box being empty, is 32px from what
-   is before it, as the panel's is then, so that the row's other buttons stand further in. */
+   data-under-fold), while the box is empty and the stop button stands alone at the end of its row, the button is 32px
+   from what is before it, as the panel's is then, so the row's other buttons stand further in. */
 body[data-agent="Claude Code"] #composer:has(#input[data-under-fold]) #tools:has(#send[hidden]) > .send-group > #stop:not([hidden]) {
   margin-left: 32px;
 }

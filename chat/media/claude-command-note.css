@@ -7,9 +7,9 @@
    ...") and the line under a /clear whose words were not sent (`cleared`). After chat.css, whose rules for a command's
    line it replaces for these. A Codex page draws none of them so. */
 
-/* Its words 20px in, at twelve thirteenths of the chat's size on lines half as tall again, in the quiet ink; 11.5px under
-   your message, as the panel pulls its note 3px up into the room under a message, and as far over the next one as the
-   panel's, whose note keeps a 24px row for its Copy button under its words. */
+/* Its words 20px in, 12px at the chat's 13px with a line height of 1.5, in the quiet ink; 11.5px under your message, as
+   the panel pulls its note 3px up into the room under a message, and as far over the next one as the panel's, whose
+   note keeps a 24px row for its Copy button under its words. */
 body:not([data-agent="Codex"]) .notice.level-local.note-form {
   position: relative;
   margin: 3.5px 0 21px;
@@ -59,7 +59,7 @@ body:not([data-agent="Codex"]) .notice.said-note > .reply-acts {
 body:not([data-agent="Codex"]) .notice.said-note > .reply-acts > .reply-act {
   margin-block: 0;
 }
-/* The time in the size of the panel's stamp, the chat's text at 0.85, in the page's font and the quiet ink. */
+/* The time at the size of the panel's time stamp (0.85 of the chat's text), in the page's font and the quiet ink. */
 body:not([data-agent="Codex"]) .notice.said-note > .time {
   position: absolute;
   right: 0;
@@ -103,8 +103,8 @@ body:not([data-agent="Codex"]) .notice.level-local.command-answer::before {
   border-top: 1.5px solid var(--at-ink-quiet);
 }
 
-/* A note the program gives in the form note_and_more: the more of its first paragraph, after the " · " the note's words
-   end in, in the reading ink of a reply, as the panel draws it (claude-command-note.js words). */
+/* A note the program gives in the form note_and_more: the rest of its first paragraph, after the " · " that ends the
+   note's words, in the reading ink of a reply, as the panel draws it (claude-command-note.js words). */
 body:not([data-agent="Codex"]) .notice.note-form[data-note-form="note_and_more"] .note-more {
   color: var(--at-ink-read);
 }

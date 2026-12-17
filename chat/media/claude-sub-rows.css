@@ -56,9 +56,9 @@ body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret {
   }
 }
 
-/* The subagent filter's button on a Claude Code or OpenCode page, as the Claude Code panel's: once no subagent runs a
-   button of words as tall as its row with no fill at rest, its fill 20px high while one runs; its focus ring 1px
-   outside it, as the task pill's beside it. */
+/* The subagent filter's button on a Claude Code or OpenCode page, as the Claude Code panel's: once no subagent runs, a
+   text button as tall as its row with no fill at rest; its fill is 20px high while one runs; its focus ring 1px outside
+   it, as the task pill's beside it. */
 body:not([data-agent="Codex"]) #tools #subBtn:not(.runs) {
   height: 26px;
   line-height: 26px;

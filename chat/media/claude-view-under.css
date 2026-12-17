@@ -2,11 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A request card on a low view, on every page, narrowed as the Claude Code panel's new look narrows its card
-   under each of the steps its view is under (data-view-under: 600, 480, 400, 360, 330 and 300, listed by
-   claude-command-cap.js paintUnder; data-last-block on the last block before the answers). Last of the sheets, after
-   claude-look.css, claude-command-cap.css, claude-box-cap.css, claude-file-named.css and chat.css, whose rules for the
-   card and its blocks these replace there. */
+/* A request card on a low view, on every page, narrowed as on the Claude Code panel's new look under each of the steps
+   its view is under (data-view-under: 600, 480, 400, 360, 330 and 300, listed by claude-command-cap.js paintUnder;
+   data-last-block on the last block before the answers). Last of the sheets, after claude-look.css,
+   claude-command-cap.css, claude-box-cap.css, claude-file-named.css and chat.css, whose rules for the card and its
+   blocks these replace there. */
 
 /* The margin the card's room leaves out of its view: 90px under 600, 82px under 400 too, 74px under 360 too, and 64px
    under 300 for a card with a command or a reason of its own. */
@@ -97,12 +97,13 @@ body[data-agent] .permission:not(.settled)[data-view-under~="480"] > .perm-reaso
   margin-bottom: -1px;
 }
 
-/* A card risen on a view under 360 (claude-card-rise.js data-rises), as the panel's card rises over its messages there:
-   at most --risen high, up to 2px under the top of the log, rather than its room; its answers 4px under what is over
-   them and kept at its foot while what is over them scrolls, reaching over its 8px padding there, which a sticky box
-   in a scrolling box is held inside of; the row under a command's box stopping over them (--answers, the answers and
-   the margin over them) once the rest of the box is scrolled under it, less what of it sinks under them (--sunk,
-   claude-command-cap.js rowHold) when the card is too low to show it all with a line and a half of the box. */
+/* A card in a view under 360 that rises over the log (claude-card-rise.js data-rises), as the panel's card does over
+   its messages: at most --risen high, up to 2px under the top of the log, rather than its room; its answers 4px under
+   what is over them and kept at its foot while what is over them scrolls, reaching over its 8px padding there, which a
+   sticky box in a scrolling box is held inside of; the row under a command's box stopping over them (--answers, the
+   answers and the margin over them) once the rest of the box has scrolled under it, less the part of the row that sinks
+   under them (--sunk, claude-command-cap.js rowHold) when the card is too low to show it all with a line and a half of
+   the box. */
 body[data-agent] .permission:not(.settled):not(.folded)[data-rises] {
   max-height: var(--risen);
 }
@@ -131,7 +132,7 @@ body[data-agent] {
     --below-box: 8px;
   }
 }
-/* Under 300 a card with a command or a reason of its own reaches 6px less that room nearer the message box than the
+/* Under 300 a card with a command or a reason of its own comes nearer the message box by that room less 6px, from the
    6px it stands over it (claude-card-gap.css), as the panel's card does by its bottom margin: 4px over the box's top
    edge, or 4px clear of it on a page at most 350px high. The gap is a Claude Code page's alone, which
    claude-card-gap.css stands its card on. */

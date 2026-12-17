@@ -49,9 +49,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link
 }
 /* A plan call's row runs its title on in the line of "Claude's plan", as the panel's row does: the title goes on after
    those words and the lines it wraps onto start at the row's start, not under the title. How the call ended (Stayed in
-   plan mode) then stands at the right of the last line it fits beside, or on a line of its own under the title. The
-   row is laid out so while nothing ends it, and on a log narrower than 33 of its letters whatever it ended with; on a
-   wider log a row that ended keeps its title in a column of its own between "Claude's plan" and the ending, as the
+   plan mode) then stands at the right of the last line it fits beside, or on a line of its own under the title. The row
+   is laid out this way while the call has not ended and, whatever it ended with, on a log narrower than 33 letters; on
+   a wider log a row that ended keeps its title in a column of its own between "Claude's plan" and the ending, as the
    panel's does there. The name and the title are in the row's lead (tool-file-row.js), which takes no box of its own
    (tool-file-row.css), so they are words of the row's line. */
 body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) {
@@ -64,7 +64,7 @@ body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(
 body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-summary {
   display: inline;
 }
-/* The height of the row's lines, worked out on the row's head, for the ending that is centred on the line it stands on. */
+/* The row's line height, computed on the row's head, so the ending can be centred on its line. */
 @property --cc-plan-row-line {
   syntax: "<length>";
   inherits: true;

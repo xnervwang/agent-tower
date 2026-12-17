@@ -3,9 +3,8 @@
    All rights reserved. */
 
 /* The two lines of a skill's card under its title (claude-search-card.js, chat.js), as the Claude Code panel's new look
-   writes them: what the skill may use, then the skill's own description, each at the chat's size on lines 1.45 high in
-   the quiet ink, 6px over the next and the description, a line and a half high at least, 4px; the box of its arguments
-   under them. */
+   writes them: what the skill may use, then the skill's own description, each in the quiet ink; the box of its
+   arguments under them. */
 body[data-agent="Claude Code"] .permission:not(.settled) > :is(.cc-skill-note, .cc-skill-about) {
   margin: 0 0 6px;
   font-size: var(--vscode-chat-font-size, 13px);

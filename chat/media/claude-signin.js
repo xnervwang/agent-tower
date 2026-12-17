@@ -7,9 +7,9 @@
  * A Claude Code conversation's page while Claude Code has no sign-in: the sign-in page the kinds of conversation share
  * (signin-page.js), over the whole page, as the Claude Code panel shows its own: the panel's welcome art over it (the
  * dark theme's file unless the page is in a light theme, the page's template#welcomeArt naming both, chat-panel.js
- * WELCOME_ART; none on a page that names none), Claude Code's official wordmark as its heading (a copy of the one the
- * page's empty view holds, chat-panel.js wordmarkOf; the name in words on a page with none) and the ways in the
- * panel lists under "How do you want to sign in?".
+ * WELCOME_ART; no art on a page that names none), Claude Code's official wordmark as its heading (a copy of the one the
+ * page's empty view holds, chat-panel.js wordmarkOf; the name in words on a page with none) and the ways in the panel
+ * lists under "How do you want to sign in?".
  *
  *   Claude.ai subscription        the host signs in in a terminal, as Sign In to Claude Code does ('claudeSignIn')
  *   Anthropic Console             the same, for Console's sign-in ('claudeSignIn' { method: 'console' })
@@ -138,7 +138,7 @@
     const logo = K.logo(WORDS.title, WORDS.signInTo, art && typeof art.cloneNode === 'function' ? art.cloneNode(true) : null);
     logo.tabIndex = -1;
     const head = K.el('div', 'signin-head');
-    /* The welcome art over the heading, named as the panel names its own; its file is set once the page shows, the
+    /* The welcome art over the heading, with the panel's alt text for it; its file is set once the page shows, the
        theme's, and again when the theme changes. */
     const named = typeof doc.getElementById === 'function' ? doc.getElementById('welcomeArt') : null;
     const files = named && named.dataset && named.dataset.dark && named.dataset.light ? { dark: named.dataset.dark, light: named.dataset.light } : null;

@@ -2,9 +2,9 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The room under an open call's box on a Claude Code or OpenCode page, as the Claude Code panel's new look leaves it,
-   after chat.css, whose room under such a box (12px before another row, 20px before a reply's words) these rules
-   replace there. The panel's next row starts 9.5px under the box, so its name is 16.5px under it and its dot, half a
+/* The room under an open call's box on a Claude Code or OpenCode page, as the Claude Code panel's new look leaves it.
+   These rules come after chat.css and replace its room under such a box there (12px before another row, 20px before a
+   reply's words). The panel's next row starts 9.5px under the box, so its name is 16.5px under it and its dot, half a
    line below the row's top padding, about 24px; a reply's words come 26.5px under the box, 12px into their row. A
    thinking row next (chat.css, 9.6px) and a reply that remarks on the call after it keep their own room. A Codex page
    keeps chat.css's. */

@@ -2,10 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The words of a failed command's row and of an MCP call's row, the editor's problems' among them, on a Claude Code or
-   OpenCode page as one run of text, as the Claude Code panel's new look writes them (claude-call-heads.js), after
-   chat.css, tool-file-row.css, claude-row-look.css, claude-call-box.css and claude-call-marks.css, whose rules for
-   these rows' words it replaces. A Codex page keeps its own rows.
+/* The words of a failed command's row and of an MCP call's row (the call for the editor's problems among them) as one
+   run of text on a Claude Code or OpenCode page, as the Claude Code panel's new look writes them
+   (claude-call-heads.js). After chat.css, tool-file-row.css, claude-row-look.css, claude-call-box.css and
+   claude-call-marks.css, whose rules for these rows' words it replaces. A Codex page keeps its own rows.
 
    The run is the tool's name, its words and what an MCP call works on, set as text from the row's left: a line too
    short for them breaks between words, and the next line starts under the tool's name. On a row with nothing at the
@@ -26,8 +26,8 @@ body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-co
   text-overflow: clip;
 }
 
-/* A failed command: its name, a space in the name's run and 3px, then what it does, as the panel's "Bash " and its 3px
-   margin. */
+/* A failed command: its name, then a space and 3px, then what it does, as the panel writes "Bash " with a 3px margin.
+   */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead > .tool-name {
   margin-right: 3px;
 }
@@ -43,9 +43,9 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not(
 }
 
 /* An MCP call: the server's name, which wraps between its words, and the dot after it (chat.css); the tool's words,
-   kept together while they are short (data-together), so that they go whole to the next line and the dot stays at the
-   end of the line before; 3px and a space, then what the call works on in the small size, the text's weight and the
-   quiet ink, as the panel writes "Rates MCP · lookup rate  groceries". */
+   kept on one line while they are short (data-together), so that they wrap to the next line as a whole and the dot
+   stays at the end of the line before; 3px and a space, then what the call works on in the small size, the text's
+   weight and the quiet ink, as the panel writes "Rates MCP · lookup rate groceries". */
 body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-name {
   overflow-wrap: anywhere;
 }
@@ -63,11 +63,11 @@ body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-
   overflow-wrap: anywhere;
 }
 
-/* A row with words at the right of its first line, a failed command's exit code or an MCP call's Request: the run
-   spans the row and keeps room for those words on its first line only, as a float as wide as they are and 8px more
-   (the run's data-beside, or Request with its caret), and the words lie over the run's end on that line, so that the
-   lines after the first reach the row's end, as the panel lays them out. A row that names the subagent it came from
-   keeps its parts in a line, its words wrapping in their own room. */
+/* A row with words at the right of its first line, a failed command's exit code or an MCP call's Request: the run spans
+   the row and keeps room for those words on its first line only, as a float as wide as they are and 8px more (the run's
+   data-beside, or Request with its caret), and the words lie over the run's end on that line, so that the lines after
+   the first reach the row's end. A row that names the subagent it came from keeps its parts side by side, and its words
+   wrap within their own column. */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden]))),
 body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty):not(:has(> .from-sub:not([hidden]))) {
   display: grid;
@@ -106,13 +106,13 @@ body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-requ
   padding: 0 calc(5px + clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)) 0 4px;
 }
 
-/* An MCP call's input under its Request and what the call got, in the one box they share (the line between them
-   stays): no IN and no OUT in sight, both still read out, each part 6px above and below and 10px at the sides inside
-   the edge, as the panel's new look draws them; the result as it is while Request is folded (claude-call-box.css). An
-   input that is an object (claude-call-heads.js fields) is a field to a line: the names in a column as wide as the
-   longest of up to 16 characters and 2ch, or of up to 28 where the page is wide enough (--names, --all-names, the
-   panel's own reckoning), in the page's font and the quiet ink, then each value in the box's font and the panel's
-   primary ink, no colon between. */
+/* An MCP call's input under its Request and what the call got, in the one box they share (the line between them stays):
+   the IN and OUT labels hidden but still read out by a screen reader, each part with 6px of padding above and below and
+   10px at the sides, as the panel's new look draws them; the result as it is while Request is folded
+   (claude-call-box.css). An input that is an object (claude-call-heads.js fields) is a field to a line: the names in a
+   column as wide as the longest of up to 16 characters and 2ch, or of up to 28 where the page is wide enough (--names,
+   --all-names, the panel's own reckoning), in the page's font and the quiet ink, then each value in the box's font and
+   the panel's primary ink, no colon between. */
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) {
   padding: 6px 10px;
 }
@@ -172,8 +172,8 @@ body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in p
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past][data-wide] > .field-name > span {
   white-space: pre-wrap;
 }
-/* Of an input of more than LISTED fields, each value on one row, cut short with "…" at the box's edge, until the
-   count unfolds them, as the panel keeps them. */
+/* When an input has more than LISTED fields, each value stays on one row, cut short with "…" at the box's edge, until
+   the count unfolds them, as on the panel. */
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-one] {
   overflow: clip;
   white-space: pre;
@@ -182,8 +182,8 @@ body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in p
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields][data-unfolded] > .field[data-one] {
   white-space: pre-wrap;
 }
-/* The count of the fields an input of more than LISTED folds, and Open in editor, under its first fields, as under a
-   long output (chat.css .out-foot). */
+/* The count of the folded fields of an input with more than LISTED, and Open in editor, under its first fields, as
+   under a long output (chat.css .out-foot). */
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in:has(> .in-foot:not([hidden])) {
   flex-wrap: wrap;
 }
@@ -191,7 +191,7 @@ body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in >
   flex: 1 0 100%;
   margin-top: 1px;
 }
-/* The count's words at the fields' left edge, its padding outside it, as the panel's. */
+/* The count's words line up with the fields' left edge, its padding outside that edge, as on the panel. */
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in > .in-foot > .out-more {
   margin-left: -4px;
 }

@@ -7,13 +7,13 @@
  * The tips of a Claude Code or OpenCode page, drawn by the page rather than by the browser, as the Claude Code panel's
  * new look draws the tip of anything with a title:
  *
- *   taking    the pointer on an element with a title (the nearest one around what it is on) empties the title into
+ *   taking    the pointer on an element with a title (the nearest ancestor that has one) empties the title into
  *             data-tip, so that the browser raises no tooltip of its own; an element with no name of its own is named
  *             by the words, one named otherwise is described by them; all of it goes back as the pointer leaves. A
- *             title the page puts on it meanwhile is taken in its place, and a tip showing shows the new words.
+ *             title the page puts on it meanwhile is taken in its place, and a tip on screen shows the new words.
  *   when      half a second after the pointer last moved on it, or 60ms for one with no words of its own when another
  *             tip went within the last 300ms; none while a button of the pointer is down, nor after a press until the
- *             pointer comes to another title. It goes with a key, a press, a scroll that moves its element, the focus
+ *             pointer comes to another title. It hides on a key, a press, a scroll that moves its element, the focus
  *             leaving, the window losing the focus, and ten seconds after it showed while the page had no focus.
  *   none      where the element's own words already say it and show whole; where it has no place, the element gets its
  *             title back for the browser.
@@ -54,7 +54,7 @@
   const SLIDER_ROOM = 100;
   /* The room beside a menu that takes a tip, or the tip's width where that is less. */
   const SIDE_ROOM = 150;
-  /* A button further down the message box than this from the box's top has no tip drawn. */
+  /* No tip is drawn for a button lower than this in the message box, measured from the box's top. */
   const BOX_REACH = 140;
   /* A card or a line less than this over the message box stands on it. */
   const STACKED = 32;
@@ -68,7 +68,8 @@
   const OWN_PLACE = '#composer, .permission, .question, [role="dialog"]';
   /* What else the pointer could click, which a tip had best not cover. */
   const CLICKABLE = 'button, summary, a[href], input, textarea, select, [contenteditable], [role="option"], [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"]';
-  /* What the keys reach that shows its tip when its words do not say it: a button, or what acts as one. */
+  /* Elements reached with the keyboard that show their tip when their words do not say it: a button, or an element
+     acting as one. */
   const KEYED = 'button:not([role="tab"]), [role="button"]';
   const CLICKY = /\b(click|drag)\b/i;
   /* Controls whose words are not their name. */
@@ -108,7 +109,8 @@
   }
 
   /* Moves `el`'s title to data-tip and names it by those words where it has no name, or describes it by them where its
-     name is other words; returns the function that puts back what it changed, its title too when `restore`. */
+     name is other words; returns the function that puts back what it changed, including its title when `restore` is
+     set. */
   function take(el) {
     const words = el.getAttribute('title') || '';
     const label = el.getAttribute('aria-label');
@@ -127,7 +129,7 @@
     };
   }
 
-  /* Whether every word of `e` shows inside each box around it, up to `stop`'s, that cuts what overflows it. */
+  /* Whether every word of `e` shows inside each clipping box around it, up to `stop`'s. */
   function whole(e, stop, doc, win) {
     if (typeof doc.createTreeWalker !== 'function' || typeof doc.createRange !== 'function') return true;
     const walk = doc.createTreeWalker(e, 4);
@@ -194,7 +196,7 @@
     /* The element whose title is taken, and what gives it back. */
     let owner = null;
     let giveBack = null;
-    /* The element whose tip shows, and the one whose tip waits to show. */
+    /* The element whose tip is showing, and the one whose tip is about to show. */
     let shown = null;
     let pending = null;
     let timer = 0;
@@ -242,7 +244,7 @@
       shown = pending = null;
       if (tip) { open(false); tip.textContent = ''; }
     };
-    /* Puts the tip of `el` saying `words` in its place; false where it has none. */
+    /* Places the tip of `el`, showing `words`, where it belongs; false when it has no place. */
     const draw = (el, words, byPointer) => {
       const t = tipEl();
       t.textContent = words;
@@ -361,7 +363,7 @@
     });
     doc.addEventListener('pointerdown', () => { pressed = true; key = ''; hide(); }, true);
     doc.addEventListener('keydown', (e) => { key = (e && e.key) || ''; hide(); }, true);
-    /* Tab onto a button whose words do not say its tip: the tip, as the panel shows it for the keys. */
+    /* Tabbing onto a button whose words do not say its tip shows the tip, as the panel does for keyboard users. */
     doc.addEventListener('focusin', (e) => {
       const el = e && e.target;
       const by = key;

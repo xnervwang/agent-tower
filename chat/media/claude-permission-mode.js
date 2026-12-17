@@ -141,7 +141,6 @@
       }
       if (!box) {
         box = b;
-        /* Where the page docks it (deps.place), else at the top of the message box. */
         if (typeof deps.place === 'function') deps.place(b);
         else if (deps.form && typeof deps.form.prepend === 'function') deps.form.prepend(b);
       }

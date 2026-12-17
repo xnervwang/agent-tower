@@ -189,7 +189,7 @@
     if (steps[steps.length - 1] === 400 && cardOver(card)) card.dataset.viewUnder = [...steps, 360].join(' ');
     markLast(card);
   }
-  /* Takes the steps, the mark of the last block and the rise off card `card`. */
+  /* Removes from card `card` its view steps, its last-block mark and its rise. */
   function clearUnder(card) {
     card.removeAttribute('data-view-under');
     for (const e of card.querySelectorAll(':scope > [data-last-block]')) e.removeAttribute('data-last-block');
@@ -282,17 +282,16 @@
   }
   /*
    * How the row stands while it is held at the foot of what shows of the card (sticky, over a risen card's answers):
-   * `box` the command's box on the page, `floor` a pixel under where the row's foot stands held, `top` where what
-   * shows of the card starts, `scroll` how far the card is scrolled, `row` the row's height, `button` the height its
-   * button takes with as much room over it as under it, `line` the box's line height. The row keeps all of itself
-   * (`kept`) when that leaves a line and a half of the box over it from the box's top unscrolled, else its button's
-   * part, else none, the rest sinking under the floor (`sunk`). `bottom` is where what shows of the box ends; `covers`
-   * that the row is over the box's end; `risen` that the box ends over where the row's top would be held, the row
-   * under it, 'all' once all of the row is up, else 'part', and '' while it is not, which unlike the panel's holds with
-   * the card at its top too, a box being able to end there unscrolled on a risen card; `sliver` that under half a line
-   * of the box shows over it;
-   * `low` that the card is scrolled past the box's end or the box is under six lines high, when the wheel steps
-   * between the box and the card (wheelStep).
+   * `box` the command's box on the page, `floor` one pixel below the row's foot while it is held, `top` where what
+   * shows of the card starts, `scroll` how far the card is scrolled, `row` its height, `button` the height its button
+   * takes with as much room over it as under it, `line` the box's line height. The row keeps all of itself (`kept`)
+   * when that leaves a line and a half of the box over it from the box's top unscrolled, else its button's part, else
+   * none, the rest sinking under the floor (`sunk`). `bottom` is where what shows of the box ends; `covers` that the
+   * row is over the box's end; `risen` that the box ends over where the row's top would be held, the row under it,
+   * 'all' once all of the row is up, else 'part', and '' while it is not, which unlike the panel's holds with the card
+   * at its top too, a box being able to end there unscrolled on a risen card; `sliver` that under half a line of the
+   * box shows over it; `low` that the card is scrolled past the box's end or the box is under six lines high, when the
+   * wheel steps between the box and the card (wheelStep).
    */
   function rowHold({ box, floor, top, scroll, row, button, line }) {
     const room = floor - box.top - scroll - 1.5 * line;
@@ -306,14 +305,15 @@
       low: scroll - gap > 2 || box.bottom - box.top < 6 * line };
   }
   /*
-   * A wheel's step over a low card (rowHold), as the panel takes it: up, the box first and then the card; down, the card
-   * until the box's end under the row shows, then the box; and once the card is scrolled past the box's end while the
-   * box goes on, the card back first. Each step is at most what shows of the box over the row less half a line, in
+   * A wheel's step over a low card (rowHold), as the panel takes it: up, the box first and then the card; down, the
+   * card until the box's end under the row shows, then the box; and once the card is scrolled past the box's end while
+   * the box goes on, the card back first. Each step is at most what shows of the box over the row less half a line, in
    * whole lines, ending at the start of a line. `up` and `inBox` (the wheel over the box), the wheel's `dy`, `dx` and
-   * `mode` (pixels, lines or pages) and the page's `dpr`; `line` the box's line height and `offsetAt(y)` how far into its
-   * line point y is and that line's height; `box` the box on the page, `rowTop` the row's top, `top` where what shows of
-   * the card's content starts, inside its padding; `floor` and `kept` as rowHold gives them; `cardScroll` and `boxScroll` how far each is scrolled and
-   * `boxEnd` that the box is at its end. Gives { card, box }, how far to scroll each, or null to leave the wheel be.
+   * `mode` (pixels, lines or pages) and the page's `dpr`; `line` the box's line height and `offsetAt(y)` how far into
+   * its line point y is and that line's height; `box` the box on the page, `rowTop`, `top` where what shows of the
+   * card's content starts, inside its padding; `floor` and `kept` as rowHold gives them; `cardScroll` and `boxScroll`
+   * how far each is scrolled and `boxEnd` that the box is at its end. Gives { card, box }, how far to scroll each, or
+   * null to leave the wheel be.
    */
   function wheelStep({ up, inBox, dy, dx, mode, dpr, line, offsetAt: at, box, rowTop, top, floor, kept, cardScroll, boxScroll, boxEnd }) {
     const over = top + 1;
@@ -425,7 +425,7 @@
     const top = r.top + s.card.clientTop;
     return { top, bottom: top + s.card.clientHeight };
   }
-  /* A pixel under where the row's foot stands while held (sticky): the foot of what shows of the card less its padding
+  /* One pixel below the row's foot while the row is held (sticky): the foot of what shows of the card less its padding
      and the row's offset from there, the part it has sunk (--sunk) left out; null while the row is not held. */
   function floorOf(s, area) {
     const r = styleOf(s, s.row);
@@ -442,7 +442,7 @@
       const row = s.row.offsetHeight;
       m.hold = { floor, ...rowHold({ box: m.box, floor, top: m.area.top, scroll: s.card.scrollTop, row,
         button: Math.min(row, 2 * s.more.offsetTop + s.more.offsetHeight), line: m.line }) };
-      /* What shows of the box ends over the row held. */
+      /* The visible part of the box ends above the held row. */
       m.area = { top: m.area.top, bottom: m.hold.floor - m.hold.kept };
     }
     return m;
@@ -483,10 +483,10 @@
     s.row.hidden = true;
     paintHold(s, null);
   }
-  /* How the row stands held (rowHold), or not held (`h` null): sunk under the floor by --sunk with a foot drawn where
-     it shows while some of it is kept (data-sunk, data-no-foot), over the box's end (data-covers), with under half a
-     line of the box over it (data-sliver), under a box that ends over the floor (data-risen); its button out of the
-     tab order while none of it is kept; the wheel stepped while the card is low. */
+  /* Marks how the row stands held (rowHold), or not held (`h` null): sunk under the floor by --sunk, with a foot drawn
+     where it shows while some of it is kept (data-sunk, data-no-foot); over the box's end (data-covers); with under
+     half a line of the box over it (data-sliver); under a box that ends over the floor (data-risen). Its button leaves
+     the tab order while none of the row is kept, and the wheel is stepped while the card is low. */
   function paintHold(s, h) {
     s.sunk = h ? h.sunk : 0;
     s.low = !!h && h.low;
@@ -616,8 +616,8 @@
     }
     return s.box.scrollTop + s.card.scrollTop !== was;
   }
-  /* Whether `target`, outside the box, is in a box of its own between it and the card that can scroll on the way the
-     wheel goes (`up`), which the wheel is left to. */
+  /* Whether `target`, outside the box, is inside a box of its own, between it and the card, that can still scroll the
+     way the wheel goes (`up`); the wheel is then left to that box. */
   function scrollsOwn(s, target, up) {
     for (let e = target; e && e !== s.card; e = e.parentElement) {
       if (e.scrollHeight <= e.clientHeight + 1) continue;

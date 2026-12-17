@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The height of the time line over a call's row and an answered question's on a Claude Code or OpenCode page, for the
- * row's dot where anchor-scope is not supported (older VS Code releases). There the rows name no anchors, so chat.css
- * cannot place the dot by the row's name (anchor(--cc-row-name)) and falls back to the middle of the row's first line;
- * the time line, while it shows, is over the name, and the fallback adds its height, --cc-meta-h on the row, so that
- * the dot and the line down the rows stay level with the name as they are where anchors work.
+ * On a Claude Code or OpenCode page, the height of the time line over a call's row or an answered question's row, which
+ * places the row's dot where anchor-scope is not supported (older VS Code releases). There the rows name no anchors, so
+ * chat.css cannot place the dot by the row's name (anchor(--cc-row-name)) and falls back to the middle of the row's
+ * first line; the time line, while it shows, is over the name, and the fallback adds its height, --cc-meta-h on the
+ * row, so that the dot and the line down the rows stay level with the name as they are where anchors work.
  *
  * Each row's time line is watched with one ResizeObserver, which gives its height once laid out, so nothing is read
  * from the page while it draws; a row's value is written only when it changes, and none is written while the line
@@ -23,7 +23,7 @@
   /* The rows whose dot chat.css places by their name, and the name of the value it adds to the fallback. */
   const ROWS = '.tool.tl:not(.subagent), .question.settled.tl';
   const VAR = '--cc-meta-h';
-  /* Where a row added to the log is not looked for: inside a reply's words or code. */
+  /* Rows added inside a reply's words or code are not looked for. */
   const NOT_IN = '.md, pre, code';
 
   /* Whether window `win` needs the heights: a page that is not Codex's, whose CSS has no anchor-scope, with both
@@ -44,7 +44,7 @@
     return Math.round((Number(h) || 0) * 100) / 100;
   }
 
-  /* The value to write on a row whose time line is `h` high: '' (none) for 0. */
+  /* The value to write on a row whose time line is `h` high; '' for 0. */
   function valueOf(h) {
     return h > 0 ? `${h}px` : '';
   }

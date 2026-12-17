@@ -2,13 +2,13 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A command's output on a Claude Code or OpenCode page with git's words left out of sight (claude-out-hints.js), as
-   the Claude Code panel's new look draws it, after chat.css and claude-call-marks.css, whose .out-more and .out-open
-   it takes. A Codex page keeps its own boxes.
+/* A command's output on a Claude Code or OpenCode page with git's hints hidden (claude-out-hints.js), as the Claude
+   Code panel's new look draws it, after chat.css and claude-call-marks.css, whose .out-more and .out-open it takes. A
+   Codex page keeps its own boxes.
 
-   A git command's warnings about line endings: one line over the rest of the output, the count at the left as the
-   count of more lines under a long output is drawn, Open in editor at the right; once the count is pressed, the
-   warnings under it, in the box's font, and the count reading Show less. */
+   A git command's warnings about line endings: one line over the rest of the output, the count at the left as the count
+   of more lines under a long output is drawn, Open in editor at the right; once the count is pressed, the warnings show
+   under it in the box's font and the count reads Show less. */
 body:not([data-agent="Codex"]) .tool-out .out-warn {
   display: flex;
   flex-wrap: wrap;
@@ -33,8 +33,8 @@ body:not([data-agent="Codex"]) .tool-out .out-warn > .out-open {
   margin-left: auto;
 }
 
-/* git status's advice among the lines a folded output shows: held in the box, not shown; such a status's tabs two
-   characters wide, as the panel sets them (out-status). */
+/* git status's advice among the lines a folded output shows: held in the box, not shown. In that status output, tabs
+   are two characters wide, as the panel sets them (out-status). */
 body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-status {
   tab-size: 2;
 }

@@ -56,9 +56,9 @@ body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
   right: 11px;
 }
 
-/* A file picked with @ marked as the panel's new look marks it in its box: a 4px corner on 13% of the link colour,
-   spread 2px to the left and the right only; in a high contrast theme no fill and no edge, the words underlined in
-   the box's ink. */
+/* A file picked with @, drawn in the message box as on the panel's new look: a 4px corner on 13% of the link colour,
+   spread 2px to the left and the right only; in a high contrast theme no fill and no edge, the words underlined in the
+   box's ink. */
 body:not([data-agent="Codex"]) .input-marks .mention {
   border-radius: 4px;
   background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent);

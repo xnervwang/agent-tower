@@ -62,7 +62,7 @@ body:not([data-agent="Codex"]) .mode-menu .mode-row > .model-check {
   color: var(--cc-menu-strong);
 }
 /* "Mode" and the keys over the rows in the menu's quiet ink, as the panel's header: 4px over and under them, the two on
-   one baseline, "Mode" 12px at the usual font size and a little heavier than the rows on the rows' 18px lines; the keys
+   one baseline, "Mode" 12px at the usual font size, slightly heavier than the rows, on the same 18px lines; the keys
    and "to switch" in its smaller type, the keys only outlined, with 4px corners. In a high contrast theme "Mode" is in
    the theme's quieter ink and heavier still. */
 body:not([data-agent="Codex"]) .mode-menu-head {
@@ -124,8 +124,7 @@ body:not([data-agent="Codex"]) .mode-menu .mode-row.current > :is(:first-child, 
 }
 /* "Mode" and the keys on one line as high as the menu's lines (the chat's size and 5px), 4px over and under it, their
    words on one baseline; the keys at 0.85 of the chat's size and weight 400, a space between them (chat.js
-   renderModeMenu), each in its edge with 4px corners, 1.35 of its words high and at least 1.55em wide, as the panel's
-   new look writes "Shift Tab to switch". */
+   renderModeMenu), each outlined, as the panel's new look writes "Shift Tab to switch". */
 body:not([data-agent="Codex"]) .mode-menu-head {
   align-items: baseline;
   padding: 4px 12px;
@@ -147,8 +146,8 @@ body:not([data-agent="Codex"]) .mode-menu-keys kbd {
   vertical-align: baseline;
 }
 /* A mode's line breaks where it reads best; the check of the mode in use is 16px wide, as the panel's, and its line
-   runs on under it and the row's 10px gap before it (chat.css), as wide as another mode's line, as the panel's runs on
-   under its check's column. */
+   runs on under it and the row's 10px gap before it (chat.css), as wide as another mode's line, as the panel's line
+   runs on under the column of its check. */
 body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
   text-wrap: pretty;
 }

@@ -4,8 +4,9 @@
 
 /* "Esc to stop" at the right end of a Claude Code page's working line while the box holds words (chat.js
    paintStopHint), as the Claude Code panel's new look writes it at its spinner row's end: in the line's quiet ink at
-   the secondary type size, 12px clear of the line's words, its right edge on the line's, cut there, Esc drawn as a
-   key with a hairline border; fading in after a moment; left out of a box narrower than 340px or 20em. */
+   the secondary type size, 12px clear of the line's words, its right edge aligned with the line's and clipped there,
+   Esc drawn as a key with a hairline border; fading in after a moment; left out of a box narrower than 340px or 20em.
+   */
 body[data-agent="Claude Code"] #status.working .stop-hint {
   display: block;
   flex: 1 1 0;
@@ -45,7 +46,7 @@ body[data-agent="Claude Code"] #status.working .stop-hint kbd {
   line-height: 1.35;
   vertical-align: baseline;
 }
-/* The same words for a screen reader alone, shown or not whether or not the box has the keyboard (paintStopHint). */
+/* The same words for a screen reader only, present whether or not the box has keyboard focus (paintStopHint). */
 body[data-agent="Claude Code"] #status .stop-said {
   position: absolute;
   width: 1px;

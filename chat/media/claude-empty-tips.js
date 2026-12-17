@@ -4,20 +4,20 @@
 
 'use strict';
 /*
- * The line under the wordmark of a Claude Code page's empty page, as the Claude Code panel picks its own: "What to do
- * first? …" until the first message has been sent from a page of this kind, and after that one of the panel's tips,
- * picked at random each time an empty page is drawn. Keys a tip names are drawn as key caps (claude-empty-page.css
- * .empty-key). The page keeps whether a message has been sent in its local storage, which the pages of a kind share,
- * as the panel keeps its own. OpenCode and Codex pages keep the line their host writes.
+ * The line under the wordmark on an empty Claude Code page, as the Claude Code panel picks its own: "What to do first?
+ * …" until the first message has been sent from a page of this kind, and after that one of the panel's tips, picked at
+ * random each time an empty page is drawn. Keys a tip names are drawn as key caps (claude-empty-page.css .empty-key).
+ * The page keeps whether a message has been sent in its local storage, which the pages of a kind share, as the panel
+ * keeps its own. OpenCode and Codex pages keep the line their host writes.
  *
  *   sent(store)                    marks in `store` that a message has been sent
  *   hasSent(store)                 whether one has been
  *   pick(store, random)            the index in TIPS of the tip to show, or -1 for the first line; `random` returns a
  *                                  number in [0, 1), Math.random by default
- *   partsOf(index, mac)            the tip's parts with the key a platform names put in: words, KEYS for a row of key
+ *   partsOf(index, mac)            the tip's parts, with the platform's key filled in: words, KEYS for a row of key
  *                                  caps, BREAK for a new line
  *   draw(p, parts, doc)            writes `parts` into the element `p`
- *   paint({ doc, store, agent, random, mac })   draws the line of a Claude Code page's empty page, a tip or the host's
+ *   paint({ doc, store, agent, random, mac })   draws the line of an empty Claude Code page, a tip or the host's
  *                                  first line; true if it drew a tip
  *
  * No DOM of its own, so the tests can require it. The pages load it as window.ClaudeEmptyTips.
@@ -83,7 +83,7 @@
       }
     }
   }
-  /* The host's line is kept on the element, so that a page whose storage says no message has been sent shows it again. */
+  /* The host's line is kept on the element, so a page whose stored state shows no message sent yet shows it again. */
   function paint({ doc, store, agent, random, mac } = {}) {
     if (agent !== 'Claude Code' || !doc) return false;
     const p = doc.querySelector('#welcome .welcome-words > p');

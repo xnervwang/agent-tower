@@ -922,7 +922,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* The command of the record before this one when that record is of a command the program ran without its being typed
      (noCommandRan): { command, args }, commandRunOf(); null otherwise. */
   let carriedOut = null;
-  /* The command the last typed record named ('compact' for /compact), until a reply of the model's comes. */
+  /* The command the last typed record named ('compact' for /compact), until the model's next reply. */
   let typedCommand = '';
 
   for (const { r, offset } of records) {
@@ -1036,7 +1036,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* A local command's output; /compact's own word is the compaction's line. */
         if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
           flushCompaction();
-          /* A refused /compact's words, as an older program kept them: a reply, as above. */
+          /* The words of a refused /compact, which an older program kept as a reply, as above. */
           const refused = open && (ran ? ran.command : typedCommand) === 'compact' && /^\s*<local-command-stdout>/.test(said)
             ? said.replace(/<\/?local-command-stdout>/g, '').trim() : '';
           typedCommand = '';

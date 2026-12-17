@@ -120,11 +120,11 @@ body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-word {
   }
 }
 
-/* Once its lines reach under it the box has the row of a held box under it (claude-box-cap.js): no corners at its foot,
-   its edge meeting the row's, the row in the box edge's colour at its sides and foot. The row puts its button and "End
-   of text" on one line at their last baselines and the end of the last value under both, as a command's row does
-   (claude-command-cap.css .cmd-end), in the box's own size and the text colour. Focused from the keyboard, the box has a 1px outline of the
-   focus ring inside its edge. */
+/* Once its lines reach below it, the box gets the row a held box has under it (claude-box-cap.js): the box loses its
+   bottom corners and its edge meets the row's, and the row's sides and foot take the box edge's colour. The row puts
+   its button and "End of text" on one line at their last baselines and the end of the last value under both, as a
+   command's row does (claude-command-cap.css .cmd-end), in the box's own size and the text colour. Focused from the
+   keyboard, the box has a 1px outline of the focus ring inside its edge. */
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-detail.cc-inputs:has(+ .box-row:not([hidden])) {
   margin-bottom: -1px;
   border-bottom-left-radius: 0;

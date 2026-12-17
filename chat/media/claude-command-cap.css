@@ -2,10 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A long command on a request card, held as the Claude Code panel's new look holds one
-   (claude-command-cap.js gives the card its view and the takes, the box data-full, and fills the row). After
-   claude-look.css, whose rules for the card and the command's box these add to. A Codex page's card has the same room,
-   its command's box the same heights, scrollbar and row under the command. */
+/* A long command on a request card, kept within its room as the Claude Code panel's new look keeps one
+   (claude-command-cap.js gives the card its view and its steps of extra room, marks the box data-full and fills the
+   row). After claude-look.css, whose rules for the card and the command's box these add to. A Codex page's card has the
+   same room, its command's box the same heights, scrollbar and row under the command. */
 
 /* A card is at most its room, whatever it asks: 70% of its view, or 36 of the chat's lines when that is more, up to the
    view less 118px (claude-box-cap.js gives a card without a command its view). The panel counts that room inside the
@@ -110,10 +110,10 @@ body[data-agent] .permission:not(.settled) > .cmd-row > .cmd-top-fade {
   pointer-events: none;
 }
 /* The row held at the foot of what shows of the card (claude-command-cap.js rowHold): over the box's end, the card's
-   ground 8px under it, where its corners leave a gap, and the box's scrollbar out of sight; with part of it sunk
-   under the answers, a foot of the box edge drawn where it stops showing, unless none of it shows or the box ends
-   over it; with under half a line of the box over it, its corners round at its top too, the box's line there in the
-   card's ground. */
+   ground 8px under it, where its corners leave a gap, and the box's scrollbar out of sight; when part of the row has
+   sunk under the answers, the box's edge gets a foot where the box stops showing, unless no part of the box shows or
+   the box ends above the row; when less than half a line of the box shows above the row, the row's top corners are
+   rounded too and the box's line there takes the card's ground colour. */
 body[data-agent] .permission:not(.settled) > .cmd-row[data-covers] {
   box-shadow: 0 8px var(--at-raised);
 }
@@ -270,7 +270,6 @@ body[data-agent] .permission:not(.settled) .cmd-end > span::after {
     background: CanvasText;
   }
 }
-/* With forced colours, the button's arrow in the button text's colour. */
 @media (forced-colors: active) {
   body[data-agent] .permission:not(.settled) .cmd-more > .cmd-more-arrow:is(.cc-arrow-down, .cc-arrow-up) {
     forced-color-adjust: none;

@@ -10,10 +10,10 @@
  * - pillParts(words): the pill's words in three parts, the count, the rest and a trailing " failed": the panel leaves
  *   out the rest once its footer is squeezed (composer-fit.js, the 'agents' squeeze), showing its diagram mark, the
  *   dot and the count alone.
- * - pillTip(tip): the pill's hover text, which is the panel's sentence alone, without the pill's own words before it.
+ * - pillTip(tip): the pill's hover text: the panel's sentence without the pill's own words in front.
  * - rowWord(e, waiting): the second line of a subagent's row where it says how the subagent is doing: Waiting for one
  *   that handed back its report while a command of its own still runs (the map's `parked`), as the panel words it on
- *   the row; '' where the row says what it would say anyway.
+ *   the row; '' where the row's usual text already says it.
  * - callEnd(t, running): how a step of a subagent's tool calls ended, in the panel's words: Done, Failed or Stopped,
  *   or '' while it still runs, or the word the engine gave its end (Not delivered, Withheld, Declined, Interrupted,
  *   Not run, Blocked); callName(name), the name the panel gives a call of one of its own tools, callAlone(name),
@@ -47,7 +47,7 @@
     if (END_WORDS.includes(t.end)) return t.end;
     return ENDS[state] || 'Done';
   }
-  /* The name the details give the file of a Read: the last part of its path. */
+  /* The name shown in the details for a Read's file: the last part of its path. */
   const fileName = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p || '');
 
   const CALL_NAMES = Object.freeze({ SubagentHandback: 'Send report', ToolSearch: 'Search tools' });

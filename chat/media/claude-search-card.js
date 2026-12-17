@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The cards of Claude Code's Grep, Glob, Search and Skill requests, as the Claude Code panel's new look asks them, for
+ * The cards of Claude Code's Grep, Glob, Search and Skill requests, worded as on the Claude Code panel's new look, for
  * the chat page (media/chat.js heads the card with ask() and fills its detail box with the fields through
  * claude-input-box.js paint). The tests require this file; the page loads it as window.ClaudeSearchCard after
- * claude-name-breaks.js and claude-grant-words.js, whose breaks and whose way of writing out a character it uses, and
- * before chat.js.
+ * claude-name-breaks.js and claude-grant-words.js, whose line breaks and character escaping it uses, and before
+ * chat.js.
  *
  * - Grep: "Allow grep in <path>?", or "Allow this grep command" without a path; Search: "Allow searching in <path>?",
- *   or "Allow this search". Their box lists Pattern, Glob and Type, those the input has.
+ *   or "Allow this search". Their box lists whichever of Pattern, Glob and Type the input has.
  * - Glob: "Allow glob search in <folder>?", the folder of an absolute pattern (globFolder), else the input's path, or
  *   "Allow this glob command" with neither. Its box lists Pattern, and Path too when the pattern is absolute but names no
  *   folder the card can show (a Windows pattern on another system, or one beside a path of its own).
@@ -63,7 +63,7 @@
     return (unc ? `\\\\${unc[1]}\\${unc[2]}` : drive) + sep + names.join(sep);
   }
   /*
-   * The folder a Glob input's absolute pattern searches in, `win` whether the conversation's folders are Windows ones:
+   * The folder a Glob input's absolute pattern searches in, `win` true when the conversation's folders are on Windows:
    * the pattern up to its first wildcard, less its last name (a pattern with no wildcard names a file, whose folder it
    * is). undefined for a pattern that is not absolute; '' for one the card shows no folder for, a Windows pattern on
    * another system or beside a path of its own among them.
@@ -92,10 +92,10 @@
 
   /*
    * How the card of Claude Code request `req` (a PermissionRequest of a Grep, Glob, Search or Skill call) asks, `o.win`
-   * whether the conversation's folders are Windows ones and `o.commands` the program's commands ({ name, description }):
-   * { label, place, inputs, note, about }: the title's words, the path or name after them ('' for none, the title then
-   * being its words alone), the fields of the box (claude-input-box.js) or null for none, and for a skill the line of
-   * what it may use and its description. null for any other request.
+   * true when the conversation's folders are on Windows and `o.commands` the program's commands ({ name, description
+   * }): { label, place, inputs, note, about }: the title's words, the path or name after them ('' for none, the title
+   * then being its words alone), the fields of the box (claude-input-box.js) or null for none, and for a skill the line
+   * of what it may use and its description. null for any other request.
    */
   function ask(req, o = {}) {
     const r = req && typeof req === 'object' ? req : {};

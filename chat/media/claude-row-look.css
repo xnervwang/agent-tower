@@ -207,7 +207,7 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-
 body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
   color: var(--cc-primary, var(--vscode-foreground));
 }
-/* Held by the keyboard, those words keep their ink and have the page's focus ring (--at-focus-outline, chat.css: the
+/* With keyboard focus, those words keep their colour and get the page's focus ring (--at-focus-outline, chat.css: the
    panel's accent) with the panel's medium corners, 4px past the words at either side and at least 24px high, as the
    panel rings its row's secondary line and as a fold's button here is ringed (claude-ended-fold.css), rather than the
    browser's own ring. */
@@ -343,9 +343,9 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover, :focus-visible):where(:not
 /* Where anchor-scope is not supported (older VS Code releases) the rows name no anchors, so the button is placed among
    the row's parts instead, without them: just before the state's words, or before the arrow where they are empty,
    pushed there as they would be, with the room after it the other rules give it as before (2px, or 6px before a
-   change's counts). What follows it is drawn back over it by its width and the row's gap after it, and the button is
-   moved back by its own width, so that it ends that room before them as it does by the anchor, over the end of the
-   folder or the words, which come before it and are drawn under it. Its middle is on the row's first line. */
+   change's counts). The content after it is pulled back over it by the button's width plus the row's gap, and the
+   button is moved back by its own width, so it ends that room before them as it does with the anchor, over the end of
+   the folder or the words, which come before it and are drawn under it. Its middle is on the row's first line. */
 @supports not (anchor-scope: all) {
   body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
     position: relative;
@@ -367,8 +367,8 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover, :focus-visible):where(:not
   }
 }
 /* On every agent's page (body[data-agent], which every page's body has, keeping these rules' weight), a shell call's
-   box starts 6px under what is over it, the call's row or the line under the row that says the user changed the
-   command, as the panel's new look sets every call's box. */
+   box starts 6px under the call's row, or under the line beneath the row that says the user changed the command, as the
+   panel's new look sets every call's box. */
 body[data-agent] .tool.cc-shell > .tool-body {
   margin-top: 6px;
 }
@@ -429,9 +429,9 @@ body[data-agent] .tool.cc-shell > .tool-body {
 body[data-agent] .tool.cc-shell > .tool-body > .tool-row {
   padding: 6px;
 }
-/* The line between a command and what it printed is drawn, the box's divider, as the panel parts a Bash row's box
-   under a command longer than one row: chat.css takes the line away on every page outside a high contrast theme; a
-   command of one row still has none (the one-row rule above, the more specific). */
+/* The divider between a command and what it printed is drawn, as the panel divides a Bash row's box under a command
+   longer than one row: chat.css takes the line away on every page outside a high contrast theme; a command of one row
+   still has none (the one-row rule above, the more specific). */
 body[data-agent] .tool.cc-shell > .tool-body > .tool-row + .tool-row {
   border-top: 1px solid var(--cc-box-divider);
 }
@@ -523,10 +523,10 @@ body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
   font-size: var(--small);
 }
 /* On a Claude Code or OpenCode page Request is pressed anywhere in a block 24px tall, or its line's height when that is
-   more, and 4px past its words either side, its words and caret in the middle of it, as the panel's new look makes it;
-   the row is laid out as with its words alone. Under the pointer its words take the text's colour; in the focus they
-   keep their quiet ink and are underlined, as under the pointer, the focus ring 1px inside the block with the panel's
-   round corners. */
+   more, and 4px past its words at either side, with its words and caret centred in it, as on the panel's new look; the
+   row is laid out as with its words alone. Under the pointer its words take the text's colour; in the focus they keep
+   their quiet ink and are underlined, as under the pointer, the focus ring 1px inside the block with the panel's round
+   corners. */
 body:not([data-agent="Codex"]) .tool-head > .tool-request {
   display: inline-flex;
   align-items: center;
@@ -632,7 +632,8 @@ body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend {
   padding-bottom: 0;
   font-weight: 500;
 }
-/* Inside the box only its 8px by 10px: nothing more over the first question or under the last, and 8px between two. */
+/* Inside the box, only its own 8px by 10px padding: nothing more over the first question or under the last, and 8px
+   between two. */
 body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-form {
   margin: 0;
 }
