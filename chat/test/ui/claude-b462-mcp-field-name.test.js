@@ -18,7 +18,7 @@ const { at } = require('./page-order');
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-mcp-form-card.css'), 'utf8');
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
-const CARD = 'body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled)';
+const CARD = 'body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled)';
 function rule(sel) {
   const i = CSS.indexOf(`\n${sel} {\n`);
   assert.ok(i >= 0, sel);
