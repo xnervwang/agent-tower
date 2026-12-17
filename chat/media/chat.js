@@ -3106,8 +3106,9 @@
       const btn = el('button', 'copy');
       btn.type = 'button';
       btn.title = 'Copy code';
-      btn.setAttribute('aria-label', 'Copy code');
       btn.appendChild(codeCopyIcon());
+      /* Its name for a screen reader, as the Claude Code panel's new look names it; Codex's page keeps its own. */
+      btn.setAttribute('aria-label', AGENT === 'Codex' ? 'Copy code' : 'Copy code to clipboard');
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
