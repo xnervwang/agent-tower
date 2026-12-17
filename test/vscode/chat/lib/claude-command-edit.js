@@ -214,7 +214,7 @@ async function run(t) {
     const rowShown = await until(async () => { const z = await f.evaluate(readEdit); return z && z.row ? z : null; }, 10000, 200);
     if (check(!!long && !!rowShown, 'a command longer than the box holds scrolls in its box with a row under it', rowShown || long)) {
       await f.locator('.permission:not(.settled) .cmd-end-label').click({ position: { x: 3, y: 3 } });
-      const atEnd = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.caret && z.caret.atEnd && z.caret.last && near(z.scroll.top, z.scroll.max, 1) ? z : null; }, 5000, 100);
+      const atEnd = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.caret && z.caret.atEnd && z.caret.last && SP.near(z.scroll.top, z.scroll.max, PX, 1) ? z : null; }, 5000, 100);
       check(!!atEnd, 'a press on the row but on its button puts the caret after the command\'s last word, the box scrolled to its end', atEnd || await f.evaluate(readEdit));
       const ring = atEnd ? atEnd.tokens.accent : null;
       check(!!atEnd && atEnd.row.sides.every((s) => sameColour(s, [ring[0], ring[1], ring[2], Math.round(ring[3] * 0.99)])) && /inset/.test(atEnd.row.shadow),
