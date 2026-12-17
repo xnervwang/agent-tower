@@ -140,6 +140,12 @@
     const doc = s.doc;
     if (!card.isConnected || !s.el.isConnected) return;
     const win = doc.defaultView;
+    const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
+    const off = offOf({ view: viewOf(card, s, doc), scale, takesTop: card.matches('[data-command-takes~="top"]'), over: card.scrollHeight - card.clientHeight > 1 });
+    if (off) { if (s.el.dataset.off !== off) s.el.dataset.off = off; } else if (s.el.dataset.off !== undefined) delete s.el.dataset.off;
+    /* Not drawn over the message box, the figure has no box to measure its edges from (claude-perch.css): they keep the
+       ones it had, rather than ones that would put it past the page's side as it shows again. */
+    if (!s.el.getClientRects().length) return;
     const c = card.getBoundingClientRect();
     const p = s.el.getBoundingClientRect();
     const set = (k, v) => { if (s.el.style.getPropertyValue(k) !== v) s.el.style.setProperty(k, v); };
@@ -148,9 +154,6 @@
     /* Held as high over the log's foot as the card's top: its height and the inset it is held at. */
     set('--cc-perch-under', `${c.height + (parseFloat(win.getComputedStyle(card).bottom) || 0)}px`);
     set('--cc-cell', `${cellOf(win.devicePixelRatio)}px`);
-    const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
-    const off = offOf({ view: viewOf(card, s, doc), scale, takesTop: card.matches('[data-command-takes~="top"]'), over: card.scrollHeight - card.clientHeight > 1 });
-    if (off) { if (s.el.dataset.off !== off) s.el.dataset.off = off; } else if (s.el.dataset.off !== undefined) delete s.el.dataset.off;
   }
   /* Puts card `card`'s figure right before it, or takes it away while the card is not on the page. */
   function place(card, s) {
