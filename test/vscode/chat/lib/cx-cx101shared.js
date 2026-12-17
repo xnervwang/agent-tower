@@ -189,7 +189,9 @@ async function run(t) {
       await chat.click('#log .tool .tool-head >> nth=0', { timeout: 5000 }).catch(() => {});
       files = await until(async () => { const f = await chat.evaluate(readFiles); return f.length ? f : null; }, 8000);
     }
-    const want = [['Update NOTES.md', '+2', '-1'], ['Add tests/test_notes.py', '+2', '-0'], ['Delete old.md', null, null]];
+    /* The added file's path relative to the folder as the system writes it, with a backslash on Windows. */
+    const added = path.join('tests', 'test_notes.py');
+    const want = [['Update NOTES.md', '+2', '-1'], [`Add ${added}`, '+2', '-0'], ['Delete old.md', null, null]];
     const got = (files || []).map((f) => [f.name, f.add, f.del]);
     check(!!files && JSON.stringify(got) === JSON.stringify(want), "each file's row names it under the folder, then its lines added and removed; a deleted file's none, as Codex's page", files);
     const counts = files && files[0];
