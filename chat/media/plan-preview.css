@@ -309,3 +309,30 @@ body.plan-preview[data-look] #content li li ul {
 body.plan-preview[data-look] #content li::marker {
   font-variant-numeric: tabular-nums;
 }
+/* The page's well, as the chat page's is in an editor tab (claude-look.css --cc-well): a faint white over a dark page,
+   a faint black over a light one, none in a high contrast theme. */
+body.plan-preview[data-look] {
+  --cc-well: #ffffff0b;
+}
+body.plan-preview[data-look].vscode-light {
+  --cc-well: #00000008;
+}
+body.plan-preview[data-look].vscode-high-contrast {
+  --cc-well: transparent;
+}
+/* A code block on the well in the box edge with 8px corners, 0.9em over and under it and 10px by 12px of room, its code
+   at the chat's code size on lines 1.5 high, as the panel's preview draws one. */
+body.plan-preview[data-look] #content pre {
+  margin-block: 0.9em;
+  padding: 10px 12px;
+  border: 1px solid var(--at-box-border);
+  border-radius: 8px;
+  background: var(--cc-well);
+  color: inherit;
+  line-height: 1.5;
+  tab-size: 4;
+}
+body.plan-preview[data-look] #content pre code {
+  font-size: var(--vscode-editor-font-size, 13px);
+  line-height: inherit;
+}

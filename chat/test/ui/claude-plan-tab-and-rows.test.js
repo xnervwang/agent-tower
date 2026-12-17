@@ -100,8 +100,8 @@ test("the new look's plan tab: the column, the banner a strip with a hairline, h
   const mine = css.slice(css.indexOf('/* ---------- the tab of a Claude Code or OpenCode page'));
   const rules = rulesOf(mine);
   assert.ok(rules.length > 10 && rules.every((r) => r.selector.startsWith('body.plan-preview[data-look]')), 'every rule only on a marked tab');
-  const { '--at-page-font': font, ...column } = of(rules, 'body.plan-preview[data-look]');
-  assert.ok(font, 'the font is checked on its own (below)');
+  const { '--at-page-font': font, '--cc-well': well, ...column } = of(rules, 'body.plan-preview[data-look]');
+  assert.ok(font && well, 'the font and the well are checked on their own (below)');
   assert.deepEqual(column, { 'box-sizing': 'border-box', 'max-width': '54em', 'margin-inline': 'auto',
     padding: '0 clamp(16px, 4%, 28px) 72px', color: 'var(--at-ink-read)', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) + 1px)',
     'line-height': '1.6', 'overflow-wrap': 'anywhere' });
@@ -193,4 +193,20 @@ test("the new look's plan tab spaces its lists as the panel's preview: 1.7em in,
   /* Over the blocks' 0.7em of the first round and chat.css's list rules. */
   assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(li + li, li > ul, li > ol)'), specificity('body.plan-preview[data-look] #content :is(p, ul, ol, blockquote)')) > 0);
   assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(ul, ol)'), specificity('.md ul')) > 0);
+});
+
+test("the new look's plan tab draws a code block as the panel's preview: on the well in the box edge, 8px corners", () => {
+  const rules = rulesOf(read('plan-preview.css'));
+  const well = (sel) => rules.filter((r) => r.selector === sel && r.decl['--cc-well']).map((r) => r.decl['--cc-well']).pop();
+  assert.deepEqual([well('body.plan-preview[data-look]'), well('body.plan-preview[data-look].vscode-light'), well('body.plan-preview[data-look].vscode-high-contrast')],
+    ['#ffffff0b', '#00000008', 'transparent'], 'the well of the chat page in an editor tab');
+  const look = read('claude-look.css');
+  assert.match(look, /:root\[data-place="tab"\] body\.vscode-dark:not\(\[data-agent="Codex"\]\) \{\n {2}--cc-well: #ffffff0b;/, 'as claude-look.css has it');
+  assert.match(look, /:root\[data-place="tab"\] body\.vscode-light:not\(\[data-agent="Codex"\]\) \{\n {2}--cc-well: #00000008;/);
+  const pre = of(rules, 'body.plan-preview[data-look] #content pre');
+  assert.deepEqual([pre['margin-block'], pre.padding, pre.border, pre['border-radius'], pre.background, pre['line-height']],
+    ['0.9em', '10px 12px', '1px solid var(--at-box-border)', '8px', 'var(--cc-well)', '1.5']);
+  assert.equal(of(rules, 'body.plan-preview[data-look] #content pre code')['font-size'], 'var(--vscode-editor-font-size, 13px)', "the chat's code size the tab's fonts give");
+  for (const over of ['.md pre', 'body.vscode-light .md pre', 'body.vscode-high-contrast .md pre']) assert.ok(compare(specificity('body.plan-preview[data-look] #content pre'), specificity(over)) > 0, over);
+  assert.ok(compare(specificity('body.plan-preview[data-look] #content pre code'), specificity('.md code')) > 0);
 });
