@@ -333,6 +333,8 @@ const NEEDS = {
   'claude-diff-box-edge': [],
   'claude-long-words': [],
   'claude-folded-open-diff': [],
+  'claude-row-figures': [],
+  'claude-out-fold': [],
   'claude-whole-folder': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

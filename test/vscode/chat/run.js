@@ -4659,6 +4659,16 @@ async function main() {
        change, the request still waiting; in a dark and a light theme, on the stand-in claude program
        (lib/claude-folded-open-diff.js). */
     if (!real && step('claude-folded-open-diff')) await require('./lib/claude-folded-open-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The figures over a Claude Code page's rows of words and thinking: those of the reply each came from, as over its
+       calls, the cost so far in a later turn, in the ink, size and opacity of the row's time, in a dark, a light and a
+       high contrast theme, wrapping between the figures in a narrow log, on the stand-in claude program
+       (lib/claude-row-figures.js). */
+    if (!real && step('claude-row-figures')) await require('./lib/claude-row-figures').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long command output on a Claude Code page folded as the panel's new look folds it: a script's first three and last
+       five lines about a row with the count and Open in editor, a listing's first five over the count, a copy taking the
+       lines left out, the count's press opening no editor, Find in session going into them; in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-out-fold.js). */
+    if (!real && step('claude-out-fold')) await require('./lib/claude-out-fold').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code row whose folder is written whole from the root: after the file's name while it fits there with the
        room its first line keeps for the row's words, else from the next line, those words at the end of its first
        line, in a dark and a light theme, on the stand-in claude program (lib/claude-whole-folder.js). */
