@@ -66,6 +66,7 @@ test('a command name is at least min(8.6em, 30vw) wide and wraps onto up to four
   const name = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel > .menu-name`);
   assert.strictEqual(name['white-space'], 'normal');
   assert.strictEqual(name['-webkit-line-clamp'], '4');
+  assert.strictEqual(name.overflow, 'hidden');
   assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:has(> .menu-desc) > .menu-name`)['min-width'], 'min(8.6em, 30vw)');
   const words = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-desc`);
   assert.strictEqual(words.flex, '1 1 8em');

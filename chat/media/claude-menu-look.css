@@ -48,6 +48,7 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+  overflow: hidden;
   flex-shrink: 1;
   white-space: normal;
   overflow-wrap: anywhere;
