@@ -58,6 +58,8 @@
  *                      down), the work plan and the wake-up in `planDir` when the caller, which removes those, gives it,
  *                      the long pastes and the text documents it was sent (pasted.js, documents.js), and a word when
  *                      it or a sub-agent is open elsewhere and so cannot be deleted now.
+ *   stoppedPlaces()    not part of the engine: the places of the rows a window gives again while the user has the
+ *                      conversation host stopped, and no engine runs to give them (below).
  *
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
  * goneRecordMs (in place of LET_GO_MS for the records kept after a reload), recordBeatMs (in place of RECORD_BEAT_MS),
@@ -456,4 +458,138 @@ function create(api) {
   };
 }
 
-module.exports = { create, sizeText, LIST_SCAN_MS };
+/*
+ * Where else the Codex conversations a window lists are open while the user has the conversation host stopped (Stop
+ * Background Conversations): no host runs then, nor this engine in it, and the window gives again the rows it last heard
+ * (src/agent-host/remote.js). Made in that window with the engine's context there ({ ctx, log, fire }):
+ *   rows(rows, opts)   the rows, each a copy, with its place now from the machine's lock list (and, where there is none,
+ *                      the windows' host records), as keptRows() gives it, for the window whose extension host is
+ *                      opts.hostPid, so that Codex's panel in that window is its own; a turn runs there for `codex exec`,
+ *                      and for another holder as the row last heard said for the same place. A row nothing else keeps
+ *                      open has no place.
+ *   dispose()          once a host runs again, whose engine marks the rows.
+ * Meanwhile the lock folders of the rows' Codex homes are watched, and the rows looked at again every LIST_SCAN_MS while
+ * they were given in the last LIST_IDLE_MS: fire({ sessionId }) for each whose place changed, for the list to read it.
+ */
+function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
+  const proc = ctx.proc || '/proc';
+  const hosts = ctx.storageDir ? path.join(ctx.storageDir, H.HOSTS_DIR) : '';
+  const env = ctx.env || process.env;
+  /* Codex's home of channel `name`, as an app-server of it names its own: the channel's CODEX_HOME, else the window's. */
+  const homeOf = (name) => {
+    let list = [];
+    try { list = typeof ctx.channels === 'function' ? ctx.channels() || [] : []; } catch (_) { list = []; }
+    const c = (name && list.find((x) => x && x.name === name)) || list[0];
+    return (c && c.env && c.env.CODEX_HOME) || env.CODEX_HOME || path.join(ctx.home || os.homedir(), '.codex');
+  };
+  const lockText = () => { try { return fs.readFileSync(path.join(proc, 'locks'), 'utf8'); } catch (_) { return null; } };
+  /* The holder that keeps `id` open now, or null; `text` the lock list read for all of them, null where there is none. */
+  const holderAt = (id, codexHome, asker, text, locks) => {
+    const h = H.holderOfThread(id, { codexHome, proc, hostPid: asker, hosts, home: ctx.home, alive: ctx.alive || H.pidAlive, exclude: [],
+      now: Date.now(), ...(text === null ? {} : { text, locks }) });
+    return h && !h.leaving && h.place ? h : null;
+  };
+  /* id -> { codexHome, asker, label, runs } of the rows last given: label '' for one with no place. */
+  const listed = new Map();
+  let listedAt = 0;
+  let stopped = false;
+  /* The place of `id` now, as keptRows() gives it, `was` the place the row had. */
+  const placeNow = (id, codexHome, asker, was, text, locks) => {
+    const h = holderAt(id, codexHome, asker, text, locks);
+    if (!h) return null;
+    const runs = h.kind === 'exec' || !!(was && was.label === h.place.label && was.running === true);
+    return { ...h.place, running: runs };
+  };
+  const note = (id, codexHome, asker, place) => listed.set(id, { codexHome, asker, label: place ? place.label : '', runs: !!(place && place.running) });
+
+  const watchers = new Map();
+  const changed = new Set();
+  let lockTimer = null;
+  function onLockFile(name) {
+    const m = /^(.+)\.lock$/i.exec(String(name || ''));
+    if (stopped || !m || !THREAD_ID.test(m[1]) || Date.now() - listedAt > LIST_IDLE_MS) return;
+    const id = m[1].toLowerCase();
+    const row = [...listed.keys()].find((x) => x.toLowerCase() === id);
+    if (!row) return;
+    changed.add(row);
+    if (lockTimer) return;
+    lockTimer = setTimeout(() => {
+      lockTimer = null;
+      const ids = [...changed];
+      changed.clear();
+      if (!stopped) for (const x of ids) fire({ sessionId: x });
+    }, LOCK_SETTLE_MS);
+    if (lockTimer.unref) lockTimer.unref();
+  }
+  function watchHome(codexHome) {
+    const dir = path.join(codexHome, H.LOCK_DIR);
+    const w = watchers.get(dir);
+    if (w && (w.watch || Date.now() - w.triedAt < WATCH_RETRY_MS)) return;
+    const entry = { watch: null, triedAt: Date.now() };
+    watchers.set(dir, entry);
+    try {
+      entry.watch = fs.watch(dir, (ev, name) => onLockFile(name));
+      entry.watch.on('error', () => { try { entry.watch.close(); } catch (_) { /* closed */ } entry.watch = null; entry.triedAt = 0; });
+      if (entry.watch.unref) entry.watch.unref();
+    } catch (_) { entry.watch = null; }
+  }
+
+  let scanTimer = null;
+  const scanAgain = () => {
+    if (scanTimer || stopped || Date.now() - listedAt > LIST_IDLE_MS) return;
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
+      if (stopped) return;
+      const text = lockText();
+      const locks = text === null ? null : H.heldLocks(text);
+      for (const [id, was] of [...listed]) {
+        let place = null;
+        try { place = placeNow(id, was.codexHome, was.asker, { label: was.label, running: was.runs }, text, locks); } catch (e) { log(`reading where ${id} is open: ${e.message}`); continue; }
+        if ((place ? place.label : '') === was.label && !!(place && place.running) === was.runs) continue;
+        note(id, was.codexHome, was.asker, place);
+        fire({ sessionId: id });
+      }
+      scanAgain();
+    }, Number.isFinite(ctx.listScanMs) ? ctx.listScanMs : LIST_SCAN_MS);
+    if (scanTimer.unref) scanTimer.unref();
+  };
+
+  return {
+    rows(rows, opts = {}) {
+      if (stopped || !Array.isArray(rows)) return rows;
+      listedAt = Date.now();
+      const asker = Number(opts && opts.hostPid) || 0;
+      const text = lockText();
+      const locks = text === null ? null : H.heldLocks(text);
+      const out = rows.map((r) => {
+        const id = String((r && r.id) || '');
+        if (!THREAD_ID.test(id)) return r;
+        const codexHome = homeOf(r.channel);
+        watchHome(codexHome);
+        const row = { ...r };
+        let place = null;
+        try { place = placeNow(id, codexHome, asker, Array.isArray(r.elsewhere) ? r.elsewhere[0] : null, text, locks); } catch (e) { log(`reading where ${id} is open: ${e.message}`); }
+        delete row.elsewhere;
+        if (place) {
+          row.elsewhere = [place];
+          if (place.running && row.status !== 'waiting') row.status = 'working';
+        }
+        note(id, codexHome, asker, place);
+        return row;
+      });
+      scanAgain();
+      return H.forWindow(out, asker);
+    },
+    dispose() {
+      stopped = true;
+      if (scanTimer) clearTimeout(scanTimer);
+      if (lockTimer) clearTimeout(lockTimer);
+      scanTimer = lockTimer = null;
+      for (const w of watchers.values()) { if (w.watch) { try { w.watch.close(); } catch (_) { /* closed */ } } }
+      watchers.clear();
+      listed.clear();
+    },
+  };
+}
+
+module.exports = { create, stoppedPlaces, sizeText, LIST_SCAN_MS };
