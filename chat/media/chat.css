@@ -508,21 +508,30 @@ body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome {
   --welcome-ink-read: var(--welcome-ink);
   --welcome-quiet: var(--vscode-descriptionForeground);
 }
-/* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's logo
-   (chat-panel.js AGENT_MARKS) and its name in large serif letters, in the strong ink, as the panel draws the letters of
-   its own. */
+/* The wordmark at the top of an empty page, --wordmark high, as the Claude Code panel's new look has its own there.
+   A Claude Code page has the official one (chat-panel.js AGENT_WORDMARKS) at that height, its width following from
+   its drawing, the name in the strong ink. Another agent's page has the agent's logo (chat-panel.js AGENT_MARKS) and
+   its name, placed in the 24 units of the official one's height where it places its starburst and its name: the logo
+   23.06 units square, 0.13 in and 0.93 down; the name 3.94 units after it, in serif letters in the strong ink, its
+   capitals 18 units high, from 3.69 down to its line at 21.69. */
 #welcome .wordmark {
   --wordmark: 24px;
   display: flex;
-  align-items: center;
-  gap: calc(var(--wordmark) * 0.3);
+  align-items: flex-start;
+  height: var(--wordmark);
   margin-bottom: 6px;
   color: var(--welcome-ink-strong);
 }
+#welcome .wordmark-art {
+  display: block;
+  width: auto;
+  height: var(--wordmark);
+}
 #welcome .wordmark-mark {
   flex: none;
-  width: calc(var(--wordmark) * 0.88);
-  height: calc(var(--wordmark) * 0.88);
+  width: calc(var(--wordmark) * 23.06 / 24);
+  height: calc(var(--wordmark) * 23.06 / 24);
+  margin: calc(var(--wordmark) * 0.93 / 24) 0 0 calc(var(--wordmark) * 0.13 / 24);
 }
 /* A logo with a file for each theme (OpenCode's; Codex's, black or white): the mark holds both and shows the one of
    the theme (chat-panel.js AGENT_MARKS). */
@@ -531,9 +540,12 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 #welcome .wordmark-name {
+  margin: calc(var(--wordmark) * 3.69 / 24) 0 0 calc(var(--wordmark) * 3.94 / 24);
   font-family: Georgia, "Times New Roman", Times, serif;
   font-size: var(--wordmark);
+  font-size-adjust: cap-height 0.75;
   line-height: 1;
+  text-box: trim-both cap alphabetic;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }

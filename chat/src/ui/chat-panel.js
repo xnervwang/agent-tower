@@ -266,6 +266,21 @@ const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: pa
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
+/* Claude Code's wordmark as the Claude Code panel draws it on its empty page: its official one, the starburst and the
+   name in the letters drawn for it (images/logos/claude-code-wordmark.svg, the name in currentColor), on one line and
+   named Claude Code for a screen reader, as the panel's is; '' when the file cannot be read. */
+function packedWordmark() {
+  let svg = '';
+  try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'logos', 'claude-code-wordmark.svg'), 'utf8'); } catch (_) { return ''; }
+  const open = /<svg\b[^>]*>/.exec(svg), size = open && /viewBox="0 0 (\d+) (\d+)"/.exec(open[0]);
+  if (!size) return '';
+  const drawing = svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim();
+  return `<svg class="wordmark-art" role="img" aria-label="Claude Code" width="${size[1]}" height="${size[2]}" viewBox="0 0 ${size[1]} ${size[2]}" fill="none">${drawing}</svg>`;
+}
+/* Each agent's wordmark on its empty page: Claude Code's official one; an agent with none has its mark and its name,
+   which chat.css lays out as the official one lays out its starburst and its name. */
+const markAndName = (engine) => `<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${AGENT_NAMES[engine]}</span>`;
+const AGENT_WORDMARKS = Object.freeze({ claude: packedWordmark() || markAndName('claude'), codex: markAndName('codex'), opencode: markAndName('opencode') });
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
 const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
@@ -1089,7 +1104,7 @@ ${chatFonts.style(chatFonts.read(this.vscode))}
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span></div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"><div class="welcome-words"><div class="wordmark">${AGENT_WORDMARKS[engine]}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>

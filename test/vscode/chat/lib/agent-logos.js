@@ -12,8 +12,8 @@
  * the history list of a chat page, the empty pages of a new Claude Code and a new Codex conversation with the folder's
  * latest conversations under the wordmark, and the editor title bar's buttons while the Agent Tower button opens a tab
  * and while it opens the sidebar. Every one of them draws the agents' official logos packed with Agent Tower
- * (chat/src/host/logo.js logoFiles); the title bar's Codex button draws Codex's logo in one colour and the Agent Tower
- * button Agent Tower's own icon. Last, each agent's empty page at the width the Claude Code panel's was measured at, in
+ * (chat/src/host/logo.js logoFiles), and a Claude Code page's wordmark is Claude Code's official one, packed too; the
+ * title bar's Codex button draws Codex's logo in one colour and the Agent Tower button Agent Tower's own icon. Last, each agent's empty page at the width the Claude Code panel's was measured at, in
  * the eight themes it was measured in: the wordmark's name and Recent sessions in the inks, sizes and box the panel's
  * new look gives its own, worked out here from the theme's colours and the colour shown under the page as the panel
  * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
@@ -71,6 +71,8 @@ const SOURCE = { claude: ['claude-code'], codex: ['codex'], opencode: ['opencode
 /* A drawing's path data, by which a picture of it is told. */
 const CLAUDE_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'claude.svg'), 'utf8'))[1];
 const CODEX_PATH = /<path\s+d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'codex.svg'), 'utf8'))[1];
+/* The starburst of Claude Code's official wordmark, packed with Agent Tower. */
+const WORDMARK_STAR = /<path d="([^"]+)" fill="#D97757"\/>/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'claude-code-wordmark.svg'), 'utf8'))[1];
 
 /* The data: URI the session list and the history list draw a packed logo file with (src/session-list-view.js logoUri). */
 const uriOf = (file) => `data:image/svg+xml;base64,${Buffer.from(fs.readFileSync(file, 'utf8').replace(/<script\b[\s\S]*?<\/script>/gi, ''), 'utf8').toString('base64')}`;
@@ -93,13 +95,15 @@ function settings(root) {
   };
 }
 
-/* What a chat page shows of its empty view: its agent, the wordmark's mark, and the rows under it with their marks. */
+/* What a chat page shows of its empty view: its agent, the wordmark's mark (the whole drawing of a Claude Code page's
+   official wordmark), and the rows under it with their marks. */
 function readEmpty() {
-  const mark = document.querySelector('#welcome .wordmark-mark');
+  const art = document.querySelector('#welcome .wordmark-art');
+  const mark = art || document.querySelector('#welcome .wordmark-mark');
   const shown = (e) => !!e && getComputedStyle(e).display !== 'none';
   const drawn = (svg) => (svg ? [...svg.querySelectorAll(':scope > svg')].filter(shown).map((s) => s.innerHTML) : []);
   return { agent: document.body.dataset.agent || '', light: document.body.classList.contains('vscode-light'),
-    mark: mark ? mark.innerHTML : '', markShown: drawn(mark),
+    art: !!art, mark: mark ? mark.innerHTML : '', markShown: art ? (shown(art) ? [art.innerHTML] : []) : drawn(mark),
     rows: [...document.querySelectorAll('#recent .recent-row')].map((r) => { const m = r.querySelector('.recent-mark');
       return { agent: m ? m.getAttribute('data-agent') : '', title: (r.querySelector('.recent-title') || {}).textContent || '', drawn: drawn(m) }; }) };
 }
@@ -118,7 +122,7 @@ function readLook() {
   const textX = (e) => { const g = document.createRange(); g.selectNodeContents(e); return r1(g.getBoundingClientRect().x); };
   const root = getComputedStyle(document.documentElement);
   const welcome = document.getElementById('welcome'), recent = document.getElementById('recent');
-  const name = document.querySelector('#welcome .wordmark-name'), head = document.querySelector('#recent .recent-head');
+  const name = document.querySelector('#welcome .wordmark-name, #welcome .wordmark-art'), head = document.querySelector('#recent .recent-head');
   const mark = document.querySelector('#welcome .wordmark'), pageHead = document.getElementById('pageHead'), form = document.getElementById('composer');
   const px = (e, k) => (e ? parseFloat(getComputedStyle(e).getPropertyValue(k)) || 0 : 0);
   const rows = [...document.querySelectorAll('#recent .recent-row')];
@@ -129,6 +133,7 @@ function readLook() {
     fg: paint(root.getPropertyValue('--vscode-foreground').trim()), desc: paint(root.getPropertyValue('--vscode-descriptionForeground').trim()),
     bg: under(welcome), chatFs: parseFloat(root.getPropertyValue('--vscode-chat-font-size')) || 13,
     vh: window.innerHeight, headBottom: pageHead ? r1(pageHead.getBoundingClientRect().bottom) : 0, wordmark: mark ? box(mark) : null,
+    parts: mark ? [...mark.children].map((e) => ({ cls: e.getAttribute('class'), box: box(e) })) : [],
     above: px(welcome, '--above-start'), late: px(welcome, '--late-offer'), formTop: form ? r1(form.getBoundingClientRect().top) : 0,
     welcome: welcome ? box(welcome) : null, listFs: recent ? parseFloat(cs(recent).fontSize) : 0, list: recent && !recent.hidden ? box(recent) : null,
     name: name ? paint(cs(name).color) : null,
@@ -306,6 +311,26 @@ function lookOff(v, which) {
   const color = (what, got, exp) => { if (!near(got, exp)) off.push(`${what} rgb(${got}), the panel's rgb(${exp})`); };
   const size = (what, got, exp, slack = 0.6) => { if (Math.abs(got - exp) > slack) off.push(`${what} ${got}, the panel's ${Math.round(exp * 100) / 100}`); };
   color('the wordmark\'s name', v.name, want.strong);
+  /* The wordmark's parts in the 24 units of the official one's height: Claude Code's official drawing 172 units wide;
+     another agent's logo where the official one has its starburst, its name's capitals from where the official name's
+     start down to the line its letters stand on. */
+  const h = v.wordmark.h, u = (n) => h * n / 24;
+  const part = (cls) => (v.parts.find((x) => x.cls === cls) || {}).box;
+  if (v.agent === 'Claude Code') {
+    const art = part('wordmark-art');
+    if (!art || v.parts.length !== 1) off.push(`the wordmark's parts ${v.parts.map((x) => x.cls).join(', ')}, the panel's its own drawing alone`);
+    else { size('the wordmark\'s height', art.h, h); size('the wordmark\'s width', art.w, u(172)); }
+  } else {
+    const mark = part('wordmark-mark'), name = part('wordmark-name');
+    if (!mark || !name) off.push(`the wordmark's parts ${v.parts.map((x) => x.cls).join(', ')}, a mark and a name`);
+    else {
+      size('the mark\'s width', mark.w, u(23.06));
+      size('the mark\'s top under the wordmark\'s', mark.y - v.wordmark.y, u(0.93));
+      size('the name\'s left after the mark', name.x - mark.x - mark.w, u(3.94));
+      size('the top of the name\'s capitals under the wordmark\'s', name.y - v.wordmark.y, u(3.69));
+      size('the name\'s capitals\' height', name.h, u(18));
+    }
+  }
   color('the heading', v.head.color, want.quiet);
   color('a title', v.row.title, want.read);
   color('a time', v.row.meta.color, want.quiet);
@@ -511,6 +536,8 @@ async function run(t) {
     // AL5. A new Claude Code and a new Codex conversation's empty pages: the wordmark's mark is the agent's packed logo,
     // and each of the latest conversations under it starts with its agent's.
     const wantMark = { claude: CLAUDE_PATH, codex: `d="${CODEX_PATH}"`, opencode: 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z' };
+    /* A Claude Code page's own wordmark is the official one, its starburst first. */
+    const ownMark = (a, e, ok) => (a === 'claude' ? e.art && e.markShown.length === 1 && e.markShown[0].startsWith(`<path d="${WORDMARK_STAR}" fill="#D97757">`) : !e.art && ok(a, e.markShown));
     const AGENT_OF = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
     for (const [agent, command] of [['claude', 'newClaudeConversation'], ['codex', 'newCodexConversation']]) {
       const known = ((await tabs()) || []).map((x) => x.id);
@@ -526,17 +553,18 @@ async function run(t) {
           const e = await f.evaluate(readEmpty).catch(() => null);
           const fill = which === 'light' ? 'fill="black"' : 'fill="white"';
           const ok = (a, drawn) => drawn.length === 1 && drawn[0].includes(wantMark[a]) && (a !== 'codex' || drawn[0].includes(fill));
-          return e && e.light === (which === 'light') && ok(agent, e.markShown) && e.rows.length >= 3
+          return e && e.light === (which === 'light') && ownMark(agent, e, ok) && e.rows.length >= 3
             && e.rows.every((r) => ok(AGENT_OF[r.agent], r.drawn)) && new Set(e.rows.map((r) => r.agent)).size >= 3 ? e : null;
         }, 20000);
         const seen = empty || await f.evaluate(readEmpty).catch(() => null);
-        check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is its packed logo, and each of the latest conversations under it starts with its agent's, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
+        check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is ${agent === 'claude' ? 'Claude Code\'s official one' : 'its packed logo and its name'}, and each of the latest conversations under it starts with its agent's, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
           seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
         const rows = seen ? seen.rows.map((r) => `"${r.title}" (${r.agent})`).join(', ') : '';
-        const logo = agent === 'claude' ? 'the orange starburst of Claude Code\'s logo' : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}`;
+        const logo = agent === 'claude' ? 'Claude Code\'s official wordmark: its orange starburst followed by "Claude Code" in its own serif lettering'
+          : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}, followed by "Codex" in large serif letters`;
         await page.mouse.move(5, 5);
         await clear();
-        const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo} followed by "${NAMES[agent]}" in large serif letters; under it the folder's latest conversations, ${rows}, each row starting with its agent's logo (Claude Code's orange starburst, Codex's knot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'}) and ending with how long ago. Nowhere a rounded box holding ">_" or curly braces round a dot. The message box is at the bottom.`;
+        const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo}; under it the folder's latest conversations, ${rows}, each row starting with its agent's logo (Claude Code's orange starburst, Codex's knot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'}) and ending with how long ago. Nowhere a rounded box holding ">_" or curly braces round a dot. The message box is at the bottom.`;
         if (agent === 'claude' && which === 'light') await shot('agent-logos-09-claude-empty-light', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else if (agent === 'claude') await shot('agent-logos-10-claude-empty-dark', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else if (which === 'light') await shot('agent-logos-11-codex-empty-light', { on: page, part: EDITOR, features: ['agent logos'], expect });
@@ -687,9 +715,10 @@ async function run(t) {
         await clear();
         await markGroup();
         const ink = which === 'light' ? 'a near black a little darker than the titles' : which === 'hc' ? 'white, as the titles are' : 'a near white a little brighter than the titles';
-        const logo = agent === 'claude' ? 'Claude Code\'s orange starburst' : agent === 'codex' ? `Codex's knot of six interlaced loops in ${which === 'light' ? 'black' : 'white'}` : 'OpenCode\'s upright frame';
+        const logo = agent === 'claude' ? 'Claude Code\'s official wordmark, its orange starburst followed by "Claude Code" in its own serif lettering'
+          : `${agent === 'codex' ? `Codex's knot of six interlaced loops in ${which === 'light' ? 'black' : 'white'}` : 'OpenCode\'s upright frame'} followed by "${NAMES[agent]}" in large serif letters laid out as the Claude Code wordmark's are, the capitals a little shorter than the logo and standing a little above its bottom`;
         await picture(`${agent} ${th.name}`, { on: page, part: '[data-test-look]', features: ['empty page look'],
-          expect: `A new ${NAMES[agent]} conversation's chat tab in the ${th.name} theme, a little under 400 pixels wide, empty. Centred across the page and a little above its middle, the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, ${seen && seen.row && !seen.row.mark ? 'each' : 'each starting with an agent\'s small logo, then'} its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' ${seen && seen.row && !seen.row.mark ? 'titles' : 'logos'}, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
+          expect: `A new ${NAMES[agent]} conversation's chat tab in the ${th.name} theme, a little under 400 pixels wide, empty. Centred across the page and a little above its middle, the wordmark: ${logo}, the name in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, ${seen && seen.row && !seen.row.mark ? 'each' : 'each starting with an agent\'s small logo, then'} its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' ${seen && seen.row && !seen.row.mark ? 'titles' : 'logos'}, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
       }
       /* A message box four lines high: the wordmark stays where it was. */
       const before = await f.evaluate(readLook).catch(() => null);
@@ -754,7 +783,7 @@ async function run(t) {
         await markTopLeft();
         const opts = { on: page, part: '[data-test-look]', features: ['short empty page'] };
         if (h0 === 425) {
-          await shot('agent-logos-31-short-claude-425', { ...opts, expect: 'A new Claude Code conversation\'s chat tab in the Dark 2026 theme, a little under 400 pixels wide and a little over 400 high, empty. The wordmark, Claude Code\'s orange starburst and "Claude Code" in large serif letters, centred across the page well above its middle; under it "Recent sessions" and three rows of the latest conversations, the last row ending a little under 30 pixels over the message box, which is at the bottom; no row is behind the box.' });
+          await shot('agent-logos-31-short-claude-425', { ...opts, expect: 'A new Claude Code conversation\'s chat tab in the Dark 2026 theme, a little under 400 pixels wide and a little over 400 high, empty. The wordmark, Claude Code\'s official one with its orange starburst and "Claude Code" in its own serif lettering, centred across the page well above its middle; under it "Recent sessions" and three rows of the latest conversations, the last row ending a little under 30 pixels over the message box, which is at the bottom; no row is behind the box.' });
         } else if (h0 === 300) {
           await shot('agent-logos-32-short-claude-300', { ...opts, expect: 'The same chat tab 300 pixels high, with a lower header: only the wordmark, centred across the page in the room between the header and the message box, a little over it; no "Recent sessions" and no rows anywhere, none behind the box.' });
         } else {

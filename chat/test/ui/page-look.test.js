@@ -207,14 +207,16 @@ test('the / and @ lists show the letters typed so far in bold', () => {
   assert.match(CSS, /\.menu-match \{\n\s*font-weight: 700;/);
 });
 
-test("the empty page shows the conversation's own agent's mark", () => {
+test("the empty page shows the conversation's own agent's mark, Claude Code's page its official wordmark", () => {
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const uri = (p) => ({ fsPath: p });
   const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
-  /* The agents' official logos packed with Agent Tower (chat/test/host/packed-logos.test.js has the whole drawing). */
-  assert.match(mark(page('claude')), /^<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4\.709 15\.955/, "Claude Code's starburst");
+  /* The agents' official logos packed with Agent Tower, and Claude Code's official wordmark (chat/test/host/packed-logos.test.js
+     has the whole drawings). */
+  assert.match(page('claude'), /<div class="wordmark"><svg class="wordmark-art" role="img" aria-label="Claude Code" width="172" height="24" viewBox="0 0 172 24" fill="none"><path d="M4\.65938 16\.2682[^"]*" fill="#D97757"\/><path d="M49\.7578 4\.98526/, "Claude Code's wordmark, its starburst then its name");
+  assert.doesNotMatch(page('claude'), /class="wordmark-name"/, 'with no name in letters of a font beside it');
   assert.match(mark(page('codex')), /^<svg class="mark-light" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="black"/, "a Codex page Codex's knot, black in a light theme");
   assert.match(mark(page('codex')), /<svg class="mark-dark" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="white"/, 'and white in a dark one');
   /* OpenCode's official logo packed with Agent Tower, the light theme's file and the dark one's, each shown in its own
@@ -238,7 +240,7 @@ test('a history button by the info button runs the host\'s /history, shown while
 
 test('every agent\'s empty page has its wordmark, its words and the latest conversations, a Codex page too', () => {
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(PANEL, /\n<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><span class="wordmark-name">\$\{agent\}<\/span><\/div><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>\n/);
+  assert.match(PANEL, /\n<div id="welcome"><div class="welcome-words"><div class="wordmark">\$\{AGENT_WORDMARKS\[engine\]\}<\/div><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>\n/);
   assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent\) return;/);
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });
