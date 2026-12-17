@@ -418,7 +418,7 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.match(click, /^\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'a Codex ring compacts as Codex\'s meter does');
   assert.match(click, /if \(usage\) \{ openUsage\(e\.detail === 0 \|\| ring\.matches\(':focus-visible'\) \? ring : null\); return; \}/);
   assert.doesNotMatch(click, /\/compact|postMessage/, 'the ring does not compact by itself');
-  assert.match(PAGE, /own\(\{ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: \(\) => openUsage\(null\) \}\);/);
+  assert.match(PAGE, /own\(\{ name: 'context', description: 'Show current context usage', icon: 'pie-chart', over: true, run: \(\) => openUsage\(null\) \}\);/);
   assert.match(PAGE, /openContext: \(\) => \{ if \(head\) openUsage\(null\); \}/);
   assert.match(PAGE, /if \(usage\) usage\.refresh\(\);\n\s*askAccount\(h\);/, 'an open dialog follows each new head');
   assert.match(PAGE, /ctxAsk = m\.state === 'loading'[^\n]*\n\s*if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}\n\s*if \(usage\) usage\.refresh\(\);/, 'and each word of the host on the breakdown');

@@ -1350,6 +1350,18 @@ body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-desc {
   line-height: 1.4;
   color: var(--cc-dialog-quiet);
 }
+/* The headings of its two parts when /skills opens it (claude-slash-dialog.js dialogGroups), as the panel's: a pixel
+   under the chat font, semibold, in the description colour, 8px over and 4px under their words, 8px over the second. */
+body:not([data-agent="Codex"]) .cl-slash-box .cl-slash-heading {
+  margin-top: 8px;
+  padding: 8px 0 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+}
+body:not([data-agent="Codex"]) .cl-slash-box .cl-slash-heading.first {
+  margin-top: 0;
+}
 
 /* ---------- high contrast ---------- */
 

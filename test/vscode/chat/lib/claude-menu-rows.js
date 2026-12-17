@@ -1,0 +1,156 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The rows a Claude Code page's command menu lists for words typed after the slash, Report a problem, and the Slash
+ * commands dialog that /skills opens, as Claude Code's panel has them, for test/vscode/chat/run.js on the stand-in claude
+ * program (helper/claude-stand-in.js) with the profile claude-menu-rows, in Dark Modern and Light Modern:
+ *   words      /code-review's line has the program's words for the menu (menuDescription), not its long description
+ *   /co        the Slash commands section first, /copy lit at its top, and Enter runs /copy (the page says there is no
+ *              assistant message to copy), nothing sent to the program
+ *   /mo        the program's /model lit at the top of Slash commands, Switch model under Model
+ *   /re        Session first, Rewind, Resume session and Bookmarks in that order
+ *   Support    with the slash alone the section's last row is Report a problem; clicked, the program having said it
+ *              refuses reports, a notification says Feedback is turned off by your organization's policy…; typed after
+ *              the slash the row is not listed
+ *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
+ *              skill /release-notes under a Skills heading with its plugin's name before its words, then the other
+ *              commands under Other commands; each heading a pixel under the chat font, at weight 600, in the theme's
+ *              description colour, 8px over and 4px under its words, the second 8px under the list before it
+ * Each length within half a pixel, each colour compared with the theme's variable resolved in the page. The channel
+ * setting, the theme and the tab are put back as they were.
+ */
+const path = require('path');
+const { kit, readMenu, litRow, sentIn, STAND_IN, EDITOR } = require('./t1-menu');
+
+const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
+const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.5;
+const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
+
+/* In the page: the menu's rows as readMenu() gives them, with each row's words beside its name. */
+const titles = (m) => (m && m.sections ? m.sections.map((s) => s.title) : []);
+const namesIn = (m, title) => ((m && m.sections.find((s) => s.title === title)) || { rows: [] }).rows.map((r) => r.name);
+
+/* In the page: the Slash commands dialog as it is drawn, its headings measured against the theme's variables. */
+function readDialog() {
+  const box = document.querySelector('.cl-dialog-box.cl-slash-box');
+  if (!box || !box.getClientRects().length) return { open: false };
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const probe = document.createElement('span');
+  probe.style.cssText = 'font-size: calc(var(--vscode-chat-font-size, 13px) - 1px); color: var(--vscode-descriptionForeground)';
+  box.append(probe);
+  const want = getComputedStyle(probe);
+  const exp = { size: parseFloat(want.fontSize), color: want.color };
+  probe.remove();
+  const heads = [...box.querySelectorAll('.cl-slash-heading')].map((h) => {
+    const c = getComputedStyle(h);
+    const prev = h.previousElementSibling;
+    return { text: text(h), size: parseFloat(c.fontSize), weight: c.fontWeight, color: c.color, padTop: parseFloat(c.paddingTop), padBottom: parseFloat(c.paddingBottom),
+      gapAbove: prev ? h.getBoundingClientRect().top - prev.getBoundingClientRect().bottom : null };
+  });
+  const lists = [...box.querySelectorAll('.cl-skill-list')].map((l) => ({ label: l.getAttribute('aria-label') || '',
+    rows: [...l.querySelectorAll('.cl-skill')].map((r) => ({ name: text(r.querySelector('.cl-skill-name')), words: text(r.querySelector('.cl-skill-desc')) })) }));
+  const filter = box.querySelector('.cl-search');
+  return { open: true, title: text(box.querySelector('.cl-dialog-title')), placeholder: filter ? filter.placeholder : '', focused: !!filter && document.activeElement === filter,
+    heads, lists, exp };
+}
+
+/* In the workbench: the notifications on screen, by their words. */
+const notices = (page) => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent)
+  .map((n) => (n.querySelector('.notification-list-item-message') || n).textContent.trim())).catch(() => []);
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, folder, root } = t;
+  const k = kit(t);
+  const was = await k.channels();
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const log = path.join(root, 'claude-menu-rows.jsonl');
+  let id = '';
+  try {
+    await k.standIn('Stand-in menu rows', 'claude-menu-rows', log);
+    const trust = await k.trust(folder);
+    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    const c = await k.open();
+    id = c.id;
+    const f = c.f;
+    if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page', c.id)) return;
+    await theme(THEMES[0][1]);
+    await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), THEMES[0][2])) || null, 15000, 200);
+
+    /* The program's words for a command's line. */
+    const review = await k.menuFor(f, '/code-r', (x) => x.open && namesIn(x, 'Slash commands').includes('/code-review'), 30000);
+    if (!check(!!review, '"/code-r" lists the program\'s /code-review once the program has started', review || await f.evaluate(readMenu))) return;
+    const line = ((review.sections.find((s) => s.title === 'Slash commands') || { rows: [] }).rows.find((r) => r.name === '/code-review') || {}).note;
+    check(line === 'Review the current diff or a PR for bugs', "/code-review's line has the program's words for the menu, not its long description", line);
+
+    /* /co, /mo and /re, as the panel lists them. */
+    const co = await k.menuFor(f, '/co', (x) => x.open && !!litRow(x), 10000) || await f.evaluate(readMenu);
+    check(titles(co)[0] === 'Slash commands' && (litRow(co) || {}).name === '/copy' && namesIn(co, 'Slash commands')[0] === '/copy',
+      '"/co": the Slash commands section first, /copy lit at its top', { sections: titles(co), lit: litRow(co) });
+    check(titles(co).indexOf('Session') > 0, '"/co": Session after the slash commands', titles(co));
+    await shot('claude-menu-rows-01-co-dark', { features: ['claude-menu-rows'], part: EDITOR,
+      expect: 'A Claude Code chat tab in Dark Modern with "/co" in the box and the command menu open over it: the "Slash commands" heading at the top with "/copy" lit as its first row, other slash commands under it; a "Session" heading further down. No Session section above Slash commands. No red error card.' });
+    const sent = sentIn(log).length;
+    await f.press('#input', 'Enter');
+    const said = await until(async () => { const x = await f.evaluate(readMenu); return !x.open && /No assistant message to copy/.test(x.note + x.log) ? x : null; }, 10000, 200);
+    check(!!said && sentIn(log).length === sent, '"/co" and Enter runs /copy: the page says there is no assistant message to copy, and nothing goes to the program',
+      { said: !!said, sent: sentIn(log).slice(sent), now: await f.evaluate(readMenu) });
+    const mo = await k.menuFor(f, '/mo', (x) => x.open && !!litRow(x), 10000) || await f.evaluate(readMenu);
+    check(titles(mo)[0] === 'Slash commands' && (litRow(mo) || {}).name === '/model' && namesIn(mo, 'Model').includes('Switch model'),
+      "\"/mo\": the program's /model lit at the top of Slash commands, Switch model under Model", { sections: titles(mo), lit: litRow(mo), model: namesIn(mo, 'Model') });
+    const re = await k.menuFor(f, '/re', (x) => x.open && x.sections.length > 0, 10000) || await f.evaluate(readMenu);
+    check(titles(re)[0] === 'Session' && JSON.stringify(namesIn(re, 'Session').slice(0, 3)) === JSON.stringify(['Rewind', 'Resume session', 'Bookmarks']),
+      '"/re": Session first, Rewind, Resume session and Bookmarks in that order', { sections: titles(re), session: namesIn(re, 'Session') });
+
+    /* Report a problem. */
+    const all = await k.menuFor(f, '/', (x) => x.open && namesIn(x, 'Support').length > 0, 10000) || await f.evaluate(readMenu);
+    const support = namesIn(all, 'Support');
+    check(support[support.length - 1] === 'Report a problem', 'with the slash alone, Support ends with Report a problem', support);
+    await f.evaluate(() => { const list = document.getElementById('menu'); if (list) list.scrollTop = list.scrollHeight; });
+    await shot('claude-menu-rows-02-support-dark', { features: ['claude-menu-rows'], part: EDITOR,
+      expect: 'A Claude Code chat tab in Dark Modern with "/" in the box and the command menu scrolled to its end: the "Support" section with Status, View help docs and Report a problem as its last row, the program\'s version under it. No red error card.' });
+    await f.locator('#menu .menu-item', { hasText: 'Report a problem' }).first().click({ timeout: 5000 });
+    const told = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
+    check(!!told, 'Report a problem clicked, with the program refusing reports, says so in a notification in the panel\'s words', await notices(page));
+    const typed = await k.menuFor(f, '/rep', (x) => x.open || !!x.empty, 10000) || await f.evaluate(readMenu);
+    check(!namesIn(typed, 'Support').includes('Report a problem'), 'typed after the slash, Report a problem is not listed, as on the panel', titles(typed));
+
+    /* /skills. */
+    const sk = await k.menuFor(f, '/skills', (x) => x.open && (litRow(x) || {}).name === '/skills', 10000);
+    if (!check(!!sk, '"/skills" lights /skills', sk || await f.evaluate(readMenu))) return;
+    await f.press('#input', 'Enter');
+    for (const [name, idOf, kind] of THEMES) {
+      await theme(idOf);
+      await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
+      const d = await until(async () => { const x = await f.evaluate(readDialog); return x.open && x.heads.length === 2 && x.lists.length === 2 ? x : null; }, 15000, 200) || await f.evaluate(readDialog);
+      if (!check(d.open && d.title === 'Slash commands' && d.placeholder === 'Filter commands…', `/skills opens the Slash commands dialog with its filter (${name})`, d)) return;
+      if (name === 'dark') check(d.focused, 'its filter has the keyboard', d.focused);
+      check(JSON.stringify(d.heads.map((h) => h.text)) === JSON.stringify(['Skills', 'Other commands']), `two parts, Skills then Other commands (${name})`, d.heads);
+      const skills = (d.lists[0] || { rows: [] }).rows;
+      check(skills.length === 1 && skills[0].name === '/release-notes' && skills[0].words.startsWith('(demo-plugin) '),
+        `the skill under Skills, its plugin's name before its words (${name})`, skills);
+      const others = (d.lists[1] || { rows: [] }).rows.map((r) => r.name);
+      check(others.includes('/compact') && !others.includes('/release-notes'), `the other commands under Other commands (${name})`, others);
+      for (const [i, h] of d.heads.entries()) {
+        check(near(h.size, d.exp.size) && h.weight === '600' && h.color === d.exp.color && near(h.padTop, 8) && near(h.padBottom, 4),
+          `the heading "${h.text}" a pixel under the chat font (${d.exp.size}px), at 600, in the description colour, 8px over and 4px under its words (${name})`, { h, exp: d.exp });
+        if (i === 1) check(near(h.gapAbove, 8), `the second heading 8px under the list before it (${name})`, h.gapAbove);
+      }
+      const look = { features: ['claude-menu-rows'], part: EDITOR,
+        expect: `A Claude Code chat tab in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} with the "Slash commands" dialog over it: a "Filter commands…" field, a "Skills" heading with the row /release-notes whose words begin "(demo-plugin)", then an "Other commands" heading over /compact and the other commands. The headings are bold and a little smaller and paler than the rows. Not a dialog titled "Skills" with no field. No red error card.` };
+      if (name === 'dark') await shot('claude-menu-rows-03-skills-dark', look);
+      else await shot('claude-menu-rows-04-skills-light', look);
+    }
+    await f.press('.cl-slash-box .cl-search', 'Escape').catch(() => {});
+  } finally {
+    if (id) await k.close(id);
+    await k.putBack(was);
+    await theme(themeWas);
+  }
+}
+
+module.exports = { run, readDialog };

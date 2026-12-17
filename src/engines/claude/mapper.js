@@ -1699,15 +1699,18 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 }
 
-/* The program's commands: each one's name and description, and the other names it takes (`aliases`, as /usage takes
-   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. A built-in
+/* The program's commands: each one's name and description, the shorter words it gives for its line in the command menu
+   (`menuDescription`), which Claude Code's panel shows there in place of the description, and the other names it takes
+   (`aliases`, as /usage takes cost) when the program gives them, which the panel matches what is typed after "/"
+   against too. A built-in
    command whose name starts with "__" is the program's own and is left out, as Claude Code's panel lists none of them. */
 function commandsOf(list) {
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name)
     .filter((c) => !(c.builtin === true && c.name.startsWith('__')))
     .map((c) => {
       const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && a) : [];
-      return { name: c.name, description: String(c.description || ''), ...(aliases.length ? { aliases } : {}) };
+      const menuDescription = typeof c.menuDescription === 'string' ? c.menuDescription.trim() : '';
+      return { name: c.name, description: String(c.description || ''), ...(menuDescription ? { menuDescription } : {}), ...(aliases.length ? { aliases } : {}) };
     });
 }
 

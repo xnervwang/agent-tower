@@ -197,7 +197,7 @@ test('the / button opens the filtered menu on a Claude Code or OpenCode page and
 test('the filtered menu takes its rows from the field, not the box, and draws them in the list under the field', () => {
   const fm = PAGE.slice(PAGE.indexOf('  function filterMenu() {'), PAGE.indexOf('  function filterKeys(e) {'));
   assert.match(fm, /ClaudeCommandFilter\.typed\(CF\.value\(\)\)/);
-  assert.match(fm, /ClaudeCommandFilter\.listed\(slashCommands\(t\.query, input\.value\), t\)/);
+  assert.match(fm, /ClaudeCommandFilter\.listed\(slashCommands\(t\.query, input\.value, t\.slash === true\), t\)/);
   assert.match(fm, /token: \{ start: 0, end: 0, query: t\.query \}, filter: CF \}/, 'a row taken goes in front of the box\'s words');
   assert.match(PAGE, /function updateMenu\(\) \{\n {4}\/\*[^*]*\*\/\n {4}if \(menu && menu\.filter\) \{ filterMenu\(\); return; \}/);
   assert.match(PAGE, /const pane = menu\.filter \? menu\.filter\.list : menuEl;\n {4}if \(pane === menuEl\) menuEl\.replaceChildren\(\.\.\.rows\);\n {4}else menu\.filter\.fill\(rows\);/);
