@@ -36,6 +36,15 @@ const path = require('path');
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(REPO, 'chat', 'src', 'ui', 'view-model.js'));
 const { readFloat, checkFloat } = require('./menu-float');
+const SP = require('./screen-px');
+
+/* Whether the paste card's box `looks` ({ w, h }, rounded) is about 52px by 224px as Codex's panel draws it: 50 to 54
+   high and 200 to 228 wide, in its two 1px edges each way, which the screen draws as a whole number of screen pixels of
+   `px` page pixels each (1.44px in a window zoomed to level -2, lib/screen-px.js), so up to that much more on each side. */
+function pasteCardFits(looks, px = 1) {
+  const more = 2 * (SP.edge(1, px) - 1) + 0.5;
+  return !!looks && looks.h >= 50 && looks.h <= 54 + more && looks.w >= 200 && looks.w <= 228 + more;
+}
 const FAKE = path.join(REPO, 'test', 'fake-codex-app-server.js');
 /* This file is one of them too (handle() at its end). */
 const EXTRA = [__filename, ...['account', 'status', 'approvals'].map((n) => path.join(REPO, 'test', 'fake-codex', `${n}.js`))];
@@ -417,7 +426,7 @@ async function pageStep(t) {
   });
   await pasteOff();
   const looks = await pasteLook();
-  check(!!looks && looks.h >= 50 && looks.h <= 54 && looks.w >= 200 && looks.w <= 228,
+  check(pasteCardFits(looks, await SP.screenPx(chat)),
     'the paste card is about 52px high and 224px wide, as Codex\'s panel draws it', looks);
   check(!!looks && looks.iconW === 40 && looks.iconH === 40 && !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(looks.iconFill),
     'its icon sits in a 40px filled square', looks);
@@ -641,4 +650,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView };
+module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, pasteCardFits };
