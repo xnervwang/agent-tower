@@ -717,6 +717,37 @@ function callShares(s) {
   return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
 
+/* The rows that show a reply's figures on a Claude Code page: its turn's figures under the reply where the turn ended,
+   else a row of words, thinking or a call. */
+const LINE_KINDS = new Set(['figures', 'text', 'reasoning', 'tool']);
+/* The figures `text` of a reply's line (figuresText, callFigures) as they stand once a compaction has emptied the
+   context, as Claude Code Plus writes them on the newest reply: "ctx 0%" for a line that showed a share and the cost so
+   far, the duration and the model where they were; null for a line that showed neither a share nor a cost. */
+function emptiedFigures(s, text) {
+  const parts = String(text || '').split(' \u00b7 ').filter(Boolean);
+  const counted = (p) => p.startsWith('ctx ') || p.startsWith('cost ');
+  const from = parts.findIndex(counted);
+  if (from < 0) return null;
+  const rest = parts.filter((p) => !counted(p));
+  const cost = s.costKnown ? figuresText({ durationMs: 0, contextUsed: 0, costUsd: s.costUsd }, s.engine) : '';
+  const share = parts.some((p) => p.startsWith('ctx ')) ? ['ctx 0%'] : [];
+  return [...rest.slice(0, from), ...share, ...(cost ? [cost] : []), ...rest.slice(from)].join(' \u00b7 ');
+}
+/* The newest reply's line, its id, where it shows a share or a cost; '' otherwise. */
+function newestLine(s) {
+  const it = lastItem(s, (x) => !!x && LINE_KINDS.has(x.kind) && x.quiet !== true && x.hidden !== true);
+  return it && emptiedFigures(s, lineText(it)) != null ? it.id : '';
+}
+const lineText = (it) => (it.kind === 'figures' ? it.text : it.kind === 'tool' ? it.callFigures : it.rowModel);
+/* Line `id` (newestLine) given the figures of a context a compaction emptied (emptiedFigures). */
+function emptyLine(s, id) {
+  const it = s.items[indexOf(id)];
+  const text = it ? emptiedFigures(s, lineText(it)) : null;
+  if (text == null) return s;
+  if (it.kind === 'figures') return replace(s, id, { text, contextUsed: 0, contextPct: 0, ...(s.costKnown ? { costUsd: s.costUsd } : {}) });
+  return replace(s, id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
+}
+
 function clip(text, max = MAX_SHOWN) {
   const s = String(text == null ? '' : text);
   return s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s;
@@ -2712,8 +2743,11 @@ function reduce(s, ev, now) {
       /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
          context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the counts it held then
          (`stale`: the head's and the last call's, `callContext`), which the turn's own end may report again, do not
-         count. */
-      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext] } } : {};
+         count. The newest reply's line (`line`, newestLine) shows the context at 0% too, and the cost so far, as Claude
+         Code Plus keeps the newest reply's figures up to date until a newer reply shows. */
+      const line = status === 'completed' && s.engine === 'claude' ? newestLine(s) : '';
+      if (line) s = emptyLine(s, line);
+      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext], ...(line ? { line } : {}) } } : {};
       return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}), ...reset };
     }
 
@@ -2848,6 +2882,9 @@ function reduce(s, ev, now) {
         }
         s = callShares(s);
       }
+      /* A cost counted while a finished compaction leaves the context at 0%, the compaction's own at the end of its turn
+         among them, goes on the newest reply's line while it is still the newest (case 'compaction'). */
+      if (cost != null && s.ringReset && s.ringReset.line && newestLine(s) === s.ringReset.line) s = emptyLine(s, s.ringReset.line);
       return s;
     }
 

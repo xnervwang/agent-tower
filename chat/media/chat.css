@@ -10592,6 +10592,10 @@ body[data-agent="Codex"] {
   --cx-accent-fill: var(--cx-green);
   --cx-on-accent: #07210f;
   --cx-accent-hover: color-mix(in srgb, var(--cx-accent-fill) 88%, black);
+  /* The accent the shared rules take for the message box's edge with the focus in it and for focus rings. A dark theme
+     works it out on the root, from the theme's own focus colour, which would leave those blue there; so a Codex page
+     gives it its own here, in every theme (--cx-accent is the theme's focus colour in a high contrast one). */
+  --at-accent: var(--cx-accent);
 }
 body.vscode-light[data-agent="Codex"] {
   --cx-accent: var(--cx-green-deep);
