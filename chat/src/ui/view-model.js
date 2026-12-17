@@ -2166,6 +2166,21 @@ function reduce(s, ev, now) {
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
     }
 
+    /* The time Claude Code recorded a message at, which its replay of the message gives and its transcript keeps
+       (src/engines/claude/conversation.js recorded()): the message's row takes it in place of the time the page sent
+       the message, as the Claude Code panel takes the replay's time, so the row reads the same once the conversation is
+       drawn again from its transcript or from the events its host kept. */
+    case 'userMessageTime': {
+      const mid = messageIdOf(ev);
+      const when = Number(ev.at);
+      if (s.engine !== 'claude' || !mid || !(when > 0)) return s;
+      for (let i = s.items.length - 1; i >= 0; i--) {
+        const it = s.items[i];
+        if (it.kind === 'user' && it.messageId === mid) return it.at === when ? s : replace(s, it.id, { at: when });
+      }
+      return s;
+    }
+
     /* The record Codex keeps a message under, which a Codex conversation gives once a turn takes up a message it sent
        (src/engines/codex/conversation.js): the row of that message takes it, as the row of a replayed one has it. */
     case 'userMessageRecorded': {

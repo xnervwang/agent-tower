@@ -3471,12 +3471,43 @@
   /* A row's time, or `shown` in its place, then its delay after the turn's message. */
   function stampIn(target, item, shown) {
     put(target, shown || stamp(item.at));
+    delayIn(target, item);
+    stampedRow(target, item);
+  }
+  function delayIn(target, item) {
     const sent = item.turn != null ? turnSent.get(item.turn) : 0;
     let after = target.nextElementSibling && target.nextElementSibling.classList.contains('elapsed') ? target.nextElementSibling : null;
     if (sent && item.at >= sent) {
       if (!after) { after = el('span', 'elapsed'); target.after(after); }
       put(after, seconds(item.at - sent));
     } else if (after) after.remove();
+  }
+  /* A Claude Code message's time moves once the program says when it recorded it (view-model userMessageTime), which
+     can come after the first rows of the reply were drawn: the time lines of the last few turns, by turn, each with the
+     item it was written for, so that their delays are measured again from the message's new time (delaysAgain). */
+  const turnStamps = new Map();
+  const STAMPED_TURNS = 4;
+  function stampedRow(target, item) {
+    if (item.turn == null) return;
+    let rows = turnStamps.get(item.turn);
+    if (!rows) {
+      rows = new Map();
+      turnStamps.set(item.turn, rows);
+      if (turnStamps.size > STAMPED_TURNS) turnStamps.delete(turnStamps.keys().next().value);
+    }
+    rows.set(target, item);
+  }
+  /* Whether the message row `item` was drawn at another time before (`prev`), the time its turn's delays were measured
+     from, on a Claude Code page. */
+  const sentMoved = (prev, item) => AGENT === 'Claude Code' && !!prev && prev.kind === 'user' && item.turn != null && prev.turn === item.turn
+    && !!prev.at && !!item.at && prev.at !== item.at && turnSent.get(item.turn) === prev.at;
+  function delaysAgain(turn) {
+    const rows = turnStamps.get(turn);
+    if (!rows) return;
+    for (const [target, item] of rows) {
+      if (target.isConnected) delayIn(target, item);
+      else rows.delete(target);
+    }
   }
 
   /* The figures over a call's row (view-model callFigures) at the end of its time line, as Claude Code Plus writes them
@@ -6784,8 +6815,12 @@
     switch (item.kind) {
       case 'user':
         if (CM) item = entry.item = CM.userItem(item);
+        /* A Claude Code message that takes the time the program recorded it at: the delays of its turn's rows drawn so
+           far are measured from that time too, as they are once the conversation is drawn again. */
+        const retimed = sentMoved(prev, item);
         entry.time.textContent = stamp(item.at);
         if (item.turn != null && item.at) turnSent.set(item.turn, item.at);
+        if (retimed) delaysAgain(item.turn);
         showRewind(entry);
         entry.el.classList.toggle('supervisor', !!item.supervisor);
         entry.el.classList.toggle('peer', !!item.sender);
@@ -14037,6 +14072,7 @@
       userEntries.length = 0;
       turnLast.clear();
       turnSent.clear();
+      turnStamps.clear();
       toRender.clear();
       pace.clear();
       plainOpen.clear();
