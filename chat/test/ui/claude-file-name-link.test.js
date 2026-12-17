@@ -46,7 +46,7 @@ test('the page loads the rule before chat.js, and a row it names links its file 
     'a click on it asks the extension to open the file');
 });
 
-test('pointed at, the link keeps the colour of links and is underlined; in a high contrast theme it is underlined at rest; held by the keyboard it reaches 2px past its words; not on Codex\'s page', () => {
+test('on hover the link keeps the link colour and is underlined; in a high contrast theme it is underlined without hover; with keyboard focus it reaches 2px past its text; none of this on a Codex page', () => {
   const sheet = fs.readFileSync(path.join(ROOT, 'media', 'claude-file-name-link.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), decls: m[2].trim().replace(/\s+/g, ' ') }));
   assert.deepEqual(rules, [

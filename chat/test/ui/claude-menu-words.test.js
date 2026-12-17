@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The words and marks of a Claude Code page's menus as the Claude Code panel's new look has them: the program's
- * shorter words for a command (menuDescription) kept by the engine and shown by the command menu and the Slash
- * commands dialog; /bug a row of its own, listed once words are typed; the program's /clear under Slash Commands beside
- * Clear session, written "/clear (reset)" when found by another of its names, with the sections in the panel's order;
- * the tooltips of the Effort row, the "/" button and Extension settings; the effort slider's tooltip drawn by the page
- * 1.5s after the pointer comes to it; and the rules of the lists' looks (a switch's words whole or not at all, the lit
- * row's words stronger, a folder cut at its start, a picked file's mark, the terminal's prompt, a model's line broken
- * anywhere, the arrow over Learn more). The window step claude-menu-words looks at them in a window.
+ * The extension's Claude Code page follows the official Claude Code panel's menu design. The engine keeps each
+ * command's short description (menuDescription) for display in both the command menu and the Slash commands dialog.
+ * Once the user types text, /bug appears on its own row. The page uses the panel's section order and lists /clear under
+ * Slash Commands alongside Clear session. An alias match displays "/clear (reset)". The Effort row, the "/" button and
+ * Extension settings have tooltips. The page draws the effort slider's tooltip after 1.5s of hover. List styling keeps
+ * switch labels either fully visible or hidden, emphasizes the highlighted row's text and truncates folder paths at the
+ * start. It also marks the selected file, styles the terminal prompt, allows model text to wrap anywhere and shows the
+ * arrow over Learn more. The claude-menu-words step checks these menu details in a VS Code window.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -26,7 +26,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const PAGE = read('media', 'chat.js');
 
-/* The program's commands of a session with history, and the page's, as the host gives them. */
+/* The commands of a session with history, the program's and the page's, as the host sends them. */
 const PROGRAM = [
   { name: 'clear', description: 'Start a new session with empty context; loops carry over, and the old one stays in /resume', aliases: ['reset', 'new'] },
   { name: 'init', description: 'Initialize a new CLAUDE.md file with codebase documentation' },
@@ -73,8 +73,8 @@ test('the program\'s /clear is listed under Slash commands as the panel lists it
   assert.deepEqual(rows('clear'), ['Slash Commands: /clear', 'Session: Clear session']);
   assert.deepEqual(rows('new').slice(0, 3), ['Slash Commands: /clear (new)', 'Slash Commands: /init', 'Session: New session'], 'its own section after');
   assert.ok(rows('res').includes('Slash Commands: /clear (reset)'));
-  /* The program's own /clear row (tower-ui's command menu): sent, the page runs Clear session in its place (chat.js
-     bareOver). */
+  /* The program's own /clear row (tower-ui's command menu): when it is sent, the page runs Clear session instead
+     (chat.js bareOver). */
   const clear = C.slashItems(PROGRAM, OWN, 'reset', { agentName: 'Claude Code' })[0];
   assert.deepEqual([clear.name, clear.page, clear.action, clear.description, clear.aliasTyped],
     ['clear', false, undefined, PROGRAM[0].description, 'reset'], 'the program\'s row in its words');
@@ -85,7 +85,7 @@ test('the program\'s /clear is listed under Slash commands as the panel lists it
 test('/bug is a row of its own, under Slash commands once words are typed, and opens the feedback box as /feedback does', () => {
   assert.ok(!rows('').some((r) => r.endsWith('/bug')), 'not with nothing typed');
   assert.ok(rows('bu').includes('Slash Commands: /bug'));
-  /* /feedback is the panel's Report a problem on a Claude Code page (tower-ui's command menu). */
+  /* On a Claude Code page /feedback is listed as the panel's Report a problem (tower-ui's command menu). */
   assert.ok(rows('feed').includes('Support: Report a problem'));
   const host = fs.readFileSync(path.join(ROOT, 'src', 'host', 'claude-extras.js'), 'utf8');
   assert.match(host, /\{ name: 'feedback', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
@@ -113,7 +113,7 @@ test('the tooltips of the Effort row, the "/" button and Extension settings are 
 });
 
 test('the slider\'s tooltip is the page\'s: the slider\'s title, which claude-page-tip.js draws as the page\'s tip', () => {
-  /* The page draws the tip of anything with a title, the slider's too (claude-page-tip.js, b414); the slider keeps the
+  /* The page draws the tip of anything with a title, the slider's too (claude-page-tip.js); the slider keeps the
      panel's words in its title for it. */
   const box = fakeEl('div');
   const e = { values: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }], value: 'low', name: 'Low', fixed: '' };

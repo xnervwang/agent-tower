@@ -20,7 +20,7 @@ const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body:not([data-agent="Codex"])';
-/* A request card's change is held so on every page (claude-box-cap.css). */
+/* claude-box-cap.css applies to a request card's change on every page. */
 const CARD = 'body[data-agent] .permission:not(.settled)';
 
 /* An edit of one line 271 characters long, the line across it 271 too, differing at one word in its middle. */

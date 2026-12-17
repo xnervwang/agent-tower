@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The space between the answers of an open request card on a Claude Code or OpenCode page, as the Claude Code panel's
- * new look keeps it: 4px in a dark or a light theme, the card's usual 8px in a high contrast theme, dark or light, and
- * 8px over the answers in every theme. The request for a tool's call, a plan's request (its answers put in the same row,
- * media/chat.js paintChoices) and a question that asks to approve a call (createApproval) all have it. Worked out the way
- * the page's style sheets cascade (media/*.css in the order chat/src/ui/page-files.js loads them, each rule's
- * specificity, then its place), for the answer row under the page's body in each theme; a Codex page's request card has
- * it too, but not a Codex card that opens a link, whose answers stand side by side.
+ * Open request cards on Claude Code and OpenCode pages follow the Claude Code panel's design: in both light and dark
+ * themes, the gap between answer buttons is 4px at normal contrast and the card's usual 8px at high contrast, with 8px
+ * above the answer row in every theme. This spacing applies to tool call requests, plan requests (paintChoices in
+ * media/chat.js uses the same answer row), and call approval requests (createApproval). The expected spacing for the
+ * answer row under each theme's page body follows the CSS cascade: media/*.css in the load order from
+ * chat/src/ui/page-files.js, with ties in specificity settled by source order; Codex request cards share this spacing,
+ * except for link cards, whose answer buttons sit side by side.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -233,7 +233,7 @@ for (const agent of ['Claude Code', 'OpenCode']) {
   }
 }
 
-test('in a high contrast theme the gap of an answered card, and of a Codex link card, is what it was without the rule, and a Codex request card\'s answers are 8px apart', () => {
+test('in a high contrast theme an answered card and a Codex link card keep the gap they have without the rule, and a Codex request card\'s answers are 8px apart', () => {
   const without = RULES.filter((r) => r.selector !== HC_RULE);
   for (const [, classes] of THEMES.filter((x) => x[2] === '8px')) {
     const codex = answerRow([...classes, 'cx-tl'], 'Codex', ['permission']);

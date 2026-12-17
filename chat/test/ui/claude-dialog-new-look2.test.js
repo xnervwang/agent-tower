@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The Add MCP server form, the line a change of MCP servers says, the magnifier of the MCP servers filter and of the
- * Plugins search, and the Permission rules, Memory and Plugins dialogs where the page follows Claude Code's panel, as
- * its new look draws them (media/claude-extras.css, media/claude-extras.js).
+ * The page follows Claude Code's panel design for the Add MCP server form, the message shown when MCP servers change,
+ * the magnifying glass icons in the MCP servers filter and Plugins search, and the Permission rules, Memory and Plugins
+ * dialogs (media/claude-extras.css, media/claude-extras.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,8 +20,8 @@ const SCOPE = 'body:not([data-agent="Codex"]) ';
 const DARK = 'body.vscode-dark:not([data-agent="Codex"]) ';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"]) ';
 
-/* Every rule of the sheet whose selector is exactly `sel`, outside any at-rule or inside the one whose head starts
-   with `within`, their declarations merged in order as a map of property to value. */
+/* Every rule of the sheet whose selector is exactly `sel`, outside any at-rule or inside the one whose head starts with
+   `within`, with their declarations merged in order into a map from property to value. */
 function rule(sel, within = '') {
   const flat = EX.replace(/\/\*[\s\S]*?\*\//g, '');
   let body = flat;
@@ -111,7 +111,7 @@ test('Add server in the title bar: its plus 16px and 2px from its words, 3px 6px
   assert.match(rule(`${SCOPE}.cl-dialog-box`)['--cl-sign-add'], /M8 2\.625L8 13\.375M2\.625 8L13\.375 8/);
 });
 
-test('a change that went through is said in a box of the success mark with the ticked circle, whole in high contrast', () => {
+test('a successful change is shown in a box with the success mark and the ticked circle, whole in high contrast', () => {
   const sel = `${SCOPE}.cl-mcp-box .cl-done:not(.warn):not(.quiet)`;
   const b = rule(sel);
   assert.deepEqual([b.padding, b.border, b['border-radius'], b.background, b.color, b['line-height'], b.margin],

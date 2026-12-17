@@ -89,7 +89,7 @@ function specificity(s) {
 const beats = (a, b) => { const x = specificity(a), y = specificity(b); return (x[0] - y[0] || x[1] - y[1] || x[2] - y[2]) > 0; };
 
 const P = 'body:not([data-agent="Codex"])';
-/* Drawn so on every page's request card, a Codex page's too. */
+/* Drawn this way on the request card of every page, Codex included. */
 const NUMBER = 'body[data-agent] .permission .perm-diff :is(.d-add, .d-del) .diff-n';
 const WHOLE_QUIET = `${P} .diff-rows.whole-file .diff-n`;
 

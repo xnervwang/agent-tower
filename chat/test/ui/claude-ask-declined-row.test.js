@@ -73,7 +73,7 @@ test('no rule of it reaches a Codex page', () => {
   }
 });
 
-test('in a high contrast theme the header shown among several keeps its 2px underline in its own ink, a 1px line inside it over that', () => {
+test('in a high contrast theme the active header among several keeps its 2px underline in its own text colour, with a 1px line just inside it', () => {
   const sel = 'body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {';
   const at = LOOK.indexOf(sel);
   assert.ok(at >= 0);

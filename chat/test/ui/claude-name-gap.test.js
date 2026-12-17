@@ -76,8 +76,8 @@ test('no sheet the page loads after tool-file-row.css gives a call row\'s name a
     for (const r of rules(read(f))) {
       for (const s of r.selectors) {
         if (!/\.tool-head[^,]*\.tool-name/.test(s)) continue;
-        /* An MCP call's row and a failed command's (claude-call-heads.css) are not a file's row: their words are one run
-           of text, the name's space and dot in it. */
+        /* The rows of an MCP call and of a failed command (claude-call-heads.css) are not file rows: their text is one
+           run, which holds the name's space and dot. */
         if (/\.(?:mcp-row|mcp-call|cc-shell)\b/.test(s)) continue;
         if (/::after\b/.test(s) || declared(r.body, 'margin-right') !== null || declared(r.body, 'margin') !== null) found.push(`${f}: ${s}`);
       }

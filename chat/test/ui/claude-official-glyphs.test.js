@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * The Claude Code panel's own icons on a Claude Code or OpenCode page, word for word its icon table's (webview/index.js
- * of Claude Code 2.1.347, ThirdPartyNotices.txt): the commands button's SlashShortcutCommand and the send button's
- * ArrowUp (media/claude-footer-marks.css), the thin ArrowUp of a held message's Send now and of the side question's
- * send button there too, Manual's Hand and Accept edits' Code (media/chat.js DRAWN_ICONS), the @ list's File and Folder
- * (media/claude-file-rows.css), Open in editor's ArrowOutSquare (media/claude-write-open.js) and the turn error's Copy
- * (media/claude-error-ink.css). Each is drawn in lines of 1.25 (the send button's 1.56) with round ends and joins, as the
- * panel's new look draws its icons; a Codex page keeps its own.
+ * For Claude Code and OpenCode, the chat page matches the official Claude Code panel's icon table (webview/index.js in
+ * Claude Code 2.1.347; see ThirdPartyNotices.txt): media/claude-footer-marks.css uses SlashShortcutCommand for the
+ * commands button, ArrowUp for the send button, and a thin ArrowUp for both "Send now" on a held message and the side
+ * question's send button; DRAWN_ICONS in media/chat.js pairs Manual with Hand and Accept edits with Code; the @ list
+ * uses File and Folder (media/claude-file-rows.css), Open in editor uses ArrowOutSquare (media/claude-write-open.js),
+ * and the turn error uses Copy (media/claude-error-ink.css). The Codex page keeps its own icons; the Claude Code and
+ * OpenCode pages follow the panel's current design with round caps and joins and a stroke width of 1.25, except for the
+ * send button's 1.56 stroke.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +41,8 @@ const TABLE = Object.freeze({
   ArrowOutSquare: ['M11.375 10L11.375 10.175C11.375 11.295 11.375 11.855 11.157 12.283C10.965 12.659 10.659 12.965 10.283 13.157C9.855 13.375 9.295 13.375 8.175 13.375L5.825 13.375C4.705 13.375 4.145 13.375 3.717 13.157C3.341 12.965 3.035 12.659 2.843 12.283C2.625 11.855 2.625 11.295 2.625 10.175L2.625 7.825C2.625 6.705 2.625 6.145 2.843 5.717C3.035 5.341 3.341 5.035 3.717 4.843C4.145 4.625 4.705 4.625 5.825 4.625L6 4.625',
     'M7 9L13.375 2.625M13.375 6.625L13.375 2.625L9.375 2.625'],
 });
-/* The SVG the page draws an icon of the table with: on its 16-unit box, in lines `line` wide with round ends and joins. */
+/* The SVG the page uses to draw an icon from the table: a 16-unit view box, strokes `line` wide, round caps and
+   joins. */
 const svgOf = (shapes, line = '1.25') => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='#000' stroke-width='${line}' stroke-linecap='round' stroke-linejoin='round'>${shapes.join('')}</svg>`;
 
 test("the commands button's slash and the send button's arrow are the panel's SlashShortcutCommand and ArrowUp; Send now and the side question's send button have its thin ArrowUp", () => {
@@ -74,7 +76,8 @@ test("Manual's raised hand and Accept edits' </> are the panel's Hand and Code, 
   assert.deepEqual([code[1], code[2], code[3]], ['1 1 18 18', '1.25 * 18 / 16', TABLE.Code]);
   assert.equal(1.25 * 18 / 16 * 16 / 18, 1.25, 'its 18-unit box shown 16px wide: lines of 1.25px');
   assert.match(js, /const MODE_ICONS = Object\.freeze\(\{ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code',/);
-  /* modeIcon draws an entry's own box and line, and the older entries on the 16-unit box in lines of 1.2. */
+  /* modeIcon draws an entry with its own box and line width, and the older entries on the 16-unit box with lines of
+     1.2. */
   assert.match(js, /const drawn = Array\.isArray\(DRAWN_ICONS\[name\]\) \? \{ d: DRAWN_ICONS\[name\] \} : DRAWN_ICONS\[name\];/);
   assert.match(js, /svg\.setAttribute\('viewBox', drawn\.view \|\| '0 0 16 16'\);/);
   assert.match(js, /svg\.setAttribute\('stroke-width', String\(drawn\.line \|\| 1\.2\)\);/);
@@ -98,7 +101,7 @@ test("the @ list's file and folder marks are the panel's File and Folder, a mark
   assert.equal(css.of(rules, `${list} .menu-item > .codicon`).width, '20px', 'the column stays 20px wide');
 });
 
-test("Open in editor's icon is the panel's ArrowOutSquare and the turn error's Copy its Copy, in lines of 1.25", () => {
+test("Open in editor's icon is the panel's ArrowOutSquare and the turn error's Copy icon is the panel's Copy, in lines of 1.25", () => {
   const WO = require('../../media/claude-write-open');
   assert.deepEqual([...WO.ICON_PATHS], TABLE.ArrowOutSquare);
   const rules = css.rulesOf(read('media/claude-error-ink.css'));

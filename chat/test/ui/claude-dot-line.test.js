@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Where the dot of a Claude Code or OpenCode page's call and answered question sits (media/chat.css). On a Claude Code
- * page on the middle of the row's first line, as the Claude Code panel's new look puts a row's dot half the line's
- * height down (.5lh): the line of the row's time and figures written over the name, or the name's where the settings
- * leave that line nothing to show; the line down the rows 7px clear of that middle on either side (--dot-mid). On an
- * OpenCode page level with the row's name, the name being the anchor of the dot and of the line down the rows. A Codex
- * page, a subagent's row and the other rows keep their dot where it was.
+ * In media/chat.css, dot placement for calls and answered questions depends on which agent the page uses. The Claude
+ * Code page follows the Claude Code panel by centering the dot .5lh from the top of the first line (the time and
+ * figures above the name, or the name itself when settings hide those details) and leaving 7px between the dot's center
+ * and the vertical line above and below it (--dot-mid). On the OpenCode page, the row's name anchors both the dot and
+ * the vertical line connecting the rows. These placement rules apply only to those rows on Claude Code and OpenCode
+ * pages and exclude subagent rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,13 +38,13 @@ const SCOPED = rulesOf((() => {
    first line. */
 const CC = 'body:not([data-agent="Codex"], [data-agent="Claude Code"])';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
-/* A Claude Code page's call and answered question. */
+/* A call and an answered question on a Claude Code page. */
 const CLAUDE = 'body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl';
 /* The call's name and the answered question's label, in one rule. */
 const NAMES = [`${CC} :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label)`];
 const ANCHOR = '--cc-row-name';
-/* Where the rows name no anchors (anchor-scope not supported), the middle of the row's first line under its time line,
-   whose height the page gives the row (claude-dot-meta.js). */
+/* Where anchor-scope is not supported and the rows name no anchors: the middle of the row's first line under its time
+   line, whose height the page sets on the row (claude-dot-meta.js). */
 const META = 'var(--cc-meta-h, 0px)';
 const MID = `anchor(${ANCHOR} center, calc(${META} + 14.5px))`;
 
@@ -55,7 +55,7 @@ const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); ret
 test('a Claude Code call\'s and answered question\'s dot is on the middle of the row\'s first line, and the line down the rows 7px clear of it', () => {
   assert.equal(of(RULES, `${CLAUDE}::before`).top, 'calc(5px + .5lh - 3.5px)', 'half the line\'s height under the row\'s top padding, less half the dot');
   assert.equal(px(of(RULES, 'body .tl').padding.split(' ')[0]), 5, 'which is the row\'s top padding');
-  assert.equal(of(RULES, `${CLAUDE}::after`)['--dot-mid'], 'calc(5px + .5lh)', 'the line goes from that middle, by the rules every page\'s line has');
+  assert.equal(of(RULES, `${CLAUDE}::after`)['--dot-mid'], 'calc(5px + .5lh)', 'the line starts from that middle, by the line rules every page shares');
   const mid = of(RULES, `${CLAUDE}[data-steps="mid"]::after`);
   const low = of(RULES, `${CLAUDE}[data-steps="mid"] > .meta::after`);
   assert.deepEqual({ top: mid.top, bottom: mid.bottom, height: mid.height, background: mid.background },
@@ -109,7 +109,7 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   }
 });
 
-test('an OpenCode page places the dot so, not a Codex page, and no other rule moves a call\'s dot', () => {
+test('an OpenCode page places the dot this way and a Codex page does not; no other rule moves a call\'s dot', () => {
   const all = [...RULES, ...SCOPED];
   for (const sel of [...setting(all, 'anchor-scope', ANCHOR), ...setting(all, 'anchor-name', ANCHOR), ...setting(all, 'top', ANCHOR), ...setting(all, 'bottom', ANCHOR)]) {
     assert.ok(sel.startsWith(`${CC} `), `${sel} is on an OpenCode page, not a Codex or Claude Code page`);

@@ -294,8 +294,8 @@ test('a mark is the panel\'s icon size, stroked 1.25 of its 16 units with round 
   });
   /* The panel's icon size: the words' size and 3px, down to an even number, from 16 to 20px. */
   assert.match(look, /\n {2}--cc-icon: clamp\(16px, round\(down, var\(--vscode-chat-font-size, 13px\) \+ 3px, 2px\), 20px\);/);
-  /* The cross in a dialog's head takes the button's colour: the dialog's quiet ink, the text colour under the pointer,
-     where the button takes the panel's hover fill. */
+  /* The × in a dialog's header uses the button's colour: the dialog's quiet text colour, or the text colour on hover,
+     when the button gets the panel's hover background. */
   assert.match(look, /\nbody:not\(\[data-agent="Codex"\]\) \.cl-cover \.cl-dialog-head > \.cl-icon-btn \{\s*color: var\(--cc-dialog-quiet\);\s*\}/);
   assert.match(look, /\nbody:not\(\[data-agent="Codex"\]\) \.cl-cover \.cl-dialog-head > \.cl-icon-btn:hover \{\s*color: var\(--cc-primary\);\s*(?:\/\*[^*]*\*\/\s*)?background: var\(--at-fill-hover\);\s*\}/);
   /* The one rule for the marks: none is left in Export session's own sheet, nor anywhere else. */

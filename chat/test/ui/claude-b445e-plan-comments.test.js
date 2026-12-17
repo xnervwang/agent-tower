@@ -3,11 +3,12 @@
 // All rights reserved.
 
 'use strict';
-/* The comments on a Claude Code plan as the Claude Code panel's new look draws them: the number after the commented
-   words carried to the end of a word they cut short, a pill read as one picture; the card's list with no title shown,
-   numbered pills and curly quotation marks; Tell Claude what to do instead as the second answer once there are
-   comments; the plan tab's head line, text size, Add comment button and orange plan icon (media/plan-notes.js,
-   media/chat.js paintPlanNotes, media/chat.css, media/plan-preview.css, src/host/plan-preview.js). */
+/* The Claude Code page follows the official panel's design for plan comments. A numbered pill follows the commented
+   text. If the text ends mid-word, the pill goes at the end of the word. The pill reads as a single image. The card
+   lists comments without a visible title, using numbered pills and curly quotation marks. When the plan has
+   comments, "Tell Claude what to do instead" is the second answer button. The plan tab follows the panel's heading
+   and text size, with an "Add comment" button and an orange plan icon (media/plan-notes.js, media/chat.js
+   paintPlanNotes, media/chat.css, media/plan-preview.css, src/host/plan-preview.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -22,10 +23,10 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const NOTES = fs.readFileSync(path.join(ROOT, 'media', 'plan-notes.js'), 'utf8');
 const TAB_CSS = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8');
 
-/* A range-like end: `text` as one text node, the range ending `at` characters into it. */
+/* A stand-in for a range end: one text node holding `text`, the range ending `at` characters into it. */
 const endIn = (text, at) => ({ endContainer: { nodeType: 3, nodeValue: text }, endOffset: at });
 
-test("a comment's number goes after the whole word its words cut short, up to 20 more letters, in the same text", () => {
+test("when a comment ends inside a word, its number goes after the end of that word, up to 20 letters on in the same text", () => {
   const line = 'Add a simple hello() function in a new file';
   assert.equal(PN.wordRest(endIn(line, line.indexOf('function') + 3)), 5, 'fun|ction runs on to function');
   assert.equal(PN.wordRest(endIn('read the exporter and', 'read the expo'.length)), 4);
@@ -80,7 +81,7 @@ test("the card lists the comments as the panel's new look: no title shown, numbe
   assert.equal(textOf(rows[0]).includes('①'), false);
 });
 
-test('the page lists them so in the new look, and with comments the box for other words is 2', () => {
+test('in the new look the page lists comments this way, and with comments the "Tell Claude what to do instead" box is answer 2', () => {
   assert.match(PAGE, /entry\.notesBox\.classList\.toggle\('numbered', NEW_LOOK\);\n\s*if \(NEW_LOOK\) entry\.notesBox\.replaceChildren\(\.\.\.PN\.cardList\(document, notes, \(n\) => noteRemove\(entry\.item\.requestId, n\.id\)\)\.childNodes\);/);
   assert.match(PAGE, /planDenyKey\(entry, notes\.length > 0\);/);
   assert.match(PAGE, /if \(commented\) \{\n\s*if \(!\('keyBeforeNotes' in entry\)\) entry\.keyBeforeNotes = entry\.denyKey;\n\s*entry\.denyKey = '2';/,
@@ -90,7 +91,7 @@ test('the page lists them so in the new look, and with comments the box for othe
     '2 takes the focus to the box, 3 and 4 answer nothing');
 });
 
-/* The declarations of the rule for `selector` in `css`, whole. */
+/* All the declarations of `selector`'s rule in `css`. */
 function rule(css, selector) {
   const at = css.indexOf(`\n${selector} {\n`);
   assert.ok(at >= 0, `a rule for ${selector}`);

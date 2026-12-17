@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them
- * (media/claude-call-marks.css, media/claude-shell-failure.js): a failed command's exit code as the panel's failure
- * pill, its box's edge in a high contrast theme, its output a line at a time with the last line in the error ink, the
- * underline of the words that open something at 75% of their colour, and a row's file link in a dark theme in the
- * page's link colour under the pointer too. None of the rules reaches a Codex page.
+ * On Claude Code and OpenCode pages, call rows follow the official Claude Code panel's current design
+ * (media/claude-call-marks.css, media/claude-shell-failure.js). The page shows a failed command's exit code in a
+ * failure pill and gives the command box an edge in the error text colour in high contrast themes. It draws the failed
+ * command's output as one span per line, with the last line in the error text colour. Clickable text has an underline
+ * at 75% of the text colour. In dark themes, file links in call rows keep the page's link colour on hover. None of the
+ * rules reaches a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,7 +47,7 @@ test('the sheet loads after the sheets whose rules it replaces and whose inks it
   assert.ok(pageAt('claude-shell-failure.js') > pageAt('claude-edit-failure.js'));
 });
 
-test('the rules reach a Codex page as they reach the others, the exit code\'s only in a shell call\'s row and its link ink worked out in its rows', () => {
+test('the rules apply to a Codex page as to the others, except that the exit code rule applies only in a shell call\'s row and the link colour is worked out in its rows', () => {
   const heads = [...CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
   for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) {
     assert.match(one.trim(), /^body[^ ]*(:not\(\[data-agent="Codex"\]\)|\[data-agent\] |\[data-agent="Codex"\] \.tool\.cc-shell > |\[data-agent="Codex"\] \.tool-head$)/, one);
@@ -110,7 +111,7 @@ test("chat.js draws only a failed command's unfolded output a line at a time, on
     'on every page, where ClaudeFailedOut (claude-failed-out.test.js) does not draw it');
 });
 
-test('the words that open something are underlined at 75% of their colour, in a high contrast theme too', () => {
+test('clickable text is underlined at 75% of its colour, in a high contrast theme too', () => {
   assert.equal(decl('body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])')['text-decoration-color'],
     'color-mix(in srgb, currentColor 75%, transparent)');
   assert.equal(decl('body.vscode-high-contrast[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])'), null,
@@ -118,8 +119,8 @@ test('the words that open something are underlined at 75% of their colour, in a 
 });
 
 test("a row's file link in a dark theme keeps the page's link colour under the pointer", () => {
-  /* A Claude Code or OpenCode page lifts the theme's link colour itself (claude-page-inks.css); lifting it here as well
-     would do it twice. A Codex page, which that sheet leaves, has the lift here. */
+  /* On a Claude Code or OpenCode page claude-page-inks.css already lightens the theme's link colour, so doing it here
+     too would lighten it twice. That sheet does not apply to a Codex page, so a Codex page is lightened here. */
   assert.equal(decl('body.vscode-dark:not([data-agent="Codex"])'), null);
   assert.equal(decl('body.vscode-dark:not([data-agent="Codex"]) .tool-head')['--cm-link'], 'var(--vscode-textLink-foreground)');
   assert.match(decl('body.vscode-dark[data-agent="Codex"] .tool-head')['--cm-link'], /^rgb\(from color-mix\(in srgb, var\(--vscode-textLink-foreground\), oklch\(from var\(--at-bg\) 1 0 0 /);
@@ -133,7 +134,7 @@ test("a shell command of one line marks the rows it wraps onto with an arrow und
   assert.equal(pre['text-indent'], '-2ch');
   assert.equal(pre['position'], 'relative');
   const mark = decl('body[data-agent] .tool.cc-shell .tool-in.one-line pre::after');
-  /* Level with the row it is on, from 2.25ch before the words: the pre has no padding over its lines here. */
+  /* The mark sits level with its row, 2.25ch before the text; top is 1lh as the pre has no top padding here. */
   assert.equal(mark['top'], '1lh');
   assert.equal(mark['bottom'], '0');
   assert.equal(mark['left'], 'calc(4px - .25ch)');

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The auto mode line of a Claude Code page docked on top of the message box, outside it, as the Claude Code panel docks
- * its notice (media/claude-mode-line-dock.css): the page hands the line a place in the dock right before the box
- * (chat.js), the line goes there (media/claude-permission-mode.js), and the sheet draws the two as one box, hiding the
- * line while a menu over the box is open.
+ * The Claude Code page follows the Claude Code panel's notice layout: chat.js provides a dock just above and outside
+ * the message box, media/claude-permission-mode.js places the auto mode line in that dock, and
+ * media/claude-mode-line-dock.css styles the line and message box as one box and hides the line while a menu is open
+ * over the message box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,8 +42,8 @@ class Node {
 }
 const el = (tag, cls, text) => { const n = new Node(tag); n.className = cls || ''; n.text = text || ''; return n; };
 
-test('the page docks the line right before the message box, and the line goes where it is told', () => {
-  assert.match(PAGE, /window\.ClaudePermissionMode\.create\(\{ el, icon, form,\n[^\n]*\n    place: \(line\) => form\.before\(line\),/, 'chat.js hands the line its place before the box');
+test('the page docks the line just before the message box, and the line goes where the page puts it', () => {
+  assert.match(PAGE, /window\.ClaudePermissionMode\.create\(\{ el, icon, form,\n[^\n]*\n    place: \(line\) => form\.before\(line\),/, 'chat.js gives the line its place before the box');
   const dock = el('div', 'dock');
   const form = el('form', 'composer');
   dock.append(form);
@@ -52,7 +52,7 @@ test('the page docks the line right before the message box, and the line goes wh
   assert.deepEqual(dock.kids.map((k) => k.className), ['cl-mode-line', 'composer'], 'the line in the dock, before the box');
   assert.equal(form.kids.length, 0, 'nothing of it in the box');
   p.onAuto({ auto: { nudge: '', noticeSeen: true, fromDefaultFallback: false, available: 'available' }, mode: 'auto' });
-  assert.deepEqual(dock.kids.map((k) => k.className), ['composer'], 'and taken out of the dock when it goes');
+  assert.deepEqual(dock.kids.map((k) => k.className), ['composer'], 'and taken out of the dock when it is removed');
 });
 
 test('the sheet comes after the rules for the line inside the box', () => {
@@ -72,7 +72,7 @@ test("the line takes the box's edge and corners at its top and sides, and the bo
   assert.deepEqual([box['border-top-color'], box['border-top-left-radius'], box['border-top-right-radius']], ['var(--at-hairline-strong)', '0', '0']);
 });
 
-test('while a menu over the box is open the line is hidden and keeps its room, the box its own corners and edge', () => {
+test('while a menu over the box is open the line is hidden but keeps its space, and the box keeps its own corners and edge', () => {
   assert.equal(rule('body[data-agent="Claude Code"] #dock:has(> :is(#menu, #modelMenu, .mode-menu):not([hidden])) > .cl-mode-line').visibility, 'hidden');
   assert.doesNotMatch(CSS.replace(/\/\*[\s\S]*?\*\//g, ''), /display:\s*none/, 'hidden, not taken out of the layout');
 });

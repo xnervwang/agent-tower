@@ -30,7 +30,7 @@ function rules(css) {
   let m;
   while ((m = re.exec(text))) {
     const head = m[1].trim().replace(/\s+/g, ' ');
-    /* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+    /* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
     const sel = topLevel(head).map((s) => s.trim()).filter((s) => !SHELL_ROW.test(s)).join(', ');
     if (!sel) continue;
     const decl = out.get(sel) || {};

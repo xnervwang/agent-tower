@@ -4,11 +4,10 @@
 
 'use strict';
 /*
- * A Claude Code plan call's row whose title does not fit on one line (media/claude-plan-states.css), and the reading
- * of it by the claude-plan-row-wrap window step (test/vscode/chat/lib/claude-plan-row-wrap.js): the title runs on in the
- * line of "Claude's plan" and wraps to the row's start while nothing ends the row and on a narrow log whatever it
- * ended with, its ending at the row's right end; and the plan bar keeps its own focus-coloured border under the
- * pointer, no page rule holding its resting border there.
+ * /* In media/claude-plan-states.css, a long Claude Code plan title starts on the same line as "Claude's plan". When
+ * nothing follows the title, it wraps to the start of the row. In a narrow log, any trailing content sits at the row's
+ * right edge. The claude-plan-row-wrap window step checks this layout (test/vscode/chat/lib/claude-plan-row-wrap.js).
+ * On hover, the plan bar uses its own focus-coloured border. No page rule keeps the resting border in place.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +19,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const css = fs.readFileSync(path.join(MEDIA, 'claude-plan-states.css'), 'utf8');
 const ROW = 'body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head';
 
-/* The declarations of the rule whose selector is `sel` in `text`, as one string. */
+/* The declarations of `sel`'s rule in `text`, as one string. */
 function rule(text, sel) {
   const i = text.indexOf(`${sel} {`);
   assert.ok(i >= 0, `no rule for ${sel}`);
@@ -38,14 +37,14 @@ function container(cond) {
   return '';
 }
 
-test('a plan row with no ending runs its title on in the line of "Claude\'s plan" at every width', () => {
+test('a plan row with no ending starts its title on the "Claude\'s plan" line at every width', () => {
   const head = `${ROW}:has(> .tool-state:empty)`;
   assert.match(rule(css, head), /display:\s*flow-root;/);
   assert.match(rule(css, `${head} > .tool-lead > .tool-name`), /display:\s*inline;\s*margin-inline-end:\s*6px;/);
   assert.match(rule(css, `${head} > .tool-lead > .tool-summary`), /display:\s*inline;/);
 });
 
-test('on a log narrower than 33 of its letters every plan row runs on, its ending floated to the right end', () => {
+test('on a log narrower than 33em every plan row runs on, its ending floated to the right', () => {
   const narrow = container('(width < 33em)');
   assert.match(rule(narrow, ROW), /display:\s*flow-root;/);
   assert.match(rule(narrow, `${ROW} > .tool-lead > .tool-name`), /display:\s*inline;\s*margin-inline-end:\s*6px;/);
@@ -56,17 +55,17 @@ test('on a log narrower than 33 of its letters every plan row runs on, its endin
   assert.match(css, /@property --cc-plan-row-line \{\s*syntax: "<length>";\s*inherits: true;\s*initial-value: 0px;\s*\}/);
 });
 
-test('the row\'s lead takes no box of its own, so the name and the title are words of the row\'s line', () => {
+test('the row\'s lead has display: contents, so the name and the title sit on the row\'s own line', () => {
   const lead = fs.readFileSync(path.join(MEDIA, 'tool-file-row.css'), 'utf8');
   assert.match(rule(lead, 'body:not([data-agent="Codex"]) .tool-lead'), /display:\s*contents;/);
 });
 
-test('the title still wraps rather than being cut, as before', () => {
+test('the title wraps, breaking long words anywhere, and is not cut short', () => {
   assert.match(rule(css, 'body:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,\nbody:not([data-agent="Codex"]) .ask-plan-line > [role="link"]'),
     /white-space:\s*normal;\s*overflow:\s*visible;\s*overflow-wrap:\s*anywhere;/);
 });
 
-test('the window step reads a row as running on only when its title starts on the name\'s line and wraps to the row\'s start', () => {
+test('the window step counts a row as running on only when its title starts on the name\'s line and wraps back to the row\'s start', () => {
   const name = { left: 20, top: 100, bottom: 119.5 };
   const on = { name, lines: [{ left: 105, top: 100, width: 140 }, { left: 20, top: 119.5, width: 220 }, { left: 20.4, top: 139, width: 90 }] };
   assert.equal(runsOn(on), true);

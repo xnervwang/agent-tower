@@ -43,7 +43,7 @@ function rulesOf(css) {
           const c = part.indexOf(':');
           if (c > 0) decl[part.slice(0, c).trim()] = part.slice(c + 1).trim();
         }
-        /* One for each selector of the rule: a Codex page's shell call's row shares some of these rules' tokens. */
+        /* One for each selector of the rule: the shell call row on a Codex page uses some of these rules' tokens. */
         for (const sel of topLevel(head)) out.push({ selector: sel.trim().replace(/\s+/g, ' '), decl, media: media || '' });
       }
       i = j;
@@ -94,7 +94,8 @@ test('the fold button draws a caret of two round strokes, down while open and up
   assert.equal(open.decl.width, '16px');
   assert.equal(open.decl.height, '16px');
   assert.equal(open.decl.background, 'currentColor');
-  /* The carets are the panel's own (claude-panel-icons.css, whose drawings claude-panel-icons.test.js reads). */
+  /* The carets are the panel's own icons, from claude-panel-icons.css; claude-panel-icons.test.js checks their
+     drawings. */
   for (const key of ['mask', '-webkit-mask']) assert.equal(open.decl[key], 'var(--cc-sign-caret-down) center / 16px 16px no-repeat', `${key}: points down while open`);
   const folded = ruleOf(LOOK, 'body[data-agent] .permission.folded:not(.settled) .perm-fold::before');
   assert.ok(folded, 'a non-Codex rule turns the folded card\'s arrow up');

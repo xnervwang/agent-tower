@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The height of a call row's and an answered question's time line on a Claude Code or OpenCode page where anchor-scope
- * is not supported (media/claude-dot-meta.js), which chat.css adds to the fallback of the row's dot there, so that the
- * dot stays level with the row's name under its time line: it is watched only where it is needed, from the observers'
- * sizes, written on the row only when it changes and not at all while the line shows nothing.
+ * On a Claude Code or OpenCode page, in a call row or an answered question, the dot lines up with the row's name below
+ * the time line. On pages without anchor-scope support, chat.css adds the time line's height to the dot's fallback
+ * offset. media/claude-dot-meta.js watches the time line only where the fallback needs its height. It uses the sizes
+ * reported by the observers and writes the height on the row only when it changes. It skips the write while the time
+ * line is empty.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +19,8 @@ const { at } = require('./page-order');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 
-/* A window with `agent`'s page, CSS that has anchor-scope or not, and observers that record what they are given. */
+/* A window with `agent`'s page, CSS with or without anchor-scope support, and observers that record what they are
+   given. */
 function windowOf({ agent = 'Claude Code', scope = false, observers = true, log = null } = {}) {
   const made = { sizes: [], adds: [] };
   class RO { constructor(cb) { this.cb = cb; this.seen = []; made.sizes.push(this); } observe(e) { this.seen.push(e); } disconnect() { this.off = true; } }
@@ -31,7 +33,7 @@ function windowOf({ agent = 'Claude Code', scope = false, observers = true, log 
   return { win, made };
 }
 
-/* A row of the log with a time line, as the page has it: matches the rows the dot is placed for. */
+/* A log row with a time line, built as the page builds it, so it matches the rows the dot is placed for. */
 function rowOf(kind = 'tool') {
   const style = { values: {}, getPropertyValue(k) { return this.values[k] || ''; }, setProperty(k, v) { this.values[k] = v; this.sets = (this.sets || 0) + 1; }, removeProperty(k) { delete this.values[k]; this.removes = (this.removes || 0) + 1; } };
   const row = { nodeType: 1, kind, style, classList: { contains: () => false }, matches: (sel) => sel === DM.ROWS, closest: () => null, querySelectorAll: () => [] };
@@ -80,7 +82,7 @@ test('a row added to the log later is watched once, and nothing inside a reply\'
   let looked = false;
   const words = { nodeType: 1, classList: { contains: () => false }, matches: () => false, closest: (sel) => (sel.includes('.md') ? words : null), querySelectorAll: () => { looked = true; return []; } };
   made.adds[0].cb([{ addedNodes: [words, { nodeType: 3 }] }]);
-  assert.equal(looked, false, 'what goes into a reply\'s words is not searched for rows');
+  assert.equal(looked, false, 'the contents of a reply\'s text are not searched for rows');
 });
 
 test('the heights ResizeObserver gives', () => {
@@ -98,5 +100,5 @@ test('chat.css adds the height to the dot\'s fallback, which the page loads the 
   assert.ok(CSS.includes('calc(100% - var(--cc-meta-h, 0px) - 14.5px)'), 'measured from the row\'s bottom for the line down to a dot');
   assert.ok(at('claude-dot-meta.js') >= 0, 'the page loads claude-dot-meta.js');
   assert.equal(DM.VAR, '--cc-meta-h');
-  assert.ok(DM.ROWS.includes('.tool.tl:not(.subagent)') && DM.ROWS.includes('.question.settled.tl'), 'for the rows chat.css places the dot of by their name');
+  assert.ok(DM.ROWS.includes('.tool.tl:not(.subagent)') && DM.ROWS.includes('.question.settled.tl'), 'for the rows whose dot chat.css places by their name');
 });

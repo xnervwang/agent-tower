@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The line under the wordmark of a Claude Code page's empty page (media/claude-empty-tips.js): the host's first line
- * until a message has been sent from a Claude Code page, one of the Claude Code panel's tips at random after that, its
- * keys as key caps (media/claude-empty-page.css); chat.js draws it as the page starts and marks the storage as it
- * sends.
+ * On startup, chat.js draws a line under the wordmark on an empty Claude Code page. It is the host's first line until a
+ * Claude Code page sends a message. chat.js records the send in storage. After that, the page shows a tip chosen at
+ * random from the Claude Code panel's tips (media/claude-empty-tips.js). media/claude-empty-page.css displays the keys
+ * in the tip as key caps.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,7 +55,7 @@ test('the tips are the Claude Code panel\'s eleven, in its order, with its words
     'Type /model to pick the right tool for the job.',
     'You’ve come to the absolutely right place!',
   ]);
-  assert.deepEqual(T.partsOf(6, true)[1].keys, ['Option', 'K'], 'a Mac names Option for the key with K');
+  assert.deepEqual(T.partsOf(6, true)[1].keys, ['Option', 'K'], 'on a Mac the key combined with K is shown as Option');
   assert.deepEqual(T.partsOf(99, false), []);
 });
 
@@ -100,7 +100,7 @@ test('paint draws a tip on a Claude Code page and the host\'s line again once th
   assert.ok(!p.classList.contains('empty-tip'));
 });
 
-test('the page loads the tips before chat.js, which draws them as it starts and marks the storage as it sends', () => {
+test('the page loads the tips before chat.js, which draws them on start and records the first send in storage', () => {
   const files = SCRIPTS.map((f) => f[1]);
   assert.ok(files.includes('claude-empty-tips.js'));
   assert.ok(files.indexOf('claude-empty-tips.js') < files.indexOf('chat.js'));

@@ -28,8 +28,8 @@ const TITLES = Object.fromEntries(PKG.contributes.commands.map((c) => [c.command
 const CLIPBOARD = [['Cut', 1], ['Copy', 2], ['Paste', 3]].map(([title, order]) => ({ title, group: '5_cutcopypaste', order, when: '!preventDefaultContextMenuItems' }));
 
 /*
- * A menu item's condition as VS Code reads it: ! before a key, == and != against a quoted value, =~ against a regular
- * expression, && before ||, and parentheses. `ctx` holds the context keys that are set.
+ * VS Code menu conditions test keys set in `ctx` with expressions such as `!key`, `key == 'value'`, `key != 'value'`
+ * and `key =~ /pattern/`; `&&` binds before `||` unless parentheses change the grouping.
  */
 function when(text, ctx) {
   const tokens = text.match(/\/(?:\\.|[^/])+\/[a-z]*|\(|\)|&&|\|\||!=|==|=~|!|'[^']*'|[\w.]+/g);
@@ -61,7 +61,7 @@ function when(text, ctx) {
   return v;
 }
 
-/* The menu shown for context `ctx`: its groups in VS Code's order, each the titles of its items in order. */
+/* The menu for context `ctx`: its groups in VS Code's order, each a list of its item titles. */
 function menuFor(ctx) {
   const all = [...MENU.map((m) => {
     const [group, order] = String(m.group || '').split('@');
@@ -71,7 +71,8 @@ function menuFor(ctx) {
   return [...new Set(all.map((m) => m.group))].sort(rank).map((g) => all.filter((m) => m.group === g).sort((a, b) => a.order - b.order).map((m) => m.title));
 }
 
-/* The context keys of a chat tab's page: the window's, and what the page gives as the menu opens (chat.js menuContext). */
+/* The context keys of a chat tab's page: the window's keys plus those the page sends as the menu opens
+   (chat.js menuContext). */
 const WINDOW = { webviewId: 'agentTower.chat.chat', 'agentTower.chat.canRename': true, 'agentTower.chat.canFork': true };
 const on = (page, extra = {}) => ({ ...WINDOW, ...extra, ...P.menuContext({ session: 'ses_menu', ...page }) });
 const SESSION = ['Mark Session as Unread', 'Rename Session Tab', 'Add Session Tab to Group', 'Fork Conversation'];
@@ -113,7 +114,7 @@ test('the group is named after VS Code\'s Cut, Copy and Paste, with Mark as Unre
   assert.ok('5_cutcopypaste'.localeCompare('7_agentTower.session') < 0 && '7_agentTower.session'.localeCompare('agentTower.codex') < 0,
     'after VS Code\'s Cut, Copy and Paste and before a Codex page\'s group');
   assert.deepEqual(['markUnread', 'renameConversation', 'addToGroup', 'forkConversation'].map((c) => groupOf(c, true)),
-    ['agentTower.codex@1', 'agentTower.codex@2', '1_agentTower.chat@4', '1_agentTower.chat@1'], 'a Codex page\'s as they were');
+    ['agentTower.codex@1', 'agentTower.codex@2', '1_agentTower.chat@4', '1_agentTower.chat@1'], 'a Codex page\'s menu keeps its own items');
 });
 
 test('the items for words selected in a reply are a group between Cut, Copy and Paste and the conversation\'s, as Claude Code\'s 6_claude', () => {
@@ -132,7 +133,7 @@ test('a link\'s menu has only its two items, on a web link and on a link to a fi
   assert.deepEqual(menuFor(on({ file: 'src/a.js', link: 'src/a.js#L3' })), [['Reveal in Explorer View', 'Copy Link']]);
   assert.equal(P.menuContext({ link: 'https://example.com/notes' }).preventDefaultContextMenuItems, true);
   for (const m of MENU.filter((x) => x.command === 'agentTower.chat.forkConversation')) assert.match(m.when, /&& !agentTowerChatLink( |$)/, 'no Fork on a link');
-  /* Words selected along with the link do not bring Cut, Copy and Paste back. */
+  /* Selecting text together with the link does not bring back Cut, Copy and Paste. */
   assert.deepEqual(menuFor(on({ link: 'https://example.com/notes', selected: 'notes' })).flat().filter((t) => /^(Cut|Copy|Paste)$/.test(t)), []);
 });
 
@@ -153,7 +154,7 @@ test('the page gives the menu whether it is a Codex conversation\'s as the menu 
   assert.match(page, /const AGENT = document\.body\.dataset\.agent \|\| 'OpenCode';/, 'the agent the page names itself by');
 });
 
-test('the terminal Open Claude Code in Terminal opens has Claude Code\'s logo on its tab, the file packed from the official extension', async () => {
+test('the terminal that Open Claude Code in Terminal opens shows Claude Code\'s logo on its tab, from the file copied from the official extension', async () => {
   const made = [];
   const vscode = {
     ViewColumn: { Beside: -2 },

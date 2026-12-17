@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The box Claude Code's request card for a file draws its change in (media/claude-look.css), as the Claude Code panel's
- * new look draws it: the card's dark well under its edge too, corners of 8px, a clear 1px edge that a high contrast
- * theme draws in its contrast border, 2px under what is over it and 6px over the answers; its lines 6px in from its top
- * and bottom, a first or last line added or removed taking those 6px into its fill. The rules reach every page, a
- * Codex page's request card too, and they win over chat.css's for the same box.
+ * In media/claude-look.css, the diff box in a file request card matches the Claude Code panel's design. The card's dark
+ * background extends under the box's transparent 1px border. High contrast themes use their contrast border color
+ * there. The box has an 8px corner radius, with 2px between it and the content above and 6px between it and the answers
+ * below. Lines sit 6px inside the top and bottom edges. If the diff starts or ends with a changed line, its addition or
+ * deletion color fills the padding at that edge. The rules reach every page, a Codex page's request card too, and they
+ * win over chat.css's for the same box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -138,7 +139,7 @@ test('the rules win over chat.css\'s for the same box, and come after it', () =>
   assert.ok(beats(BOX, '.tool-diff'), 'over the padding of the change in a call\'s row');
 });
 
-test('every rule for the box reaches every page, a Codex page\'s card too, over chat.css\'s box', () => {
+test('every rule for the box applies on every page, Codex included, and wins over chat.css\'s box rule', () => {
   const touching = LOOK_RULES.filter((r) => /\.perm-diff\b/.test(r.selector));
   assert.ok(touching.length >= 5);
   for (const r of touching) assert.match(r.selector, /^body(\.[\w-]+)*\[data-agent\] /, r.selector);

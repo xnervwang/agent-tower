@@ -227,7 +227,7 @@ test('follow marks the bar while a request card waits in the log and gives the b
   p.change(card);
   assert.equal(p.bar.set.has(G.HOLDS), false, 'answered: the mark goes');
   assert.equal(p.jump.props.has(G.HEIGHT), false, 'and the button\'s height');
-  assert.deepEqual(p.sized, [p.bar], 'its size no longer followed, the bar\'s still');
+  assert.deepEqual(p.sized, [p.bar], 'its size is no longer followed; the bar\'s still is');
   p.resize(card, 50);
   assert.equal(p.jump.props.has(G.HEIGHT), false, 'a late resize of a card no longer held changes nothing');
 });

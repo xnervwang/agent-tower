@@ -19,7 +19,7 @@ const { rulesOf, of } = require('./css-rules');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CHAT = rulesOf(read('chat.css'));
-/* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+/* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
 const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const LOOK = rulesOf(read('claude-look.css')).filter((r) => !SHELL_ROW.test(r.selector));
 

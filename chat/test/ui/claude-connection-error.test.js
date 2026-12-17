@@ -44,7 +44,7 @@ test('the error\'s first words are in the panel\'s error colour at 500, on any p
   assert.match(head, /font-weight: 500;/);
 });
 
-test('Copy\'s icon under the error is the panel\'s Copy, 16px across, drawn in the text colour', () => {
+test('the Copy icon under the error is the panel\'s own, 16px wide, in the text colour', () => {
   const box = ruleOf('body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy');
   assert.match(box, /width: 16px;/);
   assert.match(box, /height: 16px;/);

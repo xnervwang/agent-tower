@@ -22,7 +22,7 @@ const MEDIA = path.join(ROOT, 'media');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const EVERY_PAGE = 'body[data-agent]';
 const CARD = `${EVERY_PAGE} .permission:not(.settled)`;
-/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+/* The open card's rules shared by every page: its frame, title, fold button and spacing. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
 const DESC = `${CARD} .perm-desc`;
 const UNDER_COMMAND = `${CARD} .perm-what.mono ~ .perm-desc`;

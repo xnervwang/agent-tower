@@ -210,7 +210,7 @@ test('a line number in a call\'s row and on a request card is in the quiet ink, 
   }
 });
 
-test("a Codex page keeps the page's colour for a number, at .7, in a call's row; its request card's are an OpenCode card's", () => {
+test("a Codex page keeps the page's colour at .7 for a line number in a call's row; its request card's numbers look like an OpenCode card's", () => {
   const base = rulesOf(sheet('chat.css')).filter((r) => r.selector === '.diff-n' && r.at === '');
   assert.deepEqual(base.map((r) => [r.decl.color, r.decl.opacity]), [['var(--muted)', '0.7']]);
   for (const theme of THEMES) {

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The Context usage, Account and usage, Rewind and MCP servers dialogs and the box over the context ring where the page
- * follows Claude Code's panel, as its new look draws them (media/context-usage.css, media/claude-look.css,
- * media/claude-extras.css, media/claude-composer-footer.css), the Rewind list's current row and the place of the box
- * over the ring (media/claude-extras.js, media/chat.js).
+ * The chat page follows the current design of the Claude Code panel for the Context usage, Account and usage, Rewind
+ * and MCP servers dialogs and the box over the context ring (media/context-usage.css, media/claude-look.css,
+ * media/claude-extras.css, media/claude-composer-footer.css). The page uses media/claude-extras.js and media/chat.js
+ * for the current row in the Rewind list and the position of the box over the ring.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,8 +22,9 @@ const EX = read('claude-extras.css');
 const FOOT = read('claude-composer-footer.css');
 const SCOPE = 'body:not([data-agent="Codex"]) ';
 
-/* Every rule of `css` whose selector is exactly `sel`, outside or inside an at-rule whose head starts with `within`
-   (or outside any when `within` is empty), their declarations merged in order as a map of property to value. */
+/* Every rule of `css` whose selector is exactly `sel`, outside any at-rule or inside one whose head starts with
+   `within` (only outside when `within` is empty), with their declarations merged in order into a map from property to
+   value. */
 function rule(css, sel, within = '') {
   const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
   let body = flat;
@@ -133,7 +134,7 @@ test('the box over the ring starts at the message box in a view under 520px and 
   assert.match(body, /c\.top - \(window\.innerWidth < 340 \? 6 : 8\)/);
 });
 
-test('Status adds no section of MCP servers where a section of the program\'s already has a row of them', () => {
+test('Status adds no MCP servers section when one of the program\'s sections already has an MCP servers row', () => {
   const X = require('../../media/claude-extras.js');
   const mcpServers = [{ name: 'ledger', status: 'connected', scope: 'user', tools: 2 }];
   const env = { title: 'Environment', rows: [{ label: 'Model', value: 'opus' }, { label: 'MCP servers', value: '1 connected · /mcp' }] };

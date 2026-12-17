@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * Tests for a call's row and box on a Claude Code page as the Claude Code panel's new look writes them, the parts
- * media/claude-call-heads.js, media/claude-call-heads.css, media/tool-file-row.js and their wiring in media/chat.js
- * take care of: a folder's characters that draw nothing written as \u{XXXX} and boxed; a failed command's and an MCP
- * call's words as one run of text that keeps room for the words at the right of its first line; the dot after an MCP
- * call's name and what the call works on in a part of its own after the tool's words; an MCP call's input under
- * Request a field to a line; a PowerShell call drawn as a Bash call is.
+ * The extension's chat page follows the official Claude Code panel's design for call rows and boxes when the page
+ * connects to Claude Code. These tests cover media/claude-call-heads.js, media/claude-call-heads.css,
+ * media/tool-file-row.js and their wiring in media/chat.js. The page shows each nonprinting character in a folder name
+ * as a boxed \u{XXXX} escape. Failed commands and MCP calls each use a single text run with room for the text at the
+ * right of the first line. For an MCP call, a dot ends the call name, and what the call works on goes in a separate
+ * element after the tool text. Under Request, the page shows one MCP input field per line. It renders PowerShell calls
+ * the same way as Bash calls.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +30,8 @@ const CHAT_CSS = read('chat.css');
 const LINES_CSS = read('command-lines.css');
 const ch = (cp) => String.fromCodePoint(cp);
 
-/* Just enough of a document for these parts: elements with attributes, data, children and a parent, text nodes. */
+/* A minimal document for the functions under test: elements with attributes, data, children and a parent, and text
+   nodes. */
 function fakeDoc() {
   const doc = {
     createTextNode(t) { return { nodeType: 3, data: String(t), get textContent() { return this.data; } }; },
@@ -77,7 +79,7 @@ function fakeDoc() {
   return doc;
 }
 
-test('a folder\'s characters that draw nothing are written as the panel writes them, the direction turners as before', () => {
+test('a folder\'s invisible characters are written as the panel writes them, a direction turner as its four-digit escape', () => {
   const zw = ch(0x200b);
   assert.equal(FR.visible(`notes${zw}dir`), 'notes\\u{200B}dir', 'a zero width space as \\u{200B}');
   assert.equal(FR.visible(`a${ch(0xfeff)}b${ch(0x2060)}c`), 'a\\u{FEFF}b\\u{2060}c', 'a byte order mark and a word joiner');
@@ -170,7 +172,7 @@ test('fields() puts the names in a column as the panel does: up to 16 characters
   assert.deepEqual(HD.columns(['ab', 'abcd'], null), { names: '4ch', all: '4ch' }, 'without a measure, the longest name\'s length in ch');
 });
 
-test('fields() shows the first 4 of more than 60 fields, each on one row, and folds the rest under their count, which unfolds them and reads Show less', () => {
+test('fields() shows the first 4 of more than 60 fields, each on one row, and folds the rest under a count that unfolds them and then reads Show less', () => {
   const doc = fakeDoc();
   const row = doc.createElement('div');
   const pre = doc.createElement('pre');
@@ -221,7 +223,7 @@ test('a PowerShell call is a shell call, its row open on its command after ">" a
   assert.match(LINES_CSS, /\.tool\.cc-shell\[data-tool="PowerShell"\] \.tool-in pre::before \{\n\s*content: '> ';/);
 });
 
-test('the dot after an MCP call\'s name and the problems\' ends the name\'s run, read out as a colon on an MCP call\'s', () => {
+test('the dot after an MCP call\'s name and the problems\' ends the name\'s run, read out as a colon on an MCP call\'s row', () => {
   assert.match(CHAT_CSS, /body \.tool\.mcp-row > \.tool-head:has\(> \.tool-lead > \.tool-summary:not\(:empty\)\) \.tool-name::after \{\n\s*content: '\\00a0\\00b7\\0020' \/ ': ';/);
   assert.match(CHAT_CSS, /body \.tool\.diag-row > \.tool-head \.tool-name::after \{\n\s*content: '\\00a0\\00b7\\0020';/);
   assert.doesNotMatch(CHAT_CSS, /\.tool\.(?:mcp|diag)-row > \.tool-head \.tool-summary(?::not\(:empty\))?::before/, 'no dot before the tool\'s words');

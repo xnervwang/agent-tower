@@ -71,7 +71,7 @@ test('an MCP call\'s result has no OUT column and no fill, in the page\'s font 1
   assert.equal(label.position, 'absolute');
   assert.equal(label['clip-path'], 'inset(50%)');
   assert.deepEqual(decls(`${box} pre`), { padding: '0' });
-  /* With its Request open too: the panel's result box keeps its font and fill while the input shows. */
+  /* Also with Request open: the panel's result box keeps its font and background while the input is shown. */
   assert.deepEqual(decls(`${PAGE} .tool.mcp-call > .tool-body > .tool-out pre`), { background: 'transparent' });
   assert.deepEqual(decls(`${PAGE} .tool.mcp-call:not(.diag-row) > .tool-body > .tool-out pre`),
     { 'font-family': 'var(--at-page-font)', 'font-size': 'var(--vscode-chat-font-size, 13px)', 'line-height': '1.5' });
@@ -82,9 +82,9 @@ test('Request is 12px at the usual font size and underlined in a high contrast t
   assert.equal(decls('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request > .tool-request-words')['text-decoration'], 'underline');
 });
 
-test('a row too narrow for its words wraps them as one run of text, laid out by claude-call-heads.css, not here, but a Codex page\'s failed command', () => {
-  assert.ok(!/\.tool-summary\b|\.tool-lead\b|\.exit-code\b/.test(SHEET.replace(/\nbody\[data-agent="Codex"\] [^{]*\{[^}]*\}/g, '')), 'no rule here for a row\'s words or its exit code but a Codex page\'s');
-  /* A Codex page's failed command, its box being every page's shell call's box: its words wrap under themselves. */
+test('claude-call-heads.css, not this sheet, wraps a narrow row\'s text as one run; this sheet does it only for a Codex page\'s failed command', () => {
+  assert.ok(!/\.tool-summary\b|\.tool-lead\b|\.exit-code\b/.test(SHEET.replace(/\nbody\[data-agent="Codex"\] [^{]*\{[^}]*\}/g, '')), 'this sheet has no rule for a row\'s text or exit code, except on a Codex page');
+  /* On a Codex page a failed command is in the shell call box every page shares; its text wraps onto further lines. */
   assert.deepEqual(decls('body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary'), { 'white-space': 'normal', overflow: 'visible', 'overflow-wrap': 'break-word' });
   assert.equal(decls('body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code')['align-self'], 'baseline');
 });
