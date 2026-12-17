@@ -7,9 +7,11 @@
  * A quote in a Claude Code reply, as the Claude Code panel's new look draws one (media/claude-quote.css), on the
  * stand-in claude program: no fill, a 2px bar at its start in the control edge colour, its words 10px in from the bar
  * in the primary ink, nothing over or under them, so one quoted line is one line high; in a dark, a light and a high
- * contrast theme. Lengths within half a pixel; colours as the theme's tokens resolve in the reply.
+ * contrast theme. Lengths within half a pixel; colours as the theme's tokens resolve in the reply. In a zoomed-out
+ * window (screen-px.js) the bar is drawn on whole screen pixels and lengths may be off by one.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { QUOTED, LAST } = require('../helper/stand-in-turns/claude-reply-quote');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
@@ -42,6 +44,8 @@ function readQuote() {
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { call, check, shot, until, sleep } = t;
+  const PX = await SP.screenPx(t.page);
+  const bar = (q) => { const m = /^([0-9.]+)px (\S+)$/.exec(q.bar); return !!m && SP.isEdge(Number(m[1]), 2, PX) && m[2] === 'solid'; };
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][1]);
@@ -53,9 +57,9 @@ async function run(t) {
     for (const [kind, name] of THEMES) {
       await theme(name);
       const q = await until(async () => { const x = await c.f.evaluate(readQuote); return x && x.kind === kind ? x : null; }, 15000);
-      check(!!q && q.text === QUOTED && q.fill === 'rgba(0, 0, 0, 0)' && q.bar === '2px solid' && q.barColor === q.inks.edge && q.color === q.inks.primary,
+      check(!!q && q.text === QUOTED && q.fill === 'rgba(0, 0, 0, 0)' && bar(q) && q.barColor === q.inks.edge && q.color === q.inks.primary,
         `${kind}: the quote has no fill, a 2px bar in the control edge colour and its words in the primary ink`, q);
-      check(!!q && q.padding === '0px 0px 0px 10px' && Math.abs(q.words - 12) <= 0.5 && Math.abs(q.height - q.line) <= 0.5,
+      check(!!q && q.padding === '0px 0px 0px 10px' && SP.near(q.words, 10 + SP.edge(2, PX), PX) && SP.near(q.height, q.line, PX),
         `${kind}: its words 10px in from the bar, nothing over or under them, one quoted line one line high`, q);
       if (kind !== 'light') await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); if (r) r.scrollIntoView({ block: 'start' }); });
       if (kind === 'dark') {

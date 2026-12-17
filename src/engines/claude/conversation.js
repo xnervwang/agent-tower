@@ -1095,8 +1095,9 @@ function createConversation(opts) {
   };
 
   /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
-     program. */
-  const failTurn = (message) => {
+     program. `ended`, given when the program exited: its exit code or signal, and its error output, which is then the
+     message; an exited error carries the three, as its words alone no longer say how the program ended. */
+  const failTurn = (message, ended = null) => {
     const turnId = mapper.turnId;
     if (!turnId || (current && !current.sent)) return;
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
@@ -1108,7 +1109,10 @@ function createConversation(opts) {
     /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
        signing in. */
     const said = errorOf({ result: message });
-    const error = said.kind === 'unavailable' ? { kind: 'exited', message } : said;
+    const how = ended && ended.stderr ? {
+      ...(Number.isInteger(ended.code) ? { exitCode: ended.code } : {}), ...(ended.signal ? { signal: String(ended.signal) } : {}), stderr: ended.stderr,
+    } : {};
+    const error = said.kind === 'unavailable' ? { kind: 'exited', message, ...how } : said;
     emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error }) });
   };
 
@@ -1392,7 +1396,8 @@ function createConversation(opts) {
   };
 
   const onExit = (code, signal) => {
-    const message = stderrTail() || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
+    const tail = stderrTail();
+    const message = tail || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
     const pid = proc ? proc.pid : 0;
     proc = null;
     if (proto) proto.close();
@@ -1407,7 +1412,7 @@ function createConversation(opts) {
     for (const e of untaken) e.lost = (e.lost || 0) + 1;
     const c = current;
     const own = c && c.sent && !c.aborting ? untaken.find((e) => e.turn === c) : null;
-    if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message);
+    if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message, { code, signal, stderr: tail });
     for (const ev of mapper.processEnded()) emit(ev);
     /* Told directly: the listeners went with dispose() before the process exited. */
     if (handedOver) {
