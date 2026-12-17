@@ -15,14 +15,15 @@
 const crypto = require('crypto');
 
 const OFFICIAL = Object.freeze({
-  /* The approval mode's menu, Codex's permissions dropdown: Ask for approval's hand, Approve for me's shield with a
-     prompt in it, Full access's shield with an exclamation mark, Custom's gear, and the same gear for a named profile. */
+  /* The approval mode's menu, Codex's permissions dropdown: a hand for Ask for approval, a shield with a prompt in it
+     for Approve for me, a shield with an exclamation mark for Full access, and a gear for Custom and for a named
+     profile. */
   ask: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'ee6d881655126e0c' }),
   autoReview: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '9c5c33564423e3be' }),
   fullAccess: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '1483b94f51395534' }),
   custom: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
   profile: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
-  /* Its check of the mode in use, at the right of the row. */
+  /* The check at the right of the menu row of the mode in use. */
   tick: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '9fe6cf893f73ed2b' }),
   /* The permissions button where it shows no words: Ask for approval's hand, Codex's 16px one (each other mode's is
      the icon of its menu row). */
@@ -38,7 +39,7 @@ const OFFICIAL = Object.freeze({
   /* The hook drawn before the "Hook feedback" label under a hook's feedback. */
   hook: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: 'e85ff9cb657a169f' }),
   /* The goal's row over the message box: the target before its words (also before Sent as goal under a message), and
-     its buttons' trash, pause in a ring, play in a ring and pencil. */
+     the trash, pause, play and pencil icons of its buttons, pause and play each in a ring. */
   goalTarget: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: 'c011cfcd5f238454' }),
   goalClear: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '4d14be0c86b09964' }),
   goalPause: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: 'f8b7f8b1f8882b55' }),
@@ -54,7 +55,7 @@ const OFFICIAL = Object.freeze({
   recourseArrow: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '74ea7fbc5f663e71' }),
   /* The shield with a prompt in it, before the count of actions automatic review denied, next to Worked for. */
   denied: Object.freeze({ viewBox: '0 0 16 16', paths: 3, digest: '8187c7c93743ce25' }),
-  /* The × that removes a card over the message box (a paste, a selection or a whole file): a 12px cross. */
+  /* The × that removes a card over the message box (a paste, a selection or a whole file). */
   remove: Object.freeze({ viewBox: '0 0 12 12', paths: 1, digest: '03c639dea8acdca1' }),
   /* The check in a ring before "Goal achieved in …", shown under the turn that met the goal. */
   achieved: Object.freeze({ viewBox: '0 0 16 16', paths: 2, digest: '041ffcc3bf2f84c3' }),
@@ -65,7 +66,7 @@ const OFFICIAL = Object.freeze({
   goalMode: Object.freeze({ viewBox: '0 0 16 16', paths: 3, digest: 'e8a0a9e99aceba1e' }),
   /* Work in's Local row: its laptop, 16px (its check is the approval menu's, `tick`). */
   laptop: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '86bd1ce589c4d599' }),
-  /* Reasoning's list: the check of the effort in use, Codex's medium one, 16px. */
+  /* Codex's medium check, 16px, that marks the effort in use in Reasoning's list. */
   reasoningTick: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '8302b69d9a7ec991' }),
   /* Reasoning's brain, before the slash menu's Reasoning row and before each row of its list, 16px. */
   brain: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '9b0519c76e8dd0c2' }),

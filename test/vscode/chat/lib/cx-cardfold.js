@@ -85,7 +85,7 @@ async function run(t) {
         { foldMid, lineMid, foldTop, fold: got.fold, card: got.card, label: got.label, line: got.line });
       check(Math.abs(got.fold.right - (got.card.right - 1 - 8)) <= 1 && got.fold.left >= got.firstRight, `${at}: the fold button is 8px in from the card's right edge, right of the question's first line`,
         { fold: got.fold, card: got.card, firstRight: got.firstRight });
-      check(Math.abs(got.fold.width - 24) <= 0.5 && Math.abs(got.fold.height - 24) <= 0.5, `${at}: the fold button is 24px square, as on the other pages`, got.fold);
+      check(Math.abs(got.fold.width - 24) <= 0.5 && Math.abs(got.fold.height - 24) <= 0.5, `${at}: the fold button is 24px square`, got.fold);
       check(Math.abs(got.title.height - got.line * got.lineCount) <= 1.5, `${at}: the title is only as tall as the question's ${got.lineCount} line(s), with no line for the button`,
         { title: got.title.height, line: got.line, lines: got.lineCount });
       if (width === 400) check(got.lineCount === 1, `${at}: "Allow this command?" is one line`, got);

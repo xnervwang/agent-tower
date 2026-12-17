@@ -31,7 +31,7 @@ const SRC = path.join(__dirname, '..', '..', 'src');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const NOT_CODEX = ':not([data-agent="Codex"])';
 
-/* Every style rule of a sheet, those inside @media and @container too: its selectors and its declarations. */
+/* Every style rule in a sheet, including those inside @media and @container, as its selectors and its declarations. */
 function rules(css) {
   const out = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -171,7 +171,7 @@ test('the parts a Codex card never has keep rules for the other pages only, and 
   assert.ok(kept.length >= 30, `${kept.length}`);
   for (const s of kept) assert.ok(s.includes(NOT_CODEX) || s.includes('[data-agent="Claude Code"]'), s);
   const js = read('chat.js');
-  /* The words of the second answer, its place and its arrow: only for the common three answers, not for an agent's own. */
+  /* Only the three common answers get these, not an agent's own answers. */
   assert.match(js, /if \(!entry\.choiceKey\) \{\s*entry\.places = /);
   assert.match(js, /const more = places\.length > 1 && RC \? el\('span', 'perm-more opens-places'\)/);
   /* Claude Code's request card, which opens the menu of places, on a Claude Code page alone. */

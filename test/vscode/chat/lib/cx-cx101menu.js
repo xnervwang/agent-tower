@@ -8,7 +8,7 @@
  * the approval mode's menu and hovers as Codex's page draws them:
  *
  *   the menu's edge        two 0.5px rings and Codex's extra large shadow (8px down, 16px soft) round its surface,
- *                          which blurs what it stands over by 8px; its question on 16px lines
+ *                          which blurs what is under it by 8px. Its question is set on 16px lines
  *   Full access            picked in the menu, it opens Codex's dialog inside the page, over the dimmed page, modal
  *                          and of a fixed size, with its title, its three kinds each with a coloured icon, Learn more,
  *                          Cancel and Confirm. While the dialog is open the button still shows the mode in use; Cancel
@@ -109,7 +109,7 @@ async function run(t) {
       'it lists Codex\'s three kinds, each after its 24px coloured icon', d && d.caps);
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm after its warning', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
-    check((await dialogs()) === before, 'no VS Code dialog asks instead', { before, now: await dialogs() });
+    check((await dialogs()) === before, 'no VS Code dialog opens instead', { before, now: await dialogs() });
     check(!!d && d.coverTakes === 'auto' && d.resize === 'none', 'it is modal: the dimmed layer takes the clicks beside it, and it cannot be resized', d && { cover: d.coverTakes, resize: d.resize });
     await shot('cx101menu-2-full-access', { features: ['codex-full-access-dialog'], part: EDITOR,
       expect: 'A Codex conversation in a tab, dimmed, with a dialog in the middle of the page: a warning triangle and "Turn on Full Access?", a grey paragraph, a rounded panel with three rows, a blue folder, a grey terminal and a green globe, each before a bold name over a grey line ("Files and folders", "Terminal commands", "Internet and connected apps"), then "This comes with risks like loss or exposure of sensitive data and prompt injection. You can turn this off. Learn more" and at the bottom "Cancel" and a dark red "Confirm" with a warning triangle. Under the dim the toolbar still reads "Ask for approval".' });

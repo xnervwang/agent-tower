@@ -18,8 +18,8 @@
  * kept), and Codex's report that the account's conversations were flagged for cybersecurity risk again and again
  * (Continue with GPT-5.6 Terra, out of use while the model list lacks that model, and ×; it stays past the next
  * message). Then the safer suggestions under a refused request: while they are made a status line in place of the
- * turn and no banner, after Codex's hand (16px, 8px before the words); then the explanation, Codex's words before the
- * choices and three choices, each after Codex's arrow curving round to the right (lib/cx-icons.js), the banner back; a
+ * turn and no banner, after Codex's hand (lib/cx-icons.js `hand`); then the explanation, Codex's words before the
+ * choices and three choices, each after Codex's arrow (lib/cx-icons.js `recourseArrow`), the banner back; a
  * choice holds all three and makes the chosen one shimmer until the host says it is done, which the step gives the
  * page itself. The host's own try at a new chat is held meanwhile (the stand-in app-server does not answer while a file
  * of the step says so) and then fails, since the made-up turn is not in the conversation: the host says so in
@@ -117,7 +117,7 @@ function readRecourse() {
     : r.classList.contains('cx-recourse') ? 'suggestions' : r.className.split(/\s+/).slice(0, 3).join('.')));
   const line = box && box.querySelector('.cx-recourse-loading');
   const b = document.querySelector('.cx-stop');
-  /* An icon of the suggestions: its drawing, its size, and whether a codicon is there too. */
+  /* The SVG in `holder`, its size on the page, and whether `holder` has a codicon too. */
   const iconOf = (holder) => {
     const svg = holder && holder.querySelector('svg');
     if (!svg) return null;

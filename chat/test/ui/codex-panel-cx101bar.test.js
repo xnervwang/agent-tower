@@ -15,7 +15,7 @@
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
  *     393 pixels wide and drops them on one 346 pixels wide.
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
- *     information, Focus view and sound buttons on the buttons' line, as the other pages do there. The three give way
+ *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three give way
  *     only where that line still has no room for them.
  *   - Only in the narrow box does the pill get a line of its own under the buttons.
  *
@@ -58,7 +58,7 @@ function rule(css, sel) {
   const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
   return all.length ? all.join('') : null;
 }
-/* The value of `prop` among the declarations `body`, the last one where it is declared again, or null. */
+/* The value of `prop` in the declarations `body`, the last one when it is declared more than once; null if none. */
 function value(body, prop) {
   const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;\\n]+);`, 'g'))] : [];
   return all.length ? all[all.length - 1][1].trim() : null;

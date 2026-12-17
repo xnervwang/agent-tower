@@ -47,7 +47,7 @@ function rule(css, sel) {
   const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
   return all.length ? all.join('') : null;
 }
-/* The value of `prop` among the declarations `body`, the last one where it is declared again, or null. */
+/* The value of `prop` in the declarations `body`, the last one when it is declared more than once; null if none. */
 function value(body, prop) {
   const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;\\n]+);`, 'g'))] : [];
   return all.length ? all[all.length - 1][1].trim() : null;
@@ -66,7 +66,7 @@ const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m
    edge, round, its words 12px. */
 const OFFICIAL_BUTTON = Object.freeze({ icon: [30, 28], words: [111.9, 28], radius: '9999px', size: '12px' });
 
-/* ---- a page of elements enough for create() ---- */
+/* ---- a fake page with just enough elements for create() ---- */
 
 function matchOne(e, sel) {
   const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(:not\(:disabled\))?$/i.exec(sel.trim());
@@ -198,9 +198,9 @@ test("codex-chrome.js: the row stays on one line only while its groups keep the 
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
   assert.match(OWN, /rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);/,
     'only the one line keeps it: with the line under it the row is Codex\'s own');
-  /* The parts of a new conversation's row on one line as the window step cx-tl-plan reads them: 522.8px, the row of
-     741 less the 218.2 between its groups, with the approval mode's words in a button 111.9 wide as Codex's; with the
-     line under it, 410.7. `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button
+  /* Widths cx-tl-plan measures for a new conversation's row, with the approval mode's words in a 111.9px button like
+     Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups), and 410.7px with the
+     line under it. `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button
      `narrower` pixels narrower than that. */
   const lay = (row, narrower = 0) => CH.rowLayout((line) => (line ? 410.7 - narrower <= row : row - (522.8 - narrower) >= CH.ROW_KEEP));
   assert.deepEqual(lay(521), { line: true, off: [] }, 'a page 566 pixels wide in an editor tab (a 521px row): the line under it, as the official footer');
@@ -324,7 +324,7 @@ const MINE = Object.freeze({ id: 'kid', name: 'Halley', status: 'active' });
 const logOf = (status) => [{ kind: 'user', turn: 1 }, { kind: 'tool', turn: 1, child: { childId: MINE.id, status: 'running' } }, { kind: 'subagent', turn: 1, childId: MINE.id, status }];
 
 test("codex-chrome.js: the placeholder offers \"@ to tag an agent\" whenever the panel would show agents, taking the host's word as the panel does", () => {
-  /* The log alone: a sub-agent stopped shows no agent. */
+  /* From the log alone, a stopped sub-agent shows no agent. */
   assert.equal(CH.agentsShown(logOf('running'), null), true);
   assert.equal(CH.agentsShown(logOf('stopped'), null), false);
   /* With the host's word, decided as the panel decides: a sub-agent the host says runs again is shown, and one the

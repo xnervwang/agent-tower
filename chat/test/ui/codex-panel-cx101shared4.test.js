@@ -29,7 +29,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const NOT_CODEX = ':not([data-agent="Codex"])';
 
-/* Every style rule of a sheet, those inside @media too: its selectors and its declarations. */
+/* Every style rule in a sheet, including those inside @media, as its selectors and its declarations. */
 function rules(css) {
   const out = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');

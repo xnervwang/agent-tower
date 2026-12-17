@@ -43,7 +43,7 @@ test('opened with no section after Hook feedback left it on Hooks and the tab wa
   assert.deepEqual(t.shown, ['hooks', 'general'], 'on General, not on the section the closed tab showed');
 });
 
-test('opened with no section while the tab is open on Hooks, it comes to the front on General', () => {
+test('no section asked for while the tab is open on Hooks: it comes to the front on General', () => {
   const t = host();
   t.s.open({ section: 'hooks' });
   t.s.open({});

@@ -8,10 +8,12 @@
  * panel's new look:
  *
  *   - the change's box on the card (claude-look.css .perm-diff, the left edges and text fills of its lines in
- *     claude-card-diff.css), held in the card with the row under it (claude-box-cap.css, chat.js ClaudeBoxCap.paint),
- *     with the panel's green and red given to the card there (claude-look.css --cc-diff-*, claude-error-ink.css);
- *   - the line under the question with the file's folder and the lines added and removed, for a change of one file
- *     (chat.js OCFILE and paintOcFileLine, claude-look.css .cc-file-line and .cc-file-effect, claude-file-named.css);
+ *     claude-card-diff.css), held in the card together with the row under it (claude-box-cap.css, chat.js
+ *     ClaudeBoxCap.paint), and the panel's green and red set on the card for it (claude-look.css --cc-diff-*,
+ *     claude-error-ink.css);
+ *   - for a change of one file, the line under the question with the file's folder and the counts of lines added and
+ *     removed (chat.js OCFILE and paintOcFileLine, claude-look.css .cc-file-line and .cc-file-effect,
+ *     claude-file-named.css);
  *   - the marks and line numbers of its change (claude-diff-colors.css), through selector items of its own beside
  *     the rules a call's row shares with the card;
  *   - the card narrowed on a low view (claude-view-under.css).
@@ -47,7 +49,7 @@ function split(head) {
   return out.map((x) => x.replace(/\s+/g, ' ').trim());
 }
 
-/* Every style rule of a sheet, those inside @media and @supports too: its selectors and its declarations. */
+/* Every style rule in a sheet, including those inside @media and @supports, as its selectors and its declarations. */
 function rules(css) {
   const out = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -201,7 +203,7 @@ test('chat.js holds a Codex page\'s change box in its card and draws the file li
   assert.match(PAGE, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
 });
 
-/* chat.js paintOcFileLine, run on the page's own source with stand-in elements, in a conversation in /w. */
+/* Runs chat.js paintOcFileLine from the page's own source with stand-in elements, for a conversation in /w. */
 function painter() {
   const a = PAGE.indexOf('  function paintOcFileLine(entry, req, change) {');
   const b = PAGE.indexOf('\n  }\n', a) + 4;
@@ -237,7 +239,7 @@ test('a change box that Codex hides in the everyday detail mode releases the row
   const at = timeline.indexOf('    function paintPermission(entry, item) {');
   const body = timeline.slice(at, timeline.indexOf('\n    }\n', at));
   assert.match(body, /if \(entry\.cardDiff && asks\.edit\) \{\n\s*entry\.cardDiff\.hidden = true;[\s\S]*?if \(cap && entry\.el\.ownerDocument\) cap\.paint\(entry\.el, entry\.el\.ownerDocument\);\n\s*\}/);
-  /* That paint lets the hidden box go: its row is removed (claude-box-cap.js paint, releaseBox). */
+  /* That paint releases the hidden box and removes its row (claude-box-cap.js paint, releaseBox). */
   const cap = read('claude-box-cap.js');
   /* The other pages hold a box of fields the same way. */
   assert.match(cap, /const list = box && !box\.hidden \? box\.querySelector\(':scope > \.diff-rows'\) : null;\n[\s\S]{0,300}?const shown = list \? box : [^;\n]+;\n\s*if \(shown !== s\.box\) \{ releaseBox\(s\);/);

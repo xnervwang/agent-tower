@@ -6,12 +6,11 @@
 /*
  * A Codex page shows one request at a time, as Codex's own page does (codex-timeline.js settleForms):
  *  - of a turn, a question of Codex's own (request_user_input) comes before an approval, and an approval before an
- *    MCP server's form; of each the latest;
+ *    MCP server's form, the latest of each kind first;
  *  - the others wait their turn out of the page: an approval hidden in its place in the log, a question's card hidden
  *    back in its place in the log rather than in the dock where chat.js puts it, so that no key answers one that is
  *    not shown;
- *  - once the one shown is answered the next comes; one answered while it waited its turn is left as chat.js leaves
- *    it.
+ *  - once the one shown is answered, the next appears; a request answered while it waited is left to chat.js.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -95,7 +94,7 @@ function page() {
     entries.push(entry);
     return entry;
   };
-  /* chat.js's fill of `entry` with `item`, then codex-timeline.js's paintItem. */
+  /* Fills `entry` with `item` as chat.js does, then runs codex-timeline.js's paintItem. */
   const fill = (entry, item) => {
     entry.item = item;
     const decided = !!item.decision;
@@ -159,7 +158,7 @@ test('two approvals waiting: the latest, then the other once the latest is answe
   assert.deepEqual(p.shown(), ['p1'], 'the latest answered: the other');
 });
 
-test('two questions of Codex\'s own waiting: the latest over the box, the other\'s card back in its place in the log until its turn', () => {
+test('two questions of Codex\'s own waiting: the latest over the box, the other hidden in the log until the latest is answered', () => {
   const p = page();
   const ev = [ask('a1', 2), ask('a2', 3)];
   p.show(ev);
@@ -190,14 +189,13 @@ test('a request answered while it waited its turn: left to chat.js', () => {
   assert.deepEqual(p.shown(), ['a1'], 'the question still over the box');
   p.show([...ev, approvalDone('p1'), askDone('a1')]);
   assert.deepEqual(p.shown(), []);
-  /* A question: once answered, chat.js puts its card back in its place in the log. */
   const r = page();
   const ev2 = [ask('a1', 2), ask('a2', 3)];
   r.show(ev2);
   const q1 = r.byId('a1');
   r.show([...ev2, askDone('a1')]);
   assert.ok(!q1.el.hidden && q1.el.parent === r.log, 'answered, its card in the log');
-  assert.ok(!r.log.children.includes(q1.askSlot), 'its kept place gone');
+  assert.ok(!r.log.children.includes(q1.askSlot), 'its askSlot removed from the log');
   assert.deepEqual(r.shown(), ['a2']);
 });
 
@@ -220,13 +218,13 @@ test('an answered request stays shown until it is settled; a request that arrive
   p.show([approval('p1', 2)]);
   p.byId('p1').sent = true;
   p.show([approval('p1', 2), ask('a1', 3)]);
-  assert.deepEqual(p.shown(), ['p1'], 'the approval answered, its answer not in yet: still shown');
+  assert.deepEqual(p.shown(), ['p1'], 'the approval answered but not yet settled: still shown');
   assert.ok(p.byId('a1').el.hidden && p.byId('a1').el.parent === p.log, 'the question waits');
   p.show([approval('p1', 2), ask('a1', 3), approvalDone('p1')]);
   assert.deepEqual(p.shown(), ['a1']);
 });
 
-test('Esc goes to the request shown, not to a form waiting its turn', () => {
+test('Esc goes to the request shown, not to a queued form', () => {
   const p = page();
   p.show([approval('p1', 2), form('f1', 'docs', 3)]);
   assert.deepEqual(p.shown(), ['p1']);

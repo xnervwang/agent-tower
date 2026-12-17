@@ -35,7 +35,7 @@ function readSettings() {
   const kept = ['infoBtn', 'sound', 'ring'].map(inRow);
   const others = tools ? [...tools.children].filter((n) => !['infoBtn', 'sound', 'ring'].includes(n.id) && !n.hidden).map((n) => ({ id: n.id || n.className, shown: box(n).shown })) : [];
   const lines = [...document.querySelectorAll('#log .cx-form-wait, #log .cx-form-line')].filter((n) => box(n).shown).map((n) => n.textContent.trim());
-  /* Where the line's words start against the reply's, and whether its row has a timeline dot. */
+  /* Where the line's text starts compared with the reply's text, and whether its row has a timeline dot. */
   const lineAt = (() => { const n = [...document.querySelectorAll('#log .cx-form-wait .cx-line-label, #log .cx-form-line .cx-line-label')].find((x) => box(x).shown); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const replyAt = (() => { const n = [...document.querySelectorAll('#log .msg.reply .md')].pop(); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const done = document.querySelector('#log .question.cx-form-done');
@@ -47,12 +47,10 @@ function readSettings() {
     order: dock ? [...dock.children].filter((n) => n === card || n === where || n === composer).map((n) => (n === card ? 'card' : n === where ? 'where' : 'box')) : [],
     kept, others, lines,
     title: title ? title.textContent : null, sub: sub ? sub.textContent : null,
-    /* Where the card is: the dock's children and the card's ancestors, to show where it went when it is not in the
-       dock. */
+    /* Where the card is: the dock's children and the card's ancestors. */
     dockKids: dock ? [...dock.children].map((n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}${n.hidden ? '[hidden]' : ''}`) : [],
     cardPath: (() => { const c = document.querySelector('.cx-settings-card'); const out = []; for (let n = c; n && n !== document.body; n = n.parentElement) out.push(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}`); return out; })(),
     slots: [...document.querySelectorAll('#log .q-slot')].map((n) => ({ hidden: n.hidden, cls: n.className, text: n.textContent.trim() })),
-    /* The page scrolls sideways when something is wider than it. */
     lineAt, replyAt, dot,
     sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
   };
@@ -183,7 +181,7 @@ async function run(t) {
       'once answered the log says codex_settings requested information', a.lines);
     check(a.dot === 'none' && w.lineAt != null && a.lineAt != null && Math.abs(w.lineAt - a.lineAt) <= 1 && (w.replyAt == null || Math.abs(w.lineAt - w.replyAt) <= 2),
       'the line has no timeline dot and starts where the reply\'s words do, waiting and answered alike', { dot: a.dot, waiting: w.lineAt, answered: a.lineAt, reply: w.replyAt });
-    check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'answered, the card is gone from over the box and the message box is back', { card: a.card, input: a.input });
+    check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'once answered, the card leaves the box\'s place and the message box comes back', { card: a.card, input: a.input });
     check(!!w.card && !!a.composer && Math.abs(w.card.left - a.composer.left) <= 1 && Math.abs(w.card.right - a.composer.right) <= 1 && w.sideways <= 0
       && Math.abs((w.card.top - w.where.bottom) - (a.composer.top - a.where.bottom)) <= 1,
       'the card was where the box is now, as wide as the box and over the bottom edge of Work locally like it, and the page did not scroll sideways',
@@ -229,8 +227,7 @@ async function run(t) {
       'the log says docs requested information, and still says codex_settings requests information', { lines: next.lines, inLog: next.inLog });
     console.log(`  note  next form over the box ${JSON.stringify(next)}`);
 
-    /* A question of Codex's own and an approval waiting at once: Codex's page shows a turn's question before its
-       approval. */
+    /* Codex's page shows a turn's question before its approval. */
     await post(cx.viewOf(askEvents(at), now));
     const both = await until(async () => { const s = await chat.evaluate(readAsks); return s && s.open.some((o) => o.inDock && o.words.includes(ASK)) ? s : null; }, 8000) || await chat.evaluate(readAsks);
     check(both.open.length === 1 && both.open[0].inDock && both.open[0].words.includes(ASK) && both.held === 1,

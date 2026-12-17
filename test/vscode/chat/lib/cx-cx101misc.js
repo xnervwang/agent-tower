@@ -96,7 +96,6 @@ async function run(t) {
     await shot('cxm1-untitled', { features: ['codex page title button'], part: EDITOR,
       expect: 'A new Codex conversation in an editor tab, the pointer on the left of its header: "Untitled" in grey with a small pencil after it at the header\'s top left, and at the right five square buttons (three dots, a gear, a bookmark, a clock, a plus). Not: an empty header with nothing under the pointer, or a bold title.' });
 
-    /* A click: the box; Escape leaves it untitled. */
     await chat.locator('#pageHead .title-text').click();
     const op = await until(async () => { const x = await read(); return x && x.box && x.box.focused ? x : null; }, 5000) || await read();
     check(!!op.box && op.box.label === 'Session name' && op.box.value === 'Untitled' && op.box.selected, 'a click opens a focused box named Session name with all of "Untitled" selected', op.box);
@@ -127,7 +126,7 @@ async function run(t) {
     await cx.pointerAway(chat);
     const nm = await until(async () => { const x = await read(); return x && x.text.named && x.inner.words === TITLE ? x : null; }, 10000) || await read();
     check(nm.text.named && nm.inner.words === TITLE && nm.text.opacity === '1' && nm.inner.weight === '600' && nm.heading === 0,
-      'the header shows the title as the button, bold', nm);
+      'the header shows the title in bold as the button', nm);
     await shot('cxm2-renamed', { features: ['codex page title button'], part: EDITOR,
       expect: `The Codex conversation after its title was changed in the header: "${TITLE}" in bold at the header's top left, no box open there, the tab named "${TITLE}", the log with "${FIRST}" and the stand-in's reply. Not: "Untitled", a VS Code input box at the top of the window, or a box still open in the header.` });
 
@@ -153,7 +152,7 @@ async function run(t) {
     const ok = !!appr && appr.rows.length === 2;
     check(ok && appr.rows.every((r) => r.lines.every((l) => l.nowrap && l.ellipsis && l.oneLine)), 'each line of a row stays on one line and ends in an ellipsis when cut', appr);
     check(ok && appr.rows.every((r) => r.lines[0].font === appr.bodyFont && !/mono/i.test(r.lines[0].font)), "the action in the menu's font, not a monospace one", appr);
-    check(ok && appr.rows[0].lines.every((l) => l.cut), "the long action and its long reason are cut, not wrapped", appr && appr.rows[0]);
+    check(ok && appr.rows[0].lines.every((l) => l.cut), "the long action and its long reason are each cut short on one line", appr && appr.rows[0]);
     await shot('cxm5-approve-list', { features: ['codex approve list rows'], part: EDITOR, settle: 100,
       expect: 'A Codex page with the /approve list open over the message box: "Select an auto-review denial to approve one retry. The retry will still go through auto-review." over two rows; the first row is two lines, a long "/bin/bash -lc \'curl …" command in the page\'s ordinary letters ending in "…" and under it its reason in grey, also one line ending in "…"; the second row "curl https://example.com" over "Reaches the network.". No row takes four lines.' });
     await page.keyboard.press('Escape').catch(() => {});
@@ -175,7 +174,7 @@ async function run(t) {
     await chat.hover('#outline .outline-row.outline-user >> nth=1', { timeout: 5000 }).catch(() => {});
     const tip = await until(async () => { const x = await chat.evaluate(readTip); return x && x.length ? x : null; }, 5000);
     const main = tip ? tip.find((l) => l.cls === 'cx-tip-main') : null;
-    check(!!main && main.words === LONG.slice(0, 220), "the long message's row: its hover holds its first 220 characters", tip);
+    check(!!main && main.words === LONG.slice(0, 220), "the hover of the long message's row holds the message's first 220 characters", tip);
     check(!!main && !/…$/.test(main.words), 'with no ellipsis after them', main);
     await shot('cxm3-rail-tip', { features: ['codex rail row hover'], part: EDITOR,
       expect: 'A Codex conversation with the list of the user\'s messages open beside the log at the right and the pointer on its second row: left of the list a dark box with a time on its first line and under it the start of the long message, about three lines, its last word cut off with no "…" after it.' });
