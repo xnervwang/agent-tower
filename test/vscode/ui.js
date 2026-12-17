@@ -6317,15 +6317,18 @@ exports.handle = (method, p, fake) => {
       check(await noToast('Downloading Python', 4000), 'Cancel downloads nothing', await toasts());
     });
 
+    /* In the window, the conversation a chat tab's resource names: a Codex tab that waited for its first message keeps
+       its resource when the conversation that message started takes it over (chat/src/host/agenttower-source.js heirs). */
+    const TAB_OF = 'require(require("path").join(vscode.extensions.getExtension("xnervwang.agent-tower").extensionPath, "chat", "src", "host", "agenttower-source.js")).sessionOfUri';
     /* The chat tabs of this window, in their groups' order: the conversation each shows, its label, and whether it is
        the tab in front of its group. */
-    const cxTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
-      .map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive }));`).catch(() => []);
+    const cxTabs = () => call(`const of = ${TAB_OF}; return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+      .map((x) => ({ id: of(x.input.uri), label: x.label, active: x.isActive }));`).catch(() => []);
     const cxTab = async (id) => (await cxTabs()).find((x) => x.id === id) || null;
     /* Opens notes.txt in the group of the chat tab of `id`, which keeps its group locked to itself, so that the tab is
        behind it: true once it is. */
     const cxBehind = async (id) => {
-      await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => ({ x, g }))).find(({ x }) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg.id);
+      await call(`const of = ${TAB_OF}; const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => ({ x, g }))).find(({ x }) => x.input instanceof vscode.TabInputCustom && of(x.input.uri) === arg.id);
         await vscode.window.showTextDocument(vscode.Uri.file(arg.file), { preview: false, viewColumn: t ? t.g.viewColumn : undefined }); return true;`, { id, file: path.join(CXW, 'notes.txt') });
       return !!await until(async () => { const x = await cxTab(id); return x && !x.active ? true : null; }, 10000, 200);
     };
@@ -6467,7 +6470,7 @@ exports.handle = (method, p, fake) => {
         if (!check(!!await until(async () => (await hostCarries()) || null, 60000, 500), 'set up: after its restart the conversation host carries the supervisors\' requests out', null)) return;
         const shut = await cxStart('Closed by hand');
         if (!check(!!shut, 'set up: a second Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
-        const tabShut = await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat" && x.input.uri.path.split("/")[1] === arg);
+        const tabShut = await call(`const of = ${TAB_OF}; const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat" && of(x.input.uri) === arg);
           return t ? await vscode.window.tabGroups.close(t) : false;`, shut).catch(() => false);
         /* The conversations the host has open, from its state file (src/agent-host/alive.js). */
         const held = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const p = require("path");
