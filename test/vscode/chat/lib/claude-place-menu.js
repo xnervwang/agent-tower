@@ -17,7 +17,10 @@
  *   either way       where the panel's rule puts it from the boxes measured (spot): 8px in from the page's sides and
  *                    top, 2px under what opened it and 2px over the page's bottom, its checked row level with what opened
  *                    it without room under it, at the card's left edge when that alone leaves 150px for a tip beside it;
- *                    followed as the page narrows with it open; once closed nothing is marked open or lit
+ *                    placed again as the page narrows with it open, each time the card or the menu changes size, from
+ *                    the boxes of that moment; a move of the whole card alone (the page's height changing while the
+ *                    editor group is resized) leaves it where it was, as in the panel; once closed nothing is marked
+ *                    open or lit
  *
  * Lengths within half a pixel; the lit arrow's colour worked out from the theme's button text colour, a channel off by
  * one at most. The theme, the editor layout and the channel setting are put back as they were.
@@ -66,6 +69,37 @@ function readPlaceMenu() {
     arrowFill: rgba(getComputedStyle(arrow).backgroundColor), wantLit, underline: place ? getComputedStyle(place).textDecorationStyle : '',
     menu: shown ? { ...box(menu), size: { width: menu.offsetWidth, height: menu.offsetHeight }, checked: checked ? checked.offsetTop + checked.offsetHeight / 2 : 0 } : null,
   };
+}
+
+/* In the page: from now on, each time the page places the open menu of places (a new style on it), the boxes of that
+   moment, as readPlaceMenu gives them. The panel places it again only when the menu or the card changes size, as
+   Claude Code's panel does, so a check of where it is placed reads these, not the boxes of a later moment, when the
+   card may have moved as a whole with the page's height. */
+function watchPuts() {
+  const menu = document.querySelector('.cc-place-menu');
+  window.__placeMenuPuts = [];
+  if (!menu) return false;
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+  const seen = new MutationObserver(() => {
+    const card = document.querySelector('.permission:not(.settled)');
+    const arrow = card && card.querySelector('.perm-actions > button[data-decision] > .perm-more.opens-places');
+    if (!arrow || !window.__placeMenuPuts) return;
+    const checked = menu.querySelector('.cc-place-item[aria-checked="true"]');
+    window.__placeMenuPuts.push({ view: { width: innerWidth, height: innerHeight }, card: box(card), arrow: box(arrow),
+      menu: { ...box(menu), size: { width: menu.offsetWidth, height: menu.offsetHeight }, checked: checked ? checked.offsetTop + checked.offsetHeight / 2 : 0 } });
+  });
+  seen.observe(menu, { attributes: true, attributeFilter: ['style'] });
+  window.__placeMenuSeen = seen;
+  return true;
+}
+
+/* In the page: what watchPuts recorded, the watch stopped. */
+function takePuts() {
+  if (window.__placeMenuSeen) window.__placeMenuSeen.disconnect();
+  const puts = window.__placeMenuPuts || [];
+  window.__placeMenuSeen = null;
+  window.__placeMenuPuts = null;
+  return puts;
 }
 
 /* Where the Claude Code panel puts a menu of `size` opened from `anchor` in `view`, `checked` the middle of its checked
@@ -186,12 +220,22 @@ async function run(t) {
     };
     const wide = await open(ARROW);
     if (check(!!wide, 'Dark Modern: the menu opens from the arrow again on the wide page', wide || await read())) {
+      await f.evaluate(watchPuts);
       const v = await sized(NARROW);
       const n = await until(async () => { const x = await read(); return x && x.menu && Math.abs(x.view.width - NARROW) <= 1 ? x : null; }, 5000, 100);
-      if (check(!!n && !!v, `with the menu open, the page narrows to ${NARROW}px and the menu stays open`, n || await read())) {
-        placed(n, 'arrow', `narrowed to ${n.view.width}px with the menu open`);
-        check(near(n.menu.left + n.menu.size.width, n.view.width - 8) && near(n.menu.top, n.arrow.bottom + 2),
-          `narrowed to ${n.view.width}px with the menu open: it follows the arrow, 2px under it, kept 8px from the page's right side`, { menu: n.menu, arrow: n.arrow, view: n.view });
+      const puts = await f.evaluate(takePuts);
+      const last = puts[puts.length - 1];
+      if (check(!!n && !!v, `with the menu open, the page narrows to ${NARROW}px and the menu stays open`, n || await read())
+        && check(!!last && last.menu && near(last.view.width, n.view.width), `narrowed to ${n.view.width}px: the page placed the menu again at that width`, { puts: puts.length, last, view: n.view })) {
+        placed(last, 'arrow', `narrowed to ${n.view.width}px with the menu open, as last placed`);
+        check(near(last.menu.left + last.menu.size.width, last.view.width - 8) && near(last.menu.top, last.arrow.bottom + 2),
+          `narrowed to ${n.view.width}px with the menu open: it follows the arrow, 2px under it, kept 8px from the page's right side`, { menu: last.menu, arrow: last.arrow, view: last.view });
+        const dx = n.card.left - last.card.left;
+        const dy = n.card.top - last.card.top;
+        check(near(n.card.width, last.card.width) && near(n.card.height, last.card.height) && near(n.arrow.left - last.arrow.left, dx) && near(n.arrow.top - last.arrow.top, dy)
+          && near(n.menu.left, last.menu.left) && near(n.menu.top, last.menu.top),
+          `narrowed to ${n.view.width}px: since the menu was last placed the card has at most moved as a whole, without changing size, and the menu stays where it was placed`,
+          { card: n.card, placedCard: last.card, arrow: n.arrow, placedArrow: last.arrow, menu: n.menu, placedMenu: last.menu, view: n.view, placedView: last.view });
         await shot('place-menu-05-narrow-arrow', { features: ['claude-place-menu-spot'], part: EDITOR,
           expect: `The chat about ${NARROW}px wide on the left, an empty group on the right. The request card with its second answer over several lines, and the menu of places just under the answer, its right edge close to the page's right edge, the arrow at the answer's end on a lighter strip. The menu is not cut off at the page's right edge and is not left where it was on the wide page.` });
       }
@@ -216,4 +260,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPlaceMenu, spot };
+module.exports = { run, readPlaceMenu, spot, watchPuts, takePuts };
