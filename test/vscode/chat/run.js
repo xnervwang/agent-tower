@@ -4935,6 +4935,12 @@ async function main() {
        pointer only taking the text colour, a copy of a listing taking the lines left out, and PowerShell output folded
        as a command's; in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-out-more.js). */
     if (!real && step('claude-out-more')) await require('./lib/claude-out-more').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code page's call rows as the Claude Code panel's new look draws them: a Monitor's row and box, the programs
+       of a command of several parts, direction characters written as boxed escapes, untidy paths written whole, no
+       hover on a row's head or a Grep's and a NotebookEdit's file, Open diff with the pointer anywhere on an Edit's row
+       and on a declined one, and every call's box edged as a well, in dark, light and high contrast themes, on the
+       stand-in claude program (lib/claude-call-rows.js). */
+    if (!real && step('claude-call-rows')) await require('./lib/claude-call-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

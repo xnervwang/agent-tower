@@ -2791,6 +2791,11 @@
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
+  /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code page: its odd characters boxed,
+     the programs of a command of several parts marked (claude-shell-words.js). */
+  const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
+  /* A Monitor's row as the Claude Code panel's new look draws it on a Claude Code page (claude-monitor-row.js). */
+  const MR = AGENT === 'Claude Code' && window.ClaudeMonitorRow ? window.ClaudeMonitorRow : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
@@ -4428,6 +4433,10 @@
   /* A call's output on its row, a command's cut short while it is long and the row has not been asked for all of it. */
   function showOutput(entry, result) {
     const it = entry.item || {};
+    /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
+    const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
+    if (began) result = MR.startedLine(began);
+    if (entry.outBox) entry.outBox.classList.toggle('started-line', !!began);
     /* The exit code the row ends with is not written again here (P.exitLess). */
     if (entry.exitAtEnd) result = P.exitLess(it.name, result);
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
@@ -4543,6 +4552,8 @@
     if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
     if (item.name === 'WebSearch') return { name: 'Web search', summary: String(item.summary || '') };
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
+    /* A Monitor is named by what it watches, its description (MR.said), as the panel names it. */
+    if (item.name === 'Monitor' && MR) { const s = MR.said(item.input); return { name: 'Monitor', summary: s ? s.text : '', monitor: true }; }
     const mcp = mcpRow(item);
     if (mcp) return mcp;
     return CLOUD ? CLOUD.ownRow(item) : null;
@@ -4780,6 +4791,26 @@
     }), ...(note ? [el('div', 'todo-note', note)] : []));
   }
 
+  /* A Monitor's fields under its command, [[name, value]] (MR.fields), in a row of its own right after the command's,
+     each name before its value; none takes the row away, so that what the call printed follows the command as on a
+     shell call's row. */
+  function monitorFields(entry, list) {
+    if (!list.length) {
+      if (entry.fieldsBox) { entry.fieldsBox.remove(); entry.fieldsBox = null; entry.fieldsKey = ''; }
+      return;
+    }
+    if (!entry.fieldsBox) {
+      const r = toolRow('tool-fields', 'IN');
+      entry.fieldsBox = r.row;
+      entry.fieldsPre = r.pre;
+      entry.inBox.after(r.row);
+    }
+    const key = JSON.stringify(list);
+    if (entry.fieldsKey !== key) {
+      entry.fieldsKey = key;
+      entry.fieldsPre.replaceChildren(...list.flatMap(([k, v]) => [el('span', 'field-name', k), el('span', 'field-value', v)]));
+    }
+  }
   function toolRow(cls, label) {
     const row = el('div', `tool-row ${cls}`);
     const pre = el('pre');
@@ -7283,7 +7314,11 @@
         const unasked = AGENT === 'Claude Code' && item.state === 'running' && !item.permissionItem && !card && !freed;
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
+        /* So does a Monitor whose command its box shows after "$ ", with its fields under it, on a Claude Code page (MR). */
+        const monitorCmd = MR && item.name === 'Monitor' && prompt == null ? MR.command(item.input) : '';
+        const shellBox = ccShell || !!monitorCmd;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}${backgroundEnd(item)}`;
+        if (monitorCmd) entry.el.classList.add('cc-shell');
         entry.el.hidden = !!item.questionItem && !asking;
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
         entry.el.classList.toggle('quiet', item.quietTurn === true);
@@ -7325,6 +7360,21 @@
         else put(entry.dir, parts ? parts.dir : '');
         entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
+        /* On a Claude Code page a file's path that is not tidy is written as it is, from its start (FR.keepsWhole), and a
+           character that turns the direction of the text around it is its escape, the folder's in a box (FR.paintFolder),
+           as the panel writes them. */
+        if (FR && AGENT === 'Claude Code') {
+          const whole = !!item.file && FR.keepsWhole(item.name, item.file.path);
+          const shown = whole ? (named ? named.summary : item.summary) || '' : said;
+          const at = whole ? item.file.path : where;
+          const kept = !whole ? parts : at && !search && shown.startsWith(at) ? { ...P.pathParts(at), rest: shown.slice(at.length) } : null;
+          put(entry.summary, FR.escaped(kept ? kept.name + kept.rest : shown));
+          if (entry.dirWords) FR.paintFolder(entry.dir, entry.dirWords, kept ? kept.dir : '', !!kept && (whole || FR.isWhole(item.file.path, at)), true);
+          entry.dir.hidden = !(kept && kept.dir);
+          /* A NotebookEdit's, a Grep's, a Glob's and a Monitor's words have no hover, as the panel's have none. */
+          const tip = FL && FL.TIPLESS && FL.TIPLESS.has(item.name) ? '' : FR.escaped(item.summary || '');
+          if (entry.summary.title !== tip) entry.summary.title = tip;
+        }
         if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
         /* A web fetch's address is a link, in the colour of links, that opens the page outside the editor, as on the
            Claude Code panel (P.webAddress; the page's links open it). */
@@ -7483,6 +7533,8 @@
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
         if (!shut && P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
+        /* A Monitor's box shows from the start, also while its request waits, as the panel's does. */
+        if (MR && item.name === 'Monitor' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         /* An MCP call on a Claude Code page shows its result under its row once the call has ended, as the Claude Code
            panel's new look shows one; closed by the user, it stays closed. */
         if (mcp && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
@@ -7507,6 +7559,7 @@
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
+        if (entry.copyCmd && monitorCmd) entry.copyCmd.hidden = !P.commandOf(item.input);
         /* Also on a change's row whose request's card is folded, as the panel's has it then (HR.opensDiff). */
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT) && !(HR && HR.opensDiff(item, card, AGENT));
         if (entry.diffAct && WO) WO.paint(entry.diffAct, item, { agent: AGENT, wf: WF });
@@ -7548,8 +7601,10 @@
            them, but not a call auto mode refused, whose row says why, nor on a Claude Code page one a hook, a rule or
            Don't ask mode refused (`refusedBy`), whose row says why too (claude-shell-box.js, claude-row-look.css). */
         if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && !(AGENT === 'Claude Code' && window.ClaudeShellBox.refused(item)) && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+        if (monitorCmd) entry.inBox.classList.toggle('one-row', !blocked && MR.oneRow(monitorCmd));
         /* A shell command without a line break marks the rows it wraps onto with an arrow (claude-call-marks.css). */
         if (AGENT !== 'Codex') entry.inBox.classList.toggle('one-line', ccShell && !String(shownInput(entry, item.input) || '').trimEnd().includes('\n'));
+        if (monitorCmd) entry.inBox.classList.toggle('one-line', !monitorCmd.trimEnd().includes('\n'));
         if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
@@ -7566,6 +7621,10 @@
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
+          /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
+             and a Monitor's box has its fields under its command (MR). */
+          if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
+          monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
@@ -7579,6 +7638,9 @@
         const blank = entry.el.classList.contains('mcp-call') && (waiting || (!!declined && !declined.reason));
         entry.el.classList.toggle('mcp-blank', blank);
         if (blank) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
+        /* On a Claude Code page a call's row has no hover on its head, nor on anything round it, as the panel's has none:
+           what the head does shows by its arrow and is said by its aria-expanded. */
+        if (AGENT === 'Claude Code') entry.head.removeAttribute('title');
         /* Nor does a change's row while its own request waits with its card open (HR.holds; that card, once drawn,
            draws this row again as it folds, unfolds or is answered). */
         if (HR) HR.paint(entry, HR.holds(item, card), freed);

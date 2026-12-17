@@ -112,7 +112,7 @@ async function run(t) {
     // RF1. The card folded to its title: the row opens by itself on its change, its count and its arrow at its right.
     await fold();
     const open1 = await rowWhen('Edit', opened) || await row('Edit');
-    check(opened(open1) && open1.title === 'Hide the input and result', 'with the card folded the row opens by itself: a button in the tab order, aria-expanded true, its arrow down', open1);
+    check(opened(open1) && open1.title === '', 'with the card folded the row opens by itself: a button in the tab order, aria-expanded true, its arrow down, no hover on its head', open1);
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });
     check(placed(open1), 'the caret 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });

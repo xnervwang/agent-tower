@@ -167,7 +167,7 @@ async function run(t) {
     check(!!done && done.open && !done.classes.includes('mcp-bare') && !!done.output && done.output.includes(MCP.output) && done.input === null,
       'once the call ends its row opens by itself on the result, without the input', done || await rows());
     check(!!done && !!done.request && done.request.shown && done.request.words === 'Request' && done.request.expanded === 'false'
-      && done.request.label === 'Request, import_details (Importer)' && done.headTip === 'Hide the result',
+      && done.request.label === 'Request, import_details (Importer)' && done.headTip === '',
       'Request is at the right of the row, named after the tool and its server for a screen reader', done && { request: done.request, headTip: done.headTip });
     await c.f.click('#log .tool.mcp-row .tool-request');
     const shownIn = await until(async () => { const m = mcpOf(await rows()); return m && m.request && m.request.expanded === 'true' ? m : null; }, 5000);
