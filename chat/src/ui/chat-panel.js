@@ -984,8 +984,10 @@ class ChatPanel {
     this.builtAt = this.now();
     if (!adopt) webview.html = build();
     else {
-      /* The first message shows as it sends, as it did on the page, until the conversation gives it back. */
-      if (adopt.text.trim()) this.state = vm.reduce(this.state, { type: 'ui.sending', text: adopt.text });
+      /* The first message shows as it sends, as it did on the page, until the conversation gives it back, at the time it
+         is shown here: the conversation gives it back in this row's place and time, and the delays of its turn's rows
+         are measured from it (media/chat.js turnSent). */
+      if (adopt.text.trim()) this.state = vm.reduce(this.state, { type: 'ui.sending', text: adopt.text }, this.now());
       const cwd = (this.conversation && this.conversation.cwd) || '';
       let real = '';
       try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
