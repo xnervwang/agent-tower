@@ -9,8 +9,9 @@
  * auto mode. With no mode named by the settings, the conversation starts in auto mode, and at the top of the message
  * box a line says "Auto mode is now the default · Runs what it judges lower-risk, blocks the rest, rarely asks", with
  * Learn more and a close button. Learn more puts the longer description and a Permission modes link in its place and
- * becomes Show less. The mode pill under the box opens the Mode menu, each mode with its line and auto mode checked;
- * Esc closes it, picking nothing. The close button takes the line away.
+ * becomes Show less. The mode pill under the box opens the Mode menu, each mode with its line and auto mode checked,
+ * the focus left on the pill; Esc there closes it, picking nothing, and gives the keys back to the message box. The
+ * close button takes the line away.
  */
 const C = require('./t2-cards');
 
@@ -63,9 +64,13 @@ async function run(t) {
       'the mode pill opens the Mode menu, auto mode checked as the mode in use', menu || await f.evaluate(readMode));
     await shot('cards-mode-03-menu', { features: ['claude-mode-line'],
       expect: 'Over the message box a menu headed "Mode" with "Shift Tab to switch" on its right; one row per mode, each with its icon, its name and a grey line under the name: "Manual", "Accept edits", "Plan" and "Auto"; "Auto" has a check at its right end. The line about auto mode is still at the top of the box under the menu.' });
-    await C.key(f, '.mode-menu .mode-row.current', 'Escape');
+    /* The keys stay on the mode button while the menu is open, as on the panel. */
+    const kept = await f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, row: !!(document.activeElement && document.activeElement.closest('.mode-menu')) }));
+    check(kept.on === 'mode' && !kept.row, 'the Mode menu opens with the focus left on the mode pill, not on a row', kept);
+    await C.key(f, '#mode', 'Escape');
     const shut = await until(async () => { const m = await f.evaluate(readMode); return !m.menu && m.mode === 'auto' ? m : null; }, 5000, 200);
-    check(!!shut, 'Esc closes the menu and leaves the mode as it was', shut || await f.evaluate(readMode));
+    const back = await f.evaluate(() => document.activeElement && document.activeElement.id);
+    check(!!shut && back === 'input', 'Esc on the mode pill closes the menu, leaves the mode as it was and gives the keys back to the message box', { shut: shut || await f.evaluate(readMode), back });
 
     // TM4. The close button takes the line away.
     await C.tap(f, '.cl-mode-line .cl-mode-line-close');

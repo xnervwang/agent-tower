@@ -215,21 +215,28 @@ test('the mark goes to the other list, off the lists, and away with a key or the
   assert.ok(!marked(a));
 });
 
-test('the mode menu opened with the pointer puts the focus on the mode in use without the ring of the keys, and with the keys as before', () => {
+test('the mode menu opened with the pointer leaves the focus on the mode button without the ring of the keys, and with the keys as before', () => {
   const js = read('chat.js');
-  const open = js.slice(js.indexOf('  function openModeMenu(byPointer) {'), js.indexOf('  function closeModeMenu(refocus) {'));
+  const open = js.slice(js.indexOf('  function openModeMenu(byPointer) {'), js.indexOf('  function modeButtonKey(e) {'));
   assert.match(open, /at\.focus\(\{ preventScroll: true, \.\.\.\(byPointer \? \{ focusVisible: false \} : \{\}\) \}\)/);
   assert.match(js, /e\.preventDefault\(\);\n      if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'the press on the mode button');
-  assert.match(js, /if \(!ownModeMenu\(\) \|\| !\['Enter', ' ', 'ArrowDown', 'ArrowUp'\]\.includes\(e\.key\)\) return;\n      e\.preventDefault\(\);\n      openModeMenu\(\);/, 'a key on it');
-  /* The function itself on stand-ins: the mode in use takes the focus, with focusVisible false only from the pointer. */
-  const make = new Function('modeSelect', 'modeList', 'closeModels', 'closeMenu', 'renderModeMenu', 'modeMenu', 'dock', 'form', 'modePick', `${open}\nreturn openModeMenu;`);
-  const seen = [];
-  const row = { focus: (o) => seen.push(o) };
+  assert.match(js, /if \(!\['Enter', ' ', 'ArrowDown', 'ArrowUp'\]\.includes\(e\.key\)\) return;\n      e\.preventDefault\(\);\n      openModeMenu\(\);/, 'a key on it');
+  /* The function itself on stand-ins: the mode button keeps the focus, taken with focusVisible false from the pointer
+     and left where it is from a key; a page without media/model-menu-focus.js puts it on the mode in use. */
+  const make = new Function('MF', 'document', 'modeSelect', 'modeList', 'closeModels', 'closeMenu', 'renderModeMenu', 'modeMenu', 'dock', 'form', 'modePick', `${open}\nreturn openModeMenu;`);
   const box = { getBoundingClientRect: () => ({ top: 500, bottom: 560 }) };
-  const menu = { hidden: true, style: {}, querySelector: (s) => (s === '.mode-row.current' ? row : null) };
-  const openIt = make({ hidden: false, disabled: false }, () => [{ value: 'default' }], () => {}, () => {}, () => {}, menu, box, box, { setAttribute() {} });
-  openIt(true);
-  openIt();
-  assert.deepEqual(seen, [{ preventScroll: true, focusVisible: false }, { preventScroll: true }]);
-  assert.equal(menu.hidden, false);
+  const run = (mf) => {
+    const seen = [];
+    const doc = { activeElement: null };
+    const sel = { hidden: false, disabled: false, focus: (o) => { seen.push(['button', o]); doc.activeElement = sel; } };
+    const row = { focus: (o) => { seen.push(['row', o]); doc.activeElement = row; } };
+    const menu = { hidden: true, style: {}, querySelector: (s) => (s === '.mode-row.current' ? row : null) };
+    const openIt = make(mf, doc, sel, () => [{ value: 'default' }], () => {}, () => {}, () => {}, menu, box, box, { setAttribute() {} });
+    openIt(true);
+    openIt();
+    assert.equal(menu.hidden, false);
+    return seen;
+  };
+  assert.deepEqual(run({}), [['button', { preventScroll: true, focusVisible: false }]], 'the button, and from a key no second time');
+  assert.deepEqual(run(null), [['row', { preventScroll: true, focusVisible: false }]], 'the mode in use, and from a key no second time');
 });

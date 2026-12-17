@@ -20,9 +20,13 @@
  *                              lit then ringed 1px inside its edge in the accent (claude-menu-look.css); the model
  *                              list's row a key lit then ringed 1px inside its edge in the panel's accent
  *                              (model-menu-focus.css).
- *   the mode menu              opened with the pointer, the mode in use has the focus with no ring of the keys and, in a
- *                              high contrast theme, a 1px edge of the contrast border; the mode under the pointer is on
- *                              the list's hover fill inside the dashed line.
+ *   the mode menu              opened with the pointer, the mode button keeps the focus with no ring of the keys and no
+ *                              row has it; the mode in use, in a high contrast theme, inside a 1px edge of the contrast
+ *                              border. The button, the pointer still on it, is on the ghost button's hover fill, in a
+ *                              high contrast theme unfilled inside a dashed 1px line of the focus colour and a 1px edge
+ *                              of the contrast border; the pointer moved off it, the fill (the edge) stays while the
+ *                              menu is open and the dashed line goes. The mode under the pointer is on the list's hover
+ *                              fill inside the dashed line.
  *   a message's menu           Fork or rewind's row under the pointer is on the list's hover fill inside the dashed line.
  *
  * The theme and the channel setting are put back as they were, and the tab opened closed.
@@ -74,6 +78,28 @@ function readRows([sel, list]) {
         outline: { style: c.outlineStyle, width: parseFloat(c.outlineWidth), color: rgba(c.outlineColor), offset: parseFloat(c.outlineOffset) } };
     }),
   };
+}
+
+/* In the page: the mode button, whether it has the focus and its ring, its fill, its ring under the pointer and the
+   edge of its fill, and the ghost button's fill from the text colour `P` (the panel's 14% over nothing). */
+function readPick(P) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const pick = document.querySelector('.send-group .mode-pick');
+  const sel = document.getElementById('mode');
+  if (!pick || !sel) return null;
+  const c = getComputedStyle(pick);
+  const probe = document.createElement('span');
+  document.body.append(probe);
+  probe.style.color = `color-mix(in srgb, ${P} 14%, transparent)`;
+  const ghost = rgba(getComputedStyle(probe).color);
+  probe.remove();
+  const inset = (c.boxShadow.match(/^(rgba?\([^)]*\)|oklab\([^)]*\)|color\([^)]*\))/) || [''])[0];
+  return { focus: document.activeElement === sel, keys: sel.matches(':focus-visible'), expanded: pick.getAttribute('aria-expanded') === 'true', hover: pick.matches(':hover'),
+    bg: rgba(c.backgroundColor), ghost, inset: inset ? rgba(inset) : null, shadow: c.boxShadow,
+    outline: { style: c.outlineStyle, width: parseFloat(c.outlineWidth), color: rgba(c.outlineColor), offset: parseFloat(c.outlineOffset) } };
 }
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
@@ -205,10 +231,20 @@ async function run(t) {
       // MH4. The mode menu.
       await away();
       await f.locator('.send-group .mode-pick').click();
-      const modes = await rowsWhen('.mode-menu .mode-row', null, (x) => x.rows.some((r) => r.focus));
+      const modes = await rowsWhen('.mode-menu .mode-row', null, (x) => x.rows.some((r) => r.current));
       const used = modes ? modes.rows.find((r) => r.current) : null;
-      check(!!used && used.focus && !used.keys && (high ? line(used.outline, 'solid', 1, want.edge, -1) : none(used.outline)),
-        `the mode menu in ${label}, opened with the pointer: the mode in use has the focus with no ring of the keys${high ? ', inside a 1px edge of the contrast border' : ''}`, modes);
+      const pressed = await until(async () => { const x = await f.evaluate(readPick, EXPECT.dark.P); return x && x.focus && x.expanded ? x : null; }, 5000, 100) || await f.evaluate(readPick, EXPECT.dark.P);
+      check(!!pressed && pressed.focus && !pressed.keys && !!modes && !modes.rows.some((r) => r.focus),
+        `the mode menu in ${label}, opened with the pointer: the mode button keeps the focus, with no ring of the keys, and no row has it`, { pressed, modes });
+      check(!!used && !used.focus && (high ? line(used.outline, 'solid', 1, want.edge, -1) : none(used.outline)),
+        `the mode menu in ${label}: the mode in use ${high ? 'inside a 1px edge of the contrast border' : 'not framed'}`, used);
+      check(!!pressed && pressed.hover && (high ? clear(pressed.bg) && line(pressed.outline, 'dashed', 1, want.focus, -1) && same(pressed.inset, want.edge)
+        : same(pressed.bg, pressed.ghost) && none(pressed.outline)),
+        `the mode menu in ${label}, the pointer still on the mode button: ${high ? 'unfilled, inside a dashed 1px line of the focus colour and a 1px edge of the contrast border' : 'on the ghost button\'s hover fill (the text colour 14% over nothing), not framed'}`, { pressed, want });
+      await away();
+      const left = await until(async () => { const x = await f.evaluate(readPick, EXPECT.dark.P); return x && !x.hover ? x : null; }, 5000, 100);
+      check(!!left && left.focus && none(left.outline) && (high ? clear(left.bg) && same(left.inset, want.edge) : same(left.bg, left.ghost)),
+        `the mode menu in ${label}, the pointer off the mode button: ${high ? 'the dashed line gone, the edge of the contrast border kept' : 'the fill kept while the menu is open'}`, { left, want });
       const other = modes ? modes.rows.findIndex((r) => !r.current && !r.off) : -1;
       if (check(other >= 0, `the mode menu in ${label} lists a mode that can be picked other than the one in use`, modes)) {
         await f.locator('.mode-menu .mode-row').nth(other).hover();
