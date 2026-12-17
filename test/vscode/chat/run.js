@@ -4582,6 +4582,10 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* A Pasted text's Attachment editor beside a Claude Code conversation, closed by its document while the
+       conversation's group is the active one: it goes, and the conversation's tab stays open and in front with its
+       draft; Enter on the card right after opens it again, on the stand-in claude program (lib/claude-paste-close.js). */
+    if (!real && step('claude-paste-close')) await require('./lib/claude-paste-close').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
