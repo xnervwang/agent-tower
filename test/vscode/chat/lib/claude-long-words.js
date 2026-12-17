@@ -258,6 +258,7 @@ async function run(t) {
       check(lines.length === 6 && notesRow.lines.map((l) => l.kind).join('') === ' -+',
         `${tag} at ${px}px: the three new files' lines and the Edit's unchanged, removed and added line`, lines.map((l) => [l.kind, l.text]));
       const cols = COL.columnsOf(fetchRow.lines[0].width, fetchRow.lines[0].ch);
+      check(cols === want, `${tag} at ${px}px: the line holds the ${want} columns the panel's rows were measured at (${tried.map((t) => `${t.page}px: ${t.cols} of ${t.ch}px`).join(', ')})`, tried);
 
       // LW1. Each line's <wbr>s and kept arrows where the panel puts them, for the characters a row of its box holds.
       const texts = [WORDS.call, WORDS.arrows, null, WORDS.see, WORDS.old, WORDS.new];
