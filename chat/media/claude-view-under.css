@@ -28,8 +28,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-
   padding-block: 8px;
   max-height: calc(var(--room) + 2 * 8px + 2 * 1px);
 }
-/* The fold button 2px higher under 360, level with the title the card's padding lifts. */
-body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-under~="360"] > .perm-fold {
+/* The fold button 2px higher under 360, level with the title the card's padding lifts (it is in the title). */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-under~="360"] .perm-fold {
   margin-top: -2px;
 }
 
@@ -50,9 +50,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="400"]
   margin-bottom: 2px;
 }
 
-/* A file's change under 400, squeezed by the card, keeps 3.4 of its lines' em rather than 5.25. */
+/* A file's change under 400, squeezed by the card, keeps 3.4 em of the panel's box, whose text is .99 of the chat's
+   size (claude-box-cap.js BOX_FONT), rather than 5.25. */
 body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="400"] > .perm-diff {
-  min-height: calc-size(max-content, min(size, 3.4em));
+  min-height: calc-size(max-content, min(size, var(--vscode-chat-font-size, 13px) * .99 * 3.4));
 }
 
 /* The folder line: under 600 a write's words stay at its right while the folder at its own width, up to 9em, leaves
@@ -85,6 +86,12 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-
   -webkit-box-orient: vertical;
 }
 
+/* Why the agent asks: at most 12.4 of its lines' em while the view is not under 600, scrolling past that; 1px nearer
+   the answers under 480. */
+body:not([data-agent="Codex"]) .permission:not(.settled):not([data-view-under~="600"]) > .perm-reason {
+  max-height: 12.4em;
+  overflow-y: auto;
+}
 /* Why the agent asks: 1px nearer the answers under 480. */
 body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="480"] > .perm-reason {
   margin-bottom: -1px;

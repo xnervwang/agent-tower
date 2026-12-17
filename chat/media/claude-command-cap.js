@@ -134,7 +134,7 @@
     return UNDER.filter((v) => view < v || (v > 300 && v < 600 && view < Math.min(v * scale, 600)));
   }
   /* The blocks of a card whose last before its answers loses its margin under the steps (data-last-block). */
-  const BLOCKS = ['cmd-row', 'box-row', 'cc-file-line', 'perm-diff', 'perm-what', 'perm-desc'];
+  const BLOCKS = ['cmd-row', 'box-row', 'cc-file-line', 'perm-diff', 'perm-what', 'perm-boxes', 'perm-desc'];
   /* Whether element `e` of card `card` takes room on the page. */
   const laidOut = (e) => typeof e.getClientRects === 'function' && e.getClientRects().length > 0;
   /* Marks the last block of card `card` before its answers that takes room (data-last-block), if it is one of BLOCKS,
