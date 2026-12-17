@@ -220,17 +220,12 @@ test('the rule reaches a Claude Code or OpenCode page, not a Codex one, and only
   assert.equal(topLevel(DENY_RING).length, 1);
 });
 
-for (const theme of ['hc', 'hcl']) {
-  test(`${theme}: an OpenCode page's request card rings its box for other words as a Claude Code page's does`, () => {
-    const oc = cascade('deny', theme, 'OpenCode');
-    const cc = cascade('deny', theme);
-    for (const k of [...SIDES.map((side) => `border-${side}-color`), 'outline-width', 'outline-style', 'outline-color', 'outline-offset']) {
-      assert.equal(value(oc, k), value(cc, k), `${k} (${oc[k] && oc[k].selector})`);
-    }
-    assert.equal(oc['border-top-color'].selector, DENY_RING, 'from the same high contrast rule');
-    assert.equal(value(oc, 'outline-width'), '2px');
-  });
-}
+test("an OpenCode page's request card has no box for other words for the rule to ring, its agent taking no words with a denial", () => {
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude'\]\);/, 'only Claude Code takes words with a denial');
+  assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;\n\s*entry\.denyBox\.disabled = !open \|\| !!entry\.sent;\n\s*if \(entry\.denyRow\) entry\.denyRow\.hidden = entry\.denyBox\.hidden;/, 'the row goes with the box');
+});
 
 test("an OpenCode page's question card, without the new look's tabs, is not reached by the rule for Other's box", () => {
   const ring = RULES.filter((r) => /\.q-other:focus$/.test(r.selector) && /vscode-high-contrast/.test(r.selector) && r.decl['outline-width'] === '2px');
