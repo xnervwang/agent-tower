@@ -335,6 +335,7 @@ const NEEDS = {
   'claude-folded-open-diff': [],
   'claude-row-figures': [],
   'claude-out-fold': [],
+  'claude-paste-close': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
