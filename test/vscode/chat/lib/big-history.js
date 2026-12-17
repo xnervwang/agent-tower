@@ -269,9 +269,11 @@ function offsetOf(id) {
 }
 
 /* In the page: what the top of the log shows for the older turns, and the row at the log's top with how far below it
-   that row starts. */
-function topOfLog() {
+   that row starts. With `toTop` the log is first scrolled to its top in the same task, so that the row is read before
+   the scroll event can ask for the older turns: in a second call it can already be the row of the turns come in. */
+function topOfLog(toTop) {
   const log = document.getElementById('log');
+  if (toTop) log.scrollTop = 0;
   const e = log.querySelector('.earlier');
   const top = log.getBoundingClientRect().top;
   let row = null;
@@ -292,7 +294,7 @@ async function olderTurns({ chat, call, check, until, sleep, shot, turns }) {
   const tops = [];
   for (let k = 1; k <= OLDER_LOADS; k++) {
     const had = await call(`return ${L}.items();`);
-    const at = await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; return true; }).then(() => chat.evaluate(topOfLog));
+    const at = await chat.evaluate(topOfLog, true);
     const from = Date.now();
     /* Whether the top of the log said anything while they were read, looked at as they are waited for. */
     let said = at.shown && at.words ? at.words : '';
