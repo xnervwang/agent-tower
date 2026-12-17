@@ -5359,6 +5359,9 @@ async function main() {
        Show more on the message's fill, a message of as many lines as a fold shows whole; the well, edge and room of a
        shell call's box and its programs' names (lib/cx-cx101shared3.js). */
     if (!real && step('cx-cx101shared3')) await require('./lib/cx-cx101shared3').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A long command output's foot and a command's rows on a Claude Code page in Dark Modern, Light Modern and High
+       Contrast, on the stand-in claude program (lib/claude-out-foot.js). */
+    if (!real && step('claude-out-foot')) await require('./lib/claude-out-foot').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

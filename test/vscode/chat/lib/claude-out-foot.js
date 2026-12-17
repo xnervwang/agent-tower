@@ -1,0 +1,204 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A long command output's foot and a command's rows on a Claude Code page, for test/vscode/chat/run.js on the stand-in
+ * claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-out-foot.js), as the Claude Code panel's new
+ * look draws a Bash row (chat/media/claude-out-fold.css, claude-out-tail.css, claude-call-marks.css). In Dark Modern,
+ * Light Modern and Default High Contrast the caret after "31 more lines" is a 12px shape in the button's colour, 3px
+ * after its words and 1px before its end, its foot 3px under their baseline. In Dark Modern, sizes within half a
+ * pixel: under the listing's box the count's button reaches 4px over and under Open in editor's line and starts 8px
+ * before the lines; Open in editor is 3px under the last line. In a box too narrow for both, Open in editor goes onto
+ * the next line at the lines' right, straight under the count's line, as does the script's in the row of its fold. The
+ * script unfolded has Show less under it as tall as the count was, 8px over Open in editor on a line of its own. The
+ * long command's rows after its first start where its first one's words do, its ↳ 2.25ch before them and level with
+ * the row; the command of two lines has its second under the first one's words. The theme is put back.
+ */
+const common = require('./t3-replies-common');
+const { OUT } = require('../helper/stand-in-turns/claude-out-foot');
+const { pointerAway } = require('./pointer-away');
+
+const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
+/* How far a measured size may be from the expected one. */
+const SLACK = 0.5;
+const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const command = (key) => OUT.calls.find((c) => c.key === key).command;
+
+/* In the page: for each command (by its words), its row's width, the box's lines, its foot's buttons and the caret of
+   its count, the fold row's buttons, and the command's rows with its ↳; `marks` has every row a data-of-key. */
+function readFoot() {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const box = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { top: r2(b.top), bottom: r2(b.bottom), left: r2(b.left), right: r2(b.right), h: r2(b.height), w: r2(b.width) }; };
+  const out = {};
+  for (const row of document.querySelectorAll('#log .tool.cc-shell[data-of-key]')) {
+    const key = row.dataset.ofKey;
+    const pre = row.querySelector('.tool-out pre');
+    const lines = pre ? [...pre.querySelectorAll(':scope > .out-line')].map(box).filter(Boolean) : [];
+    const pc = pre && getComputedStyle(pre);
+    const pb = pre && pre.getBoundingClientRect();
+    const foot = row.querySelector('.tool-out .out-foot');
+    const more = foot && foot.querySelector(':scope > .out-more');
+    const open = foot && foot.querySelector(':scope > .out-open');
+    const less = foot && foot.querySelector(':scope > .out-less');
+    const caret = (b) => { if (!b) return null; const a = getComputedStyle(b, '::after'); return { w: a.width, h: a.height, ml: a.marginLeft, mr: a.marginRight, va: a.verticalAlign, bg: a.backgroundColor, mask: a.maskImage || a.webkitMaskImage || '', color: getComputedStyle(b).color, display: a.display }; };
+    const fold = pre && pre.querySelector(':scope > .out-fold');
+    const inPre = row.querySelector('.tool-in pre');
+    let cmd = null;
+    if (inPre) {
+      const ic = getComputedStyle(inPre);
+      const ib = inPre.getBoundingClientRect();
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:1ch;height:0;text-indent:0';
+      inPre.append(probe);
+      const ch = probe.getBoundingClientRect().width;
+      probe.remove();
+      /* Where each character of the command starts, one rect per row it is on. */
+      const texts = [];
+      const walk = document.createTreeWalker(inPre, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) texts.push(n);
+      const words = texts.map((n) => n.data).join('');
+      const starts = [];
+      let lastTop = null, i = 0;
+      for (const n of texts) {
+        for (let o = 0; o < n.data.length; o++, i++) {
+          if (n.data[o] === '\n') continue;
+          const rg = document.createRange();
+          rg.setStart(n, o);
+          rg.setEnd(n, o + 1);
+          const b = rg.getClientRects()[0];
+          if (b && (lastTop === null || b.top > lastTop + 2)) { starts.push({ i, left: r2(b.left), top: r2(b.top) }); lastTop = b.top; }
+        }
+      }
+      const m = getComputedStyle(inPre, '::after');
+      cmd = { ch: r2(ch), lh: parseFloat(ic.lineHeight), contentLeft: r2(ib.left + parseFloat(ic.borderLeftWidth) + parseFloat(ic.paddingLeft)), padLeft: r2(ib.left + parseFloat(ic.borderLeftWidth)),
+        top: r2(ib.top + parseFloat(ic.borderTopWidth)), starts, words,
+        mark: m.content === 'none' ? null : { top: parseFloat(m.top), left: parseFloat(m.left), w: parseFloat(m.width) },
+        lines: row.querySelector('.tool-in').classList.contains('cmd-lines') };
+    }
+    out[key] = { width: row.getBoundingClientRect().width, lines, linesRight: pb ? r2(pb.right - parseFloat(pc.borderRightWidth) - parseFloat(pc.paddingRight)) : null,
+      whole: pre ? pre.querySelectorAll('.out-line').length : 0,
+      foot: foot ? { cls: foot.className, more: box(more), open: box(open), less: box(less), moreText: more && !more.hidden ? more.textContent : '', caret: caret(more), lessCaret: caret(less) } : null,
+      fold: fold ? { box: box(fold), more: box(fold.querySelector('.out-more')), open: box(fold.querySelector('.out-open')), caret: caret(fold.querySelector('.out-more')) } : null,
+      cmd };
+  }
+  return { classes: [...document.body.classList], rows: out };
+}
+
+/* t: { page, call, check, shot, until, folder, root } */
+async function run(t) {
+  const { page, call: api, check, shot, until } = t;
+  const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const c = await common.open(t, 'out-foot');
+  if (!c) return;
+  const read = () => c.f.evaluate(readFoot).catch(() => null);
+  const width = (key, px) => c.f.evaluate(([k, w]) => { const r = document.querySelector(`#log .tool.cc-shell[data-of-key="${k}"]`); r.style.maxWidth = w ? `${w}px` : ''; return r.getBoundingClientRect().width; }, [key, px]);
+  try {
+    // OFT1. The turn's four commands, each with its box; each row marked with its command's key.
+    await c.send('[turn:claude-out-foot] Run the four commands.');
+    const ended = await c.ended(OUT.done);
+    check(!!ended, 'the turn of four commands ends', ended && ended.log.slice(-400));
+    common.drewCleanly(check, ended, 'the boxes of four commands');
+    const marked = await c.f.evaluate((calls) => {
+      const rows = [...document.querySelectorAll('#log .tool.cc-shell')];
+      for (const r of rows) { const cmd = (r.querySelector('.tool-in pre') || {}).textContent || ''; const k = calls.find((x) => x.command === cmd); if (k) r.dataset.ofKey = k.key; }
+      return document.querySelectorAll('#log .tool.cc-shell[data-of-key]').length;
+    }, OUT.calls.map((x) => ({ key: x.key, command: x.command })));
+    check(marked === OUT.calls.length, 'each of the four commands has its row', marked);
+
+    // OFT2. The caret after the listing's count in each theme: 12px, in the button's colour, 3px after the words.
+    for (const [name, cls] of THEMES) {
+      await theme(name);
+      await pointerAway(page, c.f, until);
+      const v = await until(async () => { const x = await read(); return x && x.classes.includes(cls) && x.rows.list && x.rows.list.foot && x.rows.list.foot.caret ? x : null; }, 20000, 200) || await read();
+      const tag = name.replace(/^Default /, '');
+      const k = v && v.rows.list && v.rows.list.foot && v.rows.list.foot.caret;
+      check(!!k && k.display === 'inline-block' && k.w === '12px' && k.h === '12px' && k.ml === '3px' && k.mr === '1px' && k.va === '-3px',
+        `${tag}: the caret after "31 more lines" is 12px, 3px after the words and 1px before the button's end, its foot 3px under their baseline`, k);
+      check(!!k && k.bg === k.color && /M4 6l4 4 4-4/.test(k.mask), `${tag}: it is a caret pointing down in the button's colour, not a glyph`, k);
+      const fk = v && v.rows.rows && v.rows.rows.fold && v.rows.rows.fold.caret;
+      check(!!fk && fk.w === '12px' && fk.bg === fk.color && /M4 6l4 4 4-4/.test(fk.mask), `${tag}: so is the caret after "22 more lines" in the script's fold row`, fk);
+    }
+    await theme('Default Dark Modern');
+    await until(async () => { const x = await read(); return x && x.classes.includes('vscode-dark') ? x : null; }, 20000, 200);
+
+    // OFT3. Under the listing's box: the count's button 4px over and under Open in editor's line, 8px before the
+    // lines; Open in editor 3px under the last line, at the lines' right.
+    await c.f.evaluate(() => document.querySelector('#log .tool.cc-shell[data-of-key="list"]').scrollIntoView({ block: 'start' }));
+    await pointerAway(page, c.f, until);
+    const wide = await read();
+    const L = wide.rows.list;
+    const f = L && L.foot;
+    if (check(!!f && f.moreText.startsWith('31 more lines') && !!f.open && !!f.more && L.lines.length === 5, 'the listing shows five lines over "31 more lines" and Open in editor', L)) {
+      check(near(f.more.top, f.open.top - 4) && near(f.more.bottom, f.open.bottom + 4), 'the count\'s button reaches 4px over and under Open in editor\'s line', { more: f.more, open: f.open });
+      check(near(f.more.left, L.lines[0].left - 8), 'and starts 8px before the lines', { more: f.more.left, lines: L.lines[0].left });
+      check(near(f.open.top - L.lines[4].bottom, 3), 'Open in editor is 3px under the last line', { open: f.open.top, last: L.lines[4].bottom });
+      check(near(f.open.right, L.linesRight), 'at the lines\' right', { open: f.open.right, right: L.linesRight });
+    }
+    await shot('claude-out-foot-01-dark', { features: ['claude-out-foot'], part: common.EDITOR,
+      expect: 'A Dark Modern conversation: the row "Bash Print thirty-six.txt" and its box with "$ cat thirty-six.txt", five lines "row 1 of 36 prints a few words" to "row 5 of 36 …", then under them "31 more lines" with a small down caret drawn in thin round lines after it, and "Open in editor" underlined at the right on the same line. Under it the thirty script\'s box with a row "22 more lines" and the same caret. Not: a caret that is a thicker or fainter font glyph, the count and Open in editor at different heights.' });
+
+    // OFT4. In a box too narrow for both: Open in editor on the next line at the lines' right, straight under the
+    // count's line; the same in the script's fold row.
+    await width('list', 160);
+    await width('rows', 160);
+    const narrow = await until(async () => { const x = await read(); return x && x.rows.list.foot && x.rows.list.foot.open && x.rows.list.foot.open.top > x.rows.list.foot.more.top + 8 ? x : null; }, 5000, 100) || await read();
+    const N = narrow.rows.list.foot;
+    check(!!N && near(N.open.top, N.more.bottom - 4) && near(N.open.right, narrow.rows.list.linesRight),
+      'in a box 160px wide the listing\'s Open in editor goes onto the next line at the lines\' right, straight under the count\'s line', { foot: N, right: narrow.rows.list.linesRight });
+    const NF = narrow.rows.rows.fold;
+    check(!!NF && !!NF.open && NF.open.top > NF.more.top + 8 && near(NF.open.right, NF.box.right),
+      'so does Open in editor in the script\'s fold row, at the row\'s right', NF);
+    await c.f.evaluate(() => document.querySelector('#log .tool.cc-shell[data-of-key="list"]').scrollIntoView({ block: 'start' }));
+    await pointerAway(page, c.f, until);
+    await shot('claude-out-foot-02-narrow', { features: ['claude-out-foot'], part: common.EDITOR,
+      expect: 'The same Dark Modern conversation with the two boxes narrowed to 160px: under the listing\'s lines "31 more lines" and its caret at the left, and on the next line "Open in editor" at the right edge of the lines, right under the count with no extra gap; the thirty script\'s fold row the same, "Open in editor" on its own line at the right. Not: Open in editor at the left of its line, a blank line between the count and it.' });
+    await width('list', 0);
+
+    // OFT5. The script unfolded: Show less under it as tall as the count, starting 8px before the lines, 8px over
+    // Open in editor on a line of its own in a box too narrow for both.
+    for (let i = 0; i < 4; i++) {
+      const now = await read();
+      if (now && now.rows.rows.whole === 30) break;
+      const n = now ? now.rows.rows.whole : 0;
+      await c.f.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell[data-of-key="rows"]'); const b = r.querySelector('.out-fold > .out-more, .out-foot.out-midrow > .out-more:not([hidden])'); if (b) b.click(); });
+      await until(async () => { const x = await read(); return x && x.rows.rows.whole > n ? x : null; }, 5000, 100);
+    }
+    await width('rows', 160);
+    const un = await until(async () => { const x = await read(); const r = x && x.rows.rows; return r && r.whole === 30 && r.foot && r.foot.less && r.foot.open ? x : null; }, 5000, 100) || await read();
+    const U = un.rows.rows;
+    if (check(!!U.foot && !!U.foot.less && U.whole === 30, 'pressed, the script\'s thirty lines show with Show less under them', U)) {
+      const lines = U.lines;
+      check(near(U.foot.less.h, U.foot.open.h + 8) && near(U.foot.less.left, lines[0].left - 8), 'Show less under them reaches 4px over and under its words and starts 8px before the lines', { less: U.foot.less, open: U.foot.open, lines: lines[0] });
+      check(near(U.foot.open.top, U.foot.less.bottom - 4 + 8), 'in a box 160px wide Open in editor is on the next line, 8px under Show less\'s words', { less: U.foot.less, open: U.foot.open });
+      check(!!U.foot.lessCaret && /M4 10l4-4 4 4/.test(U.foot.lessCaret.mask) && U.foot.lessCaret.w === '12px', 'Show less\'s caret points up', U.foot.lessCaret);
+    }
+    await width('rows', 0);
+
+    // OFT6. The long command in a narrow box: its rows after the first start where the first one's words do, the ↳
+    // 2.25ch before them, level with the second row; the command of two lines has its second under the first's words.
+    await width('wrap', 260);
+    const w = await until(async () => { const x = await read(); const m = x && x.rows.wrap && x.rows.wrap.cmd; return m && m.starts.length >= 2 ? x : null; }, 5000, 100) || await read();
+    const M = w.rows.wrap.cmd;
+    if (check(!!M && M.starts.length >= 2 && !!M.mark, 'in a box 260px wide the long command wraps onto more rows, with a ↳', M)) {
+      check(near(M.starts[1].left, M.contentLeft) && near(M.starts[0].left, M.contentLeft), 'its rows start where its first row\'s words do, after "$ "', M.starts);
+      check(near(M.padLeft + M.mark.left, M.contentLeft - 2.25 * M.ch) && near(M.mark.w, 1.5 * M.ch), 'the ↳ is 1.5ch wide from 2.25ch before the words', { mark: M.mark, contentLeft: M.contentLeft, padLeft: M.padLeft, ch: M.ch });
+      check(near(M.mark.top, M.lh) && near(M.top + M.mark.top, M.starts[1].top, 3), 'and level with the second row', { mark: M.mark, lh: M.lh, top: M.top, row: M.starts[1] });
+    }
+    await c.f.evaluate(() => document.querySelector('#log .tool.cc-shell[data-of-key="wrap"]').scrollIntoView({ block: 'start' }));
+    await pointerAway(page, c.f, until);
+    await shot('claude-out-foot-03-rows', { features: ['claude-out-foot'], part: common.EDITOR,
+      expect: 'The Dark Modern conversation with the long command\'s box 260px wide: "$ cat /var/tmp/a-folder-with-…" wrapping onto more rows, each row after the first starting under the "c" of "cat" with a small grey ↳ just before it, level with that row. Under it the box of "Print two lines": "$ echo first-line" and under it "echo second-line" starting under "echo" of the first line, not under the "$". Not: the ↳ low in its row or touching the words, the second line under the "$".' });
+    await width('wrap', 0);
+    const T = (await read()).rows.two.cmd;
+    check(!!T && !T.lines && T.starts.length === 2 && near(T.starts[1].left, T.starts[0].left) && near(T.starts[0].left, T.contentLeft),
+      'the command of two lines has its second line under the first one\'s words, not under the "$"', T);
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readFoot };

@@ -470,6 +470,7 @@ const NEEDS = {
   'cx-cx101misc': [],
   'cx-cx101toolbar': [],
   'cx-cx101shared3': [],
+  'claude-out-foot': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

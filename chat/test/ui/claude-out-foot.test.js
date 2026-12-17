@@ -1,0 +1,102 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The foot of a long command output and the arrows of its buttons on a Claude Code or OpenCode page, as the Claude
+ * Code panel's new look draws a Bash row's foot (media/claude-out-fold.css, claude-out-tail.css): the caret after a
+ * count, Show more and Show less is a 12px shape in the words' colour, 3px after them and level with .3em under their
+ * middle, up on Show less; the foot under a shell call's box sits 3px under its last line, its buttons on one baseline
+ * 10px apart, Open in editor at the right of its line or of the next one straight under the count, its lines 8px apart
+ * once unfolded; each button that folds or unfolds reaches 4px over and under its words and starts 8px before them;
+ * the fold row's Open in editor stays at the right when it goes onto a line of its own. A command of a few lines has
+ * its lines after the first under the first one's words; the ↳ of a wrapped command is level with its row.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { at } = require('./page-order');
+const { rulesOf, of, specificity, compare } = require('./css-rules');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
+const FOLD = rulesOf(read('claude-out-fold.css'));
+const TAIL = rulesOf(read('claude-out-tail.css'));
+const LESS = rulesOf(read('claude-out-less.css'));
+const ROWS = rulesOf(read('claude-row-look.css'));
+const MARKS = rulesOf(read('claude-call-marks.css'));
+const PAGES = 'body:not([data-agent="Codex"])';
+const DOWN = "M4 6l4 4 4-4";
+const UP = "M4 10l4-4 4 4";
+
+/* The later of two rules wins a tie: whether `a`, in a sheet loaded at `aAt`, wins over `b` loaded at `bAt`. */
+const wins = (a, aAt, b, bAt) => { const c = compare(specificity(a), specificity(b)); return c > 0 || (c === 0 && aAt > bAt); };
+
+test('the arrow after a count, Show more and Show less is a 12px caret drawn in the words\' colour, not the icon font\'s', () => {
+  const sel = `${PAGES} .tool-out :is(.out-more, .out-less)::after`;
+  const d = of(FOLD, sel);
+  assert.equal(d.content, '"" / ""', 'no glyph, and nothing read out');
+  assert.equal(d.display, 'inline-block');
+  assert.equal(d['--cc-out-caret'], 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)', '1px under the chat\'s size rounded down to an even one: 12px at 13px');
+  assert.equal(d.width, 'var(--cc-out-caret)');
+  assert.equal(d.height, 'var(--cc-out-caret)');
+  assert.equal(d.margin, '0 1px 0 3px', '3px after the words, 1px before the button\'s end');
+  assert.equal(d['vertical-align'], 'round(.3em - var(--cc-out-caret) / 2, 1px)', 'its foot .3em under the words\' middle');
+  assert.equal(d.background, 'currentColor', 'in the words\' colour, under the pointer too');
+  assert.equal(d.mask, 'var(--cc-out-caret-sign) center / 100% 100% no-repeat');
+  assert.equal(d.font, 'inherit', 'its em the words\' size, not the icon font\'s 12px');
+  assert.ok(d['--cc-out-caret-sign'].includes(DOWN) && d['--cc-out-caret-sign'].includes("stroke-width='1.67'")
+    && d['--cc-out-caret-sign'].includes("stroke-linecap='round'"), 'a caret pointing down, 1.67 units wide in 16, round ends');
+  const up = of(FOLD, `${PAGES} .tool-out .out-less::after`)['--cc-out-caret-sign'];
+  assert.ok(up.includes(UP), 'pointing up on Show less');
+  assert.equal(of(FOLD, `${PAGES} .tool-out .out-more.out-foot-less::after`)['--cc-out-caret-sign'], up, 'and on the Show less under a whole output');
+  assert.equal(of(FOLD, `${PAGES} .tool-out :is(.out-more, .out-less)`).display, 'inline-block', 'the button sets its words and the caret on one line');
+  assert.match(read('claude-out-fold.css'), /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) \.tool-out :is\(\.out-more, \.out-less\)::after \{\s*forced-color-adjust: none;\s*background: ButtonText;/);
+});
+
+test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
+  assert.ok(at('claude-out-fold.css') > at('chat.css') && at('claude-out-fold.css') > at('claude-row-look.css'));
+  assert.ok(wins(`${PAGES} .tool-out :is(.out-more, .out-less)::after`, at('claude-out-fold.css'), '.out-more::after', at('chat.css')), 'over chat.css\'s glyph');
+  assert.ok(wins(`${PAGES} .tool-out .out-more.out-foot-less::after`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .out-more.out-foot-less::after', at('claude-out-less.css')),
+    'over claude-out-less.css\'s glyph for the Show less under a whole output');
+  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less::after').content, undefined, 'claude-out-tail.css no longer writes a glyph for Show less');
+  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less').display, 'inline-block', 'nor lays Show less out as two items');
+  assert.equal(of(LESS, 'body[data-agent="Claude Code"] .out-more.out-foot-less::after').content, "'\\eab7' / ''");
+});
+
+test('under a shell call\'s box the foot is set on one baseline 3px under the box, Open in editor at the right of its line', () => {
+  const FOOT = `${PAGES} .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow)`;
+  const f = of(FOLD, FOOT);
+  assert.equal(f['align-items'], 'baseline');
+  assert.equal(f['column-gap'], '10px');
+  assert.equal(f['row-gap'], '0', 'Open in editor on a line of its own straight under the count');
+  assert.equal(f['margin-top'], '3px');
+  assert.equal(of(FOLD, `${PAGES} .tool.cc-shell .tool-out.out-lined:is(.out-unfolded, .out-whole, .out-tailed) .out-foot:not(.out-midrow)`)['row-gap'], '8px', '8px between its lines once unfolded');
+  const b = of(FOLD, `${FOOT} > :is(.out-more, .out-less)`);
+  assert.equal(b.margin, '-4px 0 -4px -4px', '4px over and under the words; the foot starts 4px before them');
+  assert.equal(b.padding, '3px 5px 3px 7px', 'the box from 8px before the words, inside its 1px edge');
+  assert.equal(of(FOLD, `${FOOT} > .out-open`)['margin-top'], '0');
+  assert.ok(wins(`${FOOT} > .out-open`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-open`, at('claude-row-look.css')), 'over the shell box\'s 3px over Open in editor');
+  assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .out-open')['margin-top'], '3px');
+  assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-more`, at('claude-row-look.css')), 'over the shell box\'s count');
+  assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .tool-out .out-less', at('claude-out-tail.css')), 'over Show less\'s own padding');
+  assert.equal(of(rulesOf(read('chat.css')), '.out-open').margin, '0 4px 0 auto', 'Open in editor keeps its auto margin at the left');
+});
+
+test('the fold row\'s Open in editor stays at the right when it goes onto a line of its own', () => {
+  const d = of(FOLD, `${PAGES} .tool-out.out-lined .out-fold > .out-open`);
+  assert.equal(d.margin, '0 0 0 auto');
+  assert.equal(d.order, '1');
+});
+
+test('a command of a few lines has its lines after the first under the first one\'s words, the ↳ level with its row', () => {
+  const pre = of(MARKS, `${PAGES} .tool.cc-shell .tool-in:not(.cmd-lines) pre`);
+  assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
+  assert.equal(pre['text-indent'], '-2ch', 'the "$ " hangs in the 2ch before the words on the first line only');
+  assert.equal(of(rulesOf(read('chat.css')), '.tool.cc-shell .tool-in pre::before').content, "'$ '");
+  const mark = of(MARKS, `${PAGES} .tool.cc-shell .tool-in.one-line pre::after`);
+  assert.deepEqual([mark.top, mark.bottom, mark.left, mark.width], ['1lh', '0', 'calc(4px - .25ch)', '1.5ch'], 'from 2.25ch before the words, on the rows after the first');
+  assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .tool-row pre').padding, '0 4px', 'the pre has nothing over its first row');
+});
