@@ -115,6 +115,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(lstart.workers.map((x) => x.pid), [505], 'a start kept in ps\'s lstart form is read as a time');
     eq([LR.startsMatch(String(T0 / 1000), 'Mon Dec 14 10:00:00 2026', 'darwin'), LR.startsMatch(String(T0 / 1000 + 60), 'Mon Dec 14 10:00:00 2026', 'darwin'),
       LR.startsMatch('1765706400', 'whenever', 'darwin')], [true, false, null], 'the lstart form matches within two seconds, and a form it cannot read tells nothing');
+    {
+      const tz = process.env.TZ;
+      process.env.TZ = 'America/Los_Angeles';
+      try {
+        eq([LR.startsMatch(String(T0 / 1000 + 1), 'Mon Dec 14 10:00:00 2026', 'darwin'), LR.startsMatch(String(T0 / 1000), 'Mon Dec 14 02:00:00 2026', 'darwin')],
+          [true, false], 'the lstart form is read in UTC, as Claude Code writes it, on a machine in another time zone too');
+      } finally {
+        if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+      }
+    }
     const table = (infos) => ({ fetch: async () => true, peek: (pid) => (pid in infos ? infos[pid] : undefined) });
     const win = await LR.namedSnapshot({ home, ids: [W1, W2, W3], launcher: S, platform: 'win32', alive: () => true, now,
       table: table({ 501: { args: 'claude.exe  -p  "check"', created: String(T0 - 2000) }, 503: { args: 'notepad.exe', created: String(T0 + 3600000) }, 505: null }) });
