@@ -75,7 +75,7 @@ test("Status's labels take the widest word among them, up to 40%", () => {
   assert.equal(rule(FIT, `${SCOPE}.cl-cover .cl-status-box:not(.cl-mcp-box) .cl-rows`)['grid-template-columns'], 'minmax(min-content, 40%) minmax(0, 1fr)');
 });
 
-test("a dialog's add button in the title bar, its mark alone on a narrow page", () => {
+test("a dialog's add button sits in the title bar and shows only its mark on a narrow page", () => {
   assert.equal(rule(FIT, `${SCOPE}.cl-cover:has(.cl-dialog-head-slot > .cl-hook-add)`)['container-type'], 'inline-size');
   const b = rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add`);
   assert.deepEqual([b.gap, b.margin, b.padding, b['font-weight'], b['line-height'], b.color, b['border-radius']],

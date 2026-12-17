@@ -48,7 +48,7 @@ function setup(engine) {
   return { vscode, tabs, chat };
 }
 
-test("a Claude Code or OpenCode page's plan tab is in the new look, in VS Code's chat fonts; a Codex page's keeps its own", async () => {
+test("a Claude Code or OpenCode page's plan tab is in the new look, in VS Code's chat fonts, while a Codex page's plan tab keeps its own look", async () => {
   for (const engine of ['claude', 'opencode']) {
     const { tabs, chat } = setup(engine);
     await settle();
@@ -157,7 +157,7 @@ test("a hook's warning sign is 15px across on the title's line, its words and th
     ['flex-start', '15px', 'calc(var(--vscode-chat-font-size, 13px) * 1.5)', '-1px', '15px']);
   const gap = parseFloat(of(rules, '.notice.level-warning .blocked-head').gap);
   assert.equal(of(rules, 'body:not([data-agent="Codex"]) .notice.level-warning .blocked-source')['margin-left'], `${15 - 1 + gap}px`, 'the hook\'s line at the words\' left');
-  assert.equal(15 + gap, 21, 'the sign\'s left to the words\' 21px, as the panel has it');
+  assert.equal(15 + gap, 21, '21px from the sign\'s left edge to the words, as in the panel');
   assert.ok(compare(specificity('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon'), specificity(".codicon[class*='codicon-']")) > 0, "over the icon font's 16px");
 });
 
@@ -212,7 +212,7 @@ test("the new look's plan tab draws a code block as the panel's preview does: on
   const pre = of(rules, 'body.plan-preview[data-look] #content pre');
   assert.deepEqual([pre['margin-block'], pre.padding, pre.border, pre['border-radius'], pre.background, pre['line-height']],
     ['0.9em', '10px 12px', '1px solid var(--at-box-border)', '8px', 'var(--cc-well)', '1.5']);
-  assert.equal(of(rules, 'body.plan-preview[data-look] #content pre code')['font-size'], 'var(--vscode-editor-font-size, 13px)', "the chat's code size the tab's fonts give");
+  assert.equal(of(rules, 'body.plan-preview[data-look] #content pre code')['font-size'], 'var(--vscode-editor-font-size, 13px)', "code takes the chat's code size, which the tab's fonts set");
   for (const over of ['.md pre', 'body.vscode-light .md pre', 'body.vscode-high-contrast .md pre']) assert.ok(compare(specificity('body.plan-preview[data-look] #content pre'), specificity(over)) > 0, over);
   assert.ok(compare(specificity('body.plan-preview[data-look] #content pre code'), specificity('.md code')) > 0);
 });

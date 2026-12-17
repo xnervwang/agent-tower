@@ -64,7 +64,7 @@ test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
   assert.ok(wins(`${PAGES} .tool-out .out-more.out-foot-less::after`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .out-more.out-foot-less::after', at('claude-out-less.css')),
     'over claude-out-less.css\'s glyph for the Show less under a whole output');
   assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less::after').content, undefined, 'claude-out-tail.css writes no glyph for Show less');
-  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less').display, 'inline-block', 'nor lays Show less out as two items');
+  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less').display, 'inline-block', 'and Show less is not laid out as two items');
   assert.equal(of(LESS, 'body[data-agent="Claude Code"] .out-more.out-foot-less::after').content, "'\\eab7' / ''");
 });
 
@@ -75,7 +75,7 @@ test('under a shell call\'s box the foot sits on one baseline 3px below the box,
   assert.equal(f['column-gap'], '10px');
   assert.equal(f['row-gap'], '0', 'Open in editor on a line of its own straight under the count');
   assert.equal(f['margin-top'], undefined, 'the 3px is only for a foot that shows a button');
-  assert.equal(of(FOLD, `${FOOT}:has(> :not([hidden]))`)['margin-top'], '3px', 'a foot with a button shown 3px under the box; one whose buttons are in the fold\'s row adds nothing');
+  assert.equal(of(FOLD, `${FOOT}:has(> :not([hidden]))`)['margin-top'], '3px', 'a foot with a visible button sits 3px under the box; one whose buttons are in the fold\'s row adds no space');
   assert.equal(of(FOLD, `${PAGES} .tool.cc-shell .tool-out.out-lined:is(.out-unfolded, .out-whole, .out-tailed) .out-foot:not(.out-midrow)`)['row-gap'], '8px', '8px between its lines once unfolded');
   const b = of(FOLD, `${FOOT} > :is(.out-more, .out-less)`);
   assert.equal(b.margin, '-4px 0 -4px -4px', '4px over and under the words; the foot starts 4px before them');

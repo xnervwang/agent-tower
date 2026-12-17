@@ -36,7 +36,7 @@ test('table() splits a listing\'s lines into columns and measures them', () => {
   const long = OT.table([...LINES.slice(0, 5), `${LINES[4].slice(0, 49)} ${'n'.repeat(80)}`]);
   assert.equal(long.all, 49 + OT.NAME_MOST, 'a name counts for at most sixty characters');
   const rest = OT.rowOf(`${LINES[4].slice(0, 49)} a.js   `);
-  assert.deepEqual([rest.name, rest.rest], [' a.js', '   '], 'the spaces after a name apart');
+  assert.deepEqual([rest.name, rest.rest], [' a.js', '   '], 'the spaces after a name are kept apart');
   assert.ok(OT.rowOf(`${' '.repeat(50)}rest-of-a-long-name.txt`), 'the rest of a long name on a line of its own');
 });
 

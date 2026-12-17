@@ -34,7 +34,7 @@ test('kinds() labels the lines about the file and the hunk header, and each line
   assert.deepEqual(two.map((_, i) => k2[i] || '-'),
     ['-', '-', '-', '-', 'about', 'about', 'about', 'about', 'about', 'same', 'added', '-'], 'a line after the hunk\'s counted lines is not part of it');
   const off = ['@@ -1,2 +1,2 @@', '-a', '\\ No newline at end of file', '+b', ' c'];
-  assert.deepEqual(OD.kinds('git diff', off), ['about', 'removed', 'same', 'added', 'same'], 'git\'s note on a missing newline takes no place in the counts');
+  assert.deepEqual(OD.kinds('git diff', off), ['about', 'removed', 'same', 'added', 'same'], 'git\'s note about a missing newline does not count toward the hunk\'s counts');
 });
 
 test('fold() keeps the first line and the hunk in sight and folds the four lines about the file between them', () => {
@@ -63,7 +63,7 @@ test('marked() gives the characters of a removed or added line that differ from 
   assert.deepEqual([...OD.marked(far, OD.kinds('git diff', far), CD.marksOf)], [], 'two lines not alike have none');
   const long = ['@@ -1 +1 @@', `-${'a'.repeat(OD.MARKED_MOST)}1`, `+${'a'.repeat(OD.MARKED_MOST)}2`];
   assert.deepEqual([...OD.marked(long, OD.kinds('git diff', long), CD.marksOf)], [], 'and none for lines over 500 characters');
-  assert.deepEqual([...OD.marked(LINES, k, null)], [], 'nor without the page\'s marks');
+  assert.deepEqual([...OD.marked(LINES, k, null)], [], 'and none without the page\'s marks');
 });
 
 test('drawn() lists the lines a fold shows, all of them for no fold', () => {
@@ -135,7 +135,7 @@ test('chat.js marks a diff a listing command printed on a Claude Code or OpenCod
   assert.match(SHEET, /\.out-line\[data-diff-line\] > \.diff-word \{\n\s*border-radius: 2px;\n\s*background: var\(--word, none\);\n\s*color: var\(--at-ink-strong\);/);
   assert.match(SHEET, /\[data-diff-line="added"\] \{\n\s*--sign: var\(--cc-added-text\);\n\s*--word: var\(--cc-word-add\);/);
   assert.match(SHEET, /\[data-diff-line="removed"\] \{\n\s*--sign: var\(--cc-removed-text\);\n\s*--word: var\(--cc-word-del\);/);
-  assert.match(PAGE, /window\.ClaudeOutLines\.less\(entry, !!CF && !tailed && !live && \(\(!!entry\.outAll && !!foldOf\(result\) && !foldOf\(result\)\.diff\)/, 'shown whole, a diff has the foot\'s Show less, not the one over a listing');
+  assert.match(PAGE, /window\.ClaudeOutLines\.less\(entry, !!CF && !tailed && !live && \(\(!!entry\.outAll && !!foldOf\(result\) && !foldOf\(result\)\.diff\)/, 'a diff shown whole gets the foot\'s Show less instead of the one above a listing');
   assert.match(SHEET, /\.tool\.cc-shell > \.tool-body > \.tool-out\.out-lined pre\.out-diff \{\n\s*margin-inline: -6px;\n\s*padding-inline: 10px;/);
   assert.match(SHEET, /\.out-line:is\(\[data-diff-line="added"\], \[data-diff-line="removed"\]\):not\(\.out-wraps\) \{\n\s*display: -webkit-box;\n\s*-webkit-box-orient: vertical;\n\s*-webkit-line-clamp: 2;\n\s*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;/);
   assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.out-line\[data-diff-line="added"\] \{\n\s*--sign: var\(--cc-added-text\);\n\s*--word: var\(--cc-word-add\);\n\s*background: var\(--at-diff-add-bg\);/);

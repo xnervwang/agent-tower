@@ -61,7 +61,7 @@ test("on Claude Code and OpenCode pages the line under the empty page's wordmark
      other pages. */
   assert.equal(decls(CHAT, '#welcome').color, 'var(--muted)');
   const inked = [...EMPTY.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /color: var\(--welcome-quiet\)/.test(m[2])).map((m) => m[1].trim());
-  assert.deepEqual(inked, [`${NOT_CODEX} #welcome .welcome-words > p`], 'the one rule that gives the line its ink leaves a Codex page out');
+  assert.deepEqual(inked, [`${NOT_CODEX} #welcome .welcome-words > p`], 'the only rule that sets the line\'s colour does not reach a Codex page');
 });
 
 test("the box over the context ring wraps its lines as the panel's box does, before \"auto-compact.\" rather than at its hyphen", () => {
