@@ -8,6 +8,8 @@
  * each in a conversation of its own:
  *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and its
  *     buttons keep to the right; the send button is named and hovered Send message;
+ *   - an empty page left open lists under Recent sessions a conversation sent its first message after the page opened,
+ *     as the Claude Code panel lists it at once;
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
  *     bar as high as before, its foot 7px over the box and its left end on the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
@@ -19,7 +21,8 @@
  *   - Fix with Agent Tower on a problem whose words have a slash: the card and the sent message keep its whole name, as
  *     OpenCode's engine names it (the fake backend names a message's documents through it);
  *   - the page's right-click menu on a file link: Reveal in Explorer View shows the file in the Explorer without an
- *     error, and Quote Reply Text on words selected in a reply quotes them in the box;
+ *     error, and Quote Reply Text on words selected in a reply quotes them in the box; given the focus back as the
+ *     right button opens that menu, the page leaves the focus where the press put it and the words selected;
  *   - a question answered in the page keeps its answer picked when its tab is closed and the conversation opened
  *     again from Agent Tower;
  *   - with agentTower.chat.model empty, the first message asks for a model: dismissed, the words go back to the box
@@ -173,6 +176,27 @@ async function run(t) {
       'with "/" alone in the box and no row lit, Enter sends nothing and the list stays open, as in Claude Code\'s panel', { listed, after });
     await f.press('#input', 'Escape');
     await f.fill('#input', '');
+  });
+
+  // PT2b. An empty page left open lists a conversation that was sent its first message after the page opened.
+  await part('the empty page\'s Recent sessions after a new conversation', async () => {
+    const { id, f } = await openNew();
+    if (!f) return;
+    const rows = () => f.evaluate(() => [...document.querySelectorAll('#recent .recent-title')].map((e) => e.textContent));
+    await sleep(1500);
+    const before = await rows();
+    /* The other conversation beside it, so that the empty page stays in view and is not drawn again. */
+    await call('await vscode.commands.executeCommand("agentTower.chat.newConversation"); return vscode.commands.executeCommand("workbench.action.moveEditorToNextGroup");').catch(() => {});
+    const other = await until(() => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; const i = t && t.input; return i instanceof vscode.TabInputCustom && i.viewType === "agentTower.chat.chat" && i.uri.path.split("/")[1] !== arg ? i.uri.path.split("/")[1] : null;', id), 30000);
+    const of = other ? await frameWith(page, '#input', 30000, other) : null;
+    if (!check(!!of, 'a second conversation opens beside the empty page', { id, other })) return;
+    await until(() => of.evaluate(() => !!document.body.dataset.status).catch(() => false), 20000);
+    /* "Say: <words>" is answered with the words and nothing else (fake-backend.js), so no request is left waiting. */
+    const went = await send(of, 'Say: Recent rows check');
+    const after = await until(async () => { const r = await rows(); return r.length && JSON.stringify(r) !== JSON.stringify(before) ? r : null; }, 15000) || await rows();
+    check(went && after.length > 0 && JSON.stringify(after) !== JSON.stringify(before),
+      'the empty page left open lists under Recent sessions the conversation sent its first message since it opened, as the Claude Code panel does', { went, before, after });
+    await call('return vscode.commands.executeCommand("workbench.action.editorLayoutSingle");').catch(() => {});
   });
 
   // PT3. A long paste becomes a Pasted text card; one past the message's limit adds nothing.
@@ -356,10 +380,41 @@ async function run(t) {
       }
       return null;
     }, 'describes the project');
+    /* The right button gives the page the focus back from the Explorer, and the page's handling of that runs in a task
+       of its own, which may come before or after VS Code has asked the page for its menu. The check puts it between
+       them every time: as the menu is asked for, it gives the page a focus event and runs at once the tasks of no delay
+       that the page's handlers start, then notes where the focus is and what is selected, before the event goes on
+       to the page's menu and to VS Code. */
+    await f.evaluate(() => {
+      window.__menuHeld = null;
+      const hold = () => {
+        window.removeEventListener('contextmenu', hold, true);
+        const later = window.setTimeout;
+        const due = [];
+        window.setTimeout = (fn, ms, ...args) => {
+          if (typeof fn === 'function' && !(ms > 0)) { due.push(() => fn(...args)); return 0; }
+          return later.call(window, fn, ms, ...args);
+        };
+        try { window.dispatchEvent(new FocusEvent('focus')); } finally { window.setTimeout = later; }
+        for (const run of due) run();
+        const a = document.activeElement;
+        window.__menuHeld = { ran: due.length, at: a === document.getElementById('input') ? 'message box' : a ? a.id || a.tagName : '', words: String(getSelection()) };
+      };
+      window.addEventListener('contextmenu', hold, true);
+    });
     const frame = at ? await (await f.frameElement()).boundingBox() : null;
     if (frame) await page.mouse.click(frame.x + at.x, frame.y + at.y, { button: 'right' });
     const context = await f.evaluate(() => document.body.dataset.vscodeContext || '');
     const onWords = await menuWith('Quote Reply Text');
+    const held = await f.evaluate(() => {
+      const a = document.activeElement;
+      return { then: window.__menuHeld, at: a === document.getElementById('input') ? 'message box' : a ? a.id || a.tagName : '', words: String(getSelection()) };
+    });
+    check(!!held.then && held.then.ran > 0 && held.then.at !== 'message box' && held.then.words === 'describes the project'
+      && held.at !== 'message box' && held.words === 'describes the project' && onWords.items.includes('Quote Reply Text'),
+    'given the focus back as the right button opens its menu on words selected in a reply, the page leaves the focus where the press put it and the words selected, and VS Code\'s menu opens, rather than the focus going to the message box', { held, items: onWords.items });
+    await shot('pt06b-words-menu', { features: ['menu on selected words'],
+      expect: 'Over the chat tab, VS Code\'s context menu next to the words "describes the project" in the last reply, with Quote Reply Text among its items; those words are still shown selected (a grey highlight) beside the menu, with the page\'s small Quote button over them. The message box at the bottom is empty, with no caret in it and no focus border. Not: the words no longer highlighted, or a caret or focus border in the message box.' });
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
     /* The item is clicked as a person clicks it, once the menu has been up a moment: VS Code's menu takes a press on one
        of its items only from 100ms after it is drawn, so that letting go of the right button that opened it picks

@@ -17,10 +17,12 @@
  *              the original's shows, to the second
  * In Dark Modern and Light Modern. The engine for new conversations, the theme and the channel setting are put back as
  * they were, and the side bar's conversation is closed.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const path = require('path');
 const { kit, readMenu, litRow, STAND_IN } = require('./t1-menu');
 const { SIDE_FORK } = require('../helper/stand-in-turns/claude-side-fork');
+const { sideLeftAsFound } = require('./editor-room');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -128,4 +130,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCopy };
+module.exports = { run: sideLeftAsFound(run), readCopy };

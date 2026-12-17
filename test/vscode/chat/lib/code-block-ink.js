@@ -16,11 +16,14 @@
  * where the panel's 1px edge and 11px start them, so it is its line, as tall as a line with a box of the time's type on
  * its baseline (taller than the others in some fonts), and 16px tall, on the panel's fill under the blue (the colours
  * compared as the page resolves them, to the sixth decimal place); and with the page 262px wide the row under the
- * message box has no room between its lines and a 4px break before the buttons' line. In a zoomed-out window the
- * lengths may be off by one screen pixel (screen-px.js). The theme the window had is put back at the end.
+ * message box has no room between its lines and a 4px break before the buttons' line. The copy puts the block's text on
+ * the clipboard without the line break at its end, as the panel copies a block; the clipboard is put back after. Last,
+ * on each page, a reply's image at a relative path is a link that opens the file (reply-image-path.js). In a zoomed-out
+ * window the lengths may be off by one screen pixel (screen-px.js). The theme the window had is put back at the end.
  */
 const C = require('./t2-cards');
 const SP = require('./screen-px');
+const RIP = require('./reply-image-path');
 
 /* The red, green, blue and alpha of a computed colour, `color(srgb r g b)` or `rgb(r, g, b)` with an alpha or not,
    from 0 to 1; null for anything else. */
@@ -136,7 +139,7 @@ const footerBreak = (brk, px = 1) => SP.near(parseFloat(brk), 4, px, 0);
 /* The checks of readShapes() on page `f` (`who` names it), in Dark 2026, its theme picked already. `pics` takes its three
    pictures, each named in full where it is called so that chat/ui-features.json's check finds the name. */
 async function checkShapes(t, f, who, pics) {
-  const { check, until, sleep } = t;
+  const { check, until, sleep, call } = t;
   await f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')][0]; if (b) b.scrollIntoView({ block: 'center' }); });
   let x = await f.evaluate(readShapes);
   check(!!x.copy && x.copy.squares && !x.copy.codicon && x.copy.w === 16 && x.copy.h === 16 && x.copy.stroke === '1.25' && x.copy.caps === 'round round'
@@ -148,8 +151,16 @@ async function checkShapes(t, f, who, pics) {
     await pics.copy({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
       expect: `The Dark 2026 theme, a ${who} reply's code block with the pointer on it: at its top right a small square button whose icon is two squares with round corners drawn in thin lines, the front one over the top left of the one behind, in a grey a little lighter than the code; not a single sheet of paper with a folded corner.` });
   }
+  const NOTHING = 'code-block-ink: nothing copied yet';
+  const clipWas = await call('return await vscode.env.clipboard.readText();').catch(() => '');
+  await call('await vscode.env.clipboard.writeText(arg); return true;', NOTHING).catch(() => {});
   await f.evaluate(() => { const b = document.querySelector('#log .msg.reply .code > .copy'); if (b) b.click(); });
   const ticked = await f.evaluate(readShapes);
+  const block = await f.evaluate(() => { const p = document.querySelector('#log .msg.reply .code > pre'); return p ? p.textContent : null; });
+  const clip = await until(async () => { const v = await call('return await vscode.env.clipboard.readText();').catch(() => NOTHING); return v !== NOTHING ? v : null; }, 6000, 100);
+  check(typeof block === 'string' && !!clip && clip === block.trimEnd() && !/\s$/.test(clip),
+    `${who}: the copy puts the block's text on the clipboard without the line break at its end, as the panel copies a block`, { clip, block });
+  await call('await vscode.env.clipboard.writeText(arg); return true;', clipWas || '').catch(() => {});
   check(!!ticked.copy && ticked.copy.check && !ticked.copy.squares, `${who}: pressed, it shows its tick`, ticked.copy);
   const back = await until(async () => { const y = await f.evaluate(readShapes); return y.copy && y.copy.squares && !y.copy.check ? y : null; }, 6000, 200);
   check(!!back, `${who}: and after a moment the two squares again`, back ? back.copy : (await f.evaluate(readShapes)).copy);
@@ -237,6 +248,8 @@ async function run(t) {
         await inTheme(f, 'Dark 2026');
         await checkShapes(t, f, 'Claude Code', { copy: (o) => t.shot('code-ink-06-claude-copy-squares', o), box: (o) => t.shot('code-ink-06-claude-user-box', o),
           footer: (o) => t.shot('code-ink-06-claude-narrow-footer', o) });
+        // CB5. A reply's image at a relative path on the Claude Code page.
+        await RIP.check(t, f, 'Claude Code', t.folder);
       } finally {
         await conv.close();
       }
@@ -273,6 +286,8 @@ async function run(t) {
       await inTheme(o, 'Dark 2026');
       await checkShapes(t, o, 'OpenCode', { copy: (x) => t.shot('code-ink-07-opencode-copy-squares', x), box: (x) => t.shot('code-ink-07-opencode-user-box', x),
         footer: (x) => t.shot('code-ink-07-opencode-narrow-footer', x) });
+      // CB6. The same image on the OpenCode page.
+      await RIP.check(t, o, 'OpenCode', t.folder);
     }
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});

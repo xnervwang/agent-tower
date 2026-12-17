@@ -95,12 +95,12 @@ function stage(rows, kind = 'slash', agent = 'Claude Code') {
     head.getBoundingClientRect = at(it.y - 24, 24);
     return [head, row];
   };
-  const names = ['menu', 'CX', 'CH', 'C', 'AGENT', 'NEW_LOOK', 'el', 'icon', 'reviewState', 'menuEl', 'fileTimer', 'panelRow', 'matchName', 'matchDesc', 'VR', 'programVersion'];
+  const names = ['menu', 'CX', 'CH', 'C', 'AGENT', 'NEW_LOOK', 'el', 'icon', 'reviewState', 'menuEl', 'fileTimer', 'panelRow', 'matchName', 'matchDesc', 'VR', 'programVersion', 'slashAsked', 'api'];
   const close = PAGE.slice(PAGE.indexOf('  function closeMenu() {'), PAGE.indexOf('  /* The slash commands this page runs itself.'));
   const render = PAGE.slice(PAGE.indexOf('  function renderMenu() {'), PAGE.indexOf('\n  function updateMenu() {'));
   assert.ok(close.length > 0 && render.length > 0, 'the page has closeMenu and renderMenu');
   const page = new Function(...names, `${close}\n${render}\nreturn { closeMenu, renderMenu, set: (m) => { menu = m; } };`)(
-    null, null, null, {}, agent, agent !== 'Codex', el, el, {}, menuEl, 0, draw, () => el('span'), () => el('span'), null, '');
+    null, null, null, {}, agent, agent !== 'Codex', el, el, {}, menuEl, 0, draw, () => el('span'), () => el('span'), null, '', false, { postMessage: () => {} });
   const items = rows.map((r) => ({ ...r, panel: true, name: `r${r.y}` }));
   return {
     menuEl,

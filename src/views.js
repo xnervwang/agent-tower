@@ -589,8 +589,10 @@ function create(host, opts = {}) {
   };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
      window or the window that shows it. When no window has it, it opens here if its source can (openHere), as a link
-     to a conversation does in Claude Code Plus; otherwise, or when that fails, it says so. */
-  const openAnywhere = async (target) => {
+     to a conversation does in Claude Code Plus; otherwise, or when that fails, it says so. With `onlyOpen`, as a
+     supervisor's label or badge opens its supervisor in Claude Code Plus, one that no window shows and the conversation
+     host does not hold is not opened here: that it is open nowhere is said. */
+  const openAnywhere = async (target, { onlyOpen = false } = {}) => {
     const source = registry.get(target.sourceId);
     if (!source) return 'nowhere';
     const row = { title: String(target.title || ''), cwd: String(target.cwd || '') };
@@ -605,7 +607,7 @@ function create(host, opts = {}) {
       try { r = await sources.call(source, 'open', [target.sessionId, row], 'nowhere'); } catch (_) { r = 'nowhere'; }
     } else r = await opener.open(Object.assign({}, target, row));
     if (r !== 'nowhere') return r;
-    if (openHere) {
+    if (openHere && !onlyOpen) {
       try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
     }
     noticeTime.info(vscode, `"${row.title || target.sessionId}" is not open in any VS Code window on this machine.`);
@@ -1575,13 +1577,15 @@ function create(host, opts = {}) {
     },
     showConversations: () => vscode.commands.executeCommand('agentTower.conversations.focus'),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
-       there. */
+       there. A target with `onlyOpen` true (a supervisor's label or badge, chat/src/host/conversation-links.js) opens
+       only one a window shows or the conversation host holds. */
     openConversation: async (target) => {
       const entry = target && target.sessionId ? registry.entry(target.sourceId) : null;
       if (!entry) return;
       /* The link's source id may be OpenCode's other one. */
       await openAnywhere({ sourceId: entry.id, sessionId: target.sessionId,
-        title: typeof target.title === 'string' ? target.title : '', cwd: typeof target.cwd === 'string' ? target.cwd : '' });
+        title: typeof target.title === 'string' ? target.title : '', cwd: typeof target.cwd === 'string' ? target.cwd : '' },
+      { onlyOpen: target.onlyOpen === true });
     },
     openAttention: async (sourceId, sessionId) => {
       if (typeof sourceId !== 'string' || typeof sessionId !== 'string') return;

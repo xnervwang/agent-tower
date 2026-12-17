@@ -26,6 +26,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PLACE } = require('../helper/stand-in-turns/claude-place-menu');
 const SP = require('./screen-px');
+const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
@@ -177,17 +178,10 @@ async function run(t) {
     await sleep(400);
 
     // PM3. A narrow page, and the page narrowing with the menu open.
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, NARROW / area)) : 0.28;
     const widthNow = async () => (await read() || {}).view;
+    /* The page made `w` wide, read once the layout under it is done (lib/editor-room.js). */
     const sized = async (w) => {
-      for (let i = 0; i < 3; i++) {
-        await layout(share);
-        await sleep(800);
-        const v = await widthNow();
-        if (!v || Math.abs(v.width - w) <= 1) break;
-        share = Math.min(0.8, Math.max(0.15, share * w / v.width));
-      }
+      await widthTo(t, f, w, { most: 0.8, layout });
       return widthNow();
     };
     const wide = await open(ARROW);

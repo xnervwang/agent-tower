@@ -6,7 +6,7 @@
 /*
  * Forking and rewinding Claude Code and Codex conversations from the chat pages: the rewind's confirmation for an
  * engine that rewinds the conversation only (src/host/rewind.js), Fork Conversation on those engines' rows of the
- * session list (src/host/engine-source.js), and /fork with the words typed after it (index.js forkThenSend).
+ * session list (src/host/engine-source.js), and /fork with the words typed after it (index.js forkWithWords).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -86,15 +86,16 @@ test('without the page\'s fork, or when the engine cannot fork, no row offers it
   assert.deepEqual(forked, []);
 });
 
-test('/fork is offered with words, sends them in the copy, and the rewind says the conversation alone for Claude Code and Codex', () => {
+test('/fork is offered with words, puts them in the copy\'s box, and the rewind says the conversation alone for Claude Code and Codex', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(src, /list\.push\(\{ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true \}\)/);
-  assert.match(src, /if \(name === 'fork'\) return forkThenSend\(entry\.id, typeof text === 'string' \? text : '', panel\.inSidebar === true && conv\.engine !== 'codex' \? 'sidebar' : 'tab'\);/);
-  const send = src.slice(src.indexOf('async function forkThenSend'), src.indexOf('function engineLabel'));
-  assert.match(send, /const f = await forkWhole\(id, where\);/);
-  assert.match(send, /if \(!f \|\| !f\.opened \|\| !text\) return/);
-  assert.match(send, /deliverHere\(f\.id, text\);/, 'the words go to the copy as its first message');
-  assert.match(send, /chat\.compose\(\{ draft: text \}\)/, 'a copy whose page is late gets them in its box');
+  assert.match(src, /if \(name === 'fork'\) return forkWithWords\(entry\.id, typeof text === 'string' \? text : '', panel\.inSidebar === true && conv\.engine !== 'codex' \? 'sidebar' : 'tab'\);/);
+  const send = src.slice(src.indexOf('async function forkWithWords'), src.indexOf('function engineLabel'));
+  assert.match(send, /const f = await forkWhole\(id, where, String\(words \|\| ''\)\.trim\(\)\);/);
+  assert.doesNotMatch(send, /deliverHere\(/, 'the words are not sent: Claude Code\'s panel leaves them in the copy\'s box');
+  const whole = src.slice(src.indexOf('async function forkWhole'), src.indexOf('const NOTHING_TO_FORK'));
+  assert.match(whole, /if \(draft\) drafts\.set\(f\.id, draft\);\n {4}return \{ id: f\.id, opened: \(await openSession\(f\.id, where\)\) === true \};/,
+    'set before the copy opens, so its page starts with them in its box');
   /* An engine without rewindModes() rewinds the conversation alone (the router's ['conversation']), and its confirmation
      says so. */
   assert.match(src, /const mode = modes\[0\] \|\| 'conversation';/);

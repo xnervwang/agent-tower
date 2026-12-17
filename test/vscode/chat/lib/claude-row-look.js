@@ -27,6 +27,7 @@ const common = require('./t3-replies-common');
 const { ROW, ASK } = require('../helper/stand-in-turns/claude-row-look');
 const SP = require('./screen-px');
 const { rgba } = require('./claude-diff-sides');
+const { widthTo } = require('./editor-room');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat; and narrower, where an Edit's
    folder has least room. */
@@ -131,19 +132,11 @@ async function run(t) {
   try {
     /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it. */
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+    /* Read once the layout under the page is done (lib/editor-room.js). */
     const sizeTo = async (px) => {
-      let share = area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        await layout(share);
-        await sleep(800);
-        await c.again();
-        w = c.f ? await c.f.evaluate(() => innerWidth) : 0;
-        if (!w || Math.abs(w - px) <= 1) break;
-        share = Math.min(0.8, Math.max(0.15, share * px / w));
-      }
-      return w;
+      const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8, layout });
+      await c.again();
+      return sized.width;
     };
     /* The pointer onto the log's empty corner: a page left by the pointer outside its frame keeps what it last pointed
        at as pointed at. */

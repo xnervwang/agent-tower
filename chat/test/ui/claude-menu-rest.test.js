@@ -73,16 +73,18 @@ function fakeDoc(active = null) {
 
 /* ---------- Effort in the Model section ---------- */
 
-test("the Model section has Effort second, after Switch model, in place of the program's /effort", () => {
+test("the Model section has Effort second, after Switch model, beside the program's /effort", () => {
   const model = items('').filter((c) => c.section === 'Model');
   assert.deepEqual(model.map((c) => c.label), ['Switch model', 'Effort', 'Ultracode', 'Switch models when a message is flagged']);
   const row = model[1];
   assert.deepEqual([row.action, row.name, row.page, row.panel, row.note], ['effort-level', 'effort', true, true, undefined],
     "the panel's Effort row, which is the page's /effort, with nothing beside its name");
-  assert.equal(shown('').includes('Slash Commands:/effort'), false, 'no /effort among the slash commands');
+  assert.equal(shown('').includes('Slash Commands:/effort'), true, "the program's /effort among the slash commands, as the panel lists it");
   const typed = items('effort');
-  assert.deepEqual([typed[0].section, typed[0].label], ['Model', 'Effort'], 'found by its name');
-  assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'effort', moved: false }), { pick: 0 }, '/effort and Enter takes the row');
+  assert.deepEqual([typed[0].section, typed[0].name, typed[0].page], ['Slash Commands', 'effort', false], "the program's, typed in full, first");
+  const at = typed.findIndex((c) => c.label === 'Effort');
+  assert.deepEqual([typed[at].section, typed[at].label], ['Model', 'Effort'], 'found by its name');
+  assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'effort', moved: false }), { pick: at }, '/effort and Enter with no row lit takes the row');
   assert.ok(shown('how hard').includes('Model:Effort'), 'and by what it does');
 });
 

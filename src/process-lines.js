@@ -35,4 +35,25 @@ function placeOf(p, { shownHere = false, others = [], windowOf = () => '' } = {}
   return p.label;
 }
 
-module.exports = { processLine, processLines, placeOf };
+/* How long something has run, `ms`: "45s", "2m 5s", "3h 0m", "1d 2h". */
+function lasted(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  if (m) return `${m}m ${s % 60}s`;
+  return `${s}s`;
+}
+
+/* The detail lines of a place `e` of a session row's `elsewhere` (src/session-list.js sessionOf) as of `now`: a place
+   with the start of its process (`startedAt`) has the "running for" its source wrote when it listed the row said
+   again from that start, since a row a source does not list again keeps the words of its last listing. */
+const RAN = /^(pid \d+, running for )\S+(?: \S+)?(?=$|,)/;
+function detailNow(e, now) {
+  const lines = e && Array.isArray(e.detail) ? e.detail : [];
+  const at = Number(e && e.startedAt);
+  if (!(at > 0) || !Number.isFinite(now)) return lines;
+  return lines.map((l) => (typeof l === 'string' ? l.replace(RAN, (_, head) => head + lasted(now - at)) : l));
+}
+
+module.exports = { processLine, processLines, placeOf, lasted, detailNow };

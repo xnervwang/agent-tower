@@ -8,6 +8,8 @@
  * look keeps it, for test/vscode/chat/run.js, on the stand-in claude program (helper/stand-in-turns/
  * claude-ended-subagents.js, on the background profile of lib/t7-bg-kit.js), in a dark, a light and a high contrast
  * theme:
+ *   - the conversation has one line of a task's end, the subagent's ("Agent “…” Finished"), and none of the command the
+ *     subagent ran itself in the background, whose end the program tells the subagent;
  *   - while only a command it left in the background runs, the pill says "1 task" and the map lists the subagent that
  *     ended under the conversation's row, "Finished", how long it ran and "13.7k tokens", with its dot in the success
  *     green (--cc-success-mark);
@@ -66,6 +68,8 @@ function read() {
     dot: before ? { fill: before.backgroundColor, opacity: before.opacity, width: parseFloat(before.width), height: parseFloat(before.height) } : null,
     quiet: ink('var(--cc-quiet)'), success: ink('var(--cc-success-mark)', 'backgroundColor'), readInk: ink('var(--cc-ink-read)'),
     cards, detail, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-400),
+    /* The lines of task ends in the conversation: [kind, name, end]. */
+    ends: [...document.querySelectorAll('#log .task-line')].map((l) => [text(l.querySelector('.task-kind')), text(l.querySelector('.task-name')), text(l.querySelector('.task-end'))]),
   };
 }
 
@@ -110,6 +114,11 @@ async function run(t) {
     check(await c.send(`[turn:claude-ended-subagents] List the expense files, then wait in the background.`), 'the message goes to the stand-in program', await now());
     const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.shown && r.label === '1 task', 60000);
     check(!!left, 'the turn ends with its subagent finished and a command left in the background: the pill says "1 task"', left || await now());
+    // The conversation's lines of task ends: the subagent's, and none of the command the subagent ran itself.
+    check(!!left && JSON.stringify(left.ends) === JSON.stringify([['Agent', `“${RUN.agent.description}”`, 'Finished']]),
+      `the conversation has one line of a task's end, the subagent's: Agent “${RUN.agent.description}” Finished, and none for its own command “${RUN.own.description}”`, left && left.ends);
+    await shot('claude-ended-subagents-06-lines', { features: ['claude-subagent-end-lines'], part: kit.EDITOR,
+      expect: `A Claude Code chat tab in a dark theme after a turn that ran a subagent: the subagent's row "Agent ${RUN.agent.description}", then a line "Agent “${RUN.agent.description}” Finished" in small grey words, the command "Wait in the background" started in the background and the reply "${RUN.closing}"; under the box a pill "1 task". Not: a line "Command “${RUN.own.description}” Finished" or any other line of a command's end, two lines of the subagent's end.` });
 
     // While only the command runs: the map lists the subagent that ended.
     const m1 = left ? await openMap() : null;

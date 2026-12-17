@@ -20,7 +20,8 @@
  *
  * The card's fold button folds an over or an opened card and opens a folded one (foldTo). Folded or over, the card is a
  * group named for what it waits for and the message box says that Shift+Tab goes to the request, which it does: to the
- * card's first part that opens something and is shut, the fold button of a folded card, else the card (shiftTabTo). A
+ * card's first part that opens something and is shut, the fold button of a folded card (shiftTabTo), else a request's
+ * answer lit, from which Shift+Tab goes on to its command or change box, its fold button and out of it, else the card. A
  * key typed on such a card, out of its text fields, goes to the box (typesToBox). As the card comes to sit over the
  * box, a screen reader hears that Shift+Tab goes to it, or, with the focus on the card, that the box is back, the focus
  * then going to the box when the card was folded with the pointer. Opened, the card is no group, and the focus goes to
@@ -235,6 +236,19 @@
       if (K) to.dispatchEvent(new K('keydown', { key: e.key, code: e.code || e.key, bubbles: true, cancelable: true }));
     }
     const isAsk = (entry) => !!entry && !!entry.item && entry.item.kind === 'question';
+    /* Where Shift+Tab in the message box puts the focus on card `entry`, as the panel's: its first part shown that
+       opens something and is shut, the fold button of a folded card among them (shiftTabTo); else, on a request's
+       card, the answer lit, Shift+Tab then going on through the card's command or change box and its fold button, and
+       out of the card; else the card. */
+    function shiftTabLanding(entry) {
+      const shut = shiftTabTo(entry.el);
+      if (shut && shut !== entry.el) return shut;
+      if (!isAsk(entry) && typeof entry.el.querySelectorAll === 'function') {
+        const list = answersOf(entry);
+        if (list.length) return list[litOf(entry, list)];
+      }
+      return entry.el;
+    }
     o.doc.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || !firstEntry || !firstEntry.el) return;
       const state = stateOf(first);
@@ -264,7 +278,7 @@
       if (state === FOLDED && answers(e)) { if (e.key === 'Enter') e.preventDefault(); e.stopImmediatePropagation(); return; }
       if (shiftTab(e) && e.target === o.box) {
         e.preventDefault();
-        (shiftTabTo(firstEntry.el) || firstEntry.el).focus();
+        shiftTabLanding(firstEntry).focus();
         return;
       }
       if (firstEntry.el.contains(e.target) && !inTextField(e.target) && typesToBox(e) && o.box) o.box.focus();

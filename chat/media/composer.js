@@ -62,10 +62,13 @@
 
   /* A command as Claude Code's panel holds one in its menu (slash-match.js claudeMenu): a switch by its label, any
      other as a slash command, "/<name>" with the id "slash-command-<name>". */
+  /* `menuId`: the id the panel registers a row of its own by (/help's), which the search reads in place of the slash
+     command's. */
   function asClaude(c) {
     const toggle = typeof c.toggle === 'boolean';
-    return { label: toggle ? String(c.label || c.name) : `/${c.name}`, id: toggle ? c.name : `slash-command-${c.name}`,
-      description: String(c.description || ''), ...(Array.isArray(c.aliases) ? { aliases: c.aliases } : {}), src: c };
+    return { label: toggle ? String(c.label || c.name) : `/${c.name}`, id: toggle ? c.name : (typeof c.menuId === 'string' && c.menuId) || `slash-command-${c.name}`,
+      description: String(c.description || ''), ...(typeof c.menuDescription === 'string' && c.menuDescription ? { menuDescription: c.menuDescription } : {}),
+      ...(typeof c.sortPriority === 'number' ? { sortPriority: c.sortPriority } : {}), ...(Array.isArray(c.aliases) ? { aliases: c.aliases } : {}), src: c };
   }
 
   /*
@@ -156,11 +159,15 @@
      Claude Code's panel. */
   /* One marked `unlisted` is never listed: it runs only typed in full (chat.js bareOver), as Claude Code's panel takes
      /login and /logout where it offers neither. */
+  /* On a Claude Code page, a page command that is one of the panel's actions does not hide the agent's command of its
+     name: the panel lists both, the action in its section and the program's command under Slash Commands, which runs
+     the page's once sent (chat.js bareOver). */
   function slashItems(agent, given, query, how = {}) {
     const page = named(given).filter((c) => c.unlisted !== true);
     const over = new Set(named(page).filter((c) => c.over === true).map((c) => c.name.toLowerCase()));
-    const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()));
-    const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
+    const beside = how.agentName === CLAUDE ? new Set([...over].filter((n) => !!panelAction(n, CLAUDE))) : new Set();
+    const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()) || beside.has(c.name.toLowerCase()));
+    const taken = new Set(theirs.map((c) => c.name.toLowerCase()).filter((n) => !beside.has(n)));
     const typed = !!String(query || '').trim();
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
     /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
@@ -170,7 +177,7 @@
       const kept = (list) => (codexDraft(how.box) ? list.filter((c) => !CODEX_EMPTY_ONLY.includes(c.name)) : list);
       return codexPanel(kept(theirs), kept(own), query, how);
     }
-    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName);
+    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName, { afterSlash: how.afterSlash === true });
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
@@ -187,7 +194,7 @@
   const SLASH_SECTION = 'Slash Commands';
   const CLAUDE_ACTIONS = Object.freeze({
     attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
-    mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Add a file from this project to your message', section: 'Context', place: 1 },
+    mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Reference a project file with @mention', section: 'Context', place: 1 },
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
     bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
@@ -198,10 +205,11 @@
     model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
     /* The page's /effort, listed while the model takes an effort: the level in use after its name and the levels as a
        slider at the right of its row (chat.js panelRow). */
-    effort: { id: 'effort-level', label: 'Effort', description: 'Set how hard the model tries', section: 'Model', place: 1, only: CLAUDE },
+    effort: { id: 'effort-level', label: 'Effort', description: 'Set how hard the model tries', section: 'Model', place: 1, only: CLAUDE, sortPriority: 0 },
     ultracode: { id: 'ultracode', label: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)', note: 'Run workflows', section: 'Model', place: 3 },
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
-    'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged', description: '', section: 'Model', place: 6 },
+    'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged',
+      description: 'When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.', section: 'Model', place: 6 },
     /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
     mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], description: 'Install, enable, or disable plugins', section: 'Customize', place: 1 },
@@ -227,6 +235,10 @@
     logout: { id: 'logout', label: 'Sign out', description: 'Sign out of Claude on this computer', section: 'Account', place: 2, only: CLAUDE },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
+    /* The host's /feedback, which it offers but where a turn said the organization refuses feedback; the panel leaves
+       it out of a menu filtered by words typed in the box (`unfiltered`). */
+    feedback: { id: 'report-problem', label: 'Report a problem', description: 'Send feedback to Anthropic or report a bug', section: 'Support', place: 3, only: CLAUDE,
+      sortPriority: 0, unfiltered: true },
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
@@ -301,23 +313,35 @@
    * command with `page`, `section` and `panel`, and for an action its `action` id, its `label` and its `note`, in the
    * words of the agent named `agentName` where it has its own (AGENT_WORDS).
    */
-  function claudePanel(theirs, own, query, agentName = CLAUDE) {
+  /* The panel's action that page command `name` is on the page of the agent named `agentName`, or null. */
+  function panelAction(name, agentName) {
+    const found = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, name) ? CLAUDE_ACTIONS[name] : null;
+    return found && (!found.only || found.only === agentName) ? found : null;
+  }
+
+  function claudePanel(theirs, own, query, agentName = CLAUDE, { afterSlash = false } = {}) {
     const words = String(query || '').trim();
+    /* Words typed after a slash (`afterSlash`: in the box, or after one in the menu's field) leave out an action marked
+       `unfiltered` (Report a problem), as the panel's menu leaves it out then. */
+    const unfiltered = !!words && afterSlash;
     const bySection = new Map(CLAUDE_SECTIONS.map((name) => [name, []]));
     for (const c of own) {
-      const found = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
-      const a = found && (!found.only || found.only === agentName) ? found : null;
+      const a = panelAction(c.name, agentName);
       if (a && a.filterOnly && !words) continue;
+      if (a && a.unfiltered && unfiltered) continue;
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
     for (const c of theirs) bySection.get(SLASH_SECTION).push({ c, page: false, a: null });
-    /* An action is found by its panel's other names and by the command's own (/undo for /rewind); on another agent's
-       page also by the page command's name, which its own menu found it by (/history for Resume session). */
-    const namesOf = (x) => [...(x.a.aliases || []), ...(Array.isArray(x.c.aliases) ? x.c.aliases : []), ...(agentName === CLAUDE ? [] : [x.c.name])];
+    /* An action is found by its panel's other names; on another agent's page also by the command's own (/undo for
+       /rewind) and the page command's name, which its own menu found it by (/history for Resume session). On a Claude
+       Code page the command's own names are only for typing in full (slashEnter, chat.js bareOver), as the panel's
+       actions have no others: the program's command of the name is listed beside the action instead. */
+    const namesOf = (x) => [...(x.a.aliases || []), ...(agentName === CLAUDE ? [] : [...(Array.isArray(x.c.aliases) ? x.c.aliases : []), x.c.name])];
     const agentWords = Object.prototype.hasOwnProperty.call(AGENT_WORDS, agentName) ? AGENT_WORDS[agentName] : {};
     const wordsOf = (x) => ({ ...x.a, ...(Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name] : {}) });
     const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label, id: x.a.id, description: wordsOf(x).description,
-      ...(namesOf(x).length ? { aliases: namesOf(x) } : {}), src: x } : { ...asClaude(x.c), src: x });
+      ...(namesOf(x).length ? { aliases: namesOf(x) } : {}), ...(typeof x.a.sortPriority === 'number' ? { sortPriority: x.a.sortPriority } : {}), src: x }
+      : { ...asClaude(x.c), src: x });
     const sections = [...bySection].map(([name, list]) => {
       const entries = list.map(entry);
       if (name === SLASH_SECTION) entries.sort((p, q) => p.label.localeCompare(q.label));
