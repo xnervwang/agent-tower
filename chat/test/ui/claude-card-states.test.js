@@ -35,6 +35,12 @@ function element(doc, tag, id) {
     hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
     removeAttribute(k) { delete this.attrs[k]; },
     toggleAttribute(k, on) { if (on) this.attrs[k] = ''; else delete this.attrs[k]; return !!on; },
+    /* [aria-expanded="false"] alone, the one selector the states ask for. */
+    querySelector(sel) {
+      const m = /^\[aria-expanded="false"\]$/.test(sel);
+      const walk = (n) => { for (const c of n.children) { if (m && c.getAttribute('aria-expanded') === 'false') return c; const d = walk(c); if (d) return d; } return null; };
+      return m ? walk(this) : null;
+    },
     focus() { doc.activeElement = this; },
   };
   return e;
@@ -70,20 +76,23 @@ function page() {
     waits: () => 'Waiting for permission',
     repaint: (c) => filled.push(c.item.requestId),
   });
-  /* A request coming in, its card filled as the page fills one. */
-  function ask(id) {
+  /* A request coming in, its card filled as the page fills one: its fold button says whether the card is folded, as the
+     page's does, and an answer's list has its shut arrow (`arrow`). */
+  function ask(id, { arrow = false } = {}) {
     const card = { el: element(doc, 'div'), fold: element(doc, 'button'), item: { requestId: id, kind: 'permission' } };
     card.el.append(card.fold);
+    if (arrow) { card.arrow = element(doc, 'button'); card.arrow.setAttribute('aria-expanded', 'false'); card.el.append(card.arrow); }
+    const paint = card.el.setAttribute.bind(card.el);
+    card.el.setAttribute = (k, v) => { paint(k, v); if (k === S.STATE) card.fold.setAttribute('aria-expanded', v === S.FOLDED ? 'false' : 'true'); };
     doc.body.append(card.el);
     cards.push(card);
     states.sync(card);
     states.paint(card);
     return card;
   }
-  /* Answered here: the page marks it sent and answered, then the host settles it. */
+  /* Answered here: the page marks it sent, then the host settles it. */
   function answer(card) {
     card.sent = true;
-    states.answered();
     states.sync();
     card.item.decision = 'allowOnce';
     const i = folded.indexOf(card.item.requestId);
@@ -106,7 +115,7 @@ function page() {
     for (const fn of listeners) fn(e);
     return prevented;
   }
-  return { doc, box, bar, cards, folded, said, filled, states, ask, answer, toggle, key, type: (t) => { box.value = t; states.edited(); }, attach: () => { files++; } };
+  return { doc, box, bar, cards, folded, said, filled, states, ask, answer, toggle, key, listeners, type: (t) => { box.value = t; states.edited(); }, attach: () => { files++; } };
 }
 
 test('a request comes in over an empty box, folded over one holding text or a file, and opened after one answered opened', () => {
@@ -161,7 +170,7 @@ test('over an empty box: the card is over, the box says Shift+Tab goes to it, an
   assert.equal(p.bar.hasAttribute(S.COVERED), false);
   assert.deepEqual(p.said, ['Shift+Tab in the message box goes to the request.']);
   assert.equal(p.states.keepsKeys(a), false);
-  /* Shift+Tab in the box goes to the card itself. */
+  /* Shift+Tab in the box goes to the card itself, which has nothing shut in it. */
   p.box.focus();
   assert.equal(p.key(p.box, 'Tab', { shiftKey: true }), true);
   assert.equal(p.doc.activeElement, a.el);
@@ -194,6 +203,44 @@ test('over a box holding text the card comes in folded; its box keys leave it al
   p.box.focus();
   assert.equal(p.key(p.box, 'Tab'), false);
   assert.equal(p.doc.activeElement, p.box);
+});
+
+test('over the box, Shift+Tab goes to the first part of the card that opens something and is shut, as an answer\'s list arrow', () => {
+  const p = page();
+  const a = p.ask('req-a', { arrow: true });
+  assert.equal(a.el.getAttribute(S.STATE), S.OVER);
+  assert.equal(a.fold.getAttribute('aria-expanded'), 'true');
+  p.box.focus();
+  assert.equal(p.key(p.box, 'Tab', { shiftKey: true }), true);
+  assert.equal(p.doc.activeElement, a.arrow);
+  assert.equal(S.shiftTabTo(null), null);
+});
+
+test('a folded card is answered by no key from the box or from nowhere: the page\'s own keys do not hear them, and the box types the number', () => {
+  const p = page();
+  p.type('draft');
+  const a = p.ask('req-a');
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+  const stops = (target, key, more = {}) => {
+    let stopped = false;
+    const e = { key, target, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, keyCode: 0, defaultPrevented: false,
+      getModifierState: () => false, preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { stopped = true; }, ...more };
+    for (const fn of p.listeners) fn(e);
+    return [stopped, e.defaultPrevented];
+  };
+  assert.deepEqual(stops(p.box, '1'), [true, false]);
+  assert.deepEqual(stops(p.doc.body, '2'), [true, false]);
+  assert.deepEqual(stops(a.fold, '3'), [true, false]);
+  /* Enter in the box holding words is the box's own, sending them; in the empty box it answers nothing. */
+  assert.deepEqual(stops(p.box, 'Enter'), [false, false]);
+  p.box.value = '';
+  assert.deepEqual(stops(p.box, 'Enter'), [true, false]);
+  assert.deepEqual(stops(p.box, 'Enter', { shiftKey: true }), [false, false]);
+  assert.deepEqual(stops(p.box, '1', { ctrlKey: true }), [false, false]);
+  /* Opened, the card takes its keys again. */
+  p.toggle(a, true);
+  assert.equal(a.el.getAttribute(S.STATE), S.OPENED);
+  assert.deepEqual(stops(p.doc.body, '1'), [false, false]);
 });
 
 test('a file in the box folds a request coming in too', () => {
@@ -335,11 +382,10 @@ test('chat.js wires the states on a Claude Code page alone: the first card\'s st
   assert.match(PAGE, /const inBoxPlace = !!CS && CS\.paint\(entry\) === 'opened';/);
   assert.match(PAGE, /CG\.paintRequest\(entry, \{ pending: !decided, plan: typeof req\.plan === 'string', doc: document, inBoxPlace \}\)/);
   assert.match(PAGE, /if \(CS\) CS\.folded\(entry, on, e\.detail > 0\);/);
-  assert.match(PAGE, /entry\.sent = true;\n    if \(CS\) CS\.answered\(\);/);
+  assert.match(PAGE, /if \(CS && kept && document\.activeElement !== entry\.fold && document\.activeElement !== input\) entry\.fold\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(PAGE, /if \(CS\) \{ entry\.fold\.title = folded \? 'Expand' : 'Collapse'; entry\.fold\.setAttribute\('aria-label', entry\.fold\.title\); \}/);
   assert.match(PAGE, /if \(CS\) CS\.edited\(\);/);
   assert.match(PAGE, /function noteAsks\(\) \{\n    if \(CS\) CS\.sync\(\);/);
-  assert.match(PAGE, /if \(waiting && !\(CS && CS\.keepsKeys\(waiting\)\) && P\.enterAnswers\(/);
-  assert.match(PAGE, /if \(CS && entry && CS\.keepsKeys\(entry\)\) return;/);
 });
 
 test('the page loads the states before chat.js, and their sheet after the sheets whose rules for the bar it replaces', () => {

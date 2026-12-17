@@ -4080,7 +4080,6 @@
     if (accepting && entry.ccTabs && entry.submit.disabled) return;
     /* With another question unanswered, the main button and Enter go on to it. */
     if (accepting && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
-    if (CS) CS.answered();
     entry.submit.disabled = true;
     entry.cancel.disabled = true;
     const values = accepting ? entry.values() : {};
@@ -10847,7 +10846,6 @@
   function answer(entry, decision, opts) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
     entry.sent = true;
-    if (CS) CS.answered();
     for (const b of entry.decide) b.disabled = true;
     const notes = decision === 'deny' ? planNotes.get(entry.item.requestId) || [] : [];
     const words = opts && opts.withoutWords ? '' : entry.denyBox.value;
@@ -11009,8 +11007,6 @@
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
-      /* A Claude Code card folded to its title is not answered by a key (CS). */
-      if (CS && entry && CS.keepsKeys(entry)) return;
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       /* On a Claude Code request all of whose change was rejected, the keys of the two Yes answers press No. */
@@ -13366,8 +13362,7 @@
     /* Enter in the empty box answers a waiting request with its first answer, as in the Claude Code panel (P.enterAnswers). */
     if (e.key === 'Enter' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !attached()) {
       const waiting = openPermission();
-      /* Not a Claude Code card folded to its title, which the panel's box leaves alone (CS). */
-      if (waiting && !(CS && CS.keepsKeys(waiting)) && P.enterAnswers(input, input, waiting.el, !!(menu && menu.items.length)) && answerFirst(waiting)) { e.preventDefault(); return; }
+      if (waiting && P.enterAnswers(input, input, waiting.el, !!(menu && menu.items.length)) && answerFirst(waiting)) { e.preventDefault(); return; }
     }
     if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();

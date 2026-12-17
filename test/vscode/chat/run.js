@@ -4620,6 +4620,11 @@ async function main() {
        at rest and with the focus in the box, in a dark, a light and both high contrast themes, on the stand-in claude
        program (lib/claude-trust-line-mode.js). */
     if (!real && step('claude-trust-line-mode')) await require('./lib/claude-trust-line-mode').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* The states of the Claude Code request that waits first: over the empty message box, folded to its title as it comes
+       in over the box's words, in the box's place once opened, the box out of the page and back with its words and caret
+       once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
+       a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
+    if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

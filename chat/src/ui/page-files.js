@@ -281,6 +281,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-grant-shown.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
+  ['media', 'claude-card-states.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
@@ -293,8 +295,6 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
-  /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
-  ['media', 'claude-card-states.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],

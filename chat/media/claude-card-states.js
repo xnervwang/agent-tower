@@ -17,12 +17,13 @@
  *
  * The card's fold button folds an over or an opened card and opens a folded one (foldTo). Folded or over, the card is a
  * group named for what it waits for and the message box says that Shift+Tab goes to the request, which it does: to the
- * fold button of a folded card, to an over card itself. A key typed on such a card, out of its text fields, goes to the
- * box (typesToBox). As the card comes to sit over the box, a screen reader hears that Shift+Tab goes to it, or, with the
- * focus on the card, that the box is back, the focus then going to the box when the card was folded with the pointer.
- * Opened, the card is no group, and the focus goes to it from the box or from nowhere. The box's Enter and number keys
- * leave a folded card alone (keepsKeys). The card's state is on it (data-card-state), where claude-command-cap.js
- * viewFor reads it: the view takes off the blocks under the log only while the card is over.
+ * card's first part that opens something and is shut, the fold button of a folded card, else the card (shiftTabTo). A
+ * key typed on such a card, out of its text fields, goes to the box (typesToBox). As the card comes to sit over the
+ * box, a screen reader hears that Shift+Tab goes to it, or, with the focus on the card, that the box is back, the focus
+ * then going to the box when the card was folded with the pointer. Opened, the card is no group, and the focus goes to
+ * it from the box, from nowhere or from the card answered before it. The box's Enter and number keys leave a folded
+ * card alone (keepsKeys), held from the page's own keys here. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
+ * the view takes off the blocks under the log only while the card is over.
  */
 (function (root, factory) {
   const api = factory();
@@ -64,6 +65,9 @@
     if (e.metaKey || (e.ctrlKey && !altGr)) return false;
     return typeof e.key === 'string' && /^[^\s\d]$/u.test(e.key);
   }
+  /* Where Shift+Tab in the message box puts the focus on card `card`: its first part that opens something and is shut
+     (the fold button of a folded card, the arrow of an answer's list on an over one), else the card itself. */
+  const shiftTabTo = (card) => (card && typeof card.querySelector === 'function' && card.querySelector('[aria-expanded="false"]')) || card || null;
   /* Whether key event `e` is Shift+Tab alone. */
   const shiftTab = (e) => !!e && e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
 
@@ -106,20 +110,23 @@
       if (o.bar) o.bar.toggleAttribute(COVERED, state === OPENED);
     }
     /* What follows a card coming to a state: words as it comes to sit over the box, and the focus to the box when the
-       pointer folded it; the focus to an opened card from the box or from nowhere. */
-    function settled(entry, state) {
+       pointer folded it; the focus to an opened card from the box, from nowhere or from the card `was` before it. */
+    function settled(entry, state, was) {
       const active = o.doc.activeElement;
       const onCard = !!active && entry.el.contains(active);
+      const fromBefore = !!active && !!was && was !== entry && !!was.el && was.el.contains(active);
       if (overBox(state)) {
         o.say(sitWords(o.waits(entry), onCard));
         if (onCard && pointer && o.box) o.box.focus();
-      } else if (state === OPENED && (!active || active === o.doc.body || active === o.box)) {
+      } else if (state === OPENED && (!active || active === o.doc.body || active === o.box || fromBefore)) {
         entry.el.focus({ preventScroll: true });
       }
     }
     /* Works out which request waits first and gives a new one its state; paints the message box, and the cards whose
-       state changed but `filling`, the one being filled. */
+       state changed but `filling`, the one being filled. The request that waited first and is now marked sent was
+       answered on this page. */
     function sync(filling) {
+      if (firstEntry && firstEntry.sent) answered = true;
       const entry = o.first();
       const id = idOf(entry);
       if (id && !states.has(id)) {
@@ -137,7 +144,7 @@
       painted = { id, state };
       if (was && was !== entry && was !== filling && was.el && was.el.hasAttribute(STATE)) o.repaint(was);
       if (entry && entry !== filling) o.repaint(entry);
-      if (entry && entry.el) settled(entry, state);
+      if (entry && entry.el) settled(entry, state, was);
       return state;
     }
     /* Card `entry` folded (`on`) or unfolded with its fold button, `withPointer` by a click of the pointer; the page
@@ -159,21 +166,28 @@
     }
     /* Whether the message box's Enter and number keys leave request `entry` alone: while it is folded. */
     const keepsKeys = (entry) => shownOf(entry) === FOLDED;
+    /* Whether key event `e` would answer a folded card on the page: Enter in the empty box, a number key in the box or
+       out of every text field. It is kept from the page's own keys, the box typing the number. */
+    const answers = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
+      if (e.key === 'Enter') return !e.shiftKey && e.target === o.box && !String(o.box.value || '').trim();
+      return /^[1-9]$/.test(e.key) && (e.target === o.box || !inTextField(e.target));
+    };
     o.doc.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || !firstEntry || !firstEntry.el) return;
       const state = stateOf(first);
       if (!overBox(state)) return;
+      if (state === FOLDED && answers(e)) { e.stopImmediatePropagation(); return; }
       if (shiftTab(e) && e.target === o.box) {
         e.preventDefault();
-        const fold = firstEntry.fold;
-        (state === FOLDED && fold && !fold.hidden ? fold : firstEntry.el).focus();
+        (shiftTabTo(firstEntry.el) || firstEntry.el).focus();
         return;
       }
       if (firstEntry.el.contains(e.target) && !inTextField(e.target) && typesToBox(e) && o.box) o.box.focus();
     }, true);
-    return { sync, paint, folded, stateOf, shownOf, keepsKeys, answered: () => { answered = true; }, edited: () => { answered = false; } };
+    return { sync, paint, folded, stateOf, shownOf, keepsKeys, edited: () => { answered = false; } };
   }
 
 
-  return { FOLDED, OVER, OPENED, STATE, COVERED, BACK, TO_REQUEST, firstState, foldTo, overBox, boxWords, sitWords, typesToBox, shiftTab, create };
+  return { FOLDED, OVER, OPENED, STATE, COVERED, BACK, TO_REQUEST, firstState, foldTo, overBox, boxWords, sitWords, typesToBox, shiftTab, shiftTabTo, create };
 }));
