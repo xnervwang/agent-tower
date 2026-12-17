@@ -1131,6 +1131,6 @@
   "steps": ["claude-card-states"], "looks": ["claude-card-states-01-opened-dark", "claude-card-states-02-folded-dark", "claude-card-states-03-folded-light", "claude-card-states-04-chained-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] },
   { "id": "claude-plan-states", "what": "A Claude Code conversation in plan mode with a plan request waiting: the stop button filled in the theme's button colour with its ink instead of the orange, the mode pill's own drawn plan icon (a page with a bar down its left side) instead of a codicon, and the plan's title on its line wrapped whole instead of cut with an ellipsis",
-  "steps": ["claude-plan-states"], "looks": ["claude-plan-states-01-plan-mode"], "settings": [],
-  "commands": ["agentTower.chat.newConversation"], "views": [] }
+  "steps": ["claude-plan-states"], "looks": ["claude-plan-states-01-plan-mode"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
