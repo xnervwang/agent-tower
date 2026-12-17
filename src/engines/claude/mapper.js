@@ -661,6 +661,9 @@ function failedCall(msg) {
   return m.model === '<synthetic>' && typeof msg.error === 'string' && msg.error !== '';
 }
 
+/* The words of a model call that failed in its connection: refused, reset, timed out, or with no answer. */
+const CONNECTION_FAILED = /\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)\b|\bConnection (?:refused|error|reset|closed)\b|\brequest timed out\b/i;
+
 /* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
 function errorOf(result) {
   /* A resume that found no transcript is said as Claude Code's panel says it (channel-pin.js). */
@@ -671,6 +674,9 @@ function errorOf(result) {
   if (status === 429) return { kind: 'throttled', message: words };
   if (/prompt is too long|context (?:length|window)|too many tokens/i.test(words)) return { kind: 'contextTooLong', message: words };
   if (status === 400 || status === 404 || status === 422) return { kind: 'badRequest', message: words };
+  /* A call that never reached the provider or got no answer from it may pass when sent again, as Claude Code's panel
+     offers Try again for a failure of the connection ("Connection refused" is not the model refusing). */
+  if (!status && CONNECTION_FAILED.test(words)) return { kind: 'unavailable', message: words };
   if (/refus/i.test(words)) return { kind: 'refused', message: words };
   return { kind: 'unavailable', message: words };
 }
