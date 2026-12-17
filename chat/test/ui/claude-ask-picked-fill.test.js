@@ -188,23 +188,25 @@ test('a pick that does not go on is not marked: on the last question, of Other, 
   assert.deepEqual(c.tick(), [], 'and none of them goes on');
 });
 
-test('a second pick in the 300 ms moves the mark to it', () => {
+test('a second pick in the 300 ms is the answer, the mark and the wait staying with the first', () => {
   const c = card();
   c.pick(0, 'Tea');
   c.pick(0, 'Coffee');
-  assert.deepEqual(c.marked(), ['0:Coffee']);
-  assert.deepEqual(c.tick(), [300], 'one wait, the second pick\'s');
+  assert.deepEqual(c.marked(), ['0:Tea'], 'the mark stays on the first pick');
+  assert.deepEqual(c.tick(), [300], 'one wait, the first pick\'s');
   assert.deepEqual(c.marked(), []);
   assert.equal(c.shown(), 1);
 });
 
-test('the mark goes when another question is shown in the 300 ms, by its header or by Next question', () => {
+test('a header shown in the 300 ms keeps the wait, which then goes on from the question picked; Next question ends it', () => {
   const c = card();
   c.pick(0, 'Coffee');
   c.header(2);
-  assert.deepEqual(c.marked(), [], 'by a header');
+  assert.equal(c.shown(), 2, 'the header\'s question shows');
+  assert.deepEqual(c.marked(), ['0:Coffee'], 'the mark kept on the question picked');
+  assert.deepEqual(c.tick(), [300], 'the wait runs on');
+  assert.deepEqual([c.shown(), c.marked()], [1, []], 'and goes on to the question after the one picked');
   c.header(0);
-  assert.deepEqual(c.marked(), [], 'and is not back on the question picked');
   c.pick(0, 'Tea');
   c.entry.showQuestion(c.entry.nextQuestion());
   assert.deepEqual(c.marked(), [], 'by Next question');

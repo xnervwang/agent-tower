@@ -28,6 +28,10 @@
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
+const SP = require('./screen-px');
+/* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
+let PX = 1;
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'dark'], ['light', 'Default Light Modern', 'light'], ['hc', 'Default High Contrast', 'high-contrast']]);
@@ -95,11 +99,15 @@ function readFocus() {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+const near = (a, b) => SP.near(a, b, PX);
+/* Whether outline `r` ({ style, width, offset }) is `style`, `w` pixels wide and `w` pixels inside the box, as a window
+   that may be zoomed out draws it (an edge of whole screen pixels, screen-px.js). */
+const ringOf = (r, style, w) => !!r && r.style === style && SP.isEdge(r.width, w, PX) && parseFloat(r.offset) < 0 && SP.isEdge(-parseFloat(r.offset), w, PX);
 
 /* t: { page, call, check, shot, until, frameWith, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, frameWith, folder, root } = t;
+  PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -140,7 +148,7 @@ async function run(t) {
       await theme(idOf);
       await when((x) => x.theme === kind);
       await shut();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       /* The keyboard's focus on the button: from the stop before it with Tab. */
       await f.focus('#model');
       await page.keyboard.press('Shift+Tab');
@@ -156,10 +164,10 @@ async function run(t) {
       check(!!o.lit && o.lit.kind === 'model' && o.lit.current && o.pill.ad === o.checkedId && o.lit.role === 'option',
         `(${name}) the checked model the lit row, which the button names`, { lit: o.lit, ad: o.pill.ad, checked: o.checkedId });
       const hc = name === 'hc';
-      const keyRing = (r) => !!r && r.style === 'solid' && r.width === (hc ? '2px' : '1px') && r.offset === (hc ? '-2px' : '-1px') && same(r.ink, want.accent);
+      const keyRing = (r) => ringOf(r, 'solid', hc ? 2 : 1) && same(r.ink, want.accent);
       check(keyRing(o.lit.ring) && same(o.lit.bg, want.lit),
         `(${name}) the lit row on the list's fill inside the focus's ring ${hc ? '2px wide, 2px' : '1px'} inside it, as the panel's`, { ring: o.lit.ring, bg: o.lit.bg, want });
-      check(!!o.pill.ring && (hc ? o.pill.ring.style === 'dashed' && o.pill.ring.width === '1px' && o.pill.ring.offset === '-1px' && same(o.pill.ring.ink, want.accent) : o.pill.ring.style === 'none'),
+      check(!!o.pill.ring && (hc ? ringOf(o.pill.ring, 'dashed', 1) && same(o.pill.ring.ink, want.accent) : o.pill.ring.style === 'none'),
         `(${name}) the model button no ring of its own${hc ? ' but a dashed one of the focus colour' : ''}, the lit row showing its focus`, o.pill.ring);
       const e = await litBy('ArrowDown', (l) => l.kind === 'effort');
       check(!!e && e.lit.role === 'option' && /^Effort \(Medium\)$/.test(e.lit.words) && e.lit.inList && e.pill.ad === e.lit.id && e.keys === 'model' && e.open,
@@ -207,11 +215,11 @@ async function run(t) {
     check(!!gone && !gone.open && !!out && gone.keys === out && !gone.pill.ad, `and Tab from the slider on to the stop after the model button (${out}), the menu closing`, gone || await read());
 
     // MF3. Opened with a click: no ring till a key; Tab, Shift+Tab back to the button with the menu open, again out.
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     await f.click('#model');
     const clicked = await when((x) => x.open && !!x.lit);
     check(!!clicked && clicked.keys === 'model' && clicked.lit.ring.style === 'none', 'a click opens the menu, the button keeping the keys, and no ring round the lit row until a key moves it', clicked || await read());
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     await page.keyboard.press('ArrowUp');
     const keyed = await when((x) => !!x.lit && x.lit.ring.style === 'solid');
     check(!!keyed && same(keyed.lit.ring.ink, accent), 'Up lights the row before it, ringed', keyed || await read());
@@ -237,7 +245,7 @@ async function run(t) {
     if (check(!!o, 'New Conversation opens an OpenCode page', oid)) {
       const ready = await until(async () => (await o.evaluate(() => (document.querySelector('#model .model-effort') || {}).textContent || '')) || null, 30000, 300);
       check(!!ready, 'the OpenCode page\'s model button names an effort', await o.evaluate(() => (document.querySelector('#model') || {}).textContent));
-      await page.mouse.move(2, 2);
+      await pointerAway(page, o, until);
       await o.click('#model');
       const op = await when((x) => x.open && !!x.lit, o);
       check(!!op && op.keys === 'filter' && op.holder.role === 'combobox' && op.holder.controls === 'modelList' && op.holder.ad === op.lit.id && op.pill.role !== 'combobox',

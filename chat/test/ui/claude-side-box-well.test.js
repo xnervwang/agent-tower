@@ -11,11 +11,13 @@
  * light theme's side bar a command's box on that well too, the editor's background, inside the page's thin line; in a
  * tab the faint fill of a box there; in the side bar of a page with a ground, the editor's or the side bar's
  * background standing in for the page's or both on the other side of the theme's kind, the page's well of
- * media/chat.css; elsewhere what they had. A code block's copy button has no fill, no edge and the
- * quiet ink at rest, the page's well over the page while the block is pointed at (the block's own fill in a high
- * contrast theme), a control's fill and the text colour under the pointer, and stays so pressed. A Codex page keeps
- * its own fills and copy button. On every page no line parts a command from what it printed but in a high contrast
- * theme.
+ * media/chat.css; in a high contrast theme a command's box on the page's well, which is nothing there; elsewhere what
+ * they had. A code block's copy button has no fill, no edge and the quiet ink at rest, the page's well over the page
+ * while the block is pointed at (the block's own fill in a high contrast theme), a control's fill and the text colour
+ * under the pointer, and stays so pressed. A Codex page keeps its own fills and copy button. On a Claude Code or
+ * OpenCode page the box's divider parts a longer command from what it printed (media/claude-row-look.css, which also
+ * takes it away under a command of one row outside a high contrast theme); on a Codex page no line does but in a high
+ * contrast theme.
  *
  * Worked out from the page's sheets alone, in the order the page loads them: which of their rules for each property of
  * these elements hold for the page's root and body, the more specific over the less and the later over the earlier.
@@ -41,7 +43,7 @@ const TAILS = Object.freeze({
   bash: ['.tool-body', '.tool.cc-shell > .tool-body'],
   change: ['.tool-body', '.tool-body:has(> .tool-diff.cc-row:not([hidden]))'],
   code: ['.md pre'],
-  line: ['.tool-row + .tool-row', '.tool.cc-shell .tool-row + .tool-row'],
+  line: ['.tool-row + .tool-row', '.tool.cc-shell .tool-row + .tool-row', '.tool.cc-shell > .tool-body > .tool-row + .tool-row'],
   copy: COPY,
   copyBlock: COPY_BLOCK,
   copyPointed: COPY_POINTED,
@@ -141,14 +143,14 @@ test('in a dark side bar a command\'s box and a code block are the page\'s well,
   assert.equal(of(look, 'body:not([data-agent="Codex"])')['--cc-well'], '#00000042', 'the dark well');
 });
 
-test("a light side bar's code block, a tab and a high contrast theme keep what they had", () => {
+test("a light side bar's code block and a tab keep what they had; in a high contrast theme a command's box is the page's well, which is nothing there", () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     assert.equal(fillOf('code', { place: 'sidebar', classes: KINDS.light, agent }), 'var(--vscode-editor-background)', `${agent}, light, code`);
     for (const k of ['light', 'dark']) {
       for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'tab', classes: KINDS[k], agent }), 'var(--tab-well)', `${agent}, ${k}, tab, ${kind}`);
     }
     for (const place of ['sidebar', 'tab']) {
-      assert.equal(fillOf('bash', { place, classes: KINDS.hc, agent }), 'var(--vscode-editor-background)', `${agent}, hc, ${place}, a command`);
+      assert.equal(fillOf('bash', { place, classes: KINDS.hc, agent }), WELL, `${agent}, hc, ${place}, a command`);
       assert.equal(fillOf('code', { place, classes: KINDS.hc, agent }), OWN.code, `${agent}, hc, ${place}, code`);
     }
   }
@@ -196,14 +198,16 @@ test("in a light side bar a command's box is the page's well, the editor's backg
   assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent: 'Codex' }), OWN.bash, 'Codex');
 });
 
-test('no line parts a command from what it printed, but in a high contrast theme, on every page', () => {
+test('on a Claude Code or OpenCode page the box\'s divider parts a longer command from what it printed; on a Codex page no line does, but in a high contrast theme', () => {
   const LINE = '1px solid var(--at-box-border)';
+  const DIVIDER = '1px solid var(--cc-box-divider)';
   for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
+    const drawn = agent !== 'Codex';
     for (const place of ['sidebar', 'tab']) {
-      for (const k of ['light', 'dark']) assert.equal(valueOf('line', 'border-top', { place, classes: KINDS[k], agent }), 'none', `${agent}, ${k}, ${place}`);
-      assert.equal(valueOf('line', 'border-top', { place, classes: KINDS.hc, agent }), LINE, `${agent}, hc, ${place}`);
+      for (const k of ['light', 'dark']) assert.equal(valueOf('line', 'border-top', { place, classes: KINDS[k], agent }), drawn ? DIVIDER : 'none', `${agent}, ${k}, ${place}`);
+      assert.equal(valueOf('line', 'border-top', { place, classes: KINDS.hc, agent }), drawn ? DIVIDER : LINE, `${agent}, hc, ${place}`);
     }
-    assert.equal(valueOf('line', 'border-top', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'editor' }), 'none', `${agent}, a ground`);
+    assert.equal(valueOf('line', 'border-top', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'editor' }), drawn ? DIVIDER : 'none', `${agent}, a ground`);
   }
 });
 

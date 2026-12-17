@@ -55,7 +55,8 @@
  * The page asks which paths in a reply are files ('checkPaths' { paths }, at most MAX_PATHS at a time) and
  * links those ('paths' { results: [{ path, ok }] }). A relative path counts only inside a workspace folder or the
  * conversation's folder, an absolute one anywhere; answers are kept for a while in FILE_CACHE, which the paths listed in
- * `fresh` skip. 'openFile' { path, line } opens one beside the chat, at that line, after checking it again.
+ * `fresh` skip. 'openFile' { path, line } opens one beside the chat, at that line, after checking it again; an Edit's
+ * row on a Claude Code page adds `searchText`, the call's new text, which is selected there (claude-edit-search.js).
  *   visibleModels  (list, current) => src/host/models.js visibleModels
  *   connectProvider   opens OpenCode's sign-in for a model provider; the model list offers it (reloadModels() lists
  *              the models again afterwards)
@@ -174,6 +175,7 @@ const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
+const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
@@ -329,6 +331,7 @@ const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
+const editSearch = require('../host/claude-edit-search');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent, asChangedParts, partWraps } = require('../host/open-content');
@@ -589,7 +592,7 @@ function decideChange(thread, accept) {
      Claude Code's card does (media/claude-request-card.js reviewOf). */
   const total = createReview(v.review.before, v.review.proposal).changes().length;
   const rejected = Math.max(0, total - v.review.changes().length);
-  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text) : null });
+  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text, v.panel.state && v.panel.state.engine) : null });
   const done = v.review.done();
   if (done) say(done, 5000);
   return '';
@@ -1049,7 +1052,10 @@ class ChatPanel {
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
+       same buttons, its title a heading. */
+    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
+      : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -1918,7 +1924,7 @@ ${files.scripts}
   delivered(text) {
     if (this.disposed) return;
     const t = String(text || '');
-    if (t.trim() && this.state.status !== 'idle') this.dispatch({ type: 'ui.queued', text: t });
+    if (t.trim() && vm.runs(this.state)) this.dispatch({ type: 'ui.queued', text: t });
   }
 
   postPermissionMode() {
@@ -2438,7 +2444,8 @@ ${files.scripts}
     if (typeof text === 'string' && text.trim()) this.post({ type: 'askAbout', text: text.slice(0, 20000) });
   }
 
-  async openFile(ref, line, col) {
+  /* `searchText`, from an Edit's row on a Claude Code page, is selected where the file holds it (claude-edit-search.js). */
+  async openFile(ref, line, col, searchText = '') {
     if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
     /* A file not there, also one a call waiting for its answer is to write, is said so as the Claude Code panel says it
@@ -2451,6 +2458,7 @@ ${files.scripts}
     const { Uri, Range, ViewColumn, commands } = this.vscode;
     const options = { preview: true };
     if (ViewColumn) options.viewColumn = ViewColumn.Beside;
+    if (searchText) return editSearch.openAt(this.vscode, Uri.file(file), options, searchText, () => commands.executeCommand('vscode.open', Uri.file(file), options));
     if (line > 0 && typeof Range === 'function') {
       const c = col > 0 ? col - 1 : 0;
       options.selection = new Range(line - 1, c, line - 1, c);
@@ -2764,7 +2772,8 @@ ${files.scripts}
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
-        const queued = this.state.status !== 'idle';
+        /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
+        const queued = vm.runs(this.state);
         if (queued) {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         } else {
@@ -2935,9 +2944,10 @@ ${files.scripts}
       case 'image': {
         const id = String(msg.id || '').slice(0, 40);
         const src = String(msg.src || '').slice(0, 4096);
-        /* A picture you sent (`own`) is drawn whatever agentTower.chat.replyImages says, as the agents' own panels draw it. */
+        /* A picture you sent (`own`) is drawn whatever agentTower.chat.replyImages says, as the agents' own panels draw it;
+           a Codex page reads it up to CODEX_MAX_BYTES. A reply's image is read up to MAX_BYTES on every page. */
         if (!id || !(msg.own === true ? !!this.loadImage : this.drawsImages())) break;
-        Promise.resolve().then(() => this.loadImage(src, this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
+        Promise.resolve().then(() => this.loadImage(src, msg.own === true && this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
           (r) => this.post(r && r.ok ? { type: 'image', id, ok: true, dataUrl: r.dataUrl } : { type: 'image', id, ok: false, reason: (r && r.reason) || 'The image could not be read.' }),
           (err) => this.post({ type: 'image', id, ok: false, reason: (err && err.message) || String(err) }));
         break;
@@ -2970,7 +2980,7 @@ ${files.scripts}
         const line = Math.floor(Number(msg.line)) || 0;
         const col = Math.floor(Number(msg.col)) || 0;
         if (msg.transcript === true) { this.openTranscript(String(msg.path || '')).catch((err) => this.showError(err)); break; }
-        this.openFile(fileRef(msg.path), line, col).catch((err) => this.showError(err));
+        this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine)).catch((err) => this.showError(err));
         break;
       }
       case 'setFocusView':
@@ -3102,6 +3112,19 @@ ${files.scripts}
         const answer = (r) => this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' && r ? r : 'failed' });
         if (typeof this.conversation.runInBackground !== 'function') { answer('notFound'); break; }
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then(answer, () => answer('failed'));
+        break;
+      }
+      /* What a Claude Code command running in the foreground has printed so far, which the page shows under its card
+         while it runs (media/claude-live-box.js), as Claude Code's own panel does: { type: 'commandOutput', toolId,
+         output, totalBytes, truncated }, or with `failed` when the conversation has nothing to say. */
+      case 'commandOutput': {
+        const toolId = String(msg.toolId || '').slice(0, 200);
+        if (!toolId) break;
+        const answer = (r) => this.post(r && typeof r.output === 'string'
+          ? { type: 'commandOutput', toolId, output: r.output, totalBytes: Number(r.totalBytes) || 0, truncated: r.truncated === true }
+          : { type: 'commandOutput', toolId, failed: true });
+        if (typeof this.conversation.commandOutput !== 'function') { answer(null); break; }
+        Promise.resolve().then(() => this.conversation.commandOutput(toolId)).then(answer, () => answer(null));
         break;
       }
       case 'openToolDiff':
@@ -3452,7 +3475,10 @@ ${files.scripts}
     const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
     let now = null;
     if (file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
-    const sides = toolDiffSides(item, now);
+    /* A call whose request still waits, as a Claude Code page's row has Open diff then (claude-row-waits.js), opens
+       that request's change. */
+    const ask = item.permissionItem ? this.state.items.find((it) => it.id === item.permissionItem && it.kind === 'permission') : null;
+    const sides = toolDiffSides(item, now, ask && this.state.diffs ? this.state.diffs[ask.requestId] || null : null);
     if (!sides || this.disposed) return;
     const { Uri, commands } = this.vscode;
     const name = path.basename(file || 'file') || 'file';
@@ -3480,7 +3506,8 @@ ${files.scripts}
   }
 
   /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab
-     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js). */
+     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js); on a Claude
+     Code page the tab is labelled so alone, as the panel's new look labels it (open-content.js `named`). */
   async openToolText(itemId) {
     const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
     if (!item) return;
@@ -3488,7 +3515,7 @@ ${files.scripts}
     let now = null;
     if (readsFile(item) && file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
     const open = writeText(item, now);
-    if (open && !this.disposed) await openContent(this.vscode, open);
+    if (open && !this.disposed) await openContent(this.vscode, { ...open, named: this.state.engine === 'claude' });
   }
 
   /* Whether this page's diffs open in the groups Claude Code's panel picks (diff-group.js): a Claude Code page's and,

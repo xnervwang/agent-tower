@@ -25,6 +25,7 @@
 const path = require('path');
 const { kit, startsIn } = require('./t1-menu');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -104,7 +105,9 @@ async function run(t) {
     await trustBox.locator('.monaco-button', { hasText: label }).first().click();
     return !!await until(async () => ((await trustBox.count()) === 0) || null, 5000);
   };
-  const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: PART, features: ['claude-trust-line'], ...opts }); };
+  /* The side bar's page, once found: where the pointer goes before a picture. */
+  let view = null;
+  const picture = async (name, opts) => { await pointerAway(page, view, until); await shot(name, { part: PART, features: ['claude-trust-line'], ...opts }); };
   /* The frame of the side bar's own Claude Code page. */
   const inView = (ms) => until(async () => {
     const area = await page.locator(PART).first().boundingBox().catch(() => null);
@@ -136,6 +139,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("agentTower.chat.openSidebar"); return true;').catch(() => {});
     const asked = await boxUp(30000);
     const f = await inView(30000);
+    view = f;
     if (!check(!!asked && !!f, "opening the side bar's Claude Code page brings VS Code's box \"Trust this folder in Claude Code?\" before any message", { asked: !!asked, page: !!f })) return;
     const box = await page.evaluate(() => { const d = document.querySelector('.monaco-dialog-box'); return d ? d.innerText : ''; });
     check(/Trust folder/.test(box) && /Cancel/.test(box) && /Don’t trust/.test(box) && /Claude Code doesn’t start a session in this folder/.test(box),
@@ -145,7 +149,7 @@ async function run(t) {
       'under the box the page is the empty page, its mark and its line of words shown, as the panel\'s is then', under.welcome);
     check(!under.rows && !under.input && !under.line && !under.inLog, 'nothing in the log, nothing in the message box and no trust line yet', under);
     check(startsIn(log).length === 0, 'the program has not started', startsIn(log).length);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, f, until);
     await shot('claude-trust-line-01-asked', { features: ['claude-trust-line'],
       expect: 'VS Code\'s modal box "Trust this folder in Claude Code?" in the middle of the window, with the folder\'s path, two paragraphs about what Claude Code reads and what happens if you do not trust it, and the buttons Trust folder, Cancel and Don’t trust. Behind it, in the secondary side bar, the Claude Code page\'s empty view: the Claude Code mark and name, under it "What to do first? Ask about this codebase or we can start writing code.", and the empty message box "Ask Claude" at the bottom. No message, no reply and no line about the folder not being trusted.' });
 

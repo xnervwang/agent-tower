@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-count-lead] Write the settings and reverse big.txt.';
 const DARK = 'Default Dark Modern';
@@ -134,17 +135,17 @@ async function run(t) {
     // CL2. The rows in a dark theme, then in a light one.
     await judge(false);
     await f.evaluate(bringIn, '.env');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('count-lead-01-whole-dark', { features: ['claude-count-lead'], part: C.EDITOR,
       expect: 'In the conversation the row "Write .env" with "3 lines · +1 −2" at its right, "3 lines ·" in grey and "+1" green, "−2" red; open under it the three lines API_HOST=localhost, API_PORT=9090, LOG_LEVEL=info, numbered 1 to 3 in grey at the left, with no fill and no + or − before them. Below it the row "Write settings.txt" with "+1 −2" alone at its right and its lines changed, API_PORT=8080 and DEBUG=true removed. Not: API_PORT=8080 or DEBUG=true under the .env row, or a line count before the settings.txt counts.' });
     await f.evaluate(bringIn, 'big.txt');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('count-lead-02-rough-dark', { features: ['claude-count-lead'], part: C.EDITOR,
       expect: 'The row "Edit big.txt" with "Up to +700 −700" at its right, "Up to" in grey, "+700" green, "−700" red; open under it lines entry 1, entry 2, … removed and entry 700, entry 699, … added. Not: "+700 −700" without "Up to" before it.' });
     await theme(LIGHT);
     await judge(true);
     await f.evaluate(bringIn, '.env');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('count-lead-03-whole-light', { features: ['claude-count-lead'], part: C.EDITOR,
       expect: 'The window in a light theme. The row "Write .env" with "3 lines · +1 −2" at its right, "3 lines ·" in a mid grey, "+1" dark green and "−2" dark red; under it its three lines numbered 1 to 3 with no fill. The settings.txt row below with "+1 −2" alone. Not: API_PORT=8080 or DEBUG=true under the .env row.' });
   } finally {

@@ -1,0 +1,107 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The figure on the top edge of Claude Code's open request card, as the Claude Code panel's new look draws it
+   (claude-perch.js puts it right before the card and gives it the card's edges and its cell, --cc-cell). After
+   chat.css, whose rule for the card's place in the log it adds to. */
+
+body[data-agent="Claude Code"] {
+  --cc-clawd-eye: #20110a;
+}
+/* The panel keeps 28px between the row above its card and the card, and the strip the figure stands on adds 7px: so in
+   the log the figure's room is 35px over the card, 28px while it is not drawn, and it takes the room the card would be
+   pushed down by, held over the card as the card is held over the bar under the log. Over the message box it adds its
+   7px to the box's stack. */
+body[data-agent="Claude Code"] #log > .cc-perch {
+  position: sticky;
+  bottom: var(--cc-perch-under, 0px);
+  z-index: 5;
+  height: 35px;
+  margin-top: auto;
+  pointer-events: none;
+}
+body[data-agent="Claude Code"] #log > .cc-perch + :is(.permission, .question):not(.settled) {
+  margin-top: 0;
+}
+body[data-agent="Claude Code"] #log > .cc-perch[data-off],
+body.vscode-high-contrast[data-agent="Claude Code"] #log > .cc-perch {
+  height: 28px;
+}
+body[data-agent="Claude Code"] #dock > .cc-perch {
+  position: relative;
+  height: 7px;
+  pointer-events: none;
+}
+body[data-agent="Claude Code"] #dock > .cc-perch[data-off],
+body.vscode-high-contrast[data-agent="Claude Code"] #dock > .cc-perch {
+  display: none;
+}
+/* The strip, as wide as the card: 27px high with its foot on the card's top, fading in from above over 8px into the
+   page's background, 4px higher than that (more for a stage taller than 27px), so that what scrolls behind it does not
+   show through the figure. */
+body[data-agent="Claude Code"] .cc-perch::before {
+  content: "";
+  position: absolute;
+  left: var(--cc-perch-start, 0px);
+  right: var(--cc-perch-end, 0px);
+  bottom: 0;
+  height: calc(27px + max(4px, 9 * var(--cc-cell, 3px) - 23px));
+  background: linear-gradient(transparent, var(--at-bg) 8px);
+}
+/* The stage, 12 cells by 9, 20px in from the card's right edge with its foot on the card's top; what of the figure is
+   below its foot does not show, which is how it climbs up. */
+body[data-agent="Claude Code"] .cc-perch-stage {
+  --delay: .26s;
+  position: absolute;
+  right: calc(var(--cc-perch-end, 0px) + 20px);
+  bottom: 0;
+  width: calc(12 * var(--cc-cell, 3px));
+  height: calc(9 * var(--cc-cell, 3px));
+  overflow: hidden;
+}
+body[data-agent="Claude Code"] .cc-perch-stage[data-late] {
+  --delay: 4s;
+}
+body[data-agent="Claude Code"] .cc-perch-stage[data-cut],
+body[data-agent="Claude Code"] .cc-perch:is([data-off], .vscode-high-contrast *)::before,
+body[data-agent="Claude Code"] .cc-perch:is([data-off], .vscode-high-contrast *) > .cc-perch-stage {
+  visibility: hidden;
+}
+/* After the delay it climbs up in four steps, a quarter of its height each; then its hand goes down a cell and back,
+   twice. */
+body[data-agent="Claude Code"] .cc-perch-stage > svg {
+  display: block;
+  width: 100%;
+  fill: var(--cc-orange, #d97757);
+  animation: .24s steps(4, end) backwards cc-perch-climb;
+  animation-delay: var(--delay);
+}
+body[data-agent="Claude Code"] .cc-perch-hand {
+  animation: .36s step-end 2 cc-perch-wave;
+  animation-delay: calc(var(--delay) + .36s);
+}
+body[data-agent="Claude Code"] .cc-perch-eyes {
+  fill: var(--cc-clawd-eye);
+}
+@keyframes cc-perch-climb {
+  0% { transform: translateY(100%); }
+}
+@keyframes cc-perch-wave {
+  50% { transform: translateY(1px); }
+}
+/* With motion reduced it shows whole after the delay, and its hand stays. */
+@media (prefers-reduced-motion: reduce) {
+  body[data-agent="Claude Code"] .cc-perch-hand {
+    animation: none;
+  }
+  body[data-agent="Claude Code"] .cc-perch-stage > svg {
+    animation-duration: 0s;
+  }
+}
+body[data-agent="Claude Code"] .cc-perch-stage:is([data-still], .vscode-reduce-motion *) .cc-perch-hand {
+  animation: none;
+}
+body[data-agent="Claude Code"] .cc-perch-stage:is([data-still], .vscode-reduce-motion *) > svg {
+  animation-duration: 0s;
+}

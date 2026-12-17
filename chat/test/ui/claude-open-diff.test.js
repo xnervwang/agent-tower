@@ -89,6 +89,36 @@ for (const [engine, agent] of [['claude', 'Claude Code'], ['opencode', 'OpenCode
   });
 }
 
+/* A Claude Code turn of one Edit whose request is answered with `decision`, then the call's result `result`: the call's
+   item at the end. */
+function editEnded(decision, result) {
+  const input = { file_path: '/w/rates.py', old_string: 'RATE = 1', new_string: 'RATE = 10' };
+  const events = [
+    { type: 'ui.agent', engine: 'claude' },
+    { type: 'turnStart', turnId: 't1', at: T },
+    { type: 'toolCall', id: 'c1', name: 'Edit', input, at: T + 1 },
+    { type: 'permission', requestId: 'r1', toolId: 'c1', request: { kind: 'edit', tool: 'Edit', title: 'Allow Edit?', path: '/w/rates.py' }, at: T + 2 },
+    { type: 'permissionSettled', requestId: 'r1', decision, at: T + 3 },
+    { type: 'toolResult', id: 'c1', at: T + 4, ...result },
+  ];
+  return vm.reduceAll(events, vm.initialState(), T + 10).items.find((i) => i.kind === 'tool');
+}
+const DECLINED_TEXT = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
+
+test("on a Claude Code page an edit you declined or stopped keeps Open diff, as the panel's row of it does; one that failed has none", () => {
+  const declined = editEnded('deny', { isError: true, content: DECLINED_TEXT });
+  assert.equal(declined.state, 'error', 'the call ended in an error');
+  assert.equal(P.outcomeOf('Claude Code', declined).label, 'Declined');
+  assert.equal(P.opensDiff(declined, 'Claude Code'), true, 'Open diff on the Declined row');
+  assert.equal(P.opensDiff(declined, 'Codex'), false, "Codex's page has none");
+  const stopped = editEnded('allow', { isError: true, content: 'Stopped', outcome: 'interrupted' });
+  assert.equal(P.outcomeOf('Claude Code', stopped).label, 'Stopped');
+  assert.equal(P.opensDiff(stopped, 'Claude Code'), true, 'Open diff on the Stopped row');
+  const failed = editEnded('allow', { isError: true, content: 'String to replace not found in file.' });
+  assert.equal(P.outcomeOf('Claude Code', failed), null);
+  assert.equal(P.opensDiff(failed, 'Claude Code'), false, 'an edit that failed changed nothing');
+});
+
 test('the sheet comes after claude-row-look.css, whose placing of the button it adds to, and is for a Claude Code or OpenCode page only', () => {
   assert.ok(at('claude-open-diff.css') > at('claude-row-look.css') && at('claude-row-look.css') >= 0);
   for (const r of RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE), s);

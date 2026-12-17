@@ -19,6 +19,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = 'Reply with the single word ready.';
@@ -104,7 +105,7 @@ async function run(t) {
     /* Opens dialog `name` as a person does (the host's claudeChromeOpen for Claude in Chrome); its reading once its
        head is drawn, or null. */
     const open = async (name, title) => {
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       if (name === 'status' || name === 'slash') {
         await f.fill('#input', name === 'status' ? '/status' : '/help');
         await f.press('#input', 'Enter');

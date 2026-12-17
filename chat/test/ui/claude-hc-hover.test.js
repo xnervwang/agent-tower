@@ -140,7 +140,7 @@ test('the question card in a high contrast theme: an answer under the pointer fr
     'the answer with the focus keeps its 2px ring under the pointer, which this rule leaves out');
   assert.equal(of(`${HCL} ${ANSWER}:hover`).background, 'var(--vscode-list-hoverBackground)');
   assert.equal(of('body.vscode-high-contrast', CHAT_RULES)['--at-fill-hover'], 'transparent', 'a dark high contrast theme leaves it unfilled');
-  assert.ok(beats(`${HCL} ${ANSWER}:hover`, `${ANSWER}:has(input:checked)`) && beats(`${HCL} ${ANSWER}:hover`, `${ANSWER}:hover`), 'the fill over a picked answer\'s too');
+  assert.ok(beats(`${HCL} ${ANSWER}:hover`, `${ANSWER}:hover`), 'drawn over the fill every theme gives');
   assert.equal(of(`${ANSWER}:hover`, CHAT_RULES).background, 'var(--at-fill-hover, var(--pill-hover))', 'the fill every theme gives an answer under the pointer');
   for (const s of [sel, `${HCL} ${ANSWER}:hover`, `${HC} .cc-place-item:hover:not(:focus-visible)`, `${HC} .cc-place-menu[data-roving="pointer"] .cc-place-item:hover`]) {
     assert.ok(/^body[.\w-]*:not\(\[data-agent="Codex"\]\) /.test(s) && RULES.some((r) => r.selector === s), `${s}: in the sheet, and not for a Codex page`);

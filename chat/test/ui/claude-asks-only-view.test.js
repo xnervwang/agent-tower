@@ -200,7 +200,8 @@ test('a card with a command and one without follow the log as it gains and loses
   p.flush();
   assert.equal(viewOn(withCommand.card), '723px', 'the command card, before the first message');
   assert.equal(viewOn(without.card), '723px', 'the card without a command');
-  /* The log and its queue are watched for rows, by each script; nothing else is. */
+  /* The log and its queue are watched for rows, by each script (its request cards too, for being answered, which these
+     stand-in nodes are not taken for: claude-ask-first-welcome.test.js). */
   const live = p.watches.filter((w) => !w.off);
   assert.ok(live.length >= 2);
   for (const w of live) assert.deepEqual(w.targets, [[p.ids.log, { childList: true }], [p.ids.queued, { childList: true }]]);

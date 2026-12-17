@@ -24,6 +24,7 @@ const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
@@ -145,7 +146,7 @@ async function run(t) {
       }
       await f.fill('#input', '');
       check(await shut('slash'), `(${name}) the command menu closes once the box is empty or Escape is pressed`);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
     }
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
