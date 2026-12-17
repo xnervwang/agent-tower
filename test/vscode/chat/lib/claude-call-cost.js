@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { READ, EDIT, WRITE, END } = require('../helper/stand-in-turns/claude-call-cost');
+const { widthTo } = require('./editor-room');
 
 const WIDTHS = Object.freeze([346, 393]);
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
@@ -128,27 +129,12 @@ async function run(t) {
   const c = await common.open(t, 'call-cost', { CLAUDE_STAND_IN_PROFILE: PROFILE });
   if (!c) return;
   try {
-    /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it. */
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
+    /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it; laid out
+       once the layout under the page is done (lib/editor-room.js). */
     const sizeTo = async (px) => {
-      let share = area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        const was = await frameWidth();
-        await layout(share);
-        /* Laid out once the frame has its new width and the page inside it has taken it. */
-        w = await until(async () => {
-          await c.again(5000);
-          const fw = await frameWidth();
-          const iw = c.f ? await c.f.evaluate(() => innerWidth) : 0;
-          return fw && iw === fw && (fw !== was || Math.abs(fw - px) <= 1) ? iw : null;
-        }, 15000, 100) || (c.f ? await c.f.evaluate(() => innerWidth) : 0);
-        if (!w || Math.abs(w - px) <= 1) break;
-        share = Math.min(0.8, Math.max(0.15, share * px / w));
-      }
-      return w;
+      const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });
+      await c.again(5000);
+      return sized.width;
     };
     const tag = (s) => (document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark') === s;
     const lineOf = (tool, name) => c.f.evaluate(([a, b]) => window.__readCallLine(a, b), [tool, name]);

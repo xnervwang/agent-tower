@@ -19,7 +19,8 @@
  *              message started an earlier turn is not told of it
  *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since;
  *              one that ran a turn while its background work was counted running, as for a notice its engine gave it of
- *              that work, counts as `done`
+ *              that work, counts as `done`, and so does one that runs a turn after the change was made and before it is
+ *              sent: the turn's end takes its place, and one still in that turn when the notice is due waits for its end
  *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user, no background work and nothing
  *              of its own to wake it (`alarm`), timed from the stop or, for one stopped when first seen, from when it was
  *              last active, whether it was managed then or ticked later: its lead only, once per stop, counted as told
@@ -308,6 +309,11 @@ function create(deps) {
     return { rows, upTo };
   };
 
+  /* Whether supervisor `s` holds an `unwoken` change of conversation `k`, made before a turn of `k` that ended now
+     (`what` 'done'): that turn saw how its background work ended, so `s` is told of the turn in its place, whoever
+     started it. */
+  const owesTurn = (s, k, what) => what === 'done' && (pending.get(s) || []).some((x) => x.id === k && x.what === 'unwoken');
+
   /* One pass: works out what changed and sends the notices that are due. Resolves to the supervisors it sent to. */
   async function pass() {
     const at = now();
@@ -352,7 +358,7 @@ function create(deps) {
               const first = (typed.text.split(/\r?\n/).find((l) => l.trim()) || '').replace(/\s+/g, ' ').trim();
               out.push(Object.assign({ id: k, what: 'typed', said: first.length > MAX_SAID ? first.slice(0, MAX_SAID) + '...' : first },
                 p.brief && p.brief.at >= typed.at ? { status: p.brief.status } : { reply: replyOf(c.plan, since - 60000) }));
-            } else if ((by.s === s && !userTyped) || waited.has(k)) {
+            } else if ((by.s === s && !userTyped) || waited.has(k) || owesTurn(s, k, what)) {
               out.push(Object.assign({ id: k, what }, what === 'done' ? said : {}));
             }
           }
@@ -428,8 +434,12 @@ function create(deps) {
       if (!t[s] || !deps.actsFor(s)) { pending.delete(s); continue; }
       const me = byKey.get(s);
       if (!me || !me.open || at - (sentAt.get(s) || 0) < GAP_MS) continue;
+      /* An `unwoken` change of a conversation in a turn now no longer holds: it waits for that turn's end, which takes its
+         place (owesTurn). */
+      const inTurn = items.filter((c) => c.what === 'unwoken' && after.get(c.id) === 'working');
+      const due = items.filter((c) => !inTurn.includes(c));
       const mine = toldOf(s), given = loadGiven(), giving = [], names = {}, details = {}, asks = {};
-      for (const c of items) {
+      for (const c of due) {
         const conv = byKey.get(c.id);
         if (!conv || details[c.id]) continue;
         names[c.id] = conv.title || '';
@@ -464,8 +474,9 @@ function create(deps) {
         }
         details[c.id] = { state: word, doing: p.doing, asks: own, waitingOn, held };
       }
-      const shown = items.filter((c) => c.what !== 'question' || (details[c.id] && details[c.id].asks.length));
+      const shown = due.filter((c) => c.what !== 'question' || (details[c.id] && details[c.id].asks.length));
       pending.delete(s);
+      if (inTurn.length) pending.set(s, inTurn);
       if (!shown.length) continue;
       sentAt.set(s, at);
       const text = table.noticeText(shown, names, details, { tools: keys.isOther(s) });

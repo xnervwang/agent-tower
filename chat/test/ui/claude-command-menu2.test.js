@@ -30,7 +30,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const how = { agentName: 'Claude Code' };
-const AGENT = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context' }, { name: 'clear', description: 'Clear conversation history and free up context' }];
+const AGENT = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context' }, { name: 'clear', description: 'Clear conversation history and free up context', aliases: ['reset'] }];
 const PAGE = [{ name: 'new', description: 'Start a new Claude Code conversation' }, { name: 'history', description: 'Open another conversation of this folder', aliases: ['resume', 'continue'] },
   { name: 'rewind', description: 'Go back to before one of your messages', over: true }, { name: 'bookmarks', description: 'Show your bookmarked responses', over: true },
   { name: 'export', description: 'Save this conversation as Markdown', over: true }];
@@ -38,25 +38,25 @@ const CLEAR = { name: 'clear', description: 'Start a new session', icon: 'clear-
 
 /* ---------- Clear session ---------- */
 
-test('Clear session comes under Session after Export session, with Start a new session beside it, once the host offers it, and the program\'s /clear under Slash commands', () => {
+test('Clear session comes under Session after Export session, with Start a new session beside it, once the host offers it, beside the program\'s /clear', () => {
   const session = (page, q = '') => C.slashItems(AGENT, page, q, how).filter((c) => c.section === 'Session').map((c) => [c.label, c.note || '']);
   assert.deepEqual(session(PAGE), [['Rewind', 'Code and conversation'], ['Bookmarks', 'Saved responses'], ['Export session', 'Copy or save as text']], 'none while the host offers none');
   assert.deepEqual(session(PAGE.concat([CLEAR])), [['Rewind', 'Code and conversation'], ['Bookmarks', 'Saved responses'], ['Export session', 'Copy or save as text'], ['Clear session', 'Start a new session']]);
+  /* As the panel lists /clear typed: the program's /clear first, typed in full, then Clear session; either runs the
+     page's (the program's /clear sent is taken by chat.js bareOver). */
   const typed = C.slashItems(AGENT, PAGE.concat([CLEAR]), 'clear', how);
-  assert.deepEqual([typed[0].section, typed[0].name, typed[0].page], ['Slash Commands', 'clear', true], "the program's /clear first, as the panel lists it");
-  assert.deepEqual(typed.filter((c) => c.section === 'Session').map((c) => c.label), ['Clear session'], 'then Clear session, under Session after the Slash commands');
-  assert.equal(typed[0].description, AGENT[1].description, "in the program's words");
-  assert.equal(typed.some((c) => c.name === 'clear' && !c.page), false, "both run the page's clear, which stands in for the program's");
-  assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'clear', moved: false }), { pick: 0 }, '/clear and Enter runs it here');
+  assert.deepEqual(typed.filter((c) => c.name === 'clear').map((c) => [c.section, c.label || `/${c.name}`, c.page]), [['Slash Commands', '/clear', false], ['Session', 'Clear session', true]]);
+  assert.equal(typed[0].name, 'clear');
+  assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'clear', moved: false }), { pick: typed.findIndex((c) => c.label === 'Clear session') }, '/clear and Enter with no row lit runs Clear session here');
   assert.equal(session(PAGE.concat([CLEAR])).some(([label]) => label === 'New session'), false, 'New session still waits for words');
   assert.ok(session(PAGE.concat([CLEAR]), 'new').some(([label]) => label === 'New session'));
 });
 
-test('/reset finds the program\'s /clear, written /clear (reset), lit first, and Enter runs it, as the program names its /clear reset too', () => {
+test('/reset finds the program\'s /clear, lit first, as the program names it reset too; Clear session is not found by it, and /reset typed in full runs it', () => {
   const typed = C.slashItems(AGENT, PAGE.concat([{ ...CLEAR, aliases: ['reset'] }]), 'reset', how);
-  assert.deepEqual(typed[0] && [typed[0].section, typed[0].name, typed[0].aliasTyped, typed[0].page], ['Slash Commands', 'clear', 'reset', true]);
-  assert.equal(typed.some((c) => c.label === 'Clear session'), false, 'Clear session is found by its own names alone, as the panel\'s');
-  assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'reset', moved: false }), { pick: 0 });
+  assert.deepEqual(typed.map((c) => [c.section, c.label || `/${c.name}`, c.page]), [['Slash Commands', '/clear', false]]);
+  assert.equal(C.slashLit(typed, 'reset', how), true);
+  assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'reset', moved: false }), { send: true }, 'sent, the page runs Clear session (chat.js bareOver)');
 });
 
 test("an OpenCode page's /clear stays its own slash command, and a Codex page lists no Clear session", () => {

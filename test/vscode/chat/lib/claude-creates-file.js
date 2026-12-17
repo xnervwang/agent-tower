@@ -24,6 +24,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { CREATES, folderAsked } = require('../helper/stand-in-turns/claude-creates-file');
 const SP = require('./screen-px');
+const room = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-creates-file] Create the two notes files.';
@@ -86,7 +87,6 @@ async function run(t) {
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const log = path.join(root, 'claude-creates-file.jsonl');
   let id = '';
   try {
@@ -98,20 +98,9 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
-    /* The chat's group the share of the editor area that leaves its page `want` pixels wide, an empty group beside it. */
-    const widthTo = async (want) => {
-      const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-      let share = area > 0 ? Math.min(0.85, Math.max(0.12, want / area)) : 0.3;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        await layout(share);
-        w = await until(async () => { const x = await f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await f.evaluate(() => innerWidth);
-        if (Math.abs(w - want) <= 1) break;
-        share = Math.min(0.85, Math.max(0.12, share * want / w));
-      }
-      await sleep(400);
-      return w;
-    };
+    /* The chat's group the share of the editor area that leaves its page `want` pixels wide, an empty group beside it;
+       the page's width once the layout under it is done (lib/editor-room.js). */
+    const widthTo = async (want) => (await room.widthTo(t, f, want, { most: 0.85, least: 0.12 })).width;
     const inTheme = async (idOf, kind) => {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);

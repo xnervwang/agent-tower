@@ -18,8 +18,11 @@
  * written as the tabs were at that last change, so that a tab closed just before is not taken for one VS Code dropped
  * and opened again by the next start. At start it is read before anything writes it: a conversation in it that has no chat tab now, is not the one
  * the sidebar shows, is not held by another window and is not left out by the caller gets its tab again, in the column
- * it had, without taking the focus. The tabs that were in front of their groups open last, so that each is in front
- * again. Only then does this window's record start to be written. Each tab's agent goes with it, for the words that
+ * it had, without taking the focus. The tabs that were in front of their groups open first, each in front of its group
+ * again; the others open behind them, each before the next one recorded after it in its group, as VS Code restores a
+ * tab behind another: with no page until it is shown, so that a reply nobody has looked at stays unread. A tab opened
+ * behind into an empty group would be put in front there instead, which is why the front tabs go first. Only then does
+ * this window's record start to be written. Each tab's agent goes with it, for the words that
  * name the tabs opened again: one whose agent this window does not know yet, as a tab not shown since the start, keeps
  * the one recorded.
  *
@@ -33,7 +36,9 @@
  *   shown(sessionId)      optional: true when this window shows the conversation outside a tab (the sidebar)
  *   elsewhere(sessionId)  optional: true when another window holds the conversation
  *   skip(sessionId)       optional: true for a conversation not to open again (a temporary one)
- *   reopen(tab)           Promise: opens a chat tab of `tab` without taking the focus
+ *   reopen(tab, { later }) Promise: opens a chat tab of `tab` without taking the focus: in front of its group when
+ *                         `tab.active`, else behind the tab in front, before the first chat tab of a conversation in
+ *                         `later` (the ones recorded after it in its group), or last when there is none
  *   onDidChangeTabs(fn)   { dispose }
  *   log(line)             optional
  */
@@ -63,8 +68,9 @@ function read(file) {
   } catch (_) { return []; }
 }
 
-/* The record's entries to open again, in its order with the tabs that were in front last: each conversation once,
-   none with a chat tab now, shown, held elsewhere or skipped; at most LIMIT. */
+/* The record's entries to open again, the tabs that were in front of their groups first and then the others, each
+   part in the record's order: each conversation once, none with a chat tab now, shown, held elsewhere or skipped; at
+   most LIMIT. */
 function dropped(record, { open = [], shown = () => false, elsewhere = () => false, skip = () => false, limit = LIMIT } = {}) {
   const have = new Set(open);
   const out = [];
@@ -77,7 +83,14 @@ function dropped(record, { open = [], shown = () => false, elsewhere = () => fal
     out.push(t);
     if (out.length >= limit) break;
   }
-  return [...out.filter((t) => t.active !== true), ...out.filter((t) => t.active === true)];
+  return [...out.filter((t) => t.active === true), ...out.filter((t) => t.active !== true)];
+}
+
+/* The conversations recorded after `tab` in its group, in the record's order. */
+function laterIn(record, tab) {
+  const all = Array.isArray(record) ? record : [];
+  const at = all.indexOf(tab);
+  return at < 0 ? [] : all.slice(at + 1).filter((t) => t && t.viewColumn === tab.viewColumn && t.sessionId !== tab.sessionId).map((t) => t.sessionId);
 }
 
 function createTabRecord(deps) {
@@ -129,7 +142,7 @@ function createTabRecord(deps) {
       const opened = [];
       for (const t of lost) {
         if (disposed) break;
-        try { await deps.reopen(t); opened.push(t.sessionId); } catch (e) { log(`opening the chat tab of ${t.sessionId} again failed: ${(e && e.message) || e}`); }
+        try { await deps.reopen(t, { later: laterIn(atStart, t) }); opened.push(t.sessionId); } catch (e) { log(`opening the chat tab of ${t.sessionId} again failed: ${(e && e.message) || e}`); }
       }
       if (opened.length) log(`opened ${opened.length} chat tab(s) VS Code did not bring back: ${opened.join(', ')}`);
       if (disposed) return opened;
@@ -149,4 +162,4 @@ function createTabRecord(deps) {
   };
 }
 
-module.exports = { createTabRecord, dropped, read, LIMIT, FORMAT };
+module.exports = { createTabRecord, dropped, laterIn, read, LIMIT, FORMAT };

@@ -11,8 +11,10 @@
  * deny with when it holds words), else in the message box; on Codex's page, in the message box while nothing waits
  * or while the focus was last in it, and nowhere while a request waits. A press on the log that brings the focus back
  * counts as nothing focused on Claude Code's and OpenCode's pages and keeps it on the log on Codex's, as each panel's
- * list of messages does. A character typed with the focus on the log or nowhere while no request waits goes to the
- * message box on Claude Code's and OpenCode's pages, as on Claude Code's panel.
+ * list of messages does, unless the press is on words selected in the log, which keeps it there. Once the right button
+ * has gone down or a menu has been asked for since the page lost the focus, nothing moves, so that VS Code's menu for
+ * the page stays open with the words selected for it. A character typed with the focus on the log or nowhere while no
+ * request waits goes to the message box on Claude Code's and OpenCode's pages, as on Claude Code's panel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -53,9 +55,14 @@ function page(agent, { kind = 'permission' } = {}) {
   doc.documentElement = node('html');
   doc.hasFocus = () => doc.focused;
   doc.querySelectorAll = (sel) => (sel === '[aria-modal="true"]' ? doc.dialogs : []);
+  /* The page's selection, none at first; select() sets it. */
+  doc.selection = { type: 'None', anchorNode: null, focusNode: null };
+  doc.getSelection = () => doc.selection;
   const input = node('textarea', '', doc.body);
   const header = node('button', 'icon-btn', doc.body);
   const log = node('main', '', doc.body);
+  /* Words of a reply in the log. */
+  const words = node('p', 'reply-words', log);
   const card = node('div', kind === 'permission' ? 'permission' : 'question', doc.body);
   const command = node('div', 'perm-detail', card);
   const decide = ['allowOnce', 'allowSession', 'deny'].map((d, i) => {
@@ -90,9 +97,16 @@ function page(agent, { kind = 'permission' } = {}) {
   const press = () => { now += 1; view.fire('pointerdown'); };
   /* A press on the log's empty room, which gives the log the focus. */
   const pressLog = () => { press(); log.focus(); };
+  /* The right button going down on the log, which gives the log the focus; and the menu asked for, as the contextmenu
+     event asks for it (on macOS a press with Ctrl, its button the left one). */
+  const rightPressLog = () => { now += 1; view.fire('pointerdown', { button: 2 }); log.focus(); };
+  const menu = () => { now += 1; view.fire('contextmenu'); };
+  /* Words selected from `from` to `to` (the same node when not given), or none: a collapsed selection when `type` is
+     'Caret'. */
+  const select = (from, to = from, type = 'Range') => { doc.selection = from ? { type, anchorNode: from, focusNode: to } : { type: 'None', anchorNode: null, focusNode: null }; };
   /* A key pressed where the focus is; the element that has the focus after. */
   const key = (k, ev = {}) => { view.fire('keydown', { key: k, defaultPrevented: false, ...ev }); return doc.activeElement; };
-  return { doc, view, input, header, log, card, command, decide, denyBox, placeItem, entry, api, leave, back, away, press, pressLog, key };
+  return { doc, view, input, header, log, words, card, command, decide, denyBox, placeItem, entry, api, leave, back, away, press, pressLog, rightPressLog, menu, select, key };
 }
 
 test('Claude Code: the focus last on the card of the request that waits goes back to the answer the card lights', () => {
@@ -294,4 +308,88 @@ test('Claude Code and OpenCode: a character typed with the focus on the log or n
   c.entry.item.decision = 'allowOnce';
   c.log.focus();
   assert.equal(c.key('b'), c.log, "Codex: the key stays on the log, as on Codex's panel");
+});
+
+test('Claude Code and OpenCode: the right button down on the log as the focus comes back leaves the focus on the log, for the menu it opens', () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const p = page(agent);
+    p.entry.item.decision = 'allowOnce';
+    p.input.focus();
+    p.leave();
+    p.select(p.words);
+    p.rightPressLog();
+    assert.equal(p.back(), p.log, `${agent}: words selected in a reply, the right button down on them: the log keeps the focus`);
+    assert.equal(p.doc.selection.anchorNode, p.words, `${agent}: and the words stay selected`);
+    p.leave();
+    p.select(null);
+    p.rightPressLog();
+    assert.equal(p.back(), p.log, `${agent}: nothing selected, the right button down on the log: the log keeps it too`);
+    p.leave();
+    assert.equal(p.back(), p.input, `${agent}: the menu gone and the page given the focus back with nothing focused: the message box again`);
+    const q = page(agent);
+    q.decide[1].focus();
+    q.leave();
+    q.rightPressLog();
+    assert.equal(q.back(), q.log, `${agent}: a request waiting, the focus last on its answer: the log keeps the focus the right button gave it`);
+    q.leave();
+    assert.equal(q.back(), q.decide[1], `${agent}: the menu gone, given back with nothing focused: the answer the focus was last on`);
+  }
+});
+
+test('Claude Code and OpenCode: a menu asked for with the left button, as Ctrl and a click ask for it on macOS, moves nothing either', () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const p = page(agent);
+    p.entry.item.decision = 'allowOnce';
+    p.input.focus();
+    p.leave();
+    p.pressLog();
+    p.menu();
+    assert.equal(p.back(), p.log, `${agent}: the log keeps the focus`);
+    p.leave();
+    p.menu();
+    assert.equal(p.back(), p.doc.body, `${agent}: nothing focused, the menu asked for: nothing is focused, the menu opening over the page`);
+    p.leave();
+    assert.equal(p.back(), p.input, `${agent}: once the menu has gone, the message box`);
+  }
+});
+
+test('Claude Code and OpenCode: a press on words selected in the log keeps the focus there; one with no words selected there still counts as nothing focused', () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const p = page(agent);
+    p.entry.item.decision = 'allowOnce';
+    p.input.focus();
+    p.leave();
+    p.select(p.words);
+    p.pressLog();
+    assert.equal(p.back(), p.log, `${agent}: words of a reply selected: the log keeps the focus and the words stay selected`);
+    assert.equal(p.doc.selection.type, 'Range', `${agent}: the selection is still there`);
+    p.leave();
+    p.select(p.header, p.words);
+    p.pressLog();
+    assert.equal(p.back(), p.log, `${agent}: a selection that ends in the log counts too`);
+    p.leave();
+    p.select(p.words, p.words, 'Caret');
+    p.pressLog();
+    assert.equal(p.back(), p.input, `${agent}: only a caret in the log: the message box`);
+    p.leave();
+    p.select(p.input);
+    p.pressLog();
+    assert.equal(p.back(), p.input, `${agent}: words selected outside the log: the message box`);
+    p.select(null);
+    p.leave();
+    p.pressLog();
+    assert.equal(p.back(), p.input, `${agent}: nothing selected: the message box, as before`);
+  }
+});
+
+test('Codex: the right button down on the log as the focus comes back leaves it there, as any press does on Codex\'s page', () => {
+  const p = page('Codex');
+  p.entry.item.decision = 'allowOnce';
+  p.input.focus();
+  p.leave();
+  p.select(p.words);
+  p.rightPressLog();
+  assert.equal(p.back(), p.log, 'the log keeps the focus');
+  p.leave();
+  assert.equal(p.back(), p.input, 'given back with nothing focused and no press: the message box');
 });

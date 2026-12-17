@@ -11,12 +11,15 @@
  * raised ground, (215,144,121) in Light 2026. In a light theme the box is white 40% into the editor's background
  * whatever the page's ground. Tab from the typing goes to the row, whose button rings its focus 2px inside itself, and
  * the box's edge is then its edge at rest, the mode's colour coming back once the typing has the focus again. In Dark
- * 2026 and Light 2026; sizes within half a pixel. The theme is put back as it was.
+ * 2026 and Light 2026; sizes within half a pixel, the ring's width and offset as a zoomed-out window draws them in whole
+ * screen pixels. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 const NEAR = 0.5;
+let PX = 1;
 
 /* In the page: each mark's box, mask and ink, the glyph before it, the box's ground and edge, and the theme. */
 function readMarks() {
@@ -56,24 +59,33 @@ function readFocus() {
 
 /* A computed colour's red, green and blue from 0 to 255: rgb() gives them so, color(srgb …), what color-mix() resolves
    to, from 0 to 1. */
-/* In the page: the message box made `w` pixels wide (0 puts it back), and the row's parts the keyboard reaches in the
-   order they are seen, by line and from the left, each by id or class, with whether the model's name is over the add
-   button. */
+/* In the page: the message box made `w` pixels wide (0 puts it back), and, three frames on, once the page has fitted
+   the row to the new width (composer-fit.js fits it in the frame after the box's size is seen), the row's parts the
+   keyboard reaches in the order they are seen, each by id or class, with whether the model's name is over the add
+   button. Parts whose middles are within 8px of the first on a line are on that line, as claude-footer-tab.js has it,
+   so that a part whose middle a zoomed-out window lays a fraction of a pixel higher stays in its place from the left. */
 function narrowRow(w) {
   const box = document.getElementById('composer');
   if (w) box.style.width = `${w}px`; else box.style.removeProperty('width');
-  const tools = document.getElementById('tools');
-  const parts = [...tools.querySelectorAll('button, select, summary, input, a[href], [tabindex]')].filter((e) => !e.disabled && e.tabIndex >= 0
-    && e.type !== 'file' && !e.closest('[hidden]') && e.getClientRects().length && e.getBoundingClientRect().width > 0)
-    .map((e) => { const b = e.getBoundingClientRect(); return { id: e.id || e.className, mid: b.top + b.height / 2, left: b.left }; });
-  parts.sort((a, b) => a.mid - b.mid);
-  const lines = [];
-  for (const x of parts) { const l = lines[lines.length - 1]; if (l && x.mid - l.mid <= 8) l.push(x); else lines.push([x]); }
-  const seen = lines.flatMap((l) => l.sort((a, b) => a.left - b.left).map((x) => x.id));
-  const model = document.getElementById('model');
-  const add = document.getElementById('attach');
-  const over = !!model && !!add && !add.hidden && model.getBoundingClientRect().bottom <= add.getBoundingClientRect().top + 1;
-  return { width: box.getBoundingClientRect().width, seen, over };
+  const read = () => {
+    const tools = document.getElementById('tools');
+    const parts = [...tools.querySelectorAll('button, select, summary, input, a[href], [tabindex]')].filter((e) => !e.disabled && e.tabIndex >= 0
+      && e.type !== 'file' && !e.closest('[hidden]') && e.getClientRects().length && e.getBoundingClientRect().width > 0)
+      .map((e) => { const b = e.getBoundingClientRect(); return { id: e.id || e.className, mid: b.top + b.height / 2, left: b.left }; });
+    parts.sort((a, b) => a.mid - b.mid);
+    const lines = [];
+    for (const x of parts) { const l = lines[lines.length - 1]; if (l && x.mid - l.mid <= 8) l.parts.push(x); else lines.push({ mid: x.mid, parts: [x] }); }
+    const seen = lines.flatMap((l) => l.parts.sort((a, b) => a.left - b.left).map((x) => x.id));
+    const model = document.getElementById('model');
+    const add = document.getElementById('attach');
+    const over = !!model && !!add && !add.hidden && model.getBoundingClientRect().bottom <= add.getBoundingClientRect().top + 1;
+    return { width: box.getBoundingClientRect().width, seen, over };
+  };
+  return new Promise((done) => {
+    let frames = 3;
+    const next = () => { if (--frames > 0) requestAnimationFrame(next); else done(read()); };
+    requestAnimationFrame(next);
+  });
 }
 
 const rgb = (v) => {
@@ -86,6 +98,7 @@ const close = (a, b, d = 1) => a.length === 3 && b.length === 3 && a.every((x, i
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'footer-marks');
@@ -115,7 +128,8 @@ async function run(t) {
       await c.f.press('#input', 'Tab', { timeout: 5000 });
       const onRow = await until(async () => { const v = await c.f.evaluate(readFocus); return v.inTools ? v : null; }, 5000, 100);
       if (check(!!onRow, `${name}: Tab from the typing goes to a button of the row`, await c.f.evaluate(readFocus))) {
-        check(onRow.outline === 'solid' && onRow.width === '1px' && onRow.offset === '-2px', `${name}: its focus ring is 1px solid, 2px inside it`, onRow);
+        /* A zoomed-out window draws the ring and its offset in whole screen pixels (lib/screen-px.js). */
+        check(onRow.outline === 'solid' && SP.isEdge(onRow.width, 1, PX) && SP.isEdge(-parseFloat(onRow.offset), 2, PX), `${name}: its focus ring is 1px solid, 2px inside it`, onRow);
         check(onRow.edge !== typing.edge, `${name}: the box's edge leaves the mode's colour while the row has the focus`, { typing: typing.edge, row: onRow.edge });
         const opts = { features: ['claude-footer-marks'], part: common.EDITOR,
           expect: `${name}. A new Claude Code conversation, nothing sent. Under the message box, at the left a thin plus and a slash in a small box with round corners, drawn in thin lines of one weight, not font glyphs; at the right end the send button, a ${tag === 'dark' ? 'faint orange' : 'pale orange'} square holding an up arrow drawn in lines about 1.5px thick with a straight shaft and an open head, not a thin folded glyph. The first button of the row has a 1px ring drawn inside it, not around it, and the message box's edge is the plain grey of a box at rest, not orange. No red error card.` };
@@ -151,4 +165,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readMarks };
+module.exports = { run, readMarks, narrowRow };

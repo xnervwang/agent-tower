@@ -7,7 +7,9 @@
    the question card's parts (lib/claude-ask-card-parts.js): the model asks with AskUserQuestion three times in a row,
    waiting for each answer: first the four questions of WORDS, whose words are short, of middle length, in two
    paragraphs and long; then the one short question of ONE; then the one question of TALL, whose words are long enough
-   for the card over the message box to scroll. It ends the turn with DONE, or with REFUSED once a card is cancelled. */
+   for the card over the message box to scroll in a window of 1440 by 900, however narrow the system's font sets them
+   (macOS's font sets 60 such lines short enough for the card to fit). It ends the turn with DONE, or with REFUSED
+   once a card is cancelled. */
 
 const WORDS = Object.freeze([
   { question: 'Which size?', header: 'Short', multiSelect: false, options: [{ label: 'Small', description: 'The small one' }, { label: 'Large', description: 'The large one' }] },
@@ -21,9 +23,9 @@ const WORDS = Object.freeze([
 const ONE = Object.freeze([
   { question: 'Which city should the test cluster run in?', header: 'City', multiSelect: false, options: [{ label: 'Seattle', description: 'The home region' }, { label: 'Dublin', description: 'Outside the United States' }] },
 ]);
-/* 60 numbered lines of filler, then what it asks. */
+/* 160 numbered lines of filler, then what it asks. */
 const TALL = Object.freeze([
-  { question: `${Array.from({ length: 60 }, (_, i) => `Line ${String(i + 1).padStart(2, '0')}: filler text for a layout check.`).join(' ')} Which one do you pick?`,
+  { question: `${Array.from({ length: 160 }, (_, i) => `Line ${String(i + 1).padStart(2, '0')}: filler text for a layout check.`).join(' ')} Which one do you pick?`,
     header: 'Tall', multiSelect: false, options: [{ label: 'First', description: 'The first one' }, { label: 'Second', description: 'The second one' }] },
 ]);
 const DONE = 'All three asked.';

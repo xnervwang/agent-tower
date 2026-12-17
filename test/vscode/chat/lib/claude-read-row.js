@@ -25,12 +25,16 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { rgba } = require('./claude-diff-sides');
+const SP = require('./screen-px');
 const { FOLDER, SAMPLE, SAMPLE_LINES, EMPTY, READS, textOf, DONE } = require('../helper/stand-in-turns/claude-read-row');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']];
 const ROWS = '#log .tool.tl[data-tool="Read"]';
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
+/* One screen pixel in the page's pixels, more than one where the window is zoomed out, where a 1px edge and the ring
+   drawn 1px inside an edge are a whole number of screen pixels (screen-px.js). */
+let PX = 1;
 /* Two inks the same as resolved, whatever form the page gives each in: a link's ink mixed in srgb comes as
    color(srgb …), the theme's as rgb(…). Within a step of a channel. */
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= 1 / 255 + 1e-6); };
@@ -82,6 +86,7 @@ function readRows(sel) {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
+  PX = await SP.screenPx(page);
   const dir = path.join(folder, FOLDER);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, SAMPLE), textOf(SAMPLE_LINES));
@@ -170,7 +175,7 @@ async function run(t) {
       const ring = focused.rows[0].link;
       check(ring.focused && ring.visible, `${name}: Tab comes to the first Read's file name`, ring);
       check(ring.outline.color === focused.ring.color && ring.outline.width === focused.ring.width && ring.outline.style === focused.ring.style
-        && ring.outline.offset === '-1px' && ring.radius === '4px' && ring.deco === 'underline' && sameInk(ring.color, focused.link),
+        && SP.isEdge(-parseFloat(ring.outline.offset), 1, PX) && ring.radius === '4px' && ring.deco === 'underline' && sameInk(ring.color, focused.link),
       `${name}: the name's ring is the page's focus ring (${focused.ring.width} ${focused.ring.style}) on its own edge with 4px corners, the name underlined in the links' ink`, { ring, page: focused.ring, link: focused.link });
       /* Pointed at the second row while the first name has the focus, for the picture. */
       await rows().nth(1).locator(':scope > .tool-head .tool-name').hover();

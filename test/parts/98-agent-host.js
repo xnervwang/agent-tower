@@ -371,11 +371,16 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     ok(`and answers at once (${Date.now() - t0} ms)`);
     const asked = await w3.userMessages('nothing-asked-before').catch((e) => e);
     eq([asked && asked.code, starts], ['notRunning', 0], 'a request it had not made before, not one of what the user does, finds no host and starts none');
-    /* A window opened since, which never heard the host stop, starts none either: the mark says the user stopped it. */
+    /* A window opened since, which never heard the host stop, starts none either: the mark says the user stopped it. It
+       lists the conversations the windows that heard the stop last listed, which the mark keeps (stopped.js keep()). */
     let starts4 = 0;
     const w4 = window({ start: () => { starts4 += 1; } });
     const fresh = await w4.listSessions().catch((e) => e);
-    eq([Array.isArray(fresh) && fresh.length, starts4], [0, 0], 'a window opened after the user stopped the host lists nothing from it and starts none');
+    eq([Array.isArray(fresh) && fresh.map((r) => r.id).join(), starts4], [listed.map((r) => r.id).join(), 0],
+      'a window opened after the user stopped the host lists the conversations the windows last listed, and starts none');
+    eq([Array.isArray(fresh) && fresh.every((r) => !('live' in r) && (!r.status || r.status === 'idle'))], [true], 'none of them live or running');
+    const asked4 = await w4.userMessages('nothing-asked-before').catch((e) => e);
+    eq([asked4 && asked4.code, starts4], ['notRunning', 0], 'what else it asks finds no host, as before');
     const made = await w3.createSession(base, {}).catch((e) => e);
     eq([starts, !!(made && made.id)], [1, true], 'what the user does next, a new conversation, starts a host again');
     eq(fs.existsSync(d.stopped), false, 'and removes the mark, so that every window may start one again');

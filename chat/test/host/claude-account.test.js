@@ -225,7 +225,7 @@ test('/usage is offered while the engine gives Account & usage, opens the dialog
   assert.equal(extras({ engine: null }).x.pageCommands().some((c) => c.name === 'usage'), false, 'not before the engine is there');
 });
 
-test('/feedback and /bug are offered only while Claude Code offers Report a problem, and open its box with the words typed after them', () => {
+test('/feedback and /bug are offered while Claude Code lists Report a problem, and open its box with the words typed after them', () => {
   const box = { offered: true, savesLocally: true, title: 'Feedback', button: 'Save report' };
   const t = extras({ conv: { feedback: () => box, submitFeedback: async () => ({}) } });
   assert.deepEqual(t.x.pageCommands().find((c) => c.name === 'feedback'),
@@ -236,7 +236,9 @@ test('/feedback and /bug are offered only while Claude Code offers Report a prob
   t.x.run('bug', '  the diff is empty ');
   assert.deepEqual(t.of('claudeOpenDialog').pop(), { type: 'claudeOpenDialog', kind: 'feedback', report: 'the diff is empty', feedback: box });
   const off = extras({ conv: { feedback: () => ({ offered: false }), submitFeedback: async () => ({}) } });
-  assert.equal(off.x.runs('feedback'), false, '/feedback goes to the program');
+  assert.equal(off.x.runs('feedback'), true, 'listed while the program says nothing of reports too, to say so when picked');
+  const org = extras({ conv: { feedback: () => ({ offered: false, turnedOff: true, productDisabled: true }), submitFeedback: async () => ({}) } });
+  assert.equal(org.x.runs('feedback'), false, 'once a turn said the organization refuses feedback, /feedback goes to the program');
   assert.equal(extras({ conv: { feedback: () => box } }).x.runs('feedback'), false, 'nor without the engine\'s call');
 });
 

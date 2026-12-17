@@ -40,8 +40,8 @@
  * the worker's id, and is listed for the worker's launcher with `byWorker`.
  *
  * A scan reads every process's stat, the environment of each new one, and the session records; scan() shares one
- * reading of a Claude Code folder among its callers for KEEP_MS, and a process's verdict is kept while it keeps its
- * start time, name and session. createTracker() is one conversation's side of it: it turns the scans into `background`
+ * reading of a Claude Code folder among its callers for KEEP_MS, but a scan a tracker was asked for (after a Bash call)
+ * takes only a reading begun since, and a process's verdict is kept while it keeps its start time, name and session. createTracker() is one conversation's side of it: it turns the scans into `background`
  * events (kind 'detached' and 'worker'), PendingItems, and what stopping one stops (stop.js stopProcess).
  *
  * Other systems have no /proc, so there only workers are found, and only those whose session ids the conversation's
@@ -516,16 +516,17 @@ async function snapshot({ proc = '/proc', home = '', now = Date.now } = {}) {
 
 /*
  * A reading of Claude Code folder `home`, shared: a reading made less than KEEP_MS ago, or the one in progress, serves
- * every caller. Resolves to snapshot()'s answer; on a system other than Linux, or without a home, to an empty one.
+ * every caller that does not ask for one begun at `since` or later. Resolves to snapshot()'s answer; on a system other
+ * than Linux, or without a home, to an empty one.
  */
 function createScanner({ proc = '/proc', platform = process.platform, keepMs = KEEP_MS, now = Date.now, take = snapshot } = {}) {
   const last = new Map();
   return {
-    scan(home) {
+    scan(home, since = 0) {
       if (platform !== 'linux' || !home) return Promise.resolve({ at: now(), jobs: [], workers: [] });
       const was = last.get(home);
-      if (was && (was.running || now() - was.at < keepMs)) return was.promise;
-      const e = { at: now(), running: true, promise: null };
+      if (was && was.began >= since && (was.running || now() - was.at < keepMs)) return was.promise;
+      const e = { at: now(), began: now(), running: true, promise: null };
       e.promise = Promise.resolve().then(() => take({ proc, home, now })).catch(() => ({ at: now(), jobs: [], workers: [] }))
         .then((r) => { e.running = false; e.at = now(); return r; });
       last.set(home, e);
@@ -642,7 +643,7 @@ const MAX_NAMED = 50;
  * `scanNamed(home, ids, launcher)` (namedSnapshot()) soon after each new id and every RECHECK_MS while one is listed or
  * NAMED_WAIT_MS after the last new id.
  */
-function createTracker({ sessionId, home, transcript = () => '', now = Date.now, scan = (h) => scanner().scan(h), judge = namedBy, platform = process.platform, proc = '/proc',
+function createTracker({ sessionId, home, transcript = () => '', now = Date.now, scan = (h, since) => scanner().scan(h, since), judge = namedBy, platform = process.platform, proc = '/proc',
   scanNamed = (h, ids, launcher) => namedSnapshot({ home: h, ids, launcher, platform, now }) } = {}) {
   const own = String(sessionId || '').toLowerCase();
   const homeOf = typeof home === 'function' ? home : () => home;
@@ -652,6 +653,9 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
   /* The conversation's workers seen so far: a command one left detached stays the conversation's after it ends. */
   const workersSeen = new Set();
   let dueAt = 0, lastAt = 0, inFlight = null, fresh = null;
+  /* When the latest scan was asked for (kick()): the reading that answers it must have begun then or later, so that it
+     sees what a Bash call just started rather than a reading of before it that another conversation's scan shares. */
+  let askedAt = 0;
   const linux = platform === 'linux';
   /* Off Linux: the session ids of the workers the conversation's Bash commands started, and until when one is looked for. */
   const names = new Set();
@@ -726,14 +730,16 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
     if (inFlight || !on()) return;
     lastAt = now();
     dueAt = 0;
-    inFlight = Promise.resolve().then(() => (linux ? scan(homeOf()) : scanNamed(homeOf(), [...names], own))).then((snap) => { fresh = snap; }, () => {})
+    const since = askedAt;
+    askedAt = 0;
+    inFlight = Promise.resolve().then(() => (linux ? scan(homeOf(), since) : scanNamed(homeOf(), [...names], own))).then((snap) => { fresh = snap; }, () => {})
       .then(() => { inFlight = null; });
   };
   const looking = () => !linux && now() < namedUntil;
 
   return {
     /* Asks for a scan within `ms`. */
-    kick(ms = SOON_MS) { if (!on()) return; const at = now() + ms; if (!dueAt || at < dueAt) dueAt = at; },
+    kick(ms = SOON_MS) { if (!on()) return; const at = now() + ms; if (!dueAt || at < dueAt) dueAt = at; askedAt = now(); },
     /* Whether the workers are found by their session ids (named()): everywhere but Linux. */
     needsNames: !linux,
     /* The session ids of workers a Bash command of the conversation started; off Linux their records are looked for. */
