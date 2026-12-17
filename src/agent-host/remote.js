@@ -165,7 +165,8 @@ function connectHost(options = {}) {
   const make = options.makeClient || createClient;
   const client = make({
     d, version, log,
-    client: { build, loadedAt, installed },
+    /* The extension folder this window runs from, by which the host sees the extension uninstalled (uninstalled.js). */
+    client: { build, loadedAt, installed, extensionDir: typeof options.extensionDir === 'string' ? options.extensionDir : path.join(__dirname, '..', '..') },
     start: () => { starts += 1; return start(); },
     /* After the user stopped the host another starts only for what the user does next (request() and live()), in this
        window or in any other of the machine, which removes the mark (stopped.js). */
@@ -934,6 +935,7 @@ function connectWindow(options = {}) {
   const connects = new Set();
   const client = (options.makeClient || createClient)({
     d, version, log,
+    client: { extensionDir: typeof options.extensionDir === 'string' ? options.extensionDir : path.join(__dirname, '..', '..') },
     connectMs: options.connectMs > 0 ? options.connectMs : 1,
     reconnectMs: options.reconnectMs,
     shouldReconnect: () => { if (disposed) return false; try { return typeof options.shouldReconnect !== 'function' || options.shouldReconnect() !== false; } catch (_) { return false; } },
