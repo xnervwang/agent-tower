@@ -398,7 +398,6 @@ const NEEDS = {
   'claude-diff-preview': [],
   'claude-y6-misc': [],
   'claude-failed-out': [],
-  'claude-y6-misc': [],
   'claude-clear-empty': [],
   'claude-side-fork': [],
   'claude-map-task-title': [],
