@@ -7,8 +7,8 @@
  * Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them
  * (media/claude-call-marks.css, media/claude-shell-failure.js): a failed command's exit code as the panel's failure
  * pill, its box's edge in a high contrast theme, its output a line at a time with the last line in the error ink, the
- * underline of the words that open something at 75% of their colour, and a row's file link in a dark theme mixed with
- * the page's lift. None of the rules reaches a Codex page.
+ * underline of the words that open something at 75% of their colour, and a row's file link in a dark theme in the
+ * page's link colour under the pointer too. None of the rules reaches a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -115,11 +115,11 @@ test('the words that open something are underlined at 75% of their colour, in th
     'currentColor');
 });
 
-test("a row's file link in a dark theme is the link colour mixed half with the page's lift", () => {
-  assert.equal(decl('body.vscode-dark:not([data-agent="Codex"])')['--cm-link'],
-    'rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2))');
+test("a row's file link in a dark theme keeps the page's link colour under the pointer", () => {
+  /* The page lifts the theme's link colour itself (claude-page-inks.css); lifting it here as well would do it twice. */
+  assert.equal(decl('body.vscode-dark:not([data-agent="Codex"])'), null);
   assert.equal(decl('body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link, body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover')['color'],
-    'var(--cm-link)');
+    'var(--vscode-textLink-foreground)');
 });
 
 test("a shell command of one line marks the rows it wraps onto with an arrow under its first word", () => {

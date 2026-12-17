@@ -325,6 +325,9 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
+  /* The colours of selected words and of links on a Claude Code or OpenCode page, after claude-look.css, whose inks
+     they use; its links' colours replace those claude-reply-prose.css and claude-call-marks.css gave in a dark theme. */
+  ['media', 'claude-page-inks.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],

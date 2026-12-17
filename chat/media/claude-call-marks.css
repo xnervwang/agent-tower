@@ -61,15 +61,10 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(
   text-decoration-color: currentColor;
 }
 
-/* In a dark theme the file a row names is in the theme's link colour mixed half with the faint light that lifts a
-   middling dark page (claude-look.css --cc-lift), as the panel draws its links; a page darker than that has no lift and
-   keeps the theme's colour. */
-body.vscode-dark:not([data-agent="Codex"]) {
-  --cm-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
-}
+/* In a dark theme the file a row names keeps the page's link colour (claude-page-inks.css) under the pointer too. */
 body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link,
 body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover {
-  color: var(--cm-link);
+  color: var(--vscode-textLink-foreground);
 }
 
 /* A shell call's command of one line that wraps: the rows after its first start under its first word after "$ ", each
