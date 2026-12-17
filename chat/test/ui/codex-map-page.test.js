@@ -136,7 +136,7 @@ test('a Codex conversation\'s map as Codex Plus has it: its words, its red dot, 
   assert.match(PAGE, /'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '\n\s*\+ 'codex exec runs, claude -p workers and claude --bg sessions\. They keep the conversation\\'s dot green\. A card\\'s hover text is its whole command line\.'/);
   assert.doesNotMatch(PAGE, /up to its first 300 characters/);
   const rule = (sel) => { const at = CSS.indexOf(`${sel} {`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('}', at)); };
-  assert.match(rule('body[data-agent="Codex"] #background > summary::before,\nbody[data-agent="Codex"] .map-dot.dot-working'), /background: #22c55e;/);
+  assert.match(rule('body[data-agent="Codex"] #background[data-dot="working"] > summary::before,\nbody[data-agent="Codex"] .map-dot.dot-working'), /background: #22c55e;/);
   assert.match(rule('body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,\nbody[data-agent="Codex"] .map-dot.dot-waiting'), /background: #ef4444;/);
   assert.match(rule('body[data-agent="Codex"] :is(.map-card, .map-act, .map-close)'), /border-radius: 4px;/);
   assert.match(rule('body[data-agent="Codex"] .map-full-wrap'), /margin: 6px 0 2px;\n\s*padding-left: 14px;/);
