@@ -149,11 +149,6 @@ body:not([data-agent="Codex"]) .mode-menu-keys kbd {
 body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
   text-wrap: pretty;
 }
-body:not([data-agent="Codex"]) .mode-menu .mode-row > .codicon-check {
-  flex: none;
-  width: 16px;
-  text-align: center;
-}
 
 /* The message box keeps its focus edge while the mode menu, which takes the focus, is open over it. */
 body:not([data-agent="Codex"]) #dock:has(> .mode-menu:not([hidden])) #composer {

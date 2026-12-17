@@ -6,8 +6,7 @@
    draws its notice lines there: an info sign in the panel's blue, the words with their title in the strong ink, a × on
    the right, and Learn more a small bordered button floated to the right end of the words' last line, or of a line of
    its own where that line has no room for it. With the longer description the link goes under the words, Show less at
-   its right. In a high contrast theme the line is a box of its own over the message box, which the focus ring leaves
-   out (see the end). */
+   its right. In a high contrast theme the line is a box of its own over the message box. */
 .cl-mode-line {
   /* The panel's info sign: its banner tint, at a lightness of .72 in a dark theme. */
   --cl-info-mark: oklab(from #4a63af .72 a b);
@@ -141,73 +140,14 @@ body.vscode-high-contrast .cl-mode-line-close:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-/* While the focus is in the line, on Learn more pressed with the pointer too, the message box keeps its edge at rest,
-   as the panel's input under its notice does: the mode's colour marks the box only while the focus is in the box. */
-body #composer:has(> .cl-mode-line:focus-within) {
-  border-color: var(--box-at-rest, var(--at-hairline-strong));
-}
 /* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border along
-   its top and sides, in line with the message box's edge, and no edge along its bottom. The message box's edge starts
-   under the line, square at the top, as the panel's box under its notice: the box draws no edge of its own there but
-   keeps its room, and an overlay starting at the line's bottom edge draws that edge in the box's border colour (the
-   focus colour while the focus is in the box), with the box's bottom corners. So no part of the box's edge lies under
-   the line's corners. */
+   its top and sides, in line with the message box's edge, and no edge along its bottom. */
 body.vscode-high-contrast .cl-mode-line {
   margin: -1px -1px 1px;
   border: 1px solid var(--at-hairline-strong, var(--vscode-contrastBorder));
   border-bottom: none;
   border-radius: var(--at-radius, 8px) var(--at-radius, 8px) 0 0;
 }
-body.vscode-high-contrast #composer:has(> .cl-mode-line) {
-  border-style: none;
-  padding: 1px;
-}
-body.vscode-high-contrast #composer:has(> .cl-mode-line)::before {
-  content: "";
-  position: absolute;
-  top: anchor(--cl-mode-line bottom, 0px);
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border: 1px solid;
-  border-color: inherit;
-  border-radius: 0;
-  border-bottom-right-radius: inherit;
-  border-bottom-left-radius: inherit;
-  pointer-events: none;
-}
 body.vscode-high-contrast .cl-mode-line-link {
   text-decoration-color: currentColor;
-}
-/* The focus ring of a high contrast theme goes round the message box under the line only, as the panel rings its input
-   under a notice: 2px of the focus colour over the box's edge, 1px inside it and 1px outside, its top on the box's top
-   edge under the line, so the line keeps its own edge and the two meet in the ring. The ring is drawn on a box laid
-   over that part, from the line's bottom edge to the box's outer edge, with the box's bottom corners. While the focus
-   is in the line itself the box has no ring and its edges at rest. */
-body.vscode-high-contrast #composer:has(> .cl-mode-line) {
-  position: relative;
-}
-body.vscode-high-contrast #composer > .cl-mode-line {
-  anchor-name: --cl-mode-line;
-}
-body.vscode-high-contrast #composer:has(> .cl-mode-line):focus-within {
-  outline: none;
-}
-body.vscode-high-contrast #composer:has(> .cl-mode-line:focus-within) {
-  border-color: var(--box-at-rest, var(--at-hairline-strong));
-}
-body.vscode-high-contrast #composer:has(> .cl-mode-line):focus-within:not(:has(> .cl-mode-line:focus-within))::after {
-  content: "";
-  position: absolute;
-  /* With no edge of the box's own here (above), its padding edge is its outer edge. */
-  top: anchor(--cl-mode-line bottom, 0px);
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 0;
-  border-bottom-right-radius: inherit;
-  border-bottom-left-radius: inherit;
-  outline: 2px solid var(--box-mode);
-  outline-offset: -1px;
-  pointer-events: none;
 }

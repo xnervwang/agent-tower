@@ -19,7 +19,6 @@ const PM = require('../../media/claude-permission-mode.js');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
-const LINE_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-permission-mode.css'), 'utf8');
 
 /* The text of the page's function `name`, from its line to the line that closes it at the same indent. */
 function fn(src, name) {
@@ -126,8 +125,6 @@ test('Learn more stays the same button once pressed, Show less, its words and ar
   close.fire('click');
   assert.equal(one(form, 'cl-mode-line'), undefined);
   assert.equal(focused, 1, 'closed, back to the message box');
-  assert.match(LINE_CSS, /\nbody #composer:has\(> \.cl-mode-line:focus-within\) \{\n {2}border-color: var\(--box-at-rest, var\(--at-hairline-strong\)\);\n\}\n/,
-    'with the focus in the line the message box keeps its edge at rest');
 });
 
 test('Add server opens the MCP form with the focus in its Name box', () => {
