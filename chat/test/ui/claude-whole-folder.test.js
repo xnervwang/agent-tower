@@ -22,7 +22,17 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const PAGE = read('chat.js');
 const TEXT = read('claude-whole-folder.css');
-const SHEET = rulesOf(TEXT);
+const SCOPED = '@supports (anchor-scope: all) {';
+/* What the block that starts with `prelude` in `css` holds, '' for no such block. */
+function inside(css, prelude) {
+  const at = css.indexOf(prelude);
+  if (at < 0) return '';
+  let depth = 1, j = at + prelude.length;
+  while (j < css.length && depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++; }
+  return css.slice(at + prelude.length, j - 1);
+}
+const BLOCK = inside(TEXT, SCOPED);
+const SHEET = rulesOf(BLOCK);
 const FILE_ROW = rulesOf(read('tool-file-row.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 const EFAIL = rulesOf(read('claude-edit-failure.css'));
@@ -114,7 +124,7 @@ test('on a Claude Code page a whole folder follows the name while it fits, at mo
   const shared = 'body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]:not([hidden])';
   assert.equal(of(FILE_ROW, shared).order, '9', 'the shared sheet keeps its own rule for an OpenCode page');
   assert.ok(compare(specificity(sel), specificity(shared)) >= 0 && at('claude-whole-folder.css') > at('tool-file-row.css'), 'and this one wins over it');
-  assert.match(TEXT, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {2}body\[data-agent="Claude Code"\] \.tool-head:has\(> \.tool-dir\[data-whole\]:not\(\[hidden\]\)\) > \.tool-lead \{\n {4}flex-basis: calc-size\(max-content, max\(size, \(size - 100% \+ 6em\) \* 999\)\);/,
+  assert.match(BLOCK, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {4}body\[data-agent="Claude Code"\] \.tool-head:has\(> \.tool-dir\[data-whole\]:not\(\[hidden\]\)\) > \.tool-lead \{\n {6}flex-basis: calc-size\(max-content, max\(size, \(size - 100% \+ 6em\) \* 999\)\);/,
     'within 6em of filling the row, the name takes the row');
 });
 
@@ -148,6 +158,17 @@ test('an arrow in the row\'s flow after those words keeps its place after them a
   const wordsCounts = `${CC} .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del))`;
   const wordsFailed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state.ef-word`;
   for (const s of [wordsCounts, wordsFailed]) assert.deepEqual(of(SHEET, s), { 'margin-right': '13px' });
+});
+
+test('the folder\'s anchor is kept to its row with the names the row look keeps there, and nothing applies where it cannot be', () => {
+  assert.deepEqual(rulesOf(TEXT), [], 'every rule is inside @supports (anchor-scope: all)');
+  const look = 'body:not([data-agent="Codex"]) .tool-head';
+  const theirs = of(rulesOf(inside(read('claude-row-look.css'), SCOPED)), look)['anchor-scope'];
+  const mine = of(SHEET, `${CC} .tool-head`)['anchor-scope'];
+  const list = (v) => String(v || '').split(',').map((n) => n.trim()).filter(Boolean).sort();
+  assert.ok(list(theirs).length > 0, 'the row look keeps names to the row');
+  assert.deepEqual(list(mine), [...list(theirs), '--whole-folder'].sort(), 'this list, which replaces the row look\'s on a Claude Code page, keeps all of them and the folder\'s');
+  assert.ok(compare(specificity(`${CC} .tool-head`), specificity(look)) >= 0 && at('claude-whole-folder.css') > at('claude-row-look.css'));
 });
 
 test('every rule is for a Claude Code page only, with no sibling selector', () => {
