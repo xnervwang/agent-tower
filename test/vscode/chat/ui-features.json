@@ -1141,4 +1141,7 @@
   "steps": ["cx-replyimg"], "looks": ["cx-replyimg-01-limit"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "codex-reopened-time", "what": "A Codex conversation opened again from the session list with no message sent keeps the time of its last message as its last activity, which its row shows as its time and its hover as Last active, not the moment it was opened (held by the unit check test/parts/96zp-reopentime-last-active.js)",
   "steps": ["cx-reopentime"], "looks": ["cxrt1-reopened"], "settings": ["agentTower.chat.codex.channels"], "commands": ["agentTower.chat.openConversation"], "views": [] }
+,{ "id": "codex-jumpbar-rail", "what": "The rail on the right of a Codex page (to the top, previous message, the list of your messages, next message, to the bottom) sits beside the log's scrollbar rather than over it, as Codex Plus places its rail on Codex's page: its right edge at the scrollbar's left, the scrollbar keeping its column at the page's right edge; its buttons 27px wide and 26px tall, the list's handle in the middle 62px; the column of your messages and the replies ends 54px short of the page's right edge, 17px clear of the rail",
+  "steps": ["cx-jumpbar-rail"], "looks": ["cx-jumpbar-rail"], "settings": [],
+  "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]
