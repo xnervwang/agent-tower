@@ -1,0 +1,340 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The rest of the row under a Codex page's message box as Codex's composer footer and the official panel's controls
+ * draw it (media/codex-chrome.js, media/codex-chrome.css):
+ *
+ *   the approval mode's button   Codex's permissions button's size: 28px tall and round, 6px in from a 1px clear
+ *                                edge, its name in 12px words, so 30px wide as its icon alone
+ *   one line or the line under   the row on one line only with at least the official panel's 8px between its two
+ *                                groups (its ROW_KEEP), else with the line under it; so a page 566 pixels wide, whose
+ *                                row holds every part whole with less than that to spare, takes two lines, as the
+ *                                official footer does
+ *   the narrow side bar          the information, Focus view and sound buttons give way where the buttons' line has no
+ *                                room for them beside the approval mode's 30px icon; no rule by the window's width for
+ *                                IDE context's words, which the row's own width decides
+ *   Work locally                 its icon alone on a page no wider than 348px, where Codex's footer, 48px narrower
+ *                                than its page, is no wider than the 300px at which Codex gives up the words of its
+ *                                smallest controls
+ *   the context ring             the share of the window in use after it, a whole percent, as the official panel's
+ *                                meter writes it beside its ring
+ *   the model's effort           the colour of the model's name under the pointer and while the model's menu is open,
+ *                                as a Claude Code page has it
+ *   the placeholder              "@ to tag an agent" as the background agents panel shows: with the host's word on the
+ *                                sub-agents, as the panel itself decides
+ *
+ * The window steps cx-tl-plan, cx-goalpill, cx-composer-page and cx-apprmenu read the same in a window.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const CH = require('../../media/codex-chrome.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const CSS = read('media', 'chat.css');
+const CHROME = read('media', 'codex-chrome.css');
+const OWN = read('media', 'codex-chrome.js');
+
+const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* The declarations of every rule whose selector list is `sel`, at the top level of `css` or indented inside an
+   at-rule's body, one after the other in source order, or null when there is none. */
+function rule(css, sel) {
+  const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
+  return all.length ? all.join('') : null;
+}
+/* The value of `prop` among the declarations `body`, the last one where it is declared again, or null. */
+function value(body, prop) {
+  const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;\\n]+);`, 'g'))] : [];
+  return all.length ? all[all.length - 1][1].trim() : null;
+}
+/* The body of the at-rule that starts with `head`, or null. */
+function atRule(css, head) {
+  const i = css.indexOf(`\n${head} {\n`);
+  if (i < 0) return null;
+  const end = css.indexOf('\n}\n', i);
+  return css.slice(i + head.length + 4, end < 0 ? css.length : end + 1);
+}
+const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m = /^(-?\d+(?:\.\d+)?)px$/.exec(parts[nth] || ''); return m ? Number(m[1]) : NaN; };
+
+/* Codex's permissions button as its page reads in an editor tab (Dark 2026): 30 by 28 as its icon alone at 262 to 440
+   pixels wide, 111.9 by 28 with "Ask for approval" from 500, 6px of padding either side of a 1px clear edge, round,
+   its words 12px. */
+const OFFICIAL_BUTTON = Object.freeze({ icon: [30, 28], words: [111.9, 28], radius: '9999px', size: '12px' });
+
+/* ---- a page of elements enough for create() ---- */
+
+function matchOne(e, sel) {
+  const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(:not\(:disabled\))?$/i.exec(sel.trim());
+  if (!m || e.nodeType !== 1) return false;
+  if (m[1] && e.tagName !== m[1].toUpperCase()) return false;
+  if (m[2] && e.id !== m[2].slice(1)) return false;
+  for (const c of (m[3] || '').split('.').filter(Boolean)) if (!e.classList.contains(c)) return false;
+  if (m[4] && e.disabled) return false;
+  return true;
+}
+const matches = (e, sel) => sel.split(',').some((s) => matchOne(e, s));
+class Text {
+  constructor(t) { this.nodeType = 3; this.textContent = String(t); this.parentNode = null; }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+}
+class El {
+  constructor(tag, doc) {
+    Object.assign(this, { tagName: tag.toUpperCase(), ownerDocument: doc, nodeType: 1, children: [], parentNode: null, attrs: {}, dataset: {}, listeners: {},
+      className: '', hidden: false, disabled: false, type: '', id: '', value: '', title: '', _html: '' });
+    this.style = { setProperty() {} };
+  }
+  get classList() {
+    const set = () => new Set(this.className.split(/\s+/).filter(Boolean));
+    const put = (s) => { this.className = [...s].join(' '); };
+    return { add: (...c) => { const s = set(); c.forEach((x) => s.add(x)); put(s); }, remove: (...c) => { const s = set(); c.forEach((x) => s.delete(x)); put(s); },
+      toggle: (c, on) => { const s = set(); const want = on === undefined ? !s.has(c) : !!on; if (want) s.add(c); else s.delete(c); put(s); return want; },
+      contains: (c) => set().has(c) };
+  }
+  adopt(x) { const n = typeof x === 'string' ? new Text(x) : x; if (n.parentNode) n.parentNode.removeChild(n); n.parentNode = this; return n; }
+  append(...xs) { for (const x of xs) if (x != null) this.children.push(this.adopt(x)); }
+  appendChild(x) { this.append(x); return x; }
+  prepend(...xs) { this.children.unshift(...xs.filter((x) => x != null).map((x) => this.adopt(x))); }
+  insertBefore(n, ref) { const k = this.adopt(n); const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(k); else this.children.splice(i, 0, k); return n; }
+  removeChild(n) { const i = this.children.indexOf(n); if (i >= 0) this.children.splice(i, 1); n.parentNode = null; return n; }
+  replaceChildren(...xs) { for (const c of [...this.children]) c.parentNode = null; this.children = []; this.append(...xs); }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  get firstChild() { return this.children[0] || null; }
+  get firstElementChild() { return this.children.find((c) => c.nodeType === 1) || null; }
+  get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === this.ownerDocument.body; }
+  contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+  get textContent() { return this.children.map((c) => c.textContent).join(''); }
+  set textContent(t) { this.replaceChildren(); if (t !== '' && t != null) this.append(String(t)); }
+  set innerHTML(h) { this.replaceChildren(); this._html = String(h); }
+  get innerHTML() { return this._html; }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  hasAttribute(k) { return k in this.attrs; }
+  removeAttribute(k) { delete this.attrs[k]; if (k === 'title') this.title = ''; }
+  addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+  fire(type, more = {}) {
+    const ev = { type, target: this, currentTarget: this, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, stopImmediatePropagation() {}, ...more };
+    for (const fn of this.listeners[type] || []) fn(ev);
+    return ev;
+  }
+  click() { this.fire('click', { detail: 1 }); }
+  all() { const out = []; const walk = (n) => { for (const c of n.children) if (c.nodeType === 1) { out.push(c); walk(c); } }; walk(this); return out; }
+  querySelectorAll(sel) { return this.all().filter((e) => matches(e, sel)); }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  matches(sel) { return /focus-visible/.test(sel) ? !!this.ownerDocument.keys : matches(this, sel); }
+  closest(sel) { for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (matches(n, sel)) return n; return null; }
+  getBoundingClientRect() { return { left: 100, top: 400, right: 220, bottom: 422, width: 120, height: 22 }; }
+  get offsetWidth() { return 160; }
+  get offsetHeight() { return 40; }
+  focus() { this.ownerDocument.activeElement = this; }
+  get options() { return this.children.filter((c) => c.tagName === 'OPTION'); }
+}
+
+function page({ items = [], head = { status: 'idle', contextWindow: 10000, contextUsed: 1000 } } = {}) {
+  const doc = { listeners: {}, activeElement: null, keys: false };
+  doc.createElement = (t) => new El(t, doc);
+  doc.body = new El('body', doc);
+  doc.getElementById = (id) => doc.body.all().find((e) => e.id === id) || null;
+  doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
+  const win = { listeners: {}, innerWidth: 1000, innerHeight: 800, setTimeout: () => 0, clearTimeout() {} };
+  win.addEventListener = (type, fn) => { (win.listeners[type] = win.listeners[type] || []).push(fn); };
+  const mk = (tag, id, cls = '') => { const e = new El(tag, doc); if (id) e.id = id; e.className = cls; return e; };
+  const middle = mk('div', 'middle');
+  const form = mk('form', 'form');
+  const mode = mk('select', 'mode');
+  const attach = mk('button', 'attach');
+  const ring = mk('button', 'ring', 'ring tool-btn');
+  ring.append(mk('svg', ''));
+  const plan = mk('button', 'planToggle');
+  plan.append(mk('i', '', 'codicon codicon-checklist'), mk('span', ''));
+  const ide = mk('button', 'ideCtx');
+  const input = mk('textarea', 'input');
+  form.append(attach, ring, mode, plan, ide, input);
+  doc.body.append(middle, form);
+  const el = (tag, cls, text) => { const e = new El(tag, doc); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const icon = (name) => el('i', `codicon codicon-${name}`);
+  const state = { caps: { compact: true }, head, items, hostCommands: [], effort: 'medium' };
+  const saved = { document: global.document, window: global.window, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
+  global.document = doc;
+  global.window = win;
+  global.setTimeout = () => 0;
+  global.clearTimeout = () => {};
+  const chrome = CH.create({ api: { postMessage: () => {} }, el, icon, form, showNote: () => {}, head: () => state.head, caps: () => state.caps,
+    items: () => state.items, effort: () => state.effort, hostCommands: () => state.hostCommands, closeCtxBox: () => {}, markdown: () => '', addImageFile: () => {}, repaintModel: () => {} });
+  const restore = () => Object.assign(global, saved);
+  const hear = (data) => { for (const fn of win.listeners.message || []) fn({ data }); if (chrome.handles(data.type)) chrome.onMessage(data); };
+  return { doc, chrome, state, ring, hear, restore, el };
+}
+const withPage = (opts, fn) => { const p = page(opts); try { return fn(p); } finally { p.restore(); } };
+
+/* ---- the approval mode's button ---- */
+
+test("codex-chrome.css: the approval mode's button is Codex's permissions button's size, 28px tall and round, 6px in from a 1px clear edge, 12px words", () => {
+  const box = rule(CHROME, '.cx-mode');
+  assert.ok(box, 'a rule for the button');
+  assert.equal(value(box, 'box-sizing'), 'border-box', 'its height and width take its edge in');
+  assert.equal(px(value(box, 'height')), OFFICIAL_BUTTON.icon[1], '28px tall, as Codex\'s');
+  assert.equal(value(box, 'padding'), '0 6px');
+  assert.equal(value(box, 'border'), '1px solid transparent');
+  assert.equal(value(box, 'border-radius'), OFFICIAL_BUTTON.radius, 'round, as Codex\'s');
+  assert.equal(value(box, 'font-size'), OFFICIAL_BUTTON.size, "Codex's 12px words, not the row's smaller type");
+  const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
+  const across = 2 * (px(value(box, 'padding'), 1) + px(value(box, 'border')));
+  assert.equal(across + icon, OFFICIAL_BUTTON.icon[0], `as its icon alone ${across + icon}px wide, as Codex's ${OFFICIAL_BUTTON.icon[0]}`);
+  /* With its words the button is as much wider than them as Codex's: 111.9 less its 97.9 of words. */
+  assert.equal(Math.round((OFFICIAL_BUTTON.words[0] - across) * 10) / 10, 97.9, 'the same room around its words as Codex\'s');
+  assert.doesNotMatch(CHROME, /#tools(?:\[data-cx-icons~="mode"\])? \.cx-mode \{\n\s*padding:/, 'the same padding where its words give way');
+});
+
+/* ---- one line, or the line under it ---- */
+
+test("codex-chrome.js: the row on one line keeps at least the official panel's 8px between its groups, else it takes the line under it", () => {
+  assert.equal(CH.ROW_KEEP, 8, "the official panel's ROW_KEEP");
+  assert.match(OWN, /const rowFits = \(oneLine, keep = 0\) => \{\n\s*const spacer = keep > 0 \? row\.querySelector\(':scope > \.spacer'\) : null;\n\s*if \(spacer && spacer\.getBoundingClientRect\(\)\.width < keep - GRAIN\) return false;/,
+    'the room between the groups is the row\'s spacer, which takes what the parts leave');
+  assert.match(OWN, /rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);/,
+    'only the one line keeps it: with the line under it the row is Codex\'s own');
+  /* A row whose parts take `need` pixels on one line and `under` with the line under it. */
+  const lay = (row, need, under) => CH.rowLayout((line, off) => (line ? under <= row : row - need >= CH.ROW_KEEP));
+  assert.deepEqual(lay(521, 515, 400), { line: true, off: [] }, '6px to spare: the line under it');
+  assert.deepEqual(lay(523, 515, 400), { line: false, off: [] }, '8px to spare: one line');
+});
+
+/* ---- the narrow side bar ---- */
+
+test("codex-chrome.css: the information, Focus view and sound buttons give way where the buttons' line has no room for them beside the approval mode's 30px icon", () => {
+  const side = px(value(rule(CSS, ':root'), '--page-side'));
+  const border = 2 * px(value(rule(CSS, '#composer'), 'border'));
+  const pad = 2 * px(value(rule(CSS, '#tools'), 'padding'), 1);
+  const rowOf = (bar) => bar - 3 - 2 * side - border - pad;
+  const gap = px(value(rule(CSS, '#tools'), 'gap'));
+  const button = px(value(rule(CSS, '.tool-btn'), 'width'));
+  const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
+  const parts = [button, button, 0, button, button, button, OFFICIAL_BUTTON.icon[0] + gap + send];
+  const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
+  const m = /\n@container tools \(width < (\d+(?:\.\d+)?)px\) \{\n/.exec(CHROME);
+  assert.ok(m, 'a rule for the narrow side bar');
+  assert.equal(value(rule(atRule(CHROME, `@container tools (width < ${m[1]}px)`), 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)'), 'display'), 'none');
+  assert.equal(Number(m[1]), need, `they give way under ${need}px, the line they need`);
+  assert.ok(rowOf(262) >= need && rowOf(289) >= need, '262 and 289 pixels wide they stay');
+  assert.ok(rowOf(240) < need, `240 pixels wide they give way (${rowOf(240)}px of ${need}px)`);
+});
+
+test("codex-chrome.css: no rule by the window's width for IDE context's words, which the row's own width decides", () => {
+  assert.doesNotMatch(CHROME, /@media \(max-width: 302px\)/);
+  assert.doesNotMatch(CHROME, /@media[^{]*\{\n\s*body\.cx-chrome #ideCtx/);
+  assert.equal(value(rule(atRule(CHROME, '@container tools (max-width: 325px)'), 'body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display'), 'none');
+});
+
+/* ---- Work locally ---- */
+
+test("codex-chrome.css: Work locally shows its icon alone on a page no wider than 348px, as Codex's footer gives up its smallest controls' words at 300px", () => {
+  /* Codex's composer footer is 48px narrower than its page: 518 of 566, 298 of 346, 345 of 393. */
+  assert.equal(566 - 518, 48);
+  const narrow = atRule(CHROME, `@media (max-width: ${300 + 48}px)`);
+  assert.ok(narrow, 'a rule for a page no wider than 348px');
+  assert.equal(value(rule(narrow, '.cx-where-btn > span:not(.codicon)'), 'display'), 'none');
+  assert.doesNotMatch(CHROME, /@media \(max-width: 440px\) \{\n\s*\.cx-where-btn/, 'not on a page 393 or 440 pixels wide, where Codex writes Work locally');
+});
+
+/* ---- the context ring ---- */
+
+test('codex-chrome.js: the share of the window in use after the context ring, a whole percent, as the official panel\'s meter writes it', () => {
+  assert.equal(CH.ringShareWords(2), '2%');
+  assert.equal(CH.ringShareWords(1.4), '1%');
+  assert.equal(CH.ringShareWords(0.6), '1%');
+  assert.equal(CH.ringShareWords(0), '0%');
+  assert.equal(CH.ringShareWords(140), '100%');
+  assert.equal(CH.ringShareWords(null), '');
+  assert.equal(CH.ringShareWords(undefined), '');
+});
+
+test('the ring has the share after it while the head says it, and nothing while it does not', () => withPage({ head: { status: 'idle', contextPct: 1.6 } }, (p) => {
+  p.chrome.paint();
+  const shares = () => p.ring.children.filter((c) => c.nodeType === 1 && c.classList.contains('cx-ring-share'));
+  assert.equal(shares().length, 1, 'one share');
+  assert.equal(shares()[0].textContent, '2%');
+  assert.equal(p.ring.children[p.ring.children.length - 1], shares()[0], 'after the ring');
+  p.state.head = { status: 'idle', contextPct: 37.2 };
+  p.chrome.paint();
+  assert.deepEqual(shares().map((s) => s.textContent), ['37%'], 'the same one, its words again');
+  p.state.head = { status: 'idle' };
+  p.chrome.paint();
+  assert.equal(shares().length, 0, 'none while no share is known');
+}));
+
+test('codex-chrome.css: the ring with its share is a 12px pill as the official panel\'s meter, 4px between them, 6px either side', () => {
+  const box = rule(CHROME, 'body.cx-chrome #ring:has(> .cx-ring-share)');
+  assert.ok(box, 'a rule for the ring with its share');
+  assert.deepEqual(['width', 'gap', 'padding'].map((q) => value(box, q)), ['auto', '4px', '0 6px']);
+  assert.equal(value(rule(CHROME, 'body.cx-chrome #ring > .cx-ring-share'), 'font-size'), '12px');
+});
+
+/* ---- the approval menu's Full access ---- */
+
+test("codex-chrome.css: Full access is Codex's warning colour, the theme's chart orange mixed as Codex's page mixes it, which gives the readings of Codex's page", () => {
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  /* `color-mix(in srgb, <orange> <pct>%, <to>)` as the page works it out, rounded to whole channels. */
+  const mix = (orange, pct, to) => hex(orange).map((c) => Math.round(c * pct / 100 + (to === 'white' ? 255 : 0) * (1 - pct / 100)));
+  /* Each kind of theme: the rule's colour, VS Code's default chart orange there (the minimap's find match colour), and
+     what Codex's page reads in a theme of that kind that keeps the default (its approval menu, Dark Modern, Light 2026,
+     Default High Contrast, Default High Contrast Light). */
+  const kinds = [
+    ['body.vscode-dark', '#d18616', 50, 'white', [232, 195, 139]],
+    ['body.vscode-light', '#d18616', 52, 'black', [109, 70, 11]],
+    ['body.vscode-high-contrast', '#ab5a00', 50, 'white', [213, 173, 128]],
+    ['body.vscode-high-contrast-light', '#0f4a85', 52, 'black', [8, 38, 69]],
+  ];
+  for (const [kind, orange, pct, to, official] of kinds) {
+    const got = value(rule(CHROME, `${kind} .cx-pop.cx-modes .cx-pop-item.warn`), 'color');
+    assert.equal(got, `color-mix(in srgb, var(--vscode-charts-orange, ${orange}) ${pct}%, ${to})`, kind);
+    assert.deepEqual(mix(orange, pct, to), official, `${kind}: Codex's reading`);
+  }
+});
+
+/* ---- the model's effort ---- */
+
+test("codex-chrome.css: the effort takes the model's colour under the pointer and while the model's menu is open, as a Claude Code page has it", () => {
+  const hot = 'body[data-agent="Codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort';
+  assert.equal(value(rule(CHROME, hot), 'color'), 'inherit', "the model's own colour, which its name has");
+  assert.equal(value(rule(CHROME, 'body[data-agent="Codex"] #tools .model-pill #model .model-effort'), 'color'), 'var(--at-ink-quiet)', 'the quiet ink at rest');
+  const cc = read('media', 'claude-model-pill.css');
+  assert.equal(value(rule(cc, 'body:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort'), 'color'), 'var(--cc-primary)', 'as a Claude Code page, whose model\'s name is --cc-primary');
+  assert.equal(value(rule(cc, 'body:not([data-agent="Codex"]) #tools .model-pill #model'), 'color'), 'var(--cc-primary)');
+  assert.ok(CHROME.indexOf(hot) > CHROME.indexOf('body[data-agent="Codex"] #tools .model-pill #model .model-effort {'), 'after the rule at rest');
+});
+
+/* ---- the placeholder ---- */
+
+const MINE = Object.freeze({ id: 'kid', name: 'Halley', status: 'active' });
+/* A latest turn that started the sub-agent, then a row with its latest status. */
+const logOf = (status) => [{ kind: 'user', turn: 1 }, { kind: 'tool', turn: 1, child: { childId: MINE.id, status: 'running' } }, { kind: 'subagent', turn: 1, childId: MINE.id, status }];
+
+test("codex-chrome.js: the background agents' words in the placeholder follow the panel, with the host's word as the panel has it", () => {
+  /* The log alone: a sub-agent stopped shows no agent. */
+  assert.equal(CH.agentsShown(logOf('running'), null), true);
+  assert.equal(CH.agentsShown(logOf('stopped'), null), false);
+  /* With the host's word, as the panel decides: one the host says runs again shows, one the host does not list does not. */
+  assert.equal(CH.agentsShown(logOf('stopped'), { agents: [MINE], canStop: true }), true, 'the host says it runs again');
+  assert.equal(CH.agentsShown(logOf('running'), { agents: [], canStop: false }), false, 'the host lists none');
+  const agents = require('../../media/codex-agents.js');
+  for (const [log, host] of [[logOf('stopped'), { agents: [MINE], canStop: true }], [logOf('running'), { agents: [], canStop: false }], [logOf('running'), { agents: [{ ...MINE, status: 'done' }], canStop: false }]]) {
+    assert.equal(CH.agentsShown(log, host), agents.panelOf(host.agents, log, host.canStop).shown, 'the panel\'s own answer');
+  }
+  assert.deepEqual(CH.heardAgents({ type: 'codexAgents', agents: [{ id: 'a', name: ' Ada ', status: 'active' }, { id: '', name: 'x' }, { id: 'b', status: 'shutdown' }], canStop: true }),
+    { agents: [{ id: 'a', name: 'Ada', status: 'active' }, { id: 'b', name: '', status: 'done' }], canStop: true }, 'read as the panel reads it');
+});
+
+test("the page keeps the host's last word on the sub-agents for its placeholder", () => withPage({ items: logOf('stopped') }, (p) => {
+  const asks = () => p.chrome.placeholder({ started: true });
+  assert.equal(asks(), 'Ask for follow-up changes', 'before the host says anything, the log alone: stopped');
+  p.hear({ type: 'codexAgents', agents: [MINE], canStop: true });
+  assert.equal(asks(), 'Ask for follow up changes or @ to tag an agent', 'the host says it runs again, as the panel shows it');
+  assert.equal(CH.agentsShown(p.state.items), true, 'chat.js asks the same, by the host\'s word');
+  p.hear({ type: 'codexAgents', agents: [], canStop: false });
+  assert.equal(asks(), 'Ask for follow-up changes');
+}));

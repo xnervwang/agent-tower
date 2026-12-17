@@ -14,7 +14,11 @@
  * its own over the buttons and the pill a line of its own under them, at its right end. Nothing runs past the row; no
  * word in it is cut short: the model's name whole, the approval mode its icon alone at 440 and below and its words
  * whole from 500, IDE context its icon alone at 346 and below and its words whole from 393, as the official footer;
- * the pill's dot is the map's idle grey. The channel setting goes back as it was, and the tab closes.
+ * the pill's dot is the map's idle grey; the context ring has after it the share in use its name for a screen reader
+ * gives, as the official panel's meter writes it, and nothing while it gives none. Then, the window itself as wide as each page, Work locally
+ * shows its icon alone on a page 346 pixels wide and its words on pages 393 and 440 wide, as the official footer gives
+ * up its smallest controls' words where it is no wider than 300px. The channel setting goes back as it was, and the
+ * tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -75,8 +79,26 @@ function measure(w) {
     pillCut: cut(sum), pillText: sum ? sum.textContent : '',
     model: { words: words(model), cut: cut(model) }, mode: { words: words(mode), cut: cut(mode) }, ide: { words: words(ide), cut: cut(ide) },
     dot: bg.dataset.dot, dotColour: sum ? getComputedStyle(sum, '::before').backgroundColor : '', grey,
+    ring: (() => {
+      const ring = document.getElementById('ring');
+      const share = ring && ring.querySelector(':scope > .cx-ring-share');
+      const said = /(\d+)% of the window/.exec(ring ? ring.getAttribute('aria-label') || '' : '');
+      return { said: said ? `${said[1]}%` : '', share: shown(share) ? share.textContent : '', size: shown(share) ? getComputedStyle(share).fontSize : '' };
+    })(),
   };
 }
+
+/* In the page: Work locally's button, and the words it shows (none where it shows its icon alone). */
+function readWhere() {
+  const b = document.querySelector('.cx-where-btn');
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0;
+  const words = b && b.querySelector(':scope > span:not(.codicon)');
+  return { page: innerWidth, there: shown(b), words: shown(words) ? words.textContent.trim() : '', icon: !!b && shown(b.querySelector(':scope > .codicon')) };
+}
+/* Work locally as the official footer has it on a page `w` pixels wide: its icon alone on one no wider than 348px,
+   where that footer, 48px narrower than its page, is no wider than the 300px at which it gives up the words of its
+   smallest controls; its words, "Work locally", on a wider one. */
+const whereAsOfficial = (r, w) => !!r && r.there && r.icon && (w <= 348 ? r.words === '' : r.words === 'Work locally');
 
 /* The row `m` laid out as the official footer has it with the pill at that width. */
 function placed(m) {
@@ -165,6 +187,7 @@ async function run(t) {
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
         check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
+        check(m.ring.share === m.ring.said && (!m.ring.said || m.ring.size === '12px'), `${w}px, ${word}: the context ring has after it the share in use it is named with, in 12px words, as the official panel's meter, and nothing while it is named with none (${m.ring.said || 'none'})`, m.ring);
         console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}`);
       }
     }
@@ -173,6 +196,28 @@ async function run(t) {
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
       expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide at its left. Inside the message box, under its field, two lines: the first holds +, /, the model\'s whole name, IDE context with its whole words, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
     await chat.evaluate(widen, 0);
+    /* Work locally by the width of the window, which its rule reads: the conversation's group as wide as each page, an
+       empty group beside it. */
+    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+    const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+    try {
+      for (const want of [346, 393, 440]) {
+        let share = all > 0 ? Math.min(0.85, Math.max(0.1, want / all)) : 0.45;
+        for (let i = 0; i < 4; i++) {
+          await layout(share);
+          chat = (await frame()) || chat;
+          const w = await until(() => chat.evaluate(() => (innerWidth > 0 ? innerWidth : null)).catch(() => null), 5000);
+          if (w && Math.abs(w - want) <= 2) break;
+          if (w) share = Math.min(0.85, Math.max(0.1, share * want / w));
+        }
+        const r = (await until(async () => { const x = await chat.evaluate(readWhere).catch(() => null); return x && Math.abs(x.page - want) <= 3 && whereAsOfficial(x, x.page) ? x : null; }, 5000))
+          || await chat.evaluate(readWhere).catch(() => null);
+        check(!!r && Math.abs(r.page - want) <= 3 && whereAsOfficial(r, r.page),
+          `a page ${want} pixels wide: Work locally ${want <= 348 ? 'shows its icon alone' : 'shows its icon and its words'}, as the official footer`, r);
+      }
+    } finally {
+      await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    }
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
@@ -180,4 +225,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, measure, placed, wordsAsOfficial, LAYOUT_AT, WIDTHS };
+module.exports = { run, measure, placed, wordsAsOfficial, readWhere, whereAsOfficial, LAYOUT_AT, WIDTHS };

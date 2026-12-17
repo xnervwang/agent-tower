@@ -547,16 +547,27 @@
     if (started && agents) return 'Ask for follow up changes or @ to tag an agent';
     return started ? 'Ask for follow-up changes' : 'Ask Codex anything. @ to use plugins or mention files';
   }
-  /* Whether the conversation's background agents show over the message box, from its log's items: its latest turn
-     started a sub-agent (a call's `child`, or a row of its own) that the log does not last have stopped, interrupted or
-     failed, as the panel leaves those out (codex-agents.js cutShort), and no approval or question waits for the user
-     there. */
-  function agentsShown(items) {
+  /* The host's last word on the conversation's sub-agents ('codexAgents': { agents, canStop }), as the background
+     agents panel hears it; null until the page has heard one. */
+  let hostAgents = null;
+  const heardAgents = (m) => ({
+    agents: (Array.isArray(m && m.agents) ? m.agents : []).filter((a) => a && typeof a.id === 'string' && a.id)
+      .map((a) => ({ id: a.id, name: String(a.name || '').trim(), status: a.status === 'active' ? 'active' : 'done' })),
+    canStop: !!m && m.canStop === true,
+  });
+  /* Whether the conversation's background agents show over the message box, from its log's items and the host's word
+     on its sub-agents (`host`, by default the last the page heard): with the host's word, as the panel itself decides
+     (codex-agents.js panelOf), so that one the host says runs again shows though the log last has it stopped; without
+     it, from the log alone: its latest turn started a sub-agent (a call's `child`, or a row of its own) that the log
+     does not last have stopped, interrupted or failed, as the panel leaves those out (codex-agents.js cutShort), and no
+     approval or question waits for the user there. */
+  function agentsShown(items, host = hostAgents) {
     const list = (Array.isArray(items) ? items : []).filter(Boolean);
+    const agents = agentsOf();
+    if (host && agents && typeof agents.panelOf === 'function') return agents.panelOf(host.agents, list, host.canStop).shown;
     let latest = null;
     for (const it of list) if (it.turn != null) latest = it.turn;
     if (latest == null || list.some((it) => (it.kind === 'permission' || it.kind === 'question') && !it.decision)) return false;
-    const agents = agentsOf();
     const cut = agents && typeof agents.cutShort === 'function' ? agents.cutShort(list) : new Set();
     const started = (it) => (it.child && it.child.childId ? String(it.child.childId) : it.kind === 'subagent' && it.childId ? String(it.childId) : '');
     return list.some((it) => it.turn === latest && started(it) && !cut.has(started(it)));
@@ -647,6 +658,13 @@
     if (fits(false, [])) return { line: false, off: [] };
     return { line: true, off: wordsOff((off) => fits(true, off), shown) };
   }
+  /* The room, in pixels, the official panel keeps between the two groups of Codex's composer footer for its controls to
+     stay in that row: a row on one line has at least this much between its groups (the row's spacer), or it takes the
+     line under it. */
+  const ROW_KEEP = 8;
+  /* The share of the context window in use as the official panel's meter writes it after its ring: a whole percent,
+     and nothing while the share is not known. */
+  const ringShareWords = (pct) => (typeof pct === 'number' && isFinite(pct) ? `${Math.round(Math.max(0, Math.min(100, pct)))}%` : '');
   /*
    * The channel select while the conversation moves to another channel (the host's `moving` on its options): it names
    * the channel it goes to Moving… and takes no pick until the move has ended, when the next options paint it again.
@@ -1678,6 +1696,12 @@
        the keyboard on a Codex tab's title Find in Conversation's key does (src/host/find-bar-tab.js). */
     const $ = (id) => document.getElementById(id);
     const has = (name) => (deps.hostCommands() || []).some((c) => c && c.name === name);
+    /* The host's word on the sub-agents, which the background agents panel draws from (codex-composer.js hands it the
+       message), kept for the message box's placeholder (agentsShown). */
+    hostAgents = null;
+    if (typeof window === 'object' && window && typeof window.addEventListener === 'function') {
+      window.addEventListener('message', (e) => { const m = e && e.data; if (m && m.type === 'codexAgents') hostAgents = heardAgents(m); });
+    }
 
     /* ---- popups: one open at a time, with at most one submenu ---- */
     let pop = null;
@@ -2281,10 +2305,23 @@
         ideBtn.removeAttribute('aria-pressed');
       }
       paintMode();
+      paintRingShare();
       paintTitle();
       paintWhere();
       paintRecent();
       if (turnExtras.size) paintReviewMarks();
+    }
+    /* The share of the window in use after the context ring, as the official panel's meter has it beside its ring, from
+       the head chat.js has just been given (its contextPct, the share the ring draws). */
+    function paintRingShare() {
+      const ring = $('ring');
+      if (!ring) return;
+      const h = typeof deps.head === 'function' ? deps.head() : null;
+      const words = ringShareWords(h ? h.contextPct : null);
+      let share = [...ring.children].find((c) => c.classList && c.classList.contains('cx-ring-share')) || null;
+      if (!words) { if (share) share.remove(); return; }
+      if (!share) { share = el('span', 'cx-ring-share'); ring.append(share); }
+      if (share.textContent !== words) share.textContent = words;
     }
     /* A row wider than the narrow box laid out as rowLayout says: on one line, or with the line under it (data-cx-line),
        and Codex's own buttons' words whole or not at all (data-cx-icons); worked out again from neither whenever the
@@ -2332,9 +2369,11 @@
       };
       /* Every shown part whole and the last ending inside the row's padding, allowing for the 64ths of a device pixel
          the page is laid out in (composer-fit.js lineFits); where `oneLine`, those left in the row (not on the line
-         under it) on the same line as its first. */
+         under it) on the same line as its first; and at least `keep` pixels between the row's two groups. */
       const GRAIN = 2 / 64;
-      const rowFits = (oneLine) => {
+      const rowFits = (oneLine, keep = 0) => {
+        const spacer = keep > 0 ? row.querySelector(':scope > .spacer') : null;
+        if (spacer && spacer.getBoundingClientRect().width < keep - GRAIN) return false;
         const s = getComputedStyle(row);
         const edge = row.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
         let end = -Infinity, first = null;
@@ -2361,7 +2400,7 @@
         if (getComputedStyle(row, '::before').content !== 'none') return;
         const has = (w) => shownEl(wordsOf[w]());
         if (model && model.dataset.cxModelState === 'failed') { mark(wordsOff((off) => { mark(off); return rowFits(false); }, has)); return; }
-        const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true); }, has);
+        const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true, line ? 0 : ROW_KEEP); }, has);
         markLine(got.line);
         mark(got.off);
       };
@@ -2997,5 +3036,6 @@
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
+    ROW_KEEP, ringShareWords, heardAgents,
     FOCUS_KEYS, keyboardFocus, create };
 }));

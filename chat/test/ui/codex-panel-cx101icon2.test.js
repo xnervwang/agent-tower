@@ -209,7 +209,7 @@ test("the button holds Codex's icon and the mode's name, and no codicon, whateve
 
 test("codex-chrome.css: the button shows the name alone, and Codex's icon only where the name gives way, 16px", () => {
   const box = rule(CHROME, '.cx-mode');
-  assert.equal(value(box, 'padding'), '0 8px', 'as much room on either side of the name, with no icon before it');
+  assert.equal(value(box, 'padding'), '0 6px', 'as much room on either side of the name, with no icon before it, as Codex\'s permissions button');
   const mark = rule(CHROME, '.cx-mode .cx-mode-mark');
   assert.ok(mark, 'a rule for the icon');
   assert.equal(value(mark, 'display'), 'none', 'not shown beside the name');

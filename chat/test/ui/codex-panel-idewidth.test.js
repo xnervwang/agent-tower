@@ -91,13 +91,14 @@ test('the 541 and 500px editor tabs of a Codex conversation, with the rows the w
   assert.deepEqual(at(741), { line: false, off: [] }, '786: one line');
 });
 
-test('codex-chrome.css: given up, each shows its icon alone, the approval mode in a button as wide as the row\'s others', () => {
+test('codex-chrome.css: given up, each shows its icon alone, the approval mode in a button 30px wide as Codex\'s permissions button', () => {
   const given = rule(CHROME, GIVEN);
   assert.ok(given, 'a rule for the words given up');
   assert.equal(value(given, 'display'), 'none');
   const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
-  const side = px(value(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode'), 'padding'), 1);
-  assert.equal(2 * side + icon, px(value(rule(CSS, '.tool-btn'), 'width')), 'the approval mode as wide as the row\'s buttons');
+  const side = px(value(rule(CHROME, '.cx-mode'), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode'), 'border'));
+  assert.equal(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode'), null, 'the same padding as with its words');
+  assert.equal(2 * side + icon, 30, 'the approval mode 30px wide, as Codex\'s');
   assert.ok(GIVEN.split(',\n').every((sel) => /(?:span:not\(\.codicon\)|\.cx-mode-words)$/.test(sel)), 'only their words: the icons stay');
 });
 
@@ -108,7 +109,7 @@ test('codex-chrome.css: where the row is no wider than 440px, as Codex\'s footer
   assert.equal(value(rule(narrow, PLAN), 'display'), 'none', 'Plan');
   const narrower = atRule(CHROME, '@container tools (max-width: 325px)');
   assert.equal(value(rule(narrower, IDE), 'display'), 'none', 'IDE context');
-  assert.equal(px(value(rule(narrow, 'body.cx-chrome #tools .cx-mode'), 'padding'), 1), 5);
+  assert.equal(rule(narrow, 'body.cx-chrome #tools .cx-mode'), null, 'the button keeps its own padding there');
   assert.ok(!atRule(CHROME, '@container tools (max-width: 460px)'), 'no wider width of its own for the approval mode');
   /* Wider, nothing but the words given up hides them. */
   const at = CHROME.indexOf(GIVEN);
@@ -118,7 +119,7 @@ test('codex-chrome.css: where the row is no wider than 440px, as Codex\'s footer
 });
 
 test('codex-chrome.js: the row is fitted again from none whenever its width or its parts change, outside the narrow box only', () => {
-  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/, 'marked on #tools from rowLayout, which gives the words up as wordsOff does');
+  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/, 'marked on #tools from rowLayout, which gives the words up as wordsOff does');
   assert.match(OWN, /row\.dataset\.cxIcons = v;/);
   assert.match(OWN, /if \(cutBy\(e\) > 0\) return false;/, 'a part with its words cut short does not fit');
   assert.match(OWN, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/, 'nor one running past the row');

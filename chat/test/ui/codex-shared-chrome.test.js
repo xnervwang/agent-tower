@@ -254,9 +254,9 @@ test("the approval mode's button stands where the mode is, before its pill in th
   assert.equal(menu.style.left, `${220 - 160}px`, 'its right edge at the button\'s, as the mode\'s menu is at the row\'s right end');
 }));
 
-test("the approval mode's button is drawn as the mode's pill, no fill: its name where the row is wider than 440px, else Codex's icon in its place", () => {
+test("the approval mode's button is drawn as Codex's permissions button, no fill: 28px tall and round, its name where the row is wider than 440px, else Codex's icon in its place", () => {
   const box = rule('.cx-mode');
-  for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 26px;', 'padding: 0 8px;', 'background: transparent;', 'color: inherit;']) assert.ok(box.includes(decl), decl);
+  for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 28px;', 'padding: 0 6px;', 'border: 1px solid transparent;', 'border-radius: 9999px;', 'background: transparent;', 'color: inherit;', 'font-size: 12px;']) assert.ok(box.includes(decl), decl);
   assert.match(rule('.cx-mode .cx-mode-mark'), /flex: none;\n\s*display: none;\n\s*width: 16px;\n\s*height: 16px;/, 'Codex\'s icon, 16px, only where the name gives way, as Codex\'s button shows one or the other (codex-panel-cx101icon2.test.js)');
   const narrow = CSS.slice(CSS.indexOf('\n@container tools (max-width: 440px) {\n'), CSS.indexOf('\n}\n', CSS.indexOf('\n@container tools (max-width: 440px) {\n')));
   assert.match(narrow, /\n\s+body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its icon alone in a row no wider than 440px (codex-panel-apprw.test.js)');
