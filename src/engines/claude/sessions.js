@@ -1154,15 +1154,9 @@ function ttyOf(pid, { platform = process.platform, proc = '/proc' } = {}) {
   } catch (_) { return ''; }
 }
 
-/* "40s", "2h 5m", "3d 4h": how long a process has run. */
-function lasted(ms) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m}m`;
-  if (m) return `${m}m ${s % 60}s`;
-  return `${s}s`;
-}
+/* "40s", "2h 5m", "3d 4h": how long a process has run, as the session list says it again from the place's startedAt
+   (src/process-lines.js detailNow). */
+const { lasted } = require('../../process-lines');
 
 /* The variables of a process's environment that say which terminal it runs in, or {} where they cannot be read: from
    /proc on Linux, from ps on macOS. */
@@ -1318,7 +1312,8 @@ const TOWER_HOST_PLACE = 'the Agent Tower background process';
  * terminal: named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one,
  * else, on Windows, by the terminal its ancestors name (`terminal(p)` reads what its environment says, terminalOf).
  * `detail` holds the tmux pane, the terminal program, the device, the pid with how long the process has run (its
- * record's startedAt, against `now()`), and the folder.
+ * record's startedAt, against `now()`), and the folder; the entry also has that `startedAt`, so that the list says how
+ * long it has run as of when its hover is drawn (src/process-lines.js detailNow).
  */
 function placeOf(p, { drivenElsewhere = () => false, background = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now,
   hostPids = [], descends = descendsFrom } = {}) {
@@ -1326,7 +1321,7 @@ function placeOf(p, { drivenElsewhere = () => false, background = () => false, t
   const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
   const ran = Number.isFinite(p.startedAt) && p.startedAt > 0 ? `, running for ${lasted(now() - p.startedAt)}` : '';
   const at = (kind, label, before = [], after = []) => ({ kind, label, detail: [...before, `pid ${p.pid}${ran}`, ...(folder ? [`in ${folder}`] : []), ...after],
-    running: p.status === 'busy' });
+    running: p.status === 'busy', ...(ran ? { startedAt: p.startedAt } : {}) });
   if (p.machine) return at('other', 'another machine sharing this home folder');
   if (background(p.pid)) return at('other', TOWER_HOST_PLACE);
   if (drivenElsewhere(p.pid)) return at('vscode', 'another VS Code window');

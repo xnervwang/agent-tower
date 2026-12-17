@@ -48,7 +48,8 @@ test('with the editor area\'s size the split is in its pixels, the same shares o
 test('the step reads the editor area\'s size after laying it out as one group and splits with it', () => {
   const single = SRC.indexOf("SINGLE);");
   const read = SRC.indexOf('box = await page.evaluate(');
-  const first = SRC.indexOf('await layout(share, 1);');
+  /* The first split is the one that lays the chat's column out to its width (lib/editor-room.js widthTo). */
+  const first = SRC.indexOf('await widthTo(t, f, WIDTH, { most: 0.8, layout: (s) => layout(s, 1) });');
   assert.ok(single > 0 && read > single && first > read, { single, read, first });
   assert.match(SRC, /const layout = \(left, high\) => call\([^\n]*layoutOf\(left, high, box\)\);/);
 });
@@ -61,11 +62,12 @@ test('the whole height is the chat\'s column alone beside the empty group', () =
 test('the step lays the editor area out as one group after joining the groups and before its first split', () => {
   const join = SRC.indexOf('workbench.action.joinAllGroups');
   const single = SRC.indexOf('"vscode.setEditorLayout", arg); return true;\', SINGLE)');
-  const first = SRC.indexOf('await layout(share, 1);');
+  /* The first split is the one that lays the chat's column out to its width (lib/editor-room.js widthTo). */
+  const first = SRC.indexOf('await widthTo(t, f, WIDTH, { most: 0.8, layout: (s) => layout(s, 1) });');
   assert.ok(join > 0 && single > join && first > single, { join, single, first });
 });
 
 test('a try after the first goes back to the whole column before it splits it again', () => {
   const body = SRC.slice(SRC.indexOf('const layoutTo = async'), SRC.indexOf('const checkAt ='));
-  assert.match(body, /if \(i > 0 && high < 1\) await layout\(share, 1\);\s*\n\s*await layout\(share, high\);/);
+  assert.match(body, /if \(i > 0 && high < 1\) await laidOut\(t, f, \(\) => layout\(share, 1\), 10000, \{ high: true \}\);\s*\n(?:\s*\/\*[^]*?\*\/\n)?\s*await laidOut\(t, f, \(\) => layout\(share, high\), 10000, \{ high: true \}\);/);
 });

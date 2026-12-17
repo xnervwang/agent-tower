@@ -12,10 +12,12 @@
  * words. 300 and 344 pixels wide the clock stays right after the ring as well. Each width with and without lines
  * selected, in a dark theme, and 240 pixels in a light one; sizes within half a pixel. The side bar's width, the theme
  * and the engine for new conversations are put back as they were.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
 const { pointerAway } = require('./pointer-away');
+const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -206,4 +208,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, clockRow };
+module.exports = { run: sideLeftAsFound(run), clockRow };

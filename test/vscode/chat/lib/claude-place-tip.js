@@ -31,6 +31,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PLACE } = require('../helper/stand-in-turns/claude-place-menu');
 const SP = require('./screen-px');
+const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
@@ -267,19 +268,11 @@ async function run(t) {
     // PT4. Narrow pages.
     const pages = wide ? narrowPages(wide.menu, wide.tip) : { none: NO_ROOM, some: SOME_ROOM };
     check(!!wide, `the narrow pages worked out from the menu's width and the tip's on the wide page: ${pages.none}px and ${pages.some}px`, { wide, pages });
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, pages.none / area)) : 0.28;
-    /* The page made `w` wide: the group's share set, then the page's width waited for until it is within a pixel of
-       `w` or has changed from what it was, a few times over while it is not yet within that pixel. */
+    /* The page made `w` wide: the group's share set, then the page's width read once the layout under it is done, a
+       few times over while it is not yet `w` (lib/editor-room.js). */
     const sized = async (w) => {
-      let v = (await read()).view;
-      for (let i = 0; i < 4 && Math.abs(v.width - w) > 1; i++) {
-        const before = v.width;
-        await layout(share);
-        v = (await until(async () => { const x = (await read()).view; return Math.abs(x.width - w) <= 1 || Math.abs(x.width - before) > 0.5 ? x : null; }, 5000, 100)) || (await read()).view;
-        share = Math.min(0.8, Math.max(0.15, share * w / Math.max(1, v.width)));
-      }
-      return v;
+      await widthTo(t, f, w, { most: 0.8, layout });
+      return (await read()).view;
     };
     const v1 = await sized(pages.none);
     const n = await open(ARROW);

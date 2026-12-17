@@ -22,11 +22,18 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { FIND, BEFORE, DONE } = require('../helper/stand-in-turns/claude-find-rest');
 
 const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out, an edge a whole number
+   of screen pixels (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* Whether computed borders `e` (the top's width, style and colour, the bottom's width and colour, the left's and the
+   right's width) are a 1px hairline in `ink` over and under, none at the sides, as a screen of pixel `px` draws it. */
+const hairlines = (e, ink, px) => SP.isEdge(e[0], 1, px) && e[1] === 'solid' && e[2] === ink && SP.isEdge(e[3], 1, px) && e[4] === ink && e[5] === '0px' && e[6] === '0px';
 
 /* In the page: the call row whose change has `has` in it, marked `mark`: whether it is open, its lines drawn and their
    size, its buttons and the row in place of removed lines, the rest's text (hidden, shown) and, shown, its box; the
@@ -96,6 +103,7 @@ function readFind() {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
+  PX = await SP.screenPx(page);
   const file = path.join(folder, FIND.fold);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, BEFORE);
@@ -120,7 +128,7 @@ async function run(t) {
        21 of them; `tag` names it. */
     const judgeLook = (tag, x, lines) => {
       const l = x && x.look;
-      check(!!l && near(l.top, l.under) && l.padding === '6px 10px' && l.edges.join() === `1px,solid,${x.edge},1px,${x.edge},0px,0px`,
+      check(!!l && near(l.top, l.under) && l.padding === '6px 10px' && hairlines(l.edges, x.edge, PX),
         `${tag}: the text left out shows right under the lines drawn, 6px and 10px in, between two 1px hairlines of the box edge's ink`, l && { top: l.top, under: l.under, padding: l.padding, edges: l.edges, edge: x.edge });
       check(!!l && near(l.font, x.rowsFont) && l.family === x.rowsFamily && near(l.line, l.font * 1.5) && l.white === 'pre' && l.dir === 'ltr' && l.color === x.color,
         `${tag}: in the lines' size (${x ? x.rowsFont : '?'}px) and font at 1.5 lines, as they are, left to right, in the text's ink`, l && { font: l.font, rowsFont: x.rowsFont, family: l.family, rowsFamily: x.rowsFamily, line: l.line, white: l.white, dir: l.dir, color: l.color, text: x.color });
@@ -216,7 +224,8 @@ async function run(t) {
     const l = long && long.look;
     check(!!l && l.scroll.top > 0 && !!bar.at && bar.at.top >= l.inside.top - 0.5 && bar.at.bottom <= l.inside.bottom + 0.5 && bar.at.top >= bar.log.top && bar.at.bottom <= bar.log.bottom,
       'the box scrolls inside to the match, in view in the log too, the log not sent back to its end', { at: bar.at, box: l && { inside: l.inside, scroll: l.scroll }, log: bar.log });
-    check(!!l && l.bar === 8, 'its scrollbar is 8px wide', l && l.bar);
+    /* The box's width less its inner width, both whole page pixels, holds the scrollbar's whole screen pixels. */
+    check(!!l && near(l.bar, 8, 0), 'its scrollbar is 8px wide', l && l.bar);
     judgeLook('dark, the Write of 40', long, 34);
     await c.f.press('#claudeFind input', 'Escape');
 
@@ -238,4 +247,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readRow, readFind };
+module.exports = { run, readRow, readFind, hairlines };

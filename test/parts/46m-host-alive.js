@@ -99,6 +99,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const nowhere = h.b.control.state.said.filter((m) => /not open in any/.test(m.message));
     eq([here, revealed, asked, nowhere.length, took < 1500], [[[id, 'Alive']], [], [], 0, true],
       `${name}: a link to a conversation whose agent goes on in the host opens it here at once, asking no other window and saying nothing`);
+    /* So does a supervisor's label or badge for its lead (onlyOpen), which opens nothing here only for one that is open
+       nowhere (46b-open-elsewhere.js). */
+    here.length = 0;
+    await h.b.control.state.handlers['agentTower.openConversation']({ sourceId, sessionId: id, title: 'Alive', cwd: '/w', onlyOpen: true });
+    eq([here, h.b.control.state.said.filter((m) => /not open in any/.test(m.message)).length], [[[id, 'Alive']], 0],
+      `${name}: a supervisor's label for a lead whose agent goes on in the host with no window opens it here at once`);
     h.close();
   }
   /* ── This window's own entry still listing the tab it closed a moment ago, or a stale reading of the entries, is no

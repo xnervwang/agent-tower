@@ -221,6 +221,9 @@ const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 /* How long a Claude Code request that waited behind others waits, once it is at the head of the conversation's queue,
    before its diff opens by itself, as Claude Code's panel waits (followQueue). */
 const NEXT_DIFF_MS = 250;
+/* How long after a Claude Code request's diff opened with its group made the active one the conversation's taking
+   that place back is taken as VS Code's, and undone once (keepDiffAhead()). */
+const KEEP_AHEAD_MS = 2000;
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -351,6 +354,7 @@ const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
 const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
+const requestDiff = require('../host/claude-request-diff');
 const claudeOpenColumn = require('../host/claude-open-column');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
@@ -622,6 +626,9 @@ function decideChange(thread, accept) {
   const key = thread ? (changeBars ? changeBars.keyOf(thread) : '') : ((changeAt(left, ed && ed.selection ? ed.selection.active.line : -1) || {}).key || '');
   const ok = key && (accept ? v.review.accept(key) : v.review.rejectChange(key));
   if (!ok) return say(thread ? CHANGE_NOTES.gone : CHANGE_NOTES.none);
+  /* A bar's button leaves the active group as it was: the diff's group is made the active one again while the
+     conversation is the active editor, as Claude Code's panel does once a bar of its diff is pressed. */
+  if (thread && v.panel && typeof v.panel.reactivateDiff === 'function') v.panel.reactivateDiff(v.uri);
   if (!accept) putDiffDoc(v.uri, v.review.text);
   publishDiffs();
   /* The request's card says how many of Claude's changes were rejected and shows what is left of the change, as
@@ -832,6 +839,8 @@ class ChatPanel {
     this.clearTimer = typeof opts.clearTimer === 'function' ? opts.clearTimer : clearTimeout;
     /* The request whose diff the queue opened behind another tab, '' for none (openDiff(), showBehind()). */
     this.diffBehind = '';
+    /* What stops the watch begun when a request's diff opened with its group made the active one (keepDiffAhead()). */
+    this.aheadWatch = null;
     this.extensionUri = opts.extensionUri;
     this.models = null;
     this.modelsError = '';
@@ -876,6 +885,8 @@ class ChatPanel {
     this.startingAnew = false;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
+    /* The latest conversations last given to the page (postRecent), as JSON. */
+    this.recentGiven = '';
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
     /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
     this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
@@ -1406,9 +1417,7 @@ ${files.scripts}
       return;
     }
     if (ev && ev.type === 'commands') {
-      this.commands = Array.isArray(ev.commands) ? ev.commands : [];
-      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
-      if (this.ready) this.postCommands();
+      this.takeCommands(ev.commands);
       return;
     }
     const now = this.now();
@@ -2230,6 +2239,24 @@ ${files.scripts}
     } catch (_) { return fallback; }
   }
 
+  /* The agent's slash commands are now `list`: kept for its folder on its channel, and given to the page. */
+  takeCommands(list) {
+    this.commands = Array.isArray(list) ? list : [];
+    if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
+    if (this.ready) this.postCommands();
+  }
+
+  /* The page's / menu has opened: a conversation that can say its commands again (Codex's, whose /review follows
+     whether its folder is a repository) is asked once, and the page hears of the list only when it changed. */
+  refreshCommands() {
+    if (typeof this.conversation.refreshCommands !== 'function') return;
+    let list;
+    try { list = this.conversation.refreshCommands(); } catch (_) { return; }
+    if (!Array.isArray(list)) return;
+    const names = (l) => JSON.stringify((Array.isArray(l) ? l : []).map((c) => [c && c.name, c && c.description]));
+    if (names(list) !== names(this.commands)) this.takeCommands(list);
+  }
+
   postCommands() {
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
@@ -2383,13 +2410,23 @@ ${files.scripts}
     return null;
   }
 
+  /* What goes with a message automatically: selection.js context(), { selection, file }, or null. A file with no path on
+     disk, an untitled document, goes on a Claude Code page alone, where the engine names it as the Claude Code panel
+     does; OpenCode takes a file by its path. */
+  editorContext() {
+    let ctx = null;
+    try { ctx = this.selection && typeof this.selection.context === 'function' ? this.selection.context() : null; } catch (_) { ctx = null; }
+    if (!ctx) return null;
+    const file = ctx.file && ((this.conversation && this.conversation.engine) === 'claude' || path.isAbsolute(String(ctx.file.path || ''))) ? ctx.file : null;
+    return { selection: ctx.selection || null, file };
+  }
+
   /* The selection the page's button adds, and what goes with a message automatically: { selection, file }
-     (selection.js context()). */
+     (editorContext()). */
   postSelection() {
     let label = '';
     try { const d = this.selection && this.selection.describe(); label = d && d.label ? String(d.label) : ''; } catch (_) { /* none */ }
-    let context = { selection: null, file: null };
-    try { if (this.selection && typeof this.selection.context === 'function') context = this.selection.context() || context; } catch (_) { /* none */ }
+    const context = this.editorContext() || { selection: null, file: null };
     /* A selection's lines too, which the page counts as the Claude Code panel's new look does ("3 lines selected"). */
     const pick = (x) => (x ? { path: String(x.path), name: String(x.name), label: String(x.label), key: String(x.key),
       ...(Number(x.startLine) > 0 ? { startLine: Number(x.startLine), endLine: Math.max(Number(x.startLine), Number(x.endLine) || 0) } : {}) } : null);
@@ -2603,8 +2640,7 @@ ${files.scripts}
      `opened`: it goes by itself, not added by the user, and the engine says so to the agent its own way. */
   addContext(want, files) {
     if (!want || typeof want.key !== 'string' || !this.selection) return;
-    let ctx = null;
-    try { ctx = typeof this.selection.context === 'function' ? this.selection.context() : null; } catch (_) { ctx = null; }
+    const ctx = this.editorContext();
     if (!ctx) return;
     if (want.kind === 'selection' && ctx.selection && ctx.selection.key === want.key) {
       let item = null;
@@ -3028,13 +3064,15 @@ ${files.scripts}
       case 'cancelSideQuestion':
         if (this.sideAsking && this.sideAsking.id === String(msg.id || '')) this.sideAsking.ctl.abort();
         break;
-      /* The work plan's line of the information box, for the box over the context ring. */
+      /* The work plan's line of the agent's information, for the box over the context ring: the rows' plan, which is not
+         a row of the information box (src/host/info-rows.js engineRows), else a Work plan row among them. */
       case 'meterInfo':
         if (!this.info) break;
         Promise.resolve().then(() => this.info()).then(
           (rows) => {
             const row = (Array.isArray(rows) ? rows : []).find((r) => r && r.label === 'Work plan');
-            this.post({ type: 'meterInfo', plan: row && row.value != null ? String(row.value).slice(0, 400) : '' });
+            const plan = rows && typeof rows.plan === 'string' && rows.plan ? rows.plan : row && row.value != null ? row.value : '';
+            this.post({ type: 'meterInfo', plan: String(plan).slice(0, 400) });
           },
           () => this.post({ type: 'meterInfo', plan: '' }));
         break;
@@ -3289,6 +3327,9 @@ ${files.scripts}
         this.models = null;
         this.modelsError = '';
         this.loadModels();
+        break;
+      case 'refreshCommands':
+        this.refreshCommands();
         break;
       case 'connectProvider':
         if (this.connectProvider) Promise.resolve().then(() => this.connectProvider()).catch((err) => this.showError(err));
@@ -3683,8 +3724,9 @@ ${files.scripts}
   }
 
   /*
-   * A Claude Code request to change a file opens its diff by itself, in the group Claude Code's panel picks, in front
-   * and with the focus, so that its title bar's answers show at once, or behind while the conversation is (openDiff());
+   * A Claude Code request to change a file opens its diff by itself, in the group Claude Code's panel picks, in front,
+   * its group the active one so that its title bar's answers show at once, and the focus left where it is, or behind
+   * while the conversation is (openDiff());
    * View diff opens that of any request. As there, only the request at the head of the conversation's queue opens by
    * itself: one that comes while another waits opens once those before it are answered, allowed, denied or cancelled,
    * NEXT_DIFF_MS later and only if it is at the head still. `before` is the head before event `ev`. Not during a replay:
@@ -3760,18 +3802,22 @@ ${files.scripts}
     /* Opening in front, with the conversation in front, in another group, whose tab in front has no unsaved changes, or
        beside the conversation alone: the user goes through the diffs from here (watchReview()). */
     const target = tabGroups && Number.isInteger(column) && column > 0 ? (tabGroups.all || []).find((g) => g.viewColumn === column) : null;
-    if (picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
-      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1)) {
-      watchReview(this.vscode, this, right, { untilFront: true });
-    }
+    const ahead = picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
+      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1);
+    if (ahead) watchReview(this.vscode, this, right, { untilFront: true });
     const title = claude ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
     const tab = picks ? { preview: false, override: true } : { preview: true };
-    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title,
-      { ...tab, preserveFocus: behind || !focus, ...(behind ? { background: true } : {}), ...(column !== undefined ? { viewColumn: column } : {}) }));
+    /* A Claude Code request's diff that opens by itself keeps the focus where it is, as Claude Code's panel opens it;
+       in front in another group, that group is made the active one all the same (claude-request-diff.js). */
+    const keeps = claude && byItself;
+    const opts = { ...tab, preserveFocus: keeps || behind || !focus, ...(behind ? { background: true } : {}), ...(column !== undefined ? { viewColumn: column } : {}) };
+    const run = Promise.resolve(keeps && ahead ? requestDiff.openActive(this.vscode, left, right, title, opts)
+      : commands.executeCommand('vscode.diff', left, right, title, opts));
     const done = run.then(() => {}, () => {});
     diffsOpening.set(right.path, done);
+    let activated;
     try {
-      await run;
+      activated = await run;
     } finally {
       if (diffsOpening.get(right.path) === done) diffsOpening.delete(right.path);
     }
@@ -3779,8 +3825,44 @@ ${files.scripts}
        bar has no answers now, goes again. */
     if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path], this); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
-       active group: the diff's group is made the active one. */
-    if (focus && !behind) await focusGroupOf(this.vscode, right);
+       active group: the diff's group is made the active one, by moving the focus to it unless the diff opened with
+       its group made the active one and the focus kept. */
+    if (keeps ? ahead && activated !== true : focus && !behind) await focusGroupOf(this.vscode, right);
+    else if (keeps && ahead) this.keepDiffAhead(right);
+  }
+
+  /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
+     conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
+     request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is made
+     the active one again, once. */
+  keepDiffAhead(right) {
+    if (this.aheadWatch) this.aheadWatch();
+    if (typeof this.panel.onDidChangeViewState !== 'function') return;
+    let timer = null;
+    let sub = null;
+    const stop = () => {
+      if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; }
+      if (timer) { this.clearTimer(timer); timer = null; }
+      if (this.aheadWatch === stop) this.aheadWatch = null;
+    };
+    this.aheadWatch = stop;
+    timer = this.setTimer(stop, KEEP_AHEAD_MS);
+    sub = this.panel.onDidChangeViewState(() => {
+      if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
+      if (this.panel.active !== true) return;
+      stop();
+      this.reactivateDiff(right);
+    });
+  }
+
+  /* The diff whose right side is `right`, in front of its group in another group than the conversation's while the
+     conversation is the active editor: its group made the active one again, the focus kept in the conversation, so that
+     its title bar shows its answers (claude-request-diff.js reactivate()). */
+  reactivateDiff(right) {
+    const tab = diffTabOf(this.vscode, right);
+    if (this.disposed || !tab || !tab.isActive || !tab.group || this.panel.active !== true || tab.group.viewColumn === this.panel.viewColumn) return;
+    const left = this.vscode.Uri.from({ scheme: DIFF_SCHEME, path: right.path.replace(/^(\/[^/]+)\/after\//, '$1/before/') });
+    requestDiff.reactivate(this.vscode, tab, left, right).catch(() => {});
   }
 
   /* The conversation come to the front: the diff of the request at the head of its queue that opened behind another
@@ -3809,12 +3891,26 @@ ${files.scripts}
     }, () => {});
   }
 
-  /* The latest conversations under an empty page's mark. */
-  postRecent() {
+  /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last
+     given, so that the rows are not drawn again (and a focused row does not lose the focus) for nothing. */
+  postRecent(changed = false) {
     if (!this.recent) return;
     Promise.resolve().then(() => this.recent()).then((items) => {
-      if (!this.disposed && Array.isArray(items)) this.post({ type: 'recent', items: items.slice(0, 5) });
+      if (this.disposed || !Array.isArray(items)) return;
+      const shown = items.slice(0, 5);
+      const words = JSON.stringify(shown);
+      if (changed && words === this.recentGiven) return;
+      this.recentGiven = words;
+      this.post({ type: 'recent', items: shown });
     }, () => {});
+  }
+
+  /* The folder's conversations changed: a ready page with nothing of its conversation in it, where the list shows
+     under the mark, is given the latest ones again, as Claude Code's panel lists one made since the page opened. */
+  recentChanged() {
+    if (this.disposed || !this.ready || !this.recent) return;
+    if (this.state && (this.state.earlier || (Array.isArray(this.state.items) && this.state.items.length))) return;
+    this.postRecent(true);
   }
 
   /* The banner of a page that shows a history only (the readOnly option); a page that has none is not given one. */
@@ -3877,6 +3973,7 @@ ${files.scripts}
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.aheadWatch) this.aheadWatch();
     for (const wake of this.readyWaiters.slice()) wake(false);
     if (this.trustSub) { try { this.trustSub.dispose(); } catch (_) { /* gone */ } this.trustSub = null; }
     this.rebuild.dispose();

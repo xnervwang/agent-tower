@@ -117,6 +117,8 @@ function sessionOf(raw) {
     ...(Number.isInteger(sources.get(e, 'pid')) && sources.get(e, 'pid') > 0 ? { pid: sources.get(e, 'pid') } : {}),
     /* The agent's own background process, which lets go of the conversation when this window opens it (opening()). */
     ...(sources.get(e, 'background') === true ? { background: true } : {}),
+    /* The start of the process there, from which the hover says how long it has run (rowView). */
+    ...(moment(sources.get(e, 'startedAt')) ? { startedAt: moment(sources.get(e, 'startedAt')) } : {}),
   }));
   const badges = (Array.isArray(g('badges')) ? g('badges') : []).slice(0, 20)
     .map((b) => ({ text: str(sources.get(b, 'text'), 40), tooltip: str(sources.get(b, 'tooltip'), 300), dim: sources.get(b, 'dim') === true }))
@@ -126,7 +128,10 @@ function sessionOf(raw) {
     const pid = Number(sources.get(p, 'pid')), at = moment(sources.get(p, 'startedAt')), host = Number(sources.get(p, 'host'));
     const kind = PROC_KINDS.includes(sources.get(p, 'kind')) ? sources.get(p, 'kind') : 'other';
     return { pid, startedAt: at, kind, label: str(sources.get(p, 'label'), 80), host: (kind === 'here' || kind === 'vscode') && Number.isInteger(host) && host > 0 ? host : 0,
-      ...(sources.get(p, 'idle') === true ? { idle: true } : {}) };
+      ...(sources.get(p, 'idle') === true ? { idle: true } : {}),
+      /* Which copy of the transcript it runs, when the processes run copies in different folders: the Supervisor
+         panel's Stop the old process stops the one on the old copy (src/supervisors/process-stop.js oldOne). */
+      ...(['stale', 'current'].includes(sources.get(p, 'copy')) ? { copy: sources.get(p, 'copy') } : {}) };
   }).filter((p) => Number.isInteger(p.pid) && p.pid > 0);
   /* The background work its engine follows, [{ key, running, why }], `why` only on one that ended without finishing;
      absent when the source does not list it. */
@@ -1366,7 +1371,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (r.here) where.push(`Open in this window${look.where.get(r.key) === 'sidebar' ? ', in the sidebar' : ''}`);
     /* Another program that has it open while this window does too is named after this window, in the words it has once
        the tab is closed. */
-    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
+    /* How long a process there has run is said as of now from its start, not as its source said it when it last
+       listed the row: a source lists a row again only when something changes or a minute later, and one whose
+       background process was stopped not at all. */
+    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`); }
     if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',

@@ -47,7 +47,7 @@ const PILL = (() => {
 function names({ agent = 'Claude Code', list, id }) {
   assert.ok(LISTED, 'chat.js has listedName');
   const ctx = {
-    AGENT: agent, C, P, MN: agent === 'Claude Code' ? N : null, models: { list, error: '' },
+    AGENT: agent, C, P, MN: agent === 'Claude Code' ? N : null, SP: null, models: { list, error: '' },
     head: id ? { model: { id } } : null, modelSel: { dataset: { current: id || '' } },
   };
   vm.createContext(ctx);

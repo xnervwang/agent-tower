@@ -127,6 +127,9 @@ function withModelChoice(inner, deps) {
     /* Only for an agent that can say what fills its context: the panel offers the breakdown when the conversation has
        contextUsage, and an agent without one (OpenCode) would answer null, which the box over the ring shows as a failure. */
     ...(typeof inner.contextUsage === 'function' ? { contextUsage: (o) => Promise.resolve().then(() => inner.contextUsage(o)) } : {}),
+    /* Only for an agent whose commands can change while nothing runs (Codex's /review once its folder is a repository):
+       the panel asks it again as the page's / menu opens. */
+    ...(typeof inner.refreshCommands === 'function' ? { refreshCommands: () => inner.refreshCommands() } : {}),
     /* With { before }, the turns before an earlierHistory event's place. */
     history: (...a) => (typeof inner.history === 'function' ? inner.history(...a) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
