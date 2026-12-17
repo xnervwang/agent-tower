@@ -191,6 +191,9 @@ const STYLES = Object.freeze([
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
+  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
+     after the sheets whose rules for the card and its blocks it replaces. */
+  ['media', 'claude-view-under.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

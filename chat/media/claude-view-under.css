@@ -1,0 +1,91 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code or OpenCode request card on a low view, narrowed as the Claude Code panel's new look narrows its card
+   under each of the steps its view is under (data-view-under: 600, 480, 400, 360, 330 and 300, listed by
+   claude-command-cap.js paintUnder; data-last-block on the last block before the answers). Last of the sheets, after
+   claude-look.css, claude-command-cap.css, claude-box-cap.css, claude-file-named.css and chat.css, whose rules for the
+   card and its blocks these replace there. A Codex page keeps its own. */
+
+/* The margin the card's room leaves out of its view: 90px under 600, 82px under 400 too, 74px under 360 too, and 64px
+   under 300 for a card with a command or a reason of its own. */
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="600"] {
+  --around: 90px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="600"][data-view-under~="400"] {
+  --around: 82px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="600"][data-view-under~="360"] {
+  --around: 74px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden])) {
+  --around: 64px;
+}
+
+/* Under 360 the card is 8px over and under what is in it, not 10px; its room is counted inside that. */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-under~="360"] {
+  padding-block: 8px;
+  max-height: calc(var(--room) + 2 * 8px + 2 * 1px);
+}
+/* The fold button 2px higher under 360, level with the title the card's padding lifts. */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-under~="360"] > .perm-fold {
+  margin-top: -2px;
+}
+
+/* A command's box and the box of what else a request is about, under 360: 1px over and under its lines, and 2px
+   higher. */
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="360"] > .perm-what.mono,
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="360"] .perm-box-text {
+  margin-top: -2px;
+  padding-block: 1px;
+}
+
+/* Under 400 the last block before the answers keeps no margin under it, the answers' own being enough; a row under a
+   box that is not last keeps 2px under it. */
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="400"] > [data-last-block] {
+  margin-bottom: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="400"] > :is(.cmd-row, .box-row):not([data-last-block]) {
+  margin-bottom: 2px;
+}
+
+/* A file's change under 400, squeezed by the card, keeps 3.4 of its lines' em rather than 5.25. */
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="400"] > .perm-diff {
+  min-height: calc-size(max-content, min(size, 3.4em));
+}
+
+/* The folder line: under 600 a write's words stay at its right while the folder at its own width, up to 9em, leaves
+   them room; under 400 the folder shows at most its last three lines, two over a file's change (which a card puts
+   after its folder line). */
+@supports (flex-basis: calc-size(max-content, size)) {
+  body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="600"] .cc-file-line.has-words > .cc-file-dir {
+    flex-basis: calc-size(max-content, min(size, 9em));
+  }
+}
+@supports not (flex-basis: calc-size(max-content, size)) {
+  body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="600"] .cc-file-line.has-words > .cc-file-dir {
+    flex-basis: 9em;
+  }
+}
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="400"] .cc-file-dir {
+  --whole: 4.5em;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="400"]:has(> .perm-diff:not([hidden])) > .cc-file-line > .cc-file-dir {
+  --whole: 3em;
+}
+
+/* Under 400 the title of an open card whose folder line names the file is one line, cut anywhere, rather than four. */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-view-under~="400"]:has(> .cc-file-line[data-has-name]) > .perm-title {
+  display: -webkit-box;
+  overflow: hidden;
+  word-break: break-all;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+/* Why the agent asks: 1px nearer the answers under 480. */
+body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="480"] > .perm-reason {
+  margin-bottom: -1px;
+}
