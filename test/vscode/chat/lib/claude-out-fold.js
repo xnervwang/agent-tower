@@ -13,7 +13,8 @@
  * quiet ink, its hairline in the theme's hairline colour and Open in editor underlined 2px under its words (sizes within
  * half a pixel, colours as the theme's variables resolve). A script's eleven lines show whole; a listing's twelve show
  * five over "7 more lines" under the box; a script's 1234 lines count "1,226 more lines". A copy of the folded box has
- * all twelve lines and none of the row's words; a press of the count shows the whole output without opening an editor,
+ * all twelve lines and none of the row's words; a press of the 1234 lines' count shows 40 more of them under Show less
+ * (claude-out-tail.js) without opening an editor,
  * and Find in session finds a word of the lines left out and shows them. The listing's count has no fill under the
  * pointer; pressed, its box is drawn whole and not scrolling under a Show less at the right of its first line, 3px over
  * it and 6px past the lines, in the quiet ink, that folds it again. The theme and the tab are put back.
@@ -200,9 +201,14 @@ async function run(t) {
       return true;
     }, call('many').command);
     check(pressed, 'the count is there to press in the row of the 1234 lines', pressed);
-    const whole = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length === 1234 && !b.fold ? b : null; }, 10000, 100);
-    check(!!whole && whole.parts.every((p) => p.cls === 'out-line out-wraps') && whole.foot.join('|') === 'Open in editor',
-      'pressed, the box shows its 1234 lines, each wrapping, and Open in editor under it', whole && { n: whole.text.length, foot: whole.foot });
+    // Pressed, it shows the first 40 lines of the middle as the panel's new look does (claude-out-tail.js): Show less at
+    // the box's top right, lines 1 to 43 each wrapping, then the count of the 1,186 left between them and the last five.
+    const whole = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length === 43 && !b.fold ? b : null; }, 10000, 100)
+      || boxOf(await c.f.evaluate(readFold).catch(() => null), 'many');
+    check(!!whole && whole.text.length === 43 && whole.text[0] === 'n 1' && whole.text[42] === 'n 43' && /\bout-less-top\b/.test(whole.parts[0].cls)
+      && whole.parts.slice(1).every((p) => p.cls === 'out-line out-wraps') && whole.foot.includes('1,186 more lines') && whole.foot.includes('Open in editor'),
+    'pressed, the box shows Show less and lines 1 to 43, each wrapping, the count of the 1,186 left and Open in editor under them',
+    whole && { n: whole.text.length, first: whole.parts[0] && whole.parts[0].cls, last: whole.text[whole.text.length - 1], foot: whole.foot });
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.querySelector('.out-foot .out-open').click(); }, call('listing').command);
     const after = await until(async () => { const x = await opened(); return x.length > before.length && x.includes(linesOf('listing')[0]) ? x : null; }, 10000, 100) || await opened();
     check(after.includes(linesOf('listing')[0]), 'the listing\'s Open in editor opens its output in an editor', after);
