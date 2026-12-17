@@ -79,6 +79,8 @@ async function run(t) {
   /* The card's bottom 6px over the box's top, to the browser's fraction of a pixel. */
   const stands = (x) => !!x.card && within(x.boxTop - x.card.bottom, GAP, EXACT);
   const gapOf = (x) => ({ gap: x.card && Math.round((x.boxTop - x.card.bottom) * 1000) / 1000, bar: x.bar, rest: x.card && x.card.rest });
+  /* The bar's height and the whole pixels it is laid out at, said in the check so that the log shows the fraction. */
+  const barSaid = (x) => `the bar ${x.bar.height}px, laid out at ${x.bar.whole}px`;
   let changedTheme = false;
   try {
     await C.send(f, MESSAGE);
@@ -97,7 +99,7 @@ async function run(t) {
       changedTheme = true;
       await setTheme(themeName);
       const x = await once((v) => v.theme === tag && !!v.card && !v.card.folded && stands(v));
-      check(x.theme === tag && stands(x), `${themeName}: open, the card's bottom 6px over the message box's top`, gapOf(x));
+      check(x.theme === tag && stands(x), `${themeName}: open, the card's bottom 6px over the message box's top (${barSaid(x)})`, gapOf(x));
       if (tag === 'dark') {
         await shot('claude-card-exact-01-mcp-dark', { features: ['claude-card-exact'], part: C.EDITOR,
           expect: 'A Claude Code chat tab in Dark 2026 with the request card "Allow MCP tool add_entry from ledger?" right above the message box, a thin strip of the dark page between them. Answer 2 reads "Yes, allow this tool for this project (just you)": "this tool" in the same weight as "Yes, allow" around it, "this project (just you)" underlined with dots. Not: the name mcp__ledger__add_entry anywhere in answer 2, a word of answer 2 in bold.' });
@@ -105,7 +107,7 @@ async function run(t) {
     }
     await f.fill('#input', 'First line of a draft\nSecond line of a draft');
     const two = await once((v) => !!v.card && v.bar.height > first.bar.height + 1 && stands(v));
-    check(two.bar.height > first.bar.height + 1 && stands(two), 'with two lines in the message box, the card still stands 6px over its top', { before: gapOf(first), after: gapOf(two) });
+    check(two.bar.height > first.bar.height + 1 && stands(two), `with two lines in the message box, the card still stands 6px over its top (${barSaid(two)})`, { before: gapOf(first), after: gapOf(two) });
     await f.fill('#input', '');
     await C.tap(f, '#log > .permission:not(.settled) .perm-fold');
     const folded = await once((v) => !!v.card && v.card.folded && stands(v));
