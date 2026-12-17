@@ -8653,12 +8653,14 @@ body .tl[data-steps="last"]::after {
    placed by (anchor-scope keeps each row to its own), and the line down the rows by it, 7px clear of the dot's middle
    on either side; on a step between two others the part under the dot is drawn by the time line's box, the row's
    other box, which a gradient cannot do, since a gradient's stops cannot be placed by an anchor. */
-body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl {
-  anchor-scope: --cc-row-name;
-}
-body[data-agent="Claude Code"] .tool.tl:not(.subagent) > .tool-head .tool-name,
-body[data-agent="Claude Code"] .question.settled.tl > .perm-title > .perm-label {
-  anchor-name: --cc-row-name;
+@supports (anchor-scope: all) {
+  body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl {
+    anchor-scope: --cc-row-name;
+  }
+  body[data-agent="Claude Code"] .tool.tl:not(.subagent) > .tool-head .tool-name,
+  body[data-agent="Claude Code"] .question.settled.tl > .perm-title > .perm-label {
+    anchor-name: --cc-row-name;
+  }
 }
 body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl::before {
   top: calc(anchor(--cc-row-name center, 14.5px) - 3.5px);
