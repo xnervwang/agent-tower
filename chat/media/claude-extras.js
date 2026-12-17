@@ -2034,6 +2034,8 @@
         entry.actions.replaceChildren(open, done, no);
         return;
       }
+      /* A form's card, whose words and answers claude-mcp-form-card.css draws as the panel's new look does. */
+      entry.el.classList.add('cl-mcp-card');
       const fields = mcpFields(item.schema);
       const form = el('form', 'cl-mcp-form');
       form.noValidate = true;
