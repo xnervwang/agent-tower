@@ -46,8 +46,9 @@ body:not([data-agent="Codex"]) .cl-cover .cl-status-box:not(.cl-mcp-box) .cl-row
   grid-template-columns: minmax(min-content, 40%) minmax(0, 1fr);
 }
 
-/* The page's width, which the title bar's buttons are fitted to. */
-body:not([data-agent="Codex"]) .cl-cover {
+/* The page's width, which the title bar's add button is fitted to: the cover of a dialog that has one is as wide as
+   the page. */
+body:not([data-agent="Codex"]) .cl-cover:has(.cl-dialog-head-slot > .cl-hook-add) {
   container-type: inline-size;
 }
 body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add {

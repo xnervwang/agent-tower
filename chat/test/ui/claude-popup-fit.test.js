@@ -73,7 +73,7 @@ test("Status's labels take the widest word among them, up to 40%", () => {
 });
 
 test("a dialog's add button in the title bar, its mark alone on a narrow page", () => {
-  assert.equal(rule(FIT, `${SCOPE}.cl-cover`)['container-type'], 'inline-size');
+  assert.equal(rule(FIT, `${SCOPE}.cl-cover:has(.cl-dialog-head-slot > .cl-hook-add)`)['container-type'], 'inline-size');
   const b = rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add`);
   assert.deepEqual([b.gap, b.margin, b.padding, b['font-weight'], b['line-height'], b.color, b['border-radius']],
     ['2px', 'calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) -4px 0 0', '3px 6px 3px 3px', '500', 'max(18px, 1.4em)', 'var(--cc-primary)', '6px']);
