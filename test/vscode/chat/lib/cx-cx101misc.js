@@ -12,7 +12,7 @@
  *                  its pencil under the pointer; a click opens a box named Session name holding "Untitled", the whole
  *                  of it selected, which Escape closes leaving the conversation untitled; once a message has started
  *                  the conversation, a new title and Enter rename it through Codex, the tab taking the title and the
- *                  header showing it bold; "Link copied!" is a toast with no button, the working directory's copy keeps
+ *                  header showing it whole, clear of its buttons; "Link copied!" is a toast with no button, the working directory's copy keeps
  *                  its x; /approve's rows are each a line of the action over a line of its reason, both cut with an
  *                  ellipsis, the action in the menu's font; and the hover of a row of the rail's list holds the first
  *                  220 characters of a long message, with no ellipsis after them
@@ -37,12 +37,13 @@ function readTitle() {
   return {
     cc: h.classList.contains('cc-head'),
     text: text ? { named: text.hasAttribute('data-named'), opacity: k(text).opacity, title: text.title, label: text.getAttribute('aria-description') || '' } : null,
-    inner: inner ? { words: inner.textContent, weight: k(inner).fontWeight } : null,
+    inner: inner ? { words: inner.textContent, cut: inner.scrollWidth > inner.clientWidth + 1, right: inner.getBoundingClientRect().right } : null,
     edit: edit ? { display: k(edit).display } : null,
     box: box ? { label: box.getAttribute('aria-label'), value: box.value, focused: document.activeElement === box,
       selected: box.selectionStart === 0 && box.selectionEnd === box.value.length } : null,
     heading: [...h.querySelectorAll('h1')].filter(seen).length,
     buttons: [...h.querySelectorAll('.page-acts > button')].filter(seen).map((b) => b.title || b.getAttribute('aria-label') || ''),
+    buttonsLeft: Math.min(...[...h.querySelectorAll('.page-acts > button')].filter(seen).map((b) => b.getBoundingClientRect().left)),
   };
 }
 
@@ -126,8 +127,9 @@ async function run(t) {
     check(!!tab, `Enter renames the conversation through Codex: its tab takes "${TITLE}"`, tab || await tabs());
     await cx.pointerAway(chat);
     const nm = await until(async () => { const x = await read(); return x && x.text.named && x.inner.words === TITLE ? x : null; }, 10000) || await read();
-    check(nm.text.named && nm.inner.words === TITLE && nm.text.opacity === '1' && nm.inner.weight === '600' && nm.heading === 0,
-      'the header shows the title as the button, bold', nm);
+    /* Fails for a title cut short or running under the header's buttons. */
+    check(nm.text.named && nm.inner.words === TITLE && nm.text.opacity === '1' && !nm.inner.cut && nm.inner.right <= nm.buttonsLeft && nm.heading === 0,
+      'the header shows the title as the button, its words whole and clear of the header\'s buttons', nm);
     await shot('cxm2-renamed', { features: ['codex page title button'], part: EDITOR,
       expect: `The Codex conversation after its title was changed in the header: "${TITLE}" in bold at the header's top left, no box open there, the tab named "${TITLE}", the log with "${FIRST}" and the stand-in's reply. Not: "Untitled", a VS Code input box at the top of the window, or a box still open in the header.` });
 

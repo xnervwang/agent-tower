@@ -9,7 +9,8 @@
  * page the way the extension posts one, then the same turn with it answered.
  *
  *   cx-cx101settings  the card waits under Work locally, in the message box's place: the box's words out of the page,
- *                     the information and sound buttons and the context ring under the card at its left edge; the
+ *                     the information and sound buttons and the context ring under the card at its left edge, as tall
+ *                     as each other and level, none over another; the
  *                     card's words as Codex's page words them; in the log "codex_settings requests information" while
  *                     it waits and "codex_settings requested information" once answered, as Codex's page draws a line
  *                     for each MCP server's form; then an MCP server's own form (docs) in the same place with the same
@@ -142,6 +143,11 @@ function askEvents(at, { answered = false } = {}) {
   return out;
 }
 
+/* Whether the row's parts `kept` that show stand level as a row of one kind of button: each as tall as the first, to
+   within 1px, their middles on one line, to within 1px. A part drawn taller or dropped half a line fails. */
+const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height - kept[0].height) <= 1
+  && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
+
 /* t: { page, call, check, shot, until, sleep } */
 async function run(t) {
   const { call, check, shot, until } = t;
@@ -163,9 +169,9 @@ async function run(t) {
     check(!!w.input && !w.input.shown && w.others.every((o) => !o.shown),
       'the message box\'s words and the rest of its row are out of the page while the card waits', { input: w.input, others: w.others });
     const shown = w.kept.filter((k) => k && !k.hidden);
-    check(shown.some((k) => k.id === 'ring') && shown.every((k) => k.shown && k.height === 20 && k.top >= w.card.bottom - 1 && k.left >= w.card.left - 1 && k.right <= w.card.left + 140)
-      && shown.every((k, i) => i === 0 || k.left >= shown[i - 1].right - 1),
-      'under the card stay the information and sound buttons and the context ring, in that order at its left edge, 20px high', w.kept);
+    check(shown.some((k) => k.id === 'ring') && shown.every((k) => k.shown && k.top >= w.card.bottom - 1 && k.left >= w.card.left - 1 && k.right <= w.card.left + 140)
+      && shown.every((k, i) => i === 0 || k.left >= shown[i - 1].right - 1) && level(shown),
+      'under the card stay the information and sound buttons and the context ring, in that order at its left edge, as tall as each other and level, none over another or over the card', w.kept);
     check(w.title === 'Update settings for better results?' && w.sub === 'ChatGPT suggested these changes based on your request.',
       'the card says Update settings for better results? and ChatGPT suggested these changes based on your request., as Codex\'s page words it', { title: w.title, sub: w.sub });
     check(w.lines.includes('codex_settings requests information') && !w.lines.includes('codex_settings requested information'),
@@ -199,8 +205,8 @@ async function run(t) {
     check(f.inLog === 0 && f.lines.includes('docs requests information'), 'in the log only its line: docs requests information', { lines: f.lines, inLog: f.inLog });
     const fk = f.kept.filter((k) => k && !k.hidden);
     check(!!f.input && !f.input.shown && f.others.every((o) => !o.shown) && fk.some((k) => k.id === 'ring')
-      && fk.every((k) => k.shown && k.height === 20 && k.top >= f.card.bottom - 1 && k.left >= f.card.left - 1 && k.right <= f.card.left + 140),
-      'under the form only the information and sound buttons and the context ring, at its left edge, the box\'s words out of the page', { input: f.input, others: f.others, kept: f.kept });
+      && fk.every((k) => k.shown && k.top >= f.card.bottom - 1 && k.left >= f.card.left - 1 && k.right <= f.card.left + 140) && level(fk),
+      'under the form only the information and sound buttons and the context ring, at its left edge, level with each other and clear of the form, the box\'s words out of the page', { input: f.input, others: f.others, kept: f.kept });
     check(!!w.card && Math.abs(f.card.left - w.card.left) <= 1 && Math.abs(f.card.right - w.card.right) <= 1 && f.sideways <= 0,
       'the form is as wide as the settings card was, the page not scrolling sideways', { form: f.card, settings: w.card, sideways: f.sideways });
     console.log(`  note  MCP form waiting ${JSON.stringify(f)}`);

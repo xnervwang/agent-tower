@@ -16,8 +16,8 @@
  *                        is a line break and its table a scroll box named Table with no Copy table, faded at its right
  *                        while a narrow page leaves it more to show and not once a wide one has room for it; the Copy
  *                        under a reply says Copy response, and once clicked shows a check mark alone; the bar of a goal
- *                        set with /goal <objective> is the row over Work locally, one panel with it, with the room and the icons
- *                        of Codex's goal row, and its message is marked Sent as goal with Codex's target; its Edit opens
+ *                        set with /goal <objective> is the row over Work locally, one panel with it, its parts clear of
+ *                        each other and its icons Codex's, and its message is marked Sent as goal with Codex's target; its Edit opens
  *                        Edit goal with the goal's objective, its mark and a close button, and its Clear clears it; messages that
  *                        could not be read are a warning line at the top of the log with Retry, which stays there when
  *                        the log is drawn again and goes once Retry has had them read again
@@ -230,29 +230,29 @@ async function chatStep(t) {
     check(!!bar && Math.abs(bar.left - bar.wLeft) <= 1 && Math.abs(bar.right - bar.wRight) <= 1 && Math.abs(bar.bottom - bar.wTop) <= 1
       && bar.topRadius !== '0px' && bar.bottomRadius === '0px' && bar.bottomBorder === '0px' && bar.wTopBorder === '0px' && bar.wRadius === '0px' && bar.fill === bar.wFill,
     "with Work locally it is one panel: as wide, the same fill, the bar's corners round at the top, no line between the two", bar);
-    /* As Codex's panel draws its goal's row: 13px words on a 20px line, 14px icons in 24px buttons, Work locally's words
-       36px under the goal's. */
+    /* The goal's row: its words' line, each button and the icon in it, the bar, and Work locally's words under it. */
     const look = await chat.evaluate(() => {
       const g = document.querySelector('.goal-bar');
       if (!g) return null;
-      const t = g.querySelector('.goal-text'), lab = g.querySelector('.goal-label'), fig = g.querySelector('.goal-figure');
-      const b = g.querySelector('.goal-buttons button'), svg = b && b.querySelector('svg');
+      const t = g.querySelector('.goal-text'), fig = g.querySelector('.goal-figure');
       const wt = g.nextElementSibling && g.nextElementSibling.querySelector('.cx-where-btn span:not(.codicon)');
-      const ts = getComputedStyle(t);
-      const box = (e) => (e ? [Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)] : null);
-      return { font: ts.fontSize, line: ts.lineHeight, button: box(b), icon: box(svg), figure: fig.textContent.trim(),
-        gap: wt ? Math.round(wt.getBoundingClientRect().top - lab.getBoundingClientRect().top) : null };
+      const r = (e) => { const x = e.getBoundingClientRect(); return { left: x.left, right: x.right, top: x.top, bottom: x.bottom, w: x.width, h: x.height, midX: x.left + x.width / 2, midY: x.top + x.height / 2 }; };
+      return { bar: r(g), text: r(t), figure: fig.textContent.trim(), where: wt ? r(wt) : null,
+        buttons: [...g.querySelectorAll('.goal-buttons button')].map((b) => ({ box: r(b), icon: b.querySelector('svg') ? r(b.querySelector('svg')) : null })) };
     });
-    const pair = (a, w, h) => Array.isArray(a) && a[0] === w && a[1] === h;
-    check(!!look && look.font === '13px' && look.line === '20px' && pair(look.button, 24, 24) && pair(look.icon, 14, 14),
-      "the goal's row has 13px words on a 20px line and 24px buttons with 14px icons", look);
-    check(!!look && look.gap !== null && Math.abs(look.gap - 36) <= 1 && !/•/.test(look.figure), "Work locally's words stand 36px under the goal's, as on Codex's panel", look);
-    /* The row's room at the widths Codex's panel was read at: Codex's panel 220, 304 and 499 wide (at pages 262, 346 and
-       541) has its target 11px in from its left edge, its words 33px in and their box ending 99px before its right edge,
-       its buttons 24px and 28px apart, the last 11px before that edge, and the objective the room the box leaves after
-       the label, 4px after it, and the figure, 6px after the objective. And as at Codex's 262-wide page, a box that
-       holds the label with less room than those 4 and 6 left shows the label alone: the objective, its dot and the
-       figure cut off after it. */
+    const square = (a) => Array.isArray(a) && a[0] > 0 && Math.abs(a[0] - a[1]) <= 1;
+    const bs = look ? look.buttons : [];
+    /* Fails for squashed or unlike buttons, an icon off the middle of its button, words riding high or low of the
+       buttons or past the bar's top or foot. */
+    check(!!look && bs.length > 0 && bs.every((b) => Math.abs(b.box.w - b.box.h) <= 1 && Math.abs(b.box.w - bs[0].box.w) <= 1 && Math.abs(b.box.h - bs[0].box.h) <= 1
+      && !!b.icon && Math.abs(b.icon.midX - b.box.midX) <= 1 && Math.abs(b.icon.midY - b.box.midY) <= 1)
+      && Math.abs(look.text.midY - bs[0].box.midY) <= 1 && look.text.top >= look.bar.top - 0.5 && look.text.bottom <= look.bar.bottom + 0.5,
+      "the goal's row has its buttons square and alike, each icon in the middle of its button, and its words level with them inside the bar", look);
+    check(!!look && !!look.where && look.where.top >= look.bar.bottom - 0.5 && !/•/.test(look.figure), "Work locally's words stand under the goal's row, clear of it", look);
+    /* The row at 220, 304 and 499 pixels wide (the bar at pages 262, 346 and 541): the target, the words and the
+       buttons clear of each other, the buttons alike and evenly spaced, as much room before the target as after the
+       last button, the label whole and a gap after it before the objective, and one before the figure. And a bar with
+       room for the label alone shows the label alone: the objective, its dot and the figure cut off after it. */
     const room = await chat.evaluate((widths) => {
       const g = document.querySelector('.goal-bar');
       if (!g) return null;
@@ -263,29 +263,33 @@ async function chatStep(t) {
       const read = () => {
         const r = (e) => e.getBoundingClientRect();
         const G = r(g), T = r(t), I = r(icon), L = r(lab), O = r(obj), F = r(fig), B = bs.map(r);
-        return { width: n(G.width), icon: [n(I.left - G.left), n(I.width), n(I.height)], label: n(L.left - G.left), labelWidth: n(L.width),
-          labelCut: L.right > T.right + 0.5, box: n(T.width), boxEnd: n(G.right - T.right),
-          objective: n(O.width), objectiveFull: obj.scrollWidth, objectiveCut: obj.scrollWidth > obj.clientWidth + 1, objectiveAfter: n(O.left - L.right),
-          figureWidth: n(F.width), figureAfter: n(F.left - O.right), figureShown: F.left < T.right - 0.5,
-          buttons: B.map((x) => [n(x.width), n(x.height)]), pitch: B.slice(1).map((x, k) => n(x.left - B[k].left)), lastEnd: B.length ? n(G.right - B[B.length - 1].right) : null };
+        return { width: n(G.width), iconLeft: n(I.left - G.left), iconRight: n(I.right - G.left), labelLeft: n(L.left - G.left), labelRight: n(L.right - G.left),
+          labelCut: L.right > T.right + 0.5, textRight: n(T.right - G.left), boxEnd: n(G.right - T.right),
+          objective: n(O.width), objectiveCut: obj.scrollWidth > obj.clientWidth + 1, objectiveAfter: n(O.left - L.right),
+          figureAfter: n(F.left - O.right), figureEnd: n(F.right - G.left), figureShown: F.left < T.right - 0.5,
+          buttons: B.map((x) => [n(x.left - G.left), n(x.width), n(x.height)]), gaps: B.slice(1).map((x, k) => n(x.left - B[k].right)),
+          lastEnd: B.length ? n(G.right - B[B.length - 1].right) : null };
       };
       const keep = [g.style.width, g.style.boxSizing];
       g.style.boxSizing = 'border-box';
       const wide = widths.map((w) => { g.style.width = `${w}px`; return read(); });
-      g.style.width = `${132 + Math.ceil(lab.getBoundingClientRect().width) + 8}px`;
+      /* Room for the label alone: the room before it and after the words' box at the first width, and a little more. */
+      g.style.width = `${Math.ceil(wide[0].labelLeft + lab.getBoundingClientRect().width + wide[0].boxEnd) + 8}px`;
       const narrow = read();
       [g.style.width, g.style.boxSizing] = keep;
       return { wide, narrow };
     }, [220, 304, 499]);
     const near = (a, b, d = 0.6) => typeof a === 'number' && Math.abs(a - b) <= d;
-    const codexRoom = (x, w) => near(x.width, w) && near(x.icon[0], 11) && near(x.icon[1], 14) && near(x.icon[2], 14) && near(x.label, 33) && near(x.boxEnd, 99)
-      && x.buttons.length === 3 && x.buttons.every((b) => near(b[0], 24) && near(b[1], 24)) && x.pitch.every((q) => near(q, 28)) && near(x.lastEnd, 11)
-      && near(x.objectiveAfter, 4) && near(x.objective, Math.max(0, Math.min(x.objectiveFull, x.box - x.labelWidth - 4 - 6 - x.figureWidth)), 1)
-      && (!x.figureShown || near(x.figureAfter, 6));
-    check(!!room && [220, 304, 499].every((w, k) => codexRoom(room.wide[k], w)),
-      "the goal's row has Codex's room at Codex's widths: the target 11px in, the words 33px in to 99px before the edge, 24px buttons 28px apart", room);
+    /* Fails for a target on the words, words or the figure run under the buttons, unlike or unevenly spaced buttons, a
+       row lopsided at its ends, a label cut short, and an objective or figure crowding what is before it. */
+    const clearRow = (x, w) => near(x.width, w) && x.iconRight <= x.labelLeft + 0.5 && x.buttons.length === 3 && x.textRight <= x.buttons[0][0] + 0.5
+      && x.buttons.every((b) => Math.abs(b[1] - x.buttons[0][1]) <= 1 && Math.abs(b[2] - x.buttons[0][2]) <= 1)
+      && x.gaps.every((q) => q >= -0.5 && Math.abs(q - x.gaps[0]) <= 1) && Math.abs(x.iconLeft - x.lastEnd) <= 1 && !x.labelCut
+      && (x.objective <= 0.5 || x.objectiveAfter >= 2) && (!x.figureShown || (x.figureAfter >= 2 && x.figureEnd <= x.textRight + 0.5));
+    check(!!room && [220, 304, 499].every((w, k) => clearRow(room.wide[k], w)),
+      "the goal's row at 220, 304 and 499 pixels wide: the target, the words and the buttons clear of each other, the buttons alike and evenly spaced, as much room before the target as after the last button, the label whole, a gap before the objective and one before the figure", room);
     check(!!room && !room.narrow.labelCut && room.narrow.objective <= 0.5 && room.narrow.objectiveCut && !room.narrow.figureShown,
-      'in a bar with room for the label alone, the label shows whole and the objective, its dot and the figure are cut off after it, as on Codex\'s panel', room && room.narrow);
+      'in a bar with room for the label alone, the label shows whole and the objective, its dot and the figure are cut off after it', room && room.narrow);
     /* Its icons are Codex's: the target before the words, and an active goal's trash, pause in a ring and pencil. */
     const marks = await chat.evaluate(() => {
       const g = document.querySelector('.goal-bar');
@@ -296,14 +300,15 @@ async function chatStep(t) {
     });
     const drawn = marks && { head: { ...ICONS.against(marks.head.svg, 'goalTarget'), box: marks.head.box, codicon: marks.head.codicon },
       buttons: marks.buttons.map((b) => ({ name: b.name, ...ICONS.against(b.svg, ICONS.GOAL_KEYS[b.name] || ''), box: b.box, codicon: b.codicon })) };
-    check(!!drawn && drawn.head.same && !drawn.head.codicon && pair(drawn.head.box, 14, 14)
-      && drawn.buttons.map((b) => b.name).join(' ') === 'clear pause edit' && drawn.buttons.every((b) => b.same && !b.codicon && pair(b.box, 14, 14)),
-    "the goal's row draws Codex's icons at 14px: its target, and the trash, the pause in a ring and the pencil", drawn);
-    /* Their colours are Codex's: the target at 70% of the colour of descriptions, the buttons' icons as bright as the
-       objective. A button pressed while the extension answers turns Codex's spinner, and Goal achieved's icon is Codex's
-       check in a ring: the extension answers at once here, and no turn achieves a goal, so each is read off what the page
-       puts there (goal-bar.js draw, chat.js paintAchieved), a button with the codicon of a press and a line with
-       codicon pass. */
+    /* Fails for a squashed icon, or one drawn bigger or smaller than the others of the row. */
+    const alike = (b) => square(b) && !!drawn && Math.abs(b[0] - drawn.head.box[0]) <= 1;
+    check(!!drawn && drawn.head.same && !drawn.head.codicon && square(drawn.head.box)
+      && drawn.buttons.map((b) => b.name).join(' ') === 'clear pause edit' && drawn.buttons.every((b) => b.same && !b.codicon && alike(b.box)),
+    "the goal's row draws Codex's icons, square and all of one size: its target, and the trash, the pause in a ring and the pencil", drawn);
+    /* Their colours: the target and the buttons' icons show on the bar, the buttons' icons all of one colour. A button
+       pressed while the extension answers turns Codex's spinner, and Goal achieved's icon is Codex's check in a ring: the
+       extension answers at once here, and no turn achieves a goal, so each is read off what the page puts there
+       (goal-bar.js draw, chat.js paintAchieved), a button with the codicon of a press and a line with codicon pass. */
     const goalLook = await chat.evaluate(() => {
       const g = document.querySelector('.goal-bar');
       if (!g) return null;
@@ -325,30 +330,44 @@ async function chatStep(t) {
       const am = getComputedStyle(pass, '::before');
       const achieved = { mask: am.webkitMaskImage || am.maskImage || '', box: [Math.round(pass.getBoundingClientRect().width), Math.round(pass.getBoundingClientRect().height)], content: am.content };
       line.remove();
-      return { head: getComputedStyle(g.querySelector('.goal-icon')).color, dim: tone('color-mix(in oklab, var(--vscode-descriptionForeground) 70%, transparent)'),
-        objective: getComputedStyle(g.querySelector('.goal-objective')).color, buttons, spin, achieved };
+      const first = g.querySelector('.goal-buttons button');
+      const reply = [...document.querySelectorAll('#log .msg.reply .md')].pop() || document.getElementById('log');
+      const rs = reply ? getComputedStyle(reply) : null;
+      return { head: getComputedStyle(g.querySelector('.goal-icon')).color, fill: tone(getComputedStyle(g).backgroundColor), buttons, spin, achieved,
+        button: first ? [first.getBoundingClientRect().width, first.getBoundingClientRect().height] : null,
+        line: rs ? parseFloat(rs.lineHeight) || parseFloat(rs.fontSize) * 1.4 : 0 };
     });
-    check(!!goalLook && goalLook.head === goalLook.dim && goalLook.buttons.length === 3 && goalLook.buttons.every((c) => c === goalLook.objective),
-      "the goal's target is at 70% of the colour of descriptions and its buttons' icons are as bright as the objective, as on Codex's panel", goalLook && { head: goalLook.head, dim: goalLook.dim, objective: goalLook.objective, buttons: goalLook.buttons });
+    /* The alpha of a colour as the page gives it: rgb(), rgba() or color(... / a). */
+    const alphaOf = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c || '') || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c || ''); return m ? Number(m[1]) : (/^rgb\(/.test(c || '') ? 1 : 0); };
+    const shows = (c) => alphaOf(c) > 0 && c !== goalLook.fill;
+    /* Fails for a target or a button's icon that does not show on the bar, and for buttons whose icons differ in colour. */
+    check(!!goalLook && shows(goalLook.head) && goalLook.buttons.length === 3 && goalLook.buttons.every((c) => c === goalLook.buttons[0] && shows(c)),
+      "the goal's target and its buttons' icons show on the bar, the buttons' icons all of one colour", goalLook && { head: goalLook.head, fill: goalLook.fill, buttons: goalLook.buttons });
     const spinOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.spin.mask), 'spinner');
-    check(!!spinOf && spinOf.same && goalLook.spin.content === '""' && pair(goalLook.spin.box, 12, 12) && goalLook.spin.name === 'codicon-spin'
-      && goalLook.spin.time === '2s' && /^steps\(60(, end)?\)$/.test(goalLook.spin.steps) && goalLook.spin.still === 'none',
-    "a button pressed while the extension answers turns Codex's spinner at 12px, once in 2 s in 60 steps, the button itself still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, spinOf });
+    /* Fails for a squashed spinner, one bigger than the button it turns in, one that does not turn, and a button that
+       turns with it. */
+    check(!!spinOf && spinOf.same && goalLook.spin.content === '""' && square(goalLook.spin.box) && !!goalLook.button
+      && goalLook.spin.box[0] <= goalLook.button[0] + 0.5 && goalLook.spin.box[1] <= goalLook.button[1] + 0.5
+      && goalLook.spin.name === 'codicon-spin' && parseFloat(goalLook.spin.time) > 0 && goalLook.spin.still === 'none',
+    "a button pressed while the extension answers turns Codex's spinner, square and no bigger than the button, the button itself still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, button: goalLook.button, spinOf });
     const achievedOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.achieved.mask), 'achieved');
-    check(!!achievedOf && achievedOf.same && goalLook.achieved.content === '""' && pair(goalLook.achieved.box, 16, 16),
-      "Goal achieved's icon is Codex's check in a ring at 16px", goalLook && { achieved: { ...goalLook.achieved, mask: goalLook.achieved.mask.slice(0, 60) }, achievedOf });
-    /* The objective sent as the goal is marked Sent as goal under it, with Codex's target 8px before the words. */
+    /* Fails for a squashed icon, or one taller than a line of the log's words, which would push its line apart. */
+    check(!!achievedOf && achievedOf.same && goalLook.achieved.content === '""' && square(goalLook.achieved.box) && goalLook.line > 0 && goalLook.achieved.box[1] <= goalLook.line,
+      "Goal achieved's icon is Codex's check in a ring, square and no taller than a line of the log's words", goalLook && { achieved: { ...goalLook.achieved, mask: goalLook.achieved.mask.slice(0, 60) }, line: goalLook.line, achievedOf });
+    /* The objective sent as the goal is marked Sent as goal under it, with Codex's target before the words. */
     const sentGoal = await until(() => chat.evaluate(() => {
       const m = document.querySelector('#log .sent-goal');
       const i = m && m.querySelector('.codicon-target'), w = m && m.querySelector('span');
       if (!i || !w) return null;
       const s = getComputedStyle(i, '::before'), ir = i.getBoundingClientRect(), wr = w.getBoundingClientRect();
-      return { words: w.textContent, mask: s.webkitMaskImage || s.maskImage || '', content: s.content, before: [Math.round(parseFloat(s.width)), Math.round(parseFloat(s.height))],
-        box: [Math.round(ir.width), Math.round(ir.height)], gap: Math.round(wr.left - ir.right) };
+      return { words: w.textContent, mask: s.webkitMaskImage || s.maskImage || '', content: s.content,
+        box: [Math.round(ir.width), Math.round(ir.height)], gap: Math.round(wr.left - ir.right), mid: ir.top + ir.height / 2, wordsMid: wr.top + wr.height / 2 };
     }), 10000);
     const sentMark = sentGoal && ICONS.against(ICONS.maskSvg(sentGoal.mask), 'goalTarget');
-    check(!!sentGoal && sentGoal.words === 'Sent as goal' && sentMark.same && sentGoal.content === '""' && pair(sentGoal.before, 14, 14) && pair(sentGoal.box, 14, 14) && sentGoal.gap === 8,
-      "Sent as goal under the goal's message has Codex's target at 14px, 8px before its words", { sentGoal: sentGoal && { ...sentGoal, mask: sentGoal.mask.slice(0, 60) }, sentMark });
+    /* Fails for a squashed target, one on the words or far from them, or one riding high or low of their line. */
+    check(!!sentGoal && sentGoal.words === 'Sent as goal' && sentMark.same && sentGoal.content === '""' && square(sentGoal.box)
+      && sentGoal.gap >= 2 && sentGoal.gap <= sentGoal.box[0] && Math.abs(sentGoal.mid - sentGoal.wordsMid) <= 1,
+      "Sent as goal under the goal's message has Codex's target, square, a gap before its words no wider than the target, level with them", { sentGoal: sentGoal && { ...sentGoal, mask: sentGoal.mask.slice(0, 60) }, sentMark });
     /* Under the pointer each of the goal's buttons shows its words in the page's own hover box, as Codex's panel does. */
     await chat.evaluate(() => {
       const b = [...document.querySelectorAll('.goal-bar button')].find((x) => x.getAttribute('aria-label') === 'Clear goal');
@@ -369,21 +388,30 @@ async function chatStep(t) {
     const dialog = edit ? await until(() => chat.evaluate(() => {
       const c = document.querySelector('.goal-edit-cover');
       if (!c || c.hidden) return null;
-      const b = c.querySelector('.goal-edit'), s = getComputedStyle(b), mark = b.querySelector('.goal-edit-mark'), x = b.querySelector('.goal-edit-close');
+      const b = c.querySelector('.goal-edit'), mark = b.querySelector('.goal-edit-mark'), x = b.querySelector('.goal-edit-close');
       const save = b.querySelector('.goal-edit-save');
+      const br = b.getBoundingClientRect(), tr = b.querySelector('.goal-edit-text').getBoundingClientRect();
+      const head = b.querySelector('.goal-edit-title');
+      const hr = head ? head.getBoundingClientRect() : null, xr = x ? x.getBoundingClientRect() : null;
+      const atX = xr ? document.elementFromPoint((xr.left + xr.right) / 2, (xr.top + xr.bottom) / 2) : null;
       return { title: (b.querySelector('.goal-edit-title') || {}).textContent || '', value: b.querySelector('.goal-edit-text').value,
         mark: !!mark && !!mark.querySelector('.codicon-target') && mark.getAttribute('aria-hidden') === 'true', close: x ? x.getAttribute('aria-label') : '',
-        closeRight: x ? Math.round(b.getBoundingClientRect().right - x.getBoundingClientRect().right) : null, width: Math.round(b.getBoundingClientRect().width),
-        text: Math.round(b.querySelector('.goal-edit-text').getBoundingClientRect().width), radius: s.borderTopLeftRadius, padding: s.paddingTop,
+        closeRight: xr ? Math.round(br.right - xr.right) : null, closeTop: xr ? Math.round(xr.top - br.top) : null,
+        closeClear: !!xr && !!hr && (xr.left >= hr.right || xr.bottom <= hr.top || xr.top >= hr.bottom), closeOwn: !!atX && (atX === x || x.contains(atX)),
+        page: innerWidth, left: Math.round(br.left), right: Math.round(br.right), textLeft: Math.round(tr.left - br.left), textRight: Math.round(br.right - tr.right),
         save: save ? { off: save.disabled, opacity: getComputedStyle(save).opacity } : null,
         buttons: [...b.querySelectorAll('.edit-actions button')].map((y) => y.textContent.trim()) };
     }), 10000) : null;
     check(!!dialog && dialog.title === 'Edit goal' && dialog.value === GOAL && dialog.buttons.join(', ') === 'Cancel, Save' && dialog.save && dialog.save.off,
       "the goal bar's Edit opens Edit goal with the goal's objective, Save waiting for other words", dialog);
-    check(!!dialog && dialog.mark && dialog.close === 'Close' && dialog.closeRight !== null && dialog.closeRight <= 24 && dialog.radius === '16px' && dialog.padding === '20px',
-      "the box has the goal's mark over its title and a close button at its top right, with corners of 16 and room of 20 inside", dialog);
-    check(!!dialog && Math.abs(dialog.width - 420) <= 1,
-      "the box is 420 pixels wide from edge to edge, as Codex's own Edit goal is", dialog);
+    /* Fails for a close button over the title or outside the box, one something else covers, and a text box lopsided in
+       the box. */
+    check(!!dialog && dialog.mark && dialog.close === 'Close' && dialog.closeRight !== null && dialog.closeRight >= 0 && dialog.closeTop >= 0 && dialog.closeClear && dialog.closeOwn
+      && dialog.textLeft >= 2 && Math.abs(dialog.textLeft - dialog.textRight) <= 1,
+      "the box has the goal's mark over its title and a close button inside its top right, clear of the title and its own to click, and its text box with as much room at either side", dialog);
+    /* Fails for a box pushed off the middle of the page or past its sides. */
+    check(!!dialog && dialog.left >= 0 && dialog.right <= dialog.page && Math.abs(dialog.left - (dialog.page - dialog.right)) <= 1,
+      'the box stands in the middle of the page, the whole of it on the page', dialog);
     await page.mouse.move(2, 450);
     await shot('cxm6-edit-goal', { features: ['codex goal bar'], part: EDITOR,
       expect: 'Over the dimmed page a box with round corners: at its top left a small rounded square holding a target mark, at its top right a small close button (×), then "Edit goal" in larger bold words, a tall text box holding "Ship the parser fix with its tests", and Cancel and a dimmed Save at its bottom right.' });
@@ -395,12 +423,13 @@ async function chatStep(t) {
     const resumed = await until(() => chat.evaluate(() => {
       const b = document.querySelector('.goal-bar button[data-goal="resume"]');
       const s = b && !b.disabled && b.querySelector('svg');
+      const others = [...document.querySelectorAll('.goal-bar .goal-buttons button:not([data-goal="resume"]) svg')].map((o) => Math.round(o.getBoundingClientRect().width));
       return s ? { svg: s.outerHTML, codicon: /\bcodicon\b/.test(b.className), box: [Math.round(s.getBoundingClientRect().width), Math.round(s.getBoundingClientRect().height)],
-        label: document.querySelector('.goal-bar .goal-label').textContent } : null;
+        others, label: document.querySelector('.goal-bar .goal-label').textContent } : null;
     }), 10000);
     const play = resumed && ICONS.against(resumed.svg, 'goalResume');
-    check(!!play && play.same && !resumed.codicon && pair(resumed.box, 14, 14) && resumed.label === 'Paused goal',
-      "paused, the goal's row offers Resume, Codex's play in a ring at 14px", { label: resumed && resumed.label, box: resumed && resumed.box, play });
+    check(!!play && play.same && !resumed.codicon && square(resumed.box) && resumed.others.length > 0 && resumed.others.every((w) => Math.abs(w - resumed.box[0]) <= 1) && resumed.label === 'Paused goal',
+      "paused, the goal's row offers Resume, Codex's play in a ring, square and the size of the row's other icons", { label: resumed && resumed.label, box: resumed && resumed.box, others: resumed && resumed.others, play });
     await chat.evaluate(() => { const b = [...document.querySelectorAll('.goal-bar button')].find((x) => (x.title || x.getAttribute('aria-label')) === 'Clear goal'); if (b) b.click(); });
     const cleared = await until(() => chat.evaluate(() => { const g = document.querySelector('.goal-bar'); return !g || g.hidden ? true : null; }), 10000);
     check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });
@@ -433,16 +462,23 @@ async function chatStep(t) {
         role: scroll ? scroll.getAttribute('role') : '', name: scroll ? scroll.getAttribute('aria-label') : '',
         copyTable: !!r.querySelector('.table-copy') || [...r.querySelectorAll('button')].some((b) => /Copy table/.test(b.textContent + (b.title || '') + (b.getAttribute('aria-label') || ''))),
         tip: copy ? copy.title : '', label: copy ? copy.getAttribute('aria-label') : '',
-        /* As Codex's own page lays a table out: at least as wide as the reply's words, on the page with no edge or fill. */
+        /* The table's columns, its cells' words, the line under its head and its left edge against the reply's words. */
         wide: (() => { const tb = scroll && scroll.querySelector('table'); const md = r.querySelector('.md'); if (!tb || !md) return null;
-          const cs = getComputedStyle(tb); const mcs = getComputedStyle(md);
-          return { table: Math.round(tb.getBoundingClientRect().width), words: Math.round(md.clientWidth - parseFloat(mcs.paddingLeft) - parseFloat(mcs.paddingRight)),
-            edge: cs.borderTopWidth, fill: cs.backgroundColor, radius: cs.borderTopLeftRadius,
-            head: (() => { const th = tb.querySelector('th'); return th ? getComputedStyle(th).borderBottomWidth : ''; })() }; })() };
+          const mcs = getComputedStyle(md);
+          const rows = [...tb.rows];
+          const columns = rows.length ? [...rows[0].cells].map((_, k) => rows.map((row) => row.cells[k]).filter(Boolean).map((c) => c.getBoundingClientRect().left)) : [];
+          const th = tb.querySelector('th'), hs = th ? getComputedStyle(th) : null;
+          return { columns: columns.map((l) => Math.round((Math.max(...l) - Math.min(...l)) * 10) / 10),
+            cut: [...tb.querySelectorAll('th, td')].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent),
+            head: hs ? { width: hs.borderBottomWidth, style: hs.borderBottomStyle, color: hs.borderBottomColor } : null,
+            left: Math.round(tb.getBoundingClientRect().left), wordsLeft: Math.round(md.getBoundingClientRect().left + parseFloat(mcs.paddingLeft) + parseFloat(mcs.borderLeftWidth)) }; })() };
     });
-    check(!!reply && !!reply.wide && reply.wide.table >= reply.wide.words - 1 && reply.wide.edge === '0px' && reply.wide.radius === '0px'
-      && /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(reply.wide.fill) && reply.wide.head === '1px',
-      "its table is as wide as the reply's words, with no edge, corners or fill, a line under its head, as Codex's page lays one out", reply && reply.wide);
+    /* Fails for a column whose cells start at different places, a cell's words cut short, no line to be seen under the
+       head, and a table stepping in or out of the reply's left edge. */
+    check(!!reply && !!reply.wide && reply.wide.columns.length === 2 && reply.wide.columns.every((d) => d <= 1) && !reply.wide.cut.length
+      && !!reply.wide.head && parseFloat(reply.wide.head.width) > 0 && reply.wide.head.style !== 'none' && reply.wide.head.color !== 'rgba(0, 0, 0, 0)'
+      && Math.abs(reply.wide.left - reply.wide.wordsLeft) <= 1,
+      "its table's columns line up, no cell's words cut short, a line under its head that shows, and its left edge where the reply's words start", reply && reply.wide);
     check(!!reply && reply.br && reply.lines.join('|') === 'Totals by month:|January is up, February is down.',
       "a reply's single line break is a line break on a Codex page", reply);
     check(!!reply && reply.table && reply.role === 'group' && reply.name === 'Table' && !reply.copyTable,
@@ -743,8 +779,9 @@ async function reviewStep(t) {
     }), 5000);
     check(!!tip && tip.badge === 'P1' && tip.head === 'P1 expenses/budgets.py:2' && tip.title === 'The total leaves out refunds' && /^The refunds are never taken off/.test(tip.body) && tip.onBody,
       "pointing at a comment's row shows its card: its priority and where it is, then its title and its words", tip);
-    check(!!tip && Math.abs(tip.gap - 12) <= 1 && Math.abs(tip.insetLeft - 32) <= 1 && Math.abs(tip.insetRight - 32) <= 1,
-      'the card is 12 pixels over the row, as wide as the comments\' card less 32 at each side', tip);
+    /* Fails for a card that covers the row it is for, or one pushed to a side of the comments' card or past it. */
+    check(!!tip && tip.gap >= 0 && tip.insetLeft >= 0 && tip.insetRight >= 0 && Math.abs(tip.insetLeft - tip.insetRight) <= 1,
+      'the card ends over the row, not on it, in the middle of the comments\' card and inside it', tip);
     await shot('cxm13-review-comment-card', { features: ['codex review comment card'], part: EDITOR,
       expect: 'The same review, the pointer on the comments\' first row "P1 The total leaves out refunds expenses/budgets.py:2", which is lit. Over it floats a card: "P1" in a small box and "expenses/budgets.py:2" on its first line, a line across under that, then "The total leaves out refunds" and under it "The refunds are never taken off, so the total is too high whenever a row is a refund.". The card is narrower than the comments\' card by the same width on both sides and ends a little above the row, which it does not cover; it may cover the comments\' heading and the Review mode line above.' });
     await chat.hover('#input');

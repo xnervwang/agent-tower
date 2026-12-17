@@ -18,8 +18,9 @@
  * kept), and Codex's report that the account's conversations were flagged for cybersecurity risk again and again
  * (Continue with GPT-5.6 Terra, out of use while the model list lacks that model, and ×; it stays past the next
  * message). Then the safer suggestions under a refused request: while they are made a status line in place of the
- * turn and no banner, after Codex's hand (16px, 8px before the words); then the explanation, Codex's words before the
- * choices and three choices, each after Codex's arrow curving round to the right (lib/cx-icons.js), the banner back; a
+ * turn and no banner, after Codex's hand (square, level with the words and clear of them); then the explanation,
+ * Codex's words before the choices and three choices, each after Codex's arrow curving round to the right
+ * (lib/cx-icons.js), the arrows alike, in one column and clear of their labels, the banner back; a
  * choice holds all three and makes the chosen one shimmer until the host says it is done, which the step gives the
  * page itself. The host's own try at a new chat is held meanwhile (the stand-in app-server does not answer while a file
  * of the step says so) and then fails, since the made-up turn is not in the conversation: the host says so in
@@ -122,19 +123,21 @@ function readRecourse() {
     const svg = holder && holder.querySelector('svg');
     if (!svg) return null;
     const r = svg.getBoundingClientRect();
-    return { svg: svg.outerHTML, w: Math.round(r.width), h: Math.round(r.height), right: r.right, codicon: !!holder.querySelector('.codicon') };
+    return { svg: svg.outerHTML, w: Math.round(r.width), h: Math.round(r.height), left: r.left, right: r.right, mid: r.top + r.height / 2, codicon: !!holder.querySelector('.codicon') };
   };
   const mark = line ? iconOf(line) : null;
   const words = line && line.querySelector('.cx-recourse-loading-words');
   return {
     rows, working: latest.some((r) => r.classList.contains('working')), banner: b && b.offsetParent !== null ? t(b.querySelector('.cx-stop-title')) : '',
     loading: line ? { words: t(line), role: line.getAttribute('role'), live: line.getAttribute('aria-live'), mark,
-      gap: mark && words ? Math.round(words.getBoundingClientRect().left - mark.right) : null } : null,
+      gap: mark && words ? Math.round(words.getBoundingClientRect().left - mark.right) : null,
+      wordsMid: words ? words.getBoundingClientRect().top + words.getBoundingClientRect().height / 2 : null } : null,
     text: t(box && box.querySelector('.cx-recourse-text')),
     links: box ? [...box.querySelectorAll('.cx-recourse-text a.cx-link')].map((a) => `${t(a)} ${a.getAttribute('href')}`) : [],
     intro: t(box && box.querySelector('.cx-recourse-intro')),
     choices: box ? [...box.querySelectorAll('.cx-recourse-choice')].map((c) => ({ label: t(c), role: c.getAttribute('role'), held: c.getAttribute('aria-disabled') === 'true',
-      shimmer: !!c.querySelector('.cx-recourse-label.cx-shimmer'), bold: [...c.querySelectorAll('strong')].map((s) => t(s)), arrow: iconOf(c.querySelector('.cx-recourse-arrow')) })) : [],
+      shimmer: !!c.querySelector('.cx-recourse-label.cx-shimmer'), bold: [...c.querySelectorAll('strong')].map((s) => t(s)), arrow: iconOf(c.querySelector('.cx-recourse-arrow')),
+      label: (() => { const l = c.querySelector('.cx-recourse-label'); if (!l) return null; const r = l.getBoundingClientRect(); return { left: r.left, mid: r.top + r.height / 2 }; })() })) : [],
   };
 }
 
@@ -269,13 +272,17 @@ async function run(t) {
       || await chat.evaluate(readRecourse);
     if (!check(!!made.loading, 'while Codex prepares its suggestions the turn shows a status line', made)) return;
     check(made.loading.words === LOADING && made.loading.role === 'status' && made.loading.live === 'polite', "the status line says Codex's words and is read out politely", made.loading);
-    const hand = made.loading.mark && { ...ICONS.against(made.loading.mark.svg, 'hand'), ...made.loading.mark, svg: undefined, gap: made.loading.gap };
-    check(!!hand && hand.same && hand.w === 16 && hand.h === 16 && !hand.codicon && hand.gap === 8,
-      "the status line starts with Codex's hand, 16px, 8px before the words, no codicon", hand);
+    const hand = made.loading.mark && { ...ICONS.against(made.loading.mark.svg, 'hand'), ...made.loading.mark, svg: undefined, gap: made.loading.gap, wordsMid: made.loading.wordsMid };
+    /* Fails for a squashed hand, one on the words or crowding them, one left far from them, or one riding high or low of
+       their line. */
+    check(!!hand && hand.same && !hand.codicon && Math.abs(hand.w - hand.h) <= 1 && hand.gap >= 2 && hand.gap <= hand.w && hand.wordsMid !== null && Math.abs(hand.mid - hand.wordsMid) <= 1,
+      "the status line starts with Codex's hand, no codicon: square, a gap before the words no wider than the hand, its middle level with theirs", hand);
     check(made.rows.join(', ') === 'user, suggestions' && !made.banner, "the rest of the turn is put away and no banner shows over the message box until the suggestions come", made);
     await shot('cx-safety-5-recourse-loading', { features: ['codex safety recourse'], part: editor,
       expect: `The message "${ask}" and right under it one grey line with a small no-entry (circle with a slash) icon: "${LOADING}". No command row, no reply and no red error line in that turn, and no banner over the message box; under it the page\'s line that the turn is working.` });
     await post(withCall(turnOf('cs5', ask, [...refused, recourse('cs5', 'bio', 'biological_agent_growth_or_production'), completed('cs5')], [failedEnd('cs5', bioErr)])));
+    /* The pointer off the page: a choice under it moves its arrow on, out of the column the checks below read. */
+    await page.mouse.move(2, 450).catch(() => {});
     const shown = await until(async () => { const r = await chat.evaluate(readRecourse); return r.choices.length === 3 && r.banner && r.rows.join(', ') === 'user, suggestions' ? r : null; }, 10000)
       || await chat.evaluate(readRecourse);
     if (!check(shown.choices.length === 3 && !!shown.banner, 'the suggestions come in place of the status line, with the banner back', shown)) return;
@@ -284,9 +291,13 @@ async function run(t) {
     check(shown.choices.map((c) => c.label).join(' | ') === 'Explain lab biosafety levels | Summarize the research ethics | Point me to safety resources'
       && shown.choices.every((c) => c.role === 'button' && !c.held && !c.shimmer) && shown.choices[1].bold.join() === 'research ethics',
       'three choices by their labels, each a button, the bold of a label kept', shown.choices);
-    const arrows = shown.choices.map((c) => c.arrow && { ...ICONS.against(c.arrow.svg, 'recourseArrow'), w: c.arrow.w, h: c.arrow.h, codicon: c.arrow.codicon });
-    check(arrows.every((a) => !!a && a.same && a.w === 20 && a.h === 20 && !a.codicon),
-      "each choice starts with Codex's arrow curving round to the right, 20px, no codicon", arrows);
+    const arrows = shown.choices.map((c) => c.arrow && { ...ICONS.against(c.arrow.svg, 'recourseArrow'), w: c.arrow.w, h: c.arrow.h, left: c.arrow.left, right: c.arrow.right, mid: c.arrow.mid,
+      codicon: c.arrow.codicon, label: c.label });
+    /* Fails for arrows of different sizes, one out of the column of the others, one on its label's words, or one riding
+       high or low of the label's line. */
+    check(arrows.every((a) => !!a && a.same && !a.codicon && Math.abs(a.w - a.h) <= 1 && Math.abs(a.w - arrows[0].w) <= 1 && Math.abs(a.left - arrows[0].left) <= 1
+      && !!a.label && a.right <= a.label.left + 0.5 && Math.abs(a.mid - a.label.mid) <= 1),
+      "each choice starts with Codex's arrow curving round to the right, no codicon: the three square and alike, in one column, each clear of its label and level with it", arrows);
     check(shown.rows.join(', ') === 'user, suggestions' && shown.banner === BIO_TITLE, 'the turn still shows only your message and the suggestions, and the biology banner is back', shown);
     await shot('cx-safety-6-recourse', { features: ['codex safety recourse'], part: editor,
       expect: `Under the message "${ask}" a paragraph "${BIO_EXPLAINED}", then a gap and "${INTRO}" in slightly heavier type, and three lines under it, each a right arrow and a label with a dotted underline: "Explain lab biosafety levels", "Summarize the research ethics" (with "research ethics" in bold) and "Point me to safety resources". Nothing else from that turn in the log. Right above the message box the banner "This content can't be shown" with its biology words, Learn more and a close button (×).` });
