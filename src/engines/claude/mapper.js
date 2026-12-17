@@ -223,7 +223,9 @@ function fetchedOf(text, meta, resultMeta) {
  * the plan is accepted and { outcome: 'kept' } (with `reason`) when the model is told to go on planning. null for any
  * other result. `meta` is the program's own account of the call (tool_use_result), which for the first two is
  * REJECTED; `entry` is the program's entry for the result in tool_result_meta (resultMetaOf(), transcriptResultMeta()),
- * whose call_ended tells a stop from a refusal when the words are the same.
+ * whose call_ended tells a stop from a refusal when the words are the same. An entry that says the call never ran
+ * (before_run, which the transcript keeps and the program's live output leaves out) makes it declined however it
+ * ended, as Claude Code's panel counts such a call.
  */
 function resultOutcome(text, { isError = false, meta = null, tool = '', entry = null } = {}) {
   const t = String(text || '');
@@ -233,7 +235,7 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
   if (t.includes(STOPPED_RUNNING)) return { outcome: 'interrupted' };
   const e = entry && typeof entry === 'object' ? entry : {};
   const ended = typeof e.call_ended === 'string' ? e.call_ended : '';
-  if (tool !== PLAN_TOOL && e.non_execution_kind === 'user-rejected' && ended.startsWith(STOPPED_PREFIX)) {
+  if (tool !== PLAN_TOOL && e.non_execution_kind === 'user-rejected' && e.before_run !== true && ended.startsWith(STOPPED_PREFIX)) {
     return { outcome: 'interrupted', ...(ended === STOPPED_BEFORE_RUN ? { beforeRun: true } : {}) };
   }
   const i = t.indexOf(DECLINED_REASON);
@@ -252,8 +254,9 @@ function resultMetaOf(list, id) {
 
 /*
  * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
- * makes it: the transcript keeps why the call did not run as toolDenialKind, how it ended as toolCallEnded, the remedy
- * as toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
+ * makes it: the transcript keeps why the call did not run as toolDenialKind, that it never ran as toolDenialBeforeRun
+ * (before_run, as Claude Code's panel reads it from the transcript), how it ended as toolCallEnded, the remedy as
+ * toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
  * rewrite as toolResultRewritten and changed input as executedInput. null when the record says none of these.
  */
 function transcriptResultMeta(r) {
@@ -263,6 +266,7 @@ function transcriptResultMeta(r) {
   const refusal = !rewritten && rec.toolResultFileRefusal && typeof rec.toolResultFileRefusal === 'object' ? rec.toolResultFileRefusal : null;
   const entry = {
     ...(typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { non_execution_kind: rec.toolDenialKind } : {}),
+    ...(rec.toolDenialBeforeRun === true && typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { before_run: true } : {}),
     ...(typeof rec.toolCallEnded === 'string' && rec.toolCallEnded ? { call_ended: rec.toolCallEnded } : {}),
     ...(remedy ? { remedy } : {}),
     ...(refusal ? { file_refusal: refusal } : {}),

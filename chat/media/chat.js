@@ -10779,14 +10779,16 @@
     foldedAsks = P.foldedRequests(foldedAsks, requestId, on);
     keep({ foldedRequests: foldedAsks });
   }
-  /* A denial carries what the request's deny box holds, when the box is shown. The box gives up the focus first, so
-     that the message box can take it back. */
-  function answer(entry, decision) {
+  /* A denial carries what the request's deny box holds, when the box is shown, except with `opts.withoutWords` (Esc on
+     Claude Code's card, whose words go to the message box); the plan's comments go either way. The box gives up the
+     focus first, so that the message box can take it back. */
+  function answer(entry, decision, opts) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
     const notes = decision === 'deny' ? planNotes.get(entry.item.requestId) || [] : [];
-    const message = decision === 'deny' && !entry.denyBox.hidden ? P.planFeedback(entry.denyBox.value, notes) : '';
+    const words = opts && opts.withoutWords ? '' : entry.denyBox.value;
+    const message = decision === 'deny' && !entry.denyBox.hidden ? P.planFeedback(words, notes) : '';
     planNotes.delete(entry.item.requestId);
     if (document.activeElement === entry.denyBox) entry.denyBox.blur();
     entry.denyBox.disabled = true;
@@ -10829,10 +10831,9 @@
     if (no && (NEW_LOOK || AGENT === 'Codex')) no.dataset.esc = AGENT === 'Claude Code' || AGENT === 'Codex' || composerSet.escapeStops === false ? 'Esc' : '';
   }
   /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css): as on the Claude
-     Code panel, the request is declined as Esc declines it elsewhere on the page, by stopping the turn where Esc stops
-     it (C.escapeAction), a denial carrying the box's words as the panel's does, and the words go to the message box
-     too, on a line of their own after what it holds, with the focus at their end (RC.escapeWords). False on other
-     pages, where Esc only leaves the box. */
+     Code panel, the request is declined as its No declines it with the box empty, which ends the turn, so that its row
+     says Declined and not Interrupted; the box's words go to the message box instead, on a line of their own after
+     what it holds, with the focus at their end (RC.escapeWords). False on other pages, where Esc only leaves the box. */
   function escapeFromDeny(entry) {
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
     if (!RC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
@@ -10842,8 +10843,7 @@
     input.dispatchEvent(new Event('input'));
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
-    if (act === 'abort') stopTurn();
-    else answer(entry, 'deny');
+    answer(entry, 'deny', { withoutWords: true });
     return true;
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
@@ -13371,10 +13371,19 @@
   /*
    * Stops the turn. OpenCode drops the messages queued behind it, so the user's own queued messages go back into the
    * message box, before the text already there; Claude Code and Codex keep theirs. Those OpenCode held already come
-   * back from the panel, as it withdraws them (userMessageWithdrawn); these are the ones it had not held yet.
+   * back from the panel, as it withdraws them (userMessageWithdrawn); these are the ones it had not held yet. On
+   * Claude Code's page the words in the deny box of a request left waiting go to the message box, as Esc in that box
+   * gives them (escapeFromDeny()), and as the panel's Stop does.
    */
   function stopTurn() {
     const mine = AGENT === 'OpenCode' ? queuedNow.filter((q) => !q.supervisor && !q.sender && String(q.text || '').trim()).map((q) => String(q.text).trim()) : [];
+    const asked = RC && NEW_LOOK ? openPermission() : null;
+    if (asked && !asked.approvalCard && asked.denyBox && !asked.denyBox.hidden && asked.denyBox.value.trim()) {
+      input.value = RC.escapeWords(input.value, asked.denyBox.value);
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
     api.postMessage({ type: 'abort' });
     if (!mine.length) return;
     input.value = [...mine, input.value].filter((t) => t && t.trim()).join('\n\n');

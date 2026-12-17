@@ -4513,6 +4513,11 @@ async function main() {
        Enter and Space, the words under its lines no control of their own, its focus ring and a high contrast theme's
        dashed edge, and no focus while its request waits, on the stand-in claude program (lib/claude-diff-open-box.js). */
     if (!real && step('claude-diff-open-box')) await require('./lib/claude-diff-open-box').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* The ways of leaving a Claude Code request card that waits: Stop with words in its box ends the row in Interrupted,
+       Esc in the box, with words or without, ends it in Declined, the words going to the message box either way and
+       not into the result; opened again from the transcript all three end in Declined, in a dark and a light theme, on
+       the stand-in claude program (lib/claude-stop-kinds.js). */
+    if (!real && step('claude-stop-kinds')) await require('./lib/claude-stop-kinds').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

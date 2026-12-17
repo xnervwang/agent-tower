@@ -8,8 +8,9 @@
    profile stand-in-profiles/claude-stopped-request.js and the transcript on (CLAUDE_STAND_IN_TRANSCRIPT=1). The model
    says what it is about to do and asks to Edit EDIT.file, replacing EDIT.old with EDIT.new, and waits for the answer.
    A deny gets the error the program gives a call it did not run, with its tool_result_meta, as Claude Code 2.1.347
-   gives them: a refusal is user-rejected; a call whose turn was stopped while it waited (the profile heard an interrupt
-   request before the answer) is also stopped_before_run (call_ended). The transcript keeps the same as toolDenialKind,
+   gives them: user-rejected, and as call_ended refused for an answer of no, stopped_before_run for a call whose turn was
+   stopped while it waited (the profile heard an interrupt request before the answer); a no that carries the user's
+   words gets them as the program words such a result (REASON). The transcript keeps the same as toolDenialKind,
    toolDenialBeforeRun and toolCallEnded. Then the turn ends as the program ends one the user's answer stopped: the
    message "[Request interrupted by user for tool use]" and a result whose terminal reason is aborted_tools. An allow
    writes the file. */
@@ -26,6 +27,7 @@ const OPENING = 'I will count each item in the total.';
 /* What Claude Code answers a call it did not run, and the message that follows once the user's answer stopped the turn. */
 const DECLINE = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 const INTERRUPT = '[Request interrupted by user for tool use]';
+const REASON = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ";
 
 /* Whether an interrupt request came since the turn began (the profile's control()). */
 let stopped = false;
@@ -45,15 +47,16 @@ async function play(ctx) {
     ctx.end('');
     return;
   }
-  const ended = stopped ? { call_ended: 'stopped_before_run' } : {};
-  const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINE, is_error: true }] };
+  const ended = { call_ended: stopped ? 'stopped_before_run' : 'refused' };
+  const said = answer && typeof answer.message === 'string' && answer.message.startsWith(REASON) ? answer.message : DECLINE;
+  const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: said, is_error: true }] };
   ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: 'User rejected tool use',
     tool_result_meta: [{ id: toolId, non_execution_kind: 'user-rejected', ...ended }] });
   ctx.keep({ type: 'user', message, toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected', toolDenialBeforeRun: true,
-    ...(stopped ? { toolCallEnded: 'stopped_before_run' } : {}) });
-  const said = { role: 'user', content: [{ type: 'text', text: INTERRUPT }] };
-  ctx.out({ type: 'user', message: said, parent_tool_use_id: null, ...ctx.base() });
-  ctx.keep({ type: 'user', message: said });
+    toolCallEnded: ended.call_ended });
+  const note = { role: 'user', content: [{ type: 'text', text: INTERRUPT }] };
+  ctx.out({ type: 'user', message: note, parent_tool_use_id: null, ...ctx.base() });
+  ctx.keep({ type: 'user', message: note });
   ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: 'tool_use', terminal_reason: 'aborted_tools' });
 }
 
