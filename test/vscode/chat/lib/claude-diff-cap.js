@@ -297,7 +297,8 @@ async function run(t) {
         'the address is at most 40% of the view and 1.85 lines more while it fits, 40% once it does not', { address: fits, view: fetch.view });
       const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, C.EDITOR);
       await layout(area > 0 ? Math.min(0.8, Math.max(0.15, NARROW / area)) : 0.3);
-      const held = await cardIn('dark', (x) => !!x.address && x.address.full && x.card.width < 450);
+      /* Read once the card has the narrow page's view too, which it is given after its width. */
+      const held = await cardIn('dark', (x) => !!x.address && x.address.full && x.card.width < 450 && near(x.viewSet, x.view));
       const a = held && held.address;
       check(!!a && a.full && near(a.max, held.view * 0.4) && a.height <= a.max + 0.5 && a.sizing === 'border-box' && a.overflowY === 'auto' && a.scroll.height > a.scroll.client + 1,
         `on a narrow page the address is held to 40% of the view, ${held ? Math.round(held.view * 40) / 100 : '?'}px with its padding, and scrolls`, held ? { address: a, view: held.view } : await f.evaluate(readCard));

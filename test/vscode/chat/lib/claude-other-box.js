@@ -108,7 +108,9 @@ async function run(t) {
       }, 15000, 200);
       if (!check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className))) continue;
       quietWas = want.quiet;
-      await pointerAway(page, c.f, until);
+      const off = await pointerAway(page, c.f, until);
+      check(off === true && await c.f.evaluate(() => !document.querySelector('.question :hover, .question:hover')),
+        `${name}: the pointer taken off the card onto the page's margin, nothing on the card is drawn as under it`, await c.f.evaluate(() => [...document.querySelectorAll(':hover')].map((e) => e.tagName + (e.className ? `.${String(e.className).split(' ')[0]}` : '')).slice(-3)));
 
       /* Empty, with the focus in it. */
       await c.f.fill(BOX, '');
@@ -147,7 +149,7 @@ async function run(t) {
         if (name === 'light') {
           await shot('claude-other-box-02-light', { features: ['claude-other-box'], part: EDITOR, expect: 'The same card in Light Modern, Other picked and "Mango" written in its box in near-black words, darker than the answers\' descriptions. The box has a thin grey edge, no blue edge or ring, on a white fill. Not: grey words, or a blue ring round the box.' });
         } else if (name === 'hc') {
-          await shot('claude-other-box-03-high-contrast', { features: ['claude-other-box'], part: EDITOR, expect: 'The same card in Default High Contrast on a black page, Other picked and "Mango" written in its box in white. The box has a thin edge in the theme\'s light blue contrast border, no orange ring. Not: the words in grey, or the box filled with a colour.' });
+          await shot('claude-other-box-03-high-contrast', { features: ['claude-other-box'], part: EDITOR, expect: 'The same card in Default High Contrast on a black page, Other picked and "Mango" written in its box in white. The box has a thin edge in the theme\'s light blue contrast border, no orange ring. Not: the words in grey, the box filled with a colour, or a dashed line round Other\'s row as if the pointer were on it.' });
         }
       }
     }
