@@ -203,7 +203,7 @@ test('the filtered menu takes its rows from the field, not the box, and draws th
   assert.match(PAGE, /const pane = menu\.filter \? menu\.filter\.list : menuEl;\n {4}if \(pane === menuEl\) menuEl\.replaceChildren\(\.\.\.rows\);\n {4}else menu\.filter\.fill\(rows\);/);
   assert.match(PAGE, /if \(!menu\.filter && 'filter' in menuEl\.dataset && CF\) CF\.closed\(\);/, 'another list drawn in its place puts the field away');
   assert.match(PAGE, /if \(top < pane\.scrollTop\) pane\.scrollTop = Math\.max\(0, top\);/, 'the list scrolls the lit row into view, not the menu round it');
-  assert.match(PAGE, /const was = menu;\n {4}menu = null;\n {4}clearTimeout\(fileTimer\);\n {4}\/\*[^*]*\*\/\n {4}if \(was && was\.filter\) was\.filter\.closed\(\);\n {4}menuEl\.hidden = true;\n {4}menuEl\.replaceChildren\(\);/,
+  assert.match(PAGE, /const was = menu;\n {4}menu = null;\n(?: {4}slashAsked = false;\n)? {4}clearTimeout\(fileTimer\);\n {4}\/\*[^*]*\*\/\n {4}if \(was && was\.filter\) was\.filter\.closed\(\);\n {4}menuEl\.hidden = true;\n {4}menuEl\.replaceChildren\(\);/,
     'closing the menu gives the keyboard back to the box before the field is taken away');
   assert.match(PAGE, /input\.addEventListener\('blur', \(\) => \{ if \(!\(menu && menu\.filter\)\) closeMenu\(\); \}\);/, 'the box losing the focus to the field leaves the menu open');
   assert.match(PAGE, /if \(document\.activeElement === input \|\| \(menu && menu\.filter\)\) updateMenu\(\);/, 'the commands said again redraw the filtered menu too');
