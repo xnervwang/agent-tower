@@ -708,7 +708,14 @@ function createConversation(opts) {
     emit({ type: 'commands', commands: list });
   }
 
+  /* The commands whose request the user answered with Deny, by their call's id (respondPermission): their result says
+     so (`outcome` 'declined'), for the page to mark the call Declined as the Claude Code panel marks a call it denied. */
+  const userDeclined = new Set();
   const emit = (ev) => {
+    if (ev && ev.type === 'toolResult' && userDeclined.has(String(ev.id))) {
+      userDeclined.delete(String(ev.id));
+      ev = { ...ev, outcome: 'declined' };
+    }
     quietTurn.event(ev);
     if (ev.type === 'turnStart') replyBefore = lastReplyAt;
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = quietTurn.quiet() ? replyBefore : now();
@@ -1884,7 +1891,7 @@ function createConversation(opts) {
             ...permissionWords('command', { reason: legacy ? '' : p.reason }, from) };
         if (!legacy && p.cwd) request.cwd = String(p.cwd);
         if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
-        add({ kind: 'permission', tool, choices, answerFor: (d) => {
+        add({ kind: 'permission', tool, choices, ...(p.itemId || p.callId ? { commandCall: String(p.itemId || p.callId) } : {}), answerFor: (d) => {
           const choice = choices && choices.find((c) => c.id === d);
           if (choice) return { decision: choice.answer };
           return legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' };
@@ -1995,6 +2002,7 @@ function createConversation(opts) {
     p.resolve(p.answerFor(decision));
     refreshWaiting();
     const choice = p.choices && p.choices.find((c) => c.id === decision);
+    if (p.commandCall && (choice ? choice.decision : decision) === 'deny') userDeclined.add(p.commandCall);
     emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
     /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand in the
        conversation itself, not those of MCP tools nor of its sub-agents. */
