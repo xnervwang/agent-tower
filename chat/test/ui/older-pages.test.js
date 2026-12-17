@@ -203,3 +203,12 @@ test('the rows read go down to half the screen below the button when it was on t
   assert.equal(P.olderReveal(-30, 800), 0);
   assert.match(PAGE, /reading\.offset \+= P\.olderReveal\(earlierEl\.getBoundingClientRect\(\)\.bottom - log\.getBoundingClientRect\(\)\.top, log\.clientHeight\);/);
 });
+
+test('the keyboard focus the button had goes, without scrolling, to the line in its place or to the first row on the screen, as Claude Code\'s panel moves it', () => {
+  const paint = /function paintEarlier\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(paint, /const had = earlierEl\.contains\(document\.activeElement\);\n\s*earlierEl\.remove\(\);/);
+  assert.match(paint, /if \(had\) \{ const r = readingAt\(\); focusQuietly\(r && nodes\.get\(r\.id\) && nodes\.get\(r\.id\)\.el\); \}/);
+  assert.match(paint, /const lost = !v\.button && document\.activeElement === earlierBtn;[\s\S]*?if \(lost\) focusQuietly\(earlierEl\);/);
+  assert.match(PAGE, /target\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(PAGE, /target\.addEventListener\('blur', \(\) => target\.removeAttribute\('tabindex'\), \{ once: true \}\);/);
+});

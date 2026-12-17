@@ -3380,15 +3380,35 @@
   /* ---------- earlier messages ---------- */
 
   let earlierShown = '';
+  /* Gives `target` the keyboard focus without scrolling, for as long as it keeps it, as Claude Code's panel does when
+     the button that had it goes. */
+  function focusQuietly(target) {
+    if (!target || !document.hasFocus()) return;
+    if (!target.hasAttribute('tabindex')) {
+      target.tabIndex = -1;
+      target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    }
+    target.focus({ preventScroll: true });
+  }
   function paintEarlier() {
-    if (!(head && head.earlier === true && caps.earlier === true)) { earlierEl.remove(); earlierShown = ''; return; }
+    if (!(head && head.earlier === true && caps.earlier === true)) {
+      const had = earlierEl.contains(document.activeElement);
+      earlierEl.remove();
+      earlierShown = '';
+      /* The last of them came in: the first row on the screen takes the focus the button had. */
+      if (had) { const r = readingAt(); focusQuietly(r && nodes.get(r.id) && nodes.get(r.id).el); }
+      return;
+    }
     if (log.firstChild !== earlierEl) log.prepend(earlierEl);
     const v = OLDER.view(earlierAsk);
     const key = JSON.stringify(v);
     if (key !== earlierShown) {
       earlierShown = key;
       earlierBtn.replaceChildren(el('span', 'earlier-words', v.button));
+      const lost = !v.button && document.activeElement === earlierBtn;
       earlierBtn.hidden = !v.button;
+      /* None turned out to be there: the line in the button's place takes its focus. */
+      if (lost) focusQuietly(earlierEl);
       earlierNote.classList.toggle('earlier-quiet', v.quiet);
       earlierNote.textContent = v.line;
       earlierNote.title = v.reason;
