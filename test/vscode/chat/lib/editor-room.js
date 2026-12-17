@@ -29,12 +29,18 @@
  *
  * `f` is the page's frame, or a function that finds it again, for a step whose page can be built again meanwhile.
  */
+const SP = require('./screen-px');
+
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
 /* How far the page may be from the width asked or from its webview's frame, and that frame from the width its group
    leaves it. */
 const PAGE_SLACK = 1;
 const FRAME_SLACK = 0.5;
+/* Whether a page `page` wide (or high) is as large as its frame, `frame`. In a window zoomed out (`px`, one screen
+   pixel in page pixels, over 1) the page's viewport is laid out to whole screen pixels and read as whole page pixels,
+   so the page can be short of its frame by up to a screen pixel more. */
+const pageFits = (page, frame, px = 1) => page - frame < PAGE_SLACK && frame - page < PAGE_SLACK + (px > 1 ? px : 0);
 
 /* Whether the secondary side bar takes room in the window. */
 const sideShown = (page) => page.evaluate((s) => { const a = document.querySelector(s); return !!a && !!a.offsetParent && a.getBoundingClientRect().width > 0; }, SIDE)
@@ -127,7 +133,7 @@ async function sizesOf({ page }, f) {
   return group && own ? { frame: [box.width, box.height], group: [group.width, group.height], page: own } : null;
 }
 /* The page as large as its frame both ways, and the frame `inset` ([width, height]) smaller than its group. */
-const sizesDone = (r, inset) => !!r && [0, 1].every((i) => Math.abs(r.page[i] - r.frame[i]) < PAGE_SLACK && (!inset || Math.abs(r.group[i] - inset[i] - r.frame[i]) <= FRAME_SLACK));
+const sizesDone = (r, inset, px = 1) => !!r && [0, 1].every((i) => pageFits(r.page[i], r.frame[i], px) && (!inset || Math.abs(r.group[i] - inset[i] - r.frame[i]) <= FRAME_SLACK));
 
 /* Page `f`'s webview frame, the editor group under it and the page's own width, read once. */
 async function widthsOf({ page }, f) {
@@ -142,17 +148,17 @@ async function widthsOf({ page }, f) {
 }
 
 /* How much narrower page `f`'s webview frame is than its group, once the page is as wide as the frame; or null. */
-async function frameInset(t, f, ms = 10000) {
-  const x = await t.until(async () => { const r = await widthsOf(t, f); return r && Math.abs(r.page - r.frame) < PAGE_SLACK ? r : null; }, ms, 100);
+async function frameInset(t, f, ms = 10000, px = 1) {
+  const x = await t.until(async () => { const r = await widthsOf(t, f); return r && pageFits(r.page, r.frame, px) ? r : null; }, ms, 100);
   return x ? x.group - x.frame : null;
 }
 
 /* Page `f`'s width once the layout under it is done, its frame `inset` narrower than its group; or 0 when it is not
    within `ms`. */
-async function settledWidth(t, f, inset, ms = 10000) {
+async function settledWidth(t, f, inset, ms = 10000, px = 1) {
   const x = await t.until(async () => {
     const r = await widthsOf(t, f);
-    return r && Math.abs(r.group - inset - r.frame) <= FRAME_SLACK && Math.abs(r.page - r.frame) < PAGE_SLACK ? r : null;
+    return r && Math.abs(r.group - inset - r.frame) <= FRAME_SLACK && pageFits(r.page, r.frame, px) ? r : null;
   }, ms, 100);
   return x ? x.page : 0;
 }
@@ -184,12 +190,13 @@ async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 
   let w = 0;
   let used = share;
   const tried = [];
-  const inset = await frameInset(t, f);
+  const sp = await SP.screenPx(page);
+  const inset = await frameInset(t, f, 10000, sp);
   if (inset === null) return { width: 0, area, share: used, tried };
   for (let i = 0; i < tries; i++) {
     used = share;
     await lay(share);
-    w = await settledWidth(t, f, inset);
+    w = await settledWidth(t, f, inset, 10000, sp);
     tried.push({ share: Math.round(share * 10000) / 10000, page: w });
     if (!w || (hit ? hit(w, px) : Math.abs(w - px) < PAGE_SLACK)) break;
     share = bound(share + (px - w) / (area || 1));
@@ -200,18 +207,19 @@ async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 
 
 /* t: { page, call, until }; `act` the step's change of the layout. Page `f`'s width once it is done, or 0. */
 async function laidOut(t, f, act, ms = 10000, { high = false } = {}) {
+  const sp = await SP.screenPx(t.page);
   if (high) {
-    const was = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, null) ? r : null; }, ms, 100);
+    const was = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, null, sp) ? r : null; }, ms, 100);
     if (!was) return 0;
     const inset = [was.group[0] - was.frame[0], was.group[1] - was.frame[1]];
     await act();
-    const x = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, inset) ? r : null; }, ms, 100);
+    const x = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, inset, sp) ? r : null; }, ms, 100);
     if (x) await painted(f);
     return x ? x.page[0] : 0;
   }
-  const inset = await frameInset(t, f);
+  const inset = await frameInset(t, f, 10000, sp);
   await act();
-  const w = inset === null ? 0 : await settledWidth(t, f, inset, ms);
+  const w = inset === null ? 0 : await settledWidth(t, f, inset, ms, sp);
   if (w) await painted(f);
   return w;
 }

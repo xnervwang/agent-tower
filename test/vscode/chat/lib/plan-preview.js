@@ -15,6 +15,8 @@
  * so the step gives the conversation's page one (api.test.dispatchTo) as Claude Code's engine would, with no call before
  * it, so that the request keeps the plan's line itself.
  */
+const SP = require('./screen-px');
+
 const LINKED = 'plan-link.txt';
 const PLAN = `# Add CSV export\n\nStep one: read the exporter and note what it writes.\n\nStep two: write the rows, as [the notes](${LINKED}:3) say.\n`;
 /* The next plan, taller than the 360px a plan card in the conversation holds a plan to (chat.css .plan-md): the tab
@@ -33,6 +35,9 @@ const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { i
 /* t: { page, call, ext, check, shot, until, sleep } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep } = t;
+  /* One screen pixel in the page's pixels: a window zoomed out, as on a macOS runner, draws a 1px edge as one screen
+     pixel, 1.44px at level -2 (lib/screen-px.js). */
+  const PX = await SP.screenPx(page);
   const previewTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType)).map((x) => x.label);');
   const activeChat = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
   /* The plan's tab's page, and the chat page whose log holds the plan request. */
@@ -275,7 +280,7 @@ async function run(t) {
         size: p ? parseFloat(getComputedStyle(p).fontSize) : 0, chat: parseFloat(probe('font-size: var(--vscode-chat-font-size, 13px)', 'fontSize')),
       };
     });
-    check(look.bg === 'rgba(0, 0, 0, 0)' && look.top === '0px' && look.bottom === '1px' && look.edge === look.hairline,
+    check(look.bg === 'rgba(0, 0, 0, 0)' && look.top === '0px' && SP.isEdge(look.bottom, 1, PX) && look.edge === look.hairline,
       "the tab's Ready for review is a head line with the theme's hairline under it, not a box", look);
     check(Math.abs(look.size - (look.chat + 1)) <= 0.5, "the plan's text is 1px larger than the chat text", look);
     check(await select(f, '#content', 'read the expo'), 'a selection that ends mid-word is made in the tab');
@@ -292,7 +297,7 @@ async function run(t) {
         line: parseFloat(cs.lineHeight), want };
     }), 5000);
     check(!!btn && btn.text === 'Add comment' && btn.size === btn.want.size && btn.weight === '600' && btn.pad === '4px 12px' && btn.bg === btn.want.bg
-      && Math.abs(btn.height - (btn.line + 10)) <= 0.5, "the Add comment button matches the panel's: the chat text's size at weight 600, 4px 12px padding, the main button's fill", btn);
+      && Math.abs(btn.height - (btn.line + 8 + 2 * SP.edge(1, PX))) <= 0.5, "the Add comment button matches the panel's: the chat text's size at weight 600, 4px 12px padding, the main button's fill", btn);
     await f.click('.plan-note-btn');
     await f.fill('textarea.plan-note-input', 'Name the columns');
     await f.press('textarea.plan-note-input', 'Enter');

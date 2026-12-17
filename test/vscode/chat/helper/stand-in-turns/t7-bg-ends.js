@@ -18,6 +18,9 @@ const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 const kit = require('./t7-bg-kit');
+/* The start time of a process as the engine reads it to tell a worker from a later process with its pid: /proc's
+   clock ticks on Linux, as Claude Code keeps procStart there, and ps's seconds since the epoch on macOS. */
+const { startOf } = require(path.join(__dirname, '..', '..', '..', '..', '..', 'src', 'engines', 'claude', 'processes.js'));
 
 const ENDS = Object.freeze({
   opening: 'I will start a worker on the changelog and a background session on the docs.',
@@ -42,11 +45,6 @@ const FRESH_MS = 20000;
 const WORKER = "const kid = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)'], { stdio: 'ignore', windowsHide: true });"
   + " require('fs').writeFileSync(process.argv[1], String(kid.pid)); setInterval(() => {}, 1 << 30);";
 
-/* /proc's start time of process `pid` in clock ticks, as Claude Code keeps it as procStart; '' off Linux. */
-function procStart(pid) {
-  try { const st = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'); return st.slice(st.lastIndexOf(')') + 2).split(' ')[19] || ''; } catch (_) { return ''; }
-}
-
 async function play(ctx) {
   const sid = ctx.base().session_id;
   const workerCall = ctx.id('toolu'), launchCall = ctx.id('toolu');
@@ -59,7 +57,7 @@ async function play(ctx) {
   const sessions = path.join(kit.claudeHome(), 'sessions');
   fs.mkdirSync(sessions, { recursive: true });
   fs.writeFileSync(path.join(sessions, `${child.pid}.json`), JSON.stringify({ pid: child.pid, sessionId: w.sessionId, cwd: ctx.cwd, startedAt: Date.now(),
-    procStart: procStart(child.pid), kind: 'interactive', entrypoint: 'sdk-cli', name: w.name, status: 'busy' }));
+    procStart: startOf(child.pid), kind: 'interactive', entrypoint: 'sdk-cli', name: w.name, status: 'busy' }));
   fs.writeFileSync(kit.fileOf(ENDS.workerPid), String(child.pid));
   ctx.result(workerCall, ENDS.workerOutput, { stdout: ENDS.workerOutput, stderr: '', interrupted: false, isImage: false });
 

@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const oc = require('./opencode-turns');
 const { readRows } = require('./claude-read-row');
+const SP = require('./screen-px');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 const ROWS = '#log .tool[data-tool="read"]';
@@ -70,6 +71,9 @@ function readBash() {
 /* t: { page, call, check, shot, until, folder } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
+  /* One screen pixel in the page's pixels: a zoomed-out window, as on a macOS runner, draws the ring's 1px offset as one
+     screen pixel, -1.44px at level -2 (lib/screen-px.js). */
+  const PX = await SP.screenPx(page);
   const dir = path.join(folder, FOLDER);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, SAMPLE), textOf(SAMPLE_LINES));
@@ -142,7 +146,7 @@ async function run(t) {
       const ring = focused.rows[0].link;
       check(ring.focused && ring.visible, `${name}: Tab comes to the first read's file name`, ring);
       check(ring.outline.color === focused.ring.color && ring.outline.width === focused.ring.width && ring.outline.style === focused.ring.style
-        && ring.outline.offset === '-1px' && ring.radius === '4px' && ring.deco === 'underline' && sameInk(ring.color, focused.link),
+        && SP.isEdge(-parseFloat(ring.outline.offset), 1, PX) && ring.radius === '4px' && ring.deco === 'underline' && sameInk(ring.color, focused.link),
       `${name}: the name's ring is the page's focus ring (${focused.ring.width} ${focused.ring.style}) on its own edge with 4px corners, the name underlined in the links' ink`, { ring, page: focused.ring, link: focused.link });
       await rows().nth(1).locator(':scope > .tool-head .tool-name').hover();
       const opts = { features: ['opencode-read-row'], part: oc.EDITOR,

@@ -8,7 +8,9 @@
  * webview frame left scrolled is put back at 0 and said before the picture, and a part whose own screenshot throws is
  * clipped out of the window instead, or, failing that, left as the whole window with the reason, so the run goes on.
  * A window picture taken at the screen's pixels, with the page laid out in CSS pixels in its top left, has the part
- * cut from it at one pixel per CSS pixel. Made-up pages, elements and pictures stand in for Playwright's.
+ * cut from it at one pixel per CSS pixel; one taken at the window's CSS size, with the page drawn at its device pixel
+ * ratio in its top left, as a zoomed-out window can give it, has the part cut from it at that ratio. Made-up pages,
+ * elements and pictures stand in for Playwright's.
  */
 const fs = require('fs');
 const os = require('os');
@@ -16,7 +18,7 @@ const path = require('path');
 
 module.exports = async ({ eq, ok, bad, root }) => {
   const is = (cond, what) => (cond ? ok(what) : bad(what));
-  const { overlayScroll, cutPart, drawnAtOne } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'shot-place.js'));
+  const { overlayScroll, cutPart, drawnAtOne, drawnScale } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'shot-place.js'));
   const pixels = require(path.join(root, 'test', 'vscode', 'lib', 'pixels.js'));
 
   /* A page whose evaluate() runs the function against `divs` and a window of `size`. */
@@ -86,6 +88,17 @@ module.exports = async ({ eq, ok, bad, root }) => {
     eq([atOne.image, got.width, got.height, [...got.data.subarray(0, 4)], owner.taken.length], [out, 7, 9, [4, 3, 7, 255], 0],
       'from such a picture the part is cut at one pixel per CSS pixel, kept inside the window, instead of being taken as its own screenshot');
     is(/30 by 20/.test(atOne.note) && /20 by 12/.test(atOne.note), 'and the note gives the sizes');
+    /* The same picture of a window 40 by 24 CSS pixels at a device pixel ratio of 0.5: its drawing, 20 by 12, fills the
+       top left of a picture 30 by 20. */
+    const zoomed = { width: 40, height: 24 };
+    eq([drawnScale(picture(false), zoomed, 0.5), drawnScale(picture(false), zoomed, 1), drawnScale(picture(true), zoomed, 0.5), drawnScale(picture(false), view, 0.5)],
+      [0.5, 0, 0, 1], 'a picture drawn in its top left at the window\'s device pixel ratio is told from one at a ratio of 1, from one drawn all over, and from one at one pixel per CSS pixel');
+    const small = el(false, { x: 9, y: 6, width: 12, height: 40 });
+    const atRatio = await cutPart(page([], { innerWidth: 40, innerHeight: 24, devicePixelRatio: 0.5 }), small, out, { full });
+    const gotSmall = pixels.decode(fs.readFileSync(out));
+    eq([atRatio.image, gotSmall.width, gotSmall.height, [...gotSmall.data.subarray(0, 4)], small.taken.length], [out, 7, 9, [4, 3, 7, 255], 0],
+      'from such a picture the part is cut at the device pixel ratio, kept inside the drawing, instead of being taken as its own screenshot');
+    is(/30 by 20/.test(atRatio.note) && /20 by 12/.test(atRatio.note) && /0\.5 pixels per CSS pixel/.test(atRatio.note), 'and the note gives the sizes and the ratio');
     fs.writeFileSync(full, pixels.encode(picture(true)));
     const whole = el(false);
     eq((await cutPart(page([], { innerWidth: 20, innerHeight: 12 }), whole, out, { full })).note, null, 'with a picture drawn all over, the part is taken as its own screenshot');
