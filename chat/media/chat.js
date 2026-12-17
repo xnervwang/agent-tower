@@ -5659,10 +5659,11 @@
       const way = (cls, label, fn) => {
         const b = el('button', `error-way ${cls}`, label);
         b.type = 'button';
-        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
         return b;
       };
-      const model = way('error-model', 'Switch model', () => { if (modelMenu.hidden) openModels(); });
+      /* Opened from here by a click no key made, as from the model button, the lit row has no ring until a key moves it. */
+      const model = way('error-model', 'Switch model', (e) => { if (!modelMenu.hidden) return; openModels(); if (MF) MF.openedBy(modelMenu, e); });
       const again = way('error-again', 'Try again', () => {
         const asked = P.turnMessage(userEntries.map((u) => u.item), entry.item && entry.item.turn);
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
