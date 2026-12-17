@@ -1142,4 +1142,8 @@
 ,{ "id": "claude-card-folder-climbs", "what": "The folder a Claude Code Write's request card names for a path with a '..' name past the conversation's folder, as the Claude Code panel's new look names it: taken to be outside the folder and named in full, the conversation's folder first and the '..' kept, its hover the path as asked",
   "steps": ["claude-card-folder-climbs"], "looks": ["claude-card-folder-climbs-01-dark"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-card-gap",
+  "what": "A Claude Code request card waiting over the message box stands with its bottom 6px over the box's top, open and folded to its title, as the Claude Code panel's new look holds its card, in Dark 2026, Light 2026 and both high contrast themes: while it waits the bar's fading strip is clear so the card is not faded out, and the card's lowest shadow is the page's ground grown by the gap and moved down by it, under the card's own shadow, so nothing of the log shows between the card and the box; with the log scrolled up the card stays and the button to the latest message shows 8px over the card; allowed, the card settles, the strip fades the log out again and the button stands 8px over the box",
+  "steps": ["claude-card-gap"], "looks": ["claude-card-gap-01-light-open", "claude-card-gap-02-dark-folded", "claude-card-gap-03-high-contrast-folded", "claude-card-gap-04-scrolled"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
