@@ -5014,6 +5014,11 @@ async function main() {
        the box's unchanged draft, Up and Down in the empty box into its answers or to Submit answer, Esc there cancelling
        it, on the stand-in claude program (lib/claude-ask-over-keys.js). */
     if (!real && step('claude-ask-over-keys')) await require('./lib/claude-ask-over-keys').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The lists and fenced code of a message you typed on a Claude Code page as the Claude Code panel's new look draws
+       them: each list item's mark a dot, the block filled with its language at its top right and its fences taking no
+       room, every character kept, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-user-marks.js). */
+    if (!real && step('claude-user-marks')) await require('./lib/claude-user-marks').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
