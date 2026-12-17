@@ -12407,10 +12407,11 @@
   let stopHint = null;
   let stopSaid = null;
   let composingInBox = false;
-  /* Whether Esc now stops the turn, as the page's Esc handler reads it (C.escapeAction), with no box or list to close
-     first and, as the panel has it, no request or question waiting. */
+  /* Whether Esc now stops the turn, as the page's Esc handler reads it (C.escapeAction) with the turn running as the
+     page's buttons read it (running()), with no box or list to close first and, as the panel has it, no request or
+     question waiting. */
   const escStopsTurn = () => !openPermission() && !dockedAsk() && C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden,
-    menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false }) === 'abort';
+    menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: running() ? 'running' : 'idle', stops: composerSet.escapeStops !== false }) === 'abort';
   function paintStopHint() {
     if (AGENT !== 'Claude Code') return;
     const typed = !!input.value.trim() || attached();

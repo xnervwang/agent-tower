@@ -113,7 +113,7 @@ test('the mode line has Learn more ringed on its edge and a dashed outline on th
 });
 
 test('a screen reader is told Esc stops the turn while the working line shows and Esc would stop it, the box with or without the keyboard', () => {
-  assert.match(PAGE, /const escStopsTurn = \(\) => !openPermission\(\) && !dockedAsk\(\) && C\.escapeAction\(\{ box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden,\n\s*menu: !!menu, outline: outlineOpen && !outlineEl\.hidden, status: head && head\.runs !== false \? head\.status : 'idle', stops: composerSet\.escapeStops !== false \}\) === 'abort';/);
+  assert.match(PAGE, /const escStopsTurn = \(\) => !openPermission\(\) && !dockedAsk\(\) && C\.escapeAction\(\{ box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden,\n\s*menu: !!menu, outline: outlineOpen && !outlineEl\.hidden, status: running\(\) \? 'running' : 'idle', stops: composerSet\.escapeStops !== false \}\) === 'abort';/);
   assert.match(PAGE, /const said = typed && running\(\) && !!workingParts && workingParts\.dots\.parentNode === statusEl\n\s*&& statusEl\.classList\.contains\('working'\) && !statusEl\.hidden && escStopsTurn\(\);/);
   assert.match(PAGE, /stopSaid = el\('span', 'stop-said', 'Esc to stop'\);/);
   assert.match(PAGE, /const shows = said && !composingInBox && workingParts\.word\.textContent !== 'Compacting…'\n\s*&& document\.hasFocus\(\) && document\.activeElement === input;/, 'the drawn words need the keyboard in the box as well');
