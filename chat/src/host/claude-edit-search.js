@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The file an Edit's row names on a Claude Code page, opened with the call's new text selected and in the middle of
+ * The file an Edit's row names on a Claude Code or OpenCode page, opened with the call's new text selected and in the middle of
  * the editor, as the Claude Code panel opens it (src/ui/chat-panel.js openFile, for the searchText the page sends,
  * media/claude-edit-search.js). The text is looked for with the line endings of the document, so a file of CRLF lines
  * finds the text the call wrote with LF ones. Where the file no longer holds it, edited again since, the file opens as
@@ -26,7 +26,7 @@ const MAX_COMPARE = 50 * 1024 * 1024;
 
 function searchTextOf(msg, engine) {
   const text = msg && msg.searchText;
-  return engine === 'claude' && typeof text === 'string' && text && text.length <= MAX_TEXT ? text : '';
+  return (engine === 'claude' || engine === 'opencode') && typeof text === 'string' && text && text.length <= MAX_TEXT ? text : '';
 }
 
 /* `text` with its line endings made `eol`. */

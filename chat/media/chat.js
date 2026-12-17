@@ -2763,16 +2763,18 @@
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
-  /* The new text a click on an Edit's file selects in it on a Claude Code page, as the panel opens that file
-     (claude-edit-search.js). */
-  const EQ = AGENT === 'Claude Code' && window.ClaudeEditSearch ? window.ClaudeEditSearch : null;
+  /* The new text a click on an Edit's file selects in it on a Claude Code or OpenCode page, as the panel opens that
+     file (claude-edit-search.js). */
+  const EQ = AGENT !== 'Codex' && window.ClaudeEditSearch ? window.ClaudeEditSearch : null;
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
-  /* A Claude Code Read's row, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
-  const RR = AGENT === 'Claude Code' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
-  /* The room a Claude Code row's words keep at the end of a whole folder's first line (claude-status-room.js). */
-  const SRM = AGENT === 'Claude Code' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
+  /* A Claude Code Read's row or an OpenCode read's, a line that opens nothing, as the panel's new look draws a Read's
+     (claude-read-row.js). */
+  const RR = AGENT !== 'Codex' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
+  /* The room a Claude Code or OpenCode row's words keep at the end of a whole folder's first line
+     (claude-status-room.js). */
+  const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -3136,8 +3138,8 @@
     put(entry.label, P.thoughtLabel(running, ms));
   }
   /* The model after a thinking row's time and delay on a Claude Code or OpenCode page, as Claude Code Plus writes it
-     there (view-model rowModel); on a Claude Code page the figures a call takes, without the parts a setting turns off,
-     as a call's row writes them (callFiguresInto). */
+     there (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
+     writes them (callFiguresInto). */
   function thoughtModelInto(entry, item) {
     const text = String(item.rowModel || '');
     if (!entry.rowModel) {
@@ -3145,7 +3147,7 @@
       entry.rowModel = el('span', 'call-figures');
       entry.label.before(entry.rowModel);
     }
-    if (AGENT === 'Claude Code') P.figuresInto(entry.rowModel, { text, durationMs: 0 }, partsOff());
+    if (AGENT !== 'Codex') P.figuresInto(entry.rowModel, { text, durationMs: 0 }, partsOff());
     else put(entry.rowModel, text);
   }
   /* The arrow after a thinking row's words on a Claude Code or OpenCode page, shaped as the Claude Code panel's new look's
@@ -14577,7 +14579,7 @@
       /* The figures are written again without those turned off; with the subagent filter off every row shows. */
       for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
       for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.item);
-      if (AGENT === 'Claude Code') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
+      if (AGENT !== 'Codex') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
