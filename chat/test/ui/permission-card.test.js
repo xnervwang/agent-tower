@@ -373,7 +373,10 @@ test('a plan request whose plan has no card shows the plan in the request, where
 });
 
 test("on a Claude Code or OpenCode request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
-  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
+  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
+  /* On a card whose answers the agent lists, the box is numbered one more than the answers shown, as the panel's. */
+  assert.match(PAGE, /entry\.denyKey = String\(entry\.decide\.filter\(\(b\) => !b\.hidden\)\.length \+ 1\);/);
+  assert.match(PAGE, /paintPlanNotes\(entry, req, decided\);\n\s*paintDenyKey\(entry\);/);
 });
 
 test("a Claude Code request's second answer names the grant the engine gives with it (allowSession)", () => {

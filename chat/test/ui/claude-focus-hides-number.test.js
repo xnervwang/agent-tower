@@ -89,7 +89,7 @@ test("with the focus in the box for other words, the request card's 4 before it 
   const key = of(LOOK_RULES, 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-key');
   assert.deepEqual([key.flex, key.width, key['min-width']], ['none', '16px', '16px']);
   /* The page's row: the number and the box side by side in one label, the box an input with a name of its own. */
-  assert.match(PAGE, /entry\.denyRow = el\('label', 'perm-deny-row'\);\s*entry\.denyRow\.append\(el\('span', 'perm-key', '4'\), entry\.denyBox\);/);
+  assert.match(PAGE, /entry\.denyRow = el\('label', 'perm-deny-row'\);\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
   assert.match(PAGE, /entry\.denyBox = el\('input', 'perm-deny'\);\s*entry\.denyBox\.type = 'text';/);
   assert.match(PAGE, /entry\.denyBox\.setAttribute\('aria-label', `Tell \$\{told\} what to do instead\. Enter denies the request with these words\.`\);/,
     'the box is named by its own label, not by the number beside it');
