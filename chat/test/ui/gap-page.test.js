@@ -702,7 +702,7 @@ test("on every agent's page an answered question's row has a time line, Answered
   assert.match(PAGE, /entry\.formLook = cxOwn && item\.server !== 'codex_settings';\n\s*answeredRow\(entry\);\n\s*if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/);
   assert.match(PAGE, /entry\.el\.append\(meta, entry\.heading, entry\.result, entry\.form, entry\.allBtn, entry\.actions, entry\.hint\);\n\s*answeredRow\(entry\);\n\s*entry\.heading\.append\(entry\.askState\);/, 'a card for questions left in a reply as well');
   assert.match(PAGE, /entry\.qBox\.append\(entry\.form, entry\.allBtn\);/, 'Show all options in the box, outside the inert form');
-  assert.match(PAGE, /entry\.askState\.append\(el\('span', null, 'Answered'\), el\('span', 'chev'\)\);/);
+  assert.match(PAGE, /entry\.askWords = el\('span', null, 'Answered'\);\n\s*entry\.askState\.append\(entry\.askWords, el\('span', 'chev'\)\);/);
   assert.match(PAGE, /from, \.\.\.\(entry\.askState \? \[entry\.askState\] : \[\]\)\);/, 'kept at the end of the heading when it is drawn');
   assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) callFiguresInto\(asked, item\);/, "the question call's figures on its time line");
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-shut', decided && !!entry\.askShut\);/, 'redrawing the card keeps it folded');

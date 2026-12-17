@@ -142,8 +142,11 @@ async function run(t) {
       check(r.legends.length === 2 && r.legends[0] === ASK.questions[0].question && r.legends[1] === ASK.questions[1].question && r.options === 0,
         `${name}: the box holds only the two questions, none of their answers`, { legends: r.legends, options: r.options });
       const what = { dark: 'Dark Modern', light: 'Light Modern', hc: 'Default High Contrast' }[name];
-      await shot(`claude-ask-declined-row-0${THEMES.findIndex((x) => x[0] === name) + 1}-${name}`, { features: ['claude-ask-declined-row'], part: EDITOR,
-        expect: `A Claude Code tab in ${what}. In the log, the row "2 questions" with "Declined" at the right end of the same line in a small rounded pill${name === 'hc' ? ' drawn as an outline' : ' on a faint fill'}, and an arrow after it; the row's dot at its left is an empty grey ring. Under the title a framed box with a faint ${name === 'hc' ? 'outline only' : 'fill'} holding just "Which drink?" and "Which colour?" on two lines. Under it a line "Interrupted", and no reply after it. Not: a reply "No answers.", an orange-red "Dismissed" line under the title, an orange-red dot, a "Show all options" link, or the answers Tea, Coffee, Red, Blue in the box.` });
+      const look = { features: ['claude-ask-declined-row'], part: EDITOR,
+        expect: `A Claude Code tab in ${what}. In the log, the row "2 questions" with "Declined" at the right end of the same line in a small rounded pill${name === 'hc' ? ' drawn as an outline' : ' on a faint fill'}, and an arrow after it; the row's dot at its left is an empty grey ring. Under the title a framed box with a faint ${name === 'hc' ? 'outline only' : 'fill'} holding just "Which drink?" and "Which colour?" on two lines. Under it a line "Interrupted", and no reply after it. Not: a reply "No answers.", an orange-red "Dismissed" line under the title, an orange-red dot, a "Show all options" link, or the answers Tea, Coffee, Red, Blue in the box.` };
+      if (name === 'dark') await shot('claude-ask-declined-row-01-dark', look);
+      else if (name === 'light') await shot('claude-ask-declined-row-02-light', look);
+      else await shot('claude-ask-declined-row-03-hc', look);
     }
     if (ended) common.drewCleanly(check, ended, 'the declined question');
   } finally {
