@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ ok, bad, eq, root }) => {
+module.exports = async ({ ok, bad, eq, root, tmp }) => {
   const { STYLES } = require(path.join(root, 'chat', 'src', 'ui', 'page-files'));
   const order = STYLES.map((e) => e[1]);
   const at = (f) => order.indexOf(f);
@@ -172,4 +172,30 @@ module.exports = async ({ ok, bad, eq, root }) => {
   const r = await ide.executeCode(vscode, 'print(1)', { removals: { current: Promise.resolve() }, jupyter: () => Promise.reject(new Error('not installed')) });
   eq(r.content[0].text, 'Unable to request Jupyter extension API. It is either not installed or not activated.',
     'executeCode says what the Claude Code panel says when the Jupyter extension cannot be asked');
+  /* A conversation opened again from its transcript: the words a refused /compact got are a reply in the turn of the
+     command, as they were while it ran and as the panel draws them again, whether the program kept them as a command's
+     record (with or without the command it ran) or, as an older one did, as a user record; /cost's output stays a line. */
+  const { historyOf } = require(path.join(root, 'src', 'engines', 'claude', 'history.js'));
+  const HID = (n) => `00000000-5555-4555-8555-${String(n).padStart(12, '0')}`;
+  let hat = Date.parse('2026-12-15T09:00:00.000Z');
+  const rec = (o) => `${JSON.stringify({ isSidechain: false, cwd: '/w', sessionId: HID(1), timestamp: new Date(hat += 1000).toISOString(), ...o })}\n`;
+  const typed = (uuid, parent, name) => rec({ type: 'user', uuid, parentUuid: parent,
+    message: { role: 'user', content: `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args></command-args>` } });
+  const caveat = (uuid, parent) => rec({ type: 'user', uuid, parentUuid: parent, isMeta: true,
+    message: { role: 'user', content: '<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request.</local-command-caveat>' } });
+  const output = (uuid, parent, text, run) => rec({ type: 'system', subtype: 'local_command', uuid, parentUuid: parent, level: 'info', isMeta: false,
+    content: `<local-command-stdout>${text}</local-command-stdout>`, ...(run ? { commandRun: run } : {}) });
+  const COST = 'Total cost: $0.0000';
+  const kinds = (evs) => evs.filter((e) => (e.type === 'text' && e.delta === said) || (e.type === 'other' && e.kind === 'localCommand')).map((e) => (e.type === 'text' ? 'reply' : `line:${e.title}`));
+  const cases = [
+    ['a command\'s record naming /compact', caveat(HID(10), null) + typed(HID(11), HID(10), 'compact') + output(HID(12), HID(11), said, { command: 'compact', args: '' })],
+    ['a command\'s record of an older program, after a typed /compact', caveat(HID(10), null) + typed(HID(11), HID(10), 'compact') + output(HID(12), HID(11), said)],
+    ['a user record of an older program, after a typed /compact', typed(HID(11), null, 'compact')
+      + rec({ type: 'user', uuid: HID(12), parentUuid: HID(11), message: { role: 'user', content: `<local-command-stdout>${said}</local-command-stdout>` } })],
+  ];
+  for (const [what, body] of cases) {
+    const file = path.join(tmp(`log-gaps-replay-${cases.findIndex((c) => c[0] === what)}`), `${HID(1)}.jsonl`);
+    fs.writeFileSync(file, body + typed(HID(21), HID(12), 'cost') + output(HID(22), HID(21), COST, { command: 'cost', args: '' }));
+    eq(kinds(await historyOf(file)), ['reply', `line:${COST}`], `replayed from ${what}, the refused /compact's words are a reply and /cost's output a line`);
+  }
 };
