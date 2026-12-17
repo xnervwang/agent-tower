@@ -16,8 +16,11 @@
  *                    click on its title brings that tab to the front, opening it again once closed, with no untitled
  *                    document; Yes closes it; on a page about 460 pixels wide with plan mode on and the sub-agent
  *                    filter, the row under the message box stays in the box, the send button in sight, with no
- *                    sideways scrolling; the approval mode only its icon in a row no wider than 460px and its words in
- *                    a wider one; a new Codex conversation in a side bar 289 and 240 pixels wide has the model's name
+ *                    sideways scrolling; the approval mode only its icon in a row no wider than 440px, and in a wider
+ *                    one its words whole or its icon alone, never cut short; a new Codex conversation in an editor tab
+ *                    541 and 500 pixels wide has each of IDE context, Plan and the approval mode with its words whole
+ *                    or its icon alone, IDE context giving its words up first; a new Codex conversation in a side bar
+ *                    289 and 240 pixels wide has the model's name
  *                    over one line of buttons, the approval mode its icon alone with its hover Change permissions, the
  *                    send button in the box
  *   cx-tl-cards      a turn's change card at the log's edge with no dot, its file rows with no tip of their own, Show N
@@ -258,6 +261,7 @@ async function plan(t) {
   await closePlanTabs(call);
   await closeTab(call, uri);
   await narrowFoot(t);
+  await tabWords(t);
   await sideFoot(t);
   await dropStandIn(call);
 }
@@ -294,9 +298,55 @@ function readFoot() {
     modeWords: !!modeWords && getComputedStyle(modeWords).display !== 'none' ? modeWords.textContent : null };
 }
 
-/* The widest row under the message box whose approval mode shows only its icon, as Codex's composer footer does on a
-   narrow page. */
-const MODE_ICON_ROW = 460;
+/* The widest row under the message box whose approval mode shows only its icon, as Codex's composer footer shows only
+   the icon of its permissions where it is no wider than that. */
+const MODE_ICON_ROW = 440;
+
+/* In the page: Codex's own buttons in the row under the message box, IDE context, Plan and the approval mode, each with
+   the words it shows (none where it shows its icon alone) and whether they are cut short; the words the row has given up
+   (#tools data-cx-icons); the model's name and whether it is cut; the row's parts with anything in them cut short; and
+   whether the send button is in the box and the page scrolls sideways. */
+function readWords() {
+  const tools = document.getElementById('tools');
+  const box = document.getElementById('composer');
+  const send = document.getElementById('send');
+  if (!tools || !box || !send) return null;
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  const cutIn = (e) => [e, ...e.querySelectorAll('*')].some((x) => x instanceof HTMLElement && shown(x) && getComputedStyle(x).display !== 'inline' && x.scrollWidth > x.clientWidth + 1);
+  const btn = (b, words) => {
+    if (!shown(b)) return null;
+    const w = shown(words) ? words : null;
+    return { words: w ? w.textContent.trim() : '', cut: !!w && w.scrollWidth > w.clientWidth + 1, width: Math.round(b.getBoundingClientRect().width) };
+  };
+  const ide = document.getElementById('ideCtx');
+  const plan = document.getElementById('planToggle');
+  const mode = tools.querySelector('.cx-mode');
+  const model = document.getElementById('model');
+  const cs = getComputedStyle(tools);
+  const b = box.getBoundingClientRect(), s = send.getBoundingClientRect();
+  const se = document.scrollingElement || document.documentElement;
+  return { page: innerWidth, tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
+    icons: tools.dataset.cxIcons || '',
+    ide: btn(ide, ide && ide.querySelector(':scope > span:not(.codicon)')), plan: btn(plan, plan && plan.querySelector(':scope > span:not(.codicon)')),
+    mode: btn(mode, mode && mode.querySelector('.cx-mode-words')),
+    model: shown(model) ? { words: model.textContent.trim(), cut: cutIn(model) } : null,
+    cutParts: [...tools.children].filter((e) => shown(e) && !e.classList.contains('spacer') && cutIn(e)).map((e) => e.id || e.classList[0] || e.tagName),
+    sendIn: s.width > 0 && s.left >= b.left - 0.5 && s.right <= b.right + 0.5, pageScroll: se.scrollWidth > se.clientWidth };
+}
+/* Codex's own buttons as wordsOff leaves them (media/codex-chrome.js): each shown one with its words whole ("IDE
+   context", "Plan", "Ask for approval") or none, never cut short; IDE context giving its words up before Plan, and Plan
+   before the approval mode; the model's name and every other part whole unless all of them have given their words up;
+   the send button in the box. */
+const WHOLE = { ide: 'IDE context', plan: 'Plan', mode: 'Ask for approval' };
+function wordsWhole(r) {
+  if (!r) return false;
+  const own = ['ide', 'plan', 'mode'].filter((k) => r[k]);
+  const each = own.every((k) => !r[k].cut && (r[k].words === '' || r[k].words === WHOLE[k]));
+  const after = (k, later) => !r[k] || !r[later] || r[later].words !== '' || r[k].words === '' || r.tools <= MODE_ICON_ROW;
+  const order = after('ide', 'plan') && after('ide', 'mode') && after('plan', 'mode');
+  const allIcons = own.every((k) => r[k].words === '');
+  return each && order && (!r.cutParts.length || allIcons) && r.sendIn && !r.pageScroll;
+}
 
 /* The row under the message box of a Codex page NARROW_PAGE pixels wide, with plan mode on and the sub-agent filter
    shown, as when an editor is opened beside the conversation: it stays in the box, the send button in sight, and the
@@ -346,8 +396,9 @@ async function narrowFoot(t) {
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
     expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box, inside its rounded border, one row: +, /, the context ring, the model's name (it may end in an ellipsis), the Plan switch as a lightbulb alone without its word, the IDE context switch as its icon alone where it is on, the information, Focus view and sound buttons, a pill "All · 1", then the approval mode as its person icon alone, with no words after it, and the round send button at the right end. Nothing of the row is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
   /* Each side of the width where the approval mode gives up its words: a row a little narrower than MODE_ICON_ROW shows
-     its icon alone, a row a little wider its icon and its words. The page's width for a row's comes from this page, the
-     row being as much narrower than the page at any width. */
+     its icon alone; a row a little wider its words whole where the row has room for them once IDE context and Plan
+     have given theirs up, else its icon alone, never its words cut short. The page's width for a row's comes from this
+     page, the row being as much narrower than the page at any width. */
   const aside = foot ? foot.page - foot.tools : 0;
   for (const [want, name] of [[MODE_ICON_ROW - 6, 'icon'], [MODE_ICON_ROW + 14, 'words']]) {
     if (!aside) break;
@@ -357,11 +408,12 @@ async function narrowFoot(t) {
     chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
     const got = await until(async () => { const f = await chat.evaluate(readFoot); return f && Math.abs(f.page - pageWant) <= 4 ? f : null; }, 10000) || await chat.evaluate(readFoot);
     const iconOnly = name === 'icon';
-    check(!!got && got.modeShown && (iconOnly ? got.tools <= MODE_ICON_ROW && got.modeWords === null : got.tools > MODE_ICON_ROW && /^Ask for approval$/.test(got.modeWords || ''))
+    const words = iconOnly ? null : await chat.evaluate(readWords);
+    check(!!got && got.modeShown && (iconOnly ? got.tools <= MODE_ICON_ROW && got.modeWords === null : got.tools > MODE_ICON_ROW && wordsWhole(words))
       && got.sendIn && !got.pageScroll,
     iconOnly ? `a row ${want}px wide, just under ${MODE_ICON_ROW}px, shows the approval mode's icon alone, the send button in the box`
-      : `a row ${want}px wide, just over ${MODE_ICON_ROW}px, shows the approval mode's icon and its words, the send button in the box`,
-    got && { page: got.page, tools: got.tools, modeWords: got.modeWords, sendIn: got.sendIn, past: got.past, pageScroll: got.pageScroll });
+      : `a row ${want}px wide, just over ${MODE_ICON_ROW}px, shows the approval mode's words whole or its icon alone, never cut short, IDE context and Plan giving theirs up first, the send button in the box`,
+    got && { page: got.page, tools: got.tools, modeWords: got.modeWords, sendIn: got.sendIn, past: got.past, pageScroll: got.pageScroll, words });
     await pointerAway(chat);
     await quiet(call);
     if (iconOnly) {
@@ -369,11 +421,60 @@ async function narrowFoot(t) {
         expect: `The editor area split in two, a Codex conversation on the left a little wider than before, its row under the message box ${want} pixels wide. In that row the approval mode is its person icon alone, with no words after it, right before the round send button at the right end, inside the box.` });
     } else {
       await shot('cx-tl-plan-mode-words', { features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
-        expect: `The editor area split in two, a Codex conversation on the left, its row under the message box ${want} pixels wide. In that row the approval mode is its person icon followed by its words "Ask for approval" (they may end in an ellipsis where the row has no room for them), right before the round send button at the right end, inside the box.` });
+        expect: `The editor area split in two, a Codex conversation on the left, its row under the message box ${want} pixels wide. In that row the approval mode, right before the round send button at the right end inside the box, is its person icon followed by its whole words "Ask for approval", or its person icon alone where the row has no room for them; the Plan switch and IDE context are each a whole word after their icon or their icon alone. No button's words are cut short to a few letters and an ellipsis.` });
     }
   }
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   await closeTab(call, opened.uri);
+}
+
+/* The widths of a Codex conversation's page in an editor tab beside an editor where, before, IDE context's words were
+   cut to a letter ("I.") and to half of them and an ellipsis ("IDE cont..."). */
+const TAB_WIDTHS = [541, 500];
+
+/* A new Codex conversation in an editor tab, a turn in it, an empty editor group beside it, its page TAB_WIDTHS
+   pixels wide: each of IDE context, Plan and the approval mode shows its words whole or its icon alone (wordsWhole). */
+async function tabWords(t) {
+  const { page, call, check, shot, until, frameWith } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its row under the message box in an editor tab')) return;
+  let { chat } = opened;
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Which importer reads the refunds file?', at: at(1) },
+    { type: 'turnStart', turnId: 'tw1', at: at(1) },
+    { type: 'text', delta: 'The CSV importer reads it.', at: at(3) },
+    { type: 'turnEnd', turnId: 'tw1', reason: 'endTurn', at: at(4) },
+  ], now));
+  await until(() => chat.evaluate(() => { const m = document.querySelector('#tools .cx-mode'); const model = document.getElementById('model'); return m && !m.hidden && model && !/Loading/.test(model.textContent) ? true : null; }), 20000);
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+  try {
+    for (const want of TAB_WIDTHS) {
+      let share = all > 0 ? Math.min(0.85, Math.max(0.15, want / all)) : 0.45;
+      let got = null;
+      for (let i = 0; i < 3; i++) {
+        await layout(share);
+        chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
+        const w = await until(() => chat.evaluate(() => (innerWidth > 0 ? innerWidth : null)), 5000);
+        if (w && Math.abs(w - want) <= 2) break;
+        if (w) share = Math.min(0.85, Math.max(0.15, share * want / w));
+      }
+      await pointerAway(chat);
+      got = (await until(async () => { const r = await chat.evaluate(readWords); return r && Math.abs(r.page - want) <= 3 && wordsWhole(r) ? r : null; }, 8000))
+        || await chat.evaluate(readWords);
+      check(!!got && Math.abs(got.page - want) <= 3 && wordsWhole(got),
+        `a Codex conversation's page ${want} pixels wide in an editor tab: IDE context, Plan and the approval mode each show their words whole or their icon alone, none cut short, IDE context giving its words up first, the send button in the box`, got);
+      await quiet(call);
+      const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
+        expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box one row: +, /, the context ring, the model's name, IDE context where it is on, the information, Focus view and sound buttons, then the approval mode and the round send button at the right end, inside the box. IDE context is its icon followed by its whole words "IDE context", or its icon alone; the approval mode is its person icon followed by its whole words "Ask for approval", or its person icon alone. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
+      if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
+    }
+  } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    await closeTab(call, opened.uri);
+  }
 }
 
 /* A new Codex conversation's page in the side bar, as wide as the Claude Code panel's side bar is in a window of common
