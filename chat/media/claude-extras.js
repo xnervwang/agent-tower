@@ -2262,7 +2262,9 @@
           list.append(el('span', 'cl-label', 'Usage by model'));
           for (const m of v.usage.models) {
             const row = el('div', 'cl-usage-model');
-            row.append(el('span', 'cl-value', m.label));
+            /* The model by its name ("Opus 5.5"), as the panel names it, its id where it names no Claude model. */
+            const names = typeof ClaudeModelName === 'object' && ClaudeModelName && typeof ClaudeModelName.fromId === 'function' ? ClaudeModelName : null;
+            row.append(el('span', 'cl-value', (names && names.fromId(m.label, '')) || m.label));
             if (m.cost) row.append(el('span', 'cl-value', m.cost));
             /* The counts in pieces that each stay on one line, as the panel's, so a narrow box breaks between them. */
             const counts = el('span', 'cl-help cl-usage-counts');

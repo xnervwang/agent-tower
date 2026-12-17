@@ -104,3 +104,12 @@ test('in a high contrast theme the bar and Free space\'s swatch are an edge with
   assert.equal(r['box-shadow'], 'inset 0 0 0 1px var(--at-hairline-strong)');
   assert.equal(r.background, 'none');
 });
+
+test('Usage by model names each model as the panel does, and keeps the id of one that names no Claude model', () => {
+  const N = require('../../media/claude-model-name.js');
+  const src = fs.readFileSync(path.join(MEDIA, 'claude-extras.js'), 'utf8');
+  assert.match(src, /el\('span', 'cl-value', \(names && names\.fromId\(m\.label, ''\)\) \|\| m\.label\)/);
+  assert.equal(N.fromId('claude-opus-5-5', ''), 'Opus 5.5');
+  assert.equal(N.fromId('claude-haiku-5-5', ''), 'Haiku 5.5');
+  assert.equal(N.fromId('not-a-claude-model', ''), '');
+});
