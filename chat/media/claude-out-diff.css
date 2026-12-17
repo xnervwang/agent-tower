@@ -12,8 +12,10 @@
    most, as all its lines wrap once it shows them all (out-wraps). A line added is on the page's fill for lines
    added and its sign in the green of added lines (--cc-added-text), one removed on the fill for lines removed and its
    sign in the red (--cc-removed-text); the characters it changed in the strong ink on the fill of a word added or
-   removed (claude-card-diff.css), rounded. In a high contrast theme the line has a bar of that colour at its left and
-   its words in it, the characters it changed underlined in it, as the panel draws it there. */
+   removed (claude-card-diff.css), rounded. A line of a hunk's words are no lighter than a mid grey in a light theme,
+   and a line added's or removed's no darker than a light one in a dark theme, its colour toned down, as the panel
+   keeps them readable on its fills. In a high contrast theme the line has a bar of that colour at its left and its
+   words in it, the characters it changed underlined in it, as the panel draws it there. */
 /* The box's text set out to the edges of a command's box (claude-row-look.css pads it 6px) and in again by as much,
    so that its words stay where they were and a line reaching the edges leaves nothing to scroll sideways. */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-out.out-lined pre.out-diff {
@@ -54,6 +56,12 @@ body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-sign:
   content: "a" / "";
   letter-spacing: 0;
   font-size: 0;
+}
+body.vscode-light:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line]:not([data-diff-line="about"]) {
+  -webkit-text-fill-color: oklab(from currentColor min(l, 0.48) a b / alpha);
+}
+body.vscode-dark:not([data-agent="Codex"]) .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]) {
+  -webkit-text-fill-color: oklab(from currentColor max(l, 0.78) calc(a * min(1, 0.15 / hypot(a, b))) calc(b * min(1, 0.15 / hypot(a, b))) / alpha);
 }
 body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-word {
   border-radius: 2px;

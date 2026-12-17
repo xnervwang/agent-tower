@@ -130,6 +130,8 @@ test('chat.js marks a diff a listing command printed on a Claude Code or OpenCod
   assert.match(PAGE, /return diffKinds \? OD\.fold\(command, text, base\) : base;/);
   assert.match(PAGE, /if \(fold && CF && entry\.outPresses && \(!fold\.tail \|\| fold\.diff\)\) \{ fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold/);
   assert.match(PAGE, /if \(window\.ClaudeOutDiff\) window\.ClaudeOutDiff\.paint\(entry\.outPre, result\.split\('\\n'\), diffKinds, fold, window\.ClaudeCardDiff && window\.ClaudeCardDiff\.marksOf\);/);
+  assert.match(SHEET, /body\.vscode-light:not\(\[data-agent="Codex"\]\) \.tool-out \.out-line\[data-diff-line\]:not\(\[data-diff-line="about"\]\) \{\n\s*-webkit-text-fill-color: oklab\(from currentColor min\(l, 0\.48\) a b \/ alpha\);/);
+  assert.match(SHEET, /body\.vscode-dark:not\(\[data-agent="Codex"\]\) \.tool-out \.out-line:is\(\[data-diff-line="added"\], \[data-diff-line="removed"\]\) \{\n\s*-webkit-text-fill-color: oklab\(from currentColor max\(l, 0\.78\) calc\(a \* min\(1, 0\.15 \/ hypot\(a, b\)\)\) calc\(b \* min\(1, 0\.15 \/ hypot\(a, b\)\)\) \/ alpha\);/);
   assert.match(SHEET, /\.out-line\[data-diff-line\] > \.diff-word \{\n\s*border-radius: 2px;\n\s*background: var\(--word, none\);\n\s*color: var\(--at-ink-strong\);/);
   assert.match(SHEET, /\[data-diff-line="added"\] \{\n\s*--sign: var\(--cc-added-text\);\n\s*--word: var\(--cc-word-add\);/);
   assert.match(SHEET, /\[data-diff-line="removed"\] \{\n\s*--sign: var\(--cc-removed-text\);\n\s*--word: var\(--cc-word-del\);/);
