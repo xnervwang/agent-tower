@@ -1015,6 +1015,12 @@
   }
   /* What the box over the context ring says of the breakdown it asked for, as the Claude Code panel's Context usage
      says it: while it is read and none is shown yet, and when reading it failed, with why. */
+  /* Whether the box over the context ring asks the agent what fills the window as it opens: once the conversation has
+     something in it, a count of tokens in use (`h`, the page's head) or a message the user sent (`said`). Before that
+     the box says, as the Claude Code panel's does on a new conversation, that all of the context is left. */
+  function ctxAsksOnOpen(h, said) {
+    return said === true || !!(h && typeof h.contextUsed === 'number' && h.contextUsed > 0);
+  }
   function ctxAskLine(ask, shown) {
     if (ask && ask.state === 'failed') return `Couldn\u2019t load context usage: ${ask.reason || 'no answer came'}`;
     if (ask && ask.state === 'loading' && !shown) return 'Loading context usage\u2026';
@@ -2237,7 +2243,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
 }));
 
 (function () {
@@ -10726,8 +10732,9 @@
     clearTimeout(ctxTimer);
     if (pin) ctxPinned = true;
     askMeterInfo();
-    /* What fills the window, which the agent counts again for each request: the panel asks only when it has changed. */
-    if (caps.contextUsage) api.postMessage({ type: 'contextUsage' });
+    /* What fills the window, which the agent counts again for each request: the panel asks only when it has changed, and
+       not before the conversation has anything in it, when its box says all of the context is left (P.ctxAsksOnOpen). */
+    if (caps.contextUsage && P.ctxAsksOnOpen(head, !!lastEntry((e) => e.item && e.item.kind === 'user'))) api.postMessage({ type: 'contextUsage' });
     fillCtxBox();
     ctxBox.hidden = false;
     ring.setAttribute('aria-expanded', 'true');

@@ -2226,7 +2226,9 @@ ${files.scripts}
       /* The size the answer leaves, which its own count sets in the view. */
       this.contextAnswered = { size: this.state.contextUsed || 0, at: this.now(), compaction, model };
       if (this.disposed) return;
-      this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
+      /* An agent that keeps no account of what fills its window (OpenCode) answers with nothing: that is not a failure, and
+         the box over the ring and the dialog show the totals they have, as the Claude Code panel shows its two lines. */
+      this.post({ type: 'contextUsage', state: ev ? 'done' : 'none' });
     }, (err) => {
       this.contextAsking = false;
       if (!this.disposed) this.post({ type: 'contextUsage', state: 'failed', reason: String((err && err.message) || err || 'no answer came').slice(0, 300) });

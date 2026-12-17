@@ -80,8 +80,8 @@ test('without the agent\'s account the share is of the head\'s window, and nothi
   assert.equal(U.ringShare(plain), 2);
   assert.equal(U.remainingLine(plain), '98% of context remaining.', 'no compaction point named');
   assert.equal(U.ringShare(headOf()), null);
-  assert.equal(U.ringName(null, true), 'Context usage');
-  assert.equal(U.remainingLine(headOf()), 'Context usage shows after the first reply.');
+  assert.equal(U.ringName(null, true), '0% context used, see usage or compact');
+  assert.equal(U.remainingLine(headOf()), '100% of context remaining until auto-compact.');
   assert.equal(U.ringShare({ contextUsed: 500 }), null, 'no window to be a share of');
   assert.equal(U.ringShare(null), null);
   /* Auto-compact off: Claude Code names no point, and what is left is of its window. */

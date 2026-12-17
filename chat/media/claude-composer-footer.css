@@ -219,3 +219,37 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .
 body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) {
   opacity: 0.6;
 }
+
+/* The box over the context ring, drawn as the panel's new look draws the box over its ring: the menu's background, the
+   input's border, its large corner radius and no shadow, 4px of the box and 8px of its content around the words; its
+   first line in the text colour at 0.9 of the chat's size, the line under it in the quiet ink at 0.85, 4px below. */
+body:not([data-agent="Codex"]) #ctxBox {
+  padding: 12px;
+  border: 1px solid var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
+  border-radius: 8px;
+  background: var(--vscode-menu-background, var(--at-raised));
+  box-shadow: none;
+}
+body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining:first-child {
+  color: var(--vscode-foreground);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.9);
+}
+body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
+  margin-top: 4px;
+  color: var(--cc-quiet, var(--muted));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+}
+
+/* The buttons of the row under the message box, the ring among them, take the panel's hover fill for its ghost buttons
+   (the text colour at 14%, 11% in a light theme); in a high contrast theme, which has no fills, a dashed outline of the
+   accent, as the panel's new look outlines a hovered button there. */
+body:not([data-agent="Codex"]) #tools button.tool-btn:hover {
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover {
+  background: transparent;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
