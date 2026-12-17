@@ -33,8 +33,9 @@ function rule(css, sel) {
 /* The selectors of every rule in `css` whose declarations include `decl`. */
 function selectorsWith(css, decl) {
   const out = [];
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const re = /\n([^\n{}][^{}]*?)\s*\{([^{}]*)\}/g;
-  for (let m = re.exec(css); m; m = re.exec(css)) if (m[2].includes(decl)) out.push(...m[1].split(/,\s*\n/).map((s) => s.trim()));
+  for (let m = re.exec(bare); m; m = re.exec(bare)) if (m[2].includes(decl)) out.push(...m[1].split(/,\s*\n/).map((s) => s.trim()));
   return out;
 }
 const parentOf = (n) => Object.defineProperty(n, 'parentElement', { get() { return this.parent; } });
@@ -165,6 +166,9 @@ test("under a waiting settings card stay the information and sound buttons and t
   /* The card in the dock is as wide as the box and in the flow, not the log's request card. */
   assert.deepEqual(rule(TL, 'body.cx-tl #dock > .question.cx-settings.docked'), { position: 'relative', bottom: 'auto', width: 'auto', 'max-width': 'none', margin: '0' });
   assert.equal(row['margin-left'], '-1px', "its first button's edge on the card's, past the box's edge");
+  /* An answered form's row is no row of the timeline: no dot, no line, on the reply's left edge. */
+  assert.equal(rule(TL, 'body.cx-tl #log .question.cx-form-done')['padding-left'], '0');
+  assert.ok(selectorsWith(TL, 'display: none').includes('body.cx-tl #log .question.cx-form-done::before'));
   /* No rule takes the whole box out any more. */
   assert.ok(!selectorsWith(TL, 'display: none').some((s) => s === pre));
 });

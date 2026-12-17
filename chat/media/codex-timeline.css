@@ -502,6 +502,12 @@ body.cx-tl #log .q-slot.cx-form-slot {
 body.cx-tl #log .question.cx-form-done {
   padding-top: 0;
   padding-bottom: 0;
+  padding-left: 0;
+}
+/* It is no row of the timeline: no dot and no line down the left side, its words on the reply's left edge. */
+body.cx-tl #log .question.cx-form-done::before,
+body.cx-tl #log .question.cx-form-done::after {
+  display: none;
 }
 body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
   display: none !important;
