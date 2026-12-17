@@ -10705,6 +10705,8 @@
       out.push(kinds);
     }
     ctxBox.replaceChildren(...out);
+    /* Only what is left and what a click does, as the panel's box over its ring has them before anything is in use. */
+    ctxBox.classList.toggle('ctx-brief', AGENT !== 'Codex' && out.length <= 2);
   }
   /* 4px above the ring, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
      (agentTower.chat.contextUsageThreshold), as when /context opens the box. */
@@ -10713,7 +10715,9 @@
     const r = (ring.getClientRects().length ? ring : (modelSel.closest('.model-pill') || modelSel)).getBoundingClientRect();
     /* A Codex conversation's box ends where the meter ends, 6px above it, as Codex Plus places its own. */
     const codex = AGENT === 'Codex';
-    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + (codex ? 6 : 4))}px`;
+    /* Another's ends 7px above the message box, as the Claude Code panel's new look places the box over its ring. */
+    const over = codex ? r.top - 6 : Math.min(r.top - 4, $('composer').getBoundingClientRect().top - 7);
+    ctxBox.style.bottom = `${Math.round(d.bottom - over)}px`;
     const left = codex ? r.right - d.left - ctxBox.offsetWidth : r.left - d.left;
     ctxBox.style.left = `${Math.round(Math.max(0, Math.min(left, d.width - ctxBox.offsetWidth)))}px`;
   }

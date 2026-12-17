@@ -63,17 +63,23 @@ const rule = (css, sel) => {
 
 test('the box over the ring is drawn as the panel draws the box over its own', () => {
   const box = rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox');
-  assert.match(box, /padding: 12px;/);
-  assert.match(box, /border: 1px solid var\(--vscode-inlineChatInput-border, var\(--vscode-input-border, var\(--vscode-widget-border, #7f7f7f66\)\)\);/);
+  assert.match(box, /padding: 5px 10px;/);
+  assert.match(box, /border: 1px solid color-mix\(in srgb, var\(--cc-quiet, var\(--muted\)\) 75%, transparent\);/);
   assert.match(box, /border-radius: 8px;/);
   assert.match(box, /background: var\(--vscode-menu-background, var\(--at-raised\)\);/);
-  assert.match(box, /box-shadow: none;/);
+  assert.match(box, /box-shadow: 0 1px 3px rgba\(0, 0, 0, 0\.2\), 0 8px 24px rgba\(0, 0, 0, 0\.32\);/);
+  const hc = rule(FOOTER, 'body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox');
+  assert.match(hc, /border-color: var\(--vscode-contrastBorder\);/);
+  assert.match(hc, /box-shadow: none;/);
+  assert.match(rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox.ctx-brief'), /width: min\(286px, 100%\);/);
   const first = rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining:first-child');
-  assert.match(first, /color: var\(--vscode-foreground\);/);
-  assert.match(first, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.9\);/);
+  assert.match(first, /color: var\(--at-ink-read, var\(--vscode-foreground\)\);/);
+  assert.match(first, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
   const hint = rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click');
-  assert.match(hint, /margin-top: 4px;/);
+  assert.match(hint, /margin-top: 2px;/);
   assert.match(hint, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
+  assert.match(PAGE, /ctxBox\.classList\.toggle\('ctx-brief', AGENT !== 'Codex' && out\.length <= 2\);/);
+  assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, \$\('composer'\)\.getBoundingClientRect\(\)\.top - 7\);/);
 });
 
 test('the row\'s buttons take the panel\'s hover fill, and a dashed outline in a high contrast theme', () => {

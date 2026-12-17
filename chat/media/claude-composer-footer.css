@@ -220,24 +220,35 @@ body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) {
   opacity: 0.6;
 }
 
-/* The box over the context ring, drawn as the panel's new look draws the box over its ring: the menu's background, the
-   input's border, its large corner radius and no shadow, 4px of the box and 8px of its content around the words; its
-   first line in the text colour at 0.9 of the chat's size, the line under it in the quiet ink at 0.85, 4px below. */
+/* The box over the context ring, drawn as the panel's new look draws the box over its ring: the menu's background, an
+   edge of the quiet ink at 75%, its large corner radius and the menu's shadow, 5px by 10px around the words; its first
+   line in the reading ink at the chat's secondary size (12/13 of it), the line under it in the quiet ink at 0.85 of it,
+   2px below. In a high contrast theme the edge is the contrast border and there is no shadow. Before anything is in use
+   it has only those two lines and is at most 286px wide (ctx-brief). */
 body:not([data-agent="Codex"]) #ctxBox {
-  padding: 12px;
-  border: 1px solid var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--cc-quiet, var(--muted)) 75%, transparent);
   border-radius: 8px;
   background: var(--vscode-menu-background, var(--at-raised));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox {
+  border-color: var(--vscode-contrastBorder);
   box-shadow: none;
 }
+body:not([data-agent="Codex"]) #ctxBox.ctx-brief {
+  width: min(286px, 100%);
+}
 body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining:first-child {
-  color: var(--vscode-foreground);
-  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.9);
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.4;
 }
 body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--cc-quiet, var(--muted));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  line-height: 1.4;
 }
 
 /* The buttons of the row under the message box, the ring among them, take the panel's hover fill for its ghost buttons
