@@ -19,7 +19,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   if (gaps < 0) bad('the page loads claude-log-gaps.css');
   else {
     eq(['chat.css', 'retry-note.css'].filter((f) => !(at(f) >= 0 && at(f) < gaps)), [],
-      'claude-log-gaps.css comes after the sheets whose rules for these rows it changes');
+      'claude-log-gaps.css loads after the sheets whose rules for these rows it overrides');
   }
 
   const css = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8')
@@ -50,7 +50,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body:not([data-agent="Codex"]) .switch-line:has(+ .switch-line)', { 'margin-bottom': '2px' },
     'and two such lines in a row stay 4px apart');
   has('body:not([data-agent="Codex"]) .switch-label.openable', { 'padding-block': '4px', 'margin-block': '-4px' },
-    'its words cut short are a button 26px high that does not make the line taller');
+    'its shortened label is a 26px-high button that does not make the line taller');
   has('body:not([data-agent="Codex"]) .switch-label.openable:hover', { color: 'var(--at-fg)' },
     'and they turn the chat\'s ink under the pointer');
   /* Only before a reply that is not a remark on the call, and specific enough to override the room claude-box-foot.css
@@ -121,7 +121,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   else bad('a call declined with words hides its OUT box and shows the words in a box of their own');
   has('body:not([data-agent="Codex"]) .declined-words', { margin: '8px 0 4px', padding: '7px 11px', 'border-radius': 'var(--at-radius, 12px)', 'line-height': '1.5',
     background: 'color-mix(in srgb, var(--at-fg) 10%, var(--page-bg))', color: 'var(--at-ink-strong)' },
-    'the box of your words is your message\'s fill with the page\'s large corners, in the strong ink');
+    'the box with your words has your message\'s fill and the page\'s large corners, in the strong ink');
   has('body:not([data-agent="Codex"]) .declined-lead', { position: 'absolute', 'clip-path': 'inset(50%)' }, '"You:" before them is for a screen reader');
   has('body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead', { position: 'static', 'clip-path': 'none' }, 'and shown in a high contrast theme');
 
@@ -158,7 +158,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     eq(O.otherStyle(lines[0]), 'line', 'drawn as the grey line of a command the program ran itself');
     eq(lines.map((it) => it.panelNote), [true, true], 'each kept as a note the host writes itself');
     const cost = vm.reduce(s, { type: 'other', kind: 'localCommand', id: 'cost-1', title: 'Total cost: $0.01', text: 'Total cost: $0.01', status: 'done', at: 2000 });
-    eq(cost.items.filter((it) => it.otherKind === 'localCommand' && it.panelNote).length, 2, 'what a command of the program said is no such note');
+    eq(cost.items.filter((it) => it.otherKind === 'localCommand' && it.panelNote).length, 2, 'the output of the program\'s own commands is not such a note');
   } else bad('the view model has an initial state');
   if (a.panelNote === true) ok('the /copy line is marked as a note the host writes itself');
   else bad('the /copy line is marked as a note the host writes itself');

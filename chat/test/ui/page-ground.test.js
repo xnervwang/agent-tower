@@ -186,5 +186,5 @@ test("chat.css draws a page with a ground as the panel draws its page: its backg
      page. */
   const shellBox = (sel) => / \.tool\.cc-shell > \.tool-body$/.test(sel);
   assert.deepEqual(grounds.filter((r) => !r.selector.includes(':not([data-agent="Codex"])') && !shellBox(r.selector)).map((r) => r.selector), [],
-    "none of them on a Codex page but a shell call's box");
+    "none of these rules reaches a Codex page except the one for a shell call's box");
 });

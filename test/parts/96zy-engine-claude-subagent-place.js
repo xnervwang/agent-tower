@@ -44,7 +44,7 @@ module.exports = async ({ eq, root }) => {
     const again = feedAll(m, [sys('task_updated', { task_id: 'a1c2', patch: { is_backgrounded: true } })]);
     eq(placed(again, 'tu-fg'), [], 'said again, nothing changes');
     const done = feedAll(m, [result('tu-fg', 'Async agent launched successfully.', { isAsync: true, status: 'async_launched', agentId: 'a1c2' })]);
-    eq(placed(done, 'tu-fg'), [], 'its call\'s result says what its events said already');
+    eq(placed(done, 'tu-fg'), [], 'its call\'s result repeats what its events already said');
   }
 
   /* A subagent launched in the background, and one whose task the program never names. */

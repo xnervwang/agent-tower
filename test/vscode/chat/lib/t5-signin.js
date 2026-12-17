@@ -257,7 +257,7 @@ async function signIn(t) {
       return a.shown && Math.abs(a.w - w.columnW) <= 0.5 && Math.abs(a.x - w.column) <= 0.5 && Math.abs(a.h - high) <= 0.5 && Math.abs(w.y - a.y - a.h - 8) <= 0.5
         && (tall ? a.cut === 'none' : /^polygon\(/.test(a.cut));
     };
-    check(artOk(s, true), `over the heading the Claude Code panel's welcome art, ${s.art ? `${s.art.w} by ${s.art.h}px` : 'none'}, as wide as the column with a 440 by 189 shape, 8px above the heading, from the theme's file`, s.art);
+    check(artOk(s, true), `over the heading is the Claude Code panel's welcome art, ${s.art ? `${s.art.w} by ${s.art.h}px` : 'none'}, as wide as the column with a 440 by 189 shape, 8px above the heading, from the theme's file`, s.art);
     {
       const stack = (share) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 1, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
       /* Makes the tab's page about `want` px high, setting the top group's share of the editor area again from the

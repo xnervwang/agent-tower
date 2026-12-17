@@ -36,7 +36,7 @@ module.exports = async ({ eq, root }) => {
     const denied = await run('c-deny', 'deny', 'declined');
     eq([!!denied, denied && denied.outcome, denied && denied.isError], [true, 'declined', true], 'a command the user denied ends with a result marked declined');
     const choice = await run('c-decline', 'decline', 'declined');
-    eq(choice && choice.outcome, 'declined', 'and so does one denied through Codex\'s own Deny choice');
+    eq(choice && choice.outcome, 'declined', 'and so does one denied with Codex\'s own Deny option');
     const auto = await run('c-auto', null, 'declined');
     eq([!!auto, auto && auto.outcome], [true, undefined], 'one declined without an answer from the user has no such mark');
     const allowed = await run('c-allow', 'allowOnce', 'completed');

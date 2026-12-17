@@ -74,7 +74,7 @@ function checkMenu(check, x, name) {
     `${name}: a mode's name at ${F}px on ${F + 5}px lines, its line at ${(F * 0.85).toFixed(2)}px on ${F + 2}px lines`, rows.map((r) => [r.mode, r.name, r.desc && [r.desc.size, r.desc.line]]));
   /* Each of the panel's four modes has its line unwrapped at its menu's width; OpenCode's lines are its own, and one of
      them is longer. */
-  if (name === 'Claude Code') check(rows.every((r) => r.desc.lines === 1), `${name}: every mode's line on one line`, rows.map((r) => [r.mode, r.desc.lines, r.desc.text]));
+  if (name === 'Claude Code') check(rows.every((r) => r.desc.lines === 1), `${name}: every mode's line unwrapped`, rows.map((r) => [r.mode, r.desc.lines, r.desc.text]));
   check(rows.every((r) => near(r.pad[0], F / 2 - 1.5) && near(r.pad[2], F / 2 - 1.5) && near(r.box.height, (F / 2 - 1.5) * 2 + (F + 5) + (F + 2) * r.desc.lines)),
     `${name}: each mode ${F / 2 - 1.5}px over and under its words, ${(F / 2 - 1.5) * 2 + (F + 5) + (F + 2)}px high when its line fits on one line, and ${F + 2}px more for each further line`, rows.map((r) => [r.mode, r.pad, r.box.height]));
   const cur = rows.find((r) => r.current);

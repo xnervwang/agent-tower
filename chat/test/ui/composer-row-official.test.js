@@ -49,7 +49,7 @@ test('the page stores whether a message has been sent, records it when one is se
   assert.match(PAGE, /sent: sentOnce\(\) \}\)/);
 });
 
-test('the / button and the model pill say what the panel says', () => {
+test('the / button and the model pill have the panel\'s tooltips', () => {
   assert.match(PANEL, /id="slashBtn" class="tool-btn slash" type="button" title="\$\{engine === 'claude' \? 'Show command menu \(\/\)' : 'Commands \(\/\)'\}"/);
   assert.equal(C.modelPillTip('Opus 5.5', true), 'Switch model or effort (Opus 5.5)');
   assert.equal(C.modelPillTip('Opus 5.5', false), 'Switch model or effort');
@@ -101,7 +101,7 @@ test('the send button follows Accept edits and Plan', () => {
   assert.match(PLAN, /\[data-cl-mode="plan"\] #status\.working \{\n {2}--st-dots: var\(--cc-theme-accent\);/);
 });
 
-test('the mode button hovers as the others and is ringed whole; a recent row is ringed, not filled', () => {
+test('the mode button has the other buttons\' hover and a focus ring round all of it; a recent row gets a ring, not a fill', () => {
   assert.match(FOOTER, /#tools \.mode-pick:hover \{\n {2}background: var\(--at-fill-hover\);/);
   assert.match(FOOTER, /#tools \.mode-pick:has\(select:focus-visible\) \{\n {2}outline: var\(--at-focus-outline/);
   assert.match(CSS, /#recent \.recent-row:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);

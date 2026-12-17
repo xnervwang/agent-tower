@@ -48,10 +48,10 @@ module.exports = async ({ eq, tmp, root }) => {
     { command: 'rename', args: 'Noted name', form: 'note' })]));
   const line = lineOf(noted);
   eq(line && [line.title, line.status, line.detail], ['Session renamed to: Noted name', 'done', { command: 'rename', args: 'Noted name', form: 'note' }],
-    'what /rename printed is a line whose detail carries the form the program gave its answer in, "note"');
+    'what /rename printed is a line whose detail carries the form of the program\'s answer, "note"');
   const msgs = noted.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.command === true]);
   eq(msgs, [['Say one word', false], ['/rename Noted name', true]],
-    'the /rename the transcript records as a command it ran is a message marked command; the words typed before it are not');
+    'a /rename the transcript records as a command the program ran is a message marked command; the words typed before it are not');
 
   const columns = lineOf(await events(write('columns', [...head, printedBy(5, 4, '<local-command-stdout>Total cost: $0.10\nTotal duration: 2s</local-command-stdout>', 9,
     { command: 'cost', args: '', form: 'columns' })])));
@@ -98,7 +98,7 @@ module.exports = async ({ eq, tmp, root }) => {
     .flatMap((x) => m2.feed(x)));
   eq(live2 && live2.detail, { command: '', args: '', outcome: 'unavailable_headless' }, 'live, one the program says could not run here names how it came out');
   eq(liveLine && [liveLine.title, liveLine.detail], [printed, { command: 'rename', args: 'Live name', form: 'note' }],
-    'live, what /rename printed is a line whose detail carries the form the program gives with it');
+    'live, what /rename printed is a line whose detail carries the form the program sends with it');
 
   /* ---------- the view ---------- */
   const view = (evs) => evs.reduce((s, ev) => VM.reduce(s, ev, T0), VM.initialState());
@@ -107,8 +107,8 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(lineItem(view([{ type: 'turnStart', turnId: 'v1', at: T0 }, other({ command: 'rename', args: 'x', form: 'note' })])).noteForm, 'note',
     'the line of a command answered as a note takes the note form');
   eq(lineItem(view([other({ command: 'cost', args: '', form: 'columns' })])).noteForm, 'columns', 'and one answered in columns takes that form');
-  eq(lineItem(view([other({ command: 'rename', args: 'x' })])).noteForm, undefined, 'a line with no form has none');
-  eq(lineItem(view([other({ command: 'rename', args: 'x', form: 'note' }, 'failed')])).noteForm, undefined, 'nor has what a command wrote as an error');
+  eq(lineItem(view([other({ command: 'rename', args: 'x' })])).noteForm, undefined, 'a line without a form gets no note form');
+  eq(lineItem(view([other({ command: 'rename', args: 'x', form: 'note' }, 'failed')])).noteForm, undefined, 'nor does what a command wrote as an error');
   const answerOf = (detail, status) => { const it = lineItem(view([other(detail, status)])); return [it.noteForm, it.commandAnswer]; };
   eq(answerOf({ command: 'usage', args: '' }), [undefined, true], 'a line of a command in no form is a command\'s answer');
   eq(answerOf({ command: '', args: '', outcome: 'unavailable_headless' }), [undefined, true], 'and so is one the program says could not run here');
@@ -117,7 +117,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(answerOf({ command: 'tool', args: '', plugin: true }), [undefined, undefined], 'nor one a plugin started');
   eq(answerOf({ command: 'usage', args: '' }, 'failed'), [undefined, undefined], 'nor what a command wrote as an error');
   eq(lineItem(view([{ type: 'other', kind: 'localCommand', id: 'local:bare', title: 'Bypass on', text: 'Bypass on', status: 'done', at: T0 }])).commandAnswer, undefined,
-    'nor a line of the program\'s that names no command');
+    'nor a line from the program that names no command');
   const typedItems = view([{ type: 'userMessage', text: '/p9-zz some words', at: T0, messageId: u(7), command: true }, { type: 'userMessage', text: 'plain words', at: T0, messageId: u(8), command: true }])
     .items.filter((it) => it.kind === 'user').map((it) => [it.text, it.command === true]);
   eq(typedItems, [['/p9-zz some words', true], ['plain words', false]], 'a message the program recorded as a command it ran is marked command, one that starts with no slash is not');
@@ -127,7 +127,7 @@ module.exports = async ({ eq, tmp, root }) => {
     ? ['user', it.text, it.turn, it.command === true, it.cleared === true, it.messageId === undefined]
     : [it.kind, it.otherKind, it.title, it.turn, it.noteForm, it.cleared === true, it.state]));
   eq(cleared, [['user', '/clear hello there', null, true, true, true], ['other', 'localCommand', note, null, 'note', true, 'done']],
-    'the new session a /clear opened shows the /clear as a message of no turn, sent nowhere, and under it its note in the note form');
+    'the new session a /clear opened shows the /clear as a message outside any turn, sent nowhere, with its note under it in the note form');
   eq(view([{ type: 'ui.cleared', words: 'hello', note: '  ', at: T0 }]).items.length, 0, 'with no note it shows nothing');
   const s = view([{ type: 'ui.cleared', words: 'hello', note, at: T0 }]);
   eq([s.turn, s.loose, (s.sending || []).length], [null, null, 0], 'and it begins no turn and waits for none');

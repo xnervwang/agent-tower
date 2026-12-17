@@ -434,7 +434,7 @@ async function run(t) {
     const placed = (ok) => until(async () => { const m = await f.evaluate(menuNow).catch(() => null); return m && menuAt(m) && ok(m) ? m : null; }, 10000);
     const m262 = (await placed((m) => Math.abs(m.menu.width - m.dock.width) <= 1)) || await f.evaluate(menuNow);
     check(menuAt(m262) && Math.abs(m262.menu.left - m262.dock.left) <= 1 && Math.abs(m262.menu.width - m262.dock.width) <= 1,
-      `${OPENCODE_NARROW} pixels wide the model menu opens as wide as the box, from its left edge`, m262);
+      `at ${OPENCODE_NARROW} pixels the model menu opens as wide as the box, starting at its left edge`, m262);
     await widthTo(786);
     const m786 = (await placed((m) => m.menu.width < m.dock.width - 20 && m.pill.left > m.dock.left + 40)) || await f.evaluate(menuNow);
     check(menuAt(m786) && Math.abs(m786.menu.left - m786.pill.left) <= 1 && m786.pill.left > m786.dock.left + 40,

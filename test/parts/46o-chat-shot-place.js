@@ -85,7 +85,7 @@ module.exports = async ({ eq, ok, bad, root }) => {
     const got = pixels.decode(fs.readFileSync(out));
     eq([atOne.image, got.width, got.height, [...got.data.subarray(0, 4)], owner.taken.length], [out, 7, 9, [4, 3, 7, 255], 0],
       'from such a picture the part is cut at one pixel per CSS pixel, kept inside the window, instead of being taken as its own screenshot');
-    is(/30 by 20/.test(atOne.note) && /20 by 12/.test(atOne.note), 'and the note says the sizes');
+    is(/30 by 20/.test(atOne.note) && /20 by 12/.test(atOne.note), 'and the note gives the sizes');
     fs.writeFileSync(full, pixels.encode(picture(true)));
     const whole = el(false);
     eq((await cutPart(page([], { innerWidth: 20, innerHeight: 12 }), whole, out, { full })).note, null, 'with a picture drawn all over, the part is taken as its own screenshot');

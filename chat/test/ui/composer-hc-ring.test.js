@@ -48,7 +48,7 @@ test("the ring goes round the part of the box under the line, its top on the lin
   const r = css.of(MODE, UNDER);
   assert.equal(r.content, '""');
   assert.equal(r.position, 'absolute');
-  assert.equal(r.top, 'anchor(--cl-mode-line bottom, 0px)', "on the line's bottom edge, where the box's edge under it starts");
+  assert.equal(r.top, 'anchor(--cl-mode-line bottom, 0px)', "on the line's bottom edge, where the box's edge below the line begins");
   assert.deepEqual([r.left, r.right, r.bottom], ['0', '0', '0'], "at the box's outer edges, since the box draws no edge of its own while it has the line");
   assert.equal(r.outline, '2px solid var(--box-mode)');
   assert.equal(r['outline-offset'], '-1px');
@@ -72,6 +72,6 @@ test("the line's top and sides stay the contrast border, the edge under it the b
   const edge = css.of(MODE, `${HC} #composer:has(> .cl-mode-line)::before`);
   assert.deepEqual([edge.content, edge.position, edge.top, edge.right, edge.bottom, edge.left], ['""', 'absolute', 'anchor(--cl-mode-line bottom, 0px)', '0', '0', '0']);
   assert.deepEqual([edge.border, edge['border-color']], ['1px solid', 'inherit'], "the edge drawn in the box's own border colour");
-  assert.deepEqual([edge['border-radius'], edge['border-bottom-left-radius'], edge['border-bottom-right-radius']], ['0', 'inherit', 'inherit'], 'square under the line, the box\'s corners at its foot');
+  assert.deepEqual([edge['border-radius'], edge['border-bottom-left-radius'], edge['border-bottom-right-radius']], ['0', 'inherit', 'inherit'], 'square corners under the line, and the box\'s own corners at its bottom');
   assert.equal(edge['pointer-events'], 'none');
 });

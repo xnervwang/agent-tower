@@ -34,5 +34,5 @@ test('a Claude Code page still cuts short a name that does not fit', () => {
   const cut = of(BASE, '.ctx-model');
   assert.deepEqual([cut.overflow, cut['text-overflow'], cut['white-space']], ['hidden', 'ellipsis', 'nowrap']);
   assert.ok(FOOTER.filter((r) => /ctx-model|ctx-head/.test(r.selector)).every((r) => r.selector.startsWith('body[data-agent="OpenCode"] ')),
-    'no other page\'s rule reaches the name');
+    'no rule for another page applies to the name');
 });

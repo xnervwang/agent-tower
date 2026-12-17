@@ -208,7 +208,7 @@ test('the / and @ lists show the letters typed so far in bold', () => {
   assert.match(CSS, /\.menu-match \{\n\s*font-weight: 700;/);
 });
 
-test("the empty page shows the conversation's own agent's mark, Claude Code's page its official wordmark", () => {
+test("the empty page shows the mark of the conversation's own agent, and on Claude Code's page its official wordmark", () => {
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const uri = (p) => ({ fsPath: p });
   const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),

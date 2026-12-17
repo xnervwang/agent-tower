@@ -35,7 +35,7 @@ test("'pills' is a step of its own, after the agent map pill's other two", () =>
 test('the pill goes up where the model\'s line has room for it but not for 8em, the pill takes at least what the mode lacks and the readings take less', () => {
   assert.equal(F.next(ROW, []), 'pills');
   assert.equal(F.next({ ...ROW, room: 90 }, []), 'agents-up', "with room for 8em it is the agents-up step's, as before");
-  assert.equal(F.next({ ...ROW, modeCut: 0 }, []), null, 'a mode with its words whole leaves the pill where it is');
+  assert.equal(F.next({ ...ROW, modeCut: 0 }, []), null, 'a mode with nothing cut from its words leaves the pill where it is');
   assert.equal(F.next({ ...ROW, warm: true }, []), 'countdown', "the warm cache's minutes go first");
 });
 
@@ -80,7 +80,7 @@ test('look() counts the pill as off the buttons\' line once either step has take
     'its words\' width, their margins and 2px, as the panel counts them');
 });
 
-test('with either step the pill goes up after the model\'s name, the subagent button with it and after it', () => {
+test('with either step the pill goes up after the model\'s name, and the subagent button goes up with it, after it', () => {
   const UP = '#tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])';
   const rule = (sel) => { const i = CSS.indexOf(sel); assert.ok(i >= 0, sel); return CSS.slice(CSS.indexOf('{', i) + 1, CSS.indexOf('}', i)); };
   assert.match(rule(`${UP} > #background {`), /order: 3;/);

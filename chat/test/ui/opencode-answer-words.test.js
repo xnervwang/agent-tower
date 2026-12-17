@@ -24,7 +24,7 @@ const CLAUDE_ALWAYS = "Yes, and don't ask again";
 /* The card's three answers on `agent`'s page, read from the page's own expressions. */
 function cardWords(agent) {
   const words = /const ccWords = ([^;\n]+);/.exec(PAGE);
-  assert.ok(words, 'the page picks its answers\' words by agent');
+  assert.ok(words, 'the page picks the words for its answers by agent');
   const cc = new Function('AGENT', `return ${words[1]};`)(agent);
   const at = PAGE.indexOf('const ccWords = ');
   const buttons = [...PAGE.slice(at, at + 600).matchAll(/button\('(allowOnce|allowSession|deny)', ccWords \? ([^:]+) : ('[^']+'), ''|button\('(allowOnce|allowSession|deny)', ccWords \? ([^:]+) : ('[^']+'), 'primary'/g)];
@@ -53,7 +53,7 @@ test('No has Esc at its right on an OpenCode page, as on a Claude Code page', ()
   assert.ok(fn);
   assert.match(fn[0], /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/);
   assert.match(PAGE, /const NEW_LOOK = !CH;/);
-  assert.match(PAGE, /const CH = AGENT === 'Codex' && /, 'the new look is every page but Codex\'s');
+  assert.match(PAGE, /const CH = AGENT === 'Codex' && /, 'every page but Codex\'s uses the new look');
 });
 
 const scheme = 'resourceScheme =~ /^agenttowerchat-diff$/i';
@@ -61,7 +61,7 @@ const OC = 'agentTower.chat.openCodeDiffs';
 const titleOf = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c]));
 const whenOf = (list, id) => list.filter((m) => m.command === id).map((m) => m.when);
 
-test("an OpenCode request's diff has Yes, Yes, and Don't Ask Again and No in its title bar; a Codex one keeps its words", () => {
+test("an OpenCode request's diff has \"Yes\", \"Yes, and Don't Ask Again\" and \"No\" in its title bar; a Codex request's diff keeps Codex's words", () => {
   const ids = ['agentTower.chat.diffYes', 'agentTower.chat.diffYesAlways', 'agentTower.chat.diffNo'];
   assert.deepEqual(ids.map((id) => titleOf[id] && [titleOf[id].title, titleOf[id].category, titleOf[id].icon]),
     [['Yes', 'Agent Tower', '$(check)'], ["Yes, and Don't Ask Again", 'Agent Tower', '$(check-all)'], ['No', 'Agent Tower', '$(close)']]);

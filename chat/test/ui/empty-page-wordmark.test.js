@@ -34,7 +34,7 @@ const WORDMARK = fs.readFileSync(path.join(ROOT, 'images', 'claude-code-wordmark
 const WORDMARK_DRAWING = WORDMARK.slice(WORDMARK.indexOf('>') + 1, WORDMARK.lastIndexOf('</svg>')).replace(/\s*\n\s*/g, '').trim();
 const WORDMARK_PATHS = [...WORDMARK.matchAll(/<path( fill-rule="evenodd" clip-rule="evenodd")? d="([^"]+)" fill="([^"]+)"\/>/g)].map((m) => ({ d: m[2], fill: m[3] }));
 
-test("every agent's empty page has its wordmark, Claude Code's the official one, and holds every agent's mark for the rows", () => {
+test("every agent's empty page has its wordmark (the official one on Claude Code's) and holds every agent's mark for the rows", () => {
   for (const [engine, name, piece] of [['claude', 'Claude Code', null],
     ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z']]) {
     const w = welcomeOf(pageHtml(engine));
@@ -42,7 +42,7 @@ test("every agent's empty page has its wordmark, Claude Code's the official one,
     assert.ok(head, `${engine}: the wordmark first, then the line: ${w.slice(0, 200)}`);
     if (engine === 'claude') {
       assert.equal(head[1], `<svg class="wordmark-graphic" role="img" aria-label="Claude Code" width="172" height="24" viewBox="0 0 172 24" fill="none">${WORDMARK_DRAWING}</svg>`,
-        'the official wordmark, named Claude Code for a screen reader as the panel\'s is');
+        'the official wordmark, named Claude Code for a screen reader as in the panel');
     } else {
       const mark = /^<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">([^<]*)<\/span>$/.exec(head[1]);
       assert.ok(mark, `${engine}: its mark and its name: ${head[1].slice(0, 200)}`);
@@ -77,7 +77,7 @@ test("Claude Code's wordmark is the Claude Code panel's own drawing, its starbur
   assert.doesNotMatch(WORDMARK, /<title|<text|font/, 'drawn letters, with no title to show on hover');
 });
 
-test("the wordmark is as high as --wordmark: Claude Code's as wide as its drawing at that height, another agent's mark and name placed as the official one's starburst and name", () => {
+test("the wordmark is as high as --wordmark; Claude Code's is as wide as its drawing at that height, and another agent's mark and name sit where the official starburst and name do", () => {
   assert.deepEqual([declsOf('#welcome .wordmark').display, declsOf('#welcome .wordmark')['align-items'], declsOf('#welcome .wordmark').height],
     ['flex', 'flex-start', 'var(--wordmark)'], 'a row as high as the wordmark, its parts from its top');
   assert.deepEqual(declsOf('body:not([data-agent="Codex"]) #welcome .wordmark-graphic', EMPTY_CSS), { display: 'block', flex: 'none', width: 'auto', height: 'var(--wordmark)' },

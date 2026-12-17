@@ -208,7 +208,7 @@ async function run(t) {
   f = back ? await until(previewPage, 10000) : null;
   const backState = f ? await until(async () => { const m = await marks(f, '#content'); return m.length === 1 ? { marks: m, active: await call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x ? x.label : "";') } : null; }, 5000) : null;
   check(!!back && back[0] === 'Add CSV export' && !!backState && backState.marks[0] === '1' && backState.active === 'Add CSV export',
-    "pressing the plan's line opens the tab again, in front with the focus, the comment still marked 1", { back, backState });
+    "pressing the plan's line opens the tab again in front with the focus, and the comment is still marked 1", { back, backState });
   if (!f) return;
   await shot('plan-preview-04-reopened', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
     expect: 'Two editor groups again. Right: the "Add CSV export" tab, opened again and in front, with the "Ready for review" banner and "write the rows" lit and followed by a blue round 1. Left: the plan request card still asking "Send 1 comment?" with its line "Claude’s plan Add CSV export".' });
@@ -277,7 +277,7 @@ async function run(t) {
     });
     check(look.bg === 'rgba(0, 0, 0, 0)' && look.top === '0px' && look.bottom === '1px' && look.edge === look.hairline,
       "the tab's Ready for review is a head line with the theme's hairline under it, not a box", look);
-    check(Math.abs(look.size - (look.chat + 1)) <= 0.5, "the plan's words are 1px over the chat text", look);
+    check(Math.abs(look.size - (look.chat + 1)) <= 0.5, "the plan's text is 1px larger than the chat text", look);
     check(await select(f, '#content', 'read the expo'), 'a selection that ends mid-word is made in the tab');
     const btn = await until(() => f.evaluate(() => {
       const b = document.querySelector('.plan-note-btn');

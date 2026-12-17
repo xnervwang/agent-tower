@@ -18,8 +18,8 @@
  *        command was not run." as your next message, held until that turn is over, and get the reply "oe4instead";
  *   OE5  Esc in the box with words in it: the request is denied without them, the turn saying the command was not run,
  *        and the words go to the message box, nothing sent.
- *   OE6  The Interrupted rows OE2 and OE3 leave: the word at 12/13 of the chat's size and the hollow dot in the quiet
- *        ink, as on a Claude Code page.
+ *   OE6  The Interrupted rows OE2 and OE3 leave: the word Interrupted at 12/13 of the chat's size and the hollow dot in
+ *        the quiet ink, as on a Claude Code page.
  * The tab is closed at the end.
  */
 const C = require('./t2-cards');

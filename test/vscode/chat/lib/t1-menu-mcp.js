@@ -183,7 +183,7 @@ async function run(t) {
       check(form.boxes.filter((b) => b.tag !== 'SELECT').every((b) => b.mono), 'what is typed in its boxes is in the editor\'s font', form.boxes);
       const picks = form.boxes.filter((b) => b.tag === 'SELECT');
       check(picks.length === 2 && picks.every((b) => b.appearance === 'none' && b.paddingRight === '28px' && /linear-gradient/.test(b.image)),
-        'its two choices draw the panel\'s own corner at the right, not the system\'s arrow', picks);
+        'its two choices show the panel\'s own corner mark at the right instead of the system\'s arrow', picks);
       check(JSON.stringify(form.transports) === JSON.stringify(['stdio', 'HTTP', 'SSE']), 'Transport offers stdio, HTTP and SSE, in the panel\'s words', form.transports);
       check(form.footLink === 'Learn more about MCP' && near(form.footGap, 12), 'Learn more about MCP is under a hairline 12px under the button, as on the list', form);
       check(!!form.dark === !!form.wellDark, 'in a dark theme the boxes are filled with the dialog\'s well (19% of black)', form);

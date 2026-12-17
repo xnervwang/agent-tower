@@ -38,7 +38,7 @@ module.exports = async ({ eq, root }) => {
     end('Bash', '<tool_use_error>Blocked: sleep 600 is not allowed; use run_in_background to work around this block.</tool_use_error>', true)],
   ['Blocked', 'Blocked', 'Blocked', 'Blocked', 'Blocked'], 'refused by auto mode, a rule, a hook, a deny rule on the file, or the long-wait block');
   eq([end('Bash', '<tool_use_error>Cancelled: parallel tool call Bash(ls) errored</tool_use_error>', true), end('Bash', 'Exit code 1', true)],
-    ['Stopped', 'Failed'], 'cancelled with a call that failed beside it; anything else that failed is Failed');
+    ['Stopped', 'Failed'], 'cancelled when a call running alongside it failed; anything else that failed is Failed');
   eq([notDelivered('not json'), notDelivered('[]')], [false, false], 'only SendMessage\'s own answer says it was not delivered');
 
   /* mapper.js: a subagent's call that did not run has `end` set to Not run on its result event; one that ran has no

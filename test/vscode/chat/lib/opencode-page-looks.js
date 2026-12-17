@@ -12,7 +12,7 @@
  *                170,000 at which it compacts in a 200,000-token window), as the engine's `context` event gives that
  *                point (src/opencode/compaction-point.js); without one, with compaction.auto off, how much of the
  *                window is left ("90% of context remaining.")
- *   pressed fold a long output of a command that does not only list ("seq 1 60") shows its first 3 lines, a row with
+ *   pressed fold a long output of a command that is not just a listing ("seq 1 60") shows its first 3 lines, a row with
  *                "52 more lines" and its last 5; once its count is pressed, 40 more lines of the middle, its last 5
  *                still under the row, with Show less at the box's top right and beside the count, drawn as a Claude
  *                Code page draws them (no fill, the quiet ink at 0.85 of the chat's size), the box growing with what
@@ -166,7 +166,7 @@ async function run(t) {
     check(f1.fold.less.length > 0 && f1.fold.less.every((b) => b.text === 'Show less' && /rgba\(0, 0, 0, 0\)|transparent/.test(b.bg) && b.color === f1.fold.quiet && near(b.size, want) && /^(inline-)?(flex|block)$/.test(b.display) && b.radius === '6px'),
       'Show less drawn as on a Claude Code page: no fill, the quiet ink at 0.85 of the chat\'s size, 6px corners', { less: f1.fold.less, quiet: f1.fold.quiet, size: want });
     check(f1.fold.less.some((b) => b.float === 'right'), 'the top one at the box\'s top right, the lines going round it', f1.fold.less);
-    check(f1.fold.maxHeight === 'none', 'the box grows with what it shows, not scrolling in itself', f1.fold.maxHeight);
+    check(f1.fold.maxHeight === 'none', 'the box grows with what it shows instead of scrolling', f1.fold.maxHeight);
     await page.mouse.move(2, 2).catch(() => {});
     await chat.evaluate(() => { const r = document.querySelector('#log .tool .tool-out .out-midrow'); if (r) r.scrollIntoView({ block: 'center' }); });
     await shot('opencode-page-looks-02-fold', { features: ['opencode-page-looks'], part: EDITOR,
