@@ -4508,6 +4508,11 @@ async function main() {
        5.5" between the turns, as before the reload, and no grey "Set model to ..." row, in a dark and a light theme, on
        the stand-in claude program (lib/claude-switch-replay.js). */
     if (!real && step('claude-switch-replay')) await require('./lib/claude-switch-replay').run({ page, call, ext, check, shot, until, reload: w.reload, home: p.home, folder: p.folder, root });
+    /* The box of a Claude Code page's Edit or Write row opening its change as the Claude Code panel's new look has it do:
+       in the tab order with its Enter hint, on a click that is not on a control, a drag or the end of a selection, on
+       Enter and Space, the words under its lines no control of their own, its focus ring and a high contrast theme's
+       dashed edge, and no focus while its request waits, on the stand-in claude program (lib/claude-diff-open-box.js). */
+    if (!real && step('claude-diff-open-box')) await require('./lib/claude-diff-open-box').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

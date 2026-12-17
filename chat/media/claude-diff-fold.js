@@ -26,6 +26,10 @@
  *   characters a line takes are half the box's.
  * - The button adds STEP, then 3 STEP, 7 STEP... lines to those shown each time it is pressed, at least one row more
  *   each time; once all show it says Show less, which shows the first lines again.
+ * - While the row can open its change elsewhere, the whole box does, as the panel's: it is in the tab order and says
+ *   what Enter does (OPEN_HINTS), a click anywhere in it opens the change unless it is on a control (CONTROLS), ends a
+ *   selection or moved the pointer more than DRAG pixels, and Enter or Space opens it while the box itself has the
+ *   focus. The words at the right of the buttons under the lines say so and are not a control of their own.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-line-cut.js'));
@@ -52,6 +56,12 @@
   const SIGNS = { '+': '+', '-': '−', ' ': '' };
   /* The fewest columns a whole file's numbers take, as in claude-whole-file.js. */
   const WHOLE_DIGITS = 2;
+  /* What a box that opens its change says Enter does, by the name of what opens it (the row's button). */
+  const OPEN_HINTS = Object.freeze({ 'Open diff': 'Press Enter to open the diff.', 'Open in editor': 'Press Enter to open the full text in an editor tab' });
+  /* What in a box acts on a click of its own; how far the pointer may move between press and release for a click
+     still to open the box. */
+  const CONTROLS = 'button, [role="button"], a[href]';
+  const DRAG = 4;
 
   const isLine = (r) => !!r && (r.k === '+' || r.k === '-' || r.k === ' ');
   /* The lines `count` pressings of the button let a change of `lines` lines a box show. */
@@ -280,18 +290,45 @@
       if (Observer && !watch) watch = new Observer(resized);
       if (watch && !s.watched) { s.watched = true; watch.observe(box); }
     }
-    /* What opens the change of box `box` elsewhere: `act()` gives { label, run } while it can be opened, else null. A
-       click on what a long line has cut off its end runs it, as a click in the panel's change opens it. */
+    /* Box `box` in the tab order, saying what Enter does, while what opens its change gives anything; else neither.
+       What opens it, or null. */
+    const markOpen = (box, s) => {
+      const o = s.open ? s.open() : null;
+      const hint = o ? OPEN_HINTS[o.label] || '' : '';
+      if (o) { if (box.getAttribute('tabindex') !== '0') box.setAttribute('tabindex', '0'); } else if (box.getAttribute('tabindex') !== null) box.removeAttribute('tabindex');
+      if (hint) { if (box.getAttribute('aria-description') !== hint) box.setAttribute('aria-description', hint); } else if (box.getAttribute('aria-description') !== null) box.removeAttribute('aria-description');
+      return o;
+    };
+    /* What opens the change of box `box` elsewhere: `act()` gives { label, run } while it can be opened, else null.
+       The box then opens it as the panel's does: on a click in it that is not on a control in it, does not end a
+       selection in it and did not move the pointer past DRAG pixels from where it was pressed; on Enter or Space while
+       the box itself has the focus, once for a key held down. */
     function opens(box, act) {
       const s = stateOf(box);
       s.open = typeof act === 'function' ? act : null;
+      markOpen(box, s);
       if (s.clicks) return;
       s.clicks = true;
+      let down = null;
+      box.addEventListener('mousedown', (e) => { down = [e.clientX, e.clientY]; });
       box.addEventListener('click', (e) => {
         const t = e.target;
-        if (!t || typeof t.closest !== 'function' || !t.closest('.diff-cut-end')) return;
+        if (!t || t.nodeType !== 1 || !box.contains(t)) return;
+        if (e.detail > 0 && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > DRAG) return;
+        const c = t.closest(CONTROLS);
+        if (c && c !== box && box.contains(c)) return;
+        const sel = typeof doc.getSelection === 'function' ? doc.getSelection() : null;
+        if (sel && !sel.isCollapsed && box.contains(sel.focusNode)) return;
         const o = s.open ? s.open() : null;
         if (o) o.run();
+      });
+      box.addEventListener('keydown', (e) => {
+        if (e.target !== box || (e.key !== 'Enter' && e.key !== ' ')) return;
+        const o = s.open ? s.open() : null;
+        if (!o) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) o.run();
       });
     }
     function foldBox(box, change, split = false, whole = false) {
@@ -305,9 +342,10 @@
       return kept;
     }
     /* Draws a held box again once whether its change is applied has changed, or whether it can be opened while its
-       buttons show. */
+       buttons show; a box that opens its change takes the focus or not as that changes. */
     function recheck(box) {
       const s = state.get(box);
+      if (s && s.clicks) markOpen(box, s);
       if (!s || !s.change || !s.draw) return;
       if (!!s.notApplied() !== s.opts.notApplied || (s.footed && !!(s.open && s.open()) !== s.opened)) s.draw();
     }
@@ -442,12 +480,14 @@
         row.appendChild(b);
       }
       for (const b of row.children) b.addEventListener('keydown', once);
-      /* At the right, what opens the change, as the panel's row has it under its buttons. */
-      const o = s.open ? s.open() : null;
+      /* At the right, what opens the change, as the panel's row has it under its buttons: words the box itself acts on
+         (opens), hidden from a screen reader, which hears what the box says Enter does. A press on them ends any
+         selection, so that the click opens the change. */
+      const o = s.clicks ? markOpen(box, s) : null;
       if (o && o.label) {
-        const b = make('button', 'diff-foot-open', o.label);
-        b.type = 'button';
-        b.addEventListener('click', () => { const now = s.open ? s.open() : null; if (now) now.run(); });
+        const b = make('span', 'diff-foot-open', o.label);
+        b.setAttribute('aria-hidden', 'true');
+        b.addEventListener('mousedown', () => { const sel = typeof doc.getSelection === 'function' ? doc.getSelection() : null; if (sel) sel.removeAllRanges(); });
         row.appendChild(b);
         s.opened = true;
       }
@@ -468,5 +508,5 @@
   }
 
   return { WIDE, SIDES_WIDE, LINES, WHOLE_LINES, SLACK, REMOVED, STEP, LEAST_CHARS, BOX_ROOM, CHAR_EM, META, FOLLOW_STEP,
-    lineFont, perLine, budget, fit, foldRemoved, places, fold, nextMore, pressOf, footWords, moreLines, folds, painterOf };
+    OPEN_HINTS, CONTROLS, DRAG, lineFont, perLine, budget, fit, foldRemoved, places, fold, nextMore, pressOf, footWords, moreLines, folds, painterOf };
 }));

@@ -9,9 +9,11 @@
  * chat/media/claude-write-open.js, claude-write-open.css, chat/src/host/write-text.js): the button at the row's right
  * is named Open in editor and draws a box with an arrow out of it, not Open diff's icon, while the request waits, once
  * declined, and on the row of a file the Write made; a click opens the text the Write writes in an editor tab of its own
- * titled "Write <file name>", and no diff; the icon is 16px, in the middle of the 24px button and in its ink, the ink
- * of Open diff's button on the row of a Write that replaced the file, in a dark, a light and a high contrast theme. That
- * last row keeps Open diff, its icon and its diff. The theme is put back.
+ * titled "Write <file name>", and no diff. The declined row's text, longer than the row shows, has the same words under
+ * its lines, which stand in for the button there and open the text too (claude-diff-fold.js opens); the icon is 16px, in
+ * the middle of the 24px button and in its ink, the ink of Open diff's button on the row of a Write that replaced the
+ * file, in a dark, a light and a high contrast theme, on the made file's row. That last row keeps Open diff, its icon
+ * and its diff. The theme is put back.
  */
 const path = require('path');
 const C = require('./t2-cards');
@@ -37,7 +39,8 @@ function readRow([name, nth]) {
   return {
     state: st ? st.textContent.trim() : '', open: tool.classList.contains('open'), running: tool.classList.contains('state-running'), whole: !!tool.querySelector('.tool-diff .diff-rows.whole-file'),
     button: b ? { title: b.title, aria: b.getAttribute('aria-label') || '', text: b.classList.contains('opens-text'), hidden: b.hidden, opacity: getComputedStyle(b).opacity,
-      color: getComputedStyle(b).color, box: box(b), hovered: head.matches(':hover') } : null,
+      color: getComputedStyle(b).color, box: box(b), hovered: head.matches(':hover'), display: getComputedStyle(b).display } : null,
+    words: (() => { const w = tool.querySelector(':scope > .tool-body > .tool-diff > .diff-foot > .diff-foot-open'); return w ? { text: w.textContent, display: getComputedStyle(w).display } : null; })(),
     log: document.querySelector('#log') ? document.querySelector('#log').getBoundingClientRect().width : 0,
     icons, head: box(head), light: document.body.classList.contains('vscode-light'), contrast: document.body.classList.contains('vscode-high-contrast'),
   };
@@ -106,17 +109,21 @@ async function run(t) {
     check(!!waiting && waiting.button.title === 'Open in editor' && waiting.button.aria === 'Open in editor' && waiting.button.text,
       'while its request waits the row of the Write, showing the text it writes, has Open in editor for its button, not Open diff', waiting && waiting.button);
 
-    // WOE2. Declined: Open in editor is there, with its icon, and opens the text the Write would have written.
+    // WOE2. Declined: Open in editor is there, the words under the lines standing in for it, and opens the text the Write would have written.
     await answer(first.request, 'deny');
     const declined = await until(async () => { const x = await rowOf('plan.txt', 0); return x && x.state === 'Declined' ? x : null; }, 15000, 300) || await rowOf('plan.txt', 0);
     check(!!declined && declined.state === 'Declined' && declined.whole && !!declined.button && !declined.button.hidden && declined.button.title === 'Open in editor',
       'once declined the row still shows the text and has Open in editor, which Open diff was not there for', declined && { state: declined.state, whole: declined.whole, button: declined.button });
-    const dark = await hovered('plan.txt', 0);
-    check(!!dark && dark.button.opacity === '1' && editorIcon(dark), 'with the mouse on the row the button shows a box with an arrow out of it, the only icon in it: not Open diff\'s', dark && { button: dark.button, icons: dark.icons });
-    check(inksOf(dark), 'the icon is 16px, in the middle of the 24px button, in the button\'s ink', dark && { button: dark.button.box, color: dark.button.color, icons: dark.icons });
+    /* Its text longer than the row shows: the words under its lines stand in for the button, as on the panel. */
+    const pointed = await rowOf('plan.txt', 0);
+    await f.evaluate(bringIn);
+    await f.locator('[data-wo-row] > .tool-head').hover({ position: { x: 10, y: 8 } }).catch(() => {});
+    const under = await until(async () => { const x = await rowOf('plan.txt', 0); return x && x.button && x.button.hovered ? x : null; }, 10000, 200) || pointed;
+    check(!!under && !!under.words && under.words.text === 'Open in editor' && under.words.display !== 'none' && under.button.display === 'none',
+      'with the mouse on the row its button gives way to the words "Open in editor" under its lines', under && { words: under.words, button: under.button });
     await shot('claude-write-open-01-declined-dark', { features: ['claude-write-open-editor'], part: C.EDITOR,
-      expect: 'The row "Write plan.txt" marked Declined, open on its text with lines numbered from 1, the mouse on the row; at the row\'s right, before "Declined", a small grey icon of a square with an arrow out of its top right corner. Not: the icon of two columns side by side, or no icon.' });
-    await clickButton('plan.txt', 0);
+      expect: 'The row "Write plan.txt" marked Declined, open on its text with lines numbered from 1, the mouse on the row; under its lines "16 more lines" at the left and the words "Open in editor" underlined at the right; no icon at the row\'s right before "Declined". Not: the icon of two columns side by side, or "Open diff" under the lines.' });
+    await f.click('[data-wo-row] > .tool-body > .tool-diff > .diff-foot > .diff-foot-open', { timeout: 5000 }).catch(() => {});
     const opened = await until(async () => { const tabs = await textTabs(); return (tabs || []).find((x) => /^Write plan\.txt\b/.test(x.label) && x.text === PLAN.after) || null; }, 15000, 300);
     check(!!opened && opened.active, 'a click opens the text the Write would have written in an editor tab of its own, in front, titled "Write plan.txt"', { opened, tabs: await textTabs() });
     check(!await toolDiff('plan.txt'), 'and no diff', await C.diffTabs(call));
@@ -125,7 +132,17 @@ async function run(t) {
       expect: 'An editor tab titled "Write plan.txt" with a few letters after it, in front, holding twenty lines "step 01: item number 1" to "step 20: item number 20", line 10 reading "item number ten". Not: a diff with two sides, or the file plan.txt itself.' });
     await closeTextTabs();
 
-    // WOE3. A light and a high contrast theme: the icon in the button's ink there.
+    // WOE3. A file the Write made: Open in editor, with its icon, opening what it wrote.
+    const second = await cardWith((x) => x.label === 'Allow write to' && x.tool === 'notes.md?');
+    if (!check(!!second, 'the Write of notes.md asks with its card', await f.evaluate(C.readCards))) return;
+    await answer(second.request, 'allowOnce');
+    const made = await until(async () => { const x = await rowOf('notes.md', 0); return x && x.button && !x.button.hidden && !x.running && x.whole ? x : null; }, 15000, 300) || await rowOf('notes.md', 0);
+    check(C.fileText(folder, NEW.file) === NEW.content, 'the Write made notes.md', C.fileText(folder, NEW.file));
+    check(!!made && made.whole && made.button.title === 'Open in editor' && made.button.text, 'the row of the file it made shows its text and has Open in editor', made && { state: made.state, whole: made.whole, button: made.button });
+    const dark = await hovered('notes.md', 0);
+    check(!!dark && dark.button.opacity === '1' && editorIcon(dark), 'with the mouse on the row the button shows a box with an arrow out of it, the only icon in it: not Open diff\'s', dark && { button: dark.button, icons: dark.icons });
+    check(inksOf(dark), 'the icon is 16px, in the middle of the 24px button, in the button\'s ink', dark && { button: dark.button.box, color: dark.button.color, icons: dark.icons });
+    // WOE4. A light and a high contrast theme: the icon in the button's ink there, on the made file's row.
     const themes = await call(`const all = vscode.extensions.all.flatMap((e) => (e.packageJSON.contributes && e.packageJSON.contributes.themes) || []);
       const pick = (ui, re) => { const x = all.find((e) => e.uiTheme === ui && re.test(e.path || "")); return x ? (x.id || x.label) : null; };
       return { light: pick("vs", /light_modern|light_plus/), contrast: pick("hc-black", /hc_black/) };`);
@@ -134,33 +151,24 @@ async function run(t) {
         changedTheme = true;
         await setTheme(themes[which]);
         await away();
-        await until(async () => { const v = await rowOf('plan.txt', 0); return v && (which === 'light' ? v.light : v.contrast) ? v : null; }, 20000, 300);
-        const x = await hovered('plan.txt', 0);
+        await until(async () => { const v = await rowOf('notes.md', 0); return v && (which === 'light' ? v.light : v.contrast) ? v : null; }, 20000, 300);
+        const x = await hovered('notes.md', 0);
         check(editorIcon(x) && inksOf(x) && x.button.color !== dark.button.color,
           `with the ${which} theme ${themes[which]} the icon is Open in editor's, 16px in the middle of the button, in that theme's ink for the button`, x && { color: x.button.color, icons: x.icons });
         if (which === 'light') {
           await shot('claude-write-open-03-light', { features: ['claude-write-open-editor'], part: C.EDITOR,
-            expect: 'The window in a light theme. The row "Write plan.txt" marked Declined with the mouse on it, at its right a mid-grey square with an arrow out of its corner. Not: the two-column icon, or no icon.' });
+            expect: 'The window in a light theme. The row "Write notes.md" with the mouse on it, at its right a mid-grey square with an arrow out of its corner. Not: the two-column icon, or no icon.' });
         } else {
           await shot('claude-write-open-04-high-contrast', { features: ['claude-write-open-editor'], part: C.EDITOR,
-            expect: 'The window in the high contrast theme, black. The row "Write plan.txt" marked Declined with the mouse on it, at its right a light square with an arrow out of its corner. Not: the two-column icon, or no icon.' });
+            expect: 'The window in the high contrast theme, black. The row "Write notes.md" with the mouse on it, at its right a light square with an arrow out of its corner. Not: the two-column icon, or no icon.' });
         }
       }
       await setTheme(themeWas);
       changedTheme = false;
       await away();
-      await until(async () => { const v = await rowOf('plan.txt', 0); return v && !v.light && !v.contrast ? v : null; }, 20000, 300);
+      await until(async () => { const v = await rowOf('notes.md', 0); return v && !v.light && !v.contrast ? v : null; }, 20000, 300);
     }
 
-    // WOE4. A file the Write made: Open in editor, opening what it wrote.
-    const second = await cardWith((x) => x.label === 'Allow write to' && x.tool === 'notes.md?');
-    if (!check(!!second, 'the Write of notes.md asks with its card', await f.evaluate(C.readCards))) return;
-    await answer(second.request, 'allowOnce');
-    const made = await until(async () => { const x = await rowOf('notes.md', 0); return x && x.button && !x.button.hidden && !x.running && x.whole ? x : null; }, 15000, 300) || await rowOf('notes.md', 0);
-    check(C.fileText(folder, NEW.file) === NEW.content, 'the Write made notes.md', C.fileText(folder, NEW.file));
-    check(!!made && made.whole && made.button.title === 'Open in editor' && made.button.text, 'the row of the file it made shows its text and has Open in editor', made && { state: made.state, whole: made.whole, button: made.button });
-    const madeHover = await hovered('notes.md', 0);
-    check(editorIcon(madeHover) && inksOf(madeHover) && madeHover.button.color === dark.button.color, 'with its icon, as on the declined row', madeHover && { button: madeHover.button, icons: madeHover.icons });
     await clickButton('notes.md', 0);
     const openedNew = await until(async () => { const tabs = await textTabs(); return (tabs || []).find((x) => /^Write notes\.md\b/.test(x.label) && x.text === NEW.content) || null; }, 15000, 300);
     check(!!openedNew && openedNew.active, 'a click opens what it wrote in an editor tab titled "Write notes.md"', { openedNew, tabs: await textTabs() });
