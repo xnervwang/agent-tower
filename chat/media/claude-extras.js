@@ -1694,7 +1694,9 @@
     }
     function noteSettings(s) {
       if (!s || typeof s !== 'object') return;
-      const key = String(s.key || '');
+      /* The model's id is compared without a "[1m]" for its context window: the program names the model it runs with it
+         while a turn runs and the pill names it without it after, which is the same model and no change. */
+      const key = String(s.key || '').replace(/\[1m\](?=\n|$)/i, '');
       if (settingsKey !== null && key !== settingsKey) changedAt = at();
       settingsKey = key;
       picked = s.picked === true;
