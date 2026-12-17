@@ -57,9 +57,10 @@ test('the compaction line takes the primary ink under the pointer', () => {
   assert.match(rule('.compaction.has-summary > .compaction-line:hover'), /color:\s*var\(--cc-primary\)/);
 });
 
-test('the plan bar keeps its border under the pointer outside a high contrast theme', () => {
-  const sel = 'body:not([data-agent="Codex"]):not(.vscode-high-contrast):not(.vscode-high-contrast-light) #dock > [data-agent-tower-plan-bar]:hover';
-  assert.match(rule(sel), /border-color:\s*var\(--vscode-input-border/);
+test('no page rule keeps the plan bar\'s border under the pointer, so its own focus colour shows there in every theme', () => {
+  assert.doesNotMatch(CSS, /\[data-agent-tower-plan-bar\]:hover/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'plan-bar.js'), 'utf8'),
+    /\[' \+ MARK \+ '\]:hover\{border-color:var\(--vscode-focusBorder, #007fd4\)\}/);
 });
 
 test('a slash command name is semibold in the editor font at nine tenths of the size', () => {
