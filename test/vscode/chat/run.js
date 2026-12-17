@@ -4996,6 +4996,9 @@ async function main() {
        listing; from the keyboard too, a held key's repeat doing nothing, in a dark, a light and a high contrast theme,
        on the stand-in claude program (lib/claude-out-less.js). */
     if (!real && step('claude-out-less')) await require('./lib/claude-out-less').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code turn's duration counted from the time the program recorded its message at, and the MCP tools row of
+       the Context usage table, on the stand-in claude program, slow to start (lib/claude-mcp-row-turn-time.js). */
+    if (!real && step('claude-mcp-row-turn-time')) await require('./lib/claude-mcp-row-turn-time').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
