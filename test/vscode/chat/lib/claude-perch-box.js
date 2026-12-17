@@ -10,8 +10,8 @@
  * parts, hidden from screen readers, in Claude's orange #d97757 with eyes #20110a, its shade the orange 88% into black and the z of
  * its sleep in the quiet ink; 1.6s after it shows it greets, moving through its frames; it is drawn
  * in Default High Contrast too; once a message is sent and the log has its rows it is gone. In Default Dark Modern;
- * lengths within half a pixel, or a screen pixel where the window is zoomed out (lib/screen-px.js). The theme is put
- * back as it was.
+ * lengths within half a pixel, or a screen pixel where the window is zoomed out (lib/screen-px.js). The conversation is
+ * put in Manual first, with no line over its box; the theme and the mode are put back as they were.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const SP = require('./screen-px');
@@ -50,7 +50,14 @@ async function run(t) {
   const { f } = conv;
   const PX = await SP.screenPx(f);
   const near = (a, b) => SP.near(a, b, PX, 0.5);
+  /* A new conversation starts in the mode used last (chat/src/host/claude-settings.js), which an earlier step may have
+     left at Auto: Auto's line over the box hides the figure, as the panel hides it under its notices. The step picks
+     Manual first, and puts the mode back after. */
+  const modeWas = await f.evaluate(() => document.getElementById('mode').value).catch(() => '');
   try {
+    if (modeWas !== 'default') await f.selectOption('#mode', 'default');
+    const manual = await until(() => f.evaluate(() => (document.getElementById('mode').value === 'default' && !document.querySelector('#dock > .cl-mode-line')) || null), 15000, 100);
+    check(!!manual, 'claude-perch-box: the conversation in Manual, with no line over its message box', await f.evaluate(() => document.getElementById('mode').value).catch(() => null));
     const v = await until(async () => { const x = await f.evaluate(readBox).catch(() => null); return x && x.shown ? x : null; }, 15000);
     console.log(`  note  claude-perch-box: ${JSON.stringify(v && { svg: v.svg, box: v.box, fills: v.fills })}`);
     if (!check(!!v, 'claude-perch-box: a new conversation\'s empty page has the figure on its message box', await f.evaluate(readBox).catch(() => null))) return;
@@ -81,6 +88,7 @@ async function run(t) {
     const gone = await until(async () => { const x = await f.evaluate(readBox).catch(() => null); return x && !x.shown ? x : null; }, 10000);
     check(!!gone, 'claude-perch-box: once the conversation has rows the figure is gone', gone || await f.evaluate(readBox).catch(() => null));
   } finally {
+    if (modeWas && modeWas !== 'default') await f.selectOption('#mode', modeWas).catch(() => {});
     await conv.close();
     await theme(themeWas).catch(() => {});
   }
