@@ -61,6 +61,10 @@
   /* What in a box acts on a click of its own; how far the pointer may move between press and release for a click
      still to open the box. */
   const CONTROLS = 'button, [role="button"], a[href]';
+  /* The caret after a button's words: its class and its line in a 16-unit box. */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const CARET = 'diff-fold-caret';
+  const CARET_LINE = 'M6 4l4 4-4 4';
   const DRAG = 4;
 
   const isLine = (r) => !!r && (r.k === '+' || r.k === '-' || r.k === ' ');
@@ -401,13 +405,23 @@
       if (text != null) e.textContent = text;
       return e;
     };
+    /* The new look's caret after a button's words, as after a row's count (claude-ended-fold.js): its line in a 16-unit
+       box, a chevron pointing right that the sheet turns down, or up on Show less (claude-diff-fold.css). */
+    const caret = () => {
+      const svg = doc.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', CARET);
+      svg.setAttribute('viewBox', '0 0 16 16');
+      svg.setAttribute('aria-hidden', 'true');
+      const line = doc.createElementNS(SVG_NS, 'path');
+      line.setAttribute('d', CARET_LINE);
+      svg.append(line);
+      return svg;
+    };
     const button = (words, kind) => {
       const b = make('button', `diff-fold-more${kind === 'less' ? ' less' : ''}`);
       b.type = 'button';
       b.dataset.rowFold = '';
-      const i = make('i', `codicon codicon-chevron-${kind === 'less' ? 'up' : 'down'}`);
-      i.setAttribute('aria-hidden', 'true');
-      b.append(doc.createTextNode(words), i);
+      b.append(doc.createTextNode(words), caret());
       return b;
     };
     /* The scrolling part of the page `box` is in. */

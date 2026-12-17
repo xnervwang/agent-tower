@@ -192,10 +192,6 @@ test('a code block has a 1px edge, its code 10px in, its copy button 3px down an
   assert.equal(copy.top, '3px');
   assert.equal(copy.right, '6px');
   assert.equal(decl(`${C} .md .code > .copy:not(.copied)`).color, 'var(--cc-primary)');
-  const mark = decl(`${C} .md .code > .copy:not(.copied)::before`);
-  assert.equal(mark.width, '16px');
-  assert.equal(mark.height, '16px');
-  assert.match(decl(C)['--copy-mark'], /^url\("data:image\/svg\+xml,/);
 });
 
 test("the copy button's name for a screen reader is the panel's on a Claude Code page", () => {

@@ -32,5 +32,5 @@ test('an empty heading in the header is not drawn, and the buttons keep to the r
 });
 
 test('the page leaves the heading empty until the conversation has a title, and empties it again without one', () => {
-  assert.match(PAGE, /function paintPageHead\(\) \{\n\s*if \(!headTitle\) return;\n\s*const t = \(head && head\.title\) \|\| '';\n\s*if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}\n\s*\}/);
+  assert.match(PAGE, /function paintPageHead\(\) \{\n\s*if \(PH\) \{ PH\.paint\(\(head && head\.title\) \|\| ''\); return; \}\n\s*if \(!headTitle\) return;\n\s*const t = \(head && head\.title\) \|\| '';\n\s*if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}\n\s*\}/);
 });

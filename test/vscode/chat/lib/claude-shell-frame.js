@@ -1,0 +1,261 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code shell call's box as the Claude Code panel's new look frames a Bash row's box, and the box of what a
+ * command running in the foreground has printed so far, joined under its card, for test/vscode/chat/run.js on the
+ * stand-in claude program (helper/stand-in-turns/claude-shell-frame.js, helper/stand-in-profiles/claude-shell-frame.js;
+ * chat/media/claude-row-look.css, chat/media/claude-live-box.js):
+ *
+ *   rows       each row of the box 6px in from its edge all round, the command's row its line and 12px, the line under
+ *              a command of 41 characters as far under the box's top as that row, the box of a folded output its eight
+ *              lines (one the command's, five of output, one its foot's) and 23px high, 30px with the line over its
+ *              output that a high contrast theme draws
+ *   foot       under a folded output its count of more lines a button its line and 8px high, starting 1px over the line
+ *              after the output, and Open in editor 3px under that line, both on a line of their words' size and a half
+ *   fill       the page's well: faintly lighter than a dark tab, faintly darker than a light one, nothing in a high
+ *              contrast theme; in the side bar darker than a dark side bar and the editor's background in a light one
+ *   live box   while a command runs in the foreground, once the program says what it printed, a box right under its
+ *              card with that, the card's lower edge the box's divider and its lower corners square; under a command of
+ *              one row outside a high contrast theme no line at all and the output at the box's top; the box's sides and
+ *              foot the card's edge, its lower corners round, its fill the card's; twelve lines high at most,
+ *              scrolled to its end, where half a line fades at its top, and back at its top 16px fades at its foot; once
+ *              the command ends, no box; a log at its end stays there as the box grows
+ *
+ * Sizes within half a pixel of what the page's own line height gives; colours as the panel's formulas give them from
+ * the theme's colours, worked out in the page, a channel off by one at most and .01 of alpha. Read in Dark 2026, Light
+ * 2026, Default High Contrast and, for the boxes that ended, Default High Contrast Light, in a tab; the fill in the side
+ * bar too. The theme, the engine and the tab are put back.
+ */
+const fs = require('fs');
+const path = require('path');
+const common = require('./t3-replies-common');
+const { FRAME } = require('../helper/stand-in-turns/claude-shell-frame');
+const { BOX } = require('../helper/stand-in-turns/claude-shell-box');
+
+const SLACK = 0.5;
+const SIDE = '#workbench\\.parts\\.auxiliarybar';
+
+/* In the page: the theme's kind, the colours the panel's formulas give from the theme's (want), and each shell call's
+   box: its command, its rows, its foot, its fill and edge, and the live box under its card with the card's lower edge;
+   each colour [r, g, b, a] (0..255, a 0..1), each place in px from the box's top. */
+function readFrame() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const probe = document.createElement('span');
+  document.body.append(probe);
+  const resolve = (f) => { probe.style.color = ''; probe.style.color = f; return probe.style.color ? rgba(getComputedStyle(probe).color) : null; };
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
+  const body = document.body.classList;
+  const kind = body.contains('vscode-high-contrast-light') ? 'high-contrast-light' : body.contains('vscode-high-contrast') ? 'high-contrast'
+    : body.contains('vscode-light') ? 'light' : 'dark';
+  const hc = kind.startsWith('high-contrast');
+  const place = document.documentElement.dataset.place || '';
+  const root = getComputedStyle(document.documentElement);
+  const v = (n) => root.getPropertyValue(n).trim();
+  const fg = v('--vscode-foreground');
+  const bg = place === 'tab' ? v('--vscode-editor-background') : v('--vscode-sideBar-background');
+  const primary = kind === 'dark' ? `oklab(from ${fg} max(l, clamp(0, (l - .45) * 1000, .79)) a b)`
+    : kind === 'light' ? `oklab(from ${fg} min(l, max(.5, (l - .73) * 1000)) a b)` : fg;
+  const well = hc ? 'transparent' : place === 'tab' ? (kind === 'dark' ? '#ffffff0b' : '#00000008') : (kind === 'dark' ? '#00000042' : v('--vscode-editor-background'));
+  const want = {
+    edge: hc ? resolve(v('--vscode-contrastBorder')) : kind === 'light' ? resolve(`color-mix(in srgb, ${primary} 11%, transparent)`)
+      : resolve(`oklab(from ${bg} .32 a b / clamp(0, (.2 - l) * 99, 1))`),
+    line: hc ? resolve(v('--vscode-contrastBorder')) : resolve(`color-mix(in srgb, ${primary} 14%, transparent)`),
+    well: resolve(well),
+  };
+  const edgeOf = (c, s) => ({ width: c[`border${s}Style`] === 'none' ? 0 : parseFloat(c[`border${s}Width`]), color: rgba(c[`border${s}Color`]) });
+  const boxes = [...document.querySelectorAll('#log .tool.cc-shell.open')].filter(shown).map((row) => {
+    const box = row.querySelector(':scope > .tool-body');
+    const b = box.getBoundingClientRect();
+    const c = getComputedStyle(box);
+    const rows = [...box.querySelectorAll(':scope > .tool-row')].filter(shown);
+    const pre = rows[1] ? rows[1].querySelector('pre') : null;
+    const lines = pre ? [...pre.querySelectorAll('.out-line')] : [];
+    const last = lines.length ? lines[lines.length - 1].getBoundingClientRect() : null;
+    const at = (e) => { if (!shown(e)) return null; const x = e.getBoundingClientRect(); const s = getComputedStyle(e); return { top: r2(x.top - b.top), bottom: r2(x.bottom - b.top), h: r2(x.height), lh: parseFloat(s.lineHeight), margin: s.margin }; };
+    const live = row.querySelector(':scope > .cc-live-box');
+    const lb = shown(live) ? live.getBoundingClientRect() : null;
+    const lc = lb ? getComputedStyle(live) : null;
+    const out = lb ? live.querySelector('.cc-live-out') : null;
+    return {
+      command: (rows[0] && rows[0].querySelector('pre') || {}).textContent || '', h: r2(b.height), fill: rgba(c.backgroundColor),
+      edge: ['Top', 'Right', 'Left'].map((s) => edgeOf(c, s)), bottom: edgeOf(c, 'Bottom'), bottomRadius: [c.borderBottomLeftRadius, c.borderBottomRightRadius], marginBottom: parseFloat(c.marginBottom),
+      rows: rows.map((r) => ({ top: r2(r.getBoundingClientRect().top - b.top), h: r2(r.getBoundingClientRect().height), padding: getComputedStyle(r).padding, line: edgeOf(getComputedStyle(r), 'Top') })),
+      line: rows[1] ? parseFloat(getComputedStyle(rows[1].querySelector('pre') || rows[1]).lineHeight) : parseFloat(getComputedStyle(rows[0].querySelector('pre')).lineHeight),
+      prePadding: rows[0] ? getComputedStyle(rows[0].querySelector('pre')).padding : '',
+      lastLine: last ? r2(last.bottom - b.top) : null, lines: lines.length,
+      more: at(row.querySelector('.out-more:not([hidden])')), open: at(row.querySelector('.out-open:not([hidden])')),
+      moreText: (row.querySelector('.out-more:not([hidden])') || {}).textContent || '',
+      cardLive: row.classList.contains('cc-live'), cardOne: row.classList.contains('cc-live-one'),
+      live: lb && {
+        top: r2(lb.top - b.bottom), h: r2(lb.height), fill: rgba(lc.backgroundColor), top0: edgeOf(lc, 'Top'),
+        edge: ['Right', 'Bottom', 'Left'].map((s) => edgeOf(lc, s)), radius: [lc.borderTopLeftRadius, lc.borderTopRightRadius, lc.borderBottomRightRadius, lc.borderBottomLeftRadius],
+        marginBottom: parseFloat(lc.marginBottom), outTop: parseFloat(getComputedStyle(out).paddingTop),
+        outH: r2(out.clientHeight - parseFloat(getComputedStyle(out).paddingTop) - parseFloat(getComputedStyle(out).paddingBottom)), outLine: parseFloat(getComputedStyle(out).lineHeight),
+        scrolls: out.scrollHeight - out.clientHeight > 1, atEnd: out.scrollHeight - out.scrollTop - out.clientHeight < 4,
+        above: getComputedStyle(out).getPropertyValue('--cc-live-above').trim(), below: getComputedStyle(out).getPropertyValue('--cc-live-below').trim(),
+        printed: [...out.querySelectorAll('span')].map((s) => s.textContent.replace(/\n$/, '')),
+      },
+    };
+  });
+  probe.remove();
+  const log = document.getElementById('log');
+  return { kind, place, theme: document.body.dataset.vscodeThemeName || '', want, boxes, logAtEnd: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40 };
+}
+
+function same(a, b) {
+  if (!a || !b) return false;
+  return a.slice(0, 3).every((x, i) => Math.abs(x - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
+}
+const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const engineWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;');
+  const setting = (key, value) => call('const [k, v] = arg; const i = k.lastIndexOf("."); await vscode.workspace.getConfiguration(k.slice(0, i)).update(k.slice(i + 1), v === null ? undefined : v, vscode.ConfigurationTarget.Global); return true;', [key, value === undefined ? null : value]);
+  const theme = (n) => setting('workbench.colorTheme', n);
+  const go = path.join(t.root, 'claude-shell-frame-go');
+  fs.mkdirSync(go, { recursive: true });
+  await theme('Dark 2026');
+  const c = await common.open(t, 'shell-frame', { CLAUDE_STAND_IN_PROFILE: 'claude-shell-frame', CLAUDE_STAND_IN_GO: go });
+  if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  /* The page once VS Code has given it theme `name` of kind `tag`, with `test` true of what it reads. */
+  const read = async (f, tag, name, test) => (await until(async () => {
+    const x = await f.evaluate(readFrame).catch(() => null);
+    return x && x.kind === tag && x.theme === name && test(x) ? x : null;
+  }, 20000, 200)) || f.evaluate(readFrame).catch(() => null);
+  try {
+    await c.send('[turn:claude-shell-frame] Run the commands.');
+
+    /* ---------- while a command runs in the foreground ---------- */
+    for (const live of FRAME.live) {
+      const words = live.printed.trimEnd().split('\n');
+      const LIVE_THEMES = live.oneRow ? [['Dark 2026', 'dark', 'Dark 2026'], ['Light 2026', 'light', 'Light 2026'], ['Default High Contrast', 'high-contrast', 'Dark High Contrast']]
+        : [['Dark 2026', 'dark', 'Dark 2026']];
+      for (const [themeName, tag, name] of LIVE_THEMES) {
+        await theme(themeName);
+        const v = await read(c.f, tag, name, (x) => x.boxes.some((b) => b.command === live.command && b.live && b.live.printed.join('\n') === words.join('\n')));
+        const b = v && v.boxes.find((x) => x.command === live.command);
+        if (!check(!!b && !!b.live, `${name}: while "${live.command}" runs in the foreground, what it printed is in a box under its card`, v && v.boxes.map((x) => [x.command, !!x.live]))) continue;
+        const hc = tag.startsWith('high-contrast');
+        const lined = hc || !live.oneRow;
+        check(b.cardLive && b.cardOne === live.oneRow, `${name}: the card is joined to it${live.oneRow ? ', its command of one row so marked' : ''}`, { live: b.cardLive, one: b.cardOne });
+        check(b.live.printed.join('\n') === words.join('\n'), `${name}: the box shows each line the command printed, the last one first seen at its end`, b.live.printed);
+        if (tag === 'dark') {
+          const end = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); return x && x.logAtEnd ? x : null; }, 5000, 100);
+          check(!!end, `${name}: the log stays at its end as the box grows under the card`, end ? true : (await c.f.evaluate(readFrame).catch(() => null) || {}).logAtEnd);
+        }
+        check(near(b.live.top, 0), `${name}: the box starts right where the card ends`, b.live.top);
+        check(lined ? b.bottom.width === 1 && same(b.bottom.color, v.want.line) : b.bottom.width === 0,
+          `${name}: ${lined ? 'the card\'s lower edge is the box\'s divider, a 1px line in the panel\'s colour for it' : 'no line parts the card from the box under a command of one row'}`, { bottom: b.bottom, want: v.want.line });
+        check(b.bottomRadius.every((r) => parseFloat(r) === 0) && b.marginBottom === 0, `${name}: the card's lower corners are square and nothing parts it from the box`, { radius: b.bottomRadius, margin: b.marginBottom });
+        check(b.live.top0.width === 0 && b.live.edge.every((e) => e.width === 1 && same(e.color, v.want.edge)),
+          `${name}: the box has the card's edge at its sides and foot and none at its top`, { top: b.live.top0, edge: b.live.edge, want: v.want.edge });
+        check(b.live.radius.map(parseFloat).join(' ') === '0 0 8 8' && b.live.marginBottom === 4 && same(b.live.fill, b.fill) && same(b.live.fill, v.want.well),
+          `${name}: its lower corners are round, 4px under it the next row, and its fill the card's, the page's well`, { radius: b.live.radius, margin: b.live.marginBottom, fill: b.live.fill, card: b.fill, want: v.want.well });
+        check(b.live.outTop === (live.oneRow && !hc ? 0 : 6), `${name}: its output starts ${live.oneRow && !hc ? 'at its top' : '6px under its top'}`, b.live.outTop);
+        if (!live.oneRow) {
+          /* Sixteen lines in a box of twelve: scrolled to its end as they came, its top line half faded, its foot not. */
+          check(b.live.scrolls && b.live.atEnd && near(b.live.outH, 12 * b.live.outLine), `${name}: the box shows twelve lines of the sixteen, scrolled to its end`, b.live);
+          check(b.live.above === '0.5lh' && b.live.below === '0px', `${name}: scrolled to its end, half a line fades at its top and nothing at its foot`, { above: b.live.above, below: b.live.below });
+          await c.f.evaluate(() => { const o = [...document.querySelectorAll('.cc-live-out')].pop(); if (o) o.scrollTop = 0; });
+          const top = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); const y = x && x.boxes.find((z) => z.command === live.command); return y && y.live && !y.live.atEnd && y.live.above === '0px' && y.live.below === '16px' ? y.live : null; }, 5000, 100);
+          check(!!top, `${name}: scrolled back to its top, nothing fades there and 16px fades at its foot`, top);
+          await c.f.evaluate(() => { const o = [...document.querySelectorAll('.cc-live-out')].pop(); if (o) o.scrollTop = o.scrollHeight; });
+        }
+        const opts = { features: ['claude-shell-frame'], part: common.EDITOR,
+          expect: live.oneRow
+            ? `A Claude Code conversation in ${name} whose last Bash row, "$ sleep 30", runs: under the command, in one box with it, "tick 1", "tick 2" and "tick 3", ${hc ? 'a line in the contrast colour between the command and those lines' : 'no line between the command and those lines'}, the box's corners round only at its top and at its foot. Not: two boxes with a gap between them, a line under "$ sleep 30"${hc ? ' missing' : ''}.`
+            : `A Claude Code conversation in ${name} whose last Bash row, the long "for" loop, runs: under the command a faint line, then in the same box twelve lines of ticks ending with "tick 16" at its foot, the top one faded. Not: two boxes with a gap between them, no line under the command, a box taller than twelve lines.` };
+        if (live.oneRow && tag === 'dark') await shot('claude-shell-frame-01-live-one-dark', opts);
+        else if (live.oneRow && tag === 'light') await shot('claude-shell-frame-02-live-one-light', opts);
+        else if (live.oneRow) await shot('claude-shell-frame-03-live-one-high-contrast', opts);
+        else await shot('claude-shell-frame-04-live-long-dark', opts);
+      }
+      await theme('Dark 2026');
+      fs.writeFileSync(path.join(go, live.key), 'go');
+      const ended = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); const b = x && x.boxes.find((y) => y.command === live.command); return b && !b.live && !b.cardLive && b.rows.length === 2 ? b : null; }, 20000, 200);
+      check(!!ended, `once "${live.command}" ends its box goes, the card on its own with the output in it`, ended);
+    }
+    const ended = await c.ended(FRAME.done);
+    check(!!ended, 'the turn of the commands ends', ended && ended.log.slice(-400));
+    common.drewCleanly(check, ended, 'the boxes of the commands');
+
+    /* ---------- the boxes of commands that ended ---------- */
+    for (const [themeName, tag, name] of [['Dark 2026', 'dark', 'Dark 2026'], ['Light 2026', 'light', 'Light 2026'],
+      ['Default High Contrast', 'high-contrast', 'Dark High Contrast'], ['Default High Contrast Light', 'high-contrast-light', 'Light High Contrast']]) {
+      await theme(themeName);
+      const v = await read(c.f, tag, name, (x) => x.boxes.length >= 2 + FRAME.live.length);
+      if (!check(!!v, `${name}: the boxes of the commands are open`, v)) continue;
+      const hc = tag.startsWith('high-contrast');
+      for (const b of v.boxes) {
+        check(same(b.fill, v.want.well), `${name}: the box of "${b.command.replace(/\n/g, '\\n')}" is filled with the page's well`, { fill: b.fill, want: v.want.well });
+        check(b.rows.every((r) => r.padding === '6px') && b.prePadding === '0px 4px', `${name}: its rows are 6px in from its edge, what is in them 4px in at the sides only`, { rows: b.rows, pre: b.prePadding });
+        check(near(b.rows[0].h, b.line + 12), `${name}: the command's row of "${b.command}" is its line and 12px`, { row: b.rows[0].h, line: b.line });
+      }
+      const long = v.boxes.find((b) => b.command === FRAME.long.command);
+      if (check(!!long && !!long.more && !!long.open, `${name}: the box of "${FRAME.long.command}" shows its count of more lines and Open in editor`, long)) {
+        check(long.moreText.trim() === `${FRAME.long.more} more lines`, `${name}: the count says ${FRAME.long.more} more lines`, long.moreText);
+        check(near(long.more.h, long.more.lh + 8) && near(long.more.lh, long.line), `${name}: the count's button is its line, the output's, and 8px high`, long.more);
+        check(near(long.more.top, long.lastLine - 1) && near(long.open.top, long.lastLine + 3) && near(long.open.h, long.line),
+          `${name}: the button starts 1px over the line after the output, Open in editor 3px under it, on a line of the output's`, { more: long.more, open: long.open, last: long.lastLine });
+        const h = 7 * long.line + (hc ? 30 : 23);
+        check(near(long.h, h), `${name}: the box is its seven lines and ${hc ? '30px, the line over its output among them' : '23px'} high`, { h: long.h, want: h, line: long.line });
+      }
+      const parted = v.boxes.find((b) => b.command === FRAME.parted.command);
+      if (check(!!parted && parted.rows.length === 2, `${name}: the box of the 41-character command has its output's row`, parted)) {
+        check(near(parted.rows[1].top, 1 + parted.line + 12), `${name}: the line over its output is as far under the box's top as the command's row is high`, { line: parted.rows[1].top, row: parted.rows[0].h });
+        check(parted.rows[1].line.width === 1 && same(parted.rows[1].line.color, v.want.line), `${name}: that line is drawn, 1px in the panel's colour for it`, { line: parted.rows[1].line, want: v.want.line });
+      }
+      const opts = { features: ['claude-shell-frame'], part: common.EDITOR,
+        expect: `A Claude Code conversation in ${name} with four Bash boxes: "ls src" with five lines of output and under them, a little apart, "7 more lines" with an arrow at the left and Open in editor at the right; the 41-character "ls -la src && echo ..." with a line between it and its output; "sleep 30" and the "for" loop each with their ticks. Each command 6px under its box's top. Not: a count of more lines pressed against the last line of output, a box with a live part under it.` };
+      if (tag === 'dark') await shot('claude-shell-frame-05-dark', opts);
+      else if (tag === 'light') await shot('claude-shell-frame-06-light', opts);
+      else if (tag === 'high-contrast') await shot('claude-shell-frame-07-high-contrast', opts);
+      else await shot('claude-shell-frame-08-high-contrast-light', opts);
+    }
+
+    /* ---------- the fill in the side bar ---------- */
+    await theme('Dark 2026');
+    await setting('agentTower.chat.engine', 'claude');
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+    const side = await until(async () => {
+      for (const fr of page.frames()) {
+        try { if (await fr.evaluate(() => !!document.getElementById('input') && document.documentElement.dataset.place === 'sidebar' && document.body.dataset.agent === 'Claude Code')) return fr; } catch (_) { /* not ready */ }
+      }
+      return null;
+    }, 30000, 300);
+    if (check(!!side, 'a Claude Code conversation started in the side bar shows its page there', !!side)) {
+      await side.fill('#input', '[turn:claude-shell-box] Run the four commands.');
+      await side.press('#input', 'Enter');
+      const done = await until(async () => { const s = await side.evaluate(common.pageState).catch(() => null); return s && s.status === 'idle' && s.log.includes(BOX.done) ? s : null; }, 60000, 300);
+      check(!!done, 'the side bar\'s turn of four commands ends', done && done.log.slice(-300));
+      for (const [themeName, tag, name] of [['Dark 2026', 'dark', 'Dark 2026'], ['Light 2026', 'light', 'Light 2026'], ['Default High Contrast', 'high-contrast', 'Dark High Contrast']]) {
+        await theme(themeName);
+        const v = await read(side, tag, name, (x) => x.place === 'sidebar' && x.boxes.length === BOX.calls.length);
+        check(!!v && v.boxes.length === BOX.calls.length && v.boxes.every((b) => same(b.fill, v.want.well)),
+          `${name}: in the side bar each command's box is filled with the page's well, ${tag === 'dark' ? 'darker than the side bar' : tag === 'light' ? 'the editor\'s background' : 'nothing'}`, v && { fills: v.boxes.map((b) => b.fill), want: v.want.well });
+        if (tag === 'light') {
+          await shot('claude-shell-frame-09-side-light', { features: ['claude-shell-frame'], part: SIDE,
+            expect: 'A Claude Code conversation in the side bar in Light 2026 with four Bash boxes, each white like the editor, standing out a little from the side bar\'s light grey, with a faint grey hairline round it. Not: boxes greyer than the side bar.' });
+        }
+      }
+      await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+    }
+  } finally {
+    for (const live of FRAME.live) { try { fs.writeFileSync(path.join(go, live.key), 'go'); } catch (_) { /* gone */ } }
+    await setting('agentTower.chat.engine', engineWas === undefined ? null : engineWas).catch(() => {});
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readFrame };

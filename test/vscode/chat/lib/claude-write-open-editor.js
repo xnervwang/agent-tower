@@ -9,11 +9,11 @@
  * chat/media/claude-write-open.js, claude-write-open.css, chat/src/host/write-text.js): the button at the row's right
  * is named Open in editor and draws a box with an arrow out of it, not Open diff's icon, while the request waits, once
  * declined, and on the row of a file the Write made; a click opens the text the Write writes in an editor tab of its own
- * titled "Write <file name>", and no diff. The declined row's text, longer than the row shows, has the same words under
- * its lines, which stand in for the button there and open the text too (claude-diff-fold.js opens); the icon is 16px, in
- * the middle of the 24px button and in its ink, the ink of Open diff's button on the row of a Write that replaced the
- * file, in a dark, a light and a high contrast theme, on the made file's row. That last row keeps Open diff, its icon
- * and its diff. The theme is put back.
+ * titled "Write <file name>" and nothing else (src/host/open-content.js `named`), and no diff. The declined row's text,
+ * longer than the row shows, has the same words under its lines, which stand in for the button there and open the text
+ * too (claude-diff-fold.js opens); the icon is 16px, in the middle of the 24px button and in its ink, the ink of Open
+ * diff's button on the row of a Write that replaced the file, in a dark, a light and a high contrast theme, on the made
+ * file's row. That last row keeps Open diff, its icon and its diff. The theme is put back.
  */
 const path = require('path');
 const C = require('./t2-cards');
@@ -137,9 +137,11 @@ async function run(t) {
     const opened = await until(async () => { const tabs = await textTabs(); return (tabs || []).find((x) => /^Write plan\.txt\b/.test(x.label) && x.text === PLAN.after) || null; }, 15000, 300);
     check(!!opened && opened.active, 'a click opens the text the Write would have written in an editor tab of its own, in front, titled "Write plan.txt"', { opened, tabs: await textTabs() });
     check(!await toolDiff('plan.txt'), 'and no diff', await C.diffTabs(call));
+    check(!!opened && opened.label.trimEnd() === 'Write plan.txt' && opened.language !== 'markdown',
+      'the tab is labelled "Write plan.txt" and nothing else, as the panel\'s new look labels it, its text plain', opened && { label: opened.label, language: opened.language });
     await away();
     await shot('claude-write-open-02-editor', { features: ['claude-write-open-editor'], part: C.EDITOR,
-      expect: 'An editor tab titled "Write plan.txt" with a few letters after it, in front, holding twenty lines "step 01: item number 1" to "step 20: item number 20", line 10 reading "item number ten". Not: a diff with two sides, or the file plan.txt itself.' });
+      expect: 'An editor tab titled "Write plan.txt", nothing after the name, in front, holding twenty lines "step 01: item number 1" to "step 20: item number 20", line 10 reading "item number ten". Not: a diff with two sides, the file plan.txt itself, or letters in brackets after the name.' });
     await closeTextTabs();
 
     // WOE3. A file the Write made: Open in editor, with its icon, opening what it wrote.
@@ -182,6 +184,8 @@ async function run(t) {
     await clickButton('notes.md', 0);
     const openedNew = await until(async () => { const tabs = await textTabs(); return (tabs || []).find((x) => /^Write notes\.md\b/.test(x.label) && x.text === NEW.content) || null; }, 15000, 300);
     check(!!openedNew && openedNew.active, 'a click opens what it wrote in an editor tab titled "Write notes.md"', { openedNew, tabs: await textTabs() });
+    check(!!openedNew && openedNew.label.trimEnd() === 'Write notes.md' && openedNew.language !== 'markdown',
+      'the tab of the file it made is labelled "Write notes.md" alone, its text not taken for Markdown', openedNew && { label: openedNew.label, language: openedNew.language });
     await away();
     await closeTextTabs();
 

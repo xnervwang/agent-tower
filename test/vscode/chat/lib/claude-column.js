@@ -66,7 +66,8 @@ function readColumn(has) {
     x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const probe = (v) => { const e = document.createElement('span'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
   const head = document.getElementById('pageHead');
-  const title = head ? head.querySelector('.page-title') : null;
+  /* A Claude Code page's title is the words of its title button (chat/media/claude-page-head.css). */
+  const title = head ? head.querySelector('.title-inner, .page-title') : null;
   return {
     vw: q(document.documentElement.getBoundingClientRect().width), body: document.body.className, off: document.body.dataset.off || '',
     column: { left: q(lb.left + pl), right: q(lb.left + log.clientWidth - pr) }, sb: log.offsetWidth - log.clientWidth,
@@ -76,7 +77,7 @@ function readColumn(has) {
     pinned: pin && !pin.hidden ? box(pin) : null, composer: box(document.getElementById('composer')),
     ink: pinWords ? { words: paint(getComputedStyle(pinWords).color), strong: paint(probe('var(--at-ink-strong)')) } : null,
     card: box(document.querySelector('#log .permission:not(.settled)')),
-    head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight) } : null,
+    head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight), cc: head.classList.contains('cc-head') } : null,
   };
 }
 
@@ -110,7 +111,10 @@ function columnAs(check, v, tag) {
   check(!!v.reply && near(v.reply.left, m) && near(v.reply.right, end), `${tag}: the reply is as wide as the column`, detail);
   check(!v.pinned || (near(v.pinned.left, m) && near(v.pinned.right, end)), `${tag}: the pinned message, while it shows, is over the column`, detail);
   check(near(v.composer.left, m) && near(v.vw - v.composer.right, m), `${tag}: the message box keeps ${m}px from both sides`, detail);
-  check(!v.head || (near(v.head.title, m) && near(v.head.padLeft, m) && near(v.head.padRight, m)), `${tag}: the header's title starts at the column and its buttons keep the margin`, detail);
+  /* The panel's header reaches 6px past the column on the left, where its title's button starts, and 7px past it on
+     the right, where its last button ends. */
+  check(!v.head || (near(v.head.title, m) && near(v.head.padLeft, v.head.cc ? m - 6 : m) && near(v.head.padRight, v.head.cc ? m - 7 : m)),
+    `${tag}: the header's title starts at the column and its buttons end 7px past it`, detail);
   if (rail) check(v.rail.left >= end + 8 - NEAR, `${tag}: no line of the column runs under the rail`, detail);
   if (v.pinned) check(!!v.ink && v.ink.words.every((x, i) => Math.abs(x - v.ink.strong[i]) <= 1), `${tag}: the pinned message's words in the page's strong ink, as the panel writes a message`, v.ink);
 }

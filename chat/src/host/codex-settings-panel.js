@@ -47,6 +47,7 @@
  */
 const path = require('path');
 const crypto = require('crypto');
+const brand = require('../brand');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
 const TITLE = 'Codex Settings';
@@ -141,6 +142,22 @@ function trustDetail(hooks, edits, max = 8) {
   });
   const more = lines.length > max ? [`and ${lines.length - max} more`] : [];
   return ['Hooks run outside of the sandbox and may be unsafe. Trust only hooks you know.', '', ...lines.slice(0, max), ...more].join('\n');
+}
+
+/* The view type of a conversation's chat tab (src/host/agenttower-source.js). */
+const CHAT_VIEW = `${brand.prefix}.chat`;
+/* The column the tab opens in: the number of the active group while its tab in front is the chat tab of conversation
+   `sessionId`, as Codex's own panel opens its settings in the group of the page that asked for them; else the active
+   group. A number takes the group even when it is locked, where ViewColumn.Active would open a new group beside it. */
+function columnFor(vscode, sessionId) {
+  try {
+    const group = sessionId ? vscode.window.tabGroups.activeTabGroup : null;
+    const input = group && group.activeTab ? group.activeTab.input : null;
+    const chat = !!input && typeof vscode.TabInputCustom === 'function' && input instanceof vscode.TabInputCustom && String(input.viewType).endsWith(CHAT_VIEW)
+      && !!input.uri && String(input.uri.path || '').replace(/^\/+/, '').split('/')[0] === sessionId;
+    if (chat && Number.isInteger(group.viewColumn) && group.viewColumn > 0) return group.viewColumn;
+  } catch (_) { /* no tab groups */ }
+  return vscode.ViewColumn.Active;
 }
 
 /*
@@ -610,7 +627,7 @@ function createCodexSettings(deps) {
         return panel;
       }
       const root = vscode.Uri.joinPath(deps.extensionUri, 'media');
-      panel = vscode.window.createWebviewPanel(VIEW_TYPE, TITLE, vscode.ViewColumn.Active, {
+      panel = vscode.window.createWebviewPanel(VIEW_TYPE, TITLE, columnFor(vscode, target.sessionId), {
         enableScripts: true, retainContextWhenHidden: true,
         localResourceRoots: [root, vscode.Uri.joinPath(deps.extensionUri, ...CODICONS)],
       });

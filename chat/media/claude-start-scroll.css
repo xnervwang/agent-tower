@@ -1,0 +1,70 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code page's empty page (#welcome) as the column of the Claude Code panel's new look's own: it scrolls once
+   what it holds no longer fits over the message box (Learn Claude Code, a review offer), rather than running on under
+   the box. It keeps the room of a bar 8px wide at each side whether or not it scrolls, and 8px inside that, as the
+   panel's column does; the parts in it that chat.css widened by that room themselves (Recent sessions, the line under
+   the wordmark, Learn Claude Code) take it off again here, so that a page that fits is laid out as before. The bar is
+   drawn as the column's: its track 6px short of the top and the bottom, its thumb 2px inside its lane all round with
+   corners of 4px, at least 24px long, in forced colours the text colour; it draws in the thumb's colours over VS
+   Code's standard scrollbar-color, which would draw the system's bar in its place. While it is scrolled off its top the
+   top 16px fade out, and while there is more under it the bottom 24px, as the panel's do; a high contrast theme has
+   no fades. The page lets the pointer through to the log while it fits, and takes it while it scrolls
+   (claude-start-scroll.js sets data-overflows). */
+body[data-agent="Claude Code"] #welcome {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: auto;
+  padding-inline: 8px;
+  scroll-padding-block: 20px 40px;
+  mask-image: linear-gradient(var(--fade-clear), black var(--fade-top) calc(100% - var(--fade-bottom)), var(--fade-clear));
+  animation-name: cc-start-fade-top, cc-start-fade-bottom;
+  animation-duration: 1ms;
+  animation-timing-function: linear;
+  animation-fill-mode: none;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range: 1px calc(100% + 1px), 0 calc(100% - 1px);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] #welcome {
+  mask-image: none;
+}
+@keyframes cc-start-fade-top {
+  0%, to { --fade-top: 16px; --fade-clear: transparent; }
+}
+@keyframes cc-start-fade-bottom {
+  0%, to { --fade-bottom: 24px; --fade-clear: transparent; }
+}
+body[data-agent="Claude Code"] #welcome[data-overflows] {
+  pointer-events: auto;
+}
+body[data-agent="Claude Code"] #welcome::-webkit-scrollbar {
+  width: 8px;
+}
+body[data-agent="Claude Code"] #welcome::-webkit-scrollbar-track {
+  margin-block: 6px;
+}
+body[data-agent="Claude Code"] #welcome::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+@media (forced-colors: active) {
+  body[data-agent="Claude Code"] #welcome::-webkit-scrollbar-thumb {
+    background-color: CanvasText;
+  }
+}
+/* The parts chat.css sizes by the page's whole width less the column's room, now sized inside that room. */
+body[data-agent="Claude Code"] #recent {
+  width: min(26em, 100%);
+}
+body[data-agent="Claude Code"] #welcome p {
+  max-width: min(520px, calc(100% - 8px));
+}
+body[data-agent="Claude Code"] #learn {
+  width: min(440px, calc(100% - 8px));
+}
