@@ -49,6 +49,10 @@ const num = (v) => {
   const n = typeof v === 'string' && !/^\d+$/.test(v) ? Date.parse(v) : Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
+/* Whether a subagent's task runs in the background (true) or the foreground (false): what event `ev` says, else what
+   entry `kept` had; undefined while nothing has said. placed() gives the field an entry keeps of it. */
+const placeOf = (ev, kept) => (typeof ev.backgrounded === 'boolean' ? ev.backgrounded : kept && typeof kept.backgrounded === 'boolean' ? kept.backgrounded : undefined);
+const placed = (b) => (typeof b === 'boolean' ? { backgrounded: b } : {});
 
 /* The events of a conversation's own words and work, which make it active whenever they come (onEvent). */
 const ACTIVITY_EVENTS = new Set(['text', 'reasoning', 'toolCall', 'toolResult', 'compaction', 'other']);
@@ -432,6 +436,7 @@ function createSessionManager(deps) {
           const was = e.background.get(key);
           const title = String(ev.title || '') || (was ? was.title : '');
           /* One that ended and is started again (Claude Code's, once its own command ends) runs again. */
+          const prior = e.ended.get(key);
           const back = e.ended.delete(key);
           /* Its tokens so far, where the engine counts them, the file of its own transcript, where it names one, and the
              model it runs on. When it started: its call's own time where the engine gives it (`startedAt`), as a replay
@@ -442,10 +447,12 @@ function createSessionManager(deps) {
           const since = num(ev.startedAt) || (was ? was.since : at);
           /* Whether it handed back its report and waits on a command of its own (Claude Code's `parked`). */
           const parked = ev.parked === true;
+          /* Whether its task runs in the background or the foreground, once the engine says (Claude Code's). */
+          const backgrounded = placeOf(ev, was || prior);
           if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript
-            && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked) return;
+            && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked && was.backgrounded === backgrounded) return;
           e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since, ...(tokens ? { tokens } : {}),
-            ...(transcript ? { transcript } : {}), ...(model ? { model } : {}), ...(parked ? { parked: true } : {}) });
+            ...(transcript ? { transcript } : {}), ...(model ? { model } : {}), ...(parked ? { parked: true } : {}), ...placed(backgrounded) });
         } else {
           e.over.delete(key);
           e.over.add(key);
@@ -468,7 +475,8 @@ function createSessionManager(deps) {
             const named = model || (prior ? text(prior.model, 200) : '');
             const b = { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : prior ? prior.title : ''), pid: 0,
               since: num(ev.startedAt) || (was ? was.since : prior ? prior.since : at), status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report,
-              endedAt: prior ? prior.endedAt : at, ...(tokens ? { tokens } : {}), ...(file ? { transcript: file } : {}), ...(named ? { model: named } : {}) };
+              endedAt: prior ? prior.endedAt : at, ...(tokens ? { tokens } : {}), ...(file ? { transcript: file } : {}), ...(named ? { model: named } : {}),
+              ...placed(placeOf(ev, was || prior)) };
             if (prior && JSON.stringify(prior) === JSON.stringify(b)) return;
             keepEnded(e, key, b);
             break;
@@ -485,7 +493,7 @@ function createSessionManager(deps) {
             const b = { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : prior ? prior.title : ''), pid: 0,
               since: num(ev.startedAt) || (was ? was.since : prior ? prior.since : at), status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done',
               ...(prior && prior.summary ? { summary: prior.summary } : {}), endedAt: !had && prior ? prior.endedAt : at,
-              ...(tokens ? { tokens } : {}), ...(file ? { transcript: file } : {}), ...(named ? { model: named } : {}) };
+              ...(tokens ? { tokens } : {}), ...(file ? { transcript: file } : {}), ...(named ? { model: named } : {}), ...placed(placeOf(ev, was || prior)) };
             if (prior && JSON.stringify(prior) === JSON.stringify(b)) return;
             keepEnded(e, key, b);
             break;

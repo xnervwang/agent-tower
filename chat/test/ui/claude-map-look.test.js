@@ -121,11 +121,11 @@ test("a subagent's details: its state in the strong ink, its report in claude-re
   assert.match(CHAT, /if \(end && end !== 'Done'\) li\.append\(el\('b', 'map-tool-end', end\)\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-sub:not(.map-me-detail):not(.map-task-detail) > .map-meta .map-state'), /color: var\(--cc-ink-strong\);[\s\S]*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.map-report\b/, "the report keeps claude-report-view.css's look");
-  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-dot'), /width: 7px;[\s\S]*height: 7px;[\s\S]*border-radius: 50%;[\s\S]*box-shadow: inset 0 0 0 1\.5px var\(--cc-quiet\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-dot'), /width: 7px;[\s\S]*height: 7px;[\s\S]*border-radius: 50%;[\s\S]*box-shadow: inset 0 0 0 1\.5px var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Done"] > .map-tool-dot'), /background: var\(--cc-success-mark\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-dot'), /background: var\(--cc-error-mark\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end=""] > .map-tool-dot'), /background: var\(--map-working-mark\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-name'), /color: var\(--cc-quiet\);[\s\S]*font-weight: 400;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-name'), /color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);[\s\S]*font-weight: 400;/);
 });
 
 test('a Monitor that runs a script is a shell task with its command, one that watches an MCP server or a socket a monitor', () => {
@@ -137,4 +137,54 @@ test('a Monitor that runs a script is a shell task with its command, one that wa
 test('the page loads the file before chat.js and its sheet after the ones whose rules it replaces', () => {
   assert.ok(at('claude-map-look.js') > at('claude-map-states.js') && at('claude-map-look.js') < at('kit.js'));
   for (const sheet of ['chat.css', 'agent-map-detail.css', 'claude-map-states.css', 'claude-look.css']) assert.ok(at('claude-map-look.css') > at(sheet), sheet);
+});
+
+test("a subagent's details say background or foreground as the engine says where its task runs, kept once it ended", async () => {
+  const { mapOf } = require('../../src/host/agent-map');
+  const { createSessionManager } = require('../../src/host/session-manager');
+  const listeners = new Set();
+  /* A Claude Code conversation, which keeps every subagent that ended (session-manager.js keepsEveryEnd()). */
+  const conv = { engine: 'claude', on(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }, send: () => Promise.resolve(), abort() {}, dispose() {} };
+  const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
+  const manager = createSessionManager({ makeConversation: async () => conv, info: async (id) => ({ id, cwd: '/w', status: 'idle' }), isLooking: () => false, now: () => 5000 });
+  await manager.open('s9');
+  const place = () => mapOf(manager.snapshot('s9'), [], { signals: false, engine: false }).subagents.map((s) => [s.title, s.ended === true, s.backgrounded]);
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', at: 110 });
+  assert.deepEqual(place(), [['fg worker', false, undefined]], 'nothing said yet');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', backgrounded: false, at: 120 });
+  assert.deepEqual(place(), [['fg worker', false, false]], 'in the foreground');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', tokens: 900, at: 125 });
+  assert.deepEqual(place(), [['fg worker', false, false]], 'a later event that says nothing of it keeps it');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', backgrounded: true, at: 130 });
+  assert.deepEqual(place(), [['fg worker', false, true]], 'moved to the background');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'done', toolId: 'toolu_f', at: 140 });
+  assert.deepEqual(place(), [['fg worker', true, true]], 'kept once it ended');
+  fire({ type: 'subagent', childId: 'toolu_r', title: 'bg reporter', status: 'running', toolId: 'toolu_r', backgrounded: true, at: 150 });
+  fire({ type: 'subagent', childId: 'toolu_r', title: 'bg reporter', status: 'done', toolId: 'toolu_r', summary: 'REPORT', at: 160 });
+  assert.deepEqual(place().find((x) => x[0] === 'bg reporter'), ['bg reporter', true, true], 'one that ended with a report keeps it too');
+  manager.dispose && manager.dispose();
+  assert.match(CHAT, /const place = e\.backgrounded === true \? 'background' : e\.backgrounded === false \? 'foreground' : inputField\(item, 'run_in_background'\) === true \? 'background' : '';/,
+    'the details write it, or background where the call asked for it and the engine said nothing');
+});
+
+test("a subagent's tool call ends in the engine's word where it gave one, and a Read is its file's name, a link that opens it", () => {
+  for (const w of ['Not delivered', 'Withheld', 'Declined', 'Stopped', 'Interrupted', 'Not run', 'Blocked']) assert.equal(L.callEnd({ state: 'error', end: w }, false), w);
+  assert.equal(L.callEnd({ state: 'done', end: 'Not delivered' }, false), 'Not delivered', 'a message that did not go though its call did not fail');
+  assert.equal(L.callEnd({ state: 'error', end: 'Something else' }, false), 'Failed', 'a word the panel does not use is not drawn');
+  assert.equal(L.callEnd({ state: 'running', end: 'Blocked' }, true), '', 'running, no end yet');
+  assert.equal(L.fileName('/w/notes/README.md'), 'README.md');
+  assert.equal(L.fileName('C:\\w\\notes\\a.txt'), 'a.txt');
+  assert.match(CHAT, /if \(t\.name === 'Read' && t\.path\) \{\n\s*const link = el\('a', 'map-tool-sum map-tool-file', ML\.fileName\(t\.path\)\);/);
+  assert.match(CHAT, /const toolFile = e\.target\.closest\('\.map-tool-file'\);\n\s*if \(toolFile\) \{ e\.preventDefault\(\); api\.postMessage\(\{ type: 'openFile', path: toolFile\.dataset\.path \|\| '', line: 0, col: 0 \}\); return; \}/);
+  const VM = fs.readFileSync(path.join(__dirname, '../../src/ui/view-model.js'), 'utf8');
+  assert.match(VM, /const file = e\.name === 'Read' && e\.input && typeof e\.input\.file_path === 'string' \? e\.input\.file_path\.slice\(0, 4096\) : '';/, 'the step keeps its whole path');
+  assert.match(VM, /\.\.\.\(typeof e\.end === 'string' && e\.end \? \{ end: e\.end\.slice\(0, 40\) \} : \{\}\)/, 'and the end the engine gave it');
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-file'), /color: var\(--cm-link, var\(--vscode-textLink-foreground\)\);/);
+  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.map-calls \.map-tool-file \{\n\s*text-decoration: underline;/, 'underlined in a high contrast theme');
+  assert.match(rule('body.vscode-dark:not(.vscode-high-contrast):not([data-agent="Codex"]) .map-calls .map-tool-file'), /color: oklab\(from var\(--cm-link, var\(--vscode-textLink-foreground\)\) max\(l, \.76\) a b \/ 1\);/, 'lit in a dark theme');
+  const pill = rule('body:not([data-agent="Codex"]) .map-calls .map-tool-end');
+  for (const d of ['--cc-outcome-share: 17%;', 'border-radius: 1em;', 'padding-inline: .5em;', 'font-weight: 500;', 'margin: calc(var(--vscode-chat-font-size, 13px) * .75 - .625em) 0 0 auto;']) assert.ok(pill.includes(d), d);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-end'), /--cc-outcome-ink: var\(--cc-error-mark\);\n\s*--cc-outcome-share: 24%;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end="Not delivered"]) > .map-tool-end'), /--cc-outcome-ink: var\(--cc-warning-mark\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end="Not delivered"]) > .map-tool-dot'), /background: var\(--cc-warning-mark\);/);
 });

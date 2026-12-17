@@ -15,7 +15,10 @@
  *   - the subagent's details: "Finished" in the strong ink (--cc-ink-strong) and a semibold weight, the report as the
  *     text of a reply in two paragraphs and not in a code box, the prompt shut, and its tool calls Bash, Search tools
  *     and Send report, each after a 7px dot, the success green (--cc-success-mark) for the done ones and the error
- *     mark (--cc-error-mark) with the word Failed for the failed one.
+ *     mark (--cc-error-mark) with the word Failed for the failed one; "background" on its second line;
+ *   - a foreground subagent's details: "foreground" on its second line, its Read by its file's name in the link
+ *     colour, and its other calls ending Not run, Declined, Blocked, Not delivered and Withheld, each a pill, the
+ *     blocked and undelivered ones after a dot of the warning mark (--cc-warning-mark), the others after a ring.
  * In the dark theme, the chat's group narrowed so that its page is 262px wide: the narrow box lifts the pill after the
  * model's name ('agents-up') or squeezes it to its diagram mark, its dot and its count ('agents'). The layout, the
  * theme and the tab are put back as they were.
@@ -62,8 +65,12 @@ function read() {
   const calls = sub ? [...sub.querySelectorAll('.map-calls > li')].map((li) => {
     const dot = li.querySelector('.map-tool-dot');
     const ds = dot ? getComputedStyle(dot) : null;
-    return { end: li.dataset.end, name: text(li.querySelector('.map-tool-name')), sum: text(li.querySelector('.map-tool-sum')), said: text(li.querySelector('.map-tool-end')),
-      dot: ds ? { w: parseFloat(ds.width), h: parseFloat(ds.height), fill: ds.backgroundColor } : null };
+    const pill = li.querySelector('.map-tool-end'), ps = pill ? getComputedStyle(pill) : null;
+    const file = li.querySelector('a.map-tool-file');
+    return { end: li.dataset.end, name: text(li.querySelector('.map-tool-name')), sum: text(li.querySelector('.map-tool-sum')), said: text(pill),
+      file: file ? { path: file.dataset.path || '', color: getComputedStyle(file).color } : null,
+      pill: ps ? { radius: parseFloat(ps.borderTopLeftRadius), fill: ps.backgroundColor, weight: ps.fontWeight } : null,
+      dot: ds ? { w: parseFloat(ds.width), h: parseFloat(ds.height), fill: ds.backgroundColor, ring: ds.boxShadow } : null };
   }) : [];
   const task = dlg ? dlg.querySelector('.map-task-detail') : null;
   const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
@@ -77,9 +84,14 @@ function read() {
     main: mainMeta ? { text: text(mainMeta), white: ms.whiteSpace, overflow: ms.textOverflow, height: mainMeta.getBoundingClientRect().height, line: parseFloat(ms.lineHeight) || parseFloat(ms.fontSize) * 1.4 } : null,
     rows, taskCmd: task ? text(task.querySelector('.map-cmdline')) : '', taskFacts: task ? text(task.querySelector(':scope > .map-meta')) : '',
     state: state ? { text: text(state), color: getComputedStyle(state).color, weight: getComputedStyle(state).fontWeight } : null,
+    kindLine: sub ? text(sub.querySelectorAll(':scope > .map-meta')[1] || null) : '',
     report: report ? { paras: report.querySelectorAll('p').length, font: getComputedStyle(report).fontFamily, pre: !!sub.querySelector(':scope > pre.map-full') } : null,
     promptOpen: prompt ? prompt.open : null, calls,
     strong: ink('var(--cc-ink-strong)'), success: ink('var(--cc-success-mark)', 'backgroundColor'), error: ink('var(--cc-error-mark)', 'backgroundColor'),
+    warning: ink('var(--cc-warning-mark)', 'backgroundColor'), dialogQuiet: ink('var(--cc-dialog-quiet)'),
+    /* A link in a dialog of a dark theme is lit to a lightness of .76 at least, as the panel's new look draws it. */
+    linkInk: ink(document.body.classList.contains('vscode-dark') && !document.body.classList.contains('vscode-high-contrast')
+      ? 'oklab(from var(--cm-link, var(--vscode-textLink-foreground)) max(l, .76) a b / 1)' : 'var(--vscode-textLink-foreground)'),
     status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-300),
   };
 }
@@ -98,7 +110,7 @@ async function run(t) {
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
   /* The map's list, once each background task's row says how long it has run: under a second it says nothing, as the
      panel's does. */
-  const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && r.view === 'list' && r.rows.length >= 3 && r.rows.filter((x) => x.name !== RUN.agent.description).every((x) => !!x.time)); };
+  const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && r.view === 'list' && r.rows.length >= 3 && r.rows.filter((x) => [RUN.watch.description, RUN.command.description].includes(x.name)).every((x) => !!x.time)); };
   const back = async () => { await c.f.click('#background .map-back'); return when((r) => r.view === 'list'); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
   const row = (r, name) => r.rows.find((x) => x.name === name) || null;
@@ -161,10 +173,32 @@ async function run(t) {
       check(!!sent && sent.sum === '' && !!done && done.sum === RUN.steps.bash.description, `${tag}: Send report is named alone, Bash with what it did`, s && s.calls);
       check(!!failed && failed.end === 'Failed' && failed.said === 'Failed' && failed.dot.fill === s.error,
         `${tag}: the failed call has a dot of the error mark, ${s && s.error}, and says Failed`, failed);
+      check(!!s && /· background$/.test(s.kindLine), `${tag}: the background subagent's details say "background", as the engine says its task runs`, s && s.kindLine);
       const subShot = { features: ['claude-map-look'], part: kit.EDITOR,
         expect: `A Claude Code chat tab in a ${tag} theme with the Agent map showing a subagent's details: a back arrow, a green dot and the title "List expense files"; a line starting with "Finished" in bold, then a time; the report in two ordinary paragraphs ("The folder holds README.md and expenses.csv." and "README.md describes the expense tracker."); a shut "Prompt" fold; "Tool calls (3)" with three lines, each after a small dot: "Bash List files in the folder" (green dot), "Search tools" (red dot, "Failed" at the line's end) and "Send report" (green dot). Not: the report or the prompt in a monospace code box, an open prompt, the names ToolSearch or SubagentHandback, a numbered list.` };
       if (tag === 'dark') await shot('claude-map-look-02-subagent-dark', subShot);
       else if (tag === 'light') await shot('claude-map-look-03-subagent-light', subShot);
+
+      // The subagent of the foreground: "foreground", its Read by its file's name, and the ends the program gave.
+      await back();
+      await c.f.click(`#background .map-card.map-row:has(.map-name[data-full="${RUN.front.description}"])`);
+      const fr = await when((r) => r.view === 'sub' && r.calls.length === 6);
+      check(!!fr && /· foreground$/.test(fr.kindLine), `${tag}: the foreground subagent's details say "foreground", as its task started there`, fr && fr.kindLine);
+      const [read, ...rest] = fr ? fr.calls : [];
+      check(!!read && read.name === 'Read' && read.sum === 'README.md' && !!read.file && read.file.path === RUN.front.file && read.file.color === fr.linkInk && read.end === 'Done',
+        `${tag}: its Read says only its file's name, "README.md", a link in the link colour, ${fr && fr.linkInk}`, read);
+      check(rest.map((x) => x.end).join('|') === RUN.ends.join('|') && rest.every((x) => x.said === x.end),
+        `${tag}: its calls end ${RUN.ends.join(', ')}, each in words at its line's end`, rest.map((x) => [x.name, x.end, x.said]));
+      check(rest.every((x) => !!x.pill && x.pill.radius > 0 && x.pill.weight === '500' && (tag === 'hc' || !/rgba\(0, 0, 0, 0\)/.test(x.pill.fill))),
+        `${tag}: each end is the panel's pill, round, medium weight${tag === 'hc' ? '' : ', on a tint of its ink'}`, rest.map((x) => x.pill));
+      const warned = rest.filter((x) => x.end === 'Blocked' || x.end === 'Not delivered'), ringed = rest.filter((x) => !warned.includes(x));
+      check(warned.length === 2 && warned.every((x) => x.dot.fill === fr.warning)
+        && ringed.every((x) => /inset/.test(x.dot.ring) && x.dot.ring.startsWith(fr.dialogQuiet) && /rgba\(0, 0, 0, 0\)/.test(x.dot.fill)),
+        `${tag}: a blocked and an undelivered call have a dot of the warning mark, ${fr && fr.warning}; one that did not run, was declined or withheld a ring of the dialog's quiet ink, ${fr && fr.dialogQuiet}`, rest.map((x) => [x.end, x.dot]));
+      const frontShot = { features: ['claude-map-look'], part: kit.EDITOR,
+        expect: `A Claude Code chat tab in a ${tag} theme with the Agent map showing a subagent's details: the title "Check the readme"; a line starting with "Finished"; a line ending in "foreground"; "Tool calls (6)" with six lines: "Read README.md" with the file name in the link colour and a green dot, then Bash "Wait ten minutes" ending in a pill "Not run", Edit ending in "Declined", Write ending in "Blocked" with an amber dot, SendMessage ending in "Not delivered" with an amber dot, and WebFetch ending in "Withheld"; the pills round and tinted. Not: the whole path "/work/notes/README.md" on the Read line, "Failed" on any of these lines.` };
+      if (tag === 'dark') await shot('claude-map-look-05-calls-dark', frontShot);
+      else if (tag === 'light') await shot('claude-map-look-06-calls-light', frontShot);
       await closeMap();
     }
 

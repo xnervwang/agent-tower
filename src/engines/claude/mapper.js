@@ -119,6 +119,7 @@ const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { callReport, handedReport } = require('./subagent-report');
+const { callEnd } = require('./call-end');
 const { resumeFailure } = require('./channel-pin');
 
 const PROVIDER = 'claude';
@@ -1359,6 +1360,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
       const entry = resultMetaOf(msg.tool_result_meta, id);
+      /* How a subagent's call ended, where not Done, in the word its details give it (call-end.js). */
+      if (msg.parent_tool_use_id) {
+        const end = callEnd({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry });
+        if (end !== 'Done') ev.end = end;
+      }
       const notes = forClaudeOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
       if (notes) Object.assign(ev, notes);
       /* Why a file tool turned the call down (failureOf()), which its row says in a sentence. */

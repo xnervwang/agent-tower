@@ -11026,10 +11026,11 @@
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
-    /* Its kind but for the default ones, the model it runs on where the engine names it, and whether it runs in the
-       background: "Sonnet 5.5 · background", as the Claude Code panel's. */
-    const kind = [typeof type === 'string' && !SUB_DEFAULT_KINDS.includes(type) ? type : '', e.model ? P.modelLabel(e.model) : '',
-      inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
+    /* Its kind but for the default ones, the model it runs on where the engine names it, and whether its task runs in the
+       background or the foreground once the engine says (`backgrounded`), else background where its call asked for it:
+       "Sonnet 5.5 · background", as the Claude Code panel's. */
+    const place = e.backgrounded === true ? 'background' : e.backgrounded === false ? 'foreground' : inputField(item, 'run_in_background') === true ? 'background' : '';
+    const kind = [typeof type === 'string' && !SUB_DEFAULT_KINDS.includes(type) ? type : '', e.model ? P.modelLabel(e.model) : '', place].filter(Boolean);
     if (kind.length) {
       const meta = el('span', 'map-meta');
       metaParts(meta, kind);
@@ -11062,7 +11063,14 @@
           li.dataset.end = end;
           const words = el('span', 'map-tool-words');
           words.append(el('span', 'map-tool-name', ML.callName(t.name)));
-          if (t.summary && !ML.callAlone(t.name)) words.append(' ', el('span', 'map-tool-sum', String(t.summary)));
+          /* A Read says the name of its file, a link that opens it, as the panel's does. */
+          if (t.name === 'Read' && t.path) {
+            const link = el('a', 'map-tool-sum map-tool-file', ML.fileName(t.path));
+            link.href = '#';
+            link.dataset.path = String(t.path);
+            link.title = String(t.path);
+            words.append(' ', link);
+          } else if (t.summary && !ML.callAlone(t.name)) words.append(' ', el('span', 'map-tool-sum', String(t.summary)));
           li.append(el('span', 'map-tool-dot'), words);
           if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
           list.append(li);
@@ -11664,6 +11672,8 @@
     }
     const transcript = e.target.closest('.map-transcript');
     if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0, transcript: true }); return; }
+    const toolFile = e.target.closest('.map-tool-file');
+    if (toolFile) { e.preventDefault(); api.postMessage({ type: 'openFile', path: toolFile.dataset.path || '', line: 0, col: 0 }); return; }
     /* A background task's Output opens and shuts, and stays so while its details show. */
     const outHead = e.target.closest('.map-out-head');
     if (outHead) {

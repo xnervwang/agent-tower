@@ -15,8 +15,9 @@
  *   that handed back its report while a command of its own still runs (the map's `parked`), as the panel words it on
  *   the row; '' where the row says what it would say anyway.
  * - callEnd(t, running): how a step of a subagent's tool calls ended, in the panel's words: Done, Failed or Stopped,
- *   or '' while it still runs; callName(name), the name the panel gives a call of one of its own tools, and
- *   callAlone(name), whether it names that call alone.
+ *   or '' while it still runs, or the word the engine gave its end (Not delivered, Withheld, Declined, Interrupted,
+ *   Not run, Blocked); callName(name), the name the panel gives a call of one of its own tools, callAlone(name),
+ *   whether it names that call alone, and fileName(path), the name a Read's file is linked by.
  *
  * The page loads this file as window.ClaudeMapLook before chat.js.
  */
@@ -38,11 +39,16 @@
   const rowWord = (e, waiting) => (!!e && typeof e === 'object' && !e.ended && !waiting && e.parked === true ? PARKED : '');
 
   const ENDS = Object.freeze({ done: 'Done', error: 'Failed', aborted: 'Stopped' });
+  /* The words the engine may give a step's end (Claude Code's call-end.js). */
+  const END_WORDS = Object.freeze(['Done', 'Failed', 'Not delivered', 'Withheld', 'Declined', 'Stopped', 'Interrupted', 'Not run', 'Blocked']);
   function callEnd(t, running) {
     const state = t && typeof t === 'object' ? String(t.state || 'done') : 'done';
     if (state === 'running') return running ? '' : 'Stopped';
+    if (END_WORDS.includes(t.end)) return t.end;
     return ENDS[state] || 'Done';
   }
+  /* The name the details give the file of a Read: the last part of its path. */
+  const fileName = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p || '');
 
   const CALL_NAMES = Object.freeze({ SubagentHandback: 'Send report', ToolSearch: 'Search tools' });
   const callName = (name) => (Object.prototype.hasOwnProperty.call(CALL_NAMES, name) ? CALL_NAMES[name] : String(name || 'tool'));
@@ -50,5 +56,5 @@
   const ALONE = Object.freeze(['SubagentHandback']);
   const callAlone = (name) => ALONE.includes(String(name || ''));
 
-  return { pillParts, pillTip, PARKED, rowWord, callEnd, CALL_NAMES, callName, callAlone };
+  return { pillParts, pillTip, PARKED, rowWord, callEnd, END_WORDS, CALL_NAMES, callName, callAlone, fileName };
 });
