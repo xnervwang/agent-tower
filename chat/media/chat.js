@@ -7240,8 +7240,10 @@
     marks: () => marked, now: hostNow, jump: (id) => jumpTo(nodes.get(id)),
     shown: (id) => { const e = nodes.get(id); return !!e && !!e.el && e.el.isConnected && !e.el.hidden; },
     unmark: (id) => { const e = nodes.get(id); if (e && e.item && marked.has(id)) toggleMark(e); } }) : null;
-  /* The hover of a Bookmark not pressed: where the page lists the bookmarks. */
-  const MARK_TIP = MP ? 'Bookmark the reply; your bookmarks are in Bookmarks at the top right' : 'Bookmark the reply; your bookmarks are listed with your messages';
+  /* The hover of a Bookmark not pressed. On a Claude Code or OpenCode page the Claude Code panel's words, its hover and
+     its name for a screen reader the same: Bookmark response, and Remove bookmark once pressed (paintMark). A Codex
+     page's says where the page lists the bookmarks. */
+  const MARK_TIP = AGENT !== 'Codex' ? 'Bookmark response' : MP ? 'Bookmark the reply; your bookmarks are in Bookmarks at the top right' : 'Bookmark the reply; your bookmarks are listed with your messages';
   function actButton(cls, name, label) {
     const b = el('button', `reply-act ${cls}`);
     b.type = 'button';
@@ -7262,7 +7264,7 @@
       host.acts.append(host.copyBtn);
       /* Every reply has Copy and Bookmark, as the Claude Code panel's; a Codex conversation's then have Codex's … menu
          and Branch in new chat, and the others fork from your messages. */
-      host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
+      host.markBtn = actButton('reply-mark', 'bookmark', AGENT !== 'Codex' ? 'Bookmark response' : 'Bookmark the reply');
       host.acts.append(host.markBtn);
       if (AGENT === 'Codex') {
         host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
@@ -7381,7 +7383,8 @@
     const on = marked.has(host.item.id);
     host.markBtn.classList.toggle('on', on);
     host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    host.markBtn.title = on ? 'Remove the bookmark' : MARK_TIP;
+    host.markBtn.title = on ? (AGENT !== 'Codex' ? 'Remove bookmark' : 'Remove the bookmark') : MARK_TIP;
+    if (AGENT !== 'Codex') host.markBtn.setAttribute('aria-label', on ? 'Remove bookmark' : 'Bookmark response');
   }
   /* A message a supervisor passed on for the user is drawn as the user's own, with small words under it naming the
      supervisor (P.relayWords), whose name opens the supervisor's conversation. */

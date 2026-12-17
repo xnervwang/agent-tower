@@ -1249,8 +1249,8 @@ async function main() {
         // reply bookmarked the list still holds only your messages.
         const FIXED = 'subtracted instead of adding';
         const marking = await markReply(chat, FIXED);
-        check(!!marking && marking.on && marking.before === 'Bookmark the reply; your bookmarks are in Bookmarks at the top right',
-          "a reply's Bookmark in a tab says the bookmarks are in Bookmarks at the top right, and a click bookmarks the reply", marking);
+        check(!!marking && marking.on && marking.before === 'Bookmark response',
+          "a reply's Bookmark in a tab is named Bookmark response, as the Claude Code panel names it, and a click bookmarks the reply", marking);
         let listed = null;
         await outlineStep(chat, async () => {
           listed = await outlineOf(chat);
