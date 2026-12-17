@@ -1559,10 +1559,10 @@ function gitDiffPaths(rest) {
   return m ? { from: m[1], to: m[2] } : { from: s, to: s };
 }
 
-/* The path a "---" or "+++" line names, without git's "a/" or "b/"; null for /dev/null, the side a file added or
-   deleted does not have. */
+/* The path a "---" or "+++" line names, without git's "a/" or "b/" and without the time diff(1) writes after a tab
+   (git quotes a path with a tab in it); null for /dev/null, the side a file added or deleted does not have. */
 function diffSide(rest, prefix) {
-  const p = rest.trim();
+  const p = rest.split('\t')[0].trim();
   return p === '/dev/null' ? null : p.startsWith(prefix) ? p.slice(prefix.length) : p;
 }
 

@@ -94,6 +94,8 @@ test('a diff without git lines, and a patch of the other form, read as before', 
   assert.deepEqual(rowsOf('--- a/x.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n--- not a head line\n'), ['fDelete x.txt', '@@@ -1 +0,0 @@', '-a', '--- not a head line'],
     'a deleted file is named by its --- line, and a removed line that starts with -- stays a removed line');
   assert.deepEqual(rowsOf('--- /dev/null\n+++ b/y.txt\n@@ -0,0 +1 @@\n+c\n'), ['fAdd y.txt', '@@@ -0,0 +1 @@', '+c']);
+  assert.deepEqual(rowsOf('--- /dev/null\t2026-01-02 03:04:05.000000000 +0000\n+++ y.txt\t2026-01-02 03:04:05.000000000 +0000\n@@ -0,0 +1 @@\n+c\n'),
+    ['fAdd y.txt', '@@@ -0,0 +1 @@', '+c'], "diff(1)'s times after a tab are not part of a file's name");
   assert.deepEqual(rowsOf('*** Begin Patch\n*** Update File: a.txt\n@@\n-a\n+b\n*** Delete File: b.txt\n*** Add File: c.txt\n+c\n*** End Patch'),
     ['fUpdate a.txt', '@@@', '-a', '+b', 'fDelete b.txt', 'fAdd c.txt', '+c']);
   assert.deepEqual(rowsOf('@@ -1 +1 @@\n index abc\n-a\n+b\n'), ['@@@ -1 +1 @@', ' index abc', '-a', '+b'], 'a kept line that reads like one of git\'s head lines stays a line');
