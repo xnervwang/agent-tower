@@ -111,7 +111,7 @@ async function run(t) {
     const zero = await reopen(2);
     check(!!zero && same(zero.sel, [0, 0, 0, 0]), 'a click on a Read with an offset of 0 and no limit: the cursor at the start of line 1, nothing selected', zero);
     await shot('claude-open-read-lines-03-offset-zero-dark', { features: ['claude-read-offset-zero'], part: common.EDITOR,
-      expect: 'Dark 2026: the chat on the left with the second turn\'s three Read rows, the last "Read accounts.txt (from line 1)"; on the right ledger/accounts.txt with the cursor at the start of line 1 and nothing selected. Not: lines 10 to 13 still selected.' });
+      expect: 'Dark 2026: the chat on the left with the second turn\'s three Read rows, the last "Read accounts.txt (from line 1)"; on the right ledger/accounts.txt with the cursor at the start of line 1 and nothing selected; the faint marks on the word "entry" down the lines are the editor\'s highlight of the word at the cursor, not a selection. Not: lines 10 to 13 still selected.' });
   } finally {
     await closeLedger();
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
