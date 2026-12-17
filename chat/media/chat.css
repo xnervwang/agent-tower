@@ -648,6 +648,22 @@ body.vscode-light .msg.user, body.vscode-light #pinned {
 body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
   --own-bg: var(--page-bg);
 }
+/* On a Claude Code or OpenCode page your messages lie on the fill the Claude Code panel's new look gives them, the
+   panel's text colour a tenth of the way into the page (7% in a light theme, none in a high contrast one), with Claude
+   Code Plus's blue 18% over it (12% in a light theme, none in a high contrast one). */
+body:where(:not([data-agent="Codex"])) .msg.user, body:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));
+}
+body.vscode-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) min(l, max(0.5, (l - 0.73) * 1000)) a b) 7%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));
+}
+body.vscode-high-contrast:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast:where(:not([data-agent="Codex"])) #pinned,
+body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: var(--page-bg);
+  --own-bg: var(--page-bg);
+}
 .msg.user .user-box {
   display: flow-root;
   padding: 4px 6px 4px 8px;
@@ -8358,6 +8374,11 @@ body .msg.user .user-box {
 .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
+}
+/* On a Claude Code or OpenCode page, the room the panel's new look leaves around your message's words, 7px over and
+   under them and 11px after them, and the 8px Claude Code Plus leaves after its bar. */
+body:where(:not([data-agent="Codex"])) .msg.user .user-box {
+  padding: 7px 11px 7px 8px;
 }
 body[data-off~="userMessageEdge"] .msg.user,
 body[data-off~="userMessageEdge"] #pinned {
