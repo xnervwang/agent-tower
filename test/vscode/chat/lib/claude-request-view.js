@@ -55,7 +55,9 @@ function readView() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The view the panel would give a card over its message box on page `x`. */
 const panelView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
 const round = (v) => Math.round(v * 100) / 100;
@@ -64,6 +66,7 @@ const capOf = (x, box) => x.viewSet * 0.4 + (box.full ? 0 : 1.85 * x.chat);
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
