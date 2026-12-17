@@ -1,0 +1,104 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Rows of the log on a Claude Code or OpenCode page placed as the Claude Code panel's new look places them, after
+   chat.css and switch-line.css, whose rules for these rows it changes there. */
+
+/* The switched-model line sits in a message box 2px over and under it: its words stand 12px under the row above, 31px
+   are still left from the line to your next message's box, and two such lines in a row stay 4px apart. Words cut
+   short are a button 26px high, 4px over and under them, that lights to the chat's ink under the pointer. */
+body:not([data-agent="Codex"]) .switch-line {
+  margin-top: 2px;
+}
+body:not([data-agent="Codex"]) .switch-line:has(+ .switch-line) {
+  margin-bottom: 2px;
+}
+body:not([data-agent="Codex"]) .switch-label.openable {
+  padding-block: 4px;
+  margin-block: -4px;
+}
+body:not([data-agent="Codex"]) .switch-label.openable:hover {
+  color: var(--at-fg);
+}
+
+/* A command that runs on in the background keeps 5px under its open box before a reply. */
+body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"] {
+  padding-bottom: 5px;
+}
+
+/* The working line that says the model call is retried, or that the conversation is compacted, the failed reply's
+   line and the line of a finished compaction stand as far under your message as the panel's: 20.8px, 26px, 24.5px and
+   25px from its box to their words or line. */
+body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note] {
+  margin-top: 10.5px;
+}
+body:not([data-agent="Codex"]) #log > #status[data-compacting] {
+  margin-top: 11px;
+}
+body:not([data-agent="Codex"]) #log > .msg.user + .notice.turn-error.tl {
+  margin-top: 9.5px;
+}
+body:not([data-agent="Codex"]) #log > .msg.user + .compaction {
+  margin-top: 6.5px;
+}
+
+/* Try again under a failed reply: at 12/13 of the chat's size with no room over and under its words, on the
+   secondary button's ground in a light theme. */
+body:not([data-agent="Codex"]) .turn-error .error-way {
+  padding: 0 8px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way {
+  border-color: var(--vscode-button-secondaryBackground, var(--at-hairline-strong));
+  background: var(--vscode-button-secondaryBackground, transparent);
+}
+body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way:hover {
+  background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
+}
+
+/* A message a hook blocked: its title 7px under the block's top, the warning sign centred on the title's line. */
+body:not([data-agent="Codex"]) .notice.prompt-blocked {
+  padding-top: 5px;
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+  align-self: flex-start;
+  margin-top: calc((var(--vscode-chat-font-size, 13px) * 1.5 - 16px) / 2);
+}
+
+/* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from
+   each side, 1px edge, 12px corners on a ground a step under the page's, its words at 12/13 of the chat's size; the
+   tree's name in code type on a faint fill with 4px corners; Open a bordered button at weight 500. */
+body:not([data-agent="Codex"]) #worktreeBar {
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 4px 16px;
+  padding: 5px 5px 5px 12px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--at-fg) 4%, var(--vscode-editor-background, transparent));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: var(--at-ink-strong);
+  font-family: var(--mono, var(--vscode-editor-font-family));
+  font-size: 0.975em;
+  font-weight: normal;
+}
+body:not([data-agent="Codex"]) #worktreeBar .worktree-open {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 12px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 4px;
+  background: var(--at-fill-hover);
+  color: var(--at-ink-strong);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) #worktreeBar .worktree-open:hover {
+  background: color-mix(in srgb, var(--at-fg) 20%, transparent);
+}

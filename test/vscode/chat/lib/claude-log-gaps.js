@@ -1,0 +1,213 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Rows of a Claude Code page's log placed as the Claude Code panel's new look places them (chat/media/claude-log-gaps.css),
+ * for test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js). After a first reply, /copy
+ * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, nothing over the message box. Then, in
+ * Dark 2026 and Light 2026, rows built as the page builds them are put in the log after a message of yours, and read:
+ *   the switched-model line  2px further under the row above, its words cut short a button 26px high in a 34px line,
+ *                            lit to the chat's ink under the pointer; two such lines 4px apart
+ *   a background command     5px under its open box before a reply (20px for any other call)
+ *   the working line         10.5px under your message while it retries, 11px while it compacts
+ *   a failed reply           9.5px under your message; Try again at 12/13 of the chat's size, no room over and under its
+ *                            words, on the secondary button's ground in Light 2026, rgb(234, 234, 234)
+ *   a finished compaction    6.5px under your message
+ *   a hook's block           5px over its title, the warning sign centred on the title's line
+ *   the worktree bar         a card 16px in from each side, 36px high, 1px edge, 12px corners, Open a button 24px high
+ *                            at weight 500, the tree's name in code type
+ * Colours are compared as the page resolves them, sizes to 0.5px. The rows put in are taken out again, the theme and
+ * the tab put back as they were.
+ */
+const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
+
+const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
+const COPIED = 'Copied to clipboard (5 characters, 1 line)';
+
+/* In the page: puts the rows in, reads them, and leaves them in for the shot (lgClear takes them out). */
+function lgBuild() {
+  const log = document.getElementById('log');
+  const status = document.getElementById('status');
+  const mk = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+  const user = (w) => mk(`<div class="msg user lg-probe"><div class="user-box">${w}</div></div>`);
+  const line = () => mk('<div class="switch-line lg-probe"><span class="switch-wave"></span><span class="switch-label openable">Switched to Sonnet 5.5 with a long name<span class="switch-chevron"></span></span><span class="switch-wave"></span></div>');
+  const rows = [
+    user('before the switch'), line(), line(),
+    user('before the calls'),
+    mk('<div class="tool open lg-probe lg-bg" data-next="reply"><div class="tool-body" style="display:block"><div class="started-line">Started in the background</div></div></div>'),
+    mk('<div class="tool open lg-probe lg-other" data-next="reply"><div class="tool-body" style="display:block"><pre>out</pre></div></div>'),
+    user('before the error'),
+    mk('<div class="notice level-error turn-error tl lg-probe lg-err"><span class="meta"></span><span class="error-words"><span class="error-head">API Error:</span> Connection refused</span><div class="error-ways"><button type="button" class="error-way">Try again</button></div></div>'),
+    user('before the compaction'),
+    mk('<div class="compaction status-completed lg-probe lg-cmp"><div class="compaction-line"><span class="compaction-label">Compacted · manual</span></div></div>'),
+    mk('<div class="notice level-warning prompt-blocked lg-probe lg-hook"><div class="blocked-head"><i class="codicon codicon-warning" aria-hidden="true"></i><span class="blocked-words"><span class="blocked-title">A hook blocked the prompt:</span> <span class="blocked-reason">not allowed here</span></span></div><div class="blocked-source">UserPromptSubmit</div></div>'),
+  ];
+  for (const r of rows) log.insertBefore(r, status && status.parentElement === log ? status : null);
+  /* A message of yours right over the working line. */
+  const lastUser = user('right over the working line');
+  if (status && status.parentElement === log) log.insertBefore(lastUser, status);
+  const bar = document.getElementById('worktreeBar');
+  if (bar) {
+    bar.dataset.lgWas = bar.hidden ? 'hidden' : '';
+    bar.replaceChildren(mk('<i class="codicon codicon-repo-forked" aria-hidden="true"></i>'), mk('<span class="worktree-words">In worktree</span>'),
+      mk('<span class="worktree-name">feature-tree</span>'), mk('<button type="button" class="worktree-open" aria-label="Open worktree">Open</button>'));
+    bar.hidden = false;
+  }
+  return true;
+}
+
+function lgRead() {
+  const q = (s) => document.querySelector(s);
+  const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, height: b.height, width: b.width }; };
+  const cs = (e) => (e ? getComputedStyle(e) : null);
+  const probe = (prop, value) => {
+    const p = document.createElement('div');
+    p.style.cssText = `position:absolute;visibility:hidden;${prop}:${value}`;
+    document.getElementById('log').append(p);
+    const s = getComputedStyle(p);
+    const v = prop === 'font-size' ? s.fontSize : prop === 'color' ? s.color : s.backgroundColor;
+    p.remove();
+    return v;
+  };
+  const theme = document.body.classList.contains('vscode-light') ? 'light' : 'dark';
+  const lines = [...document.querySelectorAll('#log .switch-line.lg-probe')];
+  const label = lines[0] && lines[0].querySelector('.switch-label');
+  const status = q('#status');
+  /* The working line's room while it retries and while it compacts, the mark put on and taken off again. */
+  const marks = {};
+  if (status) {
+    const hid = status.hidden;
+    status.hidden = false;
+    status.setAttribute('data-retry-note', '');
+    marks.retry = cs(status).marginTop;
+    marks.retryAfterUser = !!(status.previousElementSibling && status.previousElementSibling.matches('.msg.user'));
+    status.removeAttribute('data-retry-note');
+    status.setAttribute('data-compacting', '');
+    marks.compacting = cs(status).marginTop;
+    status.removeAttribute('data-compacting');
+    marks.plain = cs(status).marginTop;
+    status.hidden = hid;
+  }
+  const err = q('#log .lg-err'), way = err && err.querySelector('.error-way');
+  const hook = q('#log .lg-hook'), sign = hook && hook.querySelector('.codicon'), title = hook && hook.querySelector('.blocked-title');
+  const titleLine = title ? title.getClientRects()[0] : null;
+  const bar = q('#worktreeBar'), open = bar && bar.querySelector('.worktree-open'), name = bar && bar.querySelector('.worktree-name');
+  const barParent = bar && bar.parentElement;
+  return {
+    theme,
+    switch: lines.length === 2 ? { line1: box(lines[0]), line2: box(lines[1]), label: box(label), marginTop: cs(lines[0]).marginTop,
+      color: cs(label).color, quiet: probe('color', 'var(--at-ink-quiet)'), ink: probe('color', 'var(--at-fg)') } : null,
+    bg: cs(q('#log .lg-bg')) && cs(q('#log .lg-bg')).paddingBottom, other: cs(q('#log .lg-other')) && cs(q('#log .lg-other')).paddingBottom,
+    marks,
+    err: err ? { marginTop: cs(err).marginTop, fontSize: cs(way).fontSize, wantSize: probe('font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)'),
+      padding: cs(way).padding, bg: cs(way).backgroundColor, secondary: probe('background-color', 'var(--vscode-button-secondaryBackground)'), height: box(way).height } : null,
+    cmp: cs(q('#log .lg-cmp')) && cs(q('#log .lg-cmp')).marginTop,
+    hook: hook ? { padTop: cs(hook).paddingTop, title: title ? title.getBoundingClientRect().top - hook.getBoundingClientRect().top : null,
+      signMid: sign ? (sign.getBoundingClientRect().top + sign.getBoundingClientRect().bottom) / 2 : null,
+      titleMid: titleLine ? (titleLine.top + titleLine.bottom) / 2 : null } : null,
+    bar: bar && !bar.hidden ? { box: box(bar), parent: box(barParent), radius: cs(bar).borderTopLeftRadius, edge: cs(bar).borderTopWidth,
+      open: box(open), openWeight: cs(open).fontWeight, openEdge: cs(open).borderTopWidth, nameFont: cs(name).fontFamily,
+      mono: probe('font-size', '1px') && getComputedStyle(document.body).getPropertyValue('--mono').trim() } : null,
+  };
+}
+
+function lgClear() {
+  for (const e of document.querySelectorAll('#log .lg-probe')) e.remove();
+  const bar = document.getElementById('worktreeBar');
+  if (bar && bar.dataset.lgWas !== undefined) { bar.replaceChildren(); bar.hidden = bar.dataset.lgWas === 'hidden'; delete bar.dataset.lgWas; }
+  return true;
+}
+
+/* In the page: the grey lines of the log, and what shows over the message box. */
+function lgCopied() {
+  const lines = [...document.querySelectorAll('#log .notice.level-local')].map((e) => e.textContent.replace(/\s+/g, ' ').trim());
+  const notes = [...document.querySelectorAll('#note, .note, #notice')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()).filter(Boolean);
+  return { lines, notes };
+}
+
+/* t: { page, call, check, shot, until } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  await theme(THEMES[0][0]);
+  const c = await common.open(t, 'log-gaps');
+  if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+  const px = (v) => parseFloat(v);
+  try {
+    await c.send('Reply with the single word READY');
+    check(!!(await c.ended('READY')), 'the stand-in answers a first message', await c.state().catch(() => null));
+
+    // LG1. /copy leaves a grey line in the log, each time.
+    await c.send('/copy');
+    const one = await until(async () => { const r = await c.f.evaluate(lgCopied).catch(() => null); return r && r.lines.some((l) => l.includes(COPIED)) ? r : null; }, 15000, 200);
+    check(!!one && one.notes.every((n) => !n.includes('Copied to clipboard')), `/copy leaves "${COPIED}" as a grey line in the log and nothing over the message box`, one || await c.f.evaluate(lgCopied).catch(() => null));
+    await c.send('/copy');
+    const two = await until(async () => { const r = await c.f.evaluate(lgCopied).catch(() => null); return r && r.lines.filter((l) => l.includes(COPIED)).length === 2 ? r : null; }, 15000, 200);
+    check(!!two, 'a second /copy leaves a second line', two || await c.f.evaluate(lgCopied).catch(() => null));
+    const copied = await call('return vscode.env.clipboard.readText();');
+    check(copied === 'READY', `the clipboard holds the reply (${JSON.stringify(copied)})`, copied);
+
+    for (const [name, tag] of THEMES) {
+      await theme(name);
+      await until(async () => ((await c.f.evaluate(() => document.body.classList.contains('vscode-light')).catch(() => null)) === (tag === 'light') ? true : null), 20000, 200);
+      await c.f.evaluate(lgBuild);
+      await pointerAway(page, c.f, until);
+      const r = await c.f.evaluate(lgRead);
+      // LG2. The switched-model line.
+      const s = r.switch;
+      if (check(!!s, `${tag}: the two switched-model lines are in the log`, r)) {
+        check(s.marginTop === '2px' && near(s.line1.height, 34) && near(s.label.height, 26), `${tag}: the line stands 2px further down, 34px high, its cut words a button 26px high (${s.line1.height}px, ${s.label.height}px)`, s);
+        check(near(s.line2.top - s.line1.bottom, 4), `${tag}: two such lines are 4px apart (${(s.line2.top - s.line1.bottom).toFixed(1)}px)`, s);
+        check(s.color === s.quiet, `${tag}: away from the pointer the words are in the quiet ink ${s.quiet} (${s.color})`, s);
+        await c.f.hover('#log .switch-line.lg-probe .switch-label');
+        const h = await c.f.evaluate(lgRead);
+        check(!!h.switch && h.switch.color === h.switch.ink && h.switch.ink !== h.switch.quiet, `${tag}: under the pointer they light to the chat's ink ${h.switch && h.switch.ink} (${h.switch && h.switch.color})`, h.switch);
+        await pointerAway(page, c.f, until);
+      }
+      // LG3. A background command and another call.
+      check(r.bg === '5px' && r.other === '20px', `${tag}: a background command keeps 5px under its box before a reply (${r.bg}), another call 20px (${r.other})`, r);
+      // LG4. The working line.
+      check(r.marks.retryAfterUser && r.marks.retry === '10.5px' && r.marks.compacting === '11px' && r.marks.plain === '4px',
+        `${tag}: the working line stands 10.5px under your message while it retries (${r.marks.retry}), 11px while it compacts (${r.marks.compacting}), 4px otherwise (${r.marks.plain})`, r.marks);
+      // LG5. A failed reply and Try again.
+      const e = r.err;
+      if (check(!!e, `${tag}: the failed reply is in the log`, r)) {
+        check(e.marginTop === '9.5px', `${tag}: a failed reply stands 9.5px under your message (${e.marginTop})`, e);
+        check(e.fontSize === e.wantSize && e.padding === '0px 8px', `${tag}: Try again is ${e.wantSize} (${e.fontSize}) with no room over and under its words (${e.padding})`, e);
+        if (tag === 'light') check(e.bg === e.secondary && e.bg === 'rgb(234, 234, 234)', `light: Try again is on the secondary button's ground rgb(234, 234, 234) (${e.bg}, the theme's ${e.secondary})`, e);
+        else check(e.bg === 'rgba(0, 0, 0, 0)', `dark: Try again has no ground of its own (${e.bg})`, e);
+      }
+      // LG6. A finished compaction's line.
+      check(r.cmp === '6.5px', `${tag}: a finished compaction's line stands 6.5px under your message (${r.cmp})`, r);
+      // LG7. A hook's block.
+      const k = r.hook;
+      if (check(!!k, `${tag}: the hook's block is in the log`, r)) {
+        check(k.padTop === '5px' && near(k.signMid, k.titleMid), `${tag}: the block has 5px over its title, the warning sign centred on the title's line (${k.signMid}, ${k.titleMid})`, k);
+      }
+      // LG8. The worktree bar.
+      const b = r.bar;
+      if (check(!!b, `${tag}: the worktree bar shows`, r)) {
+        check(near(b.box.left - b.parent.left, 16) && near(b.parent.right - b.box.right, 16) && near(b.box.height, 36) && b.radius === '12px' && b.edge === '1px',
+          `${tag}: the worktree bar is a card 16px in from each side, 36px high, 1px edge, 12px corners (${b.box.left - b.parent.left}, ${b.parent.right - b.box.right}, ${b.box.height}, ${b.radius}, ${b.edge})`, b);
+        check(near(b.open.height, 24) && px(b.openWeight) === 500 && b.openEdge === '1px' && !!b.mono && b.nameFont.includes(b.mono.split(',')[0].replace(/["']/g, '').trim()),
+          `${tag}: Open is a bordered button 24px high at weight 500 (${b.open.height}px, ${b.openWeight}); the tree's name in code type (${b.nameFont})`, b);
+      }
+      const look = { features: ['claude-log-gaps'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)": your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
+      await shot(tag === 'dark' ? 'claude-log-gaps-01-dark' : 'claude-log-gaps-02-light', look);
+      await c.f.evaluate(lgClear);
+    }
+  } finally {
+    await c.f.evaluate(lgClear).catch(() => {});
+    await pointerAway(page, c.f, until).catch(() => {});
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, lgBuild, lgRead, lgClear };

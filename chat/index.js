@@ -108,7 +108,7 @@ const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./s
 const editorAttachments = require('./src/host/editor-attachments');
 const chatFonts = require('./src/ui/chat-fonts');
 const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
-const { copyPick, exportPath } = require('./src/host/transcript');
+const { copyPick, copiedLine, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
 const PAGE = require('./media/chat.js');
 const { createSelectionTracker } = require('./src/host/selection');
@@ -1114,7 +1114,9 @@ function start(context, log, gate, channel, core) {
         if (name === 'copy') {
           const pick = copyPick(chat.state.items, text, { perMessage: (conv.engine || 'opencode') === 'claude' });
           if (pick.text === undefined) { chat.post({ type: 'note', text: pick.notice }); return false; }
-          return Promise.resolve(vscode.env.clipboard.writeText(pick.text)).then(() => { chat.post({ type: 'note', text: pick.notice }); return true; });
+          /* A Claude Code conversation says it in the log, a grey line as the panel leaves one each time. */
+          const said = () => ((conv.engine || 'opencode') === 'claude' ? chat.dispatch(copiedLine(pick.notice)) : chat.post({ type: 'note', text: pick.notice }));
+          return Promise.resolve(vscode.env.clipboard.writeText(pick.text)).then(() => { said(); return true; });
         }
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;

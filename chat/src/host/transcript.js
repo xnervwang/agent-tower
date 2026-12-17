@@ -8,6 +8,7 @@
  * which the program does not run for a chat page.
  *   replies(items)               each turn's reply, oldest first: its text that is not narration between calls
  *   nthReply(items, n)           the n-th latest (1 for the latest), or ''
+ *   copiedLine(notice)           the grey line /copy leaves in a Claude Code conversation's log, an `other` event
  *   copyPick(items, arg, { perMessage })  what /copy [N] copies and says, as Claude Code's: { text, notice } or
  *                                { notice }; `perMessage` counts each reply text by itself, as Claude Code counts its
  *                                messages (the latest 20), else each turn's reply
@@ -52,6 +53,14 @@ function copyPick(items, arg, { perMessage = false } = {}) {
   return { text, notice: `Copied to clipboard (${text.length} characters, ${lines} ${lines === 1 ? 'line' : 'lines'})` };
 }
 
+/* The line /copy leaves in a Claude Code conversation's log, as the panel leaves one each time: the event of a command
+   the program ran itself (kind 'localCommand', drawn as a grey line), saying `notice`. Each has an id of its own. */
+let copiedSeq = 0;
+function copiedLine(notice, at = Date.now()) {
+  const text = String(notice || '').slice(0, 300);
+  return { type: 'other', kind: 'localCommand', id: `copied-${at}-${++copiedSeq}`, title: text, text, status: 'done', at };
+}
+
 function exportPath(name, folder) {
   const n = String(name || '').trim().replace(/^["']|["']$/g, '');
   if (!n || !folder) return '';
@@ -59,4 +68,4 @@ function exportPath(name, folder) {
   return path.extname(file) ? file : `${file}.md`;
 }
 
-module.exports = { replies, nthReply, copyPick, exportPath };
+module.exports = { replies, nthReply, copyPick, copiedLine, exportPath };

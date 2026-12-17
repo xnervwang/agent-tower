@@ -12050,6 +12050,7 @@
          nothing of them under the conversation. */
       const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
       statusEl.hidden = !asked;
+      statusEl.removeAttribute('data-compacting');
       if (RN) { RN.speech(retrySaid, null); RN.paint(statusEl, null, 0); }
       if (asked) {
         statusEl.className = 'waiting';
@@ -12069,6 +12070,7 @@
     statusEl.hidden = head.status === 'waiting' && !r;
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
+      statusEl.removeAttribute('data-compacting');
       statusEl.className = 'waiting';
       statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
     } else {
@@ -12104,6 +12106,8 @@
       /* While the conversation is compacted, the Claude Code panel's new look says so. */
       const compacting = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running');
       const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;
+      /* The line stands further under the message it follows while it says so (claude-log-gaps.css). */
+      if (statusEl.hasAttribute('data-compacting') !== !!compacting) statusEl.toggleAttribute('data-compacting', !!compacting);
       /* While Claude Code thinks without showing it, the panel adds "thinking · N tokens" after the time. */
       const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';
       paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);

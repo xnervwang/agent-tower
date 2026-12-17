@@ -1,0 +1,109 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Rows of a Claude Code page's log placed as the Claude Code panel's new look places them (chat/media/claude-log-gaps.css),
+ * the line /copy leaves in its log (chat/src/host/transcript.js copiedLine), and what executeCode says when the Jupyter
+ * extension cannot be asked (chat/src/host/claude-ide.js).
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ ok, bad, eq, root }) => {
+  const { STYLES } = require(path.join(root, 'chat', 'src', 'ui', 'page-files'));
+  const order = STYLES.map((e) => e[1]);
+  const at = (f) => order.indexOf(f);
+  const gaps = at('claude-log-gaps.css');
+  if (gaps < 0) bad('the page loads claude-log-gaps.css');
+  else {
+    eq(['chat.css', 'switch-line.css', 'retry-note.css'].filter((f) => !(at(f) >= 0 && at(f) < gaps)), [],
+      'claude-log-gaps.css comes after the sheets whose rules for these rows it changes');
+  }
+
+  const css = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
+  /* The declarations of the first rule whose selector is `sel` exactly, as { property: value }. */
+  const rule = (sel) => {
+    const re = /([^{}]+)\{([^{}]*)\}/g;
+    for (let m; (m = re.exec(css));) {
+      if (m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim() !== sel) continue;
+      const out = {};
+      for (const d of m[2].split(';')) {
+        const i = d.indexOf(':');
+        if (i > 0) out[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+      }
+      return out;
+    }
+    return null;
+  };
+  const has = (sel, want, what) => {
+    const got = rule(sel) || {};
+    const off = Object.keys(want).filter((k) => got[k] !== want[k]);
+    eq(off.map((k) => `${k}: ${got[k]}`), [], what);
+  };
+  has('body:not([data-agent="Codex"]) .switch-line', { 'margin-top': '2px' },
+    'the switched-model line stands 2px further under the row above, as in the panel\'s message box');
+  has('body:not([data-agent="Codex"]) .switch-line:has(+ .switch-line)', { 'margin-bottom': '2px' },
+    'and two such lines in a row stay 4px apart');
+  has('body:not([data-agent="Codex"]) .switch-label.openable', { 'padding-block': '4px', 'margin-block': '-4px' },
+    'its words cut short are a button 26px high that does not make the line taller');
+  has('body:not([data-agent="Codex"]) .switch-label.openable:hover', { color: 'var(--at-fg)' },
+    'and they light to the chat\'s ink under the pointer');
+  has('body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]', { 'padding-bottom': '5px' },
+    'a command in the background keeps 5px under its box before a reply');
+  has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '10.5px' },
+    'the retry line stands further under your message');
+  has('body:not([data-agent="Codex"]) #log > #status[data-compacting]', { 'margin-top': '11px' },
+    'so does the Compacting line');
+  has('body:not([data-agent="Codex"]) #log > .msg.user + .notice.turn-error.tl', { 'margin-top': '9.5px' },
+    'so does a failed reply');
+  has('body:not([data-agent="Codex"]) #log > .msg.user + .compaction', { 'margin-top': '6.5px' },
+    'so does a finished compaction\'s line');
+  has('body:not([data-agent="Codex"]) .turn-error .error-way', { padding: '0 8px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
+    'Try again is at 12/13 of the chat\'s size with no room over and under its words');
+  has('body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
+    'and on the secondary button\'s ground in a light theme');
+  has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px' }, 'a hook\'s block has its title 7px under its top');
+  has('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon', { 'align-self': 'flex-start' },
+    'its warning sign stands on the title\'s line');
+  has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '4px 16px', 'border-radius': '12px', 'min-height': '36px' },
+    'the worktree bar is a card 16px in from each side with 12px corners');
+  has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500' },
+    'its Open is a button 24px high');
+  if (/data-agent="Codex"\]\)?\s*[^{]*\{/.test(css.replace(/body:not\(\[data-agent="Codex"\]\)|body\.vscode-light:not\(\[data-agent="Codex"\]\)/g, '')))
+    bad('every rule of claude-log-gaps.css leaves a Codex page out');
+  else ok('every rule of claude-log-gaps.css leaves a Codex page out');
+
+  /* The page marks the working line while it says Compacting…, and clears the mark when the line says anything else. */
+  const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+  eq((page.match(/statusEl\.removeAttribute\('data-compacting'\)/g) || []).length, 2, 'the waiting lines clear the Compacting mark');
+  if (/toggleAttribute\('data-compacting', !!compacting\)/.test(page)) ok('the working line is marked while it compacts');
+  else bad('the working line is marked while it compacts');
+
+  const { copiedLine, copyPick } = require(path.join(root, 'chat', 'src', 'host', 'transcript'));
+  const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model'));
+  const pick = copyPick([{ kind: 'text', text: 'two\nlines', turn: 't1' }], '', { perMessage: true });
+  const a = copiedLine(pick.notice, 1000);
+  const b = copiedLine(pick.notice, 1000);
+  eq({ type: a.type, kind: a.kind, title: a.title, status: a.status }, { type: 'other', kind: 'localCommand', title: 'Copied to clipboard (9 characters, 2 lines)', status: 'done' },
+    '/copy leaves the line of a command the program ran itself, saying what it copied');
+  if (a.id !== b.id) ok('each /copy line has an id of its own');
+  else bad('each /copy line has an id of its own');
+  let s = vm.initialState ? vm.initialState({ engine: 'claude' }) : null;
+  if (s) {
+    s = vm.reduce(s, a);
+    s = vm.reduce(s, b);
+    const lines = s.items.filter((it) => it.kind === 'other' && it.otherKind === 'localCommand');
+    eq(lines.map((it) => it.title), ['Copied to clipboard (9 characters, 2 lines)', 'Copied to clipboard (9 characters, 2 lines)'],
+      'two /copy runs leave two grey lines in the log');
+    const O = require(path.join(root, 'chat', 'media', 'agent-own.js'));
+    eq(O.otherStyle(lines[0]), 'line', 'drawn as the grey line of a command the program ran itself');
+  } else bad('the view model has an initial state');
+
+  const ide = require(path.join(root, 'chat', 'src', 'host', 'claude-ide.js'));
+  const vscode = { window: { activeNotebookEditor: { notebook: { uri: 'nb' } } } };
+  const r = await ide.executeCode(vscode, 'print(1)', { removals: { current: Promise.resolve() }, jupyter: () => Promise.reject(new Error('not installed')) });
+  eq(r.content[0].text, 'Unable to request Jupyter extension API. It is either not installed or not activated.',
+    'executeCode says what the Claude Code panel says when the Jupyter extension cannot be asked');
+};
