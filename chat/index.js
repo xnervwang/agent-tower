@@ -910,6 +910,14 @@ function start(context, log, gate, channel, core) {
       try { deliverHere(id, m.text, m.extra); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
     }
   };
+  /* A message sent from the history page of a conversation the Agent Tower background process had, which that process
+     let go of before it took the message (src/host/held-page.js later): sent here at once where the conversation is
+     open here already, or else kept with the messages a closed window kept (src/host/unsent.js), which its tab sends
+     once it opens the conversation (reopened below). */
+  const sendLater = (id, text, extra) => {
+    if (manager.has(id)) { resendUnsent(id, [{ text, extra: extra || {} }]); return; }
+    unsent.save(id, [...unsent.take(id), { text, extra: extra || {} }]);
+  };
 
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
      open. The @ list puts first the file editor the selection tracker saw last, which is the one in front while the chat
@@ -2334,7 +2342,8 @@ function start(context, log, gate, channel, core) {
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     ...(hostLetGo ? { watchBackground: (id, on) => hostLetGo.watch(id, on), backgroundHistory: (id) => hostLetGo.history(id),
-      backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params) } : {}),
+      backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params), backgroundAct: (id, method, params) => hostLetGo.act(id, method, params),
+      backgroundTakes: (id) => hostLetGo.takes(id), backgroundLater: (id, text, extra) => sendLater(id, text, extra) } : {}),
     engineOf: (id) => backend.engineOf(id),
     /* A tab that found no OpenCode, or one too old that the path setting does not name, offers to download it, where a
        download is published; the download then opens it (refound()), and the page leaves out the sentence that names
