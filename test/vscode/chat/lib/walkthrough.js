@@ -79,8 +79,15 @@ async function run(t) {
   await page.mouse.move(2, 450);
   await shot('walkthrough-00-beside', { part: EDITOR, features: ['walkthrough-room'],
     expect: 'The editor area split into two groups side by side, each with a visible width: on one side a chat tab (a conversation page of Agent Tower) still on the screen, on the other a Welcome tab with the walkthrough "Get started with Agent Tower" and its four steps, the first one, "Your AI coding partners", open. Neither group fills the whole editor area. A step\'s picture may be left out in the walkthrough\'s group, as VS Code leaves it out in a group this narrow.' });
-  /* The test widens the walkthrough's group to read its pictures, as a double click on its tab does. */
-  await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizeEditorGroup"); return true;').catch(() => {});
+  /* The test widens the walkthrough's group to read its pictures, as a double click on its tab does: a click on its tab
+     makes it the active group (the chat page may have taken the focus meanwhile), then Toggle Maximize Editor Group. */
+  const maximized = async () => { const g = await groups(); return g.length === 1 && g[0].welcome && g[0].width > 950 ? g : null; };
+  for (let i = 0; i < 4 && !(await maximized()); i++) {
+    await page.locator('.part.editor .tab[aria-label^="Welcome"]').first().click({ timeout: 5000 }).catch(() => {});
+    await sleep(300);
+    await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizeEditorGroup"); return true;').catch(() => {});
+    await until(maximized, 3000);
+  }
   check(shown.map((s) => s.title).join(' | ') === TITLES.join(' | '),
     'Open Walkthrough shows the four steps of Get started with Agent Tower, the first one introducing the agents', shown.map((s) => s.title));
   const first = shown[0] || {};
