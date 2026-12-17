@@ -1482,6 +1482,13 @@ body[data-agent="Codex"] #log > .permission.cx-rail-by:not(.settled),
 body[data-agent="Codex"] #log > .question.cx-rail-by:not(.settled) {
   --ask-w: min(var(--dock), 100%);
 }
+/* A question of Codex's own waiting right above the message box (chat.js ccAskCard, dockAsk) is exactly as wide as
+   the box, as Codex's question in its box's place is: the width above reaches into the log's right padding, which the
+   box has none of, and would run the card past the page's right side. chat.css says the same for the tabbed card of a
+   Claude Code page; this card has no cc-tabs. */
+body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
+  width: 100%;
+}
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);
 }

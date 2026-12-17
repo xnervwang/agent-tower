@@ -6,11 +6,13 @@
 /*
  * cx-railcard: the rail on the right of a Codex page (top, previous, the list's handle, next, bottom) beside an open
  * request that waits right above the message box, for test/vscode/chat/run.js on the stand-in app-server
- * (lib/cx-timeline-rows.js): a command's approval, a change to a file's, an MCP server's form and Codex's suggestion
- * of settings, each with the page in a tab 1084 and 541 pixels wide and in the secondary side bar 346 and 262 wide.
- * The rail stays on the log's part of the page over the request, as the rail beside Codex's own page stays over
- * Codex's message box with the approval in its place: no button of the card (its fold button, its counts, its ×) is
- * under the rail, and the point in the middle of each is the button's own (document.elementFromPoint).
+ * (lib/cx-timeline-rows.js): a command's approval, a change to a file's, an MCP server's form, Codex's suggestion of
+ * settings and a question of Codex's own (in the message box's place), each with the page in a tab 1084 and 541
+ * pixels wide and in the secondary side bar 346 and 262 wide. The rail stays on the log's part of the page over the
+ * request, as the rail beside Codex's own page stays over Codex's message box with the approval in its place: no
+ * button of the card (its fold button, its counts, its ×) is under the rail, and the point in the middle of each is the
+ * button's own (document.elementFromPoint). A card in the message box's place is as wide as the box, as Codex's
+ * question in its box's place is, and no button of any card runs past the page's sides.
  */
 const cx = require('./cx-timeline-rows');
 const { sideLeftAsFound } = require('./editor-room');
@@ -32,6 +34,9 @@ const EDIT_CHOICES = [
 ];
 const BEFORE = 'const RATE = 0.05;\nfunction monthly(total) {\n  return total / 12;\n}\nmodule.exports = { monthly };\n';
 const AFTER = 'const RATE = 0.05;\nconst MONTHS = 12;\nfunction monthly(total) {\n  return total / MONTHS;\n}\nfunction yearly(total) { return total; }\nmodule.exports = { monthly, yearly };\n';
+const ASK = 'Which date format should the report use?';
+const ASK_SCHEMA = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
+  oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
 const settingsSchema = () => ({
   type: 'object', required: ['scope', 'reasoning_effort', 'max_concurrent_subagents'],
   properties: {
@@ -41,7 +46,7 @@ const settingsSchema = () => ({
   },
 });
 
-/* The four requests, each the last event of a turn of two messages of yours, so that the rail shows. */
+/* The five requests, each the last event of a turn of two messages of yours, so that the rail shows. */
 function casesOf(file) {
   return [
     { name: 'command', ask: { type: 'permission', requestId: 'rc-cmd', toolId: 'rcc1',
@@ -54,6 +59,7 @@ function casesOf(file) {
       schema: { type: 'object', required: ['month'], properties: { month: { type: 'string', title: 'Month', enum: ['April', 'May', 'June'] } } } } },
     { name: 'settings', ask: { type: 'question', requestId: 'rc-set', server: 'codex_settings',
       message: 'Update my settings?\n\nReasoning effort · medium → high\nSubagent limit · 2 → 6', schema: settingsSchema() } },
+    { name: 'question', ask: { type: 'question', requestId: 'rc-ask', message: ASK, schema: ASK_SCHEMA, source: 'requestUserInput', toolId: 'rc-ask-call', blocking: true } },
   ];
 }
 
@@ -97,12 +103,16 @@ function readRailCard() {
   });
   const fold = card.querySelector('.perm-fold, .q-card-fold');
   const log = document.getElementById('log');
+  const dock = document.getElementById('dock');
   return {
     page: { width: innerWidth, height: innerHeight }, where: card.parentElement ? card.parentElement.id || named(card.parentElement) : '',
     cls: card.className, by: card.classList.contains('cx-rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
+    dock: dock ? box(dock) : null,
     railButtons: railOn ? [...rail.querySelectorAll('.rail-btn')].filter(shownEl).map((b) => ({ id: b.id, ...box(b) })) : [],
     overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
     under: parts.filter((p) => p.underRail || !p.own), parts: parts.length,
+    /* The card's buttons that run past the page's left or right side, cut off where the page ends. */
+    past: parts.filter((p) => p.box.left < -0.5 || p.box.right > innerWidth + 0.5).map((p) => ({ what: p.what, text: p.text, box: p.box })),
   };
 }
 
@@ -132,6 +142,11 @@ async function run(t) {
       check(!r.under.length, `${at}: no button of the card is under the rail, and the middle of each is the button's own`, { under: r.under, card: r.card, rail: r.rail });
       if (r.fold) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
       check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
+      if (r.where === 'dock') {
+        check(!!r.dock && Math.abs(r.card.left - r.dock.left) <= 0.5 && Math.abs(r.card.right - r.dock.right) <= 0.5,
+          `${at}: the card in the message box's place is as wide as the box, its right side at the box's`, { card: r.card, dock: r.dock, page: r.page });
+      }
+      check(!r.past.length, `${at}: no button of the card runs past the page's sides`, { past: r.past, card: r.card, page: r.page });
       if (where === 'tab' && width === TAB_WIDTHS[0] && c.name === 'edit') {
         await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
           expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and right above the message box the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
@@ -230,7 +245,7 @@ async function run(t) {
       }
     }
     console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
-      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
+      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, past: x.r && x.r.past, under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {
     await single();
     await cx.dropStandIn(call);
