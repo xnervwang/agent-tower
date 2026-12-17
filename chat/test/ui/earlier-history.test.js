@@ -305,18 +305,18 @@ test('the page keeps the row being read in place and moves the bookmarks with th
   assert.match(PAGE, /if \(n === earlierEl \|\| !shown\(n\)\) continue;/, 'the button is not a row of a reply');
 });
 
-test('the button is drawn as Claude Code\'s panel draws it: the input\'s background, a faint edge, centred, with its line under it', () => {
+test('the button is drawn as Claude Code\'s panel draws it in its new look: a quiet button, a faint edge, centred, with its line under it', () => {
   /* Each selector's first rule: the themes' rules after it start with body. */
   const rules = Object.fromEntries([...CSS.matchAll(/(?:^|\n)(\.earlier[\w-]*[^{]*|#log\.holding\s*)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2]]));
   assert.match(rules['.earlier'], /display: grid;\n  justify-items: center;/);
   assert.match(rules['.earlier'], /padding: 2px 0 12px;/);
   assert.match(rules['.earlier'], /overflow-anchor: none;/);
   const btn = rules['.earlier-btn'];
-  for (const d of ['padding: 6px 8px;', 'border: 1px solid #ffffff1a;', 'border-radius: 2px;', 'background-color: var(--vscode-input-background);',
-    'color: var(--vscode-foreground);', 'font-size: var(--vscode-chat-font-size, 13px);', 'font-weight: 500;', 'line-height: normal;']) assert.ok(btn.includes(d), d);
-  assert.match(CSS, /body\.vscode-light \.earlier-btn \{\n  border-color: #00000012;\n\}/);
-  assert.match(CSS, /body\.vscode-high-contrast \.earlier-btn,\nbody\.vscode-high-contrast-light \.earlier-btn \{\n  border-color: var\(--vscode-contrastBorder\);\n\}/);
-  assert.match(rules['.earlier-btn:not(:disabled):hover'], /filter: brightness\(1\.1\);/);
+  for (const d of ['min-height: 26px;', 'padding: 3px 10px;', 'border: 1px solid var(--at-quiet-button-border);', 'border-radius: 4px;',
+    'background-color: var(--at-quiet-button-fill);', 'color: var(--at-quiet-button-text);', 'font-size: var(--vscode-chat-font-size, 13px);',
+    'font-weight: 400;', 'line-height: normal;']) assert.ok(btn.includes(d), d);
+  assert.match(rules['.earlier-btn:not(:disabled):hover'], /background-image: linear-gradient\(color-mix\(in srgb, var\(--at-fill-control\) 50%, transparent\)/);
+  assert.match(CSS, /body\.vscode-high-contrast \.earlier-btn:not\(:disabled\):hover \{\n  border-color: var\(--vscode-focusBorder\);\n\}/);
   assert.match(rules['.earlier-note'], /padding: 3px 14px 0;/);
   assert.match(rules['#log.holding'], /overflow-anchor: none;/);
 });

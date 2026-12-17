@@ -534,8 +534,9 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 
-/* The top of a long conversation's log: Show older messages, a button as Claude Code's panel draws it (the input's
-   background, a faint edge, centred), and the line that says what became of the older messages. */
+/* The top of a long conversation's log: Show older messages, a quiet button as Claude Code's panel draws it in its new
+   look (the theme's secondary button, or a faint edge alone), centred, and the line that says what became of the older
+   messages. */
 .earlier[hidden] {
   display: none;
 }
@@ -551,30 +552,23 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: block;
   width: auto;
   box-sizing: border-box;
-  padding: 6px 8px;
-  border: 1px solid #ffffff1a;
-  border-radius: 2px;
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-foreground);
-  font-family: var(--vscode-chat-font-family, inherit);
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid var(--at-quiet-button-border);
+  border-radius: 4px;
+  background-color: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
+  font-family: inherit;
   font-size: var(--vscode-chat-font-size, 13px);
-  font-weight: 500;
+  font-weight: 400;
   line-height: normal;
   cursor: pointer;
 }
-body.vscode-light .earlier-btn {
-  border-color: #00000012;
-}
-body.vscode-high-contrast .earlier-btn,
-body.vscode-high-contrast-light .earlier-btn {
-  border-color: var(--vscode-contrastBorder);
-}
 .earlier-btn:not(:disabled):hover {
-  filter: brightness(1.1);
+  background-image: linear-gradient(color-mix(in srgb, var(--at-fill-control) 50%, transparent), color-mix(in srgb, var(--at-fill-control) 50%, transparent));
 }
-body.vscode-light .earlier-btn:not(:disabled):hover,
-body.vscode-high-contrast-light .earlier-btn:not(:disabled):hover {
-  filter: brightness(.95);
+body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
+  border-color: var(--vscode-focusBorder);
 }
 .earlier-note {
   padding: 3px 14px 0;
