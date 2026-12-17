@@ -5904,7 +5904,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const changed = ccEarlier.unchanged(seeded.files);
       check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
       await page.mouse.move(5, 5);
-      await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with five Claude Code conversations of the project. ${titles.pinned} is under Pinned with the pin mark; a group named ${seeded.group} holds ${titles.grouped}; ${titles.coloured} has its title in red; ${titles.renamed} shows that title, not its first prompt; ${titles.archived} is not among the open rows (it is under Archived).` }, sidebarBox());
+      await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with five Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
     });
     await shut();
   }
