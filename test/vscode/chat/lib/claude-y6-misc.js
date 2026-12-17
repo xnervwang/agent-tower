@@ -178,7 +178,7 @@ async function run(t) {
         console.log(`  note  run as a command from the side bar's message box, Back to the Editor ${(await until(back, 5000)) ? 'does' : 'does not'} put the focus in the editor`);
       }
       await shot('claude-y6-misc-02-side-esc', { features: ['claude-y6-misc'],
-        expect: 'The VS Code window with claude-y6-misc.txt open in the editor, its cursor blinking in the editor, and the secondary side bar showing a Claude Code chat page whose title bar has a history button, a + and a close button.',
+        expect: 'The VS Code window with claude-y6-misc.txt open in an editor, its cursor on line 1 there, and the secondary side bar titled Agent Tower Chat showing a new Claude Code chat page (the wordmark and an empty message box); where the side bar is narrow its title bar shows its close button and the ... menu, which holds the history button and the +.',
         avoid: 'No focus ring on the side bar\'s message box; the editor is not dimmed as unfocused.' });
     }
   } finally {
