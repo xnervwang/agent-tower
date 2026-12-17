@@ -2954,7 +2954,9 @@
     if (ok) {
       entry.summary.dataset.path = f.path;
       if (f.line) entry.summary.dataset.line = String(f.line); else delete entry.summary.dataset.line;
-      entry.summary.title = `Open ${f.path}${f.line ? ` at line ${f.line}` : ''}`;
+      /* Its hover as the Claude Code panel gives it (FL.tipOf; entry.planFile: a row of the plan file, ownRow). */
+      const tip = FL ? FL.tipOf(AGENT, entry.item.name, f, entry.planFile === true) : `Open ${f.path}${f.line ? ` at line ${f.line}` : ''}`;
+      if (entry.summary.title !== tip || !entry.summary.hasAttribute('title')) entry.summary.title = tip;
     } else {
       delete entry.summary.dataset.path;
       delete entry.summary.dataset.line;
@@ -6908,6 +6910,7 @@
         /* That code is not written again in the output (showOutput). */
         entry.exitAtEnd = code != null;
         fromSubagent(entry.from, item.subagent);
+        entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
         /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave

@@ -4582,6 +4582,10 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
+       in the folder after it, and on a row of Claude's plan file, named "plan", the plan file's whole path, in a dark
+       and a light theme, on the stand-in claude program (lib/claude-file-name-tip.js). */
+    if (!real && step('claude-file-name-tip')) await require('./lib/claude-file-name-tip').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

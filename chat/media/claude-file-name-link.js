@@ -10,6 +10,9 @@
  * A click on such a link while its file is not there says so (src/host/claude-missing-file.js). The file of any other
  * call, and every file on Codex's page, is linked only once the extension says it exists (media/chat.js
  * paintToolFile). The tests require this file; the page loads it as window.ClaudeFileNameLink before chat.js.
+ *
+ * The hover of such a link is the panel's too (tipOf): none, the folder after the name giving the rest of the path,
+ * except on the row of an Edit or a Write of Claude's plan file, named "plan", whose hover is the plan file's path.
  */
 (function (root, factory) {
   const api = factory();
@@ -25,5 +28,17 @@
     return agent !== 'Codex' && typeof name === 'string' && NAMED.has(name.toLowerCase());
   }
 
-  return { linksAlways };
+  /* The hover of the linked file `file` ({ path, line? }) on a row of call `name` on agent `agent`'s page, `planFile`
+     when the row is an Edit's or a Write's of Claude's plan file: the plan file's whole path there; '' on any other row
+     that linksAlways, for no hover, which also keeps the hover of the row the name is in off it; elsewhere what a
+     click does, "Open <path>", with the line it opens at. */
+  function tipOf(agent, name, file, planFile) {
+    const path = file && typeof file.path === 'string' ? file.path : '';
+    if (!path) return '';
+    if (agent !== 'Codex' && planFile === true) return path;
+    if (linksAlways(agent, name)) return '';
+    return `Open ${path}${file.line ? ` at line ${file.line}` : ''}`;
+  }
+
+  return { linksAlways, tipOf };
 }));
