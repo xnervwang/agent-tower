@@ -127,8 +127,11 @@ async function run(t) {
   const mark = (m, name, size, what) => check(!!m && m.svg === DRAWN[name] && (size === null || (near(m.w, size) && near(m.h, size))) && !!m.want && m.bg === m.want,
     `${what}: the panel's drawing${size === null ? '' : `, ${size}px square`}, in ${m && m.want ? m.want : 'its ink'}`, m && { svg: m.svg, w: m.w, h: m.h, bg: m.bg, want: m.want, cls: m.cls });
   /* Checks that the small arrow `m` (`what`) sits after its words as the panel places it. */
-  const placed = (m, size, what) => check(!!m && !!m.placed && near(m.placed.gap, 3) && near(m.placed.drop, dropFor(m.placed.em, size)),
-    `${what}: 3px after the words, its foot ${m && m.placed ? dropFor(m.placed.em, size) : '?'}px over their baseline (.3em of ${m && m.placed ? m.placed.em : '?'}px less half of ${size}px, and 1px)`, m && m.placed);
+  const placed = (m, size, what) => {
+    const d = m && m.placed ? dropFor(m.placed.em, size) : NaN;
+    return check(!!m && !!m.placed && near(m.placed.gap, 3) && near(m.placed.drop, d),
+      `${what}: 3px after the words, its foot ${d >= 0 ? `${d}px over` : `${-d}px under`} their baseline (.3em of ${m && m.placed ? m.placed.em : '?'}px less half of ${size}px, and 1px up)`, m && m.placed);
+  };
   /* Runs `each(name, kind)` in the three themes, Dark Modern last. */
   const themes = async (each) => {
     for (const [name, id, kind] of [...THEMES.slice(1), THEMES[0]]) {
@@ -199,7 +202,9 @@ async function run(t) {
       check(!!(await c.ended(WRAP.done)), 'denied, the MCP tool\'s turn ends', await c.state());
     }
 
-    // PI3. A new file's card: "N more lines" with the small arrow down.
+    // PI3. A new file's card: "N more lines" with the small arrow down. The file is not there yet, whatever an earlier
+    // step wrote.
+    fs.rmSync(path.join(folder, DIFF.CAP.list), { force: true });
     fs.mkdirSync(path.join(folder, path.dirname(DIFF.CAP.plan)), { recursive: true });
     fs.writeFileSync(path.join(folder, DIFF.CAP.plan), DIFF.CAP.planBefore);
     await c.send('[turn:claude-diff-cap] Write the list, grow the plan and fetch the page.');
