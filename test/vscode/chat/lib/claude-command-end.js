@@ -64,7 +64,8 @@ function readEnd() {
   const rect = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, width: r.width }; };
   const inFlow = (e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.position !== 'absolute' && s.position !== 'fixed'; };
   const out = {
-    bar: { log: log.clientHeight, page: innerHeight, blocks: [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) },
+    bar: { log: log.clientHeight, page: innerHeight, body: document.body.offsetHeight, blocks: [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0),
+      edge: 1 / window.devicePixelRatio > 1 ? 1 / window.devicePixelRatio : 1 },
     viewSet: parseFloat(card.style.getPropertyValue('--view')), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     takes: card.dataset.commandTakes || '', card: rect(card), box: rect(box), full: box.hasAttribute('data-full'), line: parseFloat(c.lineHeight),
     scroll: { height: box.scrollHeight, client: box.clientHeight }, text: lines.length ? lines.map((l) => l.textContent).join('\n') : box.textContent,
@@ -119,14 +120,15 @@ function overGivenRoom() {
   return out;
 }
 
-/* How far over the log the panel lets a card reach, and its button to the latest message inside its edge, which it
-   lays out among the blocks under a card even while it is hidden. */
+/* How far over the log the panel lets a card reach, and the height of its button to the latest message with its 1px
+   edge, which it lays out among the blocks under a card even while it is hidden. */
 const OVER_TOP = 35;
-const JUMP = 26;
+const JUMP = 28;
 /* The view of a request card over the message box, as the Claude Code panel's new look works it out, from what readEnd
-   reads (`bar`): the log's height and the strip over it, at most the page's, less the blocks of the bar under the log
-   and the button to the latest message. */
-const viewFrom = ({ log, page, blocks }) => Math.max(0, Math.min(log + OVER_TOP, page) - blocks - JUMP);
+   reads (`bar`): the log's height and the strip over it, at most the page's (its body's when that is more, as the panel
+   takes its root's), less the blocks of the bar under the log and the button to the latest message inside its `edge`,
+   1px or the one screen pixel a zoomed-out window draws it on. */
+const viewFrom = ({ log, page, body = 0, blocks, edge = 1 }) => Math.max(0, Math.min(log + OVER_TOP, Math.max(page, body)) - blocks - (JUMP - 2 * edge));
 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
