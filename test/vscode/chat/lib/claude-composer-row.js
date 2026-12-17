@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code page's message box and its row of buttons as the Claude Code panel's new look has them, for
- * test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js), in Dark Modern and Light Modern:
+ * test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js, with its profile), in Dark Modern and Light Modern:
  * the / button's tooltip is "Show command menu (/)"; with nothing to send, the send button is in Plan the theme's
  * accent at 18% with its arrow the accent 70% over the box's raised background, and in Accept edits the text's ink at
  * 10% (7% in a light theme) with its arrow the ink 40% over it, each unlike the orange of Manual; the mode button, with
@@ -117,7 +117,7 @@ async function run(t) {
   const log = path.join(root, 'claude-composer-row.jsonl');
   let id = '';
   try {
-    await k.standIn('Stand-in composer row', 'claude-look-sizes', log);
+    await k.standIn('Stand-in composer row', 'claude-composer-row', log);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     const c = await k.open();

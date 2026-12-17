@@ -37,6 +37,8 @@
  * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
  * to leave the request to the defaults, which it can also call (`defaults(request)` gives the response they would).
+ * A profile that exports `lifecycle: true` also has it say what becomes of each message (command_lifecycle) and take a
+ * queued one back (cancel_async_message), as the program does.
  *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
  * --version and exits at once in either case, reading nothing from its input.
@@ -239,17 +241,25 @@ function main() {
      recorded at before its turn. */
   const waiting = [];
   let running = false, ended = false;
+  /* A profile with `lifecycle: true` has the program say what becomes of each message it is sent, as the program does:
+     its init names the lifecycle and the interrupt that sends a queued message now, and each message is said to be
+     queued when it comes while a turn runs, then started, and completed or, taken back, cancelled. */
+  const lifecycle = () => !!profile && profile.lifecycle === true;
+  const said = (m, state) => { if (lifecycle() && m.uuid) out({ type: 'command_lifecycle', command_uuid: m.uuid, state, ...base() }); };
   const pump = async () => {
     running = true;
     while (waiting.length) {
       const m = waiting.shift();
-      out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION, ...base() });
+      out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
+        ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}), ...base() });
+      said(m, 'started');
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
       const recordedAt = new Date().toISOString();
       out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), timestamp: recordedAt, isReplay: true });
       keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt });
       const reply = named(textOf(m)) ? null : shortReply(textOf(m));
       if (reply === null) await play(m); else await short(reply);
+      said(m, 'completed');
     }
     running = false;
     if (ended) process.exit(0);
@@ -266,6 +276,12 @@ function main() {
     if (req.subtype === 'rename_session') { retitle(req.title); return {}; }
     if (req.subtype === 'apply_flag_settings' || req.subtype === 'set_prompt_suggestions_paused') return {};
     if (req.subtype === 'interrupt') return { still_queued: [] };
+    if (req.subtype === 'cancel_async_message' && lifecycle()) {
+      const i = waiting.findIndex((x) => x.uuid === req.message_uuid);
+      if (i < 0) return { cancelled: false };
+      said(waiting.splice(i, 1)[0], 'cancelled');
+      return { cancelled: true };
+    }
     return undefined;
   };
   const profileName = process.env.CLAUDE_STAND_IN_PROFILE || '';
@@ -287,6 +303,7 @@ function main() {
   const take = (m) => {
     record({ received: textOf(m), at: Date.now() });
     waiting.push(m);
+    if (running) said(m, 'queued');
     if (!running) pump().catch(() => process.exit(1));
   };
   /* CLAUDE_STAND_IN_TAKE_AFTER: a program that takes the messages written to it late, once that file exists, in the
