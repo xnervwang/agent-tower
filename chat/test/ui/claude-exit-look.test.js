@@ -1,0 +1,127 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The box of a program that quit on a Claude Code page (media/claude-exit-look.css), laid out as the Claude Code
+ * panel's new look lays out its error banner: the error mark 16px across 11px in from the box's edge, level with the
+ * words' first line; × in its 24px button 6px in from the box's right edge and 6px after the words, half a line of the
+ * panel's 12/13 text less 4px under the box's edge; Show logs and Troubleshooting at the panel's secondary size, in its
+ * quiet ink on a notice, underlined 2px under the words in 75% of that ink, on a line of their size 3px under Details
+ * or 7px under an open output; Details right under the words, at that size. The sheet comes after chat.css and
+ * claude-row-look.css, whose rules for the box it adds to, and only reaches a Claude Code page: an OpenCode page and a
+ * Codex page keep chat.css's.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { at: pageAt } = require('./page-order');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
+const CSS = read('claude-exit-look.css');
+const CHAT_CSS = read('chat.css');
+
+/* The parts of selector list `head` between its commas outside brackets. */
+function topLevel(head) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of head) {
+    if (ch === '(' || ch === '[') depth++;
+    if (ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  return cur.trim() ? [...out, cur] : out;
+}
+/* The rules of style sheet `css` in order, { selector, decl, at } for each selector of each rule, `decl` its
+   declarations by property and `at` the at-rule it is in ('' for none). */
+function rulesOf(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  const walk = (from, to, at) => {
+    let i = from;
+    while (i < to) {
+      const open = text.indexOf('{', i);
+      if (open < 0 || open >= to) break;
+      const head = text.slice(i, open).trim();
+      let depth = 1, j = open + 1;
+      while (j < to && depth) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
+      if (head.startsWith('@')) walk(open + 1, j - 1, head);
+      else {
+        const decl = {};
+        for (const part of text.slice(open + 1, j - 1).split(';')) {
+          const c = part.indexOf(':');
+          if (c > 0) decl[part.slice(0, c).trim()] = part.slice(c + 1).trim().replace(/\s+/g, ' ');
+        }
+        for (const selector of topLevel(head).map((s) => s.trim().replace(/\s+/g, ' '))) out.push({ selector, decl, at });
+      }
+      i = j;
+    }
+  };
+  walk(0, text.length, '');
+  return out;
+}
+const RULES = rulesOf(CSS);
+/* What the rules for `selector` in `rules` set, the later over the earlier, outside any at-rule. */
+const of = (selector, rules = RULES) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.at).map((r) => r.decl));
+const P = 'body[data-agent="Claude Code"]';
+const LINKS = `${P} .exit-acts > :is(.exit-logs, .exit-help)`;
+/* The chat's text size, the page's 13px when VS Code gives none. */
+const CHAT = 'var(--vscode-chat-font-size, 13px)';
+
+test('the sheet is loaded after chat.css and claude-row-look.css, and every rule of it is for a Claude Code page only', () => {
+  assert.ok(pageAt('claude-exit-look.css') >= 0, 'the page loads it');
+  assert.ok(pageAt('chat.css') < pageAt('claude-exit-look.css'), 'after chat.css, whose rules for the box it adds to');
+  assert.ok(pageAt('claude-row-look.css') < pageAt('claude-exit-look.css'), 'after claude-row-look.css, which places the box in the column');
+  assert.ok(pageAt('claude-look.css') < pageAt('claude-exit-look.css'), 'after claude-look.css, whose inks it takes');
+  assert.ok(RULES.length > 0);
+  assert.deepEqual(RULES.filter((r) => !r.selector.startsWith(`${P} `)).map((r) => r.selector), [], 'an OpenCode page and a Codex page keep chat.css\'s box');
+  assert.deepEqual(RULES.filter((r) => r.at).map((r) => r.selector), [], 'no rule only in some pages or widths');
+});
+
+test('the error mark is 16px across, 11px in from the box\'s edge and level with the words\' first line, the words 8px after it', () => {
+  assert.deepEqual(of(`${P} .exit-box`), { 'padding-right': '6px', 'padding-left': '11px' });
+  assert.deepEqual(of(`${P} .exit-box > .codicon-error`), { 'margin-top': '0', 'font-size': '16px' });
+  /* chat.css keeps the box's 8px between its parts, its 8px top padding and the mark's line of one 16px glyph. */
+  assert.match(CHAT_CSS, /\n\.exit-box \{[^}]*\n {2}gap: 8px;[^}]*\n {2}padding: 8px 4px 8px 12px;/);
+  assert.match(CHAT_CSS, /\n\.codicon \{\n {2}font-size: 16px;\n {2}line-height: 1;\n\}/);
+});
+
+test('× is 6px in from the box\'s right edge and 6px after the words, half a line of the panel\'s 12/13 text less 4px under the box\'s edge', () => {
+  const close = of(`${P} .exit-close`);
+  assert.deepEqual(Object.keys(close), ['margin']);
+  assert.equal(close.margin, `calc(0.7 * ${CHAT} * 12 / 13 - 12px) 0 0 -2px`);
+  /* At a 13px chat font: a line of 12px text at the box's 1.4 is 16.8px; half of it less 4px is 4.4px under the box's
+     padding edge, which is 8px over the button's place in the box's flow. */
+  const top = 0.7 * 13 * 12 / 13 - 12;
+  assert.ok(Math.abs(top - (16.8 / 2 - 4 - 8)) < 1e-9, String(top));
+  /* chat.css's button is 24px square and the box's parts are 8px apart, so the words end 8px - 2px = 6px before it. */
+  assert.match(CHAT_CSS, /\n\.exit-close \{[^}]*\n {2}width: 24px;\n {2}height: 24px;/);
+});
+
+test('Show logs and Troubleshooting at the panel\'s secondary size, in its quiet ink on a notice, underlined 2px under in 75% of it', () => {
+  const links = of(LINKS);
+  assert.equal(links['font-size'], `calc(${CHAT} * 12 / 13)`);
+  assert.equal(links.color, 'color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)))');
+  assert.equal(links['text-decoration-color'], 'color-mix(in srgb, currentColor 75%, transparent)');
+  assert.equal(links['text-underline-offset'], '2px');
+  assert.equal(of(`${P} .exit-acts > :is(.exit-logs, .exit-help):hover`).color, 'var(--cc-ink-strong, var(--at-ink-strong, var(--vscode-foreground)))');
+  /* chat.css's rule they override, which an OpenCode page keeps: the page's small size and its quiet ink. */
+  assert.match(CHAT_CSS, /\n\.exit-logs,\n\.exit-help \{[^}]*\n {2}color: var\(--at-ink-quiet, var\(--muted\)\);[^}]*\n {2}font-size: var\(--small\);/);
+});
+
+test('Details right under the words; the line of links 1.4 of its own size high, 3px under Details or 7px under an open output', () => {
+  assert.deepEqual(of(`${P} .exit-fold`), { 'margin-top': '0', 'font-size': `calc(${CHAT} * 12 / 13)` });
+  assert.deepEqual(of(`${P} .exit-acts`), { 'margin-top': '3px', 'font-size': `calc(${CHAT} * 12 / 13)` });
+  assert.deepEqual(of(`${P} .exit-detail`), { 'margin-bottom': '7px' });
+  /* The output (a pre) and the line of links (a div) are blocks one after the other, so the larger of the two margins
+     between them is the gap: 7px under an open output; with the output hidden, the links' own 3px under Details. The
+     box's line height is 1.4, which the links' line takes at their size. */
+  assert.match(CHAT_CSS, /\n\.exit-box \{[^}]*\n {2}line-height: 1\.4;/);
+  /* chat.css's spacing they replace on a Claude Code page, which an OpenCode page keeps. */
+  assert.match(CHAT_CSS, /\n\.exit-fold \{[^}]*\n {2}margin: 2px 0 0 -4px;/);
+  assert.match(CHAT_CSS, /\n\.exit-detail \{\n {2}margin: 0 0 4px;/);
+  assert.match(CHAT_CSS, /\n\.exit-acts \{\n {2}margin-top: 4px;\n\}/);
+});
