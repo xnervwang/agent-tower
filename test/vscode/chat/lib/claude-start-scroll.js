@@ -75,6 +75,14 @@ function pointerNow(sel) {
   const r = document.querySelector(sel).getBoundingClientRect();
   return { hover: [...document.querySelectorAll(':hover')].map(name), at: name(document.elementFromPoint(r.left + 12, r.top + r.height / 2)), focus: document.hasFocus() };
 }
+/* In the window, for a failure's report: the element at point [x, y] and those around it, innermost first. */
+function windowAt([x, y]) {
+  const out = [];
+  for (let e = document.elementFromPoint(x, y); e && out.length < 6; e = e.parentElement) {
+    out.push(`${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`);
+  }
+  return out;
+}
 /* In the page: whether the empty page is at its end, two frames on; to a screen pixel more in a zoomed-out window, which
    scrolls by whole screen pixels while its heights come back in whole page pixels. */
 function atEnd() {
@@ -189,7 +197,8 @@ async function run(t) {
         if (pointed) await page.mouse.wheel(0, 600);
       }
       check(pointed, `(${name}) the page has the pointer over the empty page before the wheel turns`,
-        pointed || { outer, away, page: await f.evaluate(pointerNow, BOX).catch((x) => String(x)) });
+        pointed || { outer, away, page: await f.evaluate(pointerNow, BOX).catch((x) => String(x)),
+          window: outer && await page.evaluate(windowAt, [outer.x + 12, outer.y + outer.height / 2]).catch((x) => String(x)) });
       const ended = pointed && !!(await until(async () => (await f.evaluate(atEnd)) || null, 15000, 100));
       const e = ended ? await f.evaluate(startPage) : null;
       check(ended && !!e && e.top > 0, `(${name}) a turn of the wheel over the empty page scrolls it to its end`, e ? { top: e.top, end: e.end } : await f.evaluate(startPage));
