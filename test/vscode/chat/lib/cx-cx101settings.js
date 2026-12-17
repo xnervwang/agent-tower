@@ -14,7 +14,8 @@
  *                     it waits and "codex_settings requested information" once answered, as Codex's page draws a line
  *                     for each MCP server's form; then an MCP server's own form (docs) in the same place with the same
  *                     row under it, and two forms waiting at once: one card over the box, the latest, the other's line
- *                     in the log until the first is answered
+ *                     in the log until the first is answered; a question of Codex's own and an approval waiting at
+ *                     once: one card at a time, the question first, the approval once it is answered
  */
 const cx = require('./cx-timeline-rows');
 
@@ -110,6 +111,37 @@ function formEvents(at, { two = false, answered = false } = {}) {
   return out;
 }
 
+/* In the page: the requests that wait and are shown (in the dock or in the log), those held back in the log, the
+   rows of the log, and the box's words. */
+function readAsks() {
+  const shown = (n) => { if (!n) return false; const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return s.display !== 'none' && s.visibility !== 'hidden' && r.height > 0 && !n.hidden; };
+  const dock = document.getElementById('dock');
+  const open = [...document.querySelectorAll('#dock > .question, #log .question, #log .permission')].filter((n) => !n.classList.contains('settled') && shown(n));
+  return {
+    open: open.map((n) => ({ cls: String(n.className), inDock: n.parentElement === dock, words: n.innerText.replace(/\s+/g, ' ').trim().slice(0, 90) })),
+    held: [...document.querySelectorAll('#log .permission, #log .question')].filter((n) => !n.classList.contains('settled') && n.hidden).length,
+    rows: [...document.querySelectorAll('#log .tool.tl')].filter(shown).map((r) => ((r.querySelector('.tool-name') || {}).textContent || '').trim()),
+    input: shown(document.getElementById('input')),
+  };
+}
+const ASK = 'Which date format should the report use?';
+const ASK_SCHEMA = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
+  oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
+const CHOICES = [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }];
+/* A turn that asks to run a command, then asks Codex's own question (request_user_input); `answered`, the question
+   answered. */
+function askEvents(at, { answered = false } = {}) {
+  const out = [
+    { type: 'userMessage', text: 'Write the monthly report.', at: at(1) }, { type: 'turnStart', turnId: 'q1', at: at(1) },
+    { type: 'toolCall', id: 'cxst-cmd', name: 'shell', input: { command: 'touch report.md' }, at: at(2) },
+    { type: 'permission', requestId: 'cxst-perm', toolId: 'cxst-cmd',
+      request: { kind: 'command', tool: 'shell', title: 'Create the report file', summary: 'touch report.md', command: 'touch report.md', cwd: '/w', choices: CHOICES }, at: at(2) },
+    { type: 'question', requestId: 'cxst-ask', message: ASK, schema: ASK_SCHEMA, source: 'requestUserInput', toolId: 'cxst-ask-call', blocking: true, at: at(3) },
+  ];
+  if (answered) out.push({ type: 'questionSettled', requestId: 'cxst-ask', action: 'accept', answer: { date_format: 'ISO 8601' }, at: at(4) });
+  return out;
+}
+
 /* t: { page, call, check, shot, until, sleep } */
 async function run(t) {
   const { call, check, shot, until } = t;
@@ -194,10 +226,30 @@ async function run(t) {
     check(next.lines.includes('docs requested information') && next.lines.includes('codex_settings requests information') && !next.lines.includes('docs requests information') && next.inLog === 0,
       'the log says docs requested information, and codex_settings requests information still', { lines: next.lines, inLog: next.inLog });
     console.log(`  note  next form over the box ${JSON.stringify(next)}`);
+
+    /* A question of Codex's own and an approval waiting at once: one card at a time, the question first, as Codex's
+       page gives a turn's question before its approval; the approval once the question is answered. */
+    await post(cx.viewOf(askEvents(at), now));
+    const both = await until(async () => { const s = await chat.evaluate(readAsks); return s && s.open.some((o) => o.inDock && o.words.includes(ASK)) ? s : null; }, 8000) || await chat.evaluate(readAsks);
+    check(both.open.length === 1 && both.open[0].inDock && both.open[0].words.includes(ASK) && both.held === 1,
+      'a question of Codex\'s own and an approval waiting at once: the question alone over the box, the approval held back', both);
+    check(both.rows.includes('Question'), 'the log keeps the question\'s Question row while it waits', both.rows);
+    console.log(`  note  question and approval waiting ${JSON.stringify(both)}`);
+    await cx.pointerAway(chat);
+    await shot('cxst-5-ask-first', { features: ['codex-request-one-at-a-time'], part: EDITOR,
+      expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, over the message box area, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
+    await post(cx.viewOf(askEvents(at, { answered: true }), now));
+    const after = await until(async () => { const s = await chat.evaluate(readAsks); return s && s.open.length === 1 && /\bpermission\b/.test(s.open[0].cls) ? s : null; }, 8000) || await chat.evaluate(readAsks);
+    check(after.open.length === 1 && /\bpermission\b/.test(after.open[0].cls) && after.open[0].words.includes('Create the report file') && after.held === 0,
+      'the question answered: the approval\'s card, alone', after);
+    console.log(`  note  approval after the question ${JSON.stringify(after)}`);
+    await cx.pointerAway(chat);
+    await shot('cxst-6-approval-next', { features: ['codex-request-one-at-a-time'], part: EDITOR,
+      expect: 'The same conversation: the question answered, and one request card only, "Create the report file" with touch report.md, Allow once, Deny and Deny and stop the turn. Not there: the question\'s card with ISO 8601 and US.' });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
   }
 }
 
-module.exports = { run, readSettings, readForms };
+module.exports = { run, readSettings, readForms, readAsks };

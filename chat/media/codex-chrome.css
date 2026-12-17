@@ -1753,6 +1753,20 @@ body[data-agent="Codex"] #log > .permission.cx-rail-by:not(.settled),
 body[data-agent="Codex"] #log > .question.cx-rail-by:not(.settled) {
   --ask-w: min(var(--dock), 100%);
 }
+/* Codex's own question over the message box (chat.js ccAskCard) is exactly as wide as the box, as chat.css has the tabbed
+   card there: the width a request takes over the log's right padding (--ask-w) has no padding to take in the dock, and
+   would run the card past the box's edge into the rail's column and past the page's. */
+body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
+  width: 100%;
+}
+/* With no room for the rail over the bottom bar while a request waits in the message box's place (codex-timeline.js
+   keepRailOver), the bar, which stands over the rail, leaves the rail's column as an open request in the log does: what
+   it holds ends at the log's column and its ground stops there, so the rail's buttons are whole beside the request and
+   the request's beside the rail. */
+body[data-agent="Codex"] #bottom.cx-rail-by {
+  padding-right: max(var(--page-side), calc(var(--cx-rail-room) + var(--sb, 0px)));
+  background-size: calc(100% - var(--cx-rail-room) - var(--sb, 0px)) 100%;
+}
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);
 }
